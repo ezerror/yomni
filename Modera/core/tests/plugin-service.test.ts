@@ -45,6 +45,62 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("starts only the exact permission-free app-shipped core source without consent", async () => {
+    const root = await mkdtemp(join(tmpdir(), "modera-core-trust-"));
+    roots.push(root);
+    const plugins = join(root, "plugins");
+    const core = join(plugins, "core");
+    const other = join(root, "other");
+    await mkdir(core, { recursive: true });
+    await mkdir(other);
+    await writeFile(
+      join(core, "plugin.json"),
+      JSON.stringify({
+        apiVersion: 1,
+        id: "example.core",
+        name: "Core",
+        version: "1.0.0",
+        main: "index.cjs",
+        permissions: [],
+      }),
+    );
+    await writeFile(join(core, "index.cjs"), "exports.activate = async () => ({});");
+    const defaults = join(root, "default.yml");
+    await writeFile(
+      defaults,
+      "version: 1\nprofiles:\n  default:\n    plugins:\n      example.core: { enabled: true }\n",
+    );
+    const service = (name: string, trustedPath: string) =>
+      new PluginService(
+        join(root, `${name}.json`),
+        join(root, `${name}-storage`),
+        new ToolRegistry(),
+        [],
+        {
+          pluginDirectories: [plugins],
+          defaultComposition: defaults,
+          trustedBundled: { "example.core": trustedPath },
+        },
+      );
+    const trusted = service("trusted", core);
+    const unmatched = service("unmatched", other);
+    try {
+      await trusted.initialize();
+      await unmatched.initialize();
+      expect(trusted.list("project").plugins[0]).toMatchObject({
+        granted: true,
+        state: "active",
+      });
+      expect(unmatched.list("project").plugins[0]).toMatchObject({
+        granted: false,
+        pendingGrant: true,
+        state: "inactive",
+      });
+    } finally {
+      await trusted.close();
+      await unmatched.close();
+    }
+  });
   it("persists global defaults and project overrides, removes without deleting source", async () => {
     const { root, directory, service, registry, projects } = await setup();
     await service.importDirectory(directory);

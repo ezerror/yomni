@@ -193,7 +193,11 @@ export function registerPluginIpc(
   });
   ipcMain.handle("plugins:set-enabled", async (event, input: unknown) => {
     const { value, item } = resolveChange(input);
-    if ((value.enabled ?? item.globalEnabled) && item.manifest.kind !== "skill")
+    if (
+      (value.enabled ?? item.globalEnabled) &&
+      item.manifest.kind !== "skill" &&
+      !item.granted
+    )
       tickets.consume(
         value.token,
         binding(event.sender.id, value, [item.manifest, item.package?.digest]),

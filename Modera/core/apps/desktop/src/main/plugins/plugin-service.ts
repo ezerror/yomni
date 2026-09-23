@@ -73,6 +73,8 @@ export interface PluginServiceOptions {
   readonly overlayComposition?: string;
   readonly grantsFile?: string;
   readonly profile?: string;
+  /** Exact app-shipped sources that are part of the trusted core, never directory imports. */
+  readonly trustedBundled?: Readonly<Record<string, string>>;
   /** Projects, so each one's own layer can be resolved. */
   readonly projects?: () => readonly { id: string; path: string }[];
 }
@@ -160,6 +162,7 @@ export class PluginService {
   /** Where each plugin came from. Presentation only: it grants nothing. */
   private origins = new Map<string, "bundled" | "installed">();
   private readonly grants: GrantLedger;
+  private readonly trustedBundled = new Set<string>();
   private readonly profile: string;
   private readonly globalCompositionPath: string;
   private readonly defaultCompositionPath: string | undefined;
@@ -500,6 +503,19 @@ export class PluginService {
         this.discoveryErrors.set(record.id, String(cause));
       }
     }
+    for (const [id, directory] of Object.entries(
+      this.options.trustedBundled ?? {},
+    )) {
+      const source = this.sources.get(id);
+      const expected = await realpath(directory).catch(() => undefined);
+      if (
+        source &&
+        this.origins.get(id) === "bundled" &&
+        source.resourcePath === expected &&
+        source.manifest.permissions.length === 0
+      )
+        this.trustedBundled.add(id);
+    }
     await this.migrateLegacyEnablement();
     await this.refresh();
     await this.reconcile();
@@ -555,6 +571,12 @@ export class PluginService {
     this.runtime.add(source);
     this.sources.set(source.manifest.id, source);
     this.origins.set(source.manifest.id, origin);
+  }
+  private isGranted(id: string, source: PluginSource): boolean {
+    return (
+      (this.trustedBundled.has(id) && this.origins.get(id) === "bundled") ||
+      this.grants.isGranted(id, source.manifest)
+    );
   }
   private projectPath(projectId: string): string | undefined {
     return this.options.projects?.().find((item) => item.id === projectId)
@@ -617,7 +639,7 @@ export class PluginService {
     );
     const granted = new Set(
       [...this.sources]
-        .filter(([id, source]) => this.grants.isGranted(id, source.manifest))
+        .filter(([id, source]) => this.isGranted(id, source))
         .map(([id]) => id),
     );
     return resolveComposition({
@@ -661,7 +683,7 @@ export class PluginService {
         const scopedEntry = scoped?.plugins[id];
         const source = this.sources.get(id);
         const granted = source
-          ? this.grants.isGranted(id, source.manifest)
+          ? this.isGranted(id, source)
           : false;
         return {
           ...item,
@@ -1012,7 +1034,7 @@ export class PluginService {
     if (!entry || entry.issues.length) return false;
     if (!entry.enabled) return false;
     const source = this.sources.get(id);
-    return source ? this.grants.isGranted(id, source.manifest) : false;
+    return source ? this.isGranted(id, source) : false;
   }
   private async reconcile(): Promise<void> {
     const wanted = new Set<string>();

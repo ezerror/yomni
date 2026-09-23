@@ -172,6 +172,21 @@ app.whenReady().then(async () => {
       // Plugins are discovered from disk, never imported by the host. In a
       // packaged build the same directories are shipped as resources.
       ...distributionPaths(app.isPackaged, process.resourcesPath, __dirname),
+      trustedBundled: app.isPackaged
+        ? {
+            "modera.default-agent": join(
+              process.resourcesPath,
+              "plugins",
+              "default-agent",
+            ),
+          }
+        : process.env.MODERA_TRUSTED_CORE_AGENT_DIR
+          ? {
+              "modera.default-agent": resolve(
+                process.env.MODERA_TRUSTED_CORE_AGENT_DIR,
+              ),
+            }
+          : {},
       removableDirectories: (
         await readJson<{ optional: string[] }>(
           app.isPackaged

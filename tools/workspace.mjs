@@ -45,7 +45,12 @@ function hostArgs(command) {
 }
 
 function firstPartyEnv(overrides = {}) {
-  return { ...process.env, MODERA_DEFAULT_CONFIG: config, ...overrides };
+  return {
+    ...process.env,
+    MODERA_DEFAULT_CONFIG: config,
+    MODERA_TRUSTED_CORE_AGENT_DIR: join(pluginDir, "default-agent"),
+    ...overrides,
+  };
 }
 
 function verifyNativeDependencies(directory, includeElectron) {

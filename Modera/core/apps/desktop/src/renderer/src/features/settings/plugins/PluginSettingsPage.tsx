@@ -91,7 +91,11 @@ function InstalledPluginsPage({
     next: boolean | null,
   ) =>
     void perform(async () => {
-      if ((next ?? item.globalEnabled) && item.manifest.kind !== "skill") {
+      if (
+        (next ?? item.globalEnabled) &&
+        item.manifest.kind !== "skill" &&
+        !item.granted
+      ) {
         const confirmation = await window.modera.plugins.prepareEnable(
           item.manifest.id,
           target,
