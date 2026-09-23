@@ -25,10 +25,47 @@ function run(directory, ...args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+function verifyNativeDependencies(directory, includeElectron) {
+  const code = `
+    const fs = require("node:fs");
+    const Database = require("better-sqlite3");
+    const db = new Database(":memory:");
+    try {
+      if (db.prepare("select 1 as value").get().value !== 1)
+        throw new Error("better-sqlite3 query failed");
+    } finally {
+      db.close();
+    }
+    if (typeof require("node-pty").spawn !== "function")
+      throw new Error("node-pty is unavailable");
+    ${includeElectron ? 'if (!fs.existsSync(require("electron"))) throw new Error("Electron binary is unavailable");' : ""}
+  `;
+  const result = spawnSync(process.execPath, ["-e", code], {
+    cwd: directory,
+    stdio: "inherit",
+    windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
 switch (command) {
   case "setup":
     if (forwarded.length) throw new Error("setup takes no arguments");
-    for (const directory of [host, plugins]) run(directory, "ci");
+    if (process.platform === "win32") {
+      // better-sqlite3 v13 bundles a Windows binary, but npm still invokes
+      // node-gyp implicitly during npm ci. Install it without scripts, then
+      // run the actual setup scripts needed by the other native packages.
+      run(host, "ci", "--ignore-scripts");
+      run(host, "rebuild", "electron", "esbuild", "node-pty");
+      run(plugins, "ci", "--ignore-scripts");
+      run(plugins, "rebuild", "esbuild", "node-pty");
+      verifyNativeDependencies(host, true);
+      verifyNativeDependencies(plugins, false);
+      run(host, "run", "build:devkit");
+    } else {
+      for (const directory of [host, plugins]) run(directory, "ci");
+    }
     break;
   case "dev":
   case "build":
