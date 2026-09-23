@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -101,15 +101,41 @@ switch (command) {
     runWithEnv(host, firstPartyEnv(), ...hostArgs(command));
     break;
   case "dev:fresh": {
-    const args = hostArgs("dev");
     const profiles = join(host, "artifacts", "test-profiles");
     mkdirSync(profiles, { recursive: true });
     const dataDir = mkdtempSync(join(profiles, "profile-"));
+    const bundled = JSON.parse(
+      readFileSync(join(host, "core", "config", "bundled-plugins.json"), "utf8"),
+    );
+    if (
+      !Array.isArray(bundled.core) ||
+      new Set(bundled.core).size !== bundled.core.length ||
+      bundled.core.some(
+        (name) =>
+          typeof name !== "string" ||
+          !/^[a-z0-9][a-z0-9-]*$/.test(name) ||
+          !existsSync(join(pluginDir, name, "plugin.json")),
+      )
+    ) throw new Error("Invalid core plugin selection");
+    const selected = bundled.core.map((name) => join(pluginDir, name));
+    run(host, "run", "build:plugins", "--", ...selected);
+    const freshPlugins = join(dataDir, "plugins");
+    mkdirSync(freshPlugins);
+    for (const name of bundled.core) {
+      cpSync(join(pluginDir, name), join(freshPlugins, name), {
+        recursive: true,
+        filter: (path) => !["src", "tests"].includes(path.split(/[\\/]/).at(-1)),
+      });
+    }
     process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
+    process.stdout.write(`Fresh Modera plugins: ${freshPlugins}\n`);
     runWithEnv(
       host,
-      firstPartyEnv({ MODERA_DATA_DIR: dataDir }),
-      ...args,
+      firstPartyEnv({
+        MODERA_DATA_DIR: dataDir,
+        MODERA_TRUSTED_CORE_AGENT_DIR: join(freshPlugins, "default-agent"),
+      }),
+      "run", "dev", "--", "--plugins-dir", freshPlugins, ...forwarded,
     );
     break;
   }
