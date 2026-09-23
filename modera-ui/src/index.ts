@@ -1,6 +1,7 @@
 "use client";
 export * from "./provider.js";
 export * from "./primitives.js";
+export * from "./color-picker.js";
 export * from "./choices.js";
 export * from "./tabs.js";
 export * from "./dialog.js";

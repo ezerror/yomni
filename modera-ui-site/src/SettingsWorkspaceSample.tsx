@@ -11,7 +11,7 @@ import BrowserSample from "./BrowserSample";
 import UsageSample from "./UsageSample";
 
 type Page = "general" | "theme" | "models" | "plugins" | "terminal" | "usage" | "proxy" | "browser";
-export default function SettingsWorkspaceSample({ locale, theme, onThemeChange, density, onDensityChange }: { locale: Locale; theme: Theme; onThemeChange: (theme: Theme) => void; density: Density; onDensityChange: (density: Density) => void }) {
+export default function SettingsWorkspaceSample({ locale, theme, onThemeChange, density, onDensityChange, accent, onAccentChange }: { locale: Locale; theme: Theme; onThemeChange: (theme: Theme) => void; density: Density; onDensityChange: (density: Density) => void; accent: string; onAccentChange: (color: string) => void }) {
   const [page, setPage] = useState<Page>("plugins");
   const t = (zh: string, en: string) => locale === "en" ? en : zh;
   const item = (id: Page, label: string, Glyph: typeof Plug) => <AnimatedSidebarItem key={id} icon={<Glyph size={18} />} active={page === id} onClick={() => setPage(id)}>{label}</AnimatedSidebarItem>;
@@ -23,7 +23,7 @@ export default function SettingsWorkspaceSample({ locale, theme, onThemeChange, 
   </AnimatedSidebarContent></AnimatedSidebar>;
   return <SettingsWorkspace className="sample-settings-workspace" title={t("设置", "Settings")} sidebar={sidebar} onClose={() => { location.hash = "/components"; }} closeLabel={t("关闭设置", "Close settings")}>
     {page === "general" && <GeneralSample locale={locale} />}
-    {page === "theme" && <ThemeSample locale={locale} theme={theme} onThemeChange={onThemeChange} panelVariant="preferences" tabsVariant="segment" density={density} onDensityChange={onDensityChange} />}
+    {page === "theme" && <ThemeSample locale={locale} theme={theme} onThemeChange={onThemeChange} panelVariant="preferences" tabsVariant="segment" density={density} onDensityChange={onDensityChange} accent={accent} onAccentChange={onAccentChange} />}
     {page === "models" && <ModelSample locale={locale} view="list" />}
     {page === "plugins" && <PluginSample locale={locale} view="list" defaultPage="discover" />}
     {page === "terminal" && <TerminalSample locale={locale} />}

@@ -6,6 +6,7 @@ export type CodeFont = "system" | "consolas";
 
 export interface ThemePreferences {
   mode: ThemeMode;
+  accent: string;
   uiFont: UiFont;
   contentFont: ContentFont;
   codeFont: CodeFont;
@@ -19,6 +20,7 @@ export const THEME_STORAGE_KEY = preferenceKey("theme");
 
 export const defaultThemePreferences: ThemePreferences = {
   mode: "system",
+  accent: "#3978F6",
   uiFont: "system",
   contentFont: "noto",
   codeFont: "system",
@@ -62,6 +64,9 @@ export function readThemePreferences(): ThemePreferences {
       mode: ["system", "light", "dark"].includes(stored.mode || "")
         ? stored.mode!
         : "system",
+      accent: /^#[0-9a-f]{6}$/i.test(stored.accent || "")
+        ? stored.accent!.toUpperCase()
+        : defaultThemePreferences.accent,
       uiFont: ["system", "noto", "yahei"].includes(stored.uiFont || "")
         ? stored.uiFont!
         : "system",
@@ -88,6 +93,8 @@ export function applyThemePreferences(preferences: ThemePreferences): void {
     (preferences.mode === "system" &&
       matchMedia("(prefers-color-scheme: dark)").matches);
   root.dataset.theme = dark ? "dark" : "light";
+  root.style.setProperty("--mu-accent", preferences.accent);
+  document.querySelectorAll<HTMLElement>(".desktop-settings-ui").forEach((scope) => scope.style.setProperty("--mu-accent", preferences.accent));
   void window.modera.app.setTheme(preferences.mode);
   root.style.setProperty("--font-ui-family", uiFonts[preferences.uiFont]);
   root.style.setProperty(

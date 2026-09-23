@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select, Tabs, TabsList, TabsTrigger } from "@modera/ui";
+import { Button, ColorPicker, Input, Select, Tabs, TabsList, TabsTrigger } from "@modera/ui";
 import {
   Form,
   FormItem,
@@ -104,6 +104,9 @@ export function ThemeSettings(): React.JSX.Element {
                   <TabsTrigger value="dark">{t("theme.mode.dark")}</TabsTrigger>
                 </TabsList>
               </Tabs>
+            </FormItem>
+            <FormItem variant="inline" label={label("主题色", "Accent color")} description={label("用于侧边栏、按钮和选中状态。", "Used for the sidebar, buttons and selection.")}>
+              <ColorPicker label={label("主题色", "Accent color")} value={preferences.accent} onChange={(color) => update("accent", color)} />
             </FormItem>
           </Form>
         </SettingsPanel>

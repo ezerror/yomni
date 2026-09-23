@@ -1,5 +1,6 @@
 import { hostSettingsStyle } from "@modera/plugin-sdk/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { readThemePreferences } from "../../app/theme";
 import {
   AnimatedSidebar,
   AnimatedSidebarContent,
@@ -228,6 +229,7 @@ export function SettingsPage({
       theme={uiTheme}
       locale={zh ? "zh-CN" : "en"}
       className="desktop-settings-ui"
+      style={{ "--mu-accent": readThemePreferences().accent } as CSSProperties}
     >
       <style>{hostSettingsStyle}</style>
       <SettingsWorkspace
