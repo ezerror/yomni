@@ -117,6 +117,10 @@ switch (command) {
     if (forwarded.length) throw new Error("build:plugins takes no arguments");
     run(plugins, "run", "build");
     break;
+  case "package:plugins":
+    run(plugins, "run", "build");
+    run(plugins, "run", "package", "--", ...forwarded);
+    break;
   default:
     throw new Error(`Unknown workspace command: ${command ?? ""}`);
 }

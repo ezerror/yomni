@@ -62,12 +62,20 @@ await cp(
   join(resources, "plugin-build"),
   { recursive: true },
 );
-const bundled = {
-  core: (await discoverPlugins()).map((directory) =>
-    relative(pluginsRoot, directory),
-  ),
-  optional: [],
-};
+const selection = JSON.parse(
+  await readFile(join(root, "core/config/bundled-plugins.json"), "utf8"),
+);
+const available = new Set(
+  (await discoverPlugins()).map((directory) => relative(pluginsRoot, directory)),
+);
+const core = pluginsRoot ? selection.core : [];
+if (
+  !Array.isArray(core) ||
+  core.some((name) => typeof name !== "string" || !available.has(name)) ||
+  new Set(core).size !== core.length
+)
+  throw new Error("Configured core plugins must each exist once in the plugin root");
+const bundled = { core, optional: [] };
 await writeFile(
   join(resources, "config/bundled-plugins.json"),
   JSON.stringify(bundled),
