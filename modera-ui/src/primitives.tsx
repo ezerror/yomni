@@ -22,12 +22,12 @@ export type IconButtonProps = ButtonProps & { "aria-label": string };
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ className, ...props }, ref) { return <Button {...props} ref={ref} className={cx("mu-icon-button", className)} />; });
 
 export interface InputSuggestion { value: string | number; label?: string; }
-export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> { label: string; onChange?: (value: string) => void; hint?: string; unit?: string; hideLabel?: boolean; error?: string | boolean; success?: boolean; leftIcon?: ReactNode; rightIcon?: ReactNode; reserveErrorLine?: boolean; suggestions?: readonly (InputSuggestion | string | number)[]; }
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ label, onChange, hint, unit, hideLabel, error, success, leftIcon, rightIcon, reserveErrorLine, suggestions, className, id: given, ...props }, ref) {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> { label: string; onChange?: (value: string) => void; hint?: string; unit?: string; unitWidth?: "compact" | "full"; hideLabel?: boolean; error?: string | boolean; success?: boolean; leftIcon?: ReactNode; rightIcon?: ReactNode; reserveErrorLine?: boolean; suggestions?: readonly (InputSuggestion | string | number)[]; }
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ label, onChange, hint, unit, unitWidth = "compact", hideLabel, error, success, leftIcon, rightIcon, reserveErrorLine, suggestions, className, id: given, ...props }, ref) {
   const auto = useId(), id = given ?? auto;
-  if (suggestions?.length) return <SuggestedInput label={label} onChange={onChange} hint={hint} unit={unit} hideLabel={hideLabel} error={error} success={success} leftIcon={leftIcon} rightIcon={rightIcon} reserveErrorLine={reserveErrorLine} suggestions={suggestions} className={className} id={id} inputRef={ref} {...props} />;
+  if (suggestions?.length) return <SuggestedInput label={label} onChange={onChange} hint={hint} unit={unit} unitWidth={unitWidth} hideLabel={hideLabel} error={error} success={success} leftIcon={leftIcon} rightIcon={rightIcon} reserveErrorLine={reserveErrorLine} suggestions={suggestions} className={className} id={id} inputRef={ref} {...props} />;
   const errorText = typeof error === "string" ? error : undefined;
-  const input = <div className={cx("mu-input-shell", error && "mu-input-error", success && !error && "mu-input-success", unit && "mu-input-unit-wrap")}>
+  const input = <div className={cx("mu-input-shell", error && "mu-input-error", success && !error && "mu-input-success", unit && "mu-input-unit-wrap", unit && unitWidth === "full" && "mu-input-unit-full")}>
     {leftIcon && <span className="mu-input-icon" aria-hidden="true">{leftIcon}</span>}
     <input {...props} id={id} ref={ref} list={suggestions?.length ? `${id}-suggestions` : props.list} className="mu-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
     {success && !error ? <Check size={15} className="mu-input-status" aria-hidden="true" /> : rightIcon ? <span className="mu-input-right">{rightIcon}</span> : null}

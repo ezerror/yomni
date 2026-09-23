@@ -19,10 +19,10 @@ const market: Extension[] = [
 ];
 const installed = [market[0]!, market[4]!, market[6]!, { id: "local-server", name: "Local MCP", zh: "本地 MCP", description: "Local tool server", descriptionZh: "本地工具服务", kind: "mcp" as const, category: "tools", enabled: false, icon: Plug }];
 
-export default function PluginSample({ locale, view = "list" }: { locale: Locale; view?: "list" | "detail" }) {
+export default function PluginSample({ locale, view = "list", defaultPage = "installed" }: { locale: Locale; view?: "list" | "detail"; defaultPage?: "discover" | "installed" | "updates" }) {
   const en = locale === "en";
   const t = (zh: string, english: string) => en ? english : zh;
-  const [page, setPage] = useState("installed");
+  const [page, setPage] = useState<string>(defaultPage);
   const [kind, setKind] = useState("all");
   const [scope, setScope] = useState("project");
   const [category, setCategory] = useState("all");

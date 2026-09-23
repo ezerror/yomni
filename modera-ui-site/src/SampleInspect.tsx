@@ -81,7 +81,7 @@ const selectOptions: Record<string, Record<string, readonly (string | number)[]>
   Form: { columns: [1, 2] },
   FormItem: { variant: ["stacked", "inline"], span: [1, "full"] },
   SettingsColumns: { columns: [1, 2] },
-  Card: { variant: ["outlined", "ghost"] },
+  Card: { variant: ["outlined", "ghost", "frame"] },
   CardGrid: { columns: [1, 2, 3] },
   ManageItem: { variant: ["card", "row"] },
   Select: { width: ["full", "compact"] },

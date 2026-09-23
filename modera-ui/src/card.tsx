@@ -6,7 +6,7 @@ export interface CardGridProps extends HTMLAttributes<HTMLDivElement> { columns?
 export function CardGrid({ columns = 2, className, ...props }: CardGridProps) {
   return <div {...props} className={cx("mu-card-grid", `mu-card-grid-${columns}`, className)} />;
 }
-export interface CardProps extends HTMLAttributes<HTMLElement> { variant?: "outlined" | "ghost"; interactive?: boolean; }
+export interface CardProps extends HTMLAttributes<HTMLElement> { variant?: "outlined" | "ghost" | "frame"; interactive?: boolean; }
 export const Card = forwardRef<HTMLElement, CardProps>(function Card({ variant = "outlined", interactive = false, className, children, ...props }, ref) {
   return <article {...props} ref={ref} className={cx("mu-card", `mu-card-${variant}`, interactive && "mu-card-interactive", className)}>{children}</article>;
 });
