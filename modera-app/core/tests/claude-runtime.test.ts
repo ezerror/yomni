@@ -6,7 +6,7 @@ import type { ModelRequest } from "@modera/contracts";
 import { ClaudeRuntime } from "../apps/desktop/src/main/connections/protocols/claude-runtime";
 import { ClaudeChannel } from "../apps/desktop/src/main/connections/protocols/claude-channel";
 import type { ThreadBinding } from "../apps/desktop/src/main/connections/adapter";
-function fixture(permission = false) {
+function fixture(permission = false, process = false) {
   const invocations: Array<{ args: readonly string[]; message: any }> = [];
   const decisions: any[] = [];
   let kills = 0;
@@ -17,6 +17,47 @@ function fixture(permission = false) {
     const emit = (event: unknown) =>
       (child.stdout as PassThrough).write(JSON.stringify(event) + "\n");
     const finish = () => {
+      if (process) {
+        emit({
+          type: "stream_event",
+          event: {
+            type: "content_block_start",
+            content_block: { type: "tool_use", id: "tool-1", name: "Read" },
+          },
+        });
+        emit({
+          type: "stream_event",
+          event: {
+            delta: { type: "thinking_delta", thinking: "Checking file" },
+          },
+        });
+        emit({
+          type: "assistant",
+          message: {
+            content: [
+              { type: "thinking", thinking: "Checking file" },
+              {
+                type: "tool_use",
+                id: "tool-1",
+                name: "Read",
+                input: { file_path: "a.txt" },
+              },
+            ],
+          },
+        });
+        emit({
+          type: "user",
+          message: {
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "tool-1",
+                content: "file contents",
+              },
+            ],
+          },
+        });
+      }
       emit({
         type: "stream_event",
         event: { delta: { type: "text_delta", text: "answer" } },
@@ -146,6 +187,41 @@ it("streams without duplicate text, passes native effort and resumes the CLI ses
   expect(prompts[0]?.args).not.toContain("--dangerously-skip-permissions");
   expect(binding?.pending).toBeUndefined();
   expect(f.kills()).toBe(2);
+});
+it("projects Claude thinking and live tool execution without duplicate thinking", async () => {
+  const f = fixture(false, true);
+  const runtime = new ClaudeRuntime(
+    "claude",
+    {
+      load: async () => undefined,
+      save: async () => {},
+      approve: async () => false,
+    },
+    { profileId: "profile", model: "sonnet", reasoningEffort: "none" },
+    f.spawn,
+  );
+  const events = [];
+  for await (const event of runtime.run(input)) events.push(event);
+  expect(events.filter((event) => event.type === "thinking-delta")).toEqual([
+    { type: "thinking-delta", text: "Checking file" },
+  ]);
+  expect(events.filter((event) => event.type === "external-tool")).toEqual([
+    { type: "external-tool", id: "tool-1", name: "Read", status: "running" },
+    {
+      type: "external-tool",
+      id: "tool-1",
+      name: "Read",
+      input: { file_path: "a.txt" },
+      status: "running",
+    },
+    {
+      type: "external-tool",
+      id: "tool-1",
+      name: "tool",
+      status: "completed",
+      output: "file contents",
+    },
+  ]);
 });
 it.each([true, false])(
   "handles Claude tool authorization: %s",

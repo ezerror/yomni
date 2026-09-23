@@ -14,12 +14,19 @@ class FixtureRpc implements AgentRpc {
   calls: Array<{ method: string; params: any }> = [];
   replies: unknown[] = [];
   closed = false;
-  mode: "complete" | "approval" | "disconnect" | "wait" = "complete";
+  mode: "complete" | "approval" | "disconnect" | "wait" | "process" =
+    "complete";
+  writerConflicts = 0;
   emit(event: RpcMessage) {
     for (const listener of this.listeners) listener(event);
   }
   async request<T = any>(method: string, params: any): Promise<T> {
     this.calls.push({ method, params });
+    if (
+      (method === "thread/resume" || method === "turn/start") &&
+      this.writerConflicts-- > 0
+    )
+      throw new Error("thread thread-1 already has an active writer");
     if (method.startsWith("thread/"))
       return { thread: { id: "thread-1" } } as T;
     if (method === "turn/start") {
@@ -35,6 +42,38 @@ class FixtureRpc implements AgentRpc {
           params: { threadId: "thread-1", command: "test" },
         });
       if (this.mode === "complete") this.complete();
+      if (this.mode === "process") {
+        this.emit({
+          method: "item/reasoning/summaryTextDelta",
+          params: { threadId: "thread-1", delta: "Thinking" },
+        });
+        this.emit({
+          method: "item/started",
+          params: {
+            threadId: "thread-1",
+            item: {
+              id: "cmd-1",
+              type: "commandExecution",
+              command: "pwd",
+              status: "inProgress",
+            },
+          },
+        });
+        this.emit({
+          method: "item/completed",
+          params: {
+            threadId: "thread-1",
+            item: {
+              id: "cmd-1",
+              type: "commandExecution",
+              command: "pwd",
+              status: "completed",
+              aggregatedOutput: "D:/modera",
+            },
+          },
+        });
+        this.complete();
+      }
       return { turn: { id: "turn-1" } } as T;
     }
     return {} as T;
@@ -147,6 +186,70 @@ describe("Codex external runtime", () => {
       ),
     );
     expect(rpc.replies).toEqual([{ id: 7, result: { decision: "decline" } }]);
+  });
+  it("projects Codex reasoning and tool lifecycle into the conversation stream", async () => {
+    const rpc = new FixtureRpc();
+    rpc.mode = "process";
+    const events = await collect(
+      new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async () => {},
+          approve: async () => false,
+        },
+        selection,
+      ),
+    );
+    expect(events).toEqual([
+      { type: "thinking-delta", text: "Thinking" },
+      {
+        type: "external-tool",
+        id: "cmd-1",
+        name: "commandExecution",
+        input: { command: "pwd" },
+        status: "running",
+        output: "",
+      },
+      {
+        type: "external-tool",
+        id: "cmd-1",
+        name: "commandExecution",
+        input: { command: "pwd" },
+        status: "completed",
+        output: "D:/modera",
+      },
+      { type: "text-delta", text: "answer" },
+      { type: "completed" },
+    ]);
+  });
+  it("retries a transient Codex writer conflict when resuming the next turn", async () => {
+    const rpc = new FixtureRpc();
+    rpc.writerConflicts = 2;
+    await collect(
+      new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => ({ threadId: "thread-1", lastMessageId: "user-0" }),
+          save: async () => {},
+          approve: async () => false,
+        },
+        selection,
+      ),
+      {
+        ...request,
+        messages: [
+          { ...request.messages[0]!, id: "user-0" },
+          request.messages[0]!,
+        ],
+      },
+    );
+    expect(
+      rpc.calls.filter((call) => call.method === "thread/resume"),
+    ).toHaveLength(3);
+    expect(
+      rpc.calls.filter((call) => call.method === "turn/start"),
+    ).toHaveLength(1);
   });
   it("rejects a disconnected stream and closes resources", async () => {
     const rpc = new FixtureRpc();

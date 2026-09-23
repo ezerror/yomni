@@ -47,9 +47,11 @@ export function ChatComposer({
   onSettings,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
-  const currentProfile = profiles.find(p => p.id === selection.profileId);
+  const currentProfile = profiles.find((p) => p.id === selection.profileId);
   const external = currentProfile?.connection?.kind === "agent";
-  const attachmentsDisabled = external && !currentProfile?.modelConfigurations?.[selection.model]?.cliImages;
+  const cliConfig = currentProfile?.modelConfigurations?.[selection.model];
+  const attachmentsDisabled =
+    external && !cliConfig?.cliImages && !cliConfig?.cliFiles;
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -80,7 +82,21 @@ export function ChatComposer({
             ),
           )
         : await window.modera.attachments.pick();
-      if (external && added.some(file => !["image/png", "image/jpeg"].includes(file.mimeType))) throw new Error(t("connections.imagesOnly"));
+      if (
+        external &&
+        added.some((file) =>
+          ["image/png", "image/jpeg"].includes(file.mimeType)
+            ? !cliConfig?.cliImages
+            : !cliConfig?.cliFiles ||
+              ![
+                "application/pdf",
+                "text/plain",
+                "text/markdown",
+                "application/json",
+              ].includes(file.mimeType),
+        )
+      )
+        throw new Error(t("connections.imagesOnly"));
       if (added.length + attachments.length > 8)
         throw new Error(t("attachments.limit"));
       if (mounted.current) onAttachments?.([...attachments, ...added]);
@@ -141,7 +157,7 @@ export function ChatComposer({
             !event.nativeEvent.isComposing
           ) {
             event.preventDefault();
-            if (!uploading && !(external && running)) onSend();
+            if (!uploading) onSend();
           }
         }}
       />
@@ -180,7 +196,7 @@ export function ChatComposer({
               {pause === "running" ? <Pause size={15} /> : <Play size={15} />}
             </button>
           )}
-          {running && !external && (input.trim() || attachments.length > 0) && (
+          {running && (input.trim() || attachments.length > 0) && (
             <button
               type="button"
               className="send-button"

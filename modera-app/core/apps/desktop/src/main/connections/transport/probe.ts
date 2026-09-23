@@ -1,21 +1,23 @@
 import { spawnCli } from "./launch";
+import { terminateTree } from "./terminate-tree";
 /** A bounded read-only probe. stderr is deliberately not returned (may contain credentials). */
 export function probeCli(
   executable: string,
   args: readonly string[],
+  env?: NodeJS.ProcessEnv,
 ): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawnCli(executable, args);
+    const child = spawnCli(executable, args, env ? { env } : {});
     let stdout = "";
     const timer = setTimeout(() => {
-      child.kill();
+      terminateTree(child);
       reject(new Error("CLI inspection timed out"));
     }, 10_000);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
       if (stdout.length > 1_000_000) {
-        child.kill();
+        terminateTree(child);
         reject(new Error("CLI inspection exceeds limit"));
       }
     });

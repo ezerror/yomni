@@ -17,6 +17,7 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
  if(m.method==='session/set_config_option'){result={configOptions};if(m.params.configId==='thought')effort=m.params.value;}
  if(m.method==='session/prompt'){
    if(effort!=='deep-mode'||!m.params.prompt.some(p=>p.type==='image')){emit({id:m.id,error:{code:-32602,message:'Missing native effort or image'}});return;}
+   if(m.params.prompt.some(p=>p.type==='text'&&p.text.includes('queue-first'))){setTimeout(()=>emit({id:m.id,result:{stopReason:'end_turn'}}),250);return;}
    emit({method:'session/update',params:{sessionId:'fixture-session',update:{sessionUpdate:'tool_call',toolCallId:'tool-1',title:'Fixture tool',status:'in_progress'}}});
    emit({method:'session/update',params:{sessionId:'fixture-session',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ACP fixture answer'}}}});
    emit({method:'session/update',params:{sessionId:'fixture-session',update:{sessionUpdate:'tool_call_update',toolCallId:'tool-1',status:'completed',content:[{type:'content',content:{type:'text',text:'tool result'}}]}}});
@@ -96,8 +97,8 @@ try {
     const [image] = await window.modera.attachments.upload([
       { name: "fixture.png", bytes: new Uint8Array([137, 80, 78, 71]) },
     ]);
-    const run = () =>
-      new Promise((resolve, reject) => {
+    const run = async () => {
+      const completion = new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           off();
           reject(new Error("Fixture run timed out"));
@@ -115,28 +116,56 @@ try {
             reject(new Error(event.message));
           }
         });
-        window.modera.runs
-          .start({
-            sessionId: chat.id,
-            projectId: "default",
-            content: "fixture prompt",
-            attachmentIds: [image.id],
-            selection: {
-              profileId: profile.id,
-              model: profile.models[0],
-              reasoningEffort: "none",
-              cliReasoning: "deep-mode",
-            },
-          })
-          .catch(reject);
       });
-    const first = await run();
-    const second = await run();
+      await window.modera.runs.start({
+        sessionId: chat.id,
+        projectId: "default",
+        content: "fixture prompt",
+        attachmentIds: [image.id],
+        selection: {
+          profileId: profile.id,
+          model: profile.models[0],
+          reasoningEffort: "none",
+          cliReasoning: "deep-mode",
+        },
+      });
+      return completion;
+    };
+    const first = await run().catch((error) => { throw new Error(`first turn: ${error}`); });
+    const second = await run().catch((error) => { throw new Error(`second turn: ${error}`); });
+    const queuedChat = await window.modera.conversations.create("default");
+    const queuedCompletions = new Promise((resolve, reject) => {
+      const answers = [];
+      const timer = setTimeout(() => { off(); reject(new Error("Queued turns timed out")); }, 10000);
+      const off = window.modera.runs.onEvent((event) => {
+        if (event.sessionId !== queuedChat.id) return;
+        if (event.type === "run.failed") { clearTimeout(timer); off(); reject(new Error(event.message)); }
+        if (event.type === "run.completed") {
+          answers.push(event.message.content);
+          if (answers.length === 2) { clearTimeout(timer); off(); resolve(answers); }
+        }
+      });
+    });
+    const queuedStart = await window.modera.runs.start({
+      sessionId: queuedChat.id, projectId: "default", content: "queue-first",
+      attachmentIds: [image.id], selection: {
+        profileId: profile.id, model: profile.models[0],
+        reasoningEffort: "none", cliReasoning: "deep-mode",
+      },
+    });
+    await window.modera.runs.enqueue({
+      runId: queuedStart.runId, sessionId: queuedChat.id,
+      projectId: "default", content: "queue-second", attachmentIds: [image.id],
+    });
+    const queuedAnswers = await queuedCompletions;
+    const queuedSaved = await window.modera.conversations.get(queuedChat.id);
     const saved = await window.modera.conversations.get(chat.id);
     return {
       first,
       second,
       toolCount: saved.messages.filter((m) => m.role === "tool").length,
+      queuedAnswers,
+      queuedUsers: queuedSaved.messages.filter((m) => m.role === "user").map((m) => m.content),
       native:
         profile.modelConfigurations[profile.models[0]].cliReasoningOptions,
       efforts: profile.modelConfigurations[profile.models[0]].reasoningEfforts,
@@ -147,6 +176,8 @@ try {
   expect(result.efforts).toEqual([]);
   expect(result.native).toEqual([{ id: "deep-mode", label: "Deep mode" }]);
   expect(result.toolCount).toBe(2);
+  expect(result.queuedAnswers).toEqual(["", "ACP fixture answer"]);
+  expect(result.queuedUsers).toEqual(["queue-first", "queue-second"]);
   console.log(
     "Multi-CLI UI, disabled manual model persistence, ACP discovery, prompt and resume passed (fixture, no inference).",
   );

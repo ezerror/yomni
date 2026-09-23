@@ -111,6 +111,7 @@ export class ConversationService {
     projectId: string,
     message: ChatMessage,
     run: RunLifecycle,
+    queuedMessageId?: string,
   ): Promise<Conversation> {
     return this.serialize(id, async () => {
       const stored = await this.repository.get(id);
@@ -139,12 +140,18 @@ export class ConversationService {
           : message.content.trim().slice(0, 32) || current.title,
         run,
         updatedAt: message.createdAt,
-        messages: [
-          ...archiveInterruptedOutput(current),
-          ...(current.pendingInputs ?? []),
-          message,
-        ],
-        pendingInputs: [],
+        messages: queuedMessageId
+          ? [...archiveInterruptedOutput(current), message]
+          : [
+              ...archiveInterruptedOutput(current),
+              ...(current.pendingInputs ?? []),
+              message,
+            ],
+        pendingInputs: queuedMessageId
+          ? (current.pendingInputs ?? []).filter(
+              (item) => item.id !== queuedMessageId,
+            )
+          : [],
       };
       await this.repository.save(value);
       this.drafts.delete(id);
@@ -243,10 +250,29 @@ export class ConversationService {
         ? recoverToolExecution(stored)
         : stored;
       const now = new Date().toISOString();
-      if (observation && (status !== "completed" || observation.runId !== runId || observation.endMessageId !== message?.id || !current.messages.some(item => item.id === observation.startMessageId && item.role === "user"))) throw new Error("Invalid observation completion boundary");
+      if (
+        observation &&
+        (status !== "completed" ||
+          observation.runId !== runId ||
+          observation.endMessageId !== message?.id ||
+          !current.messages.some(
+            (item) =>
+              item.id === observation.startMessageId && item.role === "user",
+          ))
+      )
+        throw new Error("Invalid observation completion boundary");
       await this.repository.save({
         ...current,
-        ...(observation ? { pendingObservations: [...(current.pendingObservations ?? []).filter(item => item.runId !== runId), observation] } : {}),
+        ...(observation
+          ? {
+              pendingObservations: [
+                ...(current.pendingObservations ?? []).filter(
+                  (item) => item.runId !== runId,
+                ),
+                observation,
+              ],
+            }
+          : {}),
         messages:
           message && !current.messages.some((item) => item.id === message.id)
             ? [...current.messages, message]
@@ -269,22 +295,49 @@ export class ConversationService {
     });
   }
 
-  async pendingObservationIntents(): Promise<(import("@modera/contracts").PendingRunObservation & { sessionId: SessionId; projectId: string })[]> {
-    const result: (import("@modera/contracts").PendingRunObservation & { sessionId: SessionId; projectId: string })[] = [];
+  async pendingObservationIntents(): Promise<
+    (import("@modera/contracts").PendingRunObservation & {
+      sessionId: SessionId;
+      projectId: string;
+    })[]
+  > {
+    const result: (import("@modera/contracts").PendingRunObservation & {
+      sessionId: SessionId;
+      projectId: string;
+    })[] = [];
     for (const summary of await this.repository.list()) {
       if (summary.deletedAt) continue;
       const conversation = await this.repository.get(summary.id);
       if (!conversation || conversation.deletedAt) continue;
-      for (const intent of conversation.pendingObservations ?? []) result.push({ ...intent, sessionId: conversation.id, projectId: conversation.projectId });
+      for (const intent of conversation.pendingObservations ?? [])
+        result.push({
+          ...intent,
+          sessionId: conversation.id,
+          projectId: conversation.projectId,
+        });
     }
     return result;
   }
 
-  acknowledgeObservation(id: SessionId, projectId: string, runId: RunId): Promise<void> {
+  acknowledgeObservation(
+    id: SessionId,
+    projectId: string,
+    runId: RunId,
+  ): Promise<void> {
     return this.serialize(id, async () => {
       const current = await this.repository.get(id);
-      if (!current || current.projectId !== projectId || !current.pendingObservations?.some(item => item.runId === runId)) return;
-      await this.repository.save({ ...current, pendingObservations: current.pendingObservations.filter(item => item.runId !== runId) });
+      if (
+        !current ||
+        current.projectId !== projectId ||
+        !current.pendingObservations?.some((item) => item.runId === runId)
+      )
+        return;
+      await this.repository.save({
+        ...current,
+        pendingObservations: current.pendingObservations.filter(
+          (item) => item.runId !== runId,
+        ),
+      });
     });
   }
 
@@ -301,26 +354,57 @@ export class ConversationService {
     });
   }
 
-  delete(id: SessionId, cleanup?: { readonly owners: readonly string[]; readonly forgetDerivedData: boolean }): Promise<void> {
+  delete(
+    id: SessionId,
+    cleanup?: {
+      readonly owners: readonly string[];
+      readonly forgetDerivedData: boolean;
+    },
+  ): Promise<void> {
     return this.serialize(id, async () => {
-      const current = await this.repository.get(id) ?? this.drafts.get(id);
+      const current = (await this.repository.get(id)) ?? this.drafts.get(id);
       if (!current) return;
-      await this.repository.save(conversationTombstone({
-        ...current,
-        ...(current.deletedAt
-          ? (current.pendingPluginCleanup ? { pendingPluginCleanup: current.pendingPluginCleanup } : {})
-          : cleanup ? { pendingPluginCleanup: { ...cleanup, owners: [...new Set(cleanup.owners)] } } : {}),
-      }));
+      await this.repository.save(
+        conversationTombstone({
+          ...current,
+          ...(current.deletedAt
+            ? current.pendingPluginCleanup
+              ? { pendingPluginCleanup: current.pendingPluginCleanup }
+              : {}
+            : cleanup
+              ? {
+                  pendingPluginCleanup: {
+                    ...cleanup,
+                    owners: [...new Set(cleanup.owners)],
+                  },
+                }
+              : {}),
+        }),
+      );
       this.drafts.delete(id);
     });
   }
 
-  async pendingPluginCleanups(): Promise<(import("@modera/contracts").SessionDeletedEvent & { owners: readonly string[] })[]> {
-    const result: (import("@modera/contracts").SessionDeletedEvent & { owners: readonly string[] })[] = [];
+  async pendingPluginCleanups(): Promise<
+    (import("@modera/contracts").SessionDeletedEvent & {
+      owners: readonly string[];
+    })[]
+  > {
+    const result: (import("@modera/contracts").SessionDeletedEvent & {
+      owners: readonly string[];
+    })[] = [];
     for (const summary of await this.repository.list()) {
       const conversation = await this.repository.get(summary.id);
-      if (!conversation?.deletedAt || !conversation.pendingPluginCleanup?.owners.length) continue;
-      result.push({ sessionId: conversation.id, projectId: conversation.projectId, ...conversation.pendingPluginCleanup });
+      if (
+        !conversation?.deletedAt ||
+        !conversation.pendingPluginCleanup?.owners.length
+      )
+        continue;
+      result.push({
+        sessionId: conversation.id,
+        projectId: conversation.projectId,
+        ...conversation.pendingPluginCleanup,
+      });
     }
     return result;
   }
@@ -329,10 +413,15 @@ export class ConversationService {
     return this.serialize(id, async () => {
       const current = await this.repository.get(id);
       if (!current?.deletedAt || !current.pendingPluginCleanup) return;
-      await this.repository.save({ ...current, pendingPluginCleanup: {
-        ...current.pendingPluginCleanup,
-        owners: current.pendingPluginCleanup.owners.filter(id => id !== owner),
-      } });
+      await this.repository.save({
+        ...current,
+        pendingPluginCleanup: {
+          ...current.pendingPluginCleanup,
+          owners: current.pendingPluginCleanup.owners.filter(
+            (id) => id !== owner,
+          ),
+        },
+      });
     });
   }
 

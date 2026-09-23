@@ -1,5 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { spawnCli } from "./launch";
+import { terminateTree } from "./terminate-tree";
 import { createInterface } from "node:readline";
 
 export interface RpcMessage {
@@ -20,6 +21,7 @@ export interface AgentRpc {
   reject(id: number | string, message: string): void;
   subscribe(listener: (message: RpcMessage) => void): () => void;
   close(): void;
+  waitForExit?(): Promise<void>;
 }
 /** A private stdio process, never the desktop daemon or a shell command. */
 export class StdioRpc implements AgentRpc {
@@ -107,6 +109,17 @@ export class StdioRpc implements AgentRpc {
   close() {
     this.fail(new Error("CLI connection closed"));
   }
+  async waitForExit(): Promise<void> {
+    if (this.process.exitCode !== null || this.process.signalCode !== null)
+      return;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 3000);
+      this.process.once("close", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
   private send(value: unknown) {
     if (!this.closed)
       this.process.stdin.write(
@@ -129,6 +142,6 @@ export class StdioRpc implements AgentRpc {
         params: { message: error.message },
       });
     this.listeners.clear();
-    this.process.kill();
+    terminateTree(this.process);
   }
 }

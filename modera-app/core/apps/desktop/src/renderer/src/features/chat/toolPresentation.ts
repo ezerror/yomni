@@ -89,6 +89,8 @@ export function toolResult(message?: ChatMessage): {
   preview: string;
 } {
   const value = parsedResult(message);
+  if (message?.outcome === "failed")
+    return { failed: true, preview: message.content };
   if (value && typeof value === "object" && "error" in value)
     return { failed: true, preview: String(value.error) };
   return { failed: false, preview: message?.content ?? "" };

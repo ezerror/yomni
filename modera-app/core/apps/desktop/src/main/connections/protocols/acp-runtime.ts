@@ -15,7 +15,11 @@ import {
 } from "./acp-session";
 import { acpTool } from "./tool-events";
 import { imageInput } from "./image-input";
+import { fileInput } from "./file-input";
+import { pathToFileURL } from "node:url";
 import { sessionInput } from "./session-input";
+import { acpMcpServers } from "./acp-mcp";
+import { AcpClient } from "./acp-client";
 
 export class AcpRuntime implements AgentRuntime {
   constructor(
@@ -30,6 +34,11 @@ export class AcpRuntime implements AgentRuntime {
     let sessionId = "";
     let streaming = false;
     let configuration: Partial<AcpSession> = {};
+    const client = new AcpClient(
+      request.workspacePath ?? process.cwd(),
+      this.ports,
+      request,
+    );
     const unsubscribe = rpc.subscribe((message) => {
       if (
         message.method === "session/update" &&
@@ -48,7 +57,7 @@ export class AcpRuntime implements AgentRuntime {
     };
     request.signal.addEventListener("abort", abort, { once: true });
     try {
-      const handshake = await initializeAcp(rpc);
+      const handshake = await initializeAcp(rpc, true);
       const stored = await this.ports.load(request.sessionId);
       // Never replay a turn whose result may already have produced side effects.
       if (stored?.pending) sessionInput(request, stored);
@@ -59,6 +68,7 @@ export class AcpRuntime implements AgentRuntime {
           : undefined;
       const input = sessionInput(request, binding);
       const images = await imageInput(request, this.ports, binding);
+      const files = await fileInput(request, this.ports, binding);
       if (
         images.length &&
         !handshake.agentCapabilities?.promptCapabilities?.image
@@ -66,7 +76,10 @@ export class AcpRuntime implements AgentRuntime {
         throw new Error("This ACP CLI does not support images");
       const params = {
         cwd: request.workspacePath ?? process.cwd(),
-        mcpServers: [],
+        mcpServers: acpMcpServers(
+          handshake,
+          (await this.ports.mcpServers?.()) ?? [],
+        ),
       };
       let session: AcpSession;
       if (binding) {
@@ -112,6 +125,13 @@ export class AcpRuntime implements AgentRuntime {
                 data: image.data,
                 mimeType: image.mimeType,
               })),
+              ...files.map((file) => ({
+                type: "resource_link",
+                uri: pathToFileURL(file.path).href,
+                name: file.name,
+                mimeType: file.mimeType,
+                size: file.size,
+              })),
             ],
           },
           30 * 60_000,
@@ -130,6 +150,11 @@ export class AcpRuntime implements AgentRuntime {
           continue;
         }
         if (message.id !== undefined && message.method) {
+          if (client.accepts(message)) {
+            // A wait request must not block a subsequent kill request.
+            void client.handle(rpc, message, sessionId);
+            continue;
+          }
           if (message.method === "session/request_permission") {
             const options: Array<{ optionId: string; kind: string }> =
               params.options ?? [];
@@ -169,6 +194,7 @@ export class AcpRuntime implements AgentRuntime {
         }
       }
     } finally {
+      client.close();
       request.signal.removeEventListener("abort", abort);
       unsubscribe();
       rpc.close();

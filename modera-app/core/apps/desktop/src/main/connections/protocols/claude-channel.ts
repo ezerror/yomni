@@ -1,6 +1,7 @@
 import { createInterface } from "node:readline";
 import { spawnCli } from "../transport/launch";
 import { EventQueue } from "../transport/event-queue";
+import { terminateTree } from "../transport/terminate-tree";
 
 export interface ClaudeModelInfo {
   value: string;
@@ -129,6 +130,6 @@ export class ClaudeChannel {
     }
     this.pending.clear();
     this.lines.close();
-    this.child.kill();
+    terminateTree(this.child);
   }
 }

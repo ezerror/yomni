@@ -68,6 +68,7 @@ try {
         model: profile.models[0],
         reasoningEffort:
           profile.modelConfigurations[profile.models[0]].reasoningEfforts[0],
+        cliReasoning: profile.modelConfigurations[profile.models[0]].cliReasoningOptions?.find(option => option.id === "medium")?.id,
       };
       async function turn(content) {
         return new Promise((resolve, reject) => {
@@ -108,18 +109,78 @@ try {
       const second = await turn(
         "Reply with only RESUMED. Do not use tools, read files, or modify anything.",
       );
+      const queued = await new Promise(async (resolve, reject) => {
+        const answers = [];
+        const timer = setTimeout(() => {
+          off();
+          reject(new Error("Live queued CLI smoke timed out"));
+        }, 120000);
+        const off = window.modera.runs.onEvent((event) => {
+          if (event.sessionId !== conversation.id) return;
+          if (event.type === "run.failed") {
+            clearTimeout(timer);
+            off();
+            reject(new Error(event.message));
+          }
+          if (event.type === "run.completed") {
+            answers.push(event.message.content);
+            if (answers.length === 2) {
+              clearTimeout(timer);
+              off();
+              resolve(answers);
+            }
+          }
+        });
+        try {
+          const started = await window.modera.runs.start({
+            sessionId: conversation.id,
+            projectId: "default",
+            selection,
+            content: "Reply with only FIRST. Do not use tools, read files, or modify anything.",
+          });
+          await window.modera.runs.enqueue({
+            runId: started.runId,
+            sessionId: conversation.id,
+            projectId: "default",
+            content: "Reply with only SECOND. Do not use tools, read files, or modify anything.",
+          });
+        } catch (error) {
+          clearTimeout(timer);
+          off();
+          reject(error);
+        }
+      });
+      const processEvents = [];
+      const offProcess = window.modera.runs.onEvent((event) => {
+        if (event.sessionId === conversation.id &&
+            ["tool.started", "tool.finished", "model.thinking.delta"].includes(event.type))
+          processEvents.push(event);
+      });
+      const toolAnswer = await turn(
+        "Use the terminal tool to run pwd once, then reply with the working directory. Do not modify files.",
+      );
+      offProcess();
       const saved = await window.modera.conversations.get(conversation.id);
       return {
         first,
         second,
-        assistantCount: saved.messages.filter((m) => m.role === "assistant")
+        queued,
+        toolAnswer,
+        processTypes: processEvents.map(event => event.type),
+        savedToolCount: saved.messages.filter((m) => m.role === "tool").length,
+        assistantCount: saved.messages.filter((m) => m.role === "assistant" && !m.toolCalls?.length)
           .length,
       };
     });
     expect(result.first).toContain("OK");
     expect(result.second).toContain("RESUMED");
-    expect(result.assistantCount).toBe(2);
-    console.log("Live CLI text turn, resume and assistant persistence passed.");
+    expect(result.queued[0]).toContain("FIRST");
+    expect(result.queued[1]).toContain("SECOND");
+    expect(result.assistantCount).toBe(5);
+    expect(result.processTypes).toContain("tool.started");
+    expect(result.processTypes).toContain("tool.finished");
+    expect(result.savedToolCount).toBeGreaterThan(0);
+    console.log("Live CLI text, queued turn, tool lifecycle and assistant persistence passed.", result.processTypes);
   }
   console.log(
     "CLI discovery, settings persistence and chat selection passed.",

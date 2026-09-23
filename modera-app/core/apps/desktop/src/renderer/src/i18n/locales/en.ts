@@ -392,7 +392,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "connections.scanning": "Detecting…",
   "connections.notFound": "CLI not found; enter its executable path",
   "connections.launchArgs": "Launch arguments (one per line)",
-  "connections.imagesOnly": "This CLI connection accepts PNG/JPEG image attachments only",
+  "connections.imagesOnly": "This CLI accepts PDF, TXT, Markdown, JSON, and PNG/JPEG images when supported by the model",
   "connections.cliType": "Local CLI",
   "connections.inspectOnly": "Check connection",
   "connections.manualHint": "Discover models from the CLI, or enter a model ID you know is available.",

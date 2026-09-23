@@ -375,7 +375,7 @@ export const zhCN = {
   "connections.scanning": "正在检测…",
   "connections.notFound": "未找到当前 CLI，可手动填写路径",
   "connections.launchArgs": "启动参数（每行一个参数）",
-  "connections.imagesOnly": "当前 CLI 接入仅支持 PNG/JPEG 图片附件",
+  "connections.imagesOnly": "当前 CLI 支持 PDF、TXT、Markdown、JSON，以及模型支持的 PNG/JPEG 图片",
   "connections.cliType": "本机 CLI",
   "connections.inspectOnly": "检测连接",
   "connections.manualHint": "从 CLI 获取模型，或输入你已确认可用的模型 ID。",

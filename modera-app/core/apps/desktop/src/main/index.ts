@@ -1,4 +1,4 @@
-import { cliImageResolver } from "./connections/image-resolver";
+import { cliFileResolver, cliImageResolver } from "./connections/image-resolver";
 import { ConnectionService } from "./connections/connection-service";
 import { ConnectionStore } from "./connections/connection-store";
 import { registerConnections } from "./connections/register-connections";
@@ -65,12 +65,16 @@ import { RevisionPreviewRunner } from "./plugins/revision-preview";
 
 async function trustedShippedPlugins(root: string, configFile: string) {
   const config = parse(await readFile(configFile, "utf8"));
-  const selected = new Set(Object.keys(config?.profiles?.default?.plugins ?? {}));
+  const selected = new Set(
+    Object.keys(config?.profiles?.default?.plugins ?? {}),
+  );
   const paths: Record<string, string> = {};
-  const entries = await readdir(root, { withFileTypes: true }).catch((error) => {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  });
+  const entries = await readdir(root, { withFileTypes: true }).catch(
+    (error) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    },
+  );
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const directory = join(root, entry.name);
@@ -85,7 +89,8 @@ async function trustedShippedPlugins(root: string, configFile: string) {
 
 app.setName("Modera");
 // Use the product data directory unless an explicit isolated path is supplied.
-if (!process.env.MODERA_TEST_DATA && !process.env.MODERA_DATA_DIR) app.setPath("userData", join(app.getPath("appData"), "Modera"));
+if (!process.env.MODERA_TEST_DATA && !process.env.MODERA_DATA_DIR)
+  app.setPath("userData", join(app.getPath("appData"), "Modera"));
 // Explicit data location supports portable installations and isolated acceptance runs.
 if (process.env.MODERA_DATA_DIR)
   app.setPath("userData", resolve(process.env.MODERA_DATA_DIR));
@@ -302,13 +307,24 @@ app.whenReady().then(async () => {
   );
   await approvalGrants.initialize();
   const approvals = new ApprovalService(approvalGrants);
-  const connections = new ConnectionService(new ConnectionStore(join(app.getPath("userData"), "connections")), url => shell.openExternal(url));
-  connections.approve = (input, context) => approvals.request({ id: crypto.randomUUID(), name: "cli.external-action", input }, context, "CLI 操作确认");
+  const connections = new ConnectionService(
+    new ConnectionStore(join(app.getPath("userData"), "connections")),
+    (url) => shell.openExternal(url),
+  );
+  connections.approve = (input, context) =>
+    approvals.request(
+      { id: crypto.randomUUID(), name: "cli.external-action", input },
+      context,
+      "CLI 操作确认",
+    );
   connections.image = cliImageResolver(attachments);
+  connections.file = cliFileResolver(attachments);
   models.connections = connections;
   registerConnections(connections);
   app.on("before-quit", () => connections.close());
   const mcp = new McpService(join(dataPath, "mcp.json"), registry);
+  connections.mcpServers = async () =>
+    (await mcp.list()).filter((server) => server.enabled);
   // Restore saved connections without delaying the first window on unavailable servers.
   void mcp
     .initialize()

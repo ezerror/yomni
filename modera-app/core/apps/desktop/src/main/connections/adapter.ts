@@ -15,6 +15,10 @@ export interface ThreadBinding {
 }
 export interface RuntimePorts {
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
+  file?(id: string): Promise<{ path: string; mimeType: string; name: string; size: number }>;
+  mcpServers?(): Promise<
+    readonly import("@modera/contracts").McpServerConfig[]
+  >;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
   approve(input: unknown, context: ToolContext): Promise<boolean>;

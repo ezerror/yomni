@@ -8,27 +8,52 @@ export function codexTool(
   if (
     !["item/started", "item/completed"].includes(method) ||
     !item?.id ||
-    !["commandExecution", "fileChange", "mcpToolCall", "webSearch"].includes(
-      item.type,
-    )
+    ![
+      "commandExecution",
+      "fileChange",
+      "mcpToolCall",
+      "dynamicToolCall",
+      "webSearch",
+      "imageGeneration",
+      "collabAgentToolCall",
+    ].includes(item.type)
   )
     return;
   return {
     type: "external-tool",
     id: item.id,
-    name: item.type,
-    input: item.command ?? item.arguments ?? item.changes ?? item.query ?? {},
+    name:
+      item.type === "mcpToolCall"
+        ? `${item.server ?? "mcp"}/${item.tool ?? "tool"}`
+        : item.type === "dynamicToolCall"
+          ? (item.tool ?? item.type)
+          : item.type,
+    input: item.command
+      ? { command: item.command }
+      : (item.arguments ??
+        (item.changes ? { changes: item.changes } : undefined) ??
+        item.action ??
+        (item.prompt ? { prompt: item.prompt } : undefined) ??
+        {}),
     status:
       method === "item/started"
         ? "running"
-        : item.status === "failed" || item.status === "declined"
+        : ["failed", "declined", "error"].includes(item.status)
           ? "failed"
           : "completed",
     output: String(
       item.aggregatedOutput ??
+        item.result?.content
+          ?.map(
+            (entry: { text?: string }) => entry.text ?? JSON.stringify(entry),
+          )
+          .join("\n") ??
+        item.contentItems
+          ?.map((entry: unknown) => JSON.stringify(entry))
+          .join("\n") ??
         (item.result
           ? JSON.stringify(item.result)
-          : (item.error?.message ?? "")),
+          : (item.error?.message ?? item.error ?? "")),
     ),
   };
 }

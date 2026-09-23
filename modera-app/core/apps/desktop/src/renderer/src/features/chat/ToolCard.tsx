@@ -11,6 +11,7 @@ import type {
   ChatMessage,
   ToolCall,
   ToolDefinition,
+  ToolPresentation,
 } from "@modera/contracts";
 import {
   parsedResult,
@@ -25,6 +26,7 @@ export function ToolCard({
   call,
   message,
   definition,
+  icon,
   label,
   state,
   zh,
@@ -35,6 +37,7 @@ export function ToolCard({
   call: ToolCall;
   message?: ChatMessage;
   definition?: ToolDefinition;
+  icon?: ToolPresentation["icon"];
   label: string;
   state: ToolState;
   zh: boolean;
@@ -87,7 +90,7 @@ export function ToolCard({
     ) : (
       <div className={`tool-live-stage ${state}`} role="status">
         <div className="tool-live-orbit">
-          <ToolIcon name={presentation?.icon} size={24} />
+          <ToolIcon name={presentation?.icon ?? icon} size={24} />
         </div>
         <div>
           <strong>
@@ -138,7 +141,7 @@ export function ToolCard({
           )}
         </span>
         <span className="tool-badge">
-          <ToolIcon name={presentation?.icon} size={12} />
+          <ToolIcon name={presentation?.icon ?? icon} size={12} />
           {label}
         </span>
         {target && (
@@ -176,7 +179,7 @@ export function ToolCard({
         <div className="tool-node-detail">
           <div className="tool-detail-heading">
             <span className="tool-detail-icon">
-              <ToolIcon name={presentation?.icon} size={18} />
+              <ToolIcon name={presentation?.icon ?? icon} size={18} />
             </span>
             <div>
               <strong>{label}</strong>

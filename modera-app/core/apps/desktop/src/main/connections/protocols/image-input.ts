@@ -14,14 +14,9 @@ export async function imageInput(
     : -1;
   const attachments = request.messages
     .slice(index + 1)
-    .flatMap((message) => message.attachments ?? []);
+    .flatMap((message) => message.attachments ?? [])
+    .filter((file) => ["image/png", "image/jpeg"].includes(file.mimeType));
   if (!attachments.length) return [];
   if (!ports.image) throw new Error("CLI attachment forwarding is unavailable");
-  if (
-    attachments.some(
-      (file) => !["image/png", "image/jpeg"].includes(file.mimeType),
-    )
-  )
-    throw new Error("This CLI currently accepts PNG/JPEG attachments only");
   return Promise.all(attachments.map((file) => ports.image!(file.id)));
 }

@@ -1,14 +1,8 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import {
-  delimiter,
-  dirname,
-  extname,
-  isAbsolute,
-  join,
-  resolve,
-} from "node:path";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
+import { toolchainDirs } from "./toolchain-dirs";
 
 function file(path: string) {
   try {
@@ -17,19 +11,27 @@ function file(path: string) {
     return false;
   }
 }
+/** Codex Desktop installs versioned native binaries outside npm and the usual PATH. */
+function codexDesktopBins(executable: string, env: NodeJS.ProcessEnv) {
+  if (!/^codex(?:\.exe)?$/i.test(executable)) return [];
+  const localAppData = env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
+  const bin = join(localAppData, "OpenAI", "Codex", "bin");
+  try {
+    return readdirSync(bin, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(bin, entry.name));
+  } catch {
+    return [];
+  }
+}
 /** Resolve npm's Windows shims to their Node entrypoint; never concatenate shell commands. */
-export function resolveLaunch(
+export function resolveLaunchCandidates(
   executable: string,
   env: NodeJS.ProcessEnv = process.env,
 ) {
-  const pathValue =
-    Object.entries(env).find(([key]) => key.toLowerCase() === "path")?.[1] ??
-    "";
   const directories = [
-    ...pathValue.split(delimiter),
-    join(homedir(), ".local", "bin"),
-    join(homedir(), ".cargo", "bin"),
-    ...(env.APPDATA ? [join(env.APPDATA, "npm")] : []),
+    ...toolchainDirs(env),
+    ...codexDesktopBins(executable, env),
   ];
   const extensions =
     process.platform === "win32" && !extname(executable)
@@ -39,9 +41,18 @@ export function resolveLaunch(
     isAbsolute(executable) || /[/\\]/.test(executable)
       ? [resolve(executable)]
       : directories.filter(Boolean).map((dir) => join(dir, executable));
-  const path = bases
-    .flatMap((base) => extensions.map((ext) => base + ext))
-    .find(file);
+  return [
+    ...new Set(
+      bases.flatMap((base) => extensions.map((ext) => base + ext)).filter(file),
+    ),
+  ];
+}
+/** Resolve npm's Windows shims to their Node entrypoint; never concatenate shell commands. */
+export function resolveLaunch(
+  executable: string,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const path = resolveLaunchCandidates(executable, env)[0];
   if (!path) throw new Error(`CLI executable not found: ${executable}`);
   if (/\.(cmd|bat)$/i.test(path)) {
     const source = readFileSync(path, "utf8");
@@ -78,6 +89,7 @@ export function spawnCli(
   const launch = resolveLaunch(executable, options.env);
   const child = spawn(launch.executable, [...launch.args, ...args], {
     shell: false,
+    detached: process.platform !== "win32",
     windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
     env: launch.env,

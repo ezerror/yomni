@@ -39,7 +39,7 @@ export function CliDiscovery({
       </button>
       {selected && (
         <small role="status">
-          {selected.version || t("connections.notFound")}
+          {selected.version || selected.error || t("connections.notFound")}
         </small>
       )}
       {error && <small role="alert">{error}</small>}

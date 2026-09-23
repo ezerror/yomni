@@ -8,6 +8,7 @@ import {
 } from "../apps/desktop/src/main/connections/protocols/acp-session";
 import type { AgentRpc } from "../apps/desktop/src/main/connections/transport/stdio-rpc";
 import { imageInput } from "../apps/desktop/src/main/connections/protocols/image-input";
+import { fileInput } from "../apps/desktop/src/main/connections/protocols/file-input";
 import type { ModelRequest, RunEvent, ChatMessage } from "@modera/contracts";
 import { CliToolProjection } from "../apps/desktop/src/main/connections/tool-projection";
 import {
@@ -86,7 +87,7 @@ it("forwards only new-turn image IDs and rejects other file formats", async () =
   });
   expect(seen).toEqual(["new-image"]);
   await expect(
-    imageInput(
+    fileInput(
       {
         ...request,
         messages: [
@@ -101,7 +102,7 @@ it("forwards only new-turn image IDs and rejects other file formats", async () =
       },
       ports,
     ),
-  ).rejects.toThrow("PNG/JPEG");
+  ).rejects.toThrow("forwarding is unavailable");
 });
 it("persists CLI tool evidence without asking Modera to execute it or clearing the draft", async () => {
   const messages: ChatMessage[] = [];
@@ -116,6 +117,12 @@ it("persists CLI tool evidence without asking Modera to execute it or clearing t
       events.push(event);
     },
   );
+  await projection.accept({
+    type: "external-tool",
+    id: "1",
+    name: "Bash",
+    status: "running",
+  });
   await projection.accept({
     type: "external-tool",
     id: "1",
@@ -139,6 +146,7 @@ it("persists CLI tool evidence without asking Modera to execute it or clearing t
   });
   expect(messages).toHaveLength(2);
   expect(messages[1]?.content).toBe("fixture");
+  expect(messages[0]?.toolCalls?.[0]?.input).toEqual({ command: "echo fixture" });
   expect(events.at(-1)).toMatchObject({
     type: "run.step.saved",
     preserveDraft: true,

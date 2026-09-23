@@ -10,6 +10,8 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { codexUsage } from "./usage";
 import { codexTool } from "./tool-events";
 import { imageInput } from "./image-input";
+import { fileInput, fileReferences } from "./file-input";
+import { codexWriterRequest } from "./codex-writer";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 export type { ThreadBinding } from "../adapter";
 export interface CodexRuntimePorts extends RuntimePorts {
@@ -30,6 +32,7 @@ export class CodexRuntime implements AgentRuntime {
     let wake: (() => void) | undefined;
     const queue: RpcMessage[] = [];
     let usage: ReturnType<typeof codexUsage>;
+    let reasoningSource: "summary" | "text" | undefined;
     let threadId = "";
     let turnId = "";
     let watchdog: ReturnType<typeof setTimeout> | undefined;
@@ -56,17 +59,22 @@ export class CodexRuntime implements AgentRuntime {
     try {
       request.signal.throwIfAborted();
       const binding = await this.ports.load(request.sessionId);
-      const thread = await rpc.request(
-        binding ? "thread/resume" : "thread/start",
-        {
-          ...(binding ? { threadId: binding.threadId } : {}),
-          model: this.selection.model,
-          cwd: request.workspacePath,
-          approvalPolicy: "on-request",
-          approvalsReviewer: "user",
-          sandbox: "workspace-write",
-        },
-      );
+      const threadParams = {
+        ...(binding ? { threadId: binding.threadId } : {}),
+        model: this.selection.model,
+        cwd: request.workspacePath,
+        approvalPolicy: "on-request",
+        approvalsReviewer: "user",
+        sandbox: "workspace-write",
+      };
+      const thread = binding
+        ? await codexWriterRequest<any>(
+            rpc,
+            "thread/resume",
+            threadParams,
+            request.signal,
+          )
+        : await rpc.request<any>("thread/start", threadParams);
       threadId = thread.thread.id;
       if (binding?.pending) {
         const turns = thread.thread.turns;
@@ -96,23 +104,36 @@ export class CodexRuntime implements AgentRuntime {
         .join("\n\n");
       const last = request.messages.at(-1)!;
       const images = await imageInput(request, this.ports, binding);
+      const files = await fileInput(request, this.ports, binding);
       // Save the binding before starting: a crashed request is never silently replayed.
       await this.ports.save(request.sessionId, {
         threadId,
         lastMessageId: last.id,
         pending: true,
       });
-      const started = await rpc.request("turn/start", {
-        threadId,
-        model: this.selection.model,
+      const started = await codexWriterRequest<any>(
+        rpc,
+        "turn/start",
+        {
+          threadId,
+          model: this.selection.model,
         ...(this.selection.cliReasoning
-          ? { effort: this.selection.cliReasoning }
-          : {}),
-        input: [
-          { type: "text", text, text_elements: [] },
-          ...images.map((image) => ({ type: "localImage", path: image.path })),
-        ],
-      });
+          ? { effort: this.selection.cliReasoning, summary: "auto" }
+            : {}),
+          input: [
+            {
+              type: "text",
+              text: text + fileReferences(files),
+              text_elements: [],
+            },
+            ...images.map((image) => ({
+              type: "localImage",
+              path: image.path,
+            })),
+          ],
+        },
+        request.signal,
+      );
       turnId = started.turn.id;
       while (true) {
         request.signal.throwIfAborted();
@@ -148,7 +169,18 @@ export class CodexRuntime implements AgentRuntime {
         if (message.method === "item/agentMessage/delta") {
           yield { type: "text-delta", text: String(params.delta ?? "") };
         } else if (message.method === "item/reasoning/summaryTextDelta") {
-          yield { type: "thinking-delta", text: String(params.delta ?? "") };
+          if (!reasoningSource || reasoningSource === "summary") {
+            reasoningSource = "summary";
+            yield { type: "thinking-delta", text: String(params.delta ?? "") };
+          }
+        } else if (message.method === "item/reasoning/textDelta") {
+          if (!reasoningSource || reasoningSource === "text") {
+            reasoningSource = "text";
+            yield { type: "thinking-delta", text: String(params.delta ?? "") };
+          }
+        } else if (message.method === "item/reasoning/summaryPartAdded") {
+          if (reasoningSource === "summary")
+            yield { type: "thinking-delta", text: "\n\n" };
         } else if (
           message.method === "turn/completed" &&
           params.turn?.id === turnId
@@ -171,6 +203,7 @@ export class CodexRuntime implements AgentRuntime {
       if (watchdog) clearTimeout(watchdog);
       unsubscribe();
       rpc.close();
+      await rpc.waitForExit?.();
     }
   }
 }

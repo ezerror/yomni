@@ -1,11 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
-import type {
-  ChatMessage,
-  ToolCall,
-  ToolDefinition,
-} from "@modera/contracts";
+import type { ChatMessage, ToolCall, ToolDefinition } from "@modera/contracts";
 import { toolResult } from "./toolPresentation";
 import "./tools.css";
 import "./tool-cards.css";
@@ -13,6 +9,7 @@ import { PluginToolResult } from "../plugin-ui/PluginToolResult";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { localizeMetadata } from "@modera/contracts";
 import { ToolCard } from "./ToolCard";
+import { cliToolPresentation } from "./cliToolPresentation";
 export function ToolTimeline({
   calls,
   results,
@@ -49,10 +46,12 @@ export function ToolTimeline({
   const wasRunning = useRef(false);
   useEffect(() => {
     if (running || wasRunning.current)
-      setExpanded(new Set([
-        ...(pendingId && !manual.current.has(pendingId) ? [pendingId] : []),
-        ...[...manual.current].filter(([, open]) => open).map(([id]) => id),
-      ]));
+      setExpanded(
+        new Set([
+          ...(pendingId && !manual.current.has(pendingId) ? [pendingId] : []),
+          ...[...manual.current].filter(([, open]) => open).map(([id]) => id),
+        ]),
+      );
     wasRunning.current = running;
   }, [pendingId, running]);
   if (!calls.length) return null;
@@ -69,6 +68,10 @@ export function ToolTimeline({
           const definition = (definitions ?? tools).find(
             (tool) => tool.id === call.name.replace(/-/g, "_"),
           );
+          const cli = cliToolPresentation(
+            call.name,
+            i18n.language.startsWith("zh"),
+          );
           const state = message
             ? result.failed
               ? "failed"
@@ -82,10 +85,11 @@ export function ToolTimeline({
               call={call}
               {...(message ? { message } : {})}
               {...(definition ? { definition } : {})}
+              {...(cli ? { icon: cli.icon } : {})}
               label={
                 definition
                   ? localizeMetadata(definition, i18n.language).title
-                  : (call.title ?? call.name)
+                  : (cli?.label ?? call.title ?? call.name)
               }
               state={state}
               zh={i18n.language.startsWith("zh")}
@@ -99,8 +103,13 @@ export function ToolTimeline({
                     failed={result.failed}
                     call={call}
                     onLive={() => {
-                      if (!manual.current.has(call.id) && !expanded.has(call.id))
-                        setExpanded((current) => new Set([...current, call.id]));
+                      if (
+                        !manual.current.has(call.id) &&
+                        !expanded.has(call.id)
+                      )
+                        setExpanded(
+                          (current) => new Set([...current, call.id]),
+                        );
                     }}
                     {...(message && !result.failed
                       ? { result: message.content }

@@ -36,6 +36,8 @@ export type ModelAdapterFactory = (
 
 interface ActiveRun {
   readonly external: boolean;
+  readonly profileId: string;
+  readonly model: string;
   readonly pause: RunPause;
   readonly projectId: string;
   acceptingInput: boolean;
@@ -396,7 +398,7 @@ export class RunService {
     await Promise.all([this.replay?.close(), this.cleanupRunning]);
   }
   private readonly active = new Map<RunId, ActiveRun>();
-  private readonly starting = new Set<StartRunInput["sessionId"]>();
+  private readonly starting = new Map<StartRunInput["sessionId"], symbol>();
   private readonly pendingTerminals = new Map<
     StartRunInput["sessionId"],
     PendingTerminal
@@ -449,16 +451,22 @@ export class RunService {
     // Reserve before profile/storage awaits: a competing start must never
     // reconcile the checkpoint belonging to a live execution.
     if (this.starting.has(input.sessionId))
-      throw new Error("当前对话已有任务正在运行");
-    this.starting.add(input.sessionId);
+      throw new Error("当前对话已有任务正在启动");
+    const token = Symbol("starting run");
+    this.starting.set(input.sessionId, token);
     try {
-      return await this.startReserved(input);
+      return await this.startReserved(input, undefined, token);
     } finally {
-      this.starting.delete(input.sessionId);
+      if (this.starting.get(input.sessionId) === token)
+        this.starting.delete(input.sessionId);
     }
   }
 
-  private async startReserved(input: StartRunInput): Promise<StartedRun> {
+  private async startReserved(
+    input: StartRunInput,
+    queued?: ChatMessage,
+    token?: symbol,
+  ): Promise<StartedRun> {
     const content = input.content.trim();
     const workspacePath = this.workspacePath(input.projectId);
     if (!content && !input.attachmentIds?.length)
@@ -467,13 +475,29 @@ export class RunService {
     if (
       [...this.active.values()].some((run) => run.sessionId === input.sessionId)
     ) {
-      throw new Error("当前对话已有任务正在运行");
+      throw new Error("当前对话已有任务仍在执行");
     }
     await this.reconcileStart(input.sessionId, input.projectId);
     await this.reconcileTerminal(input.sessionId, input.projectId);
     const profile = await this.models.resolve(input.selection.profileId);
-    if (profile.connection?.kind === "agent" && attachments.length && (!profile.modelConfigurations?.[input.selection.model]?.cliImages || attachments.some(file => !["image/png", "image/jpeg"].includes(file.mimeType)))) throw new Error("当前 CLI 模型仅在支持图片时接受 PNG/JPEG 附件");
-    if (!profile.models.includes(input.selection.model)) throw new Error("所选模型未启用");
+    if (
+      profile.connection?.kind === "agent" &&
+      attachments.some((file) => {
+        const config = profile.modelConfigurations?.[input.selection.model];
+        return ["image/png", "image/jpeg"].includes(file.mimeType)
+          ? !config?.cliImages
+          : !config?.cliFiles ||
+              ![
+                "application/pdf",
+                "text/plain",
+                "text/markdown",
+                "application/json",
+              ].includes(file.mimeType);
+      })
+    )
+      throw new Error("当前 CLI 不支持该附件格式");
+    if (!profile.models.includes(input.selection.model))
+      throw new Error("所选模型未启用");
     if (!profile.enabled)
       throw new Error("该 API 配置已禁用，请选择已启用的配置");
     await this.conversations.recoverToolExecution(
@@ -490,7 +514,7 @@ export class RunService {
       conversation = await this.conversations.beginRun(
         input.sessionId,
         input.projectId,
-        {
+        queued ?? {
           id: randomUUID(),
           role: "user",
           content,
@@ -505,6 +529,7 @@ export class RunService {
           startedAt: now,
           updatedAt: now,
         },
+        queued?.id,
       );
     } catch (error) {
       // Keep the attempt if verification is temporarily unreadable. A later
@@ -518,6 +543,8 @@ export class RunService {
       this.pendingStarts.delete(input.sessionId);
     this.active.set(runId, {
       external: profile.connection?.kind === "agent",
+      profileId: input.selection.profileId,
+      model: input.selection.model,
       pause: new RunPause(async (state) => {
         await this.conversations.updateRun(input.sessionId, runId, {
           status: state === "requested" ? "pause-requested" : state,
@@ -547,6 +574,8 @@ export class RunService {
         this.active.delete(runId);
         throw new Error("对话已删除");
       }
+      if (token && this.starting.get(input.sessionId) === token)
+        this.starting.delete(input.sessionId);
       void this.execute(
         input,
         runId,
@@ -618,8 +647,25 @@ export class RunService {
       content.length > 100_000
     )
       throw new Error("无效的追加指令");
-    if (active.external) throw new Error("请等待 CLI 任务完成后再发送消息");
     const attachments = await this.resolveAttachments(input.attachmentIds);
+    if (active.external && attachments.length) {
+      const profile = await this.models.resolve(active.profileId);
+      const config = profile.modelConfigurations?.[active.model];
+      if (
+        attachments.some((file) =>
+          ["image/png", "image/jpeg"].includes(file.mimeType)
+            ? !config?.cliImages
+            : !config?.cliFiles ||
+              ![
+                "application/pdf",
+                "text/plain",
+                "text/markdown",
+                "application/json",
+              ].includes(file.mimeType),
+        )
+      )
+        throw new Error("当前 CLI 不支持该附件格式");
+    }
     await this.conversations.queueInput(
       input.sessionId,
       input.projectId,
@@ -640,6 +686,32 @@ export class RunService {
       sessionId: input.sessionId,
       runId: input.runId,
     });
+  }
+
+  private async continueQueued(input: StartRunInput) {
+    if (this.starting.has(input.sessionId)) return;
+    const token = Symbol("queued CLI turn");
+    this.starting.set(input.sessionId, token);
+    try {
+      const queued = (
+        await this.conversations.readPendingInputs(input.sessionId, () => {})
+      )[0];
+      if (!queued) return;
+      await this.startReserved(
+        {
+          ...input,
+          content: queued.content,
+          attachmentIds: queued.attachments?.map((file) => file.id) ?? [],
+        },
+        queued,
+        token,
+      );
+    } catch (error) {
+      console.warn("[CLI queued input]", error);
+    } finally {
+      if (this.starting.get(input.sessionId) === token)
+        this.starting.delete(input.sessionId);
+    }
   }
 
   private async resolveAttachments(ids?: readonly string[]) {
@@ -669,9 +741,14 @@ export class RunService {
     controller: AbortController,
     workspacePath?: string,
   ): Promise<void> {
-    const cliTools = new CliToolProjection(input.sessionId, runId,
-      async messages => { await this.conversations.appendToolTurn(input.sessionId, messages); },
-      event => this.publish(event));
+    const cliTools = new CliToolProjection(
+      input.sessionId,
+      runId,
+      async (messages) => {
+        await this.conversations.appendToolTurn(input.sessionId, messages);
+      },
+      (event) => this.publish(event),
+    );
     let content = "";
     let thinking = "";
     let messagePhase: ChatMessage["phase"];
@@ -705,25 +782,29 @@ export class RunService {
         sessionId: input.sessionId,
         runId,
       });
-      const loop = profile.connection?.kind === "agent" && this.models.connections
-        ? await this.models.connections.runtime(profile.id, input)
-        : this.createAgent({
-        ...(this.collectContext ? { collectContext: this.collectContext } : {}),
-        ...(this.collectPromptSections
-          ? { collectPromptSections: this.collectPromptSections }
-          : {}),
-        waitForResume: (signal) => this.active.get(runId)!.pause.wait(signal),
-        takeInput: (finishing) =>
-          this.conversations.readPendingInputs(input.sessionId, () => {
-            const active = this.active.get(runId);
-            if (finishing && active) active.acceptingInput = false;
-          }),
-        context: resolveModelBudget(profile, input.selection.model),
-        model: this.createAdapter(profile, input),
-        diagnostics: (event) =>
-          console.info("[AgentLoop]", { runId, ...event }),
-        ...(this.executor ? { executor: this.executor } : {}),
-      });
+      const loop =
+        profile.connection?.kind === "agent" && this.models.connections
+          ? await this.models.connections.runtime(profile.id, input)
+          : this.createAgent({
+              ...(this.collectContext
+                ? { collectContext: this.collectContext }
+                : {}),
+              ...(this.collectPromptSections
+                ? { collectPromptSections: this.collectPromptSections }
+                : {}),
+              waitForResume: (signal) =>
+                this.active.get(runId)!.pause.wait(signal),
+              takeInput: (finishing) =>
+                this.conversations.readPendingInputs(input.sessionId, () => {
+                  const active = this.active.get(runId);
+                  if (finishing && active) active.acceptingInput = false;
+                }),
+              context: resolveModelBudget(profile, input.selection.model),
+              model: this.createAdapter(profile, input),
+              diagnostics: (event) =>
+                console.info("[AgentLoop]", { runId, ...event }),
+              ...(this.executor ? { executor: this.executor } : {}),
+            });
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
       for await (const event of loop.run({
@@ -737,7 +818,8 @@ export class RunService {
         signal: controller.signal,
       })) {
         if (event.type === "external-tool") {
-          if (profile.connection?.kind !== "agent") throw new Error("External tool events require a CLI connection");
+          if (profile.connection?.kind !== "agent")
+            throw new Error("External tool events require a CLI connection");
           await cliTools.accept(event);
         } else if (event.type === "context-usage") {
           metrics.setContext(
@@ -886,7 +968,9 @@ export class RunService {
         runId,
         status: "completed",
         message: assistantMessage,
-        ...(this.observeRun && startMessage && profile.connection?.kind !== "agent"
+        ...(this.observeRun &&
+        startMessage &&
+        profile.connection?.kind !== "agent"
           ? {
               observation: {
                 runId,
@@ -897,12 +981,24 @@ export class RunService {
             }
           : {}),
       });
-      await this.publishCommitted({
-        type: "run.completed",
-        sessionId: input.sessionId,
-        runId,
-        message: assistantMessage,
-      });
+      const active = this.active.get(runId);
+      if (active) active.acceptingInput = false;
+      const hasQueuedInput =
+        profile.connection?.kind === "agent" &&
+        (await this.conversations.readPendingInputs(input.sessionId, () => {})).length > 0;
+      await this.publishCommitted(
+        {
+          type: "run.completed",
+          sessionId: input.sessionId,
+          runId,
+          message: assistantMessage,
+        },
+        () => {
+          this.active.delete(runId);
+          if (hasQueuedInput)
+            void this.continueQueued(input);
+        },
+      );
     } catch (error) {
       // The original terminal identity stays pending until storage can confirm it.
       // Never reinterpret an ambiguous commit as a new model failure.
@@ -1033,7 +1129,7 @@ export class RunService {
     }
   }
 
-  private async publishCommitted(event: RunEvent): Promise<void> {
+  private async publishCommitted(event: RunEvent, beforeEmit?: () => void): Promise<void> {
     try {
       await this.journal.append({
         sessionId: event.sessionId,
@@ -1045,6 +1141,7 @@ export class RunService {
     } catch (error) {
       console.warn("[RunService] terminal event journal unavailable", error);
     }
+    beforeEmit?.();
     try {
       this.emit(this.live.apply(event));
     } catch {

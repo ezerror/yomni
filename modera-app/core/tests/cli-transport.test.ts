@@ -1,9 +1,10 @@
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 import { StdioRpc } from "../apps/desktop/src/main/connections/transport/stdio-rpc";
 import { resolveLaunch } from "../apps/desktop/src/main/connections/transport/launch";
+import { discoverClis } from "../apps/desktop/src/main/connections/discovery";
 
 it("performs stdio RPC against a real child and rejects disconnected requests", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-rpc-"));
@@ -37,6 +38,69 @@ it("resolves npm wrappers without executing a shell", async () => {
     expect(launch.env.ELECTRON_RUN_AS_NODE).toBe("1");
     await writeFile(shim, "@echo unexpected wrapper");
     expect(() => resolveLaunch(shim)).toThrow("Unsupported CLI wrapper");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("finds Codex Desktop's versioned binary outside PATH", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-codex-desktop-"));
+  try {
+    const bin = join(root, "OpenAI", "Codex", "bin", "version-id");
+    await mkdir(bin, { recursive: true });
+    const executable = join(bin, "codex.exe");
+    await writeFile(executable, "");
+    expect(
+      resolveLaunch("codex", { PATH: "", LOCALAPPDATA: root }).executable,
+    ).toBe(executable);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("scans past a broken wrapper to a working CLI", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-cli-scan-"));
+  try {
+    const broken = join(root, "broken");
+    const working = join(root, "working");
+    await mkdir(broken);
+    await mkdir(working);
+    await writeFile(join(broken, "fixture.cmd"), "@echo broken");
+    await writeFile(
+      join(working, "fixture.cmd"),
+      '@"node" "%dp0%\\entry.js" %*',
+    );
+    await writeFile(join(working, "entry.js"), 'console.log("fixture 1.2.3")');
+    const result = await discoverClis(
+      [{ id: "fixture", executable: "fixture" } as never],
+      { PATH: `${broken};${working}`, LOCALAPPDATA: root, APPDATA: root },
+    );
+    expect(result[0]?.executable).toBe(join(working, "entry.js"));
+    expect(result[0]?.version).toBe("fixture 1.2.3");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("finds a CLI installed under a Windows fnm Node version", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-fnm-scan-"));
+  try {
+    const install = join(
+      root,
+      "fnm",
+      "node-versions",
+      "v22.1.0",
+      "installation",
+    );
+    await mkdir(install, { recursive: true });
+    const shim = join(install, "kimi.cmd");
+    const entry = join(install, "entry.js");
+    await writeFile(shim, '@"node" "%dp0%\\entry.js" %*');
+    await writeFile(entry, "");
+    expect(
+      resolveLaunch("kimi", {
+        PATH: "",
+        LOCALAPPDATA: root,
+        APPDATA: root,
+      }).args,
+    ).toEqual([entry]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -4,6 +4,7 @@ export interface AcpHandshake {
   agentCapabilities?: {
     loadSession?: boolean;
     promptCapabilities?: { image?: boolean };
+    mcpCapabilities?: { http?: boolean; sse?: boolean };
     sessionCapabilities?: { resume?: object };
   };
 }
@@ -95,13 +96,16 @@ export async function selectAcpReasoning(
     value: reasoning,
   });
 }
-export async function initializeAcp(rpc: AgentRpc): Promise<AcpHandshake> {
+export async function initializeAcp(
+  rpc: AgentRpc,
+  clientActions = false,
+): Promise<AcpHandshake> {
   const result = await rpc.request<AcpHandshake>("initialize", {
     protocolVersion: 1,
     clientInfo: { name: "modera", version: "0.1.0" },
     clientCapabilities: {
-      fs: { readTextFile: false, writeTextFile: false },
-      terminal: false,
+      fs: { readTextFile: clientActions, writeTextFile: clientActions },
+      terminal: clientActions,
     },
   });
   if (result.protocolVersion !== 1)

@@ -13,6 +13,8 @@ import { createAdapters } from "./adapters/registry";
 export class ConnectionService {
   private readonly registry = new Map<string, ConnectionAdapter>();
   image: RuntimePorts["image"];
+  file: RuntimePorts["file"];
+  mcpServers: RuntimePorts["mcpServers"];
   approve: (input: unknown, context: ToolContext) => Promise<boolean> =
     async () => false;
   constructor(
@@ -119,6 +121,7 @@ export class ConnectionService {
                   reasoningEfforts: metadata?.reasoningEfforts ?? [],
                   cliReasoningOptions: metadata?.reasoningOptions ?? [],
                   cliImages: metadata?.images ?? false,
+                  cliFiles: true,
                 },
               ];
             }),
@@ -136,6 +139,8 @@ export class ConnectionService {
       throw new Error("CLI model is disabled");
     return this.adapter(connection.adapterId).runtime(connection, input, {
       ...(this.image ? { image: this.image } : {}),
+      ...(this.file ? { file: this.file } : {}),
+      ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),
       load: (session) => this.store.loadBinding(id, session),
       save: (session, binding) => this.store.saveBinding(id, session, binding),
       approve: (params, context) => this.approve(params, context),

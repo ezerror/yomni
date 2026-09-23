@@ -11,6 +11,7 @@ import { spawnCli } from "../transport/launch";
 import { claudeUsage } from "./usage";
 import { claudeTools } from "./tool-events";
 import { imageInput } from "./image-input";
+import { fileInput, fileReferences } from "./file-input";
 import { sessionInput } from "./session-input";
 
 /** Claude owns execution; interactive tool permission requests are handled by Modera. */
@@ -25,6 +26,8 @@ export class ClaudeRuntime implements AgentRuntime {
     const binding = await this.ports.load(request.sessionId);
     const input = sessionInput(request, binding);
     const images = await imageInput(request, this.ports, binding);
+    const files = await fileInput(request, this.ports, binding);
+    const text = input.text + fileReferences(files);
     const threadId = binding?.threadId ?? randomUUID();
     const args = [
       "--include-partial-messages",
@@ -42,6 +45,7 @@ export class ClaudeRuntime implements AgentRuntime {
       this.spawn,
     );
     let streamedText = false;
+    let streamedThinking = false;
     const abort = () => channel.close();
     request.signal.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(
@@ -63,7 +67,7 @@ export class ClaudeRuntime implements AgentRuntime {
           role: "user",
           content: images.length
             ? [
-                { type: "text", text: input.text },
+                { type: "text", text },
                 ...images.map((image) => ({
                   type: "image",
                   source: {
@@ -73,7 +77,7 @@ export class ClaudeRuntime implements AgentRuntime {
                   },
                 })),
               ]
-            : input.text,
+            : text,
         },
         parent_tool_use_id: null,
       });
@@ -94,21 +98,37 @@ export class ClaudeRuntime implements AgentRuntime {
         }
         for (const tool of claudeTools(message)) yield tool;
         if (message.type === "stream_event") {
-          const delta = message.event?.delta;
+          const stream = message.event;
+          if (
+            stream?.type === "content_block_start" &&
+            stream.content_block?.type === "tool_use" &&
+            stream.content_block.id
+          )
+            yield {
+              type: "external-tool",
+              id: stream.content_block.id,
+              name: stream.content_block.name ?? "tool",
+              status: "running",
+            };
+          const delta = stream?.delta;
           if (delta?.type === "text_delta") {
             streamedText = true;
             yield { type: "text-delta", text: delta.text };
           }
-          if (delta?.type === "thinking_delta")
+          if (delta?.type === "thinking_delta") {
+            streamedThinking = true;
             yield { type: "thinking-delta", text: delta.thinking };
+          }
         }
         if (message.type === "assistant") {
-          if (!streamedText)
-            for (const block of message.message?.content ?? []) {
-              if (block.type === "text")
-                yield { type: "text-delta", text: block.text };
-            }
+          for (const block of message.message?.content ?? []) {
+            if (block.type === "text" && !streamedText)
+              yield { type: "text-delta", text: block.text };
+            if (block.type === "thinking" && !streamedThinking)
+              yield { type: "thinking-delta", text: block.thinking };
+          }
           streamedText = false;
+          streamedThinking = false;
         }
         if (message.type === "result") {
           if (message.is_error || message.subtype !== "success")

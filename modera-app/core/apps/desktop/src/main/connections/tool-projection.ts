@@ -37,6 +37,19 @@ export class CliToolProjection {
         name: call.name,
         call,
       });
+    } else if (
+      event.input !== undefined &&
+      Object.keys(call.input ?? {}).length === 0
+    ) {
+      call = { ...call, input: event.input };
+      this.pending.set(event.id, call);
+      await this.publish({
+        type: "tool.started",
+        sessionId: this.sessionId,
+        runId: this.runId,
+        name: call.name,
+        call,
+      });
     }
     if (event.status === "running") return;
     const createdAt = new Date().toISOString();
