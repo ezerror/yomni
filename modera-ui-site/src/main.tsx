@@ -15,6 +15,7 @@ import ModelSample from "./ModelSample";
 import SettingsWorkspaceSample from "./SettingsWorkspaceSample";
 import UsageSample from "./UsageSample";
 import ChatAppSample from "./ChatAppSample";
+import ToolGallerySample from "./ToolGallerySample";
 import CodeView from "./CodeView";
 import { SampleInspect } from "./SampleInspect";
 import sampleSource from "./Sample.tsx?raw";
@@ -28,6 +29,7 @@ import generalSource from "./GeneralSample.tsx?raw";
 import modelSource from "./ModelSample.tsx?raw";
 import usageSource from "./UsageSample.tsx?raw";
 import chatSource from "./ChatAppSample.tsx?raw";
+import toolGallerySource from "./ToolGallerySample.tsx?raw";
 import "@modera/ui/styles.css";
 import "./site.css";
 
@@ -61,7 +63,7 @@ const propDescriptions: Record<string, string> = {
 function SiteCatalog({ sample, path, locale }: { sample: boolean; path: string; locale: Locale }) {
   const en = locale === "en";
   const t = (zh: string, english: string) => en ? english : zh;
-  const samples = [["/sample/chat", t("主界面", "Chat app")], ["/sample/settings", t("完整设置界面", "Settings workspace")], ["/sample/general", t("通用设置", "General settings")], ["/sample/proxy-search", t("代理和搜索引擎设置", "Proxy and search settings")], ["/sample/theme", t("主题设置", "Theme settings")], ["/sample/terminal", t("终端设置", "Terminal settings")], ["/sample/browser", t("浏览器设置", "Browser settings")], ["/sample/plugins", t("插件", "Plugins")], ["/sample/models", t("模型", "Models")], ["/sample/usage", t("用量统计", "Usage statistics")]] as const;
+  const samples = [["/sample/tools", t("工具执行展示", "Tool execution gallery")], ["/sample/chat", t("主界面", "Chat app")], ["/sample/settings", t("完整设置界面", "Settings workspace")], ["/sample/general", t("通用设置", "General settings")], ["/sample/proxy-search", t("代理和搜索引擎设置", "Proxy and search settings")], ["/sample/theme", t("主题设置", "Theme settings")], ["/sample/terminal", t("终端设置", "Terminal settings")], ["/sample/browser", t("浏览器设置", "Browser settings")], ["/sample/plugins", t("插件", "Plugins")], ["/sample/models", t("模型", "Models")], ["/sample/usage", t("用量统计", "Usage statistics")]] as const;
   const choose = (href: string) => { location.hash = href; };
   return <div className="site-catalog" aria-label={sample ? t("示例菜单", "Sample menu") : t("组件菜单", "Component menu")}><AnimatedSidebarProvider><AnimatedSidebar><AnimatedSidebarContent><div className="site-catalog-title">{sample ? "Sample" : "Components"}</div>{sample ? <AnimatedSidebarGroup label={t("设置页面", "Settings pages")}>{samples.map(([href, label]) => <AnimatedSidebarItem key={href} icon={<Settings2 size={17} />} active={path === href || path === "/sample" && href === "/sample/chat"} onClick={() => choose(href)}>{label}</AnimatedSidebarItem>)}</AnimatedSidebarGroup> : (["基础", "组合", "Agent"] as const).map((category) => { const Glyph = category === "基础" ? Blocks : category === "组合" ? LayoutGrid : Bot; return <AnimatedSidebarGroup key={category} label={category === "基础" ? t("基础组件", "Primitives") : category === "组合" ? t("组合组件", "Compositions") : t("Agent 组件", "Agent components")}>{catalog.filter((item) => item.category === category).map((item) => <AnimatedSidebarItem key={item.id} icon={<Glyph size={17} />} active={path === `/components/${item.id}`} onClick={() => choose(`/components/${item.id}`)}>{en ? names[item.id] ?? item.name : item.name}</AnimatedSidebarItem>)}</AnimatedSidebarGroup>; })}</AnimatedSidebarContent></AnimatedSidebar></AnimatedSidebarProvider></div>;
 }
@@ -87,7 +89,7 @@ function App() {
   useEffect(() => { const media = window.matchMedia("(prefers-color-scheme: dark)"); const update = () => setSystemDark(media.matches); update(); media.addEventListener("change", update); return () => media.removeEventListener("change", update); }, []);
   const dark = theme === "dark" || theme === "system" && systemDark;
   const selected = catalog.find((item) => path === `/components/${item.id}`);
-  const sample = path === "/sample" || path === "/sample/chat" || path === "/sample/settings" || path === "/sample/proxy-search" || path === "/sample/general" || path === "/sample/theme" || path === "/sample/terminal" || path === "/sample/browser" || path === "/sample/plugins" || path === "/sample/models" || path === "/sample/usage";
+  const sample = path === "/sample" || path === "/sample/chat" || path === "/sample/settings" || path === "/sample/proxy-search" || path === "/sample/general" || path === "/sample/theme" || path === "/sample/terminal" || path === "/sample/browser" || path === "/sample/plugins" || path === "/sample/models" || path === "/sample/usage" || path === "/sample/tools";
   const workspaceSample = path === "/sample/settings";
   const generalSample = path === "/sample/general";
   const themeSample = path === "/sample/theme";
@@ -95,7 +97,8 @@ function App() {
   const browserSample = path === "/sample/browser";
   const pluginSample = path === "/sample/plugins";
   const modelSample = path === "/sample/models";
-  const usageSample = path === "/sample/usage";
+  const usageSample = path === "/sample/usage" || path === "/sample/tools";
+  const toolGallerySample = path === "/sample/tools";
   const chatSample = path === "/sample" || path === "/sample/chat";
   useEffect(() => { setPanelVariant(themeSample ? "preferences" : "card"); }, [themeSample]);
   const nav = (href: string, name: string) => {
@@ -103,10 +106,10 @@ function App() {
     return <a className={active ? "site-link active" : "site-link"} href={`#${href}`}>{name}</a>;
   };
   async function copyTheme() { try { await navigator.clipboard.writeText(`.mu-scope {\n  --mu-accent: ${accent};\n}`); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setCopied(false); } }
-  const sampleTitle = chatSample ? t("主界面", "Chat app") : generalSample ? t("通用设置", "General settings") : pluginSample ? t("插件", "Plugins") : modelSample ? t("模型", "Models") : usageSample ? t("用量统计", "Usage statistics") : browserSample ? t("浏览器设置", "Browser settings") : terminalSample ? t("终端设置", "Terminal settings") : themeSample ? t("主题设置", "Theme settings") : t("代理和搜索引擎", "Proxy and search engines");
-  const sampleCodeText = chatSample ? chatSource : generalSample ? generalSource : pluginSample ? pluginSource : modelSample ? modelSource : usageSample ? usageSource : browserSample ? browserSource : terminalSample ? terminalSource : themeSample ? themeSource : sampleSource;
-  const sampleCodeLabel = chatSample ? "ChatAppSample.tsx" : generalSample ? "GeneralSample.tsx" : pluginSample ? "PluginSample.tsx" : modelSample ? "ModelSample.tsx" : usageSample ? "UsageSample.tsx" : browserSample ? "BrowserSample.tsx" : terminalSample ? "TerminalSample.tsx" : themeSample ? "ThemeSample.tsx" : "Sample.tsx";
-  const samplePreview = chatSample ? <div className="sample-surface"><ChatAppSample locale={locale} /></div> : generalSample ? <GeneralSample locale={locale} /> : pluginSample ? <PluginSample locale={locale} /> : modelSample ? <ModelSample locale={locale} /> : usageSample ? <UsageSample locale={locale} /> : browserSample ? <BrowserSample locale={locale} /> : terminalSample ? <TerminalSample locale={locale} /> : themeSample ? <ThemeSample locale={locale} theme={theme} onThemeChange={setTheme} panelVariant={panelVariant} tabsVariant={tabsVariant} density={density} onDensityChange={setDensity} /> : <Sample locale={locale} panelVariant={panelVariant} buttonVariant={buttonVariant} />;
+  const sampleTitle = toolGallerySample ? t("工具执行展示", "Tool execution gallery") : chatSample ? t("主界面", "Chat app") : generalSample ? t("通用设置", "General settings") : pluginSample ? t("插件", "Plugins") : modelSample ? t("模型", "Models") : usageSample ? t("用量统计", "Usage statistics") : browserSample ? t("浏览器设置", "Browser settings") : terminalSample ? t("终端设置", "Terminal settings") : themeSample ? t("主题设置", "Theme settings") : t("代理和搜索引擎", "Proxy and search engines");
+  const sampleCodeText = toolGallerySample ? toolGallerySource : chatSample ? chatSource : generalSample ? generalSource : pluginSample ? pluginSource : modelSample ? modelSource : usageSample ? usageSource : browserSample ? browserSource : terminalSample ? terminalSource : themeSample ? themeSource : sampleSource;
+  const sampleCodeLabel = toolGallerySample ? "ToolGallerySample.tsx" : chatSample ? "ChatAppSample.tsx" : generalSample ? "GeneralSample.tsx" : pluginSample ? "PluginSample.tsx" : modelSample ? "ModelSample.tsx" : usageSample ? "UsageSample.tsx" : browserSample ? "BrowserSample.tsx" : terminalSample ? "TerminalSample.tsx" : themeSample ? "ThemeSample.tsx" : "Sample.tsx";
+  const samplePreview = toolGallerySample ? <ToolGallerySample locale={locale} /> : chatSample ? <div className="sample-surface"><ChatAppSample locale={locale} /></div> : generalSample ? <GeneralSample locale={locale} /> : pluginSample ? <PluginSample locale={locale} /> : modelSample ? <ModelSample locale={locale} /> : usageSample ? <UsageSample locale={locale} /> : browserSample ? <BrowserSample locale={locale} /> : terminalSample ? <TerminalSample locale={locale} /> : themeSample ? <ThemeSample locale={locale} theme={theme} onThemeChange={setTheme} panelVariant={panelVariant} tabsVariant={tabsVariant} density={density} onDensityChange={setDensity} /> : <Sample locale={locale} panelVariant={panelVariant} buttonVariant={buttonVariant} />;
   return <UiProvider theme={theme} density={density} locale={locale} style={{ "--mu-accent": accent } as CSSProperties} className="site-root">
     <header className="site-top"><a className="site-logo" href="#/components">Modera <span>UI</span></a><nav aria-label={t("主导航", "Main navigation")}>{nav("/components", "Components")}{nav("/sample", "Sample")}</nav><div className="site-preferences">
       <Tabs variant="segment" value={theme} onValueChange={(value) => setTheme(value as Theme)} className="site-header-tabs"><TabsList aria-label={t("外观模式", "Appearance mode")}>{([["light", Sun, t("浅色", "Light")], ["dark", Moon, t("深色", "Dark")], ["system", Monitor, t("跟随系统", "System")]] as const).map(([mode, Icon, label]) => <TabsTrigger key={mode} value={mode} aria-label={label}><Icon size={15} aria-hidden="true" /></TabsTrigger>)}</TabsList></Tabs>

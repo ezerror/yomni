@@ -14,6 +14,7 @@ export * from "./chat.js";
 export * from "./model-selector.js";
 export * from "./agent-activity.js";
 export * from "./agent-context-usage.js";
+export * from "./tool-execution.js";
 export * from "./manage-item.js";
 export * from "./card.js";
 export * from "./model-card.js";

@@ -175,6 +175,14 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
       output: "Local: http://localhost:5173/",
     },
   },
+  terminal_open: { input: { cwd: "D:/projects/modera" }, output: { tabId: "preview-terminal", cwd: "D:/projects/modera", status: "running" } },
+  terminal_send: { input: { tabId: "preview-terminal", input: "npm run build" }, output: { tabId: "preview-terminal", sent: true } },
+  terminal_read: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", output: "Build completed successfully.", nextCursor: 29 } },
+  terminal_resize: { input: { tabId: "preview-terminal", cols: 100, rows: 30 }, output: { tabId: "preview-terminal", cols: 100, rows: 30 } },
+  terminal_wait: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", status: "running" } },
+  terminal_close: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", closed: true } },
+  terminal_focus: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", focused: true } },
+  terminal_list: { input: {}, output: { tabs: [{ tabId: "preview-terminal", status: "running" }] } },
   todo_manage: {
     input: { action: "get" },
     output: {

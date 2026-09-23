@@ -19,6 +19,6 @@ const html = renderToString(createElement(UiProvider, null,
   createElement(SettingsPanel, { title: "Settings" }, "Contents"),
   createElement(TokenActivity, { days: [], endDate: "2026-09-23" }),
 ));
-for (const phrase of ["Continue", "Address", "Bing", "Settings", "Token 活动"]) assert.ok(html.includes(phrase));
+for (const phrase of ["Continue", "Address", "Engine", "Settings", "Token 活动"]) assert.ok(html.includes(phrase), `missing SSR content: ${phrase}`);
 assert.ok((await readFile("dist/styles.css", "utf8")).includes("@import"));
 console.log(`PASS: ${catalog.length} catalog entries, independent exports, SSR render.`);
