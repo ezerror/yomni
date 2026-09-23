@@ -15,10 +15,16 @@ export interface DialogProps {
   icon?: ReactNode;
   size?: "default" | "wide";
   className?: string;
+  presentation?: "modal" | "inline";
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, footerStart, icon, size = "default", className }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, children, footer, footerStart, icon, size = "default", className, presentation = "modal" }: DialogProps) {
   const { portal, locale } = useUi();
+  if (presentation === "inline") return <section className={cx("mu-dialog", "mu-dialog-inline", size === "wide" && "mu-dialog-wide", className)} aria-label={title}>
+    <header className="mu-dialog-header">{icon && <span className="mu-dialog-icon">{icon}</span>}<div className="mu-dialog-heading"><h2>{title}</h2>{description && <p>{description}</p>}</div></header>
+    <div className="mu-dialog-body">{children}</div>
+    {(footer || footerStart) && <footer className="mu-dialog-footer">{footerStart && <div className="mu-dialog-footer-start">{footerStart}</div>}{footer && <div className="mu-dialog-footer-actions">{footer}</div>}</footer>}
+  </section>;
   return <RDialog.Root open={open} onOpenChange={onOpenChange}>
     <RDialog.Portal container={portal ?? undefined}>
       <RDialog.Overlay className="mu-dialog-overlay" />
@@ -35,6 +41,10 @@ export function DialogSection({ title, description, actions, children, className
   return <section className={cx("mu-dialog-section", className)}><header className="mu-dialog-section-heading"><div><h3>{title}</h3>{description && <p>{description}</p>}</div>{actions && <div>{actions}</div>}</header>{children}</section>;
 }
 
-export function DialogNotice({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "error" | "success" }) {
+export function DialogNotice({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "error" | "success" | "warning" }) {
   return <div className={cx("mu-dialog-notice", tone !== "default" && `mu-dialog-notice-${tone}`)} role={tone === "error" ? "alert" : "status"}>{children}</div>;
+}
+
+export function DialogInset({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cx("mu-dialog-inset", className)}>{children}</section>;
 }

@@ -5,5 +5,8 @@ export * from "./choices.js";
 export * from "./tabs.js";
 export * from "./dialog.js";
 export * from "./action-tile.js";
+export * from "./icon.js";
 export * from "./manage-item.js";
 export * from "./card.js";
+export * from "./model-card.js";
+export * from "./request-headers.js";

@@ -1,6 +1,6 @@
 "use client";
-import { forwardRef, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
-import { Select as RSelect, Switch as RSwitch } from "radix-ui";
+import { forwardRef, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
+import { Popover, Select as RSelect, Switch as RSwitch } from "radix-ui";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { cx, useUi } from "./provider.js";
@@ -21,18 +21,31 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export type IconButtonProps = ButtonProps & { "aria-label": string };
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ className, ...props }, ref) { return <Button {...props} ref={ref} className={cx("mu-icon-button", className)} />; });
 
-export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> { label: string; onChange?: (value: string) => void; hint?: string; unit?: string; hideLabel?: boolean; error?: string | boolean; success?: boolean; leftIcon?: ReactNode; rightIcon?: ReactNode; reserveErrorLine?: boolean; }
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ label, onChange, hint, unit, hideLabel, error, success, leftIcon, rightIcon, reserveErrorLine, className, id: given, ...props }, ref) {
+export interface InputSuggestion { value: string | number; label?: string; }
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> { label: string; onChange?: (value: string) => void; hint?: string; unit?: string; hideLabel?: boolean; error?: string | boolean; success?: boolean; leftIcon?: ReactNode; rightIcon?: ReactNode; reserveErrorLine?: boolean; suggestions?: readonly (InputSuggestion | string | number)[]; }
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ label, onChange, hint, unit, hideLabel, error, success, leftIcon, rightIcon, reserveErrorLine, suggestions, className, id: given, ...props }, ref) {
   const auto = useId(), id = given ?? auto;
+  if (suggestions?.length) return <SuggestedInput label={label} onChange={onChange} hint={hint} unit={unit} hideLabel={hideLabel} error={error} success={success} leftIcon={leftIcon} rightIcon={rightIcon} reserveErrorLine={reserveErrorLine} suggestions={suggestions} className={className} id={id} inputRef={ref} {...props} />;
   const errorText = typeof error === "string" ? error : undefined;
   const input = <div className={cx("mu-input-shell", error && "mu-input-error", success && !error && "mu-input-success", unit && "mu-input-unit-wrap")}>
     {leftIcon && <span className="mu-input-icon" aria-hidden="true">{leftIcon}</span>}
-    <input {...props} id={id} ref={ref} className="mu-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
+    <input {...props} id={id} ref={ref} list={suggestions?.length ? `${id}-suggestions` : props.list} className="mu-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
     {success && !error ? <Check size={15} className="mu-input-status" aria-hidden="true" /> : rightIcon ? <span className="mu-input-right">{rightIcon}</span> : null}
     {unit && <span className="mu-input-unit" aria-hidden="true">{unit}</span>}
   </div>;
-  return <div className={cx("mu-field", className)}><label className={hideLabel ? "mu-visually-hidden" : undefined} htmlFor={id}>{label}</label>{input}{hint && !errorText && <small>{hint}</small>}{errorText ? <small id={`${id}-error`} role="alert" className="mu-field-error">{errorText}</small> : reserveErrorLine && <small className="mu-field-reserved" aria-hidden="true">&nbsp;</small>}</div>;
+  return <div className={cx("mu-field", className)}><label className={hideLabel ? "mu-visually-hidden" : undefined} htmlFor={id}>{label}</label>{input}{suggestions?.length && <datalist id={`${id}-suggestions`}>{suggestions.map((item) => { const suggestion = typeof item === "object" ? item : { value: item }; return <option key={suggestion.value} value={suggestion.value} label={"label" in suggestion ? suggestion.label : undefined} />; })}</datalist>}{hint && !errorText && <small>{hint}</small>}{errorText ? <small id={`${id}-error`} role="alert" className="mu-field-error">{errorText}</small> : reserveErrorLine && <small className="mu-field-reserved" aria-hidden="true">&nbsp;</small>}</div>;
 });
+function SuggestedInput({ suggestions = [], onChange, inputRef, onFocus, onKeyDown, ...props }: InputProps & { inputRef: ForwardedRef<HTMLInputElement> }) {
+  const { portal, locale } = useUi();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [width, setWidth] = useState(240);
+  const options = suggestions.map((item) => typeof item === "object" ? item : { value: item });
+  const visible = options.filter((item) => `${item.value} ${"label" in item ? item.label : ""}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const choose = (value: string | number) => { onChange?.(String(value)); setOpen(false); setQuery(""); };
+  return <Popover.Root open={open} onOpenChange={setOpen} modal={false}><Popover.Anchor asChild><div className="mu-input-suggestion-anchor" onPointerDown={(event) => setWidth(event.currentTarget.getBoundingClientRect().width)}><Input {...props} ref={inputRef} onChange={(value) => { onChange?.(value); setQuery(value); setActive(0); setOpen(true); }} onFocus={(event) => { setWidth(event.currentTarget.closest(".mu-input-suggestion-anchor")?.getBoundingClientRect().width ?? 240); setQuery(""); setOpen(true); onFocus?.(event); }} onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + visible.length) % (visible.length || 1)); } else if (event.key === "Enter" && open && visible[active]) { event.preventDefault(); choose(visible[active].value); } else if (event.key === "Escape") setOpen(false); onKeyDown?.(event); }} /></div></Popover.Anchor><Popover.Portal container={portal ?? undefined}><Popover.Content className="mu-input-suggestion-content" sideOffset={5} align="start" collisionPadding={8} style={{ width }} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}><div role="listbox" aria-label={props.label}>{visible.length ? visible.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={String(props.value) === String(option.value)} data-active={index === active} className="mu-input-suggestion-option" onPointerMove={() => setActive(index)} onClick={() => choose(option.value)}><strong>{option.value}</strong>{"label" in option && <small>{option.label}</small>}</button>) : <p className="mu-choice-empty">{locale === "en" ? "No suggestions" : "没有匹配建议"}</p>}</div></Popover.Content></Popover.Portal></Popover.Root>;
+}
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> { label: string; hint?: string; hideLabel?: boolean; }
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ label, hint, hideLabel, className, id: given, ...props }, ref) {
   const auto = useId(), id = given ?? auto;
@@ -62,7 +75,7 @@ export function Switch({ label, checked, onCheckedChange, disabled, id: givenId,
   const reduced = useReducedMotion();
   const autoId = useId(), id = givenId ?? autoId;
   const control = <RSwitch.Root id={id} aria-label={label} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} className="mu-switch" onPointerDown={() => setPressed(true)} onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onPointerLeave={() => setPressed(false)} onBlur={() => setPressed(false)}>
-    <RSwitch.Thumb asChild><motion.span layout className="mu-switch-thumb" animate={{ scaleX: pressed && !disabled && !reduced ? 1.18 : 1 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 800, damping: 80, mass: 4 }} /></RSwitch.Thumb>
+    <RSwitch.Thumb asChild><motion.span className="mu-switch-thumb" animate={{ scaleX: pressed && !disabled && !reduced ? 1.18 : 1, x: checked ? 18 : 0 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 650, damping: 40, mass: .7 }} /></RSwitch.Thumb>
   </RSwitch.Root>;
   return showLabel ? <span className="mu-switch-with-label">{control}<label htmlFor={id}>{label}</label></span> : control;
 }

@@ -18,6 +18,7 @@ export function InputPreview() {
     </section>
     <section><h3>{t("原生属性与单位", "Native fields and units")}</h3>
       <Input label={t("冲泡时间", "Brewing time")} type="number" min={1} max={20} step={1} defaultValue={4} unit={t("分钟", "min")} />
+      <Input label={t("模型上下文窗口", "Model context window")} type="number" min={16000} max={2000000} defaultValue={128000} suggestions={[32000,64000,128000,256000,1000000].map((value) => ({ value, label: `${value.toLocaleString()} tokens` }))} hint={t("可直接输入，也可从提示中选择。", "Type any value or choose a suggestion.")} />
       <Input label={t("会员编号", "Member ID")} disabled value="AB-2048" readOnly />
       <Textarea label={t("旅行笔记", "Travel notes")} rows={3} placeholder={t("写下想去的地方", "Places you'd like to visit")} />
     </section>
