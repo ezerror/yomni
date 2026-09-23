@@ -472,6 +472,15 @@ export class PluginService {
       }
       this.register(source, "bundled");
     }
+    // A market plugin can become app-shipped in a later release. Prefer the
+    // shipped copy while retaining its settings and plugin-owned data.
+    const installed = this.prefs.installed.filter(
+      (record) => this.origins.get(record.id) !== "bundled",
+    );
+    if (installed.length !== this.prefs.installed.length) {
+      this.prefs = { ...this.prefs, installed };
+      await writeJson(this.file, this.prefs);
+    }
     for (const record of this.prefs.installed) {
       try {
         const source = await (record.kind === "skill"
@@ -511,8 +520,7 @@ export class PluginService {
       if (
         source &&
         this.origins.get(id) === "bundled" &&
-        source.resourcePath === expected &&
-        source.manifest.permissions.length === 0
+        source.resourcePath === expected
       )
         this.trustedBundled.add(id);
     }

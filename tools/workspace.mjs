@@ -51,7 +51,7 @@ function firstPartyEnv(overrides = {}) {
   return {
     ...process.env,
     MODERA_DEFAULT_CONFIG: config,
-    MODERA_TRUSTED_CORE_AGENT_DIR: join(pluginDir, "default-agent"),
+    MODERA_TRUSTED_CORE_PLUGINS_DIR: pluginDir,
     ...overrides,
   };
 }
@@ -123,7 +123,7 @@ switch (command) {
     process.stdout.write(`Modera plugins: ${corePlugins}\n`);
     runWithEnv(
       host,
-      firstPartyEnv({ MODERA_TRUSTED_CORE_AGENT_DIR: join(corePlugins, "default-agent") }),
+      firstPartyEnv({ MODERA_TRUSTED_CORE_PLUGINS_DIR: corePlugins }),
       "run", "dev", "--", "--plugins-dir", corePlugins, ...forwarded,
     );
     break;
@@ -145,7 +145,7 @@ switch (command) {
       host,
       firstPartyEnv({
         MODERA_DATA_DIR: dataDir,
-        MODERA_TRUSTED_CORE_AGENT_DIR: join(freshPlugins, "default-agent"),
+        MODERA_TRUSTED_CORE_PLUGINS_DIR: freshPlugins,
       }),
       "run", "dev", "--", "--plugins-dir", freshPlugins, ...forwarded,
     );

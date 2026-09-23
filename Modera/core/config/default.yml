@@ -10,10 +10,14 @@ profiles:
     plugins:
       modera.default-agent: { enabled: true }
       modera.instructions: { enabled: false }
-      modera.interaction: { enabled: false }
-      modera.file-manager: { enabled: false }
-      modera.workspace: { enabled: false }
-      modera.terminal: { enabled: false }
-      modera.search: { enabled: false }
+      modera.interaction: { enabled: true }
+      modera.file-manager: { enabled: true }
+      modera.workspace: { enabled: true }
+      modera.terminal: { enabled: true }
+      modera.search: { enabled: true }
+      modera.browser: { enabled: true }
+      modera.todo: { enabled: true }
+      modera.usage: { enabled: true }
+      modera.websearch: { enabled: true }
   minimal:
     plugins: {}

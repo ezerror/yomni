@@ -1,5 +1,5 @@
 // Build inert binary-capable packages. Run build:plugins first; no package scripts are embedded/executed.
-import { readFile, writeFile, mkdir, readdir, lstat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, readdir, lstat, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import {
@@ -45,6 +45,7 @@ const selection = JSON.parse(
 );
 await mkdir(output, { recursive: true });
 const entries = [];
+const packageNames = new Set();
 for (const directory of selection.optional) {
   const plugin = join(root, "plugins", directory);
   const manifest = JSON.parse(
@@ -81,6 +82,7 @@ for (const directory of selection.optional) {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const name = `${manifest.id}-${manifest.version}-${sha256.slice(0, 12)}.moderax`;
   await writeFile(join(output, name), bytes);
+  packageNames.add(name);
   entries.push({
     manifest,
     url: base
@@ -92,6 +94,12 @@ for (const directory of selection.optional) {
     notes: `独立插件版本 ${manifest.version}`,
   });
 }
+// The default local preview is reusable; keep its files aligned with the
+// current market selection after a plugin moves into the desktop bundle.
+if (!args.includes("--out") && output === resolve(root, "release/plugin-market"))
+  for (const name of await readdir(output))
+    if (name.endsWith(".moderax") && !packageNames.has(name))
+      await rm(join(output, name));
 const catalog = { format: 1, entries };
 if (key) {
   const payload = Buffer.from(JSON.stringify(catalog));

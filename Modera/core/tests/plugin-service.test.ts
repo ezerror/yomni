@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -45,7 +45,7 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
-  it("starts only the exact permission-free app-shipped core source without consent", async () => {
+  it("starts the exact app-shipped core source with declared permissions", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-core-trust-"));
     roots.push(root);
     const plugins = join(root, "plugins");
@@ -61,7 +61,7 @@ describe("local plugin service", () => {
         name: "Core",
         version: "1.0.0",
         main: "index.cjs",
-        permissions: [],
+        permissions: ["workspace.read"],
       }),
     );
     await writeFile(join(core, "index.cjs"), "exports.activate = async () => ({});");
@@ -82,6 +82,17 @@ describe("local plugin service", () => {
           trustedBundled: { "example.core": trustedPath },
         },
       );
+    await writeFile(
+      join(root, "trusted.json"),
+      JSON.stringify({
+        installed: [{
+          id: "example.core",
+          directory: other,
+          manifest: "{}",
+          kind: "plugin",
+        }],
+      }),
+    );
     const trusted = service("trusted", core);
     const unmatched = service("unmatched", other);
     try {
@@ -91,6 +102,7 @@ describe("local plugin service", () => {
         granted: true,
         state: "active",
       });
+      expect(JSON.parse(await readFile(join(root, "trusted.json"), "utf8")).installed).toEqual([]);
       expect(unmatched.list("project").plugins[0]).toMatchObject({
         granted: false,
         pendingGrant: true,

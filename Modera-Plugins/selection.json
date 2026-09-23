@@ -1,11 +1,7 @@
 {
   "optional": [
-    "browser",
     "memory",
     "openers",
-    "todo",
-    "usage",
-    "websearch",
     "luca-stage",
     "evolution"
   ]

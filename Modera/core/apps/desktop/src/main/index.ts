@@ -8,6 +8,8 @@ import { SkillInstaller } from "./extensions/skill-installer";
 import { ExtensionTools } from "./extensions/extension-tools";
 import { ApprovalGrants } from "./tools/approval-grants";
 import { join, resolve } from "node:path";
+import { readFile, readdir } from "node:fs/promises";
+import { parse } from "yaml";
 import {
   app,
   dialog,
@@ -54,11 +56,32 @@ import product from "../../../../../package.json";
 import { readJson } from "./infrastructure/atomic-json";
 import { PluginRevisionStore } from "./plugins/plugin-revisions";
 import { PluginRevisionService } from "./plugins/plugin-revision-service";
+
 import {
   revisionCompiler,
   revisionCompilerPath,
 } from "./plugins/revision-compiler";
 import { RevisionPreviewRunner } from "./plugins/revision-preview";
+
+async function trustedShippedPlugins(root: string, configFile: string) {
+  const config = parse(await readFile(configFile, "utf8"));
+  const selected = new Set(Object.keys(config?.profiles?.default?.plugins ?? {}));
+  const paths: Record<string, string> = {};
+  const entries = await readdir(root, { withFileTypes: true }).catch((error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const directory = join(root, entry.name);
+    const manifest = await readJson<{ id: string }>(
+      join(directory, "plugin.json"),
+      { id: "" },
+    );
+    if (selected.has(manifest.id)) paths[manifest.id] = directory;
+  }
+  return paths;
+}
 
 app.setName("Modera");
 // Use the product data directory unless an explicit isolated path is supplied.
@@ -173,19 +196,15 @@ app.whenReady().then(async () => {
       // packaged build the same directories are shipped as resources.
       ...distributionPaths(app.isPackaged, process.resourcesPath, __dirname),
       trustedBundled: app.isPackaged
-        ? {
-            "modera.default-agent": join(
-              process.resourcesPath,
-              "plugins",
-              "default-agent",
-            ),
-          }
-        : process.env.MODERA_TRUSTED_CORE_AGENT_DIR
-          ? {
-              "modera.default-agent": resolve(
-                process.env.MODERA_TRUSTED_CORE_AGENT_DIR,
-              ),
-            }
+        ? await trustedShippedPlugins(
+            join(process.resourcesPath, "plugins"),
+            join(process.resourcesPath, "config/default.yml"),
+          )
+        : process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR
+          ? await trustedShippedPlugins(
+              resolve(process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR),
+              resolve(__dirname, "../../core/config/default.yml"),
+            )
           : {},
       removableDirectories: app.isPackaged
         ? (
