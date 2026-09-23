@@ -1,4 +1,7 @@
-import { cliFileResolver, cliImageResolver } from "./connections/image-resolver";
+import {
+  cliFileResolver,
+  cliImageResolver,
+} from "./connections/image-resolver";
 import { ConnectionService } from "./connections/connection-service";
 import { ConnectionStore } from "./connections/connection-store";
 import { registerConnections } from "./connections/register-connections";
@@ -33,11 +36,18 @@ import { registerIpc } from "./ipc/register-ipc";
 import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
 import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-store";
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
+import type { SecretCodec } from "./infrastructure/model-profile-repository";
 import { ConversationService } from "./services/conversation-service";
 import { PluginHistoryService } from "./services/plugin-history-service";
 import { HistoryIndexClient } from "./infrastructure/history-index-client";
 import { ModelCatalogService } from "./services/model-catalog-service";
 import { ModelProfileService } from "./services/model-profile-service";
+import { AccountStore } from "./vendor-accounts/account-store";
+import { AccountService } from "./vendor-accounts/account-service";
+import {
+  emitAccountEvent,
+  registerAccountIpc,
+} from "./vendor-accounts/register-account-ipc";
 import { RunService } from "./services/run-service";
 import { SessionEventJournal } from "@modera/agent-host";
 import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
@@ -170,20 +180,28 @@ app.whenReady().then(async () => {
   // A new process cannot own an execution stack persisted by its predecessor.
   // Reconcile status only; tool checkpoints retain any uncertain side effects.
   await conversations.interruptActiveRuns();
+  const credentialCodec: SecretCodec = {
+    encrypt(value) {
+      if (!safeStorage.isEncryptionAvailable()) {
+        throw new Error("当前系统无法安全保存 API 密钥");
+      }
+      return safeStorage.encryptString(value).toString("base64");
+    },
+    decrypt(value) {
+      return safeStorage.decryptString(Buffer.from(value, "base64"));
+    },
+  };
   const models = new ModelProfileService(
-    new ModelProfileRepository(join(dataPath, "models.json"), {
-      encrypt(value) {
-        if (!safeStorage.isEncryptionAvailable()) {
-          throw new Error("当前系统无法安全保存 API 密钥");
-        }
-        return safeStorage.encryptString(value).toString("base64");
-      },
-      decrypt(value) {
-        return safeStorage.decryptString(Buffer.from(value, "base64"));
-      },
-    }),
+    new ModelProfileRepository(join(dataPath, "models.json"), credentialCodec),
     new ModelCatalogService(join(dataPath, "model-catalog.json")),
   );
+  const vendorAccounts = new AccountService(
+    new AccountStore(join(dataPath, "vendor-accounts.json"), credentialCodec),
+    emitAccountEvent,
+    (url) => shell.openExternal(url),
+  );
+  models.accounts = vendorAccounts;
+  registerAccountIpc(vendorAccounts);
   const journal = new SessionEventJournal(eventStore);
   const registry = new ToolRegistry();
   const toolSettings = new ToolSettingsService(

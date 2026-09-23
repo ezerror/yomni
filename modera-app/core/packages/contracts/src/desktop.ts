@@ -138,13 +138,40 @@ export interface DesktopApi {
     delete(id: SessionId, forgetDerivedData?: boolean): Promise<void>;
   };
   readonly connections: import("./connections").ConnectionsApi;
+  readonly vendorAccounts: {
+    list(): Promise<
+      readonly import("./vendor-accounts").VendorAccountProvider[]
+    >;
+    start(vendorId: string): Promise<{ loginId: string }>;
+    respond(loginId: string, promptId: string, value: string): Promise<void>;
+    cancel(loginId: string): Promise<void>;
+    remove(accountId: string): Promise<void>;
+    refresh(
+      accountId: string,
+    ): Promise<import("./vendor-accounts").VendorAccount>;
+    setModels(
+      accountId: string,
+      modelIds: readonly string[],
+    ): Promise<import("./vendor-accounts").VendorAccount>;
+    setEnabled(
+      accountId: string,
+      enabled: boolean,
+    ): Promise<import("./vendor-accounts").VendorAccount>;
+    onEvent(
+      listener: (event: import("./vendor-accounts").VendorLoginEvent) => void,
+    ): () => void;
+  };
   readonly models: {
     setEnabled(profileId: string, enabled: boolean): Promise<ModelProfile>;
     deleteProfile(profileId: string): Promise<void>;
     duplicateProfile(profileId: string, name: string): Promise<ModelProfile>;
     catalog(): Promise<import("./model-configuration").ModelCatalogSnapshot>;
-    refreshCatalog(): Promise<import("./model-configuration").ModelCatalogSnapshot>;
-    test(input: DiscoverModelsInput & { model: string }): Promise<import("./model-configuration").ModelTestResult>;
+    refreshCatalog(): Promise<
+      import("./model-configuration").ModelCatalogSnapshot
+    >;
+    test(
+      input: DiscoverModelsInput & { model: string },
+    ): Promise<import("./model-configuration").ModelTestResult>;
     listProfiles(): Promise<readonly ModelProfile[]>;
     saveProfile(input: SaveModelProfileInput): Promise<ModelProfile>;
     discoverModels(input: DiscoverModelsInput): Promise<readonly string[]>;

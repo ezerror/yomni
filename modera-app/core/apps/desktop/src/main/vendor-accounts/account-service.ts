@@ -1,0 +1,252 @@
+import {
+  InMemoryModelsStore,
+  getSupportedThinkingLevels,
+  type Api,
+  type CredentialStore,
+  type Model,
+  type MutableModels,
+} from "@earendil-works/pi-ai";
+import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
+import type {
+  ModelProfile,
+  ReasoningEffort,
+  VendorAccount,
+  VendorAccountProvider,
+  VendorLoginEvent,
+  VendorModel,
+} from "@modera/contracts";
+import { AccountStore } from "./account-store";
+import { AccountModelAdapter } from "./account-adapter";
+import { AccountLogin } from "./account-login";
+
+const emptyCredentials: CredentialStore = {
+  read: async () => undefined,
+  list: async () => [],
+  modify: async (_id, fn) => fn(undefined),
+  delete: async () => undefined,
+};
+const reasoningEfforts = (model: Model<Api>): ReasoningEffort[] =>
+  model.reasoning
+    ? [
+        "none",
+        ...getSupportedThinkingLevels(model).filter(
+          (level): level is Exclude<ReasoningEffort, "none"> =>
+            level !== "off" && level !== "max",
+        ),
+      ]
+    : ["none"];
+const publicModel = (model: Model<Api>): VendorModel => ({
+  id: model.id,
+  name: model.name,
+  api: model.api,
+  baseUrl: model.baseUrl,
+  contextWindow: model.contextWindow,
+  maxTokens: model.maxTokens,
+  reasoningEfforts: reasoningEfforts(model),
+});
+
+/** Each signed-in row owns its own credential store and provider model collection. */
+export class AccountService {
+  private readonly catalog: MutableModels;
+  private readonly collections = new Map<string, MutableModels>();
+  private readonly login: AccountLogin;
+  private readonly chains = new Map<string, Promise<unknown>>();
+  constructor(
+    private readonly store: AccountStore,
+    private readonly emit: (event: VendorLoginEvent) => void,
+    private readonly openExternal: (url: string) => Promise<void>,
+    private readonly createModels: (
+      credentials: CredentialStore,
+    ) => MutableModels = (credentials) =>
+      builtinModels({ credentials, modelsStore: new InMemoryModelsStore() }),
+  ) {
+    registerBunOAuthFlows();
+    this.catalog = createModels(emptyCredentials);
+    this.login = new AccountLogin(
+      store,
+      this.catalog,
+      (account) => this.collection(account),
+      (accountId) => {
+        this.collections.delete(accountId);
+      },
+      publicModel,
+      emit,
+      openExternal,
+    );
+  }
+  start(vendorId: string) {
+    return this.login.start(vendorId);
+  }
+  respond(loginId: string, promptId: string, value: string) {
+    this.login.respond(loginId, promptId, value);
+  }
+  cancel(loginId: string) {
+    this.login.cancel(loginId);
+  }
+  async list(): Promise<readonly VendorAccountProvider[]> {
+    const accounts = await this.store.list();
+    return this.catalog
+      .getProviders()
+      .filter((provider) => provider.auth.oauth)
+      .map((provider) => ({
+        id: provider.id,
+        name: provider.auth.oauth?.name ?? provider.name,
+        loginLabel: provider.auth.oauth?.loginLabel ?? "登录账户",
+        accounts: accounts.filter(
+          (account) => account.vendorId === provider.id,
+        ),
+      }));
+  }
+  async profiles(): Promise<readonly ModelProfile[]> {
+    return (await this.store.list())
+      .filter((account) => account.connected)
+      .map((account) => {
+        const selected = account.selectedModelIds.filter((id) =>
+          account.models.some((model) => model.id === id),
+        );
+        const first = account.models.find((model) => model.id === selected[0]);
+        return {
+          id: account.id,
+          name: account.label,
+          providerId: account.vendorId,
+          connection: { kind: "account" as const, accountId: account.id },
+          protocol:
+            first?.api === "anthropic-messages"
+              ? ("anthropic-messages" as const)
+              : ("openai-chat" as const),
+          baseUrl: first?.baseUrl ?? "https://account.invalid",
+          enabled: account.enabled,
+          hasApiKey: false,
+          defaultModel: selected[0] ?? "",
+          models: selected,
+          availableModels: account.models.map((model) => model.id),
+          modelBudgets: Object.fromEntries(
+            account.models.map((model) => [
+              model.id,
+              {
+                contextWindowTokens: model.contextWindow,
+                maxOutputTokens: model.maxTokens,
+              },
+            ]),
+          ),
+          modelConfigurations: Object.fromEntries(
+            account.models.map((model) => [
+              model.id,
+              { reasoningEfforts: model.reasoningEfforts },
+            ]),
+          ),
+          updatedAt: account.updatedAt,
+        };
+      });
+  }
+  async adapter(
+    accountId: string,
+    modelId: string,
+    reasoning: ReasoningEffort,
+  ): Promise<AccountModelAdapter> {
+    const account = (await this.store.list()).find(
+      (item) => item.id === accountId && item.connected && item.enabled,
+    );
+    if (!account || !account.selectedModelIds.includes(modelId))
+      throw new Error("厂商账户模型不可用");
+    const models = this.collection(account);
+    let model = models.getModel(account.vendorId, modelId);
+    if (!model) {
+      await models.refresh({ providers: [account.vendorId] });
+      model = models.getModel(account.vendorId, modelId);
+    }
+    if (!model) throw new Error("厂商账户模型已不可用，请刷新列表");
+    return new AccountModelAdapter(models, model, reasoning);
+  }
+  async remove(accountId: string): Promise<void> {
+    this.login.cancelAccount(accountId);
+    this.collections.delete(accountId);
+    await this.store.remove(accountId);
+  }
+  async refresh(accountId: string): Promise<VendorAccount> {
+    const account = (await this.store.list()).find(
+      (item) => item.id === accountId && item.connected,
+    );
+    if (!account) throw new Error("厂商账户尚未连接");
+    const models = this.collection(account);
+    const refreshed = await models.refresh({
+      providers: [account.vendorId],
+      force: true,
+    });
+    const failure = refreshed.errors.get(account.vendorId);
+    if (failure) throw failure;
+    const available = (await models.getAvailable(account.vendorId)).map(
+      publicModel,
+    );
+    const selectedModelIds = account.selectedModelIds.filter((id) =>
+      available.some((model) => model.id === id),
+    );
+    return this.store.update(accountId, {
+      models: available,
+      selectedModelIds,
+    });
+  }
+  async setModels(
+    accountId: string,
+    modelIds: readonly string[],
+  ): Promise<VendorAccount> {
+    const account = (await this.store.list()).find(
+      (item) => item.id === accountId && item.connected,
+    );
+    if (!account) throw new Error("厂商账户尚未连接");
+    const ids = [...new Set(modelIds)];
+    if (ids.some((id) => !account.models.some((model) => model.id === id)))
+      throw new Error("模型不属于此账户");
+    return this.store.update(accountId, { selectedModelIds: ids });
+  }
+  async setEnabled(
+    accountId: string,
+    enabled: boolean,
+  ): Promise<VendorAccount> {
+    return this.store.update(accountId, { enabled });
+  }
+
+  private collection(account: VendorAccount): MutableModels {
+    const existing = this.collections.get(account.id);
+    if (existing) return existing;
+    const models = this.createModels(this.credentialsFor(account));
+    this.collections.set(account.id, models);
+    return models;
+  }
+  private credentialsFor(account: VendorAccount): CredentialStore {
+    const check = (vendorId: string) => {
+      if (vendorId !== account.vendorId) throw new Error("账户凭据范围不匹配");
+    };
+    return {
+      read: async (vendorId) => {
+        check(vendorId);
+        return this.store.credential(account.id);
+      },
+      list: async () =>
+        (await this.store.credential(account.id))
+          ? [{ providerId: account.vendorId, type: "oauth" as const }]
+          : [],
+      modify: (vendorId, fn) => {
+        check(vendorId);
+        const previous = this.chains.get(account.id) ?? Promise.resolve();
+        const next = previous.then(async () => {
+          const current = await this.store.credential(account.id);
+          const changed = await fn(current);
+          return changed === undefined
+            ? current
+            : this.store.setCredential(account.id, changed);
+        });
+        this.chains.set(
+          account.id,
+          next.catch(() => undefined),
+        );
+        return next;
+      },
+      delete: async (vendorId) => {
+        check(vendorId);
+        await this.store.clearCredential(account.id);
+      },
+    };
+  }
+}

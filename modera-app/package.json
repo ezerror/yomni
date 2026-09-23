@@ -42,11 +42,11 @@
     "pretest:integration": "npm run build:devkit"
   },
   "dependencies": {
+    "@earendil-works/pi-ai": "^0.86.1",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@lobehub/icons-static-svg": "^1.95.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
-    "node-pty": "^1.1.0",
     "@vscode/ripgrep": "1.18.0",
     "ajv": "^8.20.0",
     "better-sqlite3": "^13.0.3",
@@ -54,6 +54,7 @@
     "i18next": "^26.4.2",
     "ipaddr.js": "2.2.0",
     "lucide-react": "^1.17.0",
+    "node-pty": "^1.1.0",
     "puppeteer-core": "25.10.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

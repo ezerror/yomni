@@ -1,5 +1,4 @@
 import { CliToolProjection } from "../connections/tool-projection";
-import { createModelAdapter as defaultAdapterFactory } from "../model/create-model-adapter";
 import {
   ModelLimitError,
   ModelStreamInterruptedError,
@@ -414,7 +413,8 @@ export class RunService {
     private readonly models: ModelProfileService,
     private readonly journal: SessionEventJournal,
     private readonly emit: RunEventSink,
-    private readonly createAdapter: ModelAdapterFactory = defaultAdapterFactory,
+    private readonly createAdapter: ModelAdapterFactory = (profile, input) =>
+      models.createAdapter(profile, input),
     private readonly executor?: ToolExecutor,
     private readonly workspacePath: (
       projectId: string,
@@ -985,7 +985,8 @@ export class RunService {
       if (active) active.acceptingInput = false;
       const hasQueuedInput =
         profile.connection?.kind === "agent" &&
-        (await this.conversations.readPendingInputs(input.sessionId, () => {})).length > 0;
+        (await this.conversations.readPendingInputs(input.sessionId, () => {}))
+          .length > 0;
       await this.publishCommitted(
         {
           type: "run.completed",
@@ -995,8 +996,7 @@ export class RunService {
         },
         () => {
           this.active.delete(runId);
-          if (hasQueuedInput)
-            void this.continueQueued(input);
+          if (hasQueuedInput) void this.continueQueued(input);
         },
       );
     } catch (error) {
@@ -1129,7 +1129,10 @@ export class RunService {
     }
   }
 
-  private async publishCommitted(event: RunEvent, beforeEmit?: () => void): Promise<void> {
+  private async publishCommitted(
+    event: RunEvent,
+    beforeEmit?: () => void,
+  ): Promise<void> {
     try {
       await this.journal.append({
         sessionId: event.sessionId,

@@ -34,6 +34,7 @@ export interface ModelConfiguration {
 /** Runtime and authentication are independent extension points. */
 export type ModelConnection =
   | { readonly kind: "api"; readonly protocol: ModelProtocol }
+  | { readonly kind: "account"; readonly accountId: string }
   | {
       readonly kind: "agent";
       readonly adapterId: string;

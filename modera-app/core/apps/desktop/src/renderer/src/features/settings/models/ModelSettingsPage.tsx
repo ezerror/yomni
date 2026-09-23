@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelProfile } from "@modera/contracts";
 import { ServiceProfileCard } from "./ServiceProfileCard";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
+import { VendorAccountsSection } from "./VendorAccountsSection";
 
 interface Props {
   readonly profiles: readonly ModelProfile[];
@@ -22,8 +23,14 @@ export function ModelSettingsPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(""), 2600); return () => clearTimeout(timer); }, [notice]);
-  const apiProfiles = profiles.filter(p => p.connection?.kind !== "agent");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 2600);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const apiProfiles = profiles.filter(
+    (p) => !p.connection || p.connection.kind === "api",
+  );
   const filtered = apiProfiles.filter((profile) =>
     [
       profile.name,
@@ -134,6 +141,7 @@ export function ModelSettingsPage({
         )}
       </div>
       <AgentConnectionsSection onChanged={onChanged} />
+      <VendorAccountsSection onChanged={onChanged} />
       {editing !== undefined && (
         <ServiceProfileDialog
           profile={editing}

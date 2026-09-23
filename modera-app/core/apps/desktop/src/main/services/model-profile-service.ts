@@ -9,8 +9,14 @@ import {
   type ModelEndpointAdapter,
 } from "../model/model-endpoint";
 import { ModelCatalogService } from "./model-catalog-service";
-import { resolveHeaderVariables, withCatalogBudgets } from "@modera/model-catalog";
+import {
+  resolveHeaderVariables,
+  withCatalogBudgets,
+} from "@modera/model-catalog";
 import type { ModelProfileRepository } from "../infrastructure/model-profile-repository";
+import { createModelAdapter } from "../model/create-model-adapter";
+import type { AccountService } from "../vendor-accounts/account-service";
+import type { ModelAdapter, StartRunInput } from "@modera/contracts";
 
 export class ModelProfileService {
   constructor(
@@ -20,8 +26,13 @@ export class ModelProfileService {
   ) {}
 
   connections?: ConnectionService;
+  accounts?: AccountService;
   async list(): Promise<readonly ModelProfile[]> {
-    return [...await this.repository.list(), ...await this.connections?.profiles() ?? []];
+    return [
+      ...(await this.repository.list()),
+      ...((await this.connections?.profiles()) ?? []),
+      ...((await this.accounts?.profiles()) ?? []),
+    ];
   }
 
   setEnabled(id: string, enabled: boolean): Promise<ModelProfile> {
@@ -68,18 +79,46 @@ export class ModelProfileService {
       protocol: input.protocol,
       baseUrl: input.baseUrl,
       apiKey,
-      headers:
-        resolveHeaderVariables(input.headers ?? (sameEndpoint ? stored.headers : undefined) ?? {}),
+      headers: resolveHeaderVariables(
+        input.headers ?? (sameEndpoint ? stored.headers : undefined) ?? {},
+      ),
     };
   }
 
   async resolve(profileId: string) {
-    const external = (await this.connections?.profiles())?.find(p => p.id === profileId);
+    const account = (await this.accounts?.profiles())?.find(
+      (p) => p.id === profileId,
+    );
+    if (account) return { ...account, apiKey: "" };
+    const external = (await this.connections?.profiles())?.find(
+      (p) => p.id === profileId,
+    );
     if (external) return { ...external, apiKey: "" };
     const [profile, catalog] = await Promise.all([
       this.repository.resolve(profileId),
       this.catalog.list(),
     ]);
     return withCatalogBudgets(profile, catalog.models);
+  }
+  createAdapter(
+    profile: Awaited<ReturnType<ModelProfileService["resolve"]>>,
+    input: StartRunInput,
+  ): ModelAdapter {
+    if (profile.connection?.kind === "account") {
+      const accounts = this.accounts;
+      const accountId = profile.connection.accountId;
+      if (!accounts) throw new Error("厂商账户服务不可用");
+      return {
+        async *stream(request) {
+          const adapter = await accounts.adapter(
+            accountId,
+            input.selection.model,
+            input.selection.reasoningEffort,
+          );
+          yield* adapter.stream(request);
+        },
+      };
+    }
+    return createModelAdapter(profile, input);
   }
 }

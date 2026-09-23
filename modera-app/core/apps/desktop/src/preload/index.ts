@@ -7,6 +7,7 @@ import type {
   SaveModelProfileInput,
   SessionId,
   StartRunInput,
+  VendorLoginEvent,
 } from "@modera/contracts";
 
 const api: DesktopApi = {
@@ -173,15 +174,43 @@ const api: DesktopApi = {
   },
   connections: {
     discover: () => ipcRenderer.invoke("connections:discover"),
-    modelOptions: (id, model) => ipcRenderer.invoke("connections:model-options", id, model),
+    modelOptions: (id, model) =>
+      ipcRenderer.invoke("connections:model-options", id, model),
     adapters: () => ipcRenderer.invoke("connections:adapters"),
     list: () => ipcRenderer.invoke("connections:list"),
-    save: input => ipcRenderer.invoke("connections:save", input),
-    inspect: id => ipcRenderer.invoke("connections:inspect", id),
-    login: id => ipcRenderer.invoke("connections:login", id),
-    logout: id => ipcRenderer.invoke("connections:logout", id),
-    cancelLogin: id => ipcRenderer.invoke("connections:cancel-login", id),
-    remove: id => ipcRenderer.invoke("connections:remove", id),
+    save: (input) => ipcRenderer.invoke("connections:save", input),
+    inspect: (id) => ipcRenderer.invoke("connections:inspect", id),
+    login: (id) => ipcRenderer.invoke("connections:login", id),
+    logout: (id) => ipcRenderer.invoke("connections:logout", id),
+    cancelLogin: (id) => ipcRenderer.invoke("connections:cancel-login", id),
+    remove: (id) => ipcRenderer.invoke("connections:remove", id),
+  },
+  vendorAccounts: {
+    list: () => ipcRenderer.invoke("vendor-accounts:list"),
+    start: (vendorId) => ipcRenderer.invoke("vendor-accounts:start", vendorId),
+    respond: (loginId, promptId, value) =>
+      ipcRenderer.invoke("vendor-accounts:respond", {
+        loginId,
+        promptId,
+        value,
+      }),
+    cancel: (loginId) => ipcRenderer.invoke("vendor-accounts:cancel", loginId),
+    remove: (accountId) =>
+      ipcRenderer.invoke("vendor-accounts:remove", accountId),
+    refresh: (accountId) =>
+      ipcRenderer.invoke("vendor-accounts:refresh", accountId),
+    setModels: (accountId, modelIds) =>
+      ipcRenderer.invoke("vendor-accounts:set-models", { accountId, modelIds }),
+    setEnabled: (accountId, enabled) =>
+      ipcRenderer.invoke("vendor-accounts:set-enabled", { accountId, enabled }),
+    onEvent: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: VendorLoginEvent,
+      ) => listener(value);
+      ipcRenderer.on("vendor-accounts:event", handler);
+      return () => ipcRenderer.removeListener("vendor-accounts:event", handler);
+    },
   },
   models: {
     setEnabled: (id: string, enabled: boolean) =>
