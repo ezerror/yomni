@@ -9,6 +9,7 @@ profiles:
       host:
         agent: { provider: modera.default-agent, service: modera.default-agent.runtime }
     plugins:
+      # Selection is not permission: the user must confirm this plugin once.
       modera.default-agent: { enabled: true }
       # Shipped first-party plugins. Disabled until the user turns them on, so
       # a fresh install starts with no capabilities beyond the core.

@@ -40,7 +40,11 @@ export function ExtensionList({
             <span>
               <strong>{item.manifest.name}</strong>
               <small>
-                {item.error ? t("plugins.error") : item.manifest.description}
+                {item.error
+                  ? t("plugins.error")
+                  : item.pendingGrant
+                    ? t("plugins.pendingGrantShort")
+                    : item.manifest.description}
               </small>
             </span>
           </button>

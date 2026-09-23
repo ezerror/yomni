@@ -130,7 +130,8 @@ export const zhCN = {
   "plugins.bundled": "随应用附带",
   "plugins.installed": "本地导入",
   "plugins.pendingGrant":
-    "已按配置请求启用，但尚未确认权限。请在插件页确认后才会生效。",
+    "配置已请求启用，但尚未确认此插件。点击开关并确认后才会生效。",
+  "plugins.pendingGrantShort": "待确认启用",
   "plugins.revisions.title": "候选版本",
   "trust.plugins.manage": "构建与管理插件候选；运行代码另行确认信任",
   "plugins.revisions.preview": "预览可信代码",

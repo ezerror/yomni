@@ -110,9 +110,9 @@ function InstalledPluginsPage({
     id: string;
   } | null>(initialId ? { kind: "plugin", id: initialId } : null);
   const enabled = (item: (typeof snapshot.plugins)[number]) =>
-    scope === "global"
+    (scope === "global"
       ? item.globalEnabled
-      : (item.projectOverride ?? item.globalEnabled);
+      : (item.projectOverride ?? item.globalEnabled)) && item.granted;
   const toggle = (item: (typeof snapshot.plugins)[number]) =>
     change(item, scope === "global" ? null : projectId, !enabled(item));
   const remove = (id: string) => {

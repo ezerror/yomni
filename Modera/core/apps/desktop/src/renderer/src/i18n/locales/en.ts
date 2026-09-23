@@ -138,7 +138,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.bundled": "Bundled",
   "plugins.installed": "Imported",
   "plugins.pendingGrant":
-    "Requested by configuration but its permissions are not confirmed yet. It activates after you confirm it on the plugins page.",
+    "Configuration requests this plugin, but it has not been confirmed. Click its switch and confirm to activate it.",
+  "plugins.pendingGrantShort": "Awaiting confirmation",
   "plugins.revisions.title": "Candidate versions",
   "trust.plugins.manage":
     "Build and manage plugin candidates; executing code requires separate trust confirmation",
