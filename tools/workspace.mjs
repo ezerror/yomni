@@ -40,10 +40,12 @@ function hostArgs(command) {
     "--",
     "--plugins-dir",
     pluginDir,
-    "--config",
-    config,
     ...forwarded,
   ];
+}
+
+function firstPartyEnv(overrides = {}) {
+  return { ...process.env, MODERA_DEFAULT_CONFIG: config, ...overrides };
 }
 
 function verifyNativeDependencies(directory, includeElectron) {
@@ -91,7 +93,7 @@ switch (command) {
   case "dev":
   case "build":
   case "package:desktop":
-    run(host, ...hostArgs(command));
+    runWithEnv(host, firstPartyEnv(), ...hostArgs(command));
     break;
   case "dev:fresh": {
     const args = hostArgs("dev");
@@ -101,7 +103,7 @@ switch (command) {
     process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
     runWithEnv(
       host,
-      { ...process.env, MODERA_DATA_DIR: dataDir },
+      firstPartyEnv({ MODERA_DATA_DIR: dataDir }),
       ...args,
     );
     break;

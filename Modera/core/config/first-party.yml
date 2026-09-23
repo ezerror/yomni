@@ -1,5 +1,6 @@
-# Optional first-party composition. Select explicitly with --config.
-# Requires the corresponding plugins in --plugins-dir; the host default is empty.
+# First-party defaults selected by the workspace root commands.
+# Standalone host commands may select this file explicitly with --config.
+# Requires the corresponding plugins in --plugins-dir; the standalone host default is empty.
 version: 1
 profile: default
 

@@ -72,9 +72,9 @@ await writeFile(
   join(resources, "config/bundled-plugins.json"),
   JSON.stringify(bundled),
 );
-if (process.env.MODERA_CONFIG)
+if (process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG)
   await cp(
-    resolve(process.env.MODERA_CONFIG),
+    resolve(process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG),
     join(resources, "config/default.yml"),
   );
 const composition = parse(

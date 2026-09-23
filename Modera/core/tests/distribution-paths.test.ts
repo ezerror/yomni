@@ -26,6 +26,17 @@ it("boots the development host without any external plugin directory", () => {
   expect(paths.pluginDirectories).toEqual([]);
   expect(paths.defaultComposition).toBe(resolve("core/config/default.yml"));
 });
+it("uses a first-party development default without overriding packaged resources", () => {
+  const selected = resolve("core/config/first-party.yml");
+  expect(
+    distributionPaths(false, resolve("unused"), resolve("out/main"), "", selected)
+      .defaultComposition,
+  ).toBe(selected);
+  expect(
+    distributionPaths(true, resolve("release/resources"), resolve("out/main"), "", selected)
+      .defaultComposition,
+  ).toBe(resolve("release/resources/config/default.yml"));
+});
 it("uses self-contained packaged resources by default", () => {
   const paths = distributionPaths(
     true,

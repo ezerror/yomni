@@ -18,6 +18,7 @@ export function distributionPaths(
   mainDirectory: string,
   pluginsDirectory = pluginDirectoryArgument(process.argv) ??
     process.env.MODERA_PLUGINS_DIR,
+  defaultConfig = process.env.MODERA_DEFAULT_CONFIG,
 ) {
   return {
     pluginDirectories: [
@@ -26,6 +27,8 @@ export function distributionPaths(
     ],
     defaultComposition: packaged
       ? join(resources, "config/default.yml")
-      : resolve(mainDirectory, "../../core/config/default.yml"),
+      : defaultConfig
+        ? resolve(defaultConfig)
+        : resolve(mainDirectory, "../../core/config/default.yml"),
   };
 }
