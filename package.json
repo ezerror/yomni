@@ -5,6 +5,7 @@
   "scripts": {
     "setup": "node tools/workspace.mjs setup",
     "dev": "node tools/workspace.mjs dev",
+    "dev:fresh": "node tools/workspace.mjs dev:fresh",
     "build": "node tools/workspace.mjs build",
     "build:plugins": "node tools/workspace.mjs build:plugins",
     "package:desktop": "node tools/workspace.mjs package:desktop"

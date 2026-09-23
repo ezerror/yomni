@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,14 +15,35 @@ if (!npmCli || !existsSync(npmCli)) {
   throw new Error("Run this command through npm run from the workspace root.");
 }
 
-function run(directory, ...args) {
+function runWithEnv(directory, env, ...args) {
   const result = spawnSync(process.execPath, [npmCli, ...args], {
     cwd: directory,
     stdio: "inherit",
     windowsHide: true,
+    env,
   });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+function run(directory, ...args) {
+  runWithEnv(directory, process.env, ...args);
+}
+
+function hostArgs(command) {
+  if (!existsSync(pluginDir) || !existsSync(config)) {
+    throw new Error("The first-party plugin directory or config is missing.");
+  }
+  return [
+    "run",
+    command,
+    "--",
+    "--plugins-dir",
+    pluginDir,
+    "--config",
+    config,
+    ...forwarded,
+  ];
 }
 
 function verifyNativeDependencies(directory, includeElectron) {
@@ -69,20 +90,19 @@ switch (command) {
     break;
   case "dev":
   case "build":
-  case "package:desktop": {
-    if (!existsSync(pluginDir) || !existsSync(config)) {
-      throw new Error("The first-party plugin directory or config is missing.");
-    }
-    run(
+  case "package:desktop":
+    run(host, ...hostArgs(command));
+    break;
+  case "dev:fresh": {
+    const args = hostArgs("dev");
+    const profiles = join(host, "artifacts", "test-profiles");
+    mkdirSync(profiles, { recursive: true });
+    const dataDir = mkdtempSync(join(profiles, "profile-"));
+    process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
+    runWithEnv(
       host,
-      "run",
-      command,
-      "--",
-      "--plugins-dir",
-      pluginDir,
-      "--config",
-      config,
-      ...forwarded,
+      { ...process.env, MODERA_DATA_DIR: dataDir },
+      ...args,
     );
     break;
   }
