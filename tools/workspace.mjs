@@ -4,12 +4,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const host = join(root, "Modera");
-const plugins = join(root, "Modera-Plugins");
+const host = join(root, "modera-app");
+const plugins = join(root, "modera-plugins");
 const pluginDir = join(plugins, "plugins");
 const config = join(host, "core", "config", "default.yml");
 const { corePluginDirectories } = await import(
-  new URL("../Modera/core/tools/distribution/core-selection.mjs", import.meta.url)
+  new URL("../modera-app/core/tools/distribution/core-selection.mjs", import.meta.url)
 );
 const [command, ...forwarded] = process.argv.slice(2);
 const npmCli = process.env.npm_execpath;

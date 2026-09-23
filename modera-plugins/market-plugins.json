@@ -1,5 +1,5 @@
 {
-  "optional": [
+  "packages": [
     "memory",
     "openers",
     "luca-stage",

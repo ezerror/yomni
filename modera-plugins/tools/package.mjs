@@ -41,12 +41,12 @@ const compatibility = {
   platforms: ["any"],
 };
 const selection = JSON.parse(
-  await readFile(join(root, "selection.json"), "utf8"),
+  await readFile(join(root, "market-plugins.json"), "utf8"),
 );
 await mkdir(output, { recursive: true });
 const entries = [];
 const packageNames = new Set();
-for (const directory of selection.optional) {
+for (const directory of selection.packages) {
   const plugin = join(root, "plugins", directory);
   const manifest = JSON.parse(
     await readFile(join(plugin, "plugin.json"), "utf8"),
