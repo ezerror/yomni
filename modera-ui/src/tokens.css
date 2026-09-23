@@ -1,114 +1,51 @@
-/* Public semantic tokens. Override on .mu-scope; no global :root mutation. */
 .mu-scope {
-  --mu-canvas: #faf9f7;
-  --mu-surface: #ffffff;
-  --mu-subtle: #f0efec;
-  --mu-hover: #e9e7e2;
-  --mu-text: #27292c;
-  --mu-muted: #656762;
-  --mu-border: #dcdcd6;
-  --mu-accent: #665c4b;
-  --mu-accent-text: #ffffff;
-  --mu-danger: #b3273d;
-  --mu-danger-bg: #fff0f2;
-  --mu-success: #286548;
-  --mu-success-bg: #edf6ef;
-  --mu-warning: #815613;
-  --mu-warning-bg: #faf2df;
-  --mu-ring: #687eb4;
-  --mu-overlay: #171b244f;
-  --mu-shadow: 0 2px 12px #3831270b;
-  --mu-shadow-float: 0 14px 48px #28261f26;
+  --mu-ink: #191b20;
+  --mu-muted: #777d87;
+  --mu-line: rgba(35, 40, 52, .1);
+  --mu-card: rgba(255, 255, 255, .72);
+  --mu-control: rgba(255, 255, 255, .84);
+  --mu-soft: rgba(30, 38, 55, .055);
+  --mu-accent: #3978f6;
+  --mu-success: #19834a;
+  --mu-danger: #d93962;
+  --mu-page: #ffffff;
   --mu-font: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --mu-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --mu-text-xs: 12px;
-  --mu-text-sm: 13px;
-  --mu-text-md: 14px;
-  --mu-text-lg: 18px;
-  --mu-text-title: 28px;
-  --mu-leading: 1.55;
-  --mu-space-1: 4px;
-  --mu-space-2: 8px;
-  --mu-space-3: 12px;
-  --mu-space-4: 16px;
-  --mu-space-5: 20px;
-  --mu-space-6: 24px;
-  --mu-space-8: 32px;
-  --mu-radius-sm: 7px;
-  --mu-radius-md: 10px;
-  --mu-radius-lg: 16px;
-  --mu-radius-xl: 20px;
-  --mu-control-height: 36px;
-  --mu-row-space: 20px;
-  --mu-duration-press: 120ms;
-  --mu-duration-enter: 180ms;
-  --mu-duration-layout: 280ms;
-  --mu-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --mu-ease-layout: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mu-control-height: 37px;
+  --mu-switch-width: 42px;
+  --mu-switch-height: 24px;
+  --mu-switch-thumb-size: 16px;
+  --mu-switch-thumb: #ffffff;
   --mu-z-popup: 30;
-  --mu-z-dialog: 50;
-  --mu-z-tooltip: 70;
   color-scheme: light;
 }
 .mu-scope[data-theme="dark"] {
-  --mu-canvas: #191b1e;
-  --mu-surface: #22252a;
-  --mu-subtle: #2b2e34;
-  --mu-hover: #363940;
-  --mu-text: #f0f0ee;
-  --mu-muted: #b1b3b8;
-  --mu-border: #484b52;
-  --mu-accent: #c9bda7;
-  --mu-accent-text: #24221e;
-  --mu-danger: #ff9eae;
-  --mu-danger-bg: #3b252d;
-  --mu-success: #91d2ab;
-  --mu-success-bg: #21382c;
-  --mu-warning: #edc77e;
-  --mu-warning-bg: #3c3321;
-  --mu-ring: #a6baff;
-  --mu-overlay: #06080c99;
-  --mu-shadow: 0 2px 12px #00000015;
-  --mu-shadow-float: 0 14px 48px #00000066;
+  --mu-ink: #ecedf0;
+  --mu-muted: #9297a0;
+  --mu-line: rgba(238, 241, 248, .1);
+  --mu-card: rgba(24, 26, 30, .76);
+  --mu-control: rgba(24, 26, 30, .88);
+  --mu-soft: rgba(255, 255, 255, .065);
+  --mu-accent: #3978f6;
+  --mu-success: #19834a;
+  --mu-danger: #d93962;
+  --mu-page: #17191d;
+  --mu-switch-thumb: #ffffff;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   .mu-scope[data-theme="system"] {
-    --mu-canvas: #191b1e;
-    --mu-surface: #22252a;
-    --mu-subtle: #2b2e34;
-    --mu-hover: #363940;
-    --mu-text: #f0f0ee;
-    --mu-muted: #b1b3b8;
-    --mu-border: #484b52;
-    --mu-accent: #c9bda7;
-    --mu-accent-text: #24221e;
-    --mu-danger: #ff9eae;
-    --mu-danger-bg: #3b252d;
-    --mu-success: #91d2ab;
-    --mu-success-bg: #21382c;
-    --mu-warning: #edc77e;
-    --mu-warning-bg: #3c3321;
-    --mu-ring: #a6baff;
-    --mu-overlay: #06080c99;
-    --mu-shadow: 0 2px 12px #00000015;
-    --mu-shadow-float: 0 14px 48px #00000066;
+    --mu-ink: #ecedf0;
+    --mu-muted: #9297a0;
+    --mu-line: rgba(238, 241, 248, .1);
+    --mu-card: rgba(24, 26, 30, .76);
+    --mu-control: rgba(24, 26, 30, .88);
+    --mu-soft: rgba(255, 255, 255, .065);
+    --mu-accent: #3978f6;
+  --mu-success: #19834a;
+  --mu-danger: #d93962;
+    --mu-page: #17191d;
+    --mu-switch-thumb: #ffffff;
     color-scheme: dark;
   }
 }
-.mu-scope[data-density="compact"] {
-  --mu-control-height: 32px;
-  --mu-row-space: 14px;
-}
-.mu-scope[data-motion="reduced"] {
-  --mu-duration-press: 0ms;
-  --mu-duration-enter: 0ms;
-  --mu-duration-layout: 0ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  .mu-scope {
-    --mu-duration-press: 0ms;
-    --mu-duration-enter: 0ms;
-    --mu-duration-layout: 0ms;
-  }
-}
+.mu-scope[data-density="compact"] { --mu-control-height: 33px; }

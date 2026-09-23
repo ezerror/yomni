@@ -1,88 +1,19 @@
 "use client";
-import { useId, type ReactNode } from "react";
-import { Check, LoaderCircle, CircleAlert } from "lucide-react";
-import { useLabel } from "./provider.js";
-export function SettingsGroup({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
+import { useId, type ReactNode, type HTMLAttributes, type FormHTMLAttributes } from "react";
+import { cx } from "./provider.js";
+export interface SettingsPageProps { title: string; description?: string; actions?: ReactNode; children: ReactNode; className?: string; }
+export function SettingsPage({ title, description, actions, children, className }: SettingsPageProps) { return <div className={cx("mu-settings-page", className)}><header className="mu-settings-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{actions && <div className="mu-settings-heading-actions">{actions}</div>}</header>{children}</div>; }
+export interface SettingsPanelProps extends HTMLAttributes<HTMLElement> { title: string; description?: string; variant?: "card" | "preferences"; children: ReactNode; }
+export function SettingsPanel({ title, description, variant = "card", children, className, ...props }: SettingsPanelProps) {
   const id = useId();
-  return (
-    <section className="mu-settings-group" aria-labelledby={id}>
-      <header>
-        <h2 id={id}>{title}</h2>
-        {description && <p className="mu-hint">{description}</p>}
-      </header>
-      <div className="mu-settings-surface">{children}</div>
-    </section>
-  );
+  return <section {...props} className={cx("mu-settings-panel", variant === "preferences" && "mu-settings-panel-preferences", className)} aria-labelledby={id}><h2 id={id}>{title}</h2><div className="mu-settings-panel-body">{description && <p className="mu-settings-panel-description">{description}</p>}{children}</div></section>;
 }
-/** Pass htmlFor for one control; use a named group for multiple controls. */
-export function SettingRow({
-  label,
-  description,
-  htmlFor,
-  children,
-  detail,
-}: {
-  label: string;
-  description?: string;
-  htmlFor?: string;
-  children: ReactNode;
-  detail?: ReactNode;
-}) {
-  return (
-    <div className="mu-setting">
-      <div className="mu-setting-row">
-        <div className="mu-setting-copy">
-          {htmlFor ? (
-            <label htmlFor={htmlFor} className="mu-setting-label">
-              {label}
-            </label>
-          ) : (
-            <div className="mu-setting-label">{label}</div>
-          )}
-          {description && <p className="mu-hint">{description}</p>}
-        </div>
-        <div className="mu-setting-control">{children}</div>
-      </div>
-      {detail && <div className="mu-setting-detail">{detail}</div>}
-    </div>
-  );
-}
-export type SaveState = "idle" | "saving" | "saved" | "error";
-export function SaveStatus({
-  state,
-  error,
-}: {
-  state: SaveState;
-  error?: string;
-}) {
-  const t = useLabel();
-  const labels = {
-    idle: t("更改自动保存", "Changes save automatically"),
-    saving: t("正在保存…", "Saving…"),
-    saved: t("已保存", "Saved"),
-    error: error || t("保存失败，请重试", "Could not save. Try again"),
-  };
-  return (
-    <span
-      className={`mu-save-status ${state === "error" ? "mu-error" : ""}`}
-      role={state === "error" ? "alert" : "status"}
-    >
-      {state === "saving" ? (
-        <LoaderCircle size={13} className="mu-spin" />
-      ) : state === "error" ? (
-        <CircleAlert size={13} />
-      ) : (
-        <Check size={13} />
-      )}
-      <span>{labels[state]}</span>
-    </span>
-  );
-}
+export interface FormProps extends FormHTMLAttributes<HTMLFormElement> { columns?: 1 | 2; children: ReactNode; }
+export function Form({ columns = 1, children, className, onSubmit, ...props }: FormProps) { return <form {...props} className={cx("mu-form", columns === 2 && "mu-form-two", className)} onSubmit={onSubmit ?? ((event) => event.preventDefault())}>{children}</form>; }
+export interface FormItemProps extends HTMLAttributes<HTMLDivElement> { label: string; description?: string; variant?: "stacked" | "inline"; span?: 1 | "full"; children: ReactNode; }
+export function FormItem({ label, description, variant = "stacked", span = 1, children, className, ...props }: FormItemProps) { return <div {...props} className={cx("mu-form-item", `mu-form-item-${variant}`, span === "full" && "mu-form-item-full", className)}><div className="mu-form-item-copy"><strong>{label}</strong>{description && <small>{description}</small>}</div><div className="mu-form-item-control">{children}</div></div>; }
+export interface SettingsMetric { icon: ReactNode; value: ReactNode; label: string; title?: string; }
+export function SettingsSummary({ items }: { items: readonly SettingsMetric[] }) { return <div className="mu-settings-summary">{items.map((item) => <div className="mu-settings-metric" key={item.label}><span className="mu-settings-metric-icon">{item.icon}</span><span><strong title={item.title}>{item.value}</strong><small>{item.label}</small></span></div>)}</div>; }
+export interface SettingsColumnsProps extends HTMLAttributes<HTMLDivElement> { columns?: 1 | 2; children: ReactNode; }
+export function SettingsColumns({ columns = 2, children, className, ...props }: SettingsColumnsProps) { return <div {...props} className={cx("mu-settings-columns", columns === 2 && "mu-settings-columns-two", className)}>{children}</div>; }
+export function FieldRow({ children, className }: { children: ReactNode; className?: string }) { return <div className={cx("mu-field-row", className)}>{children}</div>; }

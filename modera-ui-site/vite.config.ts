@@ -32,7 +32,7 @@ const registry = JSON.stringify(
   2,
 );
 let llms =
-  "# Modera UI\n\nLocal 0.1.0 candidate. React 19. ESM. Not yet on npm.\nRead design and contribution guides before adding components.\n\n- Design: /#/guides/design\n- Boundaries: /#/guides/architecture\n- Contribution rules: /#/guides/contributing\n- New component template: /#/guides/component-template\n- Catalog: /registry.json\n- Search settings recipe: /#/recipes/search\n\nDo not import product runtime into UI. Tokens and public APIs are the customization boundary.\n";
+  "# Modera UI\n\nLocal React component library.\n\n- Components: /#/components\n- Sample: /#/sample\n- Catalog: /registry.json\n\nDo not import product runtime into UI. Tokens and public APIs are the customization boundary.\n";
 llms += Object.keys(guides)
   .map((name) => `\n- Raw guide: /guides/${name}.md`)
   .join("");

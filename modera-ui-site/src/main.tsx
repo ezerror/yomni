@@ -1,616 +1,107 @@
-import {
-  StrictMode,
-  useEffect,
-  useMemo,
-  useState,
-  type ComponentType,
-} from "react";
+import { StrictMode, useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  Check,
-  Command,
-  Menu as MenuIcon,
-  Search,
-  X,
-  Layers,
-  MoveUpRight,
-  BookOpen,
-} from "lucide-react";
-import {
-  UiProvider,
-  Button,
-  IconButton,
-  Select,
-  Switch,
-  Badge,
-  type Theme,
-  type Density,
-  type MotionPreference,
-} from "@modera/ui";
-import { CodeBlock } from "@modera/ui/agent";
-import { catalog, type ComponentDoc } from "@modera/ui/catalog";
-import guides from "virtual:modera-ui-guides";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import SearchRecipe from "./demos/search-recipe";
+import { Check, Copy, Monitor, Moon, Palette, Sun, X } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, UiProvider, type Density, type Locale, type Theme } from "@modera/ui";
+import { catalog, compoundApiSections, type ComponentDoc } from "@modera/ui/catalog";
+import Sample from "./Sample";
+import ThemeSample from "./ThemeSample";
+import TerminalSample from "./TerminalSample";
+import BrowserSample from "./BrowserSample";
+import PluginSample from "./PluginSample";
+import ModelSample from "./ModelSample";
+import CodeView from "./CodeView";
+import { SampleInspect } from "./SampleInspect";
+import sampleSource from "./Sample.tsx?raw";
+import themeSource from "./ThemeSample.tsx?raw";
+import terminalSource from "./TerminalSample.tsx?raw";
+import browserSource from "./BrowserSample.tsx?raw";
+import pluginSource from "./PluginSample.tsx?raw";
+import modelSource from "./ModelSample.tsx?raw";
 import "@modera/ui/styles.css";
 import "./site.css";
 
-const demos = import.meta.glob<{ default: ComponentType }>("./demos/*.tsx", {
-  eager: true,
-});
-const sources = import.meta.glob<string>("./demos/*.tsx", {
-  eager: true,
-  query: "?raw",
-  import: "default",
-});
-const guideNames: Record<string, string> = {
-  design: "设计语言",
-  architecture: "架构与边界",
-  contributing: "开发与验收",
-  "component-template": "新组件模板",
+const demos: Record<string, { default: ComponentType }> = { ...import.meta.glob<{ default: ComponentType }>("./demos/*.tsx", { eager: true }), ...import.meta.glob<{ default: ComponentType }>("./components/previews/motion/*.preview.tsx", { eager: true }) };
+const sources: Record<string, string> = { ...import.meta.glob<string>("./demos/*.tsx", { eager: true, query: "?raw", import: "default" }), ...import.meta.glob<string>("./components/previews/motion/*.preview.tsx", { eager: true, query: "?raw", import: "default" }) };
+const colors = ["#3978f6", "#6e49d8", "#0969c9", "#19834a", "#df8c15", "#cf4e0a", "#d93962", "#dd0934", "#008783", "#4046c9", "#70b71a"];
+const route = () => location.hash.slice(1) || "/components";
+const names: Record<string, string> = { button: "Button", input: "Input", select: "Select", combobox: "Combobox", "multi-select": "MultiSelect", switch: "Switch", dialog: "Dialog", "action-tile": "ActionTile", "manage-item": "ManageItem", card: "Card", "toggle-row": "ToggleRow", tabs: "Tabs", "settings-panel": "SettingsPanel", form: "Form", "settings-columns": "SettingsColumns", "settings-page": "Settings", "token-activity": "TokenActivity" };
+const descriptions: Record<string, [string, string, string]> = {
+  button: ["Lightweight actions from the existing settings page.", "Use for regular, primary and quiet actions.", "Avoid inventing another style for every action."],
+  input: ["Standard labeled text inputs.", "Use for URLs, timeouts and multiline hosts.", "Do not replace a label with a placeholder."],
+  select: ["The single standard dropdown across the UI.", "Pass options from the caller; keyboard behavior is built in.", "Do not create a settings-only Select."],
+  combobox: ["Searchable single selection with groups and keyboard navigation.", "Use when the option list needs search.", "Use Select for a short fixed list."],
+  "multi-select": ["Searchable multiple selection with removable chips.", "Use when several options can be selected.", "Use a single-choice component for one value."],
+  switch: ["A standard binary switch.", "Use for preferences that take effect immediately.", "Do not use a switch for a one-time action."],
+  dialog: ["A dialog with focus management.", "Use for actions that need a clear completion or cancellation.", "Do not use a dialog for ordinary navigation."],
+  "manage-item": ["A reusable row for extensions and services.", "Combine icon, details, status and actions in a management list.", "Keep business operations in the page."],
+  card: ["Compositional cards and responsive grids.", "Combine header, media, content and footer for marketplace entries.", "Keep installation logic in the page."],
+  "action-tile": ["An icon-led action or management entry.", "Use in settings pages for navigation or management tasks.", "Use a regular button for form actions."],
+  "toggle-row": ["A setting row with a standard switch.", "Use when a switch needs a label and explanation.", "Keep persistence in the calling page."],
+  tabs: ["Pill, segment and underline tabs with a moving indicator.", "Use for content sections or a few exclusive choices.", "Do not use for multiple selection."],
+  "settings-panel": ["The responsive small settings panel.", "Compose standard controls inside it.", "Keep business fields out of the container."],
+  form: ["A one- or two-column form made of key-value items.", "Compose standard controls inside a SettingsPanel.", "Keep persistence in the calling page."],
+  "settings-columns": ["One- or two-column layout for SettingsPanel groups.", "Choose panel columns independently from the Form inside each panel.", "Do not duplicate panel grids in every page."],
+  "settings-page": ["Page title, summary metrics and responsive panel layout.", "Compose product settings from SettingsPage, SettingsSummary and SettingsColumns.", "Keep data access in the calling page."],
+  "token-activity": ["A 53-week token activity view.", "Pass real daily token totals.", "Do not fetch business data inside the component."],
 };
-const categories = ["基础", "设置", "Agent"] as const;
-function routeFromHash() {
-  return decodeURIComponent(location.hash.slice(1) || "/");
-}
-function preferences() {
-  try {
-    return JSON.parse(
-      localStorage.getItem("modera-ui-site-preferences") || "{}",
-    );
-  } catch {
-    return {};
-  }
-}
+const propDescriptions: Record<string, string> = {
+  variant: "Visual priority or panel style.", size: "Control height.", loading: "Busy state.", ripple: "Optional press ripple.", error: "Validation error.", success: "Success state.", "leftIcon / rightIcon": "Leading or trailing content.", reserveErrorLine: "Reserve space for feedback.", filter: "Optional search filter.", "open / onOpenChange": "Controlled open state.", label: "Visible or accessible control name.", hint: "Supporting text.", unit: "Visible numeric unit.", hideLabel: "Visually hide a redundant inner label.", "min / max / step": "Native numeric bounds and increment.", "…native": "Native input attributes.", value: "Current selection.", options: "Available options.", onValueChange: "Selection callback.", checked: "Current state.", onCheckedChange: "State change callback.", description: "Supporting text.", title: "Panel or page title.", children: "Nested content.", days: "Daily token totals.", mode: "Controlled activity view.", "items": "Summary metrics, each with an icon, value and label.", "actions?": "Actions beside the page title.", "description?": "Optional supporting text.", "className?": "Optional CSS class.", "columns?": "One or two columns; responsive on narrow screens.", "columns": "Number of columns.", "variant?": "Stacked or inline key-value layout.", "span?": "Occupy one column or the full row.", "onSubmit?": "Optional submit handler; defaults to preventing navigation.",
+};
 function App() {
-  const [route, setRoute] = useState(routeFromHash),
-    [query, setQuery] = useState(""),
-    [mobile, setMobile] = useState(false);
-  const [theme, setTheme] = useState<Theme>(() =>
-    ["light", "dark", "system"].includes(preferences().theme)
-      ? preferences().theme
-      : "light",
-  );
-  const [density, setDensity] = useState<Density>(() =>
-    preferences().density === "compact" ? "compact" : "comfortable",
-  );
-  const [motion, setMotion] = useState<MotionPreference>(() =>
-    preferences().motion === "reduced" ? "reduced" : "system",
-  );
-  useEffect(() => {
-    const change = () => {
-      setRoute(routeFromHash());
-      setMobile(false);
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
-  }, []);
-  useEffect(() => {
-    localStorage.setItem(
-      "modera-ui-site-preferences",
-      JSON.stringify({ theme, density, motion }),
-    );
-  }, [theme, density, motion]);
-  const selected = catalog.find((c) => route === `/components/${c.id}`);
-  const guide = route.startsWith("/guides/") ? route.split("/")[2] : undefined;
-  const results = useMemo(
-    () =>
-      catalog.filter((c) =>
-        `${c.name} ${c.summary} ${c.category}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      ),
-    [query],
-  );
-  const navLink = (path: string, label: string, extra?: string) => (
-    <a
-      href={`#${path}`}
-      className={route === path ? "site-nav-link is-active" : "site-nav-link"}
-      aria-current={route === path ? "page" : undefined}
-    >
-      {label}
-      {extra && <span>{extra}</span>}
-    </a>
-  );
-  return (
-    <UiProvider
-      theme={theme}
-      density={density}
-      motion={motion}
-      className="site-root"
-    >
-      <a
-        className="skip-link"
-        href="#site-main"
-        onClick={(e) => {
-          e.preventDefault();
-          document.getElementById("site-main")?.focus();
-        }}
-      >
-        跳至内容
-      </a>
-      <header className="site-header">
-        <div className="site-brand">
-          <span className="brand-mark">m</span>
-          <a href="#/">
-            modera<span> / ui</span>
-          </a>
-          <span className="site-version">0.1</span>
-        </div>
-        <div className="site-header-tools">
-          <span className="site-local">本地预览</span>
-          <Select
-            label="站点主题"
-            value={theme}
-            onValueChange={(v) => setTheme(v as Theme)}
-            options={[
-              { value: "light", label: "浅色" },
-              { value: "dark", label: "深色" },
-              { value: "system", label: "跟随系统" },
-            ]}
-          />
-          <span className="site-mobile-toggle">
-            <IconButton
-              aria-label={mobile ? "收起导航" : "打开导航"}
-              variant="ghost"
-              onClick={() => setMobile(!mobile)}
-            >
-              {mobile ? <X size={18} /> : <MenuIcon size={18} />}
-            </IconButton>
-          </span>
-        </div>
-      </header>
-      <div className="site-layout">
-        <aside
-          className={`site-sidebar ${mobile ? "site-sidebar-open" : ""}`}
-          aria-label="文档导航"
-        >
-          <div className="site-search">
-            <Search size={15} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="查找组件…"
-              aria-label="查找组件"
-            />
-            {query && (
-              <button aria-label="清除搜索" onClick={() => setQuery("")}>
-                <X size={13} />
-              </button>
-            )}
-          </div>
-          <nav>
-            {!query && (
-              <>
-                <div className="site-nav-group">
-                  <span className="site-nav-heading">开始</span>
-                  {navLink("/", "概览")}
-                  {navLink("/installation", "安装与使用")}
-                  {Object.entries(guideNames).map(([key, name]) => (
-                    <div key={key}>{navLink(`/guides/${key}`, name)}</div>
-                  ))}
-                </div>
-                <div className="site-nav-group">
-                  <span className="site-nav-heading">组合示例</span>
-                  {navLink("/recipes/search", "搜索与网络", "01")}
-                </div>
-              </>
-            )}
-            {categories.map((category) => (
-              <div className="site-nav-group" key={category}>
-                <span className="site-nav-heading">
-                  {category === "基础"
-                    ? "基础组件"
-                    : category === "设置"
-                      ? "设置模式"
-                      : "Agent 组件"}
-                </span>
-                {results
-                  .filter((c) => c.category === category)
-                  .map((c) => (
-                    <div key={c.id}>
-                      {navLink(`/components/${c.id}`, c.name)}
-                    </div>
-                  ))}
-              </div>
-            ))}
-            {query && !results.length && (
-              <p className="mu-hint">没有匹配的组件。</p>
-            )}
-          </nav>
-          <div className="site-sidebar-foot">
-            Designed for work.
-            <br />
-            Built to feel right.
-          </div>
-        </aside>
-        <main tabIndex={-1} id="site-main" className="site-main">
-          <div className="site-content">
-            {selected ? (
-              <ComponentPage key={selected.id} doc={selected} />
-            ) : guide && guide in guides ? (
-              <GuidePage
-                title={guideNames[guide] || guide}
-                content={guides[guide as keyof typeof guides]}
-              />
-            ) : route === "/installation" ? (
-              <Installation />
-            ) : route === "/recipes/search" ? (
-              <>
-                <PageHeader
-                  eyebrow="RECIPES / 01"
-                  title="搜索与网络"
-                  description="从基础控件到完整设置流程。组件决定一致性，组合表达任务。"
-                />
-                <div className="recipe-shell">
-                  <SearchRecipe />
-                </div>
-                <details className="recipe-source">
-                  <summary>查看完整组合源码</summary>
-                  <CodeBlock
-                    label="SearchRecipe.tsx"
-                    code={sources["./demos/search-recipe.tsx"] || ""}
-                  />
-                </details>
-                <div className="site-callout">
-                  这是产品层组合示例。浏览器检测、持久化与工具配置属于适配层；库中不读取这些业务信息。
-                </div>
-              </>
-            ) : route === "/" ? (
-              <Overview />
-            ) : (
-              <>
-                <PageHeader
-                  eyebrow="NOT FOUND"
-                  title="页面不存在"
-                  description="从左侧目录选择组件或设计规范。"
-                />
-                <a href="#/">返回概览</a>
-              </>
-            )}
-            <footer className="site-footer">
-              <span>Modera UI · 安静的表面，明确的回应。</span>
-              <a href="#/guides/contributing">
-                组件贡献约定 <ArrowUpRight size={12} />
-              </a>
-            </footer>
-          </div>
-        </main>
-        <aside className="site-inspector" aria-label="预览偏好">
-          <span className="site-nav-heading">全局预览</span>
-          <p>同一套组件，不同的使用环境。</p>
-          <label className="inspector-label">密度</label>
-          <Select
-            label="预览密度"
-            value={density}
-            onValueChange={(v) => setDensity(v as Density)}
-            options={[
-              { value: "comfortable", label: "舒适" },
-              { value: "compact", label: "紧凑" },
-            ]}
-          />
-          <div className="inspector-row">
-            <label htmlFor="reduce-motion">减少动效</label>
-            <Switch
-              id="reduce-motion"
-              label="减少动效"
-              checked={motion === "reduced"}
-              onCheckedChange={(v) => setMotion(v ? "reduced" : "system")}
-            />
-          </div>
-          <hr />
-          <span className="site-nav-heading">设计约束</span>
-          <ul>
-            <li>同组少一条线</li>
-            <li>状态有真实依据</li>
-            <li>操作有连续反馈</li>
-            <li>工具保留自身特点</li>
-          </ul>
-          <a href="#/guides/design">
-            阅读完整原则 <ArrowUpRight size={13} />
-          </a>
-          <div className="inspector-note">
-            预览只操作演示数据。
-            <br />
-            组件库尚未公开发布。
-          </div>
-        </aside>
-      </div>
-    </UiProvider>
-  );
+  const [path, setPath] = useState(route);
+  const [theme, setTheme] = useState<Theme>("light");
+  const [density, setDensity] = useState<Density>("comfortable");
+  const [accent, setAccent] = useState("#3978f6");
+  const [locale, setLocale] = useState<Locale>("zh-CN");
+  const [customize, setCustomize] = useState(false);
+  const [sampleCode, setSampleCode] = useState(false);
+  const [panelVariant, setPanelVariant] = useState<"card" | "preferences">("card");
+  const [tabsVariant, setTabsVariant] = useState<"pill" | "segment" | "underline">("segment");
+  const [buttonVariant, setButtonVariant] = useState<"default" | "primary" | "quiet">("default");
+  const [systemDark, setSystemDark] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const en = locale === "en";
+  const t = (zh: string, english: string) => en ? english : zh;
+  useEffect(() => { const update = () => { setPath(route()); setSampleCode(false); }; window.addEventListener("hashchange", update); return () => window.removeEventListener("hashchange", update); }, []);
+  useEffect(() => { const media = window.matchMedia("(prefers-color-scheme: dark)"); const update = () => setSystemDark(media.matches); update(); media.addEventListener("change", update); return () => media.removeEventListener("change", update); }, []);
+  const dark = theme === "dark" || theme === "system" && systemDark;
+  const selected = catalog.find((item) => path === `/components/${item.id}`);
+  const sample = path === "/sample" || path === "/sample/proxy-search" || path === "/sample/theme" || path === "/sample/terminal" || path === "/sample/browser" || path === "/sample/plugins" || path === "/sample/models";
+  const themeSample = path === "/sample/theme";
+  const terminalSample = path === "/sample/terminal";
+  const browserSample = path === "/sample/browser";
+  const pluginSample = path === "/sample/plugins";
+  const modelSample = path === "/sample/models";
+  useEffect(() => { setPanelVariant(themeSample ? "preferences" : "card"); }, [themeSample]);
+  const nav = (href: string, name: string) => {
+    const active = path === href || (href === "/sample" && path.startsWith("/sample/")) || (href === "/components" && path.startsWith("/components/"));
+    return <a className={active ? "site-link active" : "site-link"} href={`#${href}`}>{name}</a>;
+  };
+  async function copyTheme() { try { await navigator.clipboard.writeText(`.mu-scope {\n  --mu-accent: ${accent};\n}`); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setCopied(false); } }
+  const sampleTitle = pluginSample ? t("插件", "Plugins") : modelSample ? t("模型", "Models") : browserSample ? t("浏览器设置", "Browser settings") : terminalSample ? t("终端设置", "Terminal settings") : themeSample ? t("主题设置", "Theme settings") : t("代理和搜索引擎", "Proxy and search engines");
+  const sampleCodeText = pluginSample ? pluginSource : modelSample ? modelSource : browserSample ? browserSource : terminalSample ? terminalSource : themeSample ? themeSource : sampleSource;
+  const sampleCodeLabel = pluginSample ? "PluginSample.tsx" : modelSample ? "ModelSample.tsx" : browserSample ? "BrowserSample.tsx" : terminalSample ? "TerminalSample.tsx" : themeSample ? "ThemeSample.tsx" : "Sample.tsx";
+  const samplePreview = pluginSample ? <PluginSample locale={locale} /> : modelSample ? <ModelSample locale={locale} /> : browserSample ? <BrowserSample locale={locale} /> : terminalSample ? <TerminalSample locale={locale} /> : themeSample ? <ThemeSample locale={locale} theme={theme} onThemeChange={setTheme} panelVariant={panelVariant} tabsVariant={tabsVariant} density={density} onDensityChange={setDensity} /> : <Sample locale={locale} panelVariant={panelVariant} buttonVariant={buttonVariant} />;
+  return <UiProvider theme={theme} density={density} locale={locale} style={{ "--mu-accent": accent } as CSSProperties} className="site-root">
+    <header className="site-top"><a className="site-logo" href="#/components">Modera <span>UI</span></a><nav aria-label={t("主导航", "Main navigation")}>{nav("/components", "Components")}{nav("/sample", "Sample")}</nav><div className="site-preferences">
+      <Tabs variant="segment" value={theme} onValueChange={(value) => setTheme(value as Theme)} className="site-header-tabs"><TabsList aria-label={t("外观模式", "Appearance mode")}>{([["light", Sun, t("浅色", "Light")], ["dark", Moon, t("深色", "Dark")], ["system", Monitor, t("跟随系统", "System")]] as const).map(([mode, Icon, label]) => <TabsTrigger key={mode} value={mode} aria-label={label}><Icon size={15} aria-hidden="true" /></TabsTrigger>)}</TabsList></Tabs>
+      <Tabs variant="segment" value={locale} onValueChange={(value) => setLocale(value as Locale)} className="site-header-tabs site-header-language"><TabsList aria-label={t("语言", "Language")}><TabsTrigger value="zh-CN">中文</TabsTrigger><TabsTrigger value="en">EN</TabsTrigger></TabsList></Tabs>
+      <button type="button" className="site-customize-trigger" title={t("自定义", "Customize")} aria-label={t("自定义", "Customize")} aria-expanded={customize} onClick={() => setCustomize(true)}><Palette size={16} /></button>
+    </div></header>
+    <div className="site-components"><aside className="site-catalog" aria-label={sample ? t("示例菜单", "Sample menu") : t("组件菜单", "Component menu")}><h2>{sample ? "Sample" : "Components"}</h2>{sample ? <section><h3>{t("设置页面", "Settings pages")}</h3>{[["/sample/proxy-search", t("代理和搜索引擎设置", "Proxy and search settings")], ["/sample/theme", t("主题设置", "Theme settings")], ["/sample/terminal", t("终端设置", "Terminal settings")], ["/sample/browser", t("浏览器设置", "Browser settings")], ["/sample/plugins", t("插件", "Plugins")], ["/sample/models", t("模型", "Models")]].map(([href, label]) => <a key={href} className={(path === href || path === "/sample" && href === "/sample/proxy-search") ? "site-link active" : "site-link"} href={`#${href}`} aria-current={path === href ? "page" : undefined}>{label}</a>)}</section> : (["基础", "组合", "Agent"] as const).map((category) => <section key={category}><h3>{category === "基础" ? t("基础组件", "Primitives") : category === "组合" ? t("组合组件", "Compositions") : t("Agent 组件", "Agent components")}</h3>{catalog.filter((item) => item.category === category).map((item) => nav(`/components/${item.id}`, en ? names[item.id] ?? item.name : item.name))}</section>)}</aside>
+      <main className={sample ? "site-component-main site-sample" : "site-component-main"}>{sample ? <><div className="site-page-intro"><span>SAMPLE</span><h1>{sampleTitle}</h1><p>{t("用 UI 标准组件组合出的完整页面。这里的数据只用于预览。", "A complete page composed from standard UI components. Preview data only.")}</p></div><SampleInspect key={path} locale={locale} dark={dark} source={sampleCodeText} sourceLabel={sampleCodeLabel} preview={samplePreview} code={sampleCode} onCodeChange={setSampleCode} /></> : selected ? <ComponentPage key={selected.id} doc={selected} dark={dark} locale={locale} /> : <div className="site-page-intro"><span>COMPONENTS</span><h1>{t("从现有页面提取组件", "Components from existing pages")}</h1><p>{t("先调整标准组件，再到 Sample 页面看完整组合。", "Tune standard components, then inspect their composition on the Sample page.")}</p><a className="site-sample-link" href="#/sample">{t("查看 Sample 页面 →", "View the Sample page →")}</a></div>}</main>
+    </div>
+    {customize && <div className="site-drawer-layer"><button className="site-drawer-backdrop" type="button" aria-label={t("关闭自定义", "Close customization")} onClick={() => setCustomize(false)} /><aside className="site-drawer" role="dialog" aria-modal="true" aria-label={t("自定义", "Customize")}><header><strong>{t("自定义", "Customize")}</strong><button type="button" aria-label={t("关闭", "Close")} onClick={() => setCustomize(false)}><X size={17} /></button></header><div className="site-drawer-content"><section><h2>{t("主题色", "THEME")}</h2><div className="site-swatches">{colors.map((color) => <button type="button" key={color} className="site-swatch" style={{ background: color }} aria-label={`${t("主题色", "Theme color")} ${color}`} aria-pressed={accent === color} onClick={() => setAccent(color)}>{accent === color && <Check size={17} color="white" strokeWidth={3} />}</button>)}</div><button type="button" className="site-copy-theme" onClick={() => void copyTheme()}><Copy size={14} />{copied ? t("已复制", "Copied") : t("复制主题 CSS", "Copy theme CSS")}</button></section></div></aside></div>}
+  </UiProvider>;
 }
-function PageHeader({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <header className="page-header">
-      <span className="eyebrow">{eyebrow}</span>
-      <h1>{title}</h1>
-      <p>{description}</p>
-    </header>
-  );
+function ComponentPage({ doc, dark, locale }: { doc: ComponentDoc; dark: boolean; locale: Locale }) {
+  const [source, setSource] = useState(false);
+  const previewKey = `./components/previews/motion/${doc.id}.preview.tsx`;
+  const sourceKey = demos[previewKey] ? previewKey : `./demos/${doc.id}.tsx`;
+  const Demo = demos[sourceKey]?.default;
+  const en = locale === "en";
+  const english = descriptions[doc.id];
+  const apiSections = doc.apiSections ?? compoundApiSections[doc.id];
+  return <><div className="site-page-intro"><span>{doc.category.toUpperCase()} / COMPONENT</span><h1>{en ? names[doc.id] ?? doc.name : doc.name}</h1><p>{en ? english?.[0] ?? doc.summary : doc.summary}</p></div><div className="site-preview"><div className="site-preview-bar"><strong>{source ? en ? "Source" : "源码" : en ? "Preview" : "预览"}</strong><button type="button" onClick={() => setSource(!source)}>{source ? en ? "Back to preview" : "返回预览" : en ? "View source" : "查看示例代码"}</button></div>{source ? <CodeView code={sources[sourceKey] || ""} dark={dark} label={sourceKey.split("/").at(-1) ?? `${doc.id}.tsx`} locale={locale} /> : <div className={doc.category === "基础" ? "site-preview-body site-preview-body-primitive" : "site-preview-body"}>{Demo && <Demo />}</div>}</div><div className="site-detail"><div><h2>{en ? "Use" : "适用场景"}</h2><p>{en ? english?.[1] ?? doc.use : doc.use}</p></div><div><h2>{en ? "Avoid" : "避免"}</h2><p>{en ? english?.[2] ?? doc.avoid : doc.avoid}</p></div></div>{apiSections ? <div className="site-api-reference"><h2>API Reference</h2>{apiSections.map((section) => <details key={section.name} open><summary>{section.name}</summary><div className="site-api-table">{section.props.map((item) => <div className="site-api-row" key={item.name}><code>{item.name}</code><code>{item.type}</code><span>{en ? propDescriptions[item.name] ?? item.description : item.description}</span><code>{item.defaultValue ?? "—"}</code></div>)}</div></details>)}</div> : <div className="site-props"><h2>{en ? "Props" : "参数"}</h2>{doc.props.map((item) => <div key={item.name}><strong>{item.name}</strong><code>{item.type}</code><span>{en ? propDescriptions[item.name] ?? item.description : item.description}</span></div>)}</div>}</>;
 }
-function Overview() {
-  const Segment = demos["./demos/segment.tsx"]!.default,
-    Tasks = demos["./demos/tasks.tsx"]!.default;
-  return (
-    <>
-      <div className="overview-hero">
-        <div className="hero-kicker">
-          <span className="tiny-square" /> MODERA UI / FIRST EDITION
-        </div>
-        <h1>
-          有秩序。
-          <br />
-          <span>也有温度。</span>
-        </h1>
-        <p>
-          面向 Agent 产品的设计语言与 React 组件。
-          <br />
-          让信息更清楚，让每一次操作都恰到好处。
-        </p>
-        <div className="hero-actions">
-          <a className="site-cta" href="#/components/button">
-            探索组件 <ArrowRight size={16} />
-          </a>
-          <a href="#/guides/design">
-            我们的设计方式 <ArrowUpRight size={14} />
-          </a>
-        </div>
-        <span className="hero-caption">
-          REACT 19 · TYPESCRIPT · ACCESSIBLE PRIMITIVES
-        </span>
-      </div>
-      <div className="overview-grid">
-        <a className="feature-tile" href="#/guides/design">
-          <Layers size={21} />
-          <strong>一个设计语言</strong>
-          <p>颜色、层级、尺寸与动效都有明确依据。</p>
-          <ArrowUpRight size={15} />
-        </a>
-        <a className="feature-tile" href="#/recipes/search">
-          <MoveUpRight size={21} />
-          <strong>完整的工作流</strong>
-          <p>组件放回真实页面，再判断是否好用。</p>
-          <ArrowUpRight size={15} />
-        </a>
-        <a className="feature-tile" href="#/guides/contributing">
-          <BookOpen size={21} />
-          <strong>可继续演进</strong>
-          <p>为人和编码 Agent 准备的开发约定。</p>
-          <ArrowUpRight size={15} />
-        </a>
-      </div>
-      <div className="section-heading">
-        <h2>从细节，到完整体验。</h2>
-        <span>{catalog.length} 组组件与模式</span>
-      </div>
-      <div className="overview-previews">
-        <section>
-          <div className="preview-label">01 / 选择的连续性</div>
-          <div className="overview-demo">
-            <Segment />
-          </div>
-          <a href="#/components/segment">
-            SegmentedControl <ArrowUpRight size={13} />
-          </a>
-        </section>
-        <section>
-          <div className="preview-label">02 / 有意义的进度</div>
-          <div className="overview-demo">
-            <Tasks />
-          </div>
-          <a href="#/components/tasks">
-            TaskList <ArrowUpRight size={13} />
-          </a>
-        </section>
-      </div>
-      <div className="overview-recipe">
-        <div>
-          <span className="eyebrow">PUT IT TOGETHER</span>
-          <h2>
-            统一的是行为，
-            <br />
-            不是千篇一律的卡片。
-          </h2>
-          <p>
-            看看搜索来源、代理模式与浏览器选择，如何在同一套设置结构中各得其所。
-          </p>
-          <a href="#/recipes/search">
-            打开设置组合 <ArrowRight size={15} />
-          </a>
-        </div>
-        <div className="mini-recipe">
-          <span>连接方式</span>
-          <div>
-            <span>网络代理</span>
-            <Segment />
-          </div>
-          <div>
-            <span>检索浏览器</span>
-            <Badge>自动选择</Badge>
-          </div>
-          <small>
-            <Check size={12} /> 更改自动保存
-          </small>
-        </div>
-      </div>
-    </>
-  );
-}
-function ComponentPage({ doc }: { doc: ComponentDoc }) {
-  const [view, setView] = useState("preview");
-  const Demo = demos[`./demos/${doc.id}.tsx`]?.default;
-  return (
-    <>
-      <PageHeader
-        eyebrow={`${doc.category.toUpperCase()} / COMPONENT`}
-        title={doc.name}
-        description={doc.summary}
-      />
-      <div className="preview-container">
-        <div className="preview-toolbar">
-          <div>
-            <Button
-              size="sm"
-              variant={view === "preview" ? "secondary" : "ghost"}
-              aria-pressed={view === "preview"}
-              onClick={() => setView("preview")}
-            >
-              预览
-            </Button>
-            <Button
-              size="sm"
-              variant={view === "code" ? "secondary" : "ghost"}
-              aria-pressed={view === "code"}
-              onClick={() => setView("code")}
-            >
-              代码
-            </Button>
-          </div>
-          <span>真实组件 · 演示数据</span>
-        </div>
-        {view === "preview" ? (
-          <div
-            className={`live-preview ${doc.category === "Agent" ? "live-preview-agent" : ""}`}
-          >
-            {Demo ? <Demo /> : <p>示例待补充。</p>}
-          </div>
-        ) : (
-          <div className="source-view">
-            <CodeBlock
-              label={`${doc.id}.tsx`}
-              code={sources[`./demos/${doc.id}.tsx`] || ""}
-            />
-          </div>
-        )}
-      </div>
-      <div className="guidance-pair">
-        <section>
-          <span className="eyebrow">WHEN TO USE</span>
-          <h2>适合这样用</h2>
-          <p>{doc.use}</p>
-        </section>
-        <section>
-          <span className="eyebrow">KEEP IN MIND</span>
-          <h2>保留边界</h2>
-          <p>{doc.avoid}</p>
-        </section>
-      </div>
-      <h2 className="doc-section-title">状态覆盖</h2>
-      <div className="state-list">
-        {doc.states.map((s) => (
-          <Badge key={s}>{s}</Badge>
-        ))}
-      </div>
-      <h2 className="doc-section-title">API</h2>
-      <div className="api-scroll">
-        <table className="api-table">
-          <thead>
-            <tr>
-              <th>属性</th>
-              <th>类型</th>
-              <th>说明</th>
-            </tr>
-          </thead>
-          <tbody>
-            {doc.props.map((p) => (
-              <tr key={p.name}>
-                <td>
-                  <code>{p.name}</code>
-                  {p.required && <span className="required-mark"> *</span>}
-                </td>
-                <td>
-                  <code>{p.type}</code>
-                </td>
-                <td>{p.description}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mu-hint">
-        * 必填。完整类型声明随包分发；这份目录是选择与使用入口。
-      </p>
-    </>
-  );
-}
-function GuidePage({ title, content }: { title: string; content: string }) {
-  return (
-    <>
-      <span className="eyebrow">FOUNDATIONS / {title}</span>
-      <article className="prose">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
-      </article>
-    </>
-  );
-}
-function Installation() {
-  return (
-    <>
-      <PageHeader
-        eyebrow="GET STARTED"
-        title="从一个组件开始。"
-        description="独立 React 包，不需要 Modera 宿主、Electron 或模型服务。"
-      />
-      <div className="site-callout">
-        0.1.0 是本地候选版本，尚未发布 npm。下面使用本地打包产物。
-      </div>
-      <h2 className="doc-section-title">1. 构建并打包</h2>
-      <CodeBlock
-        label="Terminal"
-        code={
-          "cd modera-ui\nnpm ci\nnpm run check\nnpm pack\n\n# 在你的 React 19 项目中\nnpm install /path/to/modera-ui-0.1.0.tgz"
-        }
-      />
-      <h2 className="doc-section-title">2. 引入主题与样式</h2>
-      <CodeBlock
-        label="App.tsx"
-        code={
-          'import { UiProvider, Button } from "@modera/ui";\nimport { ToolResult } from "@modera/ui/agent";\nimport "@modera/ui/styles.css";\n\nexport function App() {\n  return <UiProvider theme="system" locale="zh-CN">\n    <ToolResult title="检索资料" state="success"\n      summary="找到两份参考资料" />\n    <Button onClick={() => console.log("continue")}>继续</Button>\n  </UiProvider>;\n}'
-        }
-      />
-      <h2 className="doc-section-title">3. 按语义定制</h2>
-      <CodeBlock
-        label="brand.css"
-        code={
-          '.my-product {\n  --mu-accent: #485f94;\n  --mu-accent-text: #ffffff;\n  --mu-radius-md: 10px;\n}\n/* 将 className="my-product" 传给 UiProvider。\n   浅/深主题都需要验证对比度。 */'
-        }
-      />
-      <p className="site-paragraph">
-        基础组件从根入口导入；设置模式用 <code>@modera/ui/settings</code>；Agent
-        展示用 <code>@modera/ui/agent</code>。样式仅加载一次。Portal
-        保留在主题作用域内，页面不得覆盖内部 CSS 类。
-      </p>
-      <h2 className="doc-section-title">给编码 Agent 的入口</h2>
-      <p className="site-paragraph">
-        先读 modera-docs/docs/ui-library 下的开发约定
-        和设计规范。公开目录可机器读取，示例源码与预览来自同一文件。
-      </p>
-      <div className="demo-row">
-        <a href="./registry.json">
-          组件目录 JSON <ArrowUpRight size={13} />
-        </a>
-        <a href="./llms.txt">
-          llms.txt <ArrowUpRight size={13} />
-        </a>
-      </div>
-    </>
-  );
-}
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

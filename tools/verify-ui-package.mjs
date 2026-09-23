@@ -55,11 +55,11 @@ import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import {renderToString} from 'react-dom/server';
 import {UiProvider,Button} from '@modera/ui';
-import {ToolResult} from '@modera/ui/agent';
+import {TokenActivity} from '@modera/ui/agent';
 import {catalog} from '@modera/ui/catalog';
-const html=renderToString(createElement(UiProvider,null,createElement(Button,null,'Independent'),createElement(ToolResult,{title:'External tool',state:'success',summary:'Works without Modera'})));
-assert.ok(html.includes('Independent')&&html.includes('External tool'));
-assert.ok(catalog.length>=18);
+const html=renderToString(createElement(UiProvider,null,createElement(Button,null,'Independent'),createElement(TokenActivity,{days:[],endDate:'2026-09-23'})));
+assert.ok(html.includes('Independent')&&html.includes('Token 活动'));
+assert.ok(catalog.length>=7);
 assert.ok(readFileSync(import.meta.resolve('@modera/ui/styles.css').replace('file:///',''),'utf8').includes('mu-button'));
 console.log('PASS: installed packed package, React SSR, public exports, CSS, catalog.');
 `,
