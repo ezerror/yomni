@@ -1,7 +1,19 @@
+# The plugins named here ship with Modera. Their entries also set first-run defaults.
+# Other first-party plugins are installed from the plugin market like third-party plugins.
 version: 1
 profile: default
 profiles:
   default:
-    plugins: {}
+    services:
+      host:
+        agent: { provider: modera.default-agent, service: modera.default-agent.runtime }
+    plugins:
+      modera.default-agent: { enabled: true }
+      modera.instructions: { enabled: false }
+      modera.interaction: { enabled: false }
+      modera.file-manager: { enabled: false }
+      modera.workspace: { enabled: false }
+      modera.terminal: { enabled: false }
+      modera.search: { enabled: false }
   minimal:
     plugins: {}

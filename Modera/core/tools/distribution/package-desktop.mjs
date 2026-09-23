@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
 
 import { pluginsRoot } from "../workspace-paths.mjs";
-import { discoverPlugins } from "../plugin-build/build.mjs";
+import { corePluginDirectories } from "./core-selection.mjs";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 if (process.platform !== "win32")
@@ -57,27 +57,19 @@ await cp(join(root, "out"), join(appDir, "out"), { recursive: true });
 await cp(join(root, "core/config"), join(resources, "config"), {
   recursive: true,
 });
+await cp(join(root, "core/market-source.json"), join(resources, "market-source.json"));
 await cp(
   join(root, "core/packages/plugin-build/dist"),
   join(resources, "plugin-build"),
   { recursive: true },
 );
-const selection = JSON.parse(
-  await readFile(join(root, "core/config/bundled-plugins.json"), "utf8"),
+const core = await corePluginDirectories(
+  join(root, "core/config/default.yml"),
+  pluginsRoot,
 );
-const available = new Set(
-  (await discoverPlugins()).map((directory) => relative(pluginsRoot, directory)),
-);
-const core = pluginsRoot ? selection.core : [];
-if (
-  !Array.isArray(core) ||
-  core.some((name) => typeof name !== "string" || !available.has(name)) ||
-  new Set(core).size !== core.length
-)
-  throw new Error("Configured core plugins must each exist once in the plugin root");
 const bundled = { core, optional: [] };
 await writeFile(
-  join(resources, "config/bundled-plugins.json"),
+  join(resources, "bundled-plugins.json"),
   JSON.stringify(bundled),
 );
 if (process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG)
@@ -252,6 +244,8 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       ...(hasNotices ? [join(resources, "third-party")] : []),
       join(resources, "plugins"),
       join(resources, "config"),
+      join(resources, "bundled-plugins.json"),
+      join(resources, "market-source.json"),
       join(resources, "plugin-build"),
       join(resources, "host-runtime.json"),
     ],

@@ -89,7 +89,7 @@ try {
   });
   const selection = JSON.parse(
     await readFile(
-      join(product, "resources/config/bundled-plugins.json"),
+      join(product, "resources/bundled-plugins.json"),
       "utf8",
     ),
   );

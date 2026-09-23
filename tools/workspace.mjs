@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,7 +7,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const host = join(root, "Modera");
 const plugins = join(root, "Modera-Plugins");
 const pluginDir = join(plugins, "plugins");
-const config = join(host, "core", "config", "first-party.yml");
+const config = join(host, "core", "config", "default.yml");
+const { corePluginDirectories } = await import(
+  new URL("../Modera/core/tools/distribution/core-selection.mjs", import.meta.url)
+);
 const [command, ...forwarded] = process.argv.slice(2);
 const npmCli = process.env.npm_execpath;
 
@@ -77,6 +80,20 @@ function verifyNativeDependencies(directory, includeElectron) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+async function prepareCorePlugins(parent) {
+  const core = await corePluginDirectories(config, pluginDir);
+  run(host, "run", "build:plugins", "--", ...core.map((name) => join(pluginDir, name)));
+  const destination = join(parent, "plugins");
+  mkdirSync(destination, { recursive: true });
+  for (const name of core) {
+    cpSync(join(pluginDir, name), join(destination, name), {
+      recursive: true,
+      filter: (path) => !["src", "tests"].includes(path.split(/[\\/]/).at(-1)),
+    });
+  }
+  return destination;
+}
+
 switch (command) {
   case "setup":
     if (forwarded.length) throw new Error("setup takes no arguments");
@@ -95,38 +112,33 @@ switch (command) {
       for (const directory of [host, plugins]) run(directory, "ci");
     }
     break;
-  case "dev":
+  case "dev": {
+    if (forwarded.includes("--plugins-dir")) {
+      runWithEnv(host, firstPartyEnv(), "run", "dev", "--", ...forwarded);
+      break;
+    }
+    const profiles = join(host, "artifacts", "dev-plugins");
+    mkdirSync(profiles, { recursive: true });
+    const corePlugins = await prepareCorePlugins(mkdtempSync(join(profiles, "core-")));
+    process.stdout.write(`Modera plugins: ${corePlugins}\n`);
+    runWithEnv(
+      host,
+      firstPartyEnv({ MODERA_TRUSTED_CORE_AGENT_DIR: join(corePlugins, "default-agent") }),
+      "run", "dev", "--", "--plugins-dir", corePlugins, ...forwarded,
+    );
+    break;
+  }
   case "build":
   case "package:desktop":
     runWithEnv(host, firstPartyEnv(), ...hostArgs(command));
     break;
   case "dev:fresh": {
+    if (forwarded.includes("--plugins-dir"))
+      throw new Error("dev:fresh always uses the shipped plugin selection");
     const profiles = join(host, "artifacts", "test-profiles");
     mkdirSync(profiles, { recursive: true });
     const dataDir = mkdtempSync(join(profiles, "profile-"));
-    const bundled = JSON.parse(
-      readFileSync(join(host, "core", "config", "bundled-plugins.json"), "utf8"),
-    );
-    if (
-      !Array.isArray(bundled.core) ||
-      new Set(bundled.core).size !== bundled.core.length ||
-      bundled.core.some(
-        (name) =>
-          typeof name !== "string" ||
-          !/^[a-z0-9][a-z0-9-]*$/.test(name) ||
-          !existsSync(join(pluginDir, name, "plugin.json")),
-      )
-    ) throw new Error("Invalid core plugin selection");
-    const selected = bundled.core.map((name) => join(pluginDir, name));
-    run(host, "run", "build:plugins", "--", ...selected);
-    const freshPlugins = join(dataDir, "plugins");
-    mkdirSync(freshPlugins);
-    for (const name of bundled.core) {
-      cpSync(join(pluginDir, name), join(freshPlugins, name), {
-        recursive: true,
-        filter: (path) => !["src", "tests"].includes(path.split(/[\\/]/).at(-1)),
-      });
-    }
+    const freshPlugins = await prepareCorePlugins(dataDir);
     process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
     process.stdout.write(`Fresh Modera plugins: ${freshPlugins}\n`);
     runWithEnv(

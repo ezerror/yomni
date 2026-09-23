@@ -187,19 +187,19 @@ app.whenReady().then(async () => {
               ),
             }
           : {},
-      removableDirectories: (
-        await readJson<{ optional: string[] }>(
-          app.isPackaged
-            ? join(process.resourcesPath, "config/bundled-plugins.json")
-            : resolve(__dirname, "../../core/config/bundled-plugins.json"),
-          { optional: [] },
-        )
-      ).optional,
+      removableDirectories: app.isPackaged
+        ? (
+            await readJson<{ optional: string[] }>(
+              join(process.resourcesPath, "bundled-plugins.json"),
+              { optional: [] },
+            )
+          ).optional
+        : [],
       ...(app.isPackaged
         ? {
             optionalDirectories: (
               await readJson<{ optional: string[] }>(
-                join(process.resourcesPath, "config/bundled-plugins.json"),
+                join(process.resourcesPath, "bundled-plugins.json"),
                 { optional: [] },
               )
             ).optional,
@@ -271,8 +271,8 @@ app.whenReady().then(async () => {
     app.isPackaged ? app.getVersion() : product.version,
     !app.isPackaged && !!process.env.MODERA_TEST_DATA,
     app.isPackaged
-      ? join(process.resourcesPath, "config/market.json")
-      : resolve(__dirname, "../../core/config/market.json"),
+      ? join(process.resourcesPath, "market-source.json")
+      : resolve(__dirname, "../../core/market-source.json"),
     marketFetch,
   );
   await market.initialize();

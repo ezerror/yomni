@@ -25,10 +25,12 @@ export function distributionPaths(
       ...(packaged ? [join(resources, "plugins")] : []),
       ...(pluginsDirectory ? [resolve(pluginsDirectory)] : []),
     ],
-    defaultComposition: packaged
-      ? join(resources, "config/default.yml")
+    ...(packaged
+      ? { defaultComposition: join(resources, "config/default.yml") }
       : defaultConfig
-        ? resolve(defaultConfig)
-        : resolve(mainDirectory, "../../core/config/default.yml"),
+        ? { defaultComposition: resolve(defaultConfig) }
+        : pluginsDirectory
+          ? { defaultComposition: resolve(mainDirectory, "../../core/config/default.yml") }
+          : {}),
   };
 }
