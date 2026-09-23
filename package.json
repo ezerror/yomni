@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "ui:setup": "npm --prefix modera-ui ci && npm --prefix modera-ui run build && npm --prefix modera-ui-site ci",
+    "ui:dev": "npm --prefix modera-ui run build && npm --prefix modera-ui-site run dev",
+    "ui:build": "npm --prefix modera-ui run check && npm --prefix modera-ui-site run build",
+    "ui:test": "npm --prefix modera-ui-site test",
     "setup": "node tools/workspace.mjs setup",
     "dev": "node tools/workspace.mjs dev",
     "dev:fresh": "node tools/workspace.mjs dev:fresh",
