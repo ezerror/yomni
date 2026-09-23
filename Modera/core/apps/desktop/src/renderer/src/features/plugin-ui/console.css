@@ -1,0 +1,76 @@
+.plugin-console {
+  border: 1px solid light-dark(#e8ebf0,var(--border));
+  border-radius: 7px;
+  overflow: hidden;
+  background: light-dark(#fff,var(--surface));
+}
+.plugin-console-cwd {
+  color: light-dark(#788397,var(--text-muted));
+  font:
+    11px/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  padding: 7px 12px;
+  overflow-wrap: anywhere;
+}
+.plugin-console-description {
+  padding: 8px 12px;
+  border-top: 1px solid light-dark(#f0f2f5,var(--border));
+  color: light-dark(#526075,var(--text-secondary));
+}
+.tool-node-detail .plugin-console pre {
+  margin: 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    12px/1.7 ui-monospace,
+    Consolas,
+    monospace;
+  border-top: 1px solid light-dark(#f0f2f5,var(--border));
+  background: light-dark(white,var(--surface));
+  border-radius: 0;
+}
+.plugin-console-command span {
+  color: light-dark(#13834c,#89e6b8);
+}
+.plugin-console-output {
+  max-height: 320px;
+  overflow: auto;
+}
+.plugin-console-status {
+  background: light-dark(#f2f6fc,color-mix(in srgb,#f2f6fc 12%,var(--surface)));
+  color: light-dark(#607392,var(--text-secondary));
+  font-size: 11px;
+  padding: 8px 12px;
+}
+.plugin-tool-result:has(.plugin-console) {
+  padding: 0;
+}
+.plugin-tool-result:has(.plugin-console) > .plugin-view > .plugin-action {
+  align-self: flex-end;
+  padding: 5px 12px;
+}
+.plugin-tool-result:has(.plugin-console) .plugin-form {
+  margin-top: -4px;
+  padding: 8px;
+  border: 1px solid light-dark(#e6ebf3,var(--border-strong));
+  border-radius: 7px;
+}
+
+:root[data-theme="dark"] .plugin-console,
+:root[data-theme="dark"] .plugin-console-description,
+:root[data-theme="dark"] .plugin-tool-result:has(.plugin-console) .plugin-form {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+:root[data-theme="dark"] .tool-node-detail .plugin-console pre {
+  border-color: var(--border);
+  background: #121214;
+  color: #d8dee9;
+}
+:root[data-theme="dark"] .plugin-console-status {
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+}

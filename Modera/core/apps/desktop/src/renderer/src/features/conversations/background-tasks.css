@@ -1,0 +1,72 @@
+.conversation-background {
+  position: relative;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+.conversation-background > summary {
+  list-style: none;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: light-dark(#eaf7f2,color-mix(in srgb,#eaf7f2 12%,var(--surface)));
+  color: light-dark(#258969,#8fe1c6);
+  font-size: var(--font-small, 12px);
+  cursor: pointer;
+}
+.conversation-background > summary::-webkit-details-marker {
+  display: none;
+}
+.background-popover {
+  position: fixed;
+  left: 24px;
+  width: 270px;
+  max-width: calc(100vw - 48px);
+  z-index: 100;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 25px #2030401a;
+  background: light-dark(white,var(--surface));
+  padding: 13px;
+  color: var(--text);
+  font-size: 12px;
+}
+.background-popover > p {
+  font-size: var(--font-small, 12px);
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 6px 0 10px;
+}
+.background-popover > div {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.background-popover > div > div {
+  min-width: 0;
+}
+.background-popover span {
+  display: block;
+  overflow-wrap: anywhere;
+  max-height: 70px;
+  overflow: auto;
+}
+.background-popover small {
+  display: block;
+  color: light-dark(#258969,#8fe1c6);
+  font-size: var(--font-small, 12px);
+  margin-top: 4px;
+}
+.conversation-background {
+  margin-right: 30px;
+}
+.conversation-row:has(.conversation-background) > .conversation {
+  padding-right: 5px;
+}
+.background-popover {
+  max-height: 240px;
+  overflow: auto;
+}

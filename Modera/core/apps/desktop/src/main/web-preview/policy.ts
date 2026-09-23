@@ -1,0 +1,59 @@
+import { z } from "zod";
+export function webUrl(value: string): string {
+  if (value.length > 4000) throw new Error("Invalid web URL");
+  const url = new URL(value);
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password
+  )
+    throw new Error("Only HTTP(S) URLs without credentials are allowed");
+  return url.href;
+}
+export const commandSchema = z.discriminatedUnion("type", [
+  z
+    .object({ type: z.literal("zoom"), factor: z.number().min(0.25).max(3) })
+    .strict(),
+  z.object({ type: z.literal("find"), text: z.string().max(1000) }).strict(),
+  z
+    .object({
+      type: z.enum([
+        "clear-cache",
+        "clear-cookies",
+        "hard-reload",
+        "devtools",
+        "screenshot",
+      ]),
+    })
+    .strict(),
+  z
+    .object({ type: z.literal("navigate"), url: z.string().min(1).max(4000) })
+    .strict(),
+  z
+    .object({
+      type: z.enum(["back", "forward", "reload", "stop", "external", "state"]),
+    })
+    .strict(),
+]);
+export const rectangleSchema = z
+  .object({
+    x: z.number().int().min(0).max(8000),
+    y: z.number().int().min(0).max(8000),
+    width: z.number().int().min(0).max(8000),
+    height: z.number().int().min(0).max(8000),
+    visible: z.boolean(),
+  })
+  .strict();
+export function contained(
+  rect: { x: number; y: number; width: number; height: number },
+  parent: { width: number; height: number },
+): boolean {
+  return (
+    rect.x >= 0 &&
+    rect.y >= 0 &&
+    rect.width > 0 &&
+    rect.height > 0 &&
+    rect.x + rect.width <= parent.width &&
+    rect.y + rect.height <= parent.height
+  );
+}

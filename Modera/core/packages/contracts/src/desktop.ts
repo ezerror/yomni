@@ -1,0 +1,167 @@
+import type {
+  Conversation,
+  ConversationPatch,
+  ConversationSummary,
+  RunId,
+  SessionId,
+} from "./session";
+import type {
+  DiscoverModelsInput,
+  ModelProfile,
+  RunEvent,
+  RunSnapshot,
+  SaveModelProfileInput,
+  StartedRun,
+  StartRunInput,
+} from "./models";
+import type {
+  McpServerConfig,
+  McpServerStatus,
+  ToolApprovalRequest,
+} from "./mcp";
+
+export interface DesktopApi {
+  readonly attachments: {
+    pick(): Promise<readonly import("./session").Attachment[]>;
+    upload(
+      files: readonly { name: string; bytes: Uint8Array }[],
+    ): Promise<readonly import("./session").Attachment[]>;
+  };
+  readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
+  readonly plugins: {
+    readonly market: import("./plugin-market").PluginMarketApi;
+    readonly revisions: {
+      prepare(input: {
+        sources: import("./plugin-revisions").RevisionFiles;
+        parent?: string;
+      }): Promise<import("./plugin-revisions").PluginRevision>;
+      list(
+        pluginId: string,
+      ): Promise<import("./plugin-revisions").PluginRevision[]>;
+      install(revisionId: string): Promise<void>;
+      replace(revisionId: string): Promise<void>;
+      preview(
+        revisionId: string,
+      ): Promise<import("./plugin-revisions").RevisionPreview | null>;
+      previews(
+        revisionId: string,
+      ): Promise<import("./plugin-revisions").RevisionPreview[]>;
+    };
+    backgroundTasks(): Promise<readonly import("./plugins").BackgroundTask[]>;
+    settings(
+      projectId: string | null,
+    ): Promise<readonly import("./plugin-settings").PluginSettingsDescriptor[]>;
+    config(
+      id: string,
+      projectId: string | null,
+    ): Promise<import("./plugin-config").PluginConfigSnapshot>;
+    saveConfig(
+      input: import("./plugin-config").PluginConfigUpdate,
+    ): Promise<void>;
+    uiList(
+      projectId: string,
+    ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
+    uiRequest(
+      request: import("./plugin-ui").PluginUiRequest,
+    ): Promise<import("./plugin-ui").PluginUiView>;
+    onUiChanged(
+      listener: (event: import("./plugin-ui").PluginUiChange) => void,
+    ): () => void;
+    importSkill(defaultPath?: string): Promise<void>;
+    list(projectId: string): Promise<{
+      plugins: readonly import("./plugins").PluginStatus[];
+      errors: readonly { id: string; message: string }[];
+    }>;
+    importDirectory(): Promise<void>;
+    prepareEnable(
+      id: string,
+      projectId: string | null,
+      enabled: boolean | null,
+    ): Promise<{ token: string; manifest: import("./plugins").PluginManifest }>;
+    setEnabled(
+      id: string,
+      projectId: string | null,
+      enabled: boolean | null,
+      token?: string,
+    ): Promise<void>;
+    remove(id: string): Promise<void>;
+    translations(
+      projectId: string,
+    ): Promise<readonly import("./plugins").TranslationContribution[]>;
+  };
+  readonly projects: {
+    openers(
+      projectId: string,
+    ): Promise<readonly { id: string; label: string }[]>;
+    openWith(id: string, opener: string): Promise<void>;
+    reveal(id: string): Promise<void>;
+    list(): Promise<import("./projects").ProjectSnapshot>;
+    importDirectory(): Promise<void>;
+    createDirectory(name: string): Promise<void>;
+    select(id: string): Promise<void>;
+    rename(id: string, name: string): Promise<void>;
+    remove(id: string): Promise<void>;
+  };
+  readonly tools: {
+    settings(): Promise<import("./tool-settings").ToolSettingsSnapshot>;
+    setEnabled(
+      ids: readonly string[],
+      enabled: boolean,
+      owner: boolean,
+    ): Promise<void>;
+  };
+  readonly mcp: {
+    list(): Promise<readonly McpServerStatus[]>;
+    save(
+      input: Omit<McpServerConfig, "id"> & { readonly id?: string },
+    ): Promise<void>;
+    connect(id: string): Promise<void>;
+    disconnect(id: string): Promise<void>;
+    remove(id: string): Promise<void>;
+  };
+  readonly approvals: {
+    list(): Promise<readonly ToolApprovalRequest[]>;
+    resolve(id: string, allow: boolean, remember?: boolean): Promise<void>;
+    remembered(): Promise<readonly import("./mcp").RememberedToolApproval[]>;
+    revoke(id: string): Promise<void>;
+  };
+  readonly app: {
+    getVersion(): Promise<string>;
+    setTheme(theme: "system" | "light" | "dark"): Promise<void>;
+  };
+  readonly conversations: {
+    list(projectId: string): Promise<readonly ConversationSummary[]>;
+    /** Allocates an unsaved draft; the first user message commits it. */
+    create(projectId: string): Promise<Conversation>;
+    get(id: SessionId): Promise<Conversation | null>;
+    update(id: SessionId, patch: ConversationPatch): Promise<Conversation>;
+    delete(id: SessionId, forgetDerivedData?: boolean): Promise<void>;
+  };
+  readonly connections: import("./connections").ConnectionsApi;
+  readonly models: {
+    setEnabled(profileId: string, enabled: boolean): Promise<ModelProfile>;
+    deleteProfile(profileId: string): Promise<void>;
+    duplicateProfile(profileId: string, name: string): Promise<ModelProfile>;
+    catalog(): Promise<import("./model-configuration").ModelCatalogSnapshot>;
+    refreshCatalog(): Promise<import("./model-configuration").ModelCatalogSnapshot>;
+    test(input: DiscoverModelsInput & { model: string }): Promise<import("./model-configuration").ModelTestResult>;
+    listProfiles(): Promise<readonly ModelProfile[]>;
+    saveProfile(input: SaveModelProfileInput): Promise<ModelProfile>;
+    discoverModels(input: DiscoverModelsInput): Promise<readonly string[]>;
+  };
+  readonly runs: {
+    list(): Promise<readonly RunSnapshot[]>;
+    pause(runId: RunId): Promise<boolean>;
+    resume(runId: RunId): Promise<boolean>;
+    enqueue(input: {
+      runId: RunId;
+      sessionId: SessionId;
+      projectId: string;
+      content: string;
+      attachmentIds?: readonly string[];
+    }): Promise<void>;
+    start(input: StartRunInput): Promise<StartedRun>;
+    cancel(runId: RunId): Promise<boolean>;
+    onEvent(listener: (event: RunEvent) => void): () => void;
+  };
+}

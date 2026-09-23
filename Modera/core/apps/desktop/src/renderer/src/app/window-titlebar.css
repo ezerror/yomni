@@ -1,0 +1,26 @@
+.window-titlebar {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 150px 0 18px;
+  -webkit-app-region: drag;
+  user-select: none;
+  color: var(--text-secondary);
+  background: var(--app-bg);
+  font-size: 12px;
+}
+.app-mark {
+  display: block;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+}
+.window-titlebar .app-mark {
+  width: 21px;
+  height: 21px;
+}
+.shell {
+  height: calc(100vh - 38px);
+  padding-top: 0;
+}

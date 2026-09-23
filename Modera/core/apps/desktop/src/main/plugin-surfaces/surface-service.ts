@@ -1,0 +1,733 @@
+import { randomUUID } from "node:crypto";
+import { bindSurfaceParent } from "./parent-listeners";
+import {
+  BrowserWindow,
+  WebContentsView,
+  dialog,
+  type WebContents,
+} from "electron";
+import type {
+  PluginUiRequest,
+  PluginSettingsRequest,
+  PluginUiView,
+  PluginSurfaceBounds,
+  PluginSurfaceSnapshot,
+} from "@modera/contracts";
+import type { PluginService } from "../plugins/plugin-service";
+import type { ConversationService } from "../services/conversation-service";
+import { createFrontendView } from "./create-frontend-view";
+import { ResizeGuideService } from "./resize-guide";
+
+export interface Surface {
+  visible?: boolean;
+  disposeVisibility?: () => void;
+  stage?: import("@modera/contracts").ConversationStageState;
+  id: string;
+  parent: BrowserWindow;
+  view: WebContentsView;
+  request: PluginUiRequest | PluginSettingsRequest;
+  owner: string;
+  projectId: string;
+  slot: string;
+  persistentSession?: boolean;
+  ready?: boolean;
+  accent?: string;
+  pendingBounds?: PluginSurfaceBounds;
+  requestTail?: Promise<void>;
+  queuedRequests?: number;
+  lastCall: number;
+  calls: number;
+  lastPong: number;
+  unresponsiveSince?: number;
+}
+/** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
+export class SurfaceService {
+  readonly resizeGuide = new ResizeGuideService();
+  async pageScope(
+    owner: string,
+    context: import("@modera/contracts").ToolContext,
+  ): Promise<Surface[]> {
+    context.signal.throwIfAborted();
+    const conversation = await this.conversations.get(
+      context.sessionId as import("@modera/contracts").SessionId,
+    );
+    if (!conversation || conversation.projectId !== context.projectId)
+      throw new Error("Browser conversation scope mismatch");
+    const allowed = this.plugins
+      .uiList(conversation.projectId)
+      .filter(
+        (item) =>
+          item.owner === owner &&
+          item.nativeCapabilities?.includes("web-preview"),
+      );
+    return [...this.entries.values()].filter(
+      (entry) =>
+        entry.owner === owner &&
+        !("kind" in entry.request) &&
+        entry.request.sessionId === context.sessionId &&
+        allowed.some((item) => item.id === entry.request.id),
+    );
+  }
+  async openPage(
+    owner: string,
+    context: import("@modera/contracts").ToolContext,
+    id: string,
+    resource: string,
+  ): Promise<void> {
+    await this.pageScope(owner, context);
+    const descriptor = this.plugins
+      .uiList(context.projectId!)
+      .find(
+        (item) =>
+          item.owner === owner &&
+          item.id === id &&
+          item.slot === "panel" &&
+          item.nativeCapabilities?.includes("web-preview"),
+      );
+    if (!descriptor)
+      throw new Error("Browser panel must belong to this plugin");
+    const parent =
+      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    if (!parent) throw new Error("Application window unavailable");
+    const view = await this.requestUi({
+      id,
+      resource,
+      sessionId: context.sessionId,
+      locale: "en",
+    });
+    context.signal.throwIfAborted();
+    parent.webContents.send("surfaces:open-panel", {
+      id,
+      resource,
+      sessionId: context.sessionId,
+      title: view.title,
+    });
+  }
+  async openPluginPanel(
+    owner: string,
+    context: import("@modera/contracts").ToolContext,
+    id: string,
+    resource?: string,
+  ): Promise<void> {
+    context.signal.throwIfAborted();
+    const conversation = await this.conversations.get(
+      context.sessionId as import("@modera/contracts").SessionId,
+    );
+    if (!conversation || conversation.projectId !== context.projectId)
+      throw new Error("Panel conversation scope mismatch");
+    const descriptor = this.plugins
+      .uiList(conversation.projectId)
+      .find(
+        (item) =>
+          item.owner === owner && item.id === id && item.slot === "panel",
+      );
+    if (!descriptor) throw new Error("Panel must belong to this plugin");
+    const parent =
+      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    if (!parent) throw new Error("Application window unavailable");
+    const view = await this.requestUi({
+      id,
+      ...(resource ? { resource } : {}),
+      sessionId: context.sessionId,
+      locale: "en",
+    });
+    context.signal.throwIfAborted();
+    parent.webContents.send("surfaces:open-panel", {
+      id,
+      ...(resource ? { resource } : {}),
+      sessionId: context.sessionId,
+      title: view.title,
+    });
+  }
+  async closePluginPanel(
+    owner: string,
+    context: import("@modera/contracts").ToolContext,
+    id: string,
+    resource?: string,
+  ): Promise<void> {
+    context.signal.throwIfAborted();
+    const conversation = await this.conversations.get(
+      context.sessionId as import("@modera/contracts").SessionId,
+    );
+    const descriptor = this.plugins
+      .uiList(context.projectId ?? "")
+      .find(
+        (item) =>
+          item.owner === owner && item.id === id && item.slot === "panel",
+      );
+    if (
+      !conversation ||
+      conversation.projectId !== context.projectId ||
+      !descriptor
+    )
+      throw new Error("Panel conversation scope mismatch");
+    const parent =
+      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    if (!parent) throw new Error("Application window unavailable");
+    parent.webContents.send("surfaces:close-panel", {
+      id,
+      ...(resource ? { resource } : {}),
+      sessionId: context.sessionId,
+    });
+  }
+  pageTab(entry: Surface, close: boolean): void {
+    if ("kind" in entry.request) throw new Error("Conversation page required");
+    entry.parent.webContents.send(
+      close ? "surfaces:close-panel" : "surfaces:open-panel",
+      {
+        ...entry.request,
+        title: entry.view.webContents.getTitle() || "Browser",
+      },
+    );
+    if (close) this.dispose(entry);
+  }
+  private attachments = new Set<{
+    layout(entry: Surface): void;
+    close(entry: Surface): void;
+  }>();
+  attach(observer: {
+    layout(entry: Surface): void;
+    close(entry: Surface): void;
+  }): () => void {
+    this.attachments.add(observer);
+    return () => {
+      this.attachments.delete(observer);
+    };
+  }
+  /** Derive ownership from the sender, not a guest-supplied surface or plugin ID. */
+  nativeGuest(
+    sender: WebContents,
+    capability: "web-preview" | "terminal",
+  ): Surface {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    const descriptor =
+      entry &&
+      this.plugins
+        .uiList(entry.projectId)
+        .find((item) => item.id === entry.request.id);
+    if (!entry || !descriptor?.nativeCapabilities?.includes(capability))
+      throw new Error("Native capability unavailable");
+    return entry;
+  }
+  private entries = new Map<string, Surface>();
+  private pending = new Map<string, number>();
+  private pendingOwners = new Set<string>();
+  private notifyTimer: ReturnType<typeof setTimeout> | undefined;
+  private watchdog: ReturnType<typeof setInterval>;
+  constructor(
+    private plugins: PluginService,
+    private conversations: ConversationService,
+    private requestUi: (input: unknown) => Promise<PluginUiView>,
+    private validateProject: (id: string) => void = () => {},
+  ) {
+    this.watchdog = setInterval(() => {
+      for (const entry of this.entries.values()) {
+        if (entry.view.webContents.isDestroyed()) continue;
+        const active =
+          !entry.parent.isDestroyed() &&
+          entry.parent.isVisible() &&
+          !entry.parent.isMinimized() &&
+          entry.view.getVisible();
+        const stalledAt = Math.min(
+          entry.lastPong,
+          entry.unresponsiveSince ?? Number.POSITIVE_INFINITY,
+        );
+        if (active && Date.now() - stalledAt > 60000) {
+          this.dispose(entry);
+          continue;
+        }
+        entry.view.webContents.send("frontend:ping");
+      }
+    }, 2000);
+    this.watchdog.unref();
+    plugins.onUiChanged((event) => {
+      for (const entry of this.entries.values())
+        if (
+          !(
+            entry.slot === "settings"
+              ? plugins.settingsList(entry.projectId || null)
+              : plugins.uiList(entry.projectId)
+          ).some((item) => item.id === entry.request.id)
+        )
+          this.dispose(entry);
+      this.pendingOwners.add(event.owner ?? "*");
+      if (!this.notifyTimer)
+        this.notifyTimer = setTimeout(() => {
+          this.notifyTimer = undefined;
+          const owners = new Set(this.pendingOwners);
+          this.pendingOwners.clear();
+          for (const entry of this.entries.values())
+            if (
+              !entry.view.webContents.isDestroyed() &&
+              (owners.has("*") || owners.has(entry.owner))
+            )
+              entry.view.webContents.send("frontend:changed");
+        }, 150);
+    });
+  }
+  async mount(
+    parent: BrowserWindow,
+    request: PluginUiRequest | PluginSettingsRequest,
+  ): Promise<string> {
+    // Resolve the slot from host descriptors; guests cannot select a quota.
+    const conversation =
+      "kind" in request
+        ? null
+        : await this.conversations.get(
+            request.sessionId as import("@modera/contracts").SessionId,
+          );
+    const slot =
+      "kind" in request
+        ? "settings"
+        : this.plugins
+            .uiList(conversation?.projectId ?? "")
+            .find((item) => item.id === request.id)?.slot;
+    const bucket = (value: string | undefined) =>
+      value === "panel"
+        ? "panel"
+        : value === "settings"
+          ? "settings"
+          : "inline";
+    const group = bucket(slot);
+    const settingsRequest = "kind" in request ? request : undefined;
+    if (settingsRequest) {
+      const cached = [...this.entries.values()].find(
+        (entry) =>
+          entry.parent === parent &&
+          entry.slot === "settings" &&
+          entry.owner === request.id &&
+          "kind" in entry.request &&
+          entry.request.projectId === settingsRequest.projectId,
+      );
+      if (cached && !cached.view.webContents.isDestroyed()) {
+        cached.request = settingsRequest;
+        cached.view.webContents.send("frontend:changed");
+        if (settingsRequest.page)
+          void cached.view.webContents
+            .executeJavaScript(
+              `if (location.hash !== ${JSON.stringify(`#${settingsRequest.page}`)}) location.hash = ${JSON.stringify(`#${settingsRequest.page}`)}`,
+            )
+            .catch(() => {});
+        return cached.id;
+      }
+    }
+    // Settings are user-selected pages and are cached by identity above. They
+    // have no arbitrary count ceiling; inline UI retains a burst guard because
+    // model/tool output can create it without direct navigation.
+    const limit = group === "inline" ? 8 : Infinity;
+    const reservation = `${parent.id}:${group}`;
+    const occupied = [...this.entries.values()].filter(
+      (item) => item.parent === parent && bucket(item.slot) === group,
+    ).length;
+    if (occupied + (this.pending.get(reservation) ?? 0) >= limit)
+      throw new Error(
+        `Plugin surface capacity reached: ${group} (${occupied} mounted, ${this.pending.get(reservation) ?? 0} pending, limit ${limit})`,
+      );
+    this.pending.set(reservation, (this.pending.get(reservation) ?? 0) + 1);
+    try {
+      return await this.create(parent, request);
+    } finally {
+      this.pending.set(
+        reservation,
+        Math.max(0, (this.pending.get(reservation) ?? 1) - 1),
+      );
+    }
+  }
+  private async create(
+    parent: BrowserWindow,
+    request: PluginUiRequest | PluginSettingsRequest,
+  ): Promise<string> {
+    const settings = "kind" in request;
+    const conversation = settings
+      ? null
+      : await this.conversations.get(
+          request.sessionId as import("@modera/contracts").SessionId,
+        );
+    if (!settings && !conversation) throw new Error("Conversation unavailable");
+    if (settings && request.projectId !== null)
+      this.validateProject(request.projectId);
+    const projectId = settings
+      ? (request.projectId ?? "")
+      : conversation!.projectId;
+    const descriptor = settings
+      ? this.plugins
+          .settingsList(request.projectId)
+          .map((item) => ({ ...item, owner: item.id, slot: "settings" }))
+          .find((item) => item.id === request.id)
+      : this.plugins.uiList(projectId).find((item) => item.id === request.id);
+    if (!descriptor?.frontend) throw new Error("Custom frontend unavailable");
+    if (
+      descriptor.slot === "tool.result" &&
+      !("toolCallId" in request && request.toolCallId)
+    )
+      throw new Error("Stored tool binding required");
+    // Reuse the authoritative path: approvals/results are hydrated from host state, never from guest input.
+    if (settings) this.plugins.settingsSnapshot(request.id, request.projectId);
+    else await this.requestUi(request);
+    const assets = this.plugins.frontend(
+      descriptor.owner,
+      projectId,
+      descriptor.frontend,
+      settings,
+    );
+    const id = randomUUID();
+    const { view, url } = await createFrontendView(id, assets);
+    if (
+      parent.isDestroyed() ||
+      !(
+        settings
+          ? this.plugins.settingsList(projectId || null)
+          : this.plugins.uiList(projectId)
+      ).some((item) => item.id === request.id)
+    ) {
+      view.webContents.session.protocol.unhandle("df-plugin-ui");
+      view.webContents.close();
+      throw new Error("Window closed or frontend disabled");
+    }
+    const entry: Surface = {
+      id,
+      parent,
+      view,
+      request,
+      owner: descriptor.owner,
+      projectId,
+      slot: descriptor.slot,
+      persistentSession:
+        "persistentSession" in descriptor &&
+        descriptor.persistentSession === true,
+      ready: !("waitForReady" in descriptor && descriptor.waitForReady),
+      lastCall: 0,
+      calls: 0,
+      lastPong: Date.now(),
+    };
+    this.entries.set(id, entry);
+    view.setVisible(false);
+    if (entry.slot === "conversation.stage") {
+      const changed = () => this.notifyVisibility(entry);
+      parent.on("show", changed);
+      parent.on("hide", changed);
+      parent.on("minimize", changed);
+      parent.on("restore", changed);
+      entry.disposeVisibility = () => {
+        parent.off("show", changed);
+        parent.off("hide", changed);
+        parent.off("minimize", changed);
+        parent.off("restore", changed);
+      };
+      this.notifyVisibility(entry);
+    }
+    parent.contentView.addChildView(view);
+    const closed = () => this.dispose(entry);
+    bindSurfaceParent(parent, view.webContents, closed);
+    view.webContents.on("render-process-gone", closed);
+    view.webContents.on("unresponsive", () => {
+      entry.unresponsiveSince ??= Date.now();
+    });
+    view.webContents.on("responsive", () => {
+      delete entry.unresponsiveSince;
+      entry.lastPong = Date.now();
+    });
+    // Loading errors stay local. No failed plugin promise may tear down the application window.
+    void view.webContents
+      .loadURL(
+        url + ("kind" in request && request.page ? "#" + request.page : ""),
+      )
+      .catch(closed);
+    return id;
+  }
+  ready(sender: WebContents): void {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry) throw new Error("Frontend unavailable");
+    entry.ready = true;
+    if (entry.pendingBounds)
+      this.layout(entry.parent, entry.id, entry.pendingBounds);
+  }
+  layout(parent: BrowserWindow, id: string, bounds: PluginSurfaceBounds): void {
+    const entry = this.owned(parent, id);
+    entry.pendingBounds = bounds;
+    if (
+      bounds.accent &&
+      entry.accent !== bounds.accent &&
+      !entry.view.webContents.isLoadingMainFrame()
+    ) {
+      entry.accent = bounds.accent;
+      void entry.view.webContents
+        .executeJavaScript(
+          `document.documentElement.style.setProperty('--accent', ${JSON.stringify(bounds.accent)})`,
+        )
+        .catch(() => {
+          delete entry.accent;
+        });
+    }
+    const [width = 0, height = 0] = parent.getContentSize();
+    if (
+      !bounds.visible ||
+      bounds.x + bounds.width > width ||
+      bounds.y + bounds.height > height ||
+      bounds.width < 1 ||
+      bounds.height < 1
+    ) {
+      entry.view.setVisible(false);
+      this.notifyVisibility(entry);
+      for (const attachment of this.attachments) attachment.layout(entry);
+      return;
+    }
+    const becomingVisible = !entry.view.getVisible();
+    entry.view.setBounds({
+      x: bounds.x,
+      y: bounds.y,
+      width: bounds.width,
+      height: bounds.height,
+    });
+    if (becomingVisible) entry.lastPong = Date.now();
+    entry.view.setVisible(entry.ready !== false);
+    this.notifyVisibility(entry);
+    for (const attachment of this.attachments) attachment.layout(entry);
+  }
+  private notifyVisibility(entry: Surface): void {
+    if (
+      entry.slot !== "conversation.stage" ||
+      entry.parent.isDestroyed() ||
+      entry.view.webContents.isDestroyed()
+    )
+      return;
+    const visible =
+      entry.parent.isVisible() &&
+      !entry.parent.isMinimized() &&
+      entry.view.getVisible();
+    if (visible === entry.visible) return;
+    entry.visible = visible;
+    entry.view.webContents.send("frontend:changed");
+  }
+  updateStage(
+    parent: BrowserWindow,
+    id: string,
+    state: import("@modera/contracts").ConversationStageState,
+  ): void {
+    const entry = this.owned(parent, id);
+    if (entry.slot !== "conversation.stage")
+      throw new Error("Stage surface required");
+    entry.stage = state;
+    entry.view.webContents.send("frontend:changed");
+  }
+  close(parent: BrowserWindow, id: string): void {
+    const entry = this.entries.get(id);
+    if (!entry || entry.parent !== parent) return;
+    if (entry.slot === "settings") {
+      entry.view.setVisible(false);
+      if (entry.pendingBounds)
+        entry.pendingBounds = { ...entry.pendingBounds, visible: false };
+      return;
+    }
+    this.dispose(entry);
+  }
+  private owned(parent: BrowserWindow, id: string): Surface {
+    const entry = this.entries.get(id);
+    if (
+      !entry ||
+      entry.parent !== parent ||
+      entry.view.webContents.isDestroyed()
+    )
+      throw new Error("Surface unavailable");
+    return entry;
+  }
+  async invoke(
+    sender: WebContents,
+    action?: { id: string; value?: string },
+  ): Promise<PluginSurfaceSnapshot> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry) throw new Error("Unknown frontend");
+    const release = await this.beginRequest(entry);
+    try {
+      // The frontend only supplies action/value. Owner, session and tool binding cannot be replaced.
+      if ("kind" in entry.request && action)
+        throw new Error("Use settings actions");
+      const view =
+        "kind" in entry.request
+          ? this.plugins.settingsSnapshot(
+              entry.owner,
+              entry.request.projectId,
+              entry.request.locale,
+            )
+          : await this.requestUi({
+              ...entry.request,
+              ...(action ? { action } : {}),
+            });
+      if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
+      return {
+        locale: entry.request.locale,
+        slot: entry.slot,
+        view,
+        ...(entry.stage ? { stage: entry.stage } : {}),
+        ...(entry.visible === undefined ? {} : { visible: entry.visible }),
+      };
+    } finally {
+      release();
+    }
+  }
+  pong(sender: WebContents): void {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (entry) entry.lastPong = Date.now();
+  }
+  openSettings(sender: WebContents, page = ""): void {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (
+      !entry ||
+      entry.slot === "tool.approval" ||
+      !this.plugins
+        .settingsList(entry.projectId || null)
+        .some((item) => item.id === entry.owner)
+    )
+      throw new Error("Settings unavailable");
+    entry.parent.webContents.send("surfaces:open-settings", {
+      id: entry.owner,
+      page,
+    });
+  }
+  async openPanel(
+    sender: WebContents,
+    id: string,
+    resource?: string,
+  ): Promise<void> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.slot === "tool.approval" || "kind" in entry.request)
+      throw new Error("Panel action unavailable");
+    const target = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) =>
+          item.id === id && item.owner === entry.owner && item.slot === "panel",
+      );
+    if (!target) throw new Error("Panel must belong to this plugin");
+    const release = await this.beginRequest(entry);
+    try {
+      const view = await this.requestUi({
+        id,
+        ...(resource ? { resource } : {}),
+        sessionId: entry.request.sessionId,
+        locale: entry.request.locale,
+      });
+      if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
+      entry.parent.webContents.send("surfaces:open-panel", {
+        id,
+        sessionId: entry.request.sessionId,
+        title: view.title,
+        ...(resource ? { resource } : {}),
+      });
+    } finally {
+      release();
+    }
+  }
+  disposeAll(): void {
+    clearInterval(this.watchdog);
+    if (this.notifyTimer) clearTimeout(this.notifyTimer);
+    for (const entry of [...this.entries.values()]) this.dispose(entry);
+    this.resizeGuide.dispose();
+  }
+  async settings(
+    sender: WebContents,
+    operation: "read" | "save" | "action" | "pickFile",
+    value?: {
+      scope?: "global" | "project" | undefined;
+      revision?: number;
+      overrides?: import("@modera/contracts").PluginConfigValues;
+      id?: string;
+      value?: string;
+    },
+  ): Promise<unknown> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || !("kind" in entry.request))
+      throw new Error("Settings surface required");
+    const scope = value?.scope === "global" ? null : entry.request.projectId;
+    if (scope !== null) this.validateProject(scope);
+    const release = await this.beginRequest(entry);
+    try {
+      if (operation === "read")
+        return await this.plugins.config.read(entry.owner, scope);
+      if (operation === "save")
+        return await this.plugins.updateConfig({
+          id: entry.owner,
+          projectId: scope,
+          revision: value!.revision!,
+          overrides: value!.overrides!,
+        });
+      if (operation === "pickFile") {
+        const result = await dialog.showOpenDialog(entry.parent, {
+          properties: ["openFile"],
+        });
+        return result.canceled ? null : (result.filePaths[0] ?? null);
+      }
+      const result = await this.plugins.settingsAction(entry.owner, scope, {
+        id: value!.id!,
+        ...(value?.value === undefined ? {} : { value: value.value }),
+      });
+      if (JSON.stringify(result ?? null).length > 100000)
+        throw new Error("Settings response too large");
+      return result;
+    } finally {
+      release();
+    }
+  }
+  private async beginRequest(entry: Surface): Promise<() => void> {
+    // Serialize actions and reads: normal overlap is not abusive traffic.
+    // Bound queued work and pace bursts instead of rejecting ordinary refreshes.
+    if ((entry.queuedRequests ?? 0) >= 64)
+      throw new Error("Frontend request queue full");
+    entry.queuedRequests = (entry.queuedRequests ?? 0) + 1;
+    const previous = entry.requestTail;
+    let unlock!: () => void;
+    entry.requestTail = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    const release = () => {
+      entry.queuedRequests!--;
+      unlock();
+    };
+    await previous;
+    try {
+      if (entry.calls >= 20 && Date.now() - entry.lastCall < 1000)
+        await new Promise((resolve) =>
+          setTimeout(resolve, 1000 - (Date.now() - entry.lastCall)),
+        );
+      if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
+      if (Date.now() - entry.lastCall >= 1000) {
+        entry.calls = 0;
+        entry.lastCall = Date.now();
+      }
+      entry.calls++;
+      return release;
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+  private dispose(entry: Surface): void {
+    if (!this.entries.delete(entry.id)) return;
+    entry.disposeVisibility?.();
+    for (const attachment of this.attachments) attachment.close(entry);
+    if (!entry.parent.isDestroyed()) {
+      entry.parent.contentView.removeChildView(entry.view);
+      entry.parent.webContents.send("surfaces:closed", entry.id);
+    }
+    const contents = entry.view.webContents;
+    if (!contents.isDestroyed()) {
+      contents.session.protocol.unhandle("df-plugin-ui");
+      contents.session.webRequest.onBeforeRequest(null);
+      contents.close();
+    }
+  }
+}

@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+import type { ModelRequest, AgentEvent } from "@modera/contracts";
+import {
+  CodexRuntime,
+  type ThreadBinding,
+} from "../apps/desktop/src/main/connections/protocols/codex-runtime";
+import type {
+  AgentRpc,
+  RpcMessage,
+} from "../apps/desktop/src/main/connections/transport/stdio-rpc";
+
+class FixtureRpc implements AgentRpc {
+  listeners = new Set<(event: RpcMessage) => void>();
+  calls: Array<{ method: string; params: any }> = [];
+  replies: unknown[] = [];
+  closed = false;
+  mode: "complete" | "approval" | "disconnect" | "wait" = "complete";
+  emit(event: RpcMessage) {
+    for (const listener of this.listeners) listener(event);
+  }
+  async request<T = any>(method: string, params: any): Promise<T> {
+    this.calls.push({ method, params });
+    if (method.startsWith("thread/"))
+      return { thread: { id: "thread-1" } } as T;
+    if (method === "turn/start") {
+      if (this.mode === "disconnect")
+        this.emit({
+          method: "connection/closed",
+          params: { message: "lost connection" },
+        });
+      if (this.mode === "approval")
+        this.emit({
+          id: 7,
+          method: "item/commandExecution/requestApproval",
+          params: { threadId: "thread-1", command: "test" },
+        });
+      if (this.mode === "complete") this.complete();
+      return { turn: { id: "turn-1" } } as T;
+    }
+    return {} as T;
+  }
+  complete() {
+    this.emit({
+      method: "item/agentMessage/delta",
+      params: { threadId: "thread-1", delta: "answer" },
+    });
+    this.emit({
+      method: "turn/completed",
+      params: {
+        threadId: "thread-1",
+        turn: { id: "turn-1", status: "completed" },
+      },
+    });
+  }
+  notify() {}
+  reply(id: string | number, result: unknown) {
+    this.replies.push({ id, result });
+    this.complete();
+  }
+  reject() {}
+  subscribe(listener: (event: RpcMessage) => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  close() {
+    this.closed = true;
+  }
+}
+const selection = {
+  profileId: "connection",
+  model: "example-model",
+  reasoningEffort: "medium" as const,
+};
+const request = {
+  sessionId: "session",
+  runId: "run",
+  signal: new AbortController().signal,
+  tools: [],
+  messages: [
+    { id: "user-1", role: "user", content: "hello", createdAt: "now" },
+  ],
+} as unknown as ModelRequest;
+async function collect(runtime: CodexRuntime, input = request) {
+  const events: AgentEvent[] = [];
+  for await (const event of runtime.run(input)) events.push(event);
+  return events;
+}
+describe("Codex external runtime", () => {
+  it("streams without nesting another agent loop, persists a resume binding and sends only new user input", async () => {
+    const rpc = new FixtureRpc();
+    let binding: ThreadBinding | undefined;
+    const runtime = new CodexRuntime(
+      {
+        connect: async () => rpc,
+        load: async () => binding,
+        save: async (_, next) => {
+          binding = next;
+        },
+        approve: async () => false,
+      },
+      selection,
+    );
+    expect((await collect(runtime)).map((e) => e.type)).toEqual([
+      "text-delta",
+      "completed",
+    ]);
+    expect(binding).toEqual({ threadId: "thread-1", lastMessageId: "user-1" });
+    expect(rpc.closed).toBe(true);
+    const second = new FixtureRpc();
+    const resumed = new CodexRuntime(
+      {
+        connect: async () => second,
+        load: async () => binding,
+        save: async (_, next) => {
+          binding = next;
+        },
+        approve: async () => false,
+      },
+      selection,
+    );
+    await collect(resumed, {
+      ...request,
+      messages: [
+        ...request.messages,
+        { ...request.messages[0]!, id: "user-2", content: "next" },
+      ],
+    });
+    expect(second.calls[0]?.method).toBe("thread/resume");
+    expect(
+      second.calls.find((c) => c.method === "turn/start")?.params.input[0].text,
+    ).toBe("next");
+  });
+  it("routes approval through the host and propagates refusal", async () => {
+    const rpc = new FixtureRpc();
+    rpc.mode = "approval";
+    await collect(
+      new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async () => {},
+          approve: async () => false,
+        },
+        selection,
+      ),
+    );
+    expect(rpc.replies).toEqual([{ id: 7, result: { decision: "decline" } }]);
+  });
+  it("rejects a disconnected stream and closes resources", async () => {
+    const rpc = new FixtureRpc();
+    rpc.mode = "disconnect";
+    await expect(
+      collect(
+        new CodexRuntime(
+          {
+            connect: async () => rpc,
+            load: async () => undefined,
+            save: async () => {},
+            approve: async () => false,
+          },
+          selection,
+        ),
+      ),
+    ).rejects.toThrow("lost connection");
+    expect(rpc.closed).toBe(true);
+  });
+  it("interrupts a running turn on cancellation", async () => {
+    const rpc = new FixtureRpc();
+    rpc.mode = "wait";
+    const controller = new AbortController();
+    const running = collect(
+      new CodexRuntime(
+        {
+          connect: async () => rpc,
+          load: async () => undefined,
+          save: async () => {},
+          approve: async () => false,
+        },
+        selection,
+      ),
+      { ...request, signal: controller.signal },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    controller.abort();
+    await expect(running).rejects.toThrow();
+    expect(rpc.calls.some((call) => call.method === "turn/interrupt")).toBe(
+      true,
+    );
+    expect(rpc.closed).toBe(true);
+  });
+});

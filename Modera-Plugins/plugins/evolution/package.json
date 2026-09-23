@@ -1,0 +1,23 @@
+{
+  "name": "@modera-plugin/evolution",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Conversation-driven plugin candidate lifecycle using the public host API.",
+  "files": [
+    "plugin.json",
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "modera-plugin-build ."
+  },
+  "devDependencies": {
+    "@modera/plugin-build": "0.1.0",
+    "@modera/plugin-sdk": "0.1.0"
+  },
+  "dependencies": {},
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}

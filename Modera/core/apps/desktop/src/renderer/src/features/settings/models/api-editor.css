@@ -1,0 +1,298 @@
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(37, 48, 64, 0.24);
+  backdrop-filter: blur(3px);
+  z-index: 10;
+}
+.dialog {
+  width: min(820px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  display: grid;
+  gap: 13px;
+  padding: 22px;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid rgba(209, 218, 229, 0.9);
+  border-radius: 18px;
+  background: light-dark(#fff, var(--surface));
+  box-shadow: 0 28px 90px rgba(30, 45, 64, 0.2);
+}
+.dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dialog h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.dialog > header button {
+  border: 0;
+  border-radius: 8px;
+  background: light-dark(
+    #f2f5f8,
+    color-mix(in srgb, #f2f5f8 12%, var(--surface))
+  );
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.dialog > select,
+.dialog select,
+.dialog input:not([type="checkbox"]):not([type="radio"]),
+.dialog textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: light-dark(
+    #fbfcfd,
+    color-mix(in srgb, #fbfcfd 12%, var(--surface))
+  );
+  color: var(--text);
+  padding: 9px 10px;
+}
+.dialog label {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  color: light-dark(#59667a, var(--text-secondary));
+  font-size: 13px;
+}
+.dialog textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+.dialog > button,
+.settings-fields > button {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: light-dark(
+    #f7f9fb,
+    color-mix(in srgb, #f7f9fb 12%, var(--surface))
+  );
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  border: 0;
+  padding: 0 4px 4px 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.settings-fields > .full-row,
+.settings-fields > label:first-child,
+.settings-fields > .provider-grid,
+.settings-fields > label:has(textarea),
+.settings-fields > button,
+.settings-fields > .form-status {
+  grid-column: 1 / -1;
+}
+.secret-input {
+  display: flex;
+  position: relative;
+}
+.model-budget-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.model-budget-fields legend {
+  color: var(--text);
+  font-size: 13px;
+  padding: 0 5px;
+}
+.model-budget-fields > label:first-of-type,
+.model-budget-fields > small {
+  grid-column: 1 / -1;
+}
+.model-budget-fields > small {
+  color: var(--text-muted, #79869a);
+  line-height: 1.6;
+}
+.secret-input input {
+  padding-right: 40px;
+}
+.secret-input button {
+  position: absolute;
+  right: 6px;
+  top: 5px;
+  display: grid;
+  place-items: center;
+  height: 28px;
+  width: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  max-height: 136px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.provider-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  background: light-dark(#fff, var(--surface)) !important;
+  color: light-dark(#556277, var(--text-secondary)) !important;
+  text-align: left;
+  cursor: pointer;
+}
+.provider-card span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.provider-card:hover,
+.provider-card.active {
+  border-color: light-dark(#a8c8fb, var(--border-strong)) !important;
+  background: var(--accent-soft) !important;
+  color: light-dark(#234c91, #8cace3) !important;
+}
+
+.api-editor {
+  width: min(740px, calc(100vw - 40px));
+  height: min(720px, calc(100vh - 40px));
+  max-height: calc(100vh - 40px);
+  padding: 0;
+  gap: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  border-color: var(--border);
+  background: var(--surface);
+}
+.api-editor > header {
+  min-height: 76px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+}
+.api-editor > header > div {
+  min-width: 0;
+}
+.api-editor > header h2 {
+  font-size: 17px;
+}
+.api-editor > header p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.api-editor > header button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+}
+.api-editor > form {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.api-editor-body {
+  grid-auto-rows: max-content;
+  display: grid;
+  padding: 20px 22px;
+  gap: 16px;
+  align-content: start;
+  overflow-y: auto;
+}
+.api-editor-body > label:first-child {
+  grid-column: auto;
+}
+.api-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  min-height: 68px;
+  padding: 13px 20px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 -10px 28px rgba(20, 28, 42, 0.035);
+}
+.api-editor-footer > span {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-editor-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.api-editor-footer .primary-button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.api-editor .form-status {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-hover);
+}
+.api-editor input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.api-editor .model-budget-fields {
+  background: color-mix(in srgb, var(--surface-hover) 44%, transparent);
+}
+@media (max-width: 680px) {
+  .api-editor {
+    width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+  }
+  .api-editor-body {
+    grid-auto-rows: max-content;
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .api-editor-body > * {
+    grid-column: 1 !important;
+  }
+  .api-editor-footer > span {
+    display: none;
+  }
+}

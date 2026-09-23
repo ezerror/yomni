@@ -1,0 +1,30 @@
+export * from "./desktop";
+export * from "./plugin-market";
+export * from "./plugin-config";
+export * from "./plugin-settings";
+export * from "./plugin-local-data";
+export * from "./mcp";
+export * from "./tool-settings";
+export * from "./models";
+export * from "./model-configuration";
+export * from "./plugins";
+export * from "./plugin-revisions";
+export * from "./plugin-history";
+export * from "./plugin-ui";
+export * from "./plugin-surface";
+export * from "./plugin-panels";
+export * from "./web-preview";
+export * from "./terminal";
+export * from "./localization";
+export * from "./session";
+export * from "./projects";
+
+export * from "./web-pages";
+
+export * from "./agent-runtime";
+
+export * from "./model-errors";
+
+export * from "./agent-contributions";
+
+export * from "./connections";

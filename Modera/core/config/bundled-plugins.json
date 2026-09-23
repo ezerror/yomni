@@ -1,0 +1,21 @@
+{
+  "core": [
+    "default-agent",
+    "instructions",
+    "interaction",
+    "file-manager",
+    "workspace",
+    "terminal",
+    "search"
+  ],
+  "optional": [
+    "browser",
+    "memory",
+    "openers",
+    "todo",
+    "usage",
+    "websearch",
+    "luca-stage",
+    "evolution"
+  ]
+}

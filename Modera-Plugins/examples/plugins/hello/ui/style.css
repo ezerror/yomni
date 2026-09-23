@@ -1,0 +1,63 @@
+/* These selectors affect only the plugin renderer, never the conversation's document. */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #20354b;
+  background: linear-gradient(120deg, #edf6ff, #f4efff);
+  font:
+    14px "Segoe UI",
+    "Microsoft YaHei UI",
+    sans-serif;
+}
+main {
+  padding: 22px;
+  max-width: 720px;
+}
+.eyebrow {
+  color: #637dcc;
+  letter-spacing: 0.12em;
+  font-size: 10px;
+}
+h1 {
+  font-size: 21px;
+  margin: 10px 0;
+}
+#message {
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+form {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #c4d2e5;
+  border-radius: 8px;
+  padding: 9px;
+}
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: #456be8;
+  color: white;
+  cursor: pointer;
+}
+#panel {
+  background: transparent;
+  color: #456be8;
+  padding-left: 0;
+}
+#error {
+  color: #b83c48;
+  font-size: 12px;
+}
+[hidden] {
+  display: none !important;
+}

@@ -1,0 +1,476 @@
+import { z } from "zod";
+import type {
+  PluginUiContribution,
+  PluginUiDescriptor,
+  PluginUiRequest,
+  PluginUiView,
+  ToolContext,
+} from "@modera/contracts";
+import { cancellable } from "./lifecycle";
+
+const text = z.string().max(4000);
+const node: z.ZodType<unknown> = z.lazy(() =>
+  z.union([
+    z
+      .object({
+        type: z.literal("conversation-link"),
+        label: text,
+        sessionId: z.string().min(1).max(200),
+        messageId: z.string().min(1).max(200).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("skill-import"),
+        label: text,
+        path: z.string().min(1).max(4000),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("status"),
+        label: text,
+        state: z.enum(["pending", "running", "done"]),
+        detail: text.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("link"),
+        label: text,
+        url: text.refine((value) => {
+          try {
+            const url = new URL(value);
+            return (
+              ["https:", "http:"].includes(url.protocol) &&
+              !url.username &&
+              !url.password
+            );
+          } catch {
+            return false;
+          }
+        }),
+        description: text.optional(),
+        icon: z
+          .string()
+          .max(20_000)
+          .regex(/^data:image\/(?:png|jpeg|webp|x-icon);base64,/)
+          .optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("result-list"),
+        query: text.optional(),
+        queryLabel: text.optional(),
+        limitLabel: text.optional(),
+        countLabel: text.optional(),
+        items: z
+          .array(
+            z
+              .object({
+                title: text,
+                url: text.refine((value) => {
+                  try {
+                    const url = new URL(value);
+                    return (
+                      ["https:", "http:"].includes(url.protocol) &&
+                      !url.username &&
+                      !url.password
+                    );
+                  } catch {
+                    return false;
+                  }
+                }),
+                description: text.optional(),
+                icon: z
+                  .string()
+                  .max(20_000)
+                  .regex(/^data:image\/(?:png|jpeg|webp|x-icon);base64,/)
+                  .optional(),
+              })
+              .strict(),
+          )
+          .max(20),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("choice-form"),
+        selected: z.array(z.number().int().min(0).max(7)).max(8).optional(),
+        readOnly: z.boolean().optional(),
+        responseText: z.string().max(1000).optional(),
+        action: text,
+        options: z.array(z.string().min(1).max(200)).max(8),
+        multiple: z.boolean(),
+        label: text,
+        placeholder: text,
+        maxLength: z.number().int().min(1).max(1000),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("console"),
+        cwd: text,
+        command: text,
+        description: text.optional(),
+        output: z.string().max(16000),
+        status: text.optional(),
+      })
+      .strict(),
+    z.object({ type: z.literal("code"), text: z.string().max(16000) }).strict(),
+    z
+      .object({
+        type: z.literal("document"),
+        text: z.string().max(16000),
+        previewText: z.string().max(4000).optional(),
+        label: text.optional(),
+        meta: text.optional(),
+        expandLabel: text.optional(),
+        collapseLabel: text.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("progress"),
+        label: text,
+        description: text.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("diff"),
+        before: z.string().max(16000),
+        after: z.string().max(16000),
+        startLine: z.number().int().min(1).optional(),
+        truncated: z.boolean().optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("text"),
+        text,
+        tone: z.enum(["muted", "success"]).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.enum(["stack", "row"]),
+        children: z.array(node).max(1000),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("button"),
+        label: text,
+        action: text,
+        value: text.optional(),
+        icon: z.enum(["circle", "progress", "check", "trash"]).optional(),
+        quiet: z.boolean().optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal("form"),
+        initialValue: z.string().max(4000).optional(),
+        context: z.string().max(2000).optional(),
+        label: text,
+        placeholder: text,
+        action: text,
+        maxLength: z.number().int().min(1).max(4000),
+        submitIcon: z.enum(["plus", "send"]).optional(),
+      })
+      .strict(),
+    z
+      .object({ type: z.literal("open-slot"), label: text, target: text })
+      .strict(),
+  ]),
+);
+const viewSchema = z
+  .object({
+    header: z.boolean().optional(),
+    data: z.unknown().optional(),
+    live: z.boolean().optional(),
+    scroll: z.boolean().optional(),
+    width: z.enum(["normal", "wide"]).optional(),
+    surface: z
+      .object({
+        html: z.string().max(262144),
+        width: z.number().int().min(24).max(160).optional(),
+        height: z.number().int().min(24).max(200).optional(),
+      })
+      .strict()
+      .optional(),
+    title: text,
+    badge: z.string().max(120).optional(),
+    children: z.array(node).max(1000),
+  })
+  .strict();
+
+export class UiRegistry {
+  private calls = new Set<{
+    owner: string;
+    context: ToolContext;
+    controller: AbortController;
+  }>();
+  private entries = new Map<
+    string,
+    { owner: string; contribution: PluginUiContribution; signal: AbortSignal }
+  >();
+  constructor(
+    private available: (owner: string, project?: string) => boolean,
+  ) {}
+  register(
+    owner: string,
+    contribution: PluginUiContribution,
+    signal: AbortSignal,
+  ): () => void {
+    if (
+      !contribution.id.startsWith(owner + ".") ||
+      this.entries.has(contribution.id)
+    )
+      throw new Error("Invalid or duplicate UI contribution ID");
+    if (
+      ![
+        "conversation.header",
+        "conversation.composer",
+        "conversation.stage",
+        "window.overlay",
+        "tool.result",
+        "tool.approval",
+        "panel",
+      ].includes(contribution.slot) ||
+      typeof contribution.render !== "function"
+    )
+      throw new Error("Invalid UI contribution");
+    if (
+      contribution.stageId &&
+      (contribution.slot !== "panel" ||
+        !contribution.stageId.startsWith(`${owner}.`) ||
+        contribution.stageId.length > 200)
+    )
+      throw new Error("Stage panel must reference its own plugin stage");
+    if (contribution.stage) {
+      if (contribution.slot !== "conversation.stage")
+        throw new Error("Stage metadata requires conversation.stage slot");
+      if (!contribution.frontend)
+        throw new Error("Conversation stage requires a plugin frontend");
+      z.object({
+        title: z.string().min(1).max(200),
+        embedded: z.boolean().optional(),
+        image: z
+          .string()
+          .max(65536)
+          .regex(/^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/)
+          .optional(),
+        composerLayout: z
+          .object({
+            width: z.number().min(320).max(1000),
+            compactBottom: z.number().min(0).max(240),
+          })
+          .strict()
+          .optional(),
+        composerTheme: z
+          .object({
+            light: z.record(
+              z.enum(["surface", "text", "muted", "border", "accent"]),
+              z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/),
+            ),
+            dark: z.record(
+              z.enum(["surface", "text", "muted", "border", "accent"]),
+              z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/),
+            ),
+          })
+          .strict()
+          .optional(),
+        locales: z
+          .record(z.object({ title: z.string().max(200).optional() }))
+          .optional(),
+      })
+        .strict()
+        .parse(contribution.stage);
+    } else if (contribution.slot === "conversation.stage")
+      throw new Error("Conversation stage requires stage metadata");
+    if (
+      contribution.accepts &&
+      (contribution.slot !== "panel" ||
+        !["web", "file"].includes(contribution.accepts))
+    )
+      throw new Error("Invalid panel capability");
+    if (
+      contribution.nativeCapabilities &&
+      (!Array.isArray(contribution.nativeCapabilities) ||
+        contribution.nativeCapabilities.length > 1 ||
+        contribution.nativeCapabilities.some(
+          (value) => !["web-preview", "terminal"].includes(value),
+        ) ||
+        contribution.slot !== "panel" ||
+        !contribution.frontend ||
+        contribution.nativeCapabilities.some(
+          (value) =>
+            !contribution.requiredPermissions.includes(
+              value === "terminal" ? "process.spawn" : "network.fetch",
+            ),
+        ))
+    )
+      throw new Error("Invalid native UI capability");
+    if (
+      contribution.persistentSession &&
+      (!contribution.requiredPermissions.includes("browser.control") ||
+        contribution.slot !== "panel")
+    )
+      throw new Error("Persistent session requires browser control permission");
+    if (contribution.launcher) {
+      if (contribution.slot !== "panel")
+        throw new Error("Launcher requires panel slot");
+      z.object({
+        multiple: z.boolean().optional(),
+        image: z
+          .string()
+          .max(65536)
+          .regex(/^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/)
+          .optional(),
+        title: z.string().min(1).max(200),
+        description: z.string().max(500).optional(),
+        locales: z
+          .record(
+            z.object({
+              title: z.string().max(200).optional(),
+              description: z.string().max(500).optional(),
+            }),
+          )
+          .optional(),
+        icon: z.enum(["globe", "terminal", "file", "box"]).optional(),
+      })
+        .strict()
+        .parse(contribution.launcher);
+    }
+    const entry = { owner, contribution, signal };
+    this.entries.set(contribution.id, entry);
+    return () => {
+      if (this.entries.get(contribution.id) === entry)
+        this.entries.delete(contribution.id);
+    };
+  }
+  list(projectId: string): PluginUiDescriptor[] {
+    return [...this.entries.values()]
+      .filter((entry) => this.available(entry.owner, projectId))
+      .map(
+        ({
+          owner,
+          contribution: {
+            id,
+            slot,
+            toolNames,
+            icon,
+            accepts,
+            frontend,
+            nativeCapabilities,
+            launcher,
+            persistentSession,
+            stage,
+            stageId,
+          },
+        }) => ({
+          owner,
+          ...(launcher ? { launcher } : {}),
+          ...(persistentSession ? { persistentSession } : {}),
+          ...(stage ? { stage } : {}),
+          ...(stageId ? { stageId } : {}),
+          id,
+          slot,
+          ...(frontend ? { frontend } : {}),
+          ...(nativeCapabilities ? { nativeCapabilities } : {}),
+          ...(accepts ? { accepts } : {}),
+          ...(toolNames ? { toolNames } : {}),
+          ...(icon ? { icon } : {}),
+        }),
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }
+  reconcile(): void {
+    for (const call of this.calls)
+      if (!this.available(call.owner, call.context.projectId))
+        call.controller.abort(new Error("UI contribution disabled"));
+  }
+  async request(
+    request: PluginUiRequest,
+    context: ToolContext,
+  ): Promise<PluginUiView> {
+    const entry = this.entries.get(request.id);
+    if (!entry) throw new Error("UI contribution unavailable");
+    const controller = new AbortController();
+    const call = { owner: entry.owner, context, controller };
+    this.calls.add(call);
+    try {
+      return await this.execute(request, {
+        ...context,
+        signal: AbortSignal.any([context.signal, controller.signal]),
+      });
+    } finally {
+      this.calls.delete(call);
+    }
+  }
+  private async execute(
+    request: PluginUiRequest,
+    context: ToolContext,
+  ): Promise<PluginUiView> {
+    const entry = this.entries.get(request.id);
+    if (!entry || !this.available(entry.owner, context.projectId))
+      throw new Error("UI contribution unavailable");
+    if (
+      request.tool &&
+      !entry.contribution.toolNames?.includes(request.tool.name)
+    )
+      throw new Error("Tool renderer mismatch");
+    const signal = AbortSignal.any([
+      context.signal,
+      entry.signal,
+      AbortSignal.timeout(5000),
+    ]);
+    const current = { ...context, signal };
+    if (request.action) {
+      if (
+        entry.contribution.slot === "tool.approval" ||
+        entry.contribution.slot === "window.overlay" ||
+        (entry.contribution.slot === "tool.result" &&
+          (!request.toolCallId || !request.tool)) ||
+        !entry.contribution.actions?.includes(request.action.id) ||
+        !entry.contribution.act
+      )
+        throw new Error("UI action unavailable");
+      await cancellable(
+        entry.contribution.act(request.action, current, request),
+        signal,
+      );
+    }
+    const view = await cancellable(
+      entry.contribution.render(request, current),
+      signal,
+    );
+    if (
+      this.entries.get(request.id) !== entry ||
+      !this.available(entry.owner, context.projectId)
+    )
+      throw new Error("UI contribution disabled");
+    // Bound depth before recursive schema parsing; also rejects cycles and excessive trees.
+    let count = 0;
+    const inspect = (value: unknown, depth: number): void => {
+      if (++count > 12000 || depth > 16) throw new Error("UI view too complex");
+      if (value && typeof value === "object")
+        for (const child of Object.values(value)) inspect(child, depth + 1);
+    };
+    inspect(view, 0);
+    if (JSON.stringify(view).length > 300_000)
+      throw new Error("UI view too large");
+    const parsed = viewSchema.parse(view) as PluginUiView;
+    if (
+      parsed.surface &&
+      !["conversation.composer", "window.overlay"].includes(
+        entry.contribution.slot,
+      )
+    )
+      throw new Error("Document requires an embedded surface slot");
+    return parsed;
+  }
+}

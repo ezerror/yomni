@@ -1,0 +1,419 @@
+import { cliImageResolver } from "./connections/image-resolver";
+import { ConnectionService } from "./connections/connection-service";
+import { ConnectionStore } from "./connections/connection-store";
+import { registerConnections } from "./connections/register-connections";
+import { AttachmentService } from "./extensions/attachment-service";
+import { registerAttachmentIpc } from "./extensions/register-attachment-ipc";
+import { SkillInstaller } from "./extensions/skill-installer";
+import { ExtensionTools } from "./extensions/extension-tools";
+import { ApprovalGrants } from "./tools/approval-grants";
+import { join, resolve } from "node:path";
+import {
+  app,
+  dialog,
+  BrowserWindow,
+  Menu,
+  safeStorage,
+  screen,
+  shell,
+  protocol,
+} from "electron";
+import { SurfaceService } from "./plugin-surfaces/surface-service";
+import { marketFetch } from "./plugins/market-fetch";
+import { registerDocumentProtocol } from "./plugin-surfaces/document-protocol";
+import { registerSurfaces } from "./plugin-surfaces/register-surfaces";
+import { registerWebPreview } from "./web-preview/register-web-preview";
+import { TerminalService } from "./terminal/terminal-service";
+import { registerTerminal } from "./terminal/register-terminal";
+import { appIcon } from "./window/app-icon";
+import { is } from "@electron-toolkit/utils";
+import { registerIpc } from "./ipc/register-ipc";
+import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
+import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-store";
+import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
+import { ConversationService } from "./services/conversation-service";
+import { PluginHistoryService } from "./services/plugin-history-service";
+import { HistoryIndexClient } from "./infrastructure/history-index-client";
+import { ModelCatalogService } from "./services/model-catalog-service";
+import { ModelProfileService } from "./services/model-profile-service";
+import { RunService } from "./services/run-service";
+import { SessionEventJournal } from "@modera/agent-host";
+import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
+import { McpService } from "./mcp/mcp-service";
+import { ApprovalService } from "./tools/approval-service";
+import { registerToolIpc } from "./ipc/register-tool-ipc";
+import { ToolSettingsService } from "./tools/tool-settings-service";
+import { ProjectService } from "./projects/project-service";
+import { registerProjectIpc } from "./ipc/register-project-ipc";
+import { PluginService } from "./plugins/plugin-service";
+import { registerPluginIpc } from "./ipc/register-plugin-ipc";
+import { registerPluginUiIpc } from "./ipc/register-plugin-ui-ipc";
+import { distributionPaths } from "./plugins/distribution-paths";
+import { PluginMarket } from "./plugins/plugin-market";
+import product from "../../../../../package.json";
+import { readJson } from "./infrastructure/atomic-json";
+import { PluginRevisionStore } from "./plugins/plugin-revisions";
+import { PluginRevisionService } from "./plugins/plugin-revision-service";
+import {
+  revisionCompiler,
+  revisionCompilerPath,
+} from "./plugins/revision-compiler";
+import { RevisionPreviewRunner } from "./plugins/revision-preview";
+
+app.setName("Modera");
+// Use the product data directory unless an explicit isolated path is supplied.
+if (!process.env.MODERA_TEST_DATA && !process.env.MODERA_DATA_DIR) app.setPath("userData", join(app.getPath("appData"), "Modera"));
+// Explicit data location supports portable installations and isolated acceptance runs.
+if (process.env.MODERA_DATA_DIR)
+  app.setPath("userData", resolve(process.env.MODERA_DATA_DIR));
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "df-plugin-document",
+    privileges: { standard: true, secure: true },
+  },
+  {
+    scheme: "df-plugin-ui",
+    privileges: { standard: true, secure: true, supportFetchAPI: false },
+  },
+]);
+
+function createWindow(): BrowserWindow {
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  const window = new BrowserWindow({
+    width: Math.min(1400, width),
+    height: Math.min(900, height),
+    minWidth: 880,
+    minHeight: 600,
+    show: false,
+    backgroundColor: "#edf1f6",
+    icon: appIcon(),
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#00000000", symbolColor: "#536178", height: 38 },
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  window.once("ready-to-show", () => window.show());
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+
+  if (is.dev && process.env.ELECTRON_RENDERER_URL) {
+    void window.loadURL(process.env.ELECTRON_RENDERER_URL);
+  } else {
+    void window.loadFile(join(__dirname, "../renderer/index.html"));
+  }
+  return window;
+}
+
+app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
+  const dataPath = app.getPath("userData");
+  const projects = new ProjectService(
+    join(dataPath, "projects.json"),
+    join(dataPath, "workspace"),
+  );
+  await projects.initialize();
+  const eventStore = new JsonlSessionEventStore(join(dataPath, "events"));
+  const historyIndex = new HistoryIndexClient(
+    join(__dirname, "history-index.worker.cjs"),
+    join(dataPath, "history-index.sqlite"),
+  );
+  const attachments = new AttachmentService(join(dataPath, "attachments"));
+  const conversations = new ConversationService(
+    new JsonConversationRepository(
+      join(dataPath, "sessions"),
+      (id) => eventStore.erase(id),
+      {
+        validate: async (ids) => {
+          for (const id of ids) await attachments.get(id);
+        },
+        remove: (ids) => attachments.remove(ids),
+      },
+      historyIndex,
+    ),
+  );
+  // A new process cannot own an execution stack persisted by its predecessor.
+  // Reconcile status only; tool checkpoints retain any uncertain side effects.
+  await conversations.interruptActiveRuns();
+  const models = new ModelProfileService(
+    new ModelProfileRepository(join(dataPath, "models.json"), {
+      encrypt(value) {
+        if (!safeStorage.isEncryptionAvailable()) {
+          throw new Error("当前系统无法安全保存 API 密钥");
+        }
+        return safeStorage.encryptString(value).toString("base64");
+      },
+      decrypt(value) {
+        return safeStorage.decryptString(Buffer.from(value, "base64"));
+      },
+    }),
+    new ModelCatalogService(join(dataPath, "model-catalog.json")),
+  );
+  const journal = new SessionEventJournal(eventStore);
+  const registry = new ToolRegistry();
+  const toolSettings = new ToolSettingsService(
+    join(dataPath, "tools.json"),
+    registry,
+  );
+  await toolSettings.initialize();
+  const plugins = new PluginService(
+    join(dataPath, "plugins.json"),
+    join(dataPath, "plugin-storage"),
+    registry,
+    [],
+    {
+      // Plugins are discovered from disk, never imported by the host. In a
+      // packaged build the same directories are shipped as resources.
+      ...distributionPaths(app.isPackaged, process.resourcesPath, __dirname),
+      removableDirectories: (
+        await readJson<{ optional: string[] }>(
+          app.isPackaged
+            ? join(process.resourcesPath, "config/bundled-plugins.json")
+            : resolve(__dirname, "../../core/config/bundled-plugins.json"),
+          { optional: [] },
+        )
+      ).optional,
+      ...(app.isPackaged
+        ? {
+            optionalDirectories: (
+              await readJson<{ optional: string[] }>(
+                join(process.resourcesPath, "config/bundled-plugins.json"),
+                { optional: [] },
+              )
+            ).optional,
+          }
+        : {}),
+      // Which plugins exist and which are on is a configuration question, not
+      // a code one, so it is answered by these layers rather than an import.
+      globalComposition: join(dataPath, "config.yml"),
+      ...(process.env.MODERA_CONFIG
+        ? { overlayComposition: resolve(process.env.MODERA_CONFIG) }
+        : {}),
+      projects: () =>
+        projects
+          .snapshot()
+          .items.map((item) => ({ id: item.id, path: item.path })),
+    },
+  );
+  await plugins.initialize();
+  plugins.history = new PluginHistoryService(conversations, historyIndex);
+  plugins.setCleanupPending(
+    (await conversations.pendingPluginCleanups()).flatMap(
+      (event) => event.owners,
+    ),
+  );
+  const installer = new SkillInstaller(
+    join(dataPath, "skills"),
+    plugins,
+    attachments,
+  );
+  registerAttachmentIpc(attachments);
+  const revisionStore = new PluginRevisionStore(
+    join(dataPath, "plugin-revisions"),
+  );
+  const previewRunner = new RevisionPreviewRunner(
+    revisionStore,
+    join(__dirname, "revision-preview.worker.cjs"),
+  );
+  const revisions = new PluginRevisionService(
+    revisionStore,
+    revisionCompiler(
+      revisionCompilerPath(app.isPackaged, process.resourcesPath, __dirname),
+    ),
+    plugins,
+    {
+      runner: previewRunner,
+      confirm: async (record, purpose) => {
+        const result = await dialog.showMessageBox({
+          type: "warning",
+          title: "Modera · 可信插件预览 / Trusted plugin preview",
+          message: `${purpose === "preview" ? "预览 / Preview" : "启用 / Enable"}: ${record.manifest!.name} @ ${record.manifest!.version}`,
+          detail: `${purpose === "preview" ? "此操作在独立进程运行候选 Node 代码，仅隔离崩溃，不限制文件、网络或程序访问。不注入生产模型凭据，使用独立临时存储。" : "此操作在当前应用中启用候选 Node 代码，可访问当前用户的文件、网络与程序，并使用该插件的实际存储。"}仅运行你信任的代码。\nTrusted Node code, not a security sandbox.\n\nRevision: ${record.id}\nSHA-256: ${record.artifactDigest}\nPermissions: ${record.manifest!.permissions.join(", ") || "none"}`,
+          buttons: [
+            "取消 / Cancel",
+            purpose === "preview"
+              ? "信任并预览 / Trust and preview"
+              : "信任并启用 / Trust and enable",
+          ],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        return result.response === 1;
+      },
+    },
+  );
+  plugins.revisions = revisions;
+  const market = new PluginMarket(
+    join(dataPath, "plugin-market"),
+    plugins,
+    app.isPackaged ? app.getVersion() : product.version,
+    !app.isPackaged && !!process.env.MODERA_TEST_DATA,
+    app.isPackaged
+      ? join(process.resourcesPath, "config/market.json")
+      : resolve(__dirname, "../../core/config/market.json"),
+    marketFetch,
+  );
+  await market.initialize();
+  registerPluginIpc(plugins, projects, installer, revisions, market);
+  const approvalGrants = new ApprovalGrants(
+    join(dataPath, "tool-approvals.json"),
+    registry,
+  );
+  await approvalGrants.initialize();
+  const approvals = new ApprovalService(approvalGrants);
+  const connections = new ConnectionService(new ConnectionStore(join(app.getPath("userData"), "connections")), url => shell.openExternal(url));
+  connections.approve = (input, context) => approvals.request({ id: crypto.randomUUID(), name: "cli.external-action", input }, context, "CLI 操作确认");
+  connections.image = cliImageResolver(attachments);
+  models.connections = connections;
+  registerConnections(connections);
+  app.on("before-quit", () => connections.close());
+  const mcp = new McpService(join(dataPath, "mcp.json"), registry);
+  // Restore saved connections without delaying the first window on unavailable servers.
+  void mcp
+    .initialize()
+    .catch(() => console.warn("MCP startup restoration failed"));
+  new ExtensionTools(
+    installer,
+    attachments,
+    plugins,
+    mcp,
+    conversations,
+  ).register(registry);
+  const executor = new ToolExecutor(
+    registry,
+    (call, context) =>
+      approvals.request(
+        call,
+        context,
+        registry.get(call.name)?.contribution.definition.title,
+      ),
+    new Set([
+      "workspace.read",
+      "workspace.write",
+      "process.spawn",
+      "network.fetch",
+      "browser.control",
+      "storage.read",
+      "history.read",
+      "storage.write",
+      "plugins.manage",
+    ]),
+  );
+  registerToolIpc(mcp, approvals, toolSettings);
+  const requestUi = registerPluginUiIpc(
+    plugins,
+    projects,
+    conversations,
+    approvals,
+    executor,
+  );
+  const surfaces = new SurfaceService(
+    plugins,
+    conversations,
+    requestUi,
+    (id) => {
+      projects.get(id);
+    },
+  );
+  registerSurfaces(surfaces);
+  const terminals = new TerminalService(
+    surfaces,
+    plugins,
+    (id) => projects.get(id).path,
+  );
+  registerTerminal(terminals);
+  registerDocumentProtocol(plugins);
+  const webPages = registerWebPreview(surfaces);
+  plugins.webPages = (owner, command, context) =>
+    webPages.execute(owner, command, context);
+  plugins.panels = (owner, id, resource, context, close) =>
+    close
+      ? surfaces.closePluginPanel(owner, context, id, resource)
+      : surfaces.openPluginPanel(owner, context, id, resource);
+  let closing = false;
+  let closed = false;
+  app.on("before-quit", (event) => {
+    if (closed) return;
+    event.preventDefault();
+    if (closing) return;
+    closing = true;
+    runs.cancelAll();
+    surfaces.disposeAll();
+    terminals.dispose();
+    approvals.close();
+    void Promise.allSettled([
+      previewRunner.close(),
+      runs.closeObservationReplay(),
+      mcp.close(),
+      plugins.close(),
+      historyIndex.close(),
+    ]).finally(() => {
+      closed = true;
+      app.quit();
+    });
+  });
+  const runs = new RunService(
+    conversations,
+    models,
+    journal,
+    (event) => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed()) window.webContents.send("runs:event", event);
+      }
+    },
+    undefined,
+    executor,
+    (id) => projects.get(id).path,
+    attachments,
+    (request) => plugins.collectContext(request),
+    (request) => plugins.collectPromptSections(request),
+    (event, generate, signal) => plugins.observeRun(event, generate, signal),
+    {
+      owners: () => plugins.sessionCleanupOwners(),
+      setPending: (owners) => plugins.setCleanupPending(owners),
+      deliver: (owner, event, signal) =>
+        plugins.cleanupSession(owner, event, signal),
+    },
+    plugins.createAgent,
+  );
+  registerIpc(conversations, models, runs, projects);
+  plugins.requestObservation = (owner, context, selection) =>
+    runs.requestObservation(
+      owner,
+      context,
+      selection,
+      (event, generate, signal) =>
+        plugins.observeRun(event, generate, signal, owner),
+    );
+  runs.observationSchedule = (items) => plugins.observationSchedule(items);
+  plugins.setCleanupProcessor(() => runs.processSessionCleanups());
+  await runs
+    .startSessionCleanupReplay()
+    .catch((error) =>
+      console.warn("[Session cleanup replay initialization]", error),
+    );
+  await runs
+    .initializeObservationReplay(join(dataPath, "plugin-observations.json"))
+    .catch((error) => {
+      console.warn("[Observation replay initialization]", error);
+    });
+  registerProjectIpc(projects, conversations, plugins, (id) =>
+    plugins.forgetProject(id),
+  );
+  createWindow();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

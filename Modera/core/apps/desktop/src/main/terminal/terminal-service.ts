@@ -1,0 +1,153 @@
+import { access } from "node:fs/promises";
+import { constants } from "node:fs";
+import { basename } from "node:path";
+import { randomUUID } from "node:crypto";
+import type { WebContents } from "electron";
+import * as pty from "node-pty";
+import type { PluginService } from "../plugins/plugin-service";
+import type {
+  Surface,
+  SurfaceService,
+} from "../plugin-surfaces/surface-service";
+import { detectTerminalOptions } from "./terminal-detection";
+
+function childEnvironment(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const key of Object.keys(env))
+    if (
+      ["NODE_ENV", "NODE_OPTIONS", "ELECTRON_RUN_AS_NODE"].includes(
+        key.toUpperCase(),
+      )
+    )
+      delete env[key];
+  return env;
+}
+
+interface Session {
+  id: string;
+  owner: Surface;
+  process: pty.IPty;
+}
+
+export class TerminalService {
+  private sessions = new Map<string, Session>();
+  constructor(
+    private surfaces: SurfaceService,
+    private plugins: PluginService,
+    private projectPath: (id: string) => string,
+  ) {
+    surfaces.attach({
+      layout() {},
+      close: (surface) => {
+        for (const session of [...this.sessions.values()])
+          if (session.owner === surface) this.closeSession(session);
+      },
+    });
+  }
+  private owned(
+    sender: WebContents,
+    id?: string,
+  ): { surface: Surface; session?: Session } {
+    const surface = this.surfaces.nativeGuest(sender, "terminal");
+    if (!id) return { surface };
+    const session = this.sessions.get(id);
+    if (!session || session.owner !== surface)
+      throw new Error("Terminal session unavailable");
+    return { surface, session };
+  }
+  async create(sender: WebContents, cols: number, rows: number) {
+    const { surface } = this.owned(sender);
+    if (
+      [...this.sessions.values()].filter((item) => item.owner === surface)
+        .length >= 1
+    )
+      throw new Error("Terminal already running");
+    const cwd = this.projectPath(surface.projectId);
+    const config = this.plugins.config.read(surface.owner, null).values;
+    let shell =
+      typeof config.integratedShell === "string"
+        ? config.integratedShell.trim()
+        : "auto";
+    if (!shell || shell === "auto")
+      shell = (await detectTerminalOptions())[0]?.path ?? "";
+    if (!shell) throw new Error("No terminal shell was detected");
+    if (shell.includes("/") || shell.includes("\\"))
+      await access(shell, constants.X_OK);
+    const name = basename(shell).toLowerCase();
+    const isWsl = name === "wsl.exe" || name === "wsl";
+    const args = isWsl
+      ? [
+          ...(typeof config.wslDistribution === "string" &&
+          config.wslDistribution.trim()
+            ? ["--distribution", config.wslDistribution.trim()]
+            : []),
+          "--cd",
+          cwd,
+        ]
+      : process.platform === "win32"
+        ? name.includes("bash")
+          ? ["--login"]
+          : []
+        : ["-l"];
+    const inherited = childEnvironment();
+    const env = Object.fromEntries(
+      Object.entries(inherited).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+    const processHandle = pty.spawn(shell, args, {
+      name: "xterm-256color",
+      cols,
+      rows,
+      ...(!isWsl ? { cwd } : {}),
+      env: { ...env, TERM: "xterm-256color" },
+      useConpty: process.platform === "win32",
+    });
+    const id = randomUUID();
+    const session: Session = { id, owner: surface, process: processHandle };
+    // The surface clears its view while node-pty can still deliver a final
+    // data/exit event. Keep the WebContents reference so those callbacks never
+    // dereference the already-disposed surface view.
+    const webContents = surface.view.webContents;
+    this.sessions.set(id, session);
+    processHandle.onData((data) => {
+      if (!webContents.isDestroyed())
+        webContents.send("frontend:terminal-output", { id, data });
+    });
+    processHandle.onExit(({ exitCode, signal }) => {
+      this.sessions.delete(id);
+      if (!webContents.isDestroyed())
+        webContents.send("frontend:terminal-exit", {
+          id,
+          exitCode,
+          signal,
+        });
+    });
+    return { id, shell, cwd };
+  }
+  write(sender: WebContents, id: string, data: string): void {
+    this.owned(sender, id).session!.process.write(data);
+  }
+  resize(sender: WebContents, id: string, cols: number, rows: number): void {
+    const process = this.owned(sender, id).session!.process;
+    const safeCols = Math.max(2, Math.floor(cols));
+    const safeRows = Math.max(1, Math.floor(rows));
+    if (process.cols === safeCols && process.rows === safeRows) return;
+    process.resize(safeCols, safeRows);
+  }
+  close(sender: WebContents, id: string): void {
+    this.closeSession(this.owned(sender, id).session!);
+  }
+  private closeSession(session: Session): void {
+    if (!this.sessions.delete(session.id)) return;
+    try {
+      session.process.kill();
+    } catch {
+      /* already exited */
+    }
+  }
+  dispose(): void {
+    for (const session of [...this.sessions.values()])
+      this.closeSession(session);
+  }
+}

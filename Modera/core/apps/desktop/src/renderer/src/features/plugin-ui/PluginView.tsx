@@ -1,0 +1,396 @@
+import { useState } from "react";
+import {
+  Check,
+  CheckCircle2,
+  Circle,
+  CircleDot,
+  Copy,
+  ExternalLink,
+  FileText,
+  Globe2,
+  LoaderCircle,
+  Search,
+  Trash2,
+  Send,
+} from "lucide-react";
+import type { PluginUiNode } from "@modera/contracts";
+import { usePluginUi } from "./PluginUiProvider";
+import { PluginDiff } from "./PluginDiff";
+import { PluginChoiceForm } from "./PluginChoiceForm";
+import "./console.css";
+import { usePanels } from "../panels/PanelProvider";
+
+interface Props {
+  nodes: readonly PluginUiNode[];
+  busy: boolean;
+  act(action: string, value?: string): Promise<boolean>;
+}
+export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
+  const { open, descriptors, openConversation } = usePluginUi();
+  const panels = usePanels();
+  return (
+    <div className="plugin-view">
+      {nodes.map((node, index) => {
+        switch (node.type) {
+          case "conversation-link":
+            return <ConversationLink key={index} label={node.label} sessionId={node.sessionId} messageId={node.messageId} open={openConversation} onNavigated={() => open("")} />;
+          case "skill-import":
+            return <SkillImport key={index} label={node.label} path={node.path} />;
+          case "status":
+            return (
+              <div key={index} className={`plugin-status-row ${node.state}`}>
+                {node.state === "done" ? (
+                  <CheckCircle2 size={16} />
+                ) : node.state === "running" ? (
+                  <CircleDot size={16} />
+                ) : (
+                  <Circle size={16} />
+                )}
+                <span>{node.label}</span>
+                {node.detail && <small>{node.detail}</small>}
+              </div>
+            );
+          case "link":
+            return (
+              <article
+                key={index}
+                className={`plugin-link${node.icon ? " has-icon" : ""}`}
+              >
+                <div className="plugin-link-head">
+                  {node.icon ? (
+                    <img className="plugin-link-icon" src={node.icon} alt="" />
+                  ) : (
+                    <FileText size={13} />
+                  )}
+                  <a
+                    href={node.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={node.url}
+                    onClick={(event) => {
+                      if (
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        panels.openWeb(node.url, node.label)
+                      )
+                        event.preventDefault();
+                    }}
+                  >
+                    {node.label}
+                  </a>
+                  <a
+                    className="plugin-link-external"
+                    href={node.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={node.url}
+                  >
+                    <ExternalLink size={11} />
+                  </a>
+                </div>
+                <div className="plugin-link-url">
+                  <Globe2 size={10} />
+                  <span>{new URL(node.url).hostname}</span>
+                </div>
+              </article>
+            );
+          case "result-list":
+            return <PluginResultList key={index} node={node} />;
+          case "choice-form":
+            return (
+              <PluginChoiceForm key={index} node={node} busy={busy} act={act} />
+            );
+          case "console":
+            return (
+              <section key={index} className="plugin-console">
+                <div className="plugin-console-cwd">{node.cwd}</div>
+                {node.description && (
+                  <div className="plugin-console-description">
+                    {node.description}
+                  </div>
+                )}
+                {node.command && (
+                  <pre className="plugin-console-command">
+                    <span>$ </span>
+                    {node.command}
+                  </pre>
+                )}
+                {node.output && (
+                  <pre className="plugin-console-output">{node.output}</pre>
+                )}
+                {node.status && (
+                  <div className="plugin-console-status" role="status">
+                    {node.status}
+                  </div>
+                )}
+              </section>
+            );
+          case "code":
+            return (
+              <pre key={index} className="plugin-code">
+                <code>{node.text}</code>
+              </pre>
+            );
+          case "document":
+            return <PluginDocument key={index} node={node} />;
+          case "progress":
+            return (
+              <div key={index} className="plugin-progress" role="status">
+                <span className="plugin-progress-icon">
+                  <LoaderCircle size={15} />
+                </span>
+                <span className="plugin-progress-copy">
+                  <strong>{node.label}</strong>
+                  {node.description && <small>{node.description}</small>}
+                </span>
+              </div>
+            );
+          case "diff":
+            return <PluginDiff key={index} node={node} />;
+          case "text":
+            return (
+              <span key={index} className={`plugin-text ${node.tone ?? ""}`}>
+                {node.text}
+              </span>
+            );
+          case "stack":
+          case "row":
+            return (
+              <div key={index} className={`plugin-${node.type}`}>
+                <PluginView nodes={node.children} busy={busy} act={act} />
+              </div>
+            );
+          case "open-slot":
+            return (
+              <button
+                key={index}
+                className="plugin-open-slot"
+                onClick={() =>
+                  descriptors.find((item) => item.id === node.target)?.slot ===
+                  "panel"
+                    ? panels.open(node.target, node.label)
+                    : open(node.target)
+                }
+                disabled={
+                  !descriptors.some(
+                    (item) =>
+                      item.id === node.target &&
+                      (item.slot === "conversation.header" ||
+                        item.slot === "panel"),
+                  )
+                }
+              >
+                {node.label} ↗
+              </button>
+            );
+          case "form":
+            return <PluginForm key={`${index}:${node.context ?? ""}`} node={node} busy={busy} act={act} />;
+          case "button": {
+            const Icon = node.icon
+              ? {
+                  circle: Circle,
+                  progress: CircleDot,
+                  check: CheckCircle2,
+                  trash: Trash2,
+                }[node.icon]
+              : undefined;
+            return (
+              <button
+                key={index}
+                type="button"
+                className={node.quiet ? "plugin-icon-action" : "plugin-action"}
+                aria-label={node.label}
+                title={node.label}
+                disabled={busy}
+                onClick={() => void act(node.action, node.value)}
+              >
+                {Icon ? <Icon size={15} /> : node.label}
+              </button>
+            );
+          }
+        }
+      })}
+    </div>
+  );
+}
+function PluginResultList({
+  node,
+}: {
+  node: Extract<PluginUiNode, { type: "result-list" }>;
+}): React.JSX.Element {
+  const panels = usePanels();
+  return (
+    <section className="plugin-result-list">
+      <div className="plugin-result-meta">
+        {node.query && (
+          <span>
+            <Search size={12} />
+            {node.queryLabel && <em>{node.queryLabel}</em>}
+            <code>{node.query}</code>
+          </span>
+        )}
+        <span className="plugin-result-counts">
+          {node.limitLabel && <small>{node.limitLabel}</small>}
+          <small>
+            {node.items.length} {node.countLabel ?? "results"}
+          </small>
+        </span>
+      </div>
+      <div className="plugin-result-items">
+        {node.items.map((item, index) => {
+          const host = new URL(item.url).hostname.replace(/^www\./, "");
+          return (
+            <article
+              className="plugin-result-item"
+              key={`${item.url}:${index}`}
+            >
+              <span className="plugin-result-rank">
+                <span>{index + 1}</span>
+                {item.icon && (
+                  <img
+                    src={item.icon}
+                    alt=""
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
+                  />
+                )}
+              </span>
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+                title={item.url}
+                onClick={(event) => {
+                  if (
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    panels.openWeb(item.url, item.title)
+                  )
+                    event.preventDefault();
+                }}
+              >
+                {item.title}
+              </a>
+              <a
+                className="plugin-result-open"
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+                title={item.url}
+              >
+                <ExternalLink size={12} />
+              </a>
+              <small>
+                <Globe2 size={11} />
+                {host}
+              </small>
+              {item.description && <p>{item.description}</p>}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+function PluginDocument({
+  node,
+}: {
+  node: Extract<PluginUiNode, { type: "document" }>;
+}): React.JSX.Element {
+  const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const expandable = node.text.length > 360 || node.text.split("\n").length > 6;
+  return (
+    <section
+      className={`plugin-document${expandable ? " expandable" : ""}${expanded ? " expanded" : ""}`}
+    >
+      <header>
+        <span>
+          <FileText size={14} />
+          {node.label}
+        </span>
+        <span className="plugin-document-actions">
+          {node.meta && <small>{node.meta}</small>}
+          <button
+            type="button"
+            aria-label="Copy"
+            title="Copy"
+            onClick={() =>
+              void navigator.clipboard.writeText(node.text).then(() => {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1400);
+              })
+            }
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+          </button>
+        </span>
+      </header>
+      <div className="plugin-document-body">
+        {expanded ? node.text : (node.previewText ?? node.text)}
+      </div>
+      {expandable && (
+        <footer>
+          <button type="button" onClick={() => setExpanded((value) => !value)}>
+            {expanded
+              ? (node.collapseLabel ?? "Collapse")
+              : (node.expandLabel ?? "Expand")}
+          </button>
+        </footer>
+      )}
+    </section>
+  );
+}
+function ConversationLink({ label, sessionId, messageId, open, onNavigated }: { label: string; sessionId: string; messageId: string | undefined; open(id: string, messageId?: string): Promise<boolean>; onNavigated(): void }): React.JSX.Element {
+  const [unavailable, setUnavailable] = useState(false);
+  return <span><button className="plugin-action" onClick={() => { void open(sessionId, messageId).then(ok => { setUnavailable(!ok); if (ok) onNavigated(); }).catch(() => setUnavailable(true)); }}>{label}</button>{unavailable && <small role="status">来源不存在或不属于当前项目</small>}</span>;
+}
+function SkillImport({ label, path }: { label: string; path: string }): React.JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <div><button className="plugin-action" disabled={busy} onClick={() => {
+    setBusy(true); setError("");
+    void window.modera.plugins.importSkill(path).catch(cause => setError(String(cause))).finally(() => setBusy(false));
+  }}>{label}</button>{error && <small role="alert">{error}</small>}</div>;
+}
+
+function PluginForm({
+  node,
+  busy,
+  act,
+}: {
+  node: Extract<PluginUiNode, { type: "form" }>;
+  busy: boolean;
+  act: Props["act"];
+}): React.JSX.Element {
+  const [value, setValue] = useState(node.initialValue ?? "");
+  return (
+    <form
+      className="plugin-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const submitted = value;
+        void act(node.action, node.context === undefined ? submitted : JSON.stringify({ context: node.context, text: submitted })).then((ok) => {
+          if (ok && node.initialValue === undefined) setValue((current) => (current === submitted ? "" : current));
+        });
+      }}
+    >
+      <input
+        aria-label={node.placeholder}
+        placeholder={node.placeholder}
+        maxLength={node.maxLength}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        disabled={busy}
+      />
+      <button
+        aria-label={node.label}
+        title={node.label}
+        disabled={busy || !value.trim()}
+      >
+        {node.submitIcon === "send" ? <Send size={14} /> : node.label}
+      </button>
+    </form>
+  );
+}

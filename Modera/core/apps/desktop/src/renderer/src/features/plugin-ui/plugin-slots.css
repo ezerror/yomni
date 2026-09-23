@@ -1,0 +1,9 @@
+.composer-with-accessory { position: relative; width: min(var(--conversation-width), calc(100% - 80px)); margin: 0 auto 18px; }
+.composer-with-accessory:has(.plugin-composer-accessories iframe) { width: min(var(--conversation-width), calc(100% - 180px)); }
+.composer-with-accessory .composer { width: 100%; margin: 0; }
+.plugin-composer-accessories { position: absolute; left: calc(100% + 12px); bottom: 0; display: flex; gap: 8px; }
+.plugin-overlay-surface { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+@media (max-width: 900px) {
+  .composer-with-accessory:has(.plugin-composer-accessories iframe) { width: calc(100% - 108px); margin-left: 20px; }
+  .plugin-composer-accessories { left: calc(100% + 6px); }
+}

@@ -1,0 +1,211 @@
+.process-timeline {
+  margin: 8px 0 18px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.process-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: none;
+  padding: 5px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.process-toggle small {
+  font-size: var(--font-small, 12px);
+  color: var(--text-muted);
+}
+.process-toggle .expanded {
+  transform: rotate(90deg);
+}
+.process-timeline > .run-statistics {
+  margin: 0;
+  font-size: var(--font-small, 12px);
+}
+.process-steps {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding: 14px 0 4px;
+}
+.process-step .message-row.assistant {
+  margin: 0 0 4px;
+  padding: 0;
+}
+.process-step .tool-timeline {
+  margin: 4px 0;
+}
+.process-step .tool-timeline > summary {
+  display: none;
+}
+.process-step .tool-timeline-list {
+  border: 0;
+  padding-left: 0;
+}
+.process-step .thinking-toggle {
+  border: 0;
+  background: transparent;
+  padding: 5px 0;
+  font-size: 13px;
+  color: light-dark(#626974,var(--text-secondary));
+}
+.process-step .thinking-content {
+  background: transparent;
+  border: 0;
+  padding: 4px 0 6px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+.process-step .message-content {
+  font-size: var(--font-body, 14px);
+  line-height: 1.7;
+  color: var(--text);
+}
+.process-step .message-content p {
+  margin: 0;
+}
+.conversation-turn {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
+.process-step .tool-node-detail {
+  animation: none;
+}
+
+.process-compaction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.process-compaction.running {
+  color: var(--accent);
+}
+.process-compaction small {
+  color: var(--text-muted);
+  font-size: var(--font-small, 12px);
+}
+
+.process-tool-group {
+  margin: 0;
+}
+.process-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.process-group-toggle:hover {
+  color: var(--text);
+}
+.process-group-toggle small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.process-group-toggle .expanded {
+  transform: rotate(90deg);
+}
+.process-group-body {
+  max-height: 420px;
+  overflow: auto;
+  padding: 4px 10px 4px 0;
+  scrollbar-gutter: stable;
+}
+.process-group-body .message-actions {
+  display: none;
+}
+.process-group-body .tool-timeline {
+  margin: 0;
+}
+
+.process-reasoning-records {
+  margin-top: 8px;
+  color: var(--text-secondary);
+}
+.process-reasoning-records > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: var(--font-small);
+  padding: 5px 0;
+}
+.process-reasoning-records > summary:hover {
+  color: var(--text);
+}
+
+.process-step {
+  margin: 0;
+  padding: 0;
+}
+.process-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.process-step .message-row {
+  margin: 0;
+  padding: 0;
+}
+.process-tool-group > .message-row {
+  margin-top: 14px;
+}
+
+.process-timeline {
+  --process-font-size: 14px;
+}
+.process-toggle,
+.process-toggle small,
+.process-group-toggle,
+.process-group-toggle small,
+.process-step .thinking-toggle,
+.process-step .thinking-meta,
+.process-step .message-content,
+.process-step .thinking-content {
+  font-size: var(--process-font-size);
+  line-height: 1.65;
+  font-weight: 400;
+}
+.process-step .message-content p {
+  margin: 0;
+}
+.process-steps {
+  gap: 12px;
+}
+.process-step .message-row.assistant,
+.process-tool-group {
+  margin: 0;
+  padding: 0;
+}
+.process-stopped {
+  flex-basis: 100%;
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.process-step .thinking-block {
+  margin: 0;
+}
+.process-step .thinking-toggle,
+.process-group-toggle,
+.process-toggle {
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 24px;
+}
+
+.process-compaction, .process-compaction small { font-size: var(--process-font-size); line-height: 1.65; font-weight: 400; }
+.process-compaction { padding: 0; min-height: 24px; gap: 8px; }
+.process-compaction.running { color: var(--text-secondary); }

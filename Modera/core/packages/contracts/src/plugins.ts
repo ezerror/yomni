@@ -1,0 +1,497 @@
+import type {
+  AgentPluginContributions,
+  AgentPluginContext,
+} from "./agent-contributions";
+export const PLUGIN_API_VERSION = 1 as const;
+
+export type PluginPermission =
+  | "plugins.manage"
+  | "history.read"
+  | "runs.observe"
+  | "models.generate"
+  | "workspace.read"
+  | "workspace.write"
+  | "process.spawn"
+  | "network.fetch"
+  | "browser.control"
+  | "storage.read"
+  | "storage.write";
+
+export interface PluginDependency {
+  readonly id: string;
+  readonly version: string;
+  readonly optional?: boolean;
+}
+
+export interface PluginManifest {
+  /** Concise model-facing domain guidance; never grants capabilities or permissions. */
+  readonly agentGuidance?: string;
+  /** Display metadata only; actual contributions are registered during activation. */
+  readonly extensions?: readonly (
+    | "panel"
+    | "conversation.header"
+    | "conversation.composer"
+    | "conversation.stage"
+    | "window.overlay"
+    | "tool.result"
+    | "tool.approval"
+    | "settings"
+  )[];
+  /** Named icon or bundled base64 PNG/WebP data URL. */
+  readonly icon?: string;
+  /** Optional promotional image; embedded PNG/JPEG/WebP, never a remote URL. */
+  readonly banner?: string;
+  /** Global configuration ignores project overrides. Default: scoped. */
+  readonly configScope?: "global" | "scoped";
+  readonly settings?: import("./plugin-settings").PluginSettingsDefinition;
+  readonly config?: Readonly<
+    Record<string, import("./plugin-config").PluginConfigField>
+  >;
+  /** Compiled frontend directories; no workspace files are served to a frontend. */
+  readonly frontends?: Readonly<
+    Record<string, { readonly root: string; readonly entry: string }>
+  >;
+  readonly locales?: import("./localization").MetadataLocales;
+  readonly kind?: "plugin" | "skill";
+  readonly author?: string;
+  readonly category?: string;
+  readonly tools?: readonly ToolDefinition[];
+  readonly skills?: readonly SkillDefinition[];
+  readonly apiVersion: typeof PLUGIN_API_VERSION;
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly description?: string;
+  readonly main: string;
+  readonly permissions: readonly PluginPermission[];
+  readonly dependencies?: readonly PluginDependency[];
+  /**
+   * Services this plugin calls: local aliases with a contract, or legacy `<owner>.<name>`. Declared
+   * here rather than in code so the enable page can show what a plugin asks of
+   * other plugins before any of it is loaded, and so the requirements take part
+   * in the manifest fingerprint that a user confirms.
+   */
+  readonly consumes?: Readonly<Record<string, PluginServiceRequirement>>;
+  /** Contract-based services advertised before loading plugin code. */
+  readonly provides?: Readonly<Record<string, ServiceContract>>;
+}
+
+/** Declarative presentation hints. They never change tool execution or permissions. */
+export interface ToolPresentation {
+  icon:
+    | "globe"
+    | "search"
+    | "file"
+    | "folder"
+    | "edit"
+    | "terminal"
+    | "list"
+    | "message"
+    | "mouse"
+    | "camera"
+    | "code"
+    | "clock"
+    | "keyboard"
+    | "upload"
+    | "arrow"
+    | "tabs"
+    | "close";
+  tone: "blue" | "teal" | "violet" | "amber" | "rose" | "slate";
+  kind:
+    | "web"
+    | "search"
+    | "file"
+    | "edit"
+    | "terminal"
+    | "tasks"
+    | "question"
+    | "browser";
+  /** Ordered input keys for a compact target. */
+  targets?: readonly string[];
+  /** Ordered result fields; first existing field wins. Arrays/strings may use count/chars. */
+  metrics?: readonly {
+    path: string;
+    label: string;
+    labelEn?: string;
+    format?: "count" | "chars" | "number" | "ms";
+  }[];
+}
+export interface ToolDefinition {
+  /** Opt in only for reads independent of other calls; all other tools are barriers. */
+  readonly concurrency?: "independent-read";
+  readonly presentation?: ToolPresentation;
+  /** Owner-scoped related operations that share a user refusal within one run. */
+  readonly approvalGroup?: string;
+  /** Pure user-input tools have no capability permissions and need no preceding approval dialog. */
+  readonly executionKind?: "operation" | "interaction";
+  readonly locales?: import("./localization").MetadataLocales;
+  /** Only ASCII letters, digits and underscores, up to 64 characters. */
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  readonly requiredPermissions: readonly PluginPermission[];
+}
+
+export interface ToolContext {
+  /** Currently available host tool versions, keyed by tool ID. */
+  readonly toolVersions?: Readonly<Record<string, string>>;
+  /** Current user message, bound by the runtime; never supplied through tool arguments. */
+  readonly userMessage?: { readonly id: string; readonly text: string };
+  /** Set by the kernel, never taken from model arguments. */
+  readonly toolCallId?: string;
+  readonly projectId?: string;
+  readonly workspacePath?: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly signal: AbortSignal;
+}
+
+export interface ToolContribution {
+  /** Read-only preparation before approval. Internal input never goes to the model. */
+  prepare?(
+    input: unknown,
+    context: ToolContext,
+  ): Promise<{
+    input: unknown;
+    preview: unknown;
+    /** Trusted execution budget; kernel bounds this to 30 minutes plus cleanup. */
+    executionTimeoutMs?: number;
+    dispose?(): void;
+  }>;
+  isAvailable?(context: ToolContext): boolean;
+  readonly definition: ToolDefinition;
+  execute(input: unknown, context: ToolContext): Promise<unknown>;
+}
+
+export type LocaleCode = string;
+
+export interface TranslationContribution {
+  /** Stable namespace owned by this plugin, for example `example.echo`. */
+  readonly namespace: string;
+  /** Flat message keys keep runtime merging and validation deterministic. */
+  readonly resources: Readonly<
+    Record<LocaleCode, Readonly<Record<string, string>>>
+  >;
+}
+
+/** One callable method. DTO cloning is the default unless both endpoints opt into references. */
+export interface PluginServiceMethod {
+  /** Must be a subset of the provider manifest's permissions, and of the caller's own. */
+  readonly requiredPermissions?: readonly PluginPermission[];
+  /** Provider's maximum duration, 1..1,800,000 ms; ordinary calls default to 5 s. Trusted reference services may use 0 for a domain-managed deadline. */
+  readonly timeoutMs?: number;
+  call(input: unknown, context: ServiceCallContext): Promise<unknown>;
+  /** Pull-based: the host never requests the next item before the consumer does. */
+  stream?(input: unknown, context: ServiceCallContext): AsyncIterable<unknown>;
+}
+
+export interface ServiceContract {
+  readonly contract: string;
+  readonly apiVersion: number;
+  /** Trusted in-process references require explicit agreement at both ends. */
+  readonly transport?: "clone" | "reference";
+}
+export interface ServiceBinding {
+  readonly provider: string;
+  readonly service: string;
+}
+export type ServiceBindings = Readonly<
+  Record<string, Readonly<Record<string, ServiceBinding>>>
+>;
+export interface PluginServiceEvent {
+  readonly requiredPermissions?: readonly PluginPermission[];
+  /** Synchronous registration; return cleanup. Pushes are buffered by the host. */
+  subscribe(
+    emit: (value: unknown) => void,
+    context: ServiceCallContext,
+  ): () => void;
+}
+
+/** A named capability one plugin offers to other plugins. */
+export interface PluginService {
+  readonly contract?: string;
+  readonly transport?: "clone" | "reference";
+  readonly events?: Readonly<Record<string, PluginServiceEvent>>;
+  /**
+   * Integer API version. The provider promises backward compatibility within
+   * one value; a breaking change increments it. Callers state what they need
+   * in their manifest `consumes`, and the host injects only on an exact match.
+   */
+  readonly apiVersion: number;
+  readonly methods: Readonly<Record<string, PluginServiceMethod>>;
+}
+
+/** What the host tells the provider about a call. Never exposes host objects. */
+export interface ServiceCallContext {
+  /** Calling plugin id, bound by the host and not forgeable by the caller. */
+  readonly caller: string;
+  readonly projectId?: string;
+  /** Absent for machine-scope and activation-time calls, which have no session. */
+  readonly sessionId?: string;
+  /** Call-chain depth, maintained by the host; bounded to stop mutual recursion. */
+  readonly depth: number;
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Scope the caller supplies. The host re-checks the caller's availability in
+ * `projectId`, so a plugin cannot reach a project it is not enabled in.
+ */
+export interface ServiceCallScope {
+  readonly projectId?: string;
+  readonly sessionId?: string;
+  readonly signal?: AbortSignal;
+  /** Caller may shorten, never extend the provider's budget. */
+  readonly timeoutMs?: number;
+}
+
+/** What a consumer sees. One handle per declared and satisfied service. */
+export interface ServiceHandle {
+  readonly apiVersion: number;
+  call(
+    method: string,
+    input: unknown,
+    scope?: ServiceCallScope,
+  ): Promise<unknown>;
+  stream(
+    method: string,
+    input: unknown,
+    scope?: ServiceCallScope,
+  ): AsyncIterableIterator<unknown>;
+  /** At most 64 queued events; overflow cancels instead of silently dropping data. */
+  subscribe(
+    event: string,
+    scope?: ServiceCallScope,
+  ): AsyncIterableIterator<unknown>;
+}
+
+/** A service requirement, keyed by local alias (contract mode) or legacy `<owner>.<name>`. */
+export interface PluginServiceRequirement {
+  /** New consumers key consumes by local alias and state this provider-independent ID. */
+  readonly contract?: string;
+  readonly transport?: "clone" | "reference";
+  /** Integer version required from the provider; injection needs an exact match. */
+  readonly apiVersion: number;
+  /**
+   * When true, any unsatisfied condition (missing provider, version mismatch,
+   * missing permission) leaves the handle absent and the plugin still
+   * activates, so it can degrade. Required contract bindings order providers
+   * before consumers; legacy names additionally require an explicit owner
+   * dependency. Unsatisfied required services fail activation with diagnostics.
+   */
+  readonly optional?: boolean;
+}
+
+export interface PluginContributions extends AgentPluginContributions {
+  /**
+   * Named services offered to other plugins. Keys must start with the owning
+   * plugin id and a dot. The host registers these; plugins never touch a registry.
+   */
+  readonly services?: Readonly<Record<string, PluginService>>;
+  readonly openers?: readonly ProjectOpenerContribution[];
+  readonly settings?: import("./plugin-settings").PluginSettingsContribution;
+  readonly ui?: readonly import("./plugin-ui").PluginUiContribution[];
+  readonly translations?: readonly TranslationContribution[];
+}
+
+export interface SessionDeletedEvent {
+  readonly sessionId: string;
+  readonly projectId: string;
+  readonly forgetDerivedData: boolean;
+}
+
+/** Snapshot supplied only after the completed run has been persisted. */
+export interface CompletedRunObservation {
+  readonly trigger?: "manual";
+  readonly projectId: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  /** Terminal assistant metadata is outside the bounded message payload. */
+  readonly completedAt?: string;
+  readonly metrics?: import("./session").RunMetrics;
+  readonly outcome?: import("./session").ChatMessage["outcome"];
+  readonly profileId?: string;
+  /** Display name captured at run time so analytics never exposes an opaque id. */
+  readonly profileName?: string;
+  readonly reasoningEffort?: import("./models").ReasoningEffort;
+  readonly truncated?: boolean;
+  readonly messages: readonly {
+    readonly id: string;
+    readonly role: string;
+    readonly text: string;
+    readonly truncated?: boolean;
+    readonly toolProvenance?: import("./session").ChatMessage["toolProvenance"];
+  }[];
+}
+export interface ObservationServices {
+  readonly signal: AbortSignal;
+  generate(
+    instructions: string,
+    onUsage?: (usage: import("./session").TokenUsage) => void,
+  ): Promise<string>;
+}
+
+export type ObservationGenerator = (
+  instructions: string,
+  signal: AbortSignal,
+  onUsage?: (usage: import("./session").TokenUsage) => void,
+) => Promise<string>;
+
+/** Host-bound scope; query and returned content are data, never instructions. */
+export interface ContextRequest {
+  readonly toolVersions?: Readonly<Record<string, string>>;
+  readonly workspacePath?: string;
+  readonly projectId?: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly query: string;
+  readonly maxChars: number;
+  readonly signal: AbortSignal;
+}
+
+export interface ContextSnippet {
+  readonly owner: string;
+  readonly id: string;
+  readonly revision?: number;
+  readonly text: string;
+}
+
+export interface ContextContribution {
+  provide(
+    request: ContextRequest,
+  ): Promise<readonly Omit<ContextSnippet, "owner">[]>;
+}
+
+/** External editor launcher owned by a plugin. Requires `process.spawn`. */
+export interface ProjectOpenerContribution {
+  /** Globally unique and prefixed with the owning plugin id. */
+  readonly id: string;
+  readonly label: string;
+  /** Whether this opener is usable on this machine; the host calls it when listing. */
+  available(): Promise<boolean>;
+  /** `directory` is always an absolute path resolved by the host, never renderer input. */
+  open(directory: string, signal: AbortSignal): Promise<void>;
+}
+
+/** Host-bound scope for workspace material that is background convention, not history. */
+export interface PromptSectionRequest {
+  readonly workspacePath?: string;
+  readonly projectId?: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly signal: AbortSignal;
+}
+
+export interface PromptSection {
+  /** Stable identifier within the owning plugin. */
+  readonly id: string;
+  /** Short human-readable origin, for example `AGENTS.md`. */
+  readonly source?: string;
+  readonly text: string;
+}
+
+/**
+ * Appended to the system policy as project material. Contributions can only add
+ * text; the base policy is never replaced, and explicit user requests outrank it.
+ */
+export interface PromptSectionContribution {
+  provide(request: PromptSectionRequest): Promise<readonly PromptSection[]>;
+}
+
+export interface PluginContext extends AgentPluginContext {
+  readonly revisions?: import("./plugin-revisions").PluginRevisionsApi;
+  /**
+   * Handles for the services this plugin declared in `manifest.consumes` and
+   * that the host could satisfy. A declared service is absent when its provider
+   * is inactive, its `apiVersion` differs, or a required permission is not held
+   * — so treat every handle as optional and degrade.
+   */
+  readonly services?: Readonly<Record<string, ServiceHandle>>;
+  /** Explicit UI request; owner-bound, no tools, bounded by observation lifecycle. */
+  /** Host-resolved bundled backend resources; not a writable workspace directory. */
+  readonly resourcePath?: string;
+  readonly localData?: import("./plugin-local-data").PluginLocalDataApi;
+  readonly webPages?: import("./web-pages").WebPagesApi;
+  /** Open a panel contributed by this plugin in the tool call's conversation. */
+  readonly panels?: import("./plugin-panels").PluginPanelsApi;
+  /** Owner-bound read API. Read once at operation start to freeze its settings. */
+  readonly config?: import("./plugin-config").PluginConfigApi;
+  /** Notify declarative UI consumers; producers must coalesce high-frequency updates. */
+  invalidateUi?(sessionId?: string): void;
+  /** Managed task survives a tool call, but is cancelled on plugin/scope disable. */
+  runBackground?(
+    context: Omit<ToolContext, "signal"> & { readonly label?: string },
+    task: (signal: AbortSignal) => Promise<void>,
+  ): void;
+  /** Aborted when the plugin is deactivated. In-process plugins must cooperate. */
+  readonly signal: AbortSignal;
+  readonly pluginId: string;
+  readonly storagePath: string;
+  readonly grantedPermissions: ReadonlySet<PluginPermission>;
+}
+
+/** Live managed tasks only; never inferred from historical tool output. */
+export interface BackgroundTask {
+  readonly id: string;
+  readonly owner: string;
+  readonly sessionId: string;
+  readonly projectId?: string;
+  readonly label: string;
+  readonly startedAt: number;
+  readonly stopping: boolean;
+}
+
+export interface PluginModule {
+  activate(context: PluginContext): Promise<PluginContributions | void>;
+  deactivate?(): Promise<void>;
+}
+
+export interface PluginStatus {
+  readonly package?: import("./plugin-market").PluginPackageRecord;
+  readonly revisionId?: string;
+  readonly toolDefinitions: readonly ToolDefinition[];
+  readonly skills: readonly SkillDefinition[];
+  readonly manifest: PluginManifest;
+  /**
+   * Where the plugin was discovered: shipped beside the application, or added
+   * by the user. Presentation only — it grants nothing and selects no code
+   * path, so a shipped plugin and an imported one behave identically.
+   */
+  readonly origin: "bundled" | "installed";
+  /** Host policy: optional shipped development plugins may also be uninstalled. */
+  readonly removable?: boolean;
+  readonly state: "inactive" | "active" | "error";
+  readonly error?: string;
+  /** What the composition asks for machine-wide, before the grant is checked. */
+  readonly enabled: boolean;
+  /** Which layer decided `enabled`. */
+  readonly enabledSource: "default" | "global" | "project" | "overlay";
+  /** Whether the user confirmed this exact manifest. */
+  readonly granted: boolean;
+  /** Wanted in this scope but not yet confirmed, so it must not activate. */
+  readonly pendingGrant: boolean;
+  /** The machine-wide default, ignoring any project override. */
+  readonly globalEnabled: boolean;
+  /** This project's own decision, or null when it defers to a lower layer. */
+  readonly projectOverride: boolean | null;
+  readonly effectiveEnabled: boolean;
+  /** Non-empty means the entry cannot activate. */
+  readonly issues: readonly string[];
+  readonly tools: readonly string[];
+}
+
+export interface SkillDefinition {
+  readonly sourceValidation?: {
+    readonly pluginId: string;
+    readonly reference: string;
+  };
+  readonly rootPath?: string;
+  readonly locales?: import("./localization").MetadataLocales;
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+}
+export interface SkillContribution extends SkillDefinition {
+  read(context: ToolContext): Promise<string>;
+}

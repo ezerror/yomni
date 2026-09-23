@@ -1,0 +1,197 @@
+.messages.stage-mode {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.workspace {
+  position: relative;
+}
+.standard-conversation {
+  display: contents;
+}
+.standard-conversation[hidden] {
+  display: none;
+}
+.stage-interactions {
+  width: min(600px, calc(100% - 40px));
+  margin: 20px auto;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: 12px;
+  max-height: 45vh;
+  overflow: auto;
+}
+.embedded-stage-region {
+  position: absolute;
+  inset: 52px 0 0;
+  overflow: hidden;
+}
+.stage-surface {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.stage-surface iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+.workspace.immersive-stage {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+}
+.immersive-stage > .topbar {
+  height: 52px;
+  flex: none;
+}
+.immersive-stage > .messages {
+  flex: 1;
+  pointer-events: none;
+  z-index: 2;
+}
+.immersive-stage > .messages > :not(.standard-conversation) {
+  pointer-events: auto;
+}
+.immersive-stage > .messages .tool-approval {
+  width: min(600px, calc(100% - 40px));
+  margin: 20px auto;
+  max-height: 45vh;
+  overflow: auto;
+}
+.immersive-stage > .waiting,
+.immersive-stage > .execution-recovery {
+  z-index: 2;
+  position: relative;
+  background: var(--surface);
+  margin: 8px 20px;
+  max-height: 150px;
+  overflow: auto;
+}
+.immersive-stage > .composer-with-accessory {
+  width: min(var(--stage-composer-width, 800px), calc(100% - 100px));
+  z-index: 3;
+  flex: none;
+}
+.immersive-stage.stage-modal-open > .composer-with-accessory {
+  visibility: hidden;
+  pointer-events: none;
+}
+.stage-composer-handle {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 7px;
+}
+@container (max-width: 1240px) {
+  .immersive-stage > .composer-with-accessory {
+    margin-bottom: var(--stage-composer-compact-bottom, 18px);
+  }
+}
+.stage-composer-handle button {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 6px 15px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+}
+.composer-collapsed > .composer,
+.composer-collapsed > .plugin-composer-accessories {
+  display: none;
+}
+.immersive-stage .composer-with-accessory {
+  --surface: var(--stage-surface-light, #fffffff0);
+  --text: var(--stage-text-light, #27334a);
+  --text-secondary: var(--stage-muted-light, #64748b);
+  --text-muted: var(--stage-muted-light, #64748b);
+  --border: var(--stage-border-light, #cbd5e1);
+  --border-strong: var(--border);
+  --accent: var(--stage-accent-light, #4485e8);
+  --button-primary: var(--accent);
+}
+:root[data-theme="dark"] .immersive-stage .composer-with-accessory {
+  --surface: var(--stage-surface-dark, #232b39f0);
+  --text: var(--stage-text-dark, #e2e8f0);
+  --text-secondary: var(--stage-muted-dark, #94a3b8);
+  --text-muted: var(--stage-muted-dark, #94a3b8);
+  --border: var(--stage-border-dark, #475569);
+  --accent: var(--stage-accent-dark, #86adf0);
+}
+.workspace.immersive-stage .composer {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 30px #29251912;
+}
+.workspace.immersive-stage .composer textarea {
+  background: transparent;
+  color: var(--text);
+}
+.workspace.immersive-stage .composer button:not(.send-button) {
+  color: var(--text-secondary);
+}
+.conversation-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.conversation-stage-scene {
+  flex: 1;
+  min-height: 180px;
+}
+.conversation-stage-transcript {
+  flex: none;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.conversation-stage-transcript summary {
+  padding: 10px 18px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.conversation-stage-reading {
+  max-height: 220px;
+  overflow: auto;
+  padding: 0 20px 12px;
+}
+.stage-mode > .tool-approval {
+  flex: none;
+  margin: 8px 16px;
+  max-height: 260px;
+  overflow: auto;
+}
+.stage-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text-secondary);
+  background: var(--surface);
+  cursor: pointer;
+}
+.stage-toggle:hover,
+.stage-toggle[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.stage-toggle span {
+  font-size: 11px;
+}
+@media (max-height: 700px) {
+  .conversation-stage-scene {
+    min-height: 140px;
+  }
+  .conversation-stage-reading {
+    max-height: 100px;
+  }
+}

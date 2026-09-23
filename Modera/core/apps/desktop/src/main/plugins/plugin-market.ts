@@ -1,0 +1,422 @@
+import { createPublicKey, verify, randomUUID } from "node:crypto";
+import {
+  mkdir,
+  readFile,
+  writeFile,
+  rename,
+  rm,
+  stat,
+  lstat,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { z } from "zod";
+import type {
+  PluginMarketEntry,
+  PluginMarketSource,
+  PluginMarketSnapshot,
+  PluginPackageRecord,
+} from "@modera/contracts";
+import { parsePluginManifest } from "@modera/plugin-host";
+import { readJson, writeJson } from "../infrastructure/atomic-json";
+import type { PluginService } from "./plugin-service";
+import { decodePackage, digest, PACKAGE_LIMIT } from "./plugin-package";
+
+const semver = z
+  .string()
+  .regex(/^\d+\.\d+\.\d+$/)
+  .max(40);
+const hash = z.string().regex(/^[a-f0-9]{64}$/);
+export const marketSourceSchema = z
+  .object({ url: z.string().max(2000), publicKey: z.string().max(4000) })
+  .strict();
+const entrySchema = z
+  .object({
+    manifest: z.unknown(),
+    url: z.string().max(2000),
+    sha256: hash,
+    bytes: z.number().int().positive().max(PACKAGE_LIMIT),
+    minHostVersion: semver,
+    maxHostVersion: semver,
+    platforms: z.array(z.string().max(40)).min(1).max(12),
+    notes: z.string().max(6000),
+  })
+  .strict();
+export function compareVersions(a: string, b: string) {
+  const aa = semver.parse(a).split(".").map(Number),
+    bb = semver.parse(b).split(".").map(Number);
+  for (let i = 0; i < 3; i++) if (aa[i] !== bb[i]) return aa[i]! - bb[i]!;
+  return 0;
+}
+export function compatible(
+  entry: PluginMarketEntry,
+  host: string,
+  platform: string,
+) {
+  return (
+    compareVersions(host, entry.minHostVersion) >= 0 &&
+    compareVersions(host, entry.maxHostVersion) < 0 &&
+    (entry.platforms.includes("any") || entry.platforms.includes(platform))
+  );
+}
+/** No credentials or cookies. Loopback HTTP is a test/development option, never a production source. */
+function address(value: string, loopback: boolean) {
+  const url = new URL(value);
+  if (
+    url.username ||
+    url.password ||
+    url.hash ||
+    (url.protocol !== "https:" &&
+      !(
+        loopback &&
+        url.protocol === "http:" &&
+        ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+      ))
+  )
+    throw new Error("Market downloads require HTTPS");
+  return url.href;
+}
+async function download(
+  url: string,
+  limit: number,
+  loopback: boolean,
+  request: typeof fetch,
+): Promise<Buffer> {
+  const signal = AbortSignal.timeout(120_000);
+  for (let redirect = 0; redirect < 6; redirect++) {
+    const response = await request(address(url, loopback), {
+      redirect: "manual",
+      credentials: "omit",
+      signal,
+      headers: { Accept: "application/octet-stream, application/json" },
+    });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      await response.body?.cancel();
+      const location = response.headers.get("location");
+      if (!location) throw new Error("Invalid download redirect");
+      url = new URL(location, url).href;
+      continue;
+    }
+    if (!response.ok || !response.body)
+      throw new Error(`Download failed: HTTP ${response.status}`);
+    if (Number(response.headers.get("content-length")) > limit) {
+      await response.body.cancel();
+      throw new Error("Download too large");
+    }
+    const reader = response.body.getReader();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > limit) throw new Error("Download too large");
+        chunks.push(Buffer.from(value));
+      }
+    } finally {
+      await reader.cancel();
+    }
+    return Buffer.concat(chunks);
+  }
+  throw new Error("Too many download redirects");
+}
+export class PluginMarket {
+  private source: PluginMarketSource = { url: "", publicKey: "" };
+  private entries: PluginMarketEntry[] = [];
+  private fetchedAt: string | undefined;
+  private error: string | undefined;
+  private pending = false;
+  constructor(
+    private root: string,
+    private plugins: PluginService,
+    readonly hostVersion: string,
+    private loopback = false,
+    private defaults?: string,
+    private request: typeof fetch = fetch,
+  ) {}
+  async initialize() {
+    try {
+      const fallback = this.defaults
+        ? await readJson<PluginMarketSource>(this.defaults, this.source)
+        : this.source;
+      this.source = marketSourceSchema.parse(
+        await readJson(join(this.root, "source.json"), fallback),
+      );
+      if (this.source.url) {
+        address(this.source.url, this.loopback);
+        this.key(this.source.publicKey);
+      }
+      const cached = await readJson<{
+        source: PluginMarketSource;
+        envelope: unknown;
+        fetchedAt: string;
+      } | null>(join(this.root, "catalog.json"), null);
+      if (
+        cached &&
+        JSON.stringify(cached.source) === JSON.stringify(this.source)
+      ) {
+        try {
+          this.entries = this.validate(cached.envelope);
+          this.fetchedAt = cached.fetchedAt;
+        } catch {
+          /* A damaged cache never becomes install authority. */
+        }
+      }
+    } catch (cause) {
+      this.source = { url: "", publicKey: "" };
+      this.entries = [];
+      this.error = `Market settings could not be loaded: ${String(cause)}`;
+    }
+  }
+  private key(value: string) {
+    const key = createPublicKey(value);
+    if (key.asymmetricKeyType !== "ed25519")
+      throw new Error("Market requires an Ed25519 public key");
+    return key;
+  }
+  private validate(input: unknown): PluginMarketEntry[] {
+    const envelope = z
+      .object({
+        payload: z.string().max(8 * 1024 * 1024),
+        signature: z.string().max(200),
+      })
+      .strict()
+      .parse(input);
+    const payload = Buffer.from(envelope.payload, "base64");
+    if (
+      !verify(
+        null,
+        payload,
+        this.key(this.source.publicKey),
+        Buffer.from(envelope.signature, "base64"),
+      )
+    )
+      throw new Error("插件目录签名校验失败 / Invalid market signature");
+    const catalog = z
+      .object({ format: z.literal(1), entries: z.array(entrySchema).max(200) })
+      .strict()
+      .parse(JSON.parse(payload.toString("utf8")));
+    const ids = new Set<string>();
+    return catalog.entries.map((item) => {
+      const manifest = parsePluginManifest(item.manifest);
+      semver.parse(manifest.version);
+      if (ids.has(manifest.id)) throw new Error("Duplicate market plugin");
+      ids.add(manifest.id);
+      address(item.url, this.loopback);
+      if (compareVersions(item.minHostVersion, item.maxHostVersion) >= 0)
+        throw new Error("Invalid compatibility interval");
+      return { ...item, manifest };
+    });
+  }
+  async configure(input: PluginMarketSource) {
+    return this.exclusive(async () => {
+      const source = marketSourceSchema.parse(input);
+      if (source.url) {
+        address(source.url, this.loopback);
+        this.key(source.publicKey);
+      } else if (source.publicKey) throw new Error("Source URL required");
+      await writeJson(join(this.root, "source.json"), source);
+      this.source = source;
+      this.entries = [];
+      this.fetchedAt = undefined;
+      this.error = undefined;
+    });
+  }
+  async snapshot(refresh = false): Promise<PluginMarketSnapshot> {
+    if (refresh && this.source.url)
+      await this.exclusive(async () => {
+        try {
+          const envelope: unknown = JSON.parse(
+            (
+              await download(
+                this.source.url,
+                9 * 1024 * 1024,
+                this.loopback,
+                this.request,
+              )
+            ).toString("utf8"),
+          );
+          const entries = this.validate(envelope);
+          const fetchedAt = new Date().toISOString();
+          await writeJson(join(this.root, "catalog.json"), {
+            source: this.source,
+            envelope,
+            fetchedAt,
+          });
+          this.entries = entries;
+          this.fetchedAt = fetchedAt;
+          this.error = undefined;
+        } catch (cause) {
+          this.error = String(cause);
+        }
+      });
+    return {
+      source: this.source,
+      entries: this.entries,
+      hostVersion: this.hostVersion,
+      platform: `${process.platform}-${process.arch}`,
+      ...(this.fetchedAt ? { fetchedAt: this.fetchedAt } : {}),
+      ...(this.error ? { error: this.error } : {}),
+    };
+  }
+  private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.pending) throw new Error("Market operation in progress");
+    this.pending = true;
+    try {
+      return await operation();
+    } finally {
+      this.pending = false;
+    }
+  }
+  async install(id: string, expected: string) {
+    return this.exclusive(async () => {
+      const entry = this.entries.find(
+        (item) => item.manifest.id === id && item.sha256 === expected,
+      );
+      if (!entry)
+        throw new Error("Market selection changed; refresh and retry");
+      if (
+        !compatible(
+          entry,
+          this.hostVersion,
+          `${process.platform}-${process.arch}`,
+        )
+      )
+        throw new Error(
+          "Plugin is incompatible with this application version or platform",
+        );
+      const bytes = await download(
+        entry.url,
+        entry.bytes,
+        this.loopback,
+        this.request,
+      );
+      if (bytes.length !== entry.bytes || digest(bytes) !== entry.sha256)
+        throw new Error("Plugin download checksum mismatch");
+      await this.admit(bytes, this.source.url, entry);
+    });
+  }
+  async importFile(path: string) {
+    return this.exclusive(async () => {
+      if ((await stat(path)).size > PACKAGE_LIMIT)
+        throw new Error("Plugin package exceeds 64 MiB");
+      await this.admit(await readFile(path), "local");
+    });
+  }
+  private async admit(
+    bytes: Buffer,
+    source: string,
+    entry?: PluginMarketEntry,
+  ) {
+    const value = decodePackage(bytes);
+    this.id(value.manifest.id);
+    if (
+      !compatible(
+        value.compatibility as PluginMarketEntry,
+        this.hostVersion,
+        `${process.platform}-${process.arch}`,
+      )
+    )
+      throw new Error("Plugin package is incompatible with this application");
+    if (
+      entry &&
+      JSON.stringify(value.compatibility) !==
+        JSON.stringify({
+          minHostVersion: entry.minHostVersion,
+          maxHostVersion: entry.maxHostVersion,
+          platforms: entry.platforms,
+        })
+    )
+      throw new Error("Package compatibility does not match signed catalog");
+    if (
+      entry &&
+      JSON.stringify(value.manifest) !== JSON.stringify(entry.manifest)
+    )
+      throw new Error("Package manifest does not match signed catalog");
+    const sha = digest(bytes);
+    const folder = join(this.root, "packages", value.manifest.id, sha);
+    const staging = join(this.root, "staging", randomUUID());
+    await mkdir(staging, { recursive: true });
+    try {
+      for (const [path, content] of Object.entries(value.files)) {
+        await mkdir(dirname(join(staging, path)), { recursive: true });
+        await writeFile(join(staging, path), content, { flag: "wx" });
+      }
+      await mkdir(dirname(folder), { recursive: true });
+      try {
+        await rename(staging, folder);
+      } catch (cause) {
+        const existing = await lstat(folder).catch(() => undefined);
+        if (
+          !["EEXIST", "ENOTEMPTY", "EPERM"].includes(
+            (cause as NodeJS.ErrnoException).code ?? "",
+          ) ||
+          !existing?.isDirectory() ||
+          existing.isSymbolicLink()
+        )
+          throw cause;
+        // Existing content is verified against treeDigest by installPackage below.
+      }
+      const record = {
+        digest: sha,
+        version: value.manifest.version,
+        installedAt: new Date().toISOString(),
+        source,
+        treeDigest: value.treeDigest,
+      };
+      await this.plugins.installPackage(folder, record);
+      const records = await this.versions(value.manifest.id);
+      await writeJson(
+        join(this.root, "history", `${value.manifest.id}.json`),
+        [
+          { ...record, compatibility: value.compatibility },
+          ...records.filter((item) => item.digest !== sha),
+        ].slice(0, 20),
+      );
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+  }
+  versions(id: string): Promise<PluginPackageRecord[]> {
+    this.id(id);
+    return readJson(join(this.root, "history", `${id}.json`), []);
+  }
+  async rollback(id: string, sha: string) {
+    this.id(id);
+    hash.parse(sha);
+    return this.exclusive(async () => {
+      const record = (await this.versions(id)).find(
+        (item) => item.digest === sha,
+      ) as
+        | (PluginPackageRecord & {
+            treeDigest: string;
+            compatibility?: Pick<
+              PluginMarketEntry,
+              "minHostVersion" | "maxHostVersion" | "platforms"
+            >;
+          })
+        | undefined;
+      if (!record) throw new Error("Installed version unavailable");
+      if (
+        record.compatibility &&
+        !compatible(
+          record.compatibility as PluginMarketEntry,
+          this.hostVersion,
+          `${process.platform}-${process.arch}`,
+        )
+      )
+        throw new Error("Previous version incompatible");
+      await this.plugins.installPackage(
+        join(this.root, "packages", id, sha),
+        record,
+      );
+    });
+  }
+  private id(id: string) {
+    z.string()
+      .regex(/^[a-z][a-z0-9.-]+$/)
+      .max(120)
+      .refine((value) => !value.includes("..") && !value.endsWith("."))
+      .parse(id);
+  }
+}

@@ -1,0 +1,324 @@
+import Ajv from "ajv";
+import type {
+  AgentToolExecutor,
+  PluginPermission,
+  ToolCall,
+  ToolContext,
+  ToolContribution,
+} from "@modera/contracts";
+import { ToolRegistry } from "./tool-registry";
+import { ToolResultStore, resultReadDefinition } from "./tool-result-store";
+
+export type ToolApproval = (
+  call: ToolCall,
+  context: ToolContext,
+) => Promise<boolean>;
+
+/** Provider-neutral execution boundary. Never trusts model arguments or tool annotations. */
+export class ToolExecutor implements AgentToolExecutor {
+  private readonly results = new ToolResultStore();
+  private readonly declined = new Map<string, Set<string>>();
+  private runKey(context: ToolContext) {
+    return JSON.stringify([context.sessionId, context.runId]);
+  }
+  private refusalKey(name: string) {
+    const tool = this.registry.get(name);
+    return tool?.contribution.definition.approvalGroup
+      ? JSON.stringify([
+          tool.ownerPluginId,
+          tool.contribution.definition.approvalGroup,
+        ])
+      : name;
+  }
+  private wasDeclined(name: string, context: ToolContext) {
+    return (
+      this.declined.get(this.runKey(context))?.has(this.refusalKey(name)) ??
+      false
+    );
+  }
+  private decline(name: string, context: ToolContext) {
+    const key = this.runKey(context);
+    const names = this.declined.get(key) ?? new Set<string>();
+    names.add(this.refusalKey(name));
+    this.declined.set(key, names);
+    if (this.declined.size > 64)
+      this.declined.delete(this.declined.keys().next().value!);
+  }
+  private readonly completed = new Map<
+    string,
+    {
+      call: ToolCall;
+      content: string;
+      at: number;
+      toolProvenance?: NonNullable<import("@modera/contracts").ChatMessage["toolProvenance"]>;
+      images?: readonly import("@modera/contracts").ToolImage[];
+    }
+  >();
+  completedCall(sessionId: string, callId: string) {
+    const item = this.completed.get(JSON.stringify([sessionId, callId]));
+    return item && Date.now() - item.at < 30 * 60_000 ? item : undefined;
+  }
+  private readonly active = new Map<string, ToolCall>();
+  activeCall(sessionId: string, callId: string): ToolCall | undefined {
+    return this.active.get(JSON.stringify([sessionId, callId]));
+  }
+  private readonly validator = new Ajv({
+    strict: false,
+    allErrors: false,
+    validateFormats: false,
+  });
+  private readonly schemas = new WeakMap<
+    ToolContribution,
+    ReturnType<Ajv["compile"]>
+  >();
+  constructor(
+    private readonly registry: ToolRegistry,
+    private readonly approve: ToolApproval,
+    private readonly grants: ReadonlySet<PluginPermission> = new Set([
+      "network.fetch",
+    ]),
+  ) {}
+
+  definitions(context?: ToolContext) {
+    const definitions = this.available(context).map(
+      (item) => item.contribution.definition,
+    );
+    return context && this.results.has(context)
+      ? [...definitions, resultReadDefinition]
+      : definitions;
+  }
+
+  guidance(context: ToolContext): readonly string[] {
+    const owners = new Set(
+      this.available(context).map((item) => item.ownerPluginId),
+    );
+    return [...owners].sort().flatMap((owner) => {
+      const guidance = this.registry.guidance(owner);
+      return guidance ? [guidance] : [];
+    });
+  }
+
+  private available(context?: ToolContext) {
+    return this.registry
+      .listAvailable(this.grants)
+      .filter(
+        ({ contribution }) =>
+          (!context ||
+            !this.wasDeclined(contribution.definition.id, context)) &&
+          (!contribution.isAvailable ||
+            (context && contribution.isAvailable(context))),
+      );
+  }
+
+  title(name: string): string {
+    if (name === resultReadDefinition.id) return resultReadDefinition.title;
+    return (
+      this.registry.get(this.registry.resolveName(name) ?? name)?.contribution
+        .definition.title ?? name
+    );
+  }
+
+  async execute(
+    call: ToolCall,
+    context: ToolContext,
+    maxResultBytes?: number,
+  ): Promise<string> {
+    call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
+    const key = JSON.stringify([context.sessionId, call.id]);
+    context = { ...context, toolCallId: call.id };
+    let images: import("@modera/contracts").ToolImage[] | undefined;
+    let toolProvenance: import("@modera/contracts").ChatMessage["toolProvenance"];
+    const finish = (content: string) => {
+      this.completed.set(key, {
+        call,
+        content,
+        at: Date.now(),
+        ...(images ? { images } : {}),
+        ...(toolProvenance ? { toolProvenance } : {}),
+      });
+      if (this.completed.size > 128)
+        this.completed.delete(this.completed.keys().next().value!);
+      return content;
+    };
+    let prepared:
+      Awaited<ReturnType<NonNullable<ToolContribution["prepare"]>>> | undefined;
+    try {
+      context.signal.throwIfAborted();
+      if (call.name === resultReadDefinition.id)
+        return finish(
+          JSON.stringify(
+            this.results.read(call.input, context, maxResultBytes),
+          ),
+        );
+      if (this.wasDeclined(call.name, context))
+        return finish(
+          JSON.stringify({
+            error: "PERMISSION_DENIED",
+            reason: "user_rejected",
+            retryable: false,
+            message:
+              "The user explicitly declined this tool in this run. Do not retry, rephrase the request, or use another tool to bypass that refusal. Continue without this action or explain the limitation.",
+          }),
+        );
+      const tool = this.registry.get(call.name)?.contribution;
+      if (!tool) {
+        const registered = this.registry
+          .entries()
+          .some((item) => item.contribution.definition.id === call.name);
+        throw new Error(
+          registered
+            ? `TOOL_UNAVAILABLE: ${call.name} is disabled in tool settings`
+            : `TOOL_UNAVAILABLE: unknown or ambiguous tool name ${call.name}; use an exact name from the currently supplied tool definitions`,
+        );
+      }
+      if (tool.isAvailable && !tool.isAvailable(context))
+        throw new Error(
+          `TOOL_UNAVAILABLE: ${call.name} is not active in this project or its dependency is unavailable`,
+        );
+      if (
+        !tool.definition.requiredPermissions.every((permission) =>
+          this.grants.has(permission),
+        )
+      )
+        throw new Error(
+          `TOOL_UNAVAILABLE: ${call.name} requires a capability not granted by the host`,
+        );
+      let validate = this.schemas.get(tool);
+      if (!validate) {
+        validate = this.validator.compile(tool.definition.inputSchema);
+        this.schemas.set(tool, validate);
+      }
+      if (!validate(call.input))
+        throw new Error(
+          "INVALID_ARGUMENTS: " + this.validator.errorsText(validate.errors),
+        );
+      const interaction = tool.definition.executionKind === "interaction";
+      if (interaction && tool.definition.requiredPermissions.length)
+        throw new Error(
+          "Interaction tools cannot declare operation permissions",
+        );
+      if (tool.prepare) {
+        const signal = AbortSignal.any([
+          context.signal,
+          AbortSignal.timeout(60_000),
+        ]);
+        prepared = await abortable(
+          tool.prepare(call.input, { ...context, signal }).then((value) => {
+            if (signal.aborted) {
+              value.dispose?.();
+              signal.throwIfAborted();
+            }
+            return value;
+          }),
+          signal,
+        );
+      }
+      context.signal.throwIfAborted();
+      if (
+        !interaction &&
+        !(await this.approve(
+          { ...call, approvalPreview: prepared?.preview },
+          context,
+        ))
+      ) {
+        context.signal.throwIfAborted();
+        this.decline(call.name, context);
+        return finish(
+          JSON.stringify({
+            error: "PERMISSION_DENIED",
+            reason: "user_rejected",
+            retryable: false,
+            message:
+              "The user explicitly declined this action. Do not retry, rephrase the request, or use another tool to bypass that refusal. Continue without this action or explain the limitation.",
+          }),
+        );
+      }
+      context.signal.throwIfAborted();
+      if (
+        this.registry.get(call.name)?.contribution !== tool ||
+        (tool.isAvailable && !tool.isAvailable(context))
+      )
+        throw new Error("TOOL_CHANGED: retry with current tools");
+      const budget = prepared?.executionTimeoutMs ?? 60_000;
+      if (!Number.isSafeInteger(budget) || budget < 100 || budget > 1_805_000)
+        throw new Error("INVALID_EXECUTION_BUDGET");
+      const signal = AbortSignal.any([
+        context.signal,
+        AbortSignal.timeout(budget),
+      ]);
+      this.active.set(key, call);
+      const registered = this.registry.get(call.name);
+      if (registered?.version) toolProvenance = { tool: call.name, owner: registered.ownerPluginId, version: registered.version };
+      const result = await abortable(
+        tool.execute(prepared ? prepared.input : call.input, {
+          ...context,
+          signal,
+        }),
+        signal,
+      );
+      let output = result;
+      if (result && typeof result === "object" && "images" in result) {
+        const candidate = result.images;
+        if (
+          !Array.isArray(candidate) ||
+          candidate.length > 1 ||
+          candidate.some(
+            (image) =>
+              !image ||
+              !["image/jpeg", "image/png"].includes(image.mimeType) ||
+              typeof image.data !== "string" ||
+              image.data.length > 1_000_000 ||
+              !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data),
+          )
+        )
+          throw new Error("INVALID_TOOL_IMAGES");
+        images = candidate;
+        const { images: _images, ...metadata } = result;
+        output = metadata;
+      }
+      const source = this.registry.get(call.name);
+      return finish(
+        this.results.format(
+          output,
+          context,
+          (next) =>
+            !!source &&
+            this.registry.get(call.name) === source &&
+            !this.wasDeclined(call.name, next) &&
+            source.contribution.definition.requiredPermissions.every(
+              (permission) => this.grants.has(permission),
+            ) &&
+            (!source.contribution.isAvailable ||
+              source.contribution.isAvailable(next)),
+          maxResultBytes,
+        ),
+      );
+    } catch (error) {
+      return finish(
+        JSON.stringify({
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    } finally {
+      this.active.delete(key);
+      prepared?.dispose?.();
+    }
+  }
+}
+
+async function abortable<T>(
+  operation: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  signal.throwIfAborted();
+  let listener: () => void = () => {};
+  const cancelled = new Promise<never>((_, reject) => {
+    listener = () => reject(signal.reason);
+    signal.addEventListener("abort", listener, { once: true });
+  });
+  try {
+    return await Promise.race([operation, cancelled]);
+  } finally {
+    signal.removeEventListener("abort", listener);
+  }
+}

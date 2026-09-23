@@ -1,0 +1,276 @@
+import { z } from "zod";
+import { configSchema } from "./config";
+import { serviceOwner } from "./service-registry";
+import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
+
+const permissionSchema = z.enum([
+  "plugins.manage",
+  "history.read",
+  "runs.observe",
+  "models.generate",
+  "workspace.read",
+  "workspace.write",
+  "process.spawn",
+  "network.fetch",
+  "browser.control",
+  "storage.read",
+  "storage.write",
+]);
+
+const locales = z.record(
+  z.string().max(30),
+  z
+    .object({
+      name: z.string().max(200).optional(),
+      title: z.string().max(200).optional(),
+      description: z.string().max(6000).optional(),
+    })
+    .strict(),
+);
+const manifestSchema = z.object({
+  agentGuidance: z.string().trim().min(1).max(2000).optional(),
+  extensions: z
+    .array(
+      z.enum([
+        "panel",
+        "conversation.header",
+        "conversation.composer",
+        "conversation.stage",
+        "window.overlay",
+        "tool.result",
+        "tool.approval",
+        "settings",
+      ]),
+    )
+    .max(7)
+    .optional(),
+  icon: z
+    .string()
+    .max(65536)
+    .regex(
+      /^(?:[a-z][a-z-]{0,40}|data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+)$/,
+    )
+    .optional(),
+  configScope: z.enum(["global", "scoped"]).optional(),
+  banner: z
+    .string()
+    .max(196608)
+    .regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/)
+    .optional(),
+  settings: z
+    .object({
+      waitForReady: z.boolean().optional(),
+      title: z.string().min(1).max(200),
+      frontend: z.string().min(1).max(50),
+      locales: locales.optional(),
+    })
+    .strict()
+    .optional(),
+  config: configSchema.optional(),
+  frontends: z
+    .record(
+      z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      z
+        .object({
+          root: z
+            .string()
+            .min(1)
+            .max(200)
+            .refine(
+              (value) => !value.includes("..") && !/^[\\/]|:/.test(value),
+            ),
+          entry: z
+            .string()
+            .min(1)
+            .max(200)
+            .refine(
+              (value) =>
+                value.endsWith(".html") &&
+                !value.includes("..") &&
+                !/^[\\/]|:/.test(value),
+            ),
+        })
+        .strict(),
+    )
+    .refine((value) => Object.keys(value).length <= 10)
+    .optional(),
+  locales: locales.optional(),
+  kind: z.enum(["plugin", "skill"]).optional(),
+  author: z.string().max(100).optional(),
+  category: z.string().max(100).optional(),
+  skills: z
+    .array(
+      z.object({
+        sourceValidation: z
+          .object({
+            pluginId: z.string().min(1).max(200),
+            reference: z.string().min(1).max(4000),
+          })
+          .strict()
+          .optional(),
+        id: z.string().min(1),
+        name: z.string().min(1),
+        locales: locales.optional(),
+        description: z.string(),
+      }),
+    )
+    .max(100)
+    .optional(),
+  tools: z
+    .array(
+      z.object({
+        id: z
+          .string()
+          .regex(
+            /^[a-zA-Z0-9_]{1,64}$/,
+            "Tool IDs allow letters, digits and underscores only",
+          ),
+        presentation: z
+          .object({
+            icon: z.enum([
+              "globe",
+              "search",
+              "file",
+              "folder",
+              "edit",
+              "terminal",
+              "list",
+              "message",
+              "mouse",
+              "camera",
+              "code",
+              "clock",
+              "keyboard",
+              "upload",
+              "arrow",
+              "tabs",
+              "close",
+            ]),
+            tone: z.enum(["blue", "teal", "violet", "amber", "rose", "slate"]),
+            kind: z.enum([
+              "web",
+              "search",
+              "file",
+              "edit",
+              "terminal",
+              "tasks",
+              "question",
+              "browser",
+            ]),
+            targets: z.array(z.string().max(80)).max(8).optional(),
+            metrics: z
+              .array(
+                z.object({
+                  path: z.string().max(80),
+                  label: z.string().max(50),
+                  labelEn: z.string().max(50).optional(),
+                  format: z.enum(["count", "chars", "number", "ms"]).optional(),
+                }),
+              )
+              .max(6)
+              .optional(),
+          })
+          .optional(),
+        title: z.string(),
+        locales: locales.optional(),
+        description: z.string(),
+        inputSchema: z.record(z.unknown()),
+        requiredPermissions: z.array(permissionSchema),
+        approvalGroup: z.string().min(1).max(100).optional(),
+        executionKind: z.enum(["operation", "interaction"]).optional(),
+        concurrency: z.literal("independent-read").optional(),
+      }),
+    )
+    .max(100)
+    .optional(),
+  apiVersion: z.literal(PLUGIN_API_VERSION),
+  id: z
+    .string()
+    .max(120)
+    .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
+    .refine((id) => !["constructor", "prototype"].includes(id)),
+  name: z.string().min(1),
+  version: z.string().min(1),
+  description: z.string().optional(),
+  main: z.string().min(1),
+  permissions: z.array(permissionSchema),
+  dependencies: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        version: z.string().min(1),
+        optional: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  consumes: z
+    .record(
+      z
+        .object({
+          apiVersion: z.number().int().positive(),
+          optional: z.boolean().optional(),
+          contract: z
+            .string()
+            .regex(/^[a-z][a-z0-9.-]{0,119}$/)
+            .optional(),
+          transport: z.enum(["clone", "reference"]).optional(),
+        })
+        .strict(),
+    )
+    .optional(),
+  provides: z
+    .record(
+      z
+        .object({
+          contract: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/),
+          apiVersion: z.number().int().positive(),
+          transport: z.enum(["clone", "reference"]).optional(),
+        })
+        .strict(),
+    )
+    .optional(),
+});
+
+export function parsePluginManifest(input: unknown): PluginManifest {
+  const parsed = manifestSchema.parse(input) as PluginManifest;
+  if (
+    parsed.settings &&
+    !Object.hasOwn(parsed.frontends ?? {}, parsed.settings.frontend)
+  )
+    throw new Error("Settings frontend must be declared");
+  // Service names are `<owner>.<name>`, and a plugin id may itself contain dots,
+  // so the owner is resolved with the same longest-match rule the registry uses
+  // at call time — never the text before the first dot.
+  for (const [name, requirement] of Object.entries(parsed.consumes ?? {})) {
+    if (requirement.contract) {
+      if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(name))
+        throw new Error("Invalid service alias: " + name);
+      continue;
+    }
+    if (!name.includes(".") || name.length > 200)
+      throw new Error(`Consumed service must be named <owner>.<name>: ${name}`);
+    if (name.startsWith(parsed.id + "."))
+      throw new Error(`A plugin cannot consume its own service: ${name}`);
+    if (requirement.optional) continue;
+    const owner = serviceOwner(
+      name,
+      (parsed.dependencies ?? []).map((dependency) => dependency.id),
+    );
+    if (!owner)
+      throw new Error(
+        `A required service must name its provider in dependencies: ${name}`,
+      );
+    if ((parsed.dependencies ?? []).find((dep) => dep.id === owner)!.optional)
+      throw new Error(
+        `A required service needs a non-optional dependency: ${name}`,
+      );
+  }
+  for (const name of Object.keys(parsed.provides ?? {}))
+    if (
+      !name.startsWith(parsed.id + ".") ||
+      name.length > 200 ||
+      name === parsed.id + "."
+    )
+      throw new Error("Provided service must be owned by the plugin: " + name);
+  return parsed;
+}

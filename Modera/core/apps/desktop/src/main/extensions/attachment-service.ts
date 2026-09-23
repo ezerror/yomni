@@ -1,0 +1,111 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile, stat, open, rm } from "node:fs/promises";
+import { basename, join, relative, resolve } from "node:path";
+import type { Attachment } from "@modera/contracts";
+import { readJson, writeJson } from "../infrastructure/atomic-json";
+
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+const types: Record<string, string> = {
+  zip: "application/zip",
+  md: "text/markdown",
+  json: "application/json",
+  txt: "text/plain",
+  png: "image/png",
+  jpg: "image/jpeg",
+  pdf: "application/pdf",
+};
+export class AttachmentService {
+  constructor(private readonly root: string) {}
+  async remove(ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");
+      const directory = resolve(this.root, id);
+      if (relative(resolve(this.root), directory) !== id) throw new Error("Invalid attachment path");
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+  async upload(name: string, bytes: Uint8Array): Promise<Attachment> {
+    if (!name || name.length > 255 || /[\\/\x00-\x1f]/.test(name))
+      throw new Error("Invalid attachment filename");
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES)
+      throw new Error("Attachment exceeds 25 MB");
+    const attachment = {
+      id: randomUUID(),
+      name,
+      size: bytes.byteLength,
+      mimeType:
+        types[name.split(".").pop()!.toLowerCase()] ??
+        "application/octet-stream",
+    };
+    const directory = join(this.root, attachment.id);
+    await mkdir(directory, { recursive: true });
+    try {
+      await writeFile(join(directory, "data"), bytes, { flag: "wx" });
+      await writeJson(join(directory, "metadata.json"), attachment);
+      return attachment;
+    } catch (error) {
+      await rm(directory, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  async importFile(path: string): Promise<Attachment> {
+    const file = await open(path, "r");
+    try {
+      const info = await file.stat();
+      if (!info.isFile() || info.size > MAX_ATTACHMENT_BYTES)
+        throw new Error("Choose a file of at most 25 MB");
+      const buffer = Buffer.alloc(info.size + 1);
+      const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
+      if (bytesRead > info.size)
+        throw new Error("Attachment changed while reading");
+      return this.upload(basename(path), buffer.subarray(0, bytesRead));
+    } finally {
+      await file.close();
+    }
+  }
+  async get(id: string): Promise<Attachment & { path: string }> {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");
+    const directory = join(this.root, id);
+    const metadata = await readJson<Attachment | null>(
+      join(directory, "metadata.json"),
+      null,
+    );
+    if (!metadata || metadata.id !== id)
+      throw new Error("Attachment unavailable");
+    const path = join(directory, "data");
+    const info = await stat(path);
+    if (
+      !info.isFile() ||
+      info.size !== metadata.size ||
+      info.size > MAX_ATTACHMENT_BYTES
+    )
+      throw new Error("Attachment data changed");
+    return { ...metadata, path };
+  }
+  async resolve(ids: readonly string[] = []): Promise<Attachment[]> {
+    if (ids.length > 8 || new Set(ids).size !== ids.length)
+      throw new Error("Choose at most 8 different attachments");
+    return Promise.all(
+      ids.map(async (id) => {
+        const { path: _path, ...metadata } = await this.get(id);
+        return metadata;
+      }),
+    );
+  }
+  async read(id: string, offset = 0): Promise<unknown> {
+    const item = await this.get(id);
+    const file = await open(item.path, "r");
+    try {
+      const buffer = Buffer.alloc(16_000);
+      const { bytesRead } = await file.read(buffer, 0, buffer.length, offset);
+      return {
+        ...item,
+        content: buffer.subarray(0, bytesRead).toString("utf8"),
+        offset,
+        nextOffset: offset + bytesRead < item.size ? offset + bytesRead : null,
+      };
+    } finally {
+      await file.close();
+    }
+  }
+}

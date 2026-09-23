@@ -1,0 +1,180 @@
+export type SessionId = string & { readonly __brand: "SessionId" };
+export type RunId = string & { readonly __brand: "RunId" };
+
+export type MessageRole = "system" | "user" | "assistant" | "tool";
+
+export interface TokenUsage {
+  /** Includes cache reads/writes; cache counters are subsets, not extra tokens. */
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens?: number;
+  readonly cacheWriteTokens?: number;
+  readonly reasoningTokens?: number;
+}
+
+export interface RunMetrics {
+  readonly context?: {
+    readonly outputTokens?: number;
+    readonly inputTokens: number;
+    readonly inputBudget: number;
+    readonly usage?: TokenUsage;
+  };
+  readonly model: string;
+  readonly durationMs: number;
+  readonly thinkingDurationMs: number;
+  readonly thinkingTokens: number;
+  readonly thinkingTokensEstimated: boolean;
+  readonly usage: TokenUsage;
+  readonly usageSource: "provider" | "estimate";
+}
+
+export interface ToolImage {
+  readonly mimeType: "image/png" | "image/jpeg";
+  readonly data: string;
+}
+export interface Attachment {
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly size: number;
+}
+
+export interface ChatMessage {
+  /** Execution-time host provenance; never accepted from model tool arguments. */
+  readonly toolProvenance?: { readonly tool: string; readonly owner: string; readonly version: string };
+  readonly attachments?: readonly Attachment[];
+  readonly reasoning?: {
+    readonly durationMs: number;
+    readonly tokens: number;
+    readonly estimated: boolean;
+  };
+  /** Provider phase, when supplied; absent for providers without phase metadata. */
+  readonly phase?: "commentary" | "final_answer";
+  readonly images?: readonly ToolImage[];
+  readonly toolCalls?: readonly ToolCall[];
+  /** Provider-native blocks needed for signed thinking replay. */
+  readonly modelBlocks?: readonly Readonly<Record<string, unknown>>[];
+  readonly id: string;
+  readonly role: MessageRole;
+  readonly content: string;
+  readonly createdAt: string;
+  readonly toolCallId?: string;
+  readonly thinking?: string;
+  readonly metrics?: RunMetrics;
+  readonly outcome?: "completed" | "cancelled" | "failed";
+}
+
+export interface ToolCall {
+  /** Host-generated approval snapshot, never model-provided. */
+  readonly approvalPreview?: unknown;
+  readonly title?: string;
+  readonly id: string;
+  readonly name: string;
+  readonly input: unknown;
+}
+
+export interface ConversationSummary {
+  readonly run?: RunLifecycle;
+  readonly projectId: string;
+  readonly pinned?: boolean;
+  readonly archived?: boolean;
+  /** Tombstone prevents late run results from resurrecting removed conversations. */
+  readonly deletedAt?: string;
+  readonly id: SessionId;
+  readonly title: string;
+  readonly updatedAt: string;
+}
+
+export interface ConversationPatch {
+  readonly title?: string;
+  readonly pinned?: boolean;
+  readonly archived?: boolean;
+}
+
+export interface Conversation extends ConversationSummary {
+  /** Attachment IDs awaiting deletion/reference reconciliation; contains no filenames or content. */
+  readonly pendingAttachmentCleanup?: readonly string[];
+  readonly pendingPluginCleanup?: { readonly owners: readonly string[]; readonly forgetDerivedData: boolean };
+  readonly pendingObservations?: readonly PendingRunObservation[];
+  readonly toolExecution?: ToolExecutionCheckpoint;
+  readonly pendingInputs?: readonly ChatMessage[];
+  readonly contextCheckpoint?: ContextCheckpoint;
+  readonly createdAt: string;
+  readonly messages: readonly ChatMessage[];
+}
+
+export interface PendingRunObservation {
+  readonly runId: RunId;
+  readonly startMessageId: string;
+  readonly endMessageId: string;
+  readonly selection: import("./models").ModelSelection;
+}
+
+export type RunLifecycleStatus =
+  | "starting"
+  | "running"
+  | "pause-requested"
+  | "paused"
+  | "completed"
+  | "cancelled"
+  | "failed"
+  | "interrupted";
+
+/** Durable host projection of a run. It is status, not a replayable execution stack. */
+export interface RunLifecycle {
+  /** Storage generation; rejects draft files from an earlier committed boundary. */
+  readonly checkpointRevision?: string;
+  readonly version: 1;
+  readonly runId: RunId;
+  readonly status: RunLifecycleStatus;
+  readonly phase: "model" | "tool";
+  readonly startedAt: string;
+  readonly updatedAt: string;
+  readonly content?: string;
+  readonly thinking?: string;
+  readonly metrics?: RunMetrics;
+  readonly error?: string;
+}
+
+/** One pending tool round. A dispatched call without a saved result is uncertain. */
+export interface ToolExecutionCheckpoint {
+  readonly version: 1;
+  readonly runId: RunId;
+  readonly assistant: ChatMessage;
+  readonly dispatched: readonly string[];
+  readonly results: readonly ChatMessage[];
+}
+
+/** Derived model context; never replaces the original conversation messages. */
+export interface ContextCheckpoint {
+  /** Older user messages are represented by the handoff; absent in legacy checkpoints. */
+  readonly retainedUserMessageIds?: readonly string[];
+  readonly version: 1;
+  readonly throughMessageId: string;
+  readonly summary: string;
+  readonly createdAt: string;
+}
+
+export type SessionEventSource =
+  "kernel" | "model" | "tool" | "plugin" | "host";
+
+export interface SessionEvent<TPayload = unknown> {
+  readonly version: 1;
+  readonly seq: number;
+  readonly time: string;
+  readonly sessionId: SessionId;
+  readonly runId: RunId;
+  readonly source: SessionEventSource;
+  readonly type: string;
+  readonly payload: TPayload;
+  readonly previousHash: string | null;
+  readonly hash: string;
+}
+
+export interface NewSessionEvent<TPayload = unknown> {
+  readonly sessionId: SessionId;
+  readonly runId: RunId;
+  readonly source: SessionEventSource;
+  readonly type: string;
+  readonly payload: TPayload;
+}

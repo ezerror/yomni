@@ -1,0 +1,29 @@
+import { defineConfig, configDefaults } from "vitest/config";
+import integration from "./core/tests/integration-tests.json";
+const withPlugins = process.env.MODERA_INTEGRATION === "1";
+if (
+  withPlugins &&
+  (!process.env.MODERA_PLUGINS_DIR || !process.env.MODERA_EXAMPLES_DIR)
+)
+  throw new Error(
+    "Integration tests require MODERA_PLUGINS_DIR and MODERA_EXAMPLES_DIR",
+  );
+export default defineConfig({
+  test: {
+    include: withPlugins
+      ? integration
+      : ["core/tests/**/*.test.ts", "core/tests/**/*.test.mjs"],
+    exclude: [
+      ...configDefaults.exclude,
+      ...(withPlugins
+        ? []
+        : integration.filter(
+            (file) =>
+              ![
+                "core/tests/plugin-market.test.ts",
+                "core/tests/plugin-directory.test.ts",
+              ].includes(file),
+          )),
+    ],
+  },
+});

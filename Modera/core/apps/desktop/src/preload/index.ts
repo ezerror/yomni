@@ -1,0 +1,219 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type {
+  DesktopApi,
+  DiscoverModelsInput,
+  RunEvent,
+  RunId,
+  SaveModelProfileInput,
+  SessionId,
+  StartRunInput,
+} from "@modera/contracts";
+
+const api: DesktopApi = {
+  attachments: {
+    pick: () => ipcRenderer.invoke("attachments:pick"),
+    upload: (files) => ipcRenderer.invoke("attachments:upload", files),
+  },
+  surfaces: {
+    stageDocument: (request) =>
+      ipcRenderer.invoke("surfaces:stage-document", request),
+    document: (html) => ipcRenderer.invoke("surfaces:document", html),
+    releaseDocument: (url) =>
+      ipcRenderer.invoke("surfaces:release-document", url),
+    onClosePanel: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: { id: string; sessionId: string; resource?: string },
+      ) => listener(value);
+      ipcRenderer.on("surfaces:close-panel", handler);
+      return () => {
+        ipcRenderer.removeListener("surfaces:close-panel", handler);
+      };
+    },
+    onOpenSettings: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: { id: string; page: string },
+      ) => listener(value);
+      ipcRenderer.on("surfaces:open-settings", handler);
+      return () => {
+        ipcRenderer.removeListener("surfaces:open-settings", handler);
+      };
+    },
+    onOpenPanel: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: { id: string; sessionId: string; title: string },
+      ) => listener(value);
+      ipcRenderer.on("surfaces:open-panel", handler);
+      return () => {
+        ipcRenderer.removeListener("surfaces:open-panel", handler);
+      };
+    },
+    onClosed: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, id: string) =>
+        listener(id);
+      ipcRenderer.on("surfaces:closed", handler);
+      return () => {
+        ipcRenderer.removeListener("surfaces:closed", handler);
+      };
+    },
+    mount: (request) => ipcRenderer.invoke("surfaces:mount", request),
+    layout: (id, bounds) => ipcRenderer.invoke("surfaces:layout", id, bounds),
+    updateStage: (id, state) =>
+      ipcRenderer.invoke("surfaces:update-stage", id, state),
+    resizeGuide: (bounds) => ipcRenderer.send("surfaces:resize-guide", bounds),
+    close: (id) => ipcRenderer.invoke("surfaces:close", id),
+  },
+  plugins: {
+    market: {
+      snapshot: (refresh) =>
+        ipcRenderer.invoke("plugins:market:snapshot", refresh),
+      configure: (source) =>
+        ipcRenderer.invoke("plugins:market:configure", source),
+      install: (id, digest) =>
+        ipcRenderer.invoke("plugins:market:install", { id, digest }),
+      importPackage: () => ipcRenderer.invoke("plugins:market:import"),
+      rollback: (id, digest) =>
+        ipcRenderer.invoke("plugins:market:rollback", { id, digest }),
+      versions: (id) => ipcRenderer.invoke("plugins:market:versions", id),
+    },
+    revisions: {
+      prepare: (input) =>
+        ipcRenderer.invoke("plugins:revisions:prepare", input),
+      list: (pluginId) =>
+        ipcRenderer.invoke("plugins:revisions:list", pluginId),
+      install: (revisionId) =>
+        ipcRenderer.invoke("plugins:revisions:install", revisionId),
+      replace: (revisionId) =>
+        ipcRenderer.invoke("plugins:revisions:replace", revisionId),
+      preview: (revisionId) =>
+        ipcRenderer.invoke("plugins:revisions:preview", revisionId),
+      previews: (revisionId) =>
+        ipcRenderer.invoke("plugins:revisions:previews", revisionId),
+    },
+    backgroundTasks: () => ipcRenderer.invoke("plugins:background-tasks"),
+    settings: (projectId) => ipcRenderer.invoke("plugins:settings", projectId),
+    config: (id, projectId) =>
+      ipcRenderer.invoke("plugins:config", { id, projectId }),
+    saveConfig: (input) => ipcRenderer.invoke("plugins:save-config", input),
+    uiList: (projectId) => ipcRenderer.invoke("plugins:ui-list", projectId),
+    uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
+    onUiChanged: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: import("@modera/contracts").PluginUiChange,
+      ) => listener(value);
+      ipcRenderer.on("plugins:ui-changed", handler);
+      return () => {
+        ipcRenderer.removeListener("plugins:ui-changed", handler);
+      };
+    },
+    importSkill: (defaultPath) =>
+      ipcRenderer.invoke("plugins:import-skill", defaultPath),
+    list: (projectId) => ipcRenderer.invoke("plugins:list", projectId),
+    importDirectory: () => ipcRenderer.invoke("plugins:import"),
+    prepareEnable: (id, projectId, enabled) =>
+      ipcRenderer.invoke("plugins:prepare-enable", { id, projectId, enabled }),
+    setEnabled: (id, projectId, enabled, token) =>
+      ipcRenderer.invoke("plugins:set-enabled", {
+        id,
+        projectId,
+        enabled,
+        ...(token ? { token } : {}),
+      }),
+    remove: (id) => ipcRenderer.invoke("plugins:remove", id),
+    translations: (projectId) =>
+      ipcRenderer.invoke("plugins:translations", projectId),
+  },
+  projects: {
+    openers: (projectId) =>
+      ipcRenderer.invoke("projects:openers", { projectId }),
+    openWith: (id, opener) =>
+      ipcRenderer.invoke("projects:open-with", { id, opener }),
+    reveal: (id) => ipcRenderer.invoke("projects:reveal", id),
+    list: () => ipcRenderer.invoke("projects:list"),
+    importDirectory: () => ipcRenderer.invoke("projects:import"),
+    createDirectory: (name) => ipcRenderer.invoke("projects:create", name),
+    select: (id) => ipcRenderer.invoke("projects:select", id),
+    rename: (id, name) => ipcRenderer.invoke("projects:rename", { id, name }),
+    remove: (id) => ipcRenderer.invoke("projects:remove", id),
+  },
+  tools: {
+    settings: () => ipcRenderer.invoke("tools:settings"),
+    setEnabled: (ids, enabled, owner) =>
+      ipcRenderer.invoke("tools:set-enabled", { ids, enabled, owner }),
+  },
+  mcp: {
+    list: () => ipcRenderer.invoke("mcp:list"),
+    save: (input) => ipcRenderer.invoke("mcp:save", input),
+    connect: (id) => ipcRenderer.invoke("mcp:connect", id),
+    disconnect: (id) => ipcRenderer.invoke("mcp:disconnect", id),
+    remove: (id) => ipcRenderer.invoke("mcp:remove", id),
+  },
+  approvals: {
+    list: () => ipcRenderer.invoke("approvals:list"),
+    resolve: (id, allow, remember = false) =>
+      ipcRenderer.invoke("approvals:resolve", { id, allow, remember }),
+    remembered: () => ipcRenderer.invoke("approvals:remembered"),
+    revoke: (id) => ipcRenderer.invoke("approvals:revoke", id),
+  },
+  app: {
+    getVersion: () => ipcRenderer.invoke("app:get-version") as Promise<string>,
+    setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),
+  },
+  conversations: {
+    update: (id, patch) =>
+      ipcRenderer.invoke("conversations:update", { id, patch }),
+    delete: (id, forgetDerivedData = false) =>
+      ipcRenderer.invoke("conversations:delete", { id, forgetDerivedData }),
+    list: (id) => ipcRenderer.invoke("conversations:list", id),
+    create: (id) => ipcRenderer.invoke("conversations:create", id),
+    get: (id: SessionId) => ipcRenderer.invoke("conversations:get", id),
+  },
+  connections: {
+    discover: () => ipcRenderer.invoke("connections:discover"),
+    modelOptions: (id, model) => ipcRenderer.invoke("connections:model-options", id, model),
+    adapters: () => ipcRenderer.invoke("connections:adapters"),
+    list: () => ipcRenderer.invoke("connections:list"),
+    save: input => ipcRenderer.invoke("connections:save", input),
+    inspect: id => ipcRenderer.invoke("connections:inspect", id),
+    login: id => ipcRenderer.invoke("connections:login", id),
+    logout: id => ipcRenderer.invoke("connections:logout", id),
+    cancelLogin: id => ipcRenderer.invoke("connections:cancel-login", id),
+    remove: id => ipcRenderer.invoke("connections:remove", id),
+  },
+  models: {
+    setEnabled: (id: string, enabled: boolean) =>
+      ipcRenderer.invoke("models:set-enabled", { id, enabled }),
+    deleteProfile: (id: string) => ipcRenderer.invoke("models:delete", id),
+    duplicateProfile: (id: string, name: string) =>
+      ipcRenderer.invoke("models:duplicate", { id, name }),
+    catalog: () => ipcRenderer.invoke("models:catalog"),
+    refreshCatalog: () => ipcRenderer.invoke("models:refresh-catalog"),
+    test: (input) => ipcRenderer.invoke("models:test", input),
+    listProfiles: () => ipcRenderer.invoke("models:list-profiles"),
+    saveProfile: (input: SaveModelProfileInput) =>
+      ipcRenderer.invoke("models:save-profile", input),
+    discoverModels: (input: DiscoverModelsInput) =>
+      ipcRenderer.invoke("models:discover", input),
+  },
+  runs: {
+    list: () => ipcRenderer.invoke("runs:list"),
+    enqueue: (input) => ipcRenderer.invoke("runs:enqueue", input),
+    start: (input: StartRunInput) => ipcRenderer.invoke("runs:start", input),
+    cancel: (runId: RunId) => ipcRenderer.invoke("runs:cancel", runId),
+    pause: (runId: RunId) => ipcRenderer.invoke("runs:pause", runId),
+    resume: (runId: RunId) => ipcRenderer.invoke("runs:resume", runId),
+    onEvent: (listener: (event: RunEvent) => void) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: RunEvent,
+      ): void => listener(value);
+      ipcRenderer.on("runs:event", handler);
+      return () => ipcRenderer.removeListener("runs:event", handler);
+    },
+  },
+};
+
+contextBridge.exposeInMainWorld("modera", api);

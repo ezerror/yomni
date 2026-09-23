@@ -1,0 +1,386 @@
+import { describe, expect, it, vi } from "vitest";
+import { type PluginSource } from "@modera/plugin-host";
+import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
+import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
+import type {
+  PluginManifest,
+  PluginModule,
+  ServiceCallContext,
+  ServiceHandle,
+  ToolContribution,
+} from "@modera/contracts";
+
+const tool: ToolContribution = {
+  definition: {
+    id: "example_echo",
+    title: "Echo",
+    description: "Echo",
+    inputSchema: { type: "object" },
+    requiredPermissions: [],
+  },
+  execute: async (input) => input,
+};
+const source = (id: string, module: PluginModule): PluginSource => ({
+  manifest: {
+    apiVersion: 1,
+    id,
+    name: id,
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: [],
+  },
+  load: async () => module,
+});
+const context = {
+  projectId: "one",
+  sessionId: "s",
+  runId: "r",
+  signal: new AbortController().signal,
+};
+/** Same as `source`, with manifest overrides for the service channel tests. */
+const plugin = (
+  id: string,
+  module: PluginModule,
+  manifest: Partial<PluginManifest> = {},
+): PluginSource => {
+  const base = source(id, module);
+  return { ...base, manifest: { ...base.manifest, ...manifest } };
+};
+const service = (
+  apiVersion: number,
+  requiredPermissions: PluginManifest["permissions"] = [],
+  call: (input: unknown, context: ServiceCallContext) => Promise<unknown> = async (
+    input,
+  ) => input,
+) => ({
+  apiVersion,
+  methods: {
+    run: {
+      ...(requiredPermissions.length ? { requiredPermissions } : {}),
+      call,
+    },
+  },
+});
+describe("PluginRuntime", () => {
+  it("loads lazily, applies project scope, and disposes tools and translations", async () => {
+    const registry = new ToolRegistry();
+    const dispose = vi.fn(async () => {});
+    const load = vi.fn(async () => ({
+      activate: async () => ({
+        tools: [tool],
+        translations: [
+          { namespace: "example.echo", resources: { en: { title: "Echo" } } },
+        ],
+      }),
+      deactivate: dispose,
+    }));
+    const runtime = new PluginRuntime(
+      registry,
+      (_id, project) => project === "one",
+      async () => "storage",
+    );
+    runtime.add({
+      ...source("example.echo", { activate: async () => {} }),
+      load,
+    });
+    expect(load).not.toHaveBeenCalled();
+    await runtime.reconcile(new Set(["example.echo"]));
+    const executor = new ToolExecutor(registry, async () => true);
+    expect(executor.definitions(context)).toHaveLength(1);
+    expect(executor.definitions({ ...context, projectId: "two" })).toHaveLength(
+      0,
+    );
+    expect(runtime.translations.list()).toHaveLength(1);
+    await runtime.reconcile(new Set());
+    expect(registry.entries()).toHaveLength(0);
+    expect(runtime.translations.list()).toHaveLength(0);
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+  it("rolls back partial registration and rejects undeclared permissions", async () => {
+    const registry = new ToolRegistry();
+    const runtime = new PluginRuntime(
+      registry,
+      () => true,
+      async () => "storage",
+    );
+    runtime.add(
+      source("example.duplicate", {
+        activate: async () => ({ tools: [tool, tool] }),
+      }),
+    );
+    await runtime.reconcile(new Set(["example.duplicate"]));
+    expect(runtime.list()[0]?.state).toBe("error");
+    expect(registry.entries()).toHaveLength(0);
+    runtime.add(
+      source("example.permission", {
+        activate: async () => ({
+          tools: [
+            {
+              ...tool,
+              definition: {
+                ...tool.definition,
+                requiredPermissions: ["process.spawn"],
+              },
+            },
+          ],
+        }),
+      }),
+    );
+    await runtime.reconcile(new Set(["example.permission"]));
+    expect(
+      runtime.list().find((item) => item.manifest.id === "example.permission")
+        ?.error,
+    ).toContain("Undeclared");
+    expect(registry.entries()).toHaveLength(0);
+  });
+  it("handles missing, version-mismatched and cyclic dependencies", async () => {
+    const runtime = new PluginRuntime(
+      new ToolRegistry(),
+      () => true,
+      async () => "storage",
+    );
+    const a = source("example.a", { activate: async () => {} });
+    runtime.add({
+      ...a,
+      manifest: {
+        ...a.manifest,
+        dependencies: [{ id: "example.b", version: "2.0.0" }],
+      },
+    });
+    await runtime.reconcile(new Set(["example.a"]));
+    expect(runtime.list()[0]?.error).toContain("dependency");
+    const b = source("example.b", { activate: async () => {} });
+    runtime.add({
+      ...b,
+      manifest: {
+        ...b.manifest,
+        dependencies: [{ id: "example.a", version: "1.0.0" }],
+      },
+    });
+    await runtime.reconcile(new Set(["example.a", "example.b"]));
+    expect(runtime.list().every((item) => item.state === "error")).toBe(true);
+  });
+  it("revokes a project while approval is pending and cancels in-flight work", async () => {
+    let enabled = true;
+    const registry = new ToolRegistry();
+    const runtime = new PluginRuntime(
+      registry,
+      () => enabled,
+      async () => "storage",
+    );
+    runtime.add(
+      source("example.echo", {
+        activate: async () => ({
+          tools: [{ ...tool, execute: async () => new Promise(() => {}) }],
+        }),
+      }),
+    );
+    await runtime.reconcile(new Set(["example.echo"]));
+    const executor = new ToolExecutor(registry, async () => true);
+    const running = executor.execute(
+      { id: "call", name: tool.definition.id, input: {} },
+      context,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    enabled = false;
+    await runtime.reconcile(new Set(["example.echo"]));
+    expect(await running).toContain("PLUGIN_DISABLED");
+    enabled = true;
+    const pending = new ToolExecutor(registry, async () => {
+      enabled = false;
+      return true;
+    });
+    expect(
+      await pending.execute(
+        { id: "call", name: tool.definition.id, input: {} },
+        context,
+      ),
+    ).toContain("TOOL_CHANGED");
+    await runtime.close();
+  });
+  it("injects a declared service and reports the caller to the provider", async () => {
+    const runtime = new PluginRuntime(
+      new ToolRegistry(),
+      () => true,
+      async () => "storage",
+    );
+    const callers: string[] = [];
+    runtime.add(
+      plugin("example.provider", {
+        activate: async () => ({
+          services: {
+            "example.provider.recall": service(1, [], async (input, call) => {
+              callers.push(call.caller);
+              return { echoed: input, depth: call.depth };
+            }),
+          },
+        }),
+      }),
+    );
+    let handles: Readonly<Record<string, ServiceHandle>> | undefined;
+    runtime.add(
+      plugin(
+        "example.consumer",
+        {
+          activate: async (context) => {
+            handles = context.services;
+          },
+        },
+        {
+          dependencies: [{ id: "example.provider", version: "1.0.0" }],
+          consumes: { "example.provider.recall": { apiVersion: 1 } },
+        },
+      ),
+    );
+    await runtime.reconcile(new Set(["example.provider", "example.consumer"]));
+    expect(runtime.list().every((item) => item.state === "active")).toBe(true);
+    await expect(
+      handles!["example.provider.recall"]!.call("run", { q: 1 }),
+    ).resolves.toEqual({ echoed: { q: 1 }, depth: 1 });
+    expect(callers).toEqual(["example.consumer"]);
+    await runtime.close();
+  });
+  it("fails activation readably for an unsatisfied required service", async () => {
+    const error = async (
+      consumerManifest: Partial<PluginManifest>,
+      provider: PluginModule,
+    ) => {
+      const scoped = new PluginRuntime(
+        new ToolRegistry(),
+        () => true,
+        async () => "storage",
+      );
+      scoped.add(plugin("example.provider", provider));
+      scoped.add(
+        plugin(
+          "example.consumer",
+          { activate: async () => {} },
+          {
+            dependencies: [{ id: "example.provider", version: "1.0.0" }],
+            consumes: { "example.provider.recall": { apiVersion: 1 } },
+            ...consumerManifest,
+          },
+        ),
+      );
+      await scoped.reconcile(new Set(["example.provider", "example.consumer"]));
+      const item = scoped
+        .list()
+        .find((entry) => entry.manifest.id === "example.consumer");
+      await scoped.close();
+      return item?.error;
+    };
+    expect(await error({}, { activate: async () => ({}) })).toContain(
+      "Missing service",
+    );
+    expect(
+      await error({}, {
+        activate: async () => ({
+          services: { "example.provider.recall": service(2) },
+        }),
+      }),
+    ).toContain("requires apiVersion 1, provider offers 2");
+    expect(
+      await error(
+        { permissions: ["process.spawn"] },
+        {
+          activate: async () => ({
+            services: {
+              "example.provider.recall": service(1, ["process.spawn"]),
+            },
+          }),
+        },
+      ),
+    ).toContain("Undeclared service permission");
+  });
+  it("keeps an optional service silent when it cannot be satisfied", async () => {
+    const runtime = new PluginRuntime(
+      new ToolRegistry(),
+      () => true,
+      async () => "storage",
+    );
+    let handles: Readonly<Record<string, ServiceHandle>> | undefined = {
+      placeholder: { apiVersion: 0, call: async () => undefined,
+        stream: async function* () {}, subscribe: async function* () {} },
+    };
+    runtime.add(
+      plugin(
+        "example.consumer",
+        {
+          activate: async (context) => {
+            handles = context.services;
+          },
+        },
+        { consumes: { "example.absent.svc": { apiVersion: 1, optional: true } } },
+      ),
+    );
+    await runtime.reconcile(new Set(["example.consumer"]));
+    expect(runtime.list()[0]?.state).toBe("active");
+    expect(handles).toBeUndefined();
+    await runtime.close();
+  });
+  it("fails a call readably once an optional service's provider stops", async () => {
+    const runtime = new PluginRuntime(
+      new ToolRegistry(),
+      () => true,
+      async () => "storage",
+    );
+    runtime.add(
+      plugin("example.provider", {
+        activate: async () => ({
+          services: { "example.provider.recall": service(1) },
+        }),
+      }),
+    );
+    let handles: Readonly<Record<string, ServiceHandle>> | undefined;
+    runtime.add(
+      plugin(
+        "example.consumer",
+        {
+          activate: async (context) => {
+            handles = context.services;
+          },
+        },
+        {
+          consumes: {
+            "example.provider.recall": { apiVersion: 1, optional: true },
+          },
+        },
+      ),
+    );
+    await runtime.reconcile(new Set(["example.provider", "example.consumer"]));
+    // "example.consumer" sorts before "example.provider", and an optional
+    // service carries no dependency edge, so this also covers the soft
+    // ordering rule: the provider is started first on the strength of
+    // `consumes` alone.
+    expect(handles!["example.provider.recall"]).toBeDefined();
+    await runtime.reconcile(new Set(["example.consumer"]));
+    expect(
+      runtime.list().find((item) => item.manifest.id === "example.consumer")?.state,
+    ).toBe("active");
+    await expect(
+      handles!["example.provider.recall"]!.call("run", {}),
+    ).rejects.toThrow("Service unavailable");
+    await runtime.close();
+  });
+  it("rolls back a service registration that exceeds the provider's own permissions", async () => {
+    const runtime = new PluginRuntime(
+      new ToolRegistry(),
+      () => true,
+      async () => "storage",
+    );
+    runtime.add(
+      plugin("example.provider", {
+        activate: async () => ({
+          services: {
+            "example.provider.spawn": service(1, ["process.spawn"]),
+          },
+        }),
+      }),
+    );
+    await runtime.reconcile(new Set(["example.provider"]));
+    expect(runtime.list()[0]?.state).toBe("error");
+    expect(runtime.list()[0]?.error).toContain("Undeclared service permission");
+    expect(runtime.services.resolve("example.provider.spawn")).toBeUndefined();
+    await runtime.close();
+  });
+});

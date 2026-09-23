@@ -1,0 +1,9 @@
+export type PreferenceName = "theme" | "locale" | "modelSelection";
+
+export function preferenceKey(name: PreferenceName): string {
+  return `modera.${name}`;
+}
+
+export function readPreference(name: PreferenceName, storage: Storage = localStorage): string | null {
+  return storage.getItem(preferenceKey(name));
+}

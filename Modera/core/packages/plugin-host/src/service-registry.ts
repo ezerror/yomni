@@ -1,0 +1,216 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import type {
+  PluginPermission, PluginService, PluginServiceRequirement, ServiceBinding,
+  ServiceCallContext, ServiceCallScope, ServiceHandle,
+} from "@modera/contracts";
+import { eventIterator, managedIterator, raceAbort, ServiceError } from "./service-channel";
+export { ServiceError } from "./service-channel";
+
+export const SERVICE_CALL_TIMEOUT_MS = 5_000;
+export const SERVICE_CHANNEL_TIMEOUT_MS = 300_000;
+export const SERVICE_MAX_TIMEOUT_MS = 1_800_000;
+export const SERVICE_MAX_DEPTH = 8;
+const HOST = "\0host"; // Not a valid manifest ID; never injected into plugin context.
+const callDepth = new AsyncLocalStorage<number>();
+
+/** Legacy names use the longest matching provider ID. */
+export function serviceOwner(name: string, candidates: Iterable<string>): string | undefined {
+  let owner: string | undefined;
+  for (const candidate of candidates)
+    if (name.startsWith(candidate + ".") && name.length > candidate.length + 1 &&
+      (owner === undefined || candidate.length > owner.length)) owner = candidate;
+  return owner;
+}
+interface Registered {
+  owner: string;
+  service: PluginService;
+  lifetime: AbortController;
+  signal: AbortSignal;
+}
+function copy(value: unknown, side: string, name: string, reference: boolean): unknown {
+  if (reference) return value;
+  try { return structuredClone(value); }
+  catch { throw new ServiceError("SERIALIZATION", `Service ${side} must be structured-cloneable: ${name}`); }
+}
+function budget(value: number | undefined, fallback: number, reference = false): number {
+  if (value === 0 && reference) return 0;
+  const result = value ?? fallback;
+  if (!Number.isSafeInteger(result) || result < 1 || result > SERVICE_MAX_TIMEOUT_MS)
+    throw new ServiceError("INVALID_TIMEOUT", "Service timeout must be 1..1800000 ms");
+  return result;
+}
+
+/** Explicitly bound, permission-checked, instance-pinned in-process channels. */
+export class ServiceRegistry {
+  private readonly entries = new Map<string, Registered>();
+  private readonly active = new Map<string, number>();
+  constructor(
+    private readonly available: (owner: string, projectId?: string) => boolean,
+    private readonly permissions: (owner: string) => ReadonlySet<PluginPermission> = () => new Set(),
+    private readonly track: (owner: string, projectId: string | undefined, controller: AbortController) => () => void = () => () => {},
+  ) {}
+
+  register(owner: string, services: Readonly<Record<string, PluginService>>, signal?: AbortSignal): () => void {
+    const registered: [string, Registered][] = [];
+    const dispose = () => {
+      for (const [name, entry] of registered) {
+        entry.lifetime.abort(new ServiceError("UNAVAILABLE", `Service unavailable: ${name}`));
+        if (this.entries.get(name) === entry) this.entries.delete(name);
+      }
+    };
+    try {
+      for (const [name, service] of Object.entries(services)) {
+        if (!name.startsWith(owner + ".") || name === owner + "." || name.length > 200)
+          throw new Error(`Service name must start with its owner: ${name}`);
+        if (this.entries.has(name)) throw new Error(`Duplicate service: ${name}`);
+        if (!Number.isSafeInteger(service.apiVersion) || service.apiVersion < 1)
+          throw new Error(`Invalid service apiVersion: ${name}`);
+        if (service.transport && !["clone", "reference"].includes(service.transport)) throw new Error("Invalid service transport");
+        if (service.transport === "reference" && !service.contract) throw new Error("Reference service needs a contract");
+        const methods = Object.entries(service.methods);
+        const events = Object.entries(service.events ?? {});
+        if (methods.length + events.length < 1 || methods.length > 32 || events.length > 32)
+          throw new Error(`Invalid service method count: ${name}`);
+        for (const [method, implementation] of methods) {
+          if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(method) || typeof implementation?.call !== "function" ||
+            (implementation.stream !== undefined && typeof implementation.stream !== "function"))
+            throw new Error(`Invalid service method: ${name}.${method}`);
+          budget(implementation.timeoutMs, SERVICE_CALL_TIMEOUT_MS, service.transport === "reference");
+        }
+        for (const [event, implementation] of events)
+          if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(event) || typeof implementation?.subscribe !== "function")
+            throw new Error(`Invalid service event: ${name}.${event}`);
+        const lifetime = new AbortController();
+        const entry = { owner, service, lifetime, signal: AbortSignal.any([lifetime.signal, ...(signal ? [signal] : [])]) };
+        this.entries.set(name, entry); registered.push([name, entry]);
+      }
+    } catch (error) { dispose(); throw error; }
+    return dispose;
+  }
+  resolve(name: string): PluginService | undefined { return this.entries.get(name)?.service; }
+  satisfies(consumer: string, service: PluginService): boolean {
+    if (consumer === HOST) return true;
+    const held = this.permissions(consumer);
+    return [...Object.values(service.methods), ...Object.values(service.events ?? {})]
+      .every(method => (method.requiredPermissions ?? []).every(permission => held.has(permission)));
+  }
+
+  /** Diagnostics do not enable a plugin or infer a provider from installed candidates. */
+  check(consumer: string, alias: string, requirement: PluginServiceRequirement, binding?: ServiceBinding): string {
+    if (requirement.contract && !binding)
+      throw new ServiceError("MISSING_BINDING", `Missing service binding: ${consumer}.${alias} (${requirement.contract})`);
+    const name = requirement.contract ? binding!.service : alias;
+    const entry = this.entries.get(name);
+    if (!entry || (requirement.contract && entry.owner !== binding!.provider))
+      throw new ServiceError("MISSING_SERVICE", "Missing service: " + name);
+    if (requirement.contract && entry.service.contract !== requirement.contract)
+      throw new ServiceError("CONTRACT_MISMATCH", "Service contract mismatch: " + alias);
+    if (entry.service.apiVersion !== requirement.apiVersion)
+      throw new ServiceError("VERSION_MISMATCH", `Service ${name} requires apiVersion ${requirement.apiVersion}, provider offers ${entry.service.apiVersion}`);
+    if ((entry.service.transport ?? "clone") !== (requirement.transport ?? "clone"))
+      throw new ServiceError("TRANSPORT_MISMATCH", "Service transport mismatch: " + alias);
+    if (!this.satisfies(consumer, entry.service))
+      throw new ServiceError("PERMISSION", "Undeclared service permission: " + alias);
+    return name;
+  }
+
+  handles(consumer: string, declared: Readonly<Record<string, PluginServiceRequirement>>, projectId?: string,
+    bindings: Readonly<Record<string, ServiceBinding>> = {}, consumerSignal?: AbortSignal,
+    scopeIndependent = false): Record<string, ServiceHandle> {
+    const handles: Record<string, ServiceHandle> = Object.create(null);
+    for (const [alias, requirement] of Object.entries(declared)) {
+      let name: string;
+      try { name = this.check(consumer, alias, requirement, bindings[alias]); } catch { continue; }
+      const entry = this.entries.get(name)!;
+      if ((!scopeIndependent && !this.available(entry.owner, projectId)) || entry.signal.aborted) continue;
+      handles[alias] = {
+        apiVersion: entry.service.apiVersion,
+        call: (method, input, scope) => this.invoke(consumer, name, entry, method, input, scope, consumerSignal),
+        stream: (method, input, scope) => this.stream(consumer, name, entry, method, input, scope, consumerSignal),
+        subscribe: (event, scope) => this.subscribe(consumer, name, entry, event, scope, consumerSignal),
+      };
+    }
+    return handles;
+  }
+
+  /** Host adapter only. Pin the provider instance with the same validation and revocation as plugin channels. */
+  hostHandle(binding: ServiceBinding, requirement: PluginServiceRequirement, projectId?: string): ServiceHandle {
+    const handle = this.handles(HOST, { capability: requirement }, projectId, { capability: binding }).capability;
+    if (!handle) {
+      this.check(HOST, "capability", requirement, binding);
+      throw new ServiceError("UNAVAILABLE", "Host service provider unavailable: " + binding.provider);
+    }
+    return handle;
+  }
+
+  private lease(consumer: string, name: string, entry: Registered, scope: ServiceCallScope | undefined,
+    maximum: number, consumerSignal?: AbortSignal) {
+    const check = () => {
+      if (this.entries.get(name) !== entry || entry.signal.aborted || !this.available(entry.owner, scope?.projectId))
+        throw new ServiceError("UNAVAILABLE", `Service unavailable: ${name}`);
+      if (consumerSignal?.aborted || (consumer !== HOST && !this.available(consumer, scope?.projectId)))
+        throw new ServiceError("DISABLED", "PLUGIN_DISABLED");
+      if (!this.satisfies(consumer, entry.service)) throw new ServiceError("PERMISSION", "Service permission not held: " + name);
+    };
+    check();
+    const depth = (callDepth.getStore() ?? 0) + 1;
+    if (depth > SERVICE_MAX_DEPTH) throw new ServiceError("DEPTH", "Service call depth exceeded: " + name);
+    const requested = scope?.timeoutMs === undefined ? maximum : budget(scope.timeoutMs, maximum);
+    const timeout = maximum === 0 ? requested : Math.min(requested, maximum);
+    const owners = [...new Set([...(consumer === HOST ? [] : [consumer]), entry.owner])];
+    if (owners.some(owner => (this.active.get(owner) ?? 0) >= 32)) throw new ServiceError("LIMIT", "Service task limit reached");
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, entry.signal, ...(consumerSignal ? [consumerSignal] : []), ...(scope?.signal ? [scope.signal] : [])]);
+    signal.throwIfAborted();
+    for (const owner of owners) this.active.set(owner, (this.active.get(owner) ?? 0) + 1);
+    const releases = owners.map(owner => this.track(owner, scope?.projectId, controller));
+    const timer = timeout === 0 ? undefined : setTimeout(() => controller.abort(new ServiceError("TIMEOUT", "Service call timed out: " + name)), timeout);
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true; clearTimeout(timer);
+      for (const release of releases) release();
+      for (const owner of owners) {
+        const remaining = (this.active.get(owner) ?? 1) - 1;
+        if (remaining) this.active.set(owner, remaining); else this.active.delete(owner);
+      }
+      controller.abort(new ServiceError("CANCELLED", "Service channel closed"));
+    };
+    const context: ServiceCallContext = { caller: consumer === HOST ? "host" : consumer, depth, signal,
+      ...(scope?.projectId === undefined ? {} : { projectId: scope.projectId }),
+      ...(scope?.sessionId === undefined ? {} : { sessionId: scope.sessionId }) };
+    return { signal, check, close, context, abort: (error: unknown) => controller.abort(error) };
+  }
+  private async invoke(consumer: string, name: string, entry: Registered, method: string, input: unknown, scope?: ServiceCallScope, signal?: AbortSignal) {
+    const implementation = Object.hasOwn(entry.service.methods, method) ? entry.service.methods[method] : undefined;
+    if (!implementation) throw new ServiceError("METHOD", `Unknown service method: ${name}.${method}`);
+    const lease = this.lease(consumer, name, entry, scope, budget(implementation.timeoutMs, SERVICE_CALL_TIMEOUT_MS, entry.service.transport === "reference"), signal);
+    try {
+      const payload = copy(input, "input", name, entry.service.transport === "reference");
+      const result = await callDepth.run(lease.context.depth, () => raceAbort(() => implementation.call(payload, lease.context), lease.signal));
+      lease.check();
+      return copy(result, "result", name, entry.service.transport === "reference");
+    } finally { lease.close(); }
+  }
+  private stream(consumer: string, name: string, entry: Registered, method: string, input: unknown, scope?: ServiceCallScope, signal?: AbortSignal) {
+    const implementation = Object.hasOwn(entry.service.methods, method) ? entry.service.methods[method] : undefined;
+    if (!implementation?.stream) throw new ServiceError("METHOD", `Unknown service stream: ${name}.${method}`);
+    const lease = this.lease(consumer, name, entry, scope, budget(implementation.timeoutMs, SERVICE_CHANNEL_TIMEOUT_MS, entry.service.transport === "reference"), signal);
+    try {
+      const payload = copy(input, "input", name, entry.service.transport === "reference");
+      const source = callDepth.run(lease.context.depth, () => implementation.stream!(payload, lease.context)[Symbol.asyncIterator]());
+      return managedIterator({ next: () => callDepth.run(lease.context.depth, () => source.next()),
+        ...(source.return ? { return: () => source.return!() } : {}) }, lease, value => copy(value, "result", name, entry.service.transport === "reference"));
+    } catch (error) { lease.close(); throw error; }
+  }
+  private subscribe(consumer: string, name: string, entry: Registered, event: string, scope?: ServiceCallScope, signal?: AbortSignal) {
+    const implementation = Object.hasOwn(entry.service.events ?? {}, event) ? entry.service.events![event] : undefined;
+    if (!implementation) throw new ServiceError("EVENT", `Unknown service event: ${name}.${event}`);
+    const lease = this.lease(consumer, name, entry, scope, SERVICE_CHANNEL_TIMEOUT_MS, signal);
+    try {
+      const source = eventIterator(emit => callDepth.run(lease.context.depth, () => implementation.subscribe(emit, lease.context)),
+        lease.signal, value => copy(value, "event", name, entry.service.transport === "reference"), 64, lease.abort);
+      return managedIterator(source, lease, value => value);
+    } catch (error) { lease.close(); throw error; }
+  }
+}

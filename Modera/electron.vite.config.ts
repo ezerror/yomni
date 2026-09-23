@@ -1,0 +1,47 @@
+import { resolve } from "node:path";
+import { defineConfig, externalizeDepsPlugin } from "electron-vite";
+import react from "@vitejs/plugin-react";
+import { mainWorkers } from "./core/build/main-workers";
+
+export default defineConfig({
+  main: {
+    plugins: [externalizeDepsPlugin(), mainWorkers()],
+    build: {
+      rollupOptions: {
+        external: ["@vscode/ripgrep"],
+        input: resolve("core/apps/desktop/src/main/index.ts"),
+      },
+    },
+  },
+  preload: {
+    plugins: [externalizeDepsPlugin()],
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve("core/apps/desktop/src/preload/index.ts"),
+          "plugin-frontend": resolve(
+            "core/apps/desktop/src/preload/plugin-frontend.ts",
+          ),
+        },
+        output: {
+          format: "cjs",
+          entryFileNames: "[name].cjs",
+        },
+      },
+    },
+  },
+  renderer: {
+    root: resolve("core/apps/desktop/src/renderer"),
+    resolve: {
+      alias: {
+        "@desktop": resolve("core/apps/desktop/src/renderer"),
+      },
+    },
+    plugins: [react()],
+    build: {
+      rollupOptions: {
+        input: resolve("core/apps/desktop/src/renderer/index.html"),
+      },
+    },
+  },
+});

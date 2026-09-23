@@ -1,0 +1,207 @@
+import type { PluginPermission, ToolContext } from "./plugins";
+
+/** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
+export type PluginUiNode =
+  | { type: "skill-import"; label: string; path: string }
+  | {
+      type: "conversation-link";
+      label: string;
+      sessionId: string;
+      messageId?: string;
+    }
+  | {
+      type: "status";
+      label: string;
+      state: "pending" | "running" | "done";
+      detail?: string;
+    }
+  | {
+      type: "link";
+      label: string;
+      url: string;
+      description?: string;
+      icon?: string;
+    }
+  | {
+      type: "result-list";
+      query?: string;
+      queryLabel?: string;
+      limitLabel?: string;
+      countLabel?: string;
+      items: readonly {
+        title: string;
+        url: string;
+        description?: string;
+        icon?: string;
+      }[];
+    }
+  | {
+      type: "choice-form";
+      readonly selected?: readonly number[];
+      readonly readOnly?: boolean;
+      readonly responseText?: string;
+      action: string;
+      options: readonly string[];
+      multiple: boolean;
+      label: string;
+      placeholder: string;
+      maxLength: number;
+    }
+  | {
+      type: "console";
+      cwd: string;
+      command: string;
+      description?: string;
+      output: string;
+      status?: string;
+    }
+  | { type: "code"; text: string }
+  | {
+      /** Read-only prose or extracted page content. Rendered as text, never HTML. */
+      type: "document";
+      text: string;
+      previewText?: string;
+      label?: string;
+      meta?: string;
+      expandLabel?: string;
+      collapseLabel?: string;
+    }
+  | {
+      /** Indeterminate progress for a live plugin operation. */
+      type: "progress";
+      label: string;
+      description?: string;
+    }
+  | {
+      type: "diff";
+      before: string;
+      after: string;
+      startLine?: number;
+      truncated?: boolean;
+    }
+  | { type: "text"; text: string; tone?: "muted" | "success" }
+  | { type: "stack" | "row"; children: readonly PluginUiNode[] }
+  | {
+      type: "button";
+      label: string;
+      action: string;
+      value?: string;
+      icon?: "circle" | "progress" | "check" | "trash";
+      quiet?: boolean;
+    }
+  | {
+      type: "form";
+      initialValue?: string;
+      /** Opaque plugin data returned with text as a JSON envelope on submission. */
+      context?: string;
+      label: string;
+      placeholder: string;
+      action: string;
+      maxLength: number;
+      submitIcon?: "plus" | "send";
+    }
+  | { type: "open-slot"; label: string; target: string };
+
+export interface PluginUiView {
+  /** Hide the inner heading when the tool summary already carries the title. */
+  header?: boolean;
+  /** Opt in to the host's bounded scrolling result body. */
+  scroll?: boolean;
+  /** JSON state for a plugin-owned frontend, never host capabilities. */
+  data?: unknown;
+  /** Opt in to owner invalidations for a live result (static history does not refresh). */
+  live?: boolean;
+  width?: "normal" | "wide";
+  /** Isolated local document for composer/overlay extension points. No access to host DOM. */
+  surface?: { html: string; width?: number; height?: number };
+  title: string;
+  badge?: string;
+  children: readonly PluginUiNode[];
+}
+export interface PluginUiDescriptor {
+  /** Panel launcher for an embedded conversation stage owned by this plugin. */
+  stageId?: string;
+  /** Plugin-owned immersive conversation presentation. */
+  stage?: {
+    title: string;
+    /** Sandboxed DOM stage with host composer overlay and optional docking. */
+    embedded?: boolean;
+    image?: string;
+    /** Safe space around the floating composer for plugin-owned controls. */
+    composerLayout?: { width: number; compactBottom: number };
+    composerTheme?: {
+      light: {
+        surface: string;
+        text: string;
+        muted: string;
+        border: string;
+        accent: string;
+      };
+      dark: {
+        surface: string;
+        text: string;
+        muted: string;
+        border: string;
+        accent: string;
+      };
+    };
+    locales?: import("./localization").MetadataLocales;
+  };
+  /** Key from manifest.frontends. Omit for portable declarative components. */
+  frontend?: string;
+  /** Opt-in action shown in the empty sidebar launcher. */
+  launcher?: {
+    image?: string;
+    /** Each launcher activation may create a fresh resource with an instanceKey. */
+    multiple?: boolean;
+    title: string;
+    description?: string;
+    locales?: import("./localization").MetadataLocales;
+    icon?: "globe" | "terminal" | "file" | "box";
+  };
+  id: string;
+  owner: string;
+  slot:
+    | "window.overlay"
+    | "conversation.composer"
+    | "conversation.header"
+    | "conversation.stage"
+    | "tool.result"
+    | "tool.approval"
+    | "panel";
+  /** Capability routing, not a dependency on a particular plugin ID. */
+  accepts?: "web" | "file";
+  /** Persist page cookies in an owner-specific browser session. */
+  persistentSession?: boolean;
+  /** Explicit native grants; the guest never receives Electron objects. */
+  nativeCapabilities?: readonly ("web-preview" | "terminal")[];
+  toolNames?: readonly string[];
+  icon?: "checklist" | "box";
+}
+export interface PluginUiRequest {
+  resource?: string;
+  toolCallId?: string;
+  approvalId?: string;
+  id: string;
+  sessionId: string;
+  locale: string;
+  tool?: { name: string; input: unknown; result?: string };
+  action?: { id: string; value?: string };
+}
+export interface PluginUiContribution extends Omit<
+  PluginUiDescriptor,
+  "owner"
+> {
+  requiredPermissions: readonly PluginPermission[];
+  actions?: readonly string[];
+  render(request: PluginUiRequest, context: ToolContext): Promise<PluginUiView>;
+  act?(
+    action: { id: string; value?: string },
+    context: ToolContext,
+    request: PluginUiRequest,
+  ): Promise<void>;
+}
+export interface PluginUiChange {
+  owner?: string;
+  sessionId?: string;
+}

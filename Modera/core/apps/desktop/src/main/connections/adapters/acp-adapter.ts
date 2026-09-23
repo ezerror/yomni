@@ -1,0 +1,109 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import type {
+  AgentConnection,
+  ConnectionAdapterDescriptor,
+  ConnectionInspection,
+  StartRunInput,
+} from "@modera/contracts";
+import type { ConnectionAdapter, RuntimePorts } from "../adapter";
+import { StdioRpc, type AgentRpc } from "../transport/stdio-rpc";
+import {
+  initializeAcp,
+  acpModels,
+  acpReasoningOptions,
+  selectAcpModel,
+  type AcpSession,
+} from "../protocols/acp-session";
+import { AcpRuntime } from "../protocols/acp-runtime";
+
+export interface AcpDefinition {
+  id: string;
+  name: string;
+  executable: string;
+  args: readonly string[];
+  providerId: string;
+}
+export class AcpAdapter implements ConnectionAdapter {
+  readonly descriptor: ConnectionAdapterDescriptor;
+  constructor(
+    private readonly definition: AcpDefinition,
+    private readonly root: string,
+    private readonly transport = (
+      executable: string,
+      args: readonly string[],
+    ): AgentRpc => new StdioRpc(executable, args),
+  ) {
+    this.descriptor = {
+      ...definition,
+      protocol: "acp",
+      capabilities: {
+        isolatedLogin: false,
+        modelDiscovery: true,
+        manualModels: true,
+        resume: true,
+        approvals: true,
+      },
+    };
+  }
+  private connect(connection: AgentConnection) {
+    return this.transport(
+      connection.executable,
+      this.definition.id === "custom-acp"
+        ? (connection.launchArgs ?? [])
+        : this.definition.args,
+    );
+  }
+  async inspect(connection: AgentConnection): Promise<ConnectionInspection> {
+    const cwd = join(this.root, "probes", connection.id);
+    await mkdir(cwd, { recursive: true });
+    const rpc = this.connect(connection);
+    const unsubscribe = rpc.subscribe((message) => {
+      if (message.id !== undefined && message.method)
+        rpc.reject(message.id, "Inspection cannot perform actions");
+    });
+    try {
+      const handshake = await initializeAcp(rpc);
+      const session = await rpc.request<AcpSession>("session/new", {
+        cwd,
+        mcpServers: [],
+      });
+      const models = acpModels(session).map((model) => ({
+        ...model,
+        images: handshake.agentCapabilities?.promptCapabilities?.image === true,
+      }));
+      // Inspect only enabled models when the CLI exposes a large model catalog.
+      for (const model of models) {
+        if (models.length > 20 && !connection.models.includes(model.id))
+          continue;
+        const selected = await selectAcpModel(rpc, session, model.id);
+        Object.assign(model, {
+          reasoningOptions: acpReasoningOptions(selected),
+        });
+      }
+      return {
+        connected: true,
+        account: {
+          state: "connected",
+          label: this.descriptor.name,
+          managed: false,
+        },
+        models,
+      };
+    } finally {
+      unsubscribe();
+      rpc.close();
+    }
+  }
+  runtime(
+    connection: AgentConnection,
+    input: StartRunInput,
+    ports: RuntimePorts,
+  ) {
+    return new AcpRuntime(
+      () => this.connect(connection),
+      ports,
+      input.selection,
+    );
+  }
+}

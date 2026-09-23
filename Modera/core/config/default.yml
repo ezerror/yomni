@@ -1,0 +1,7 @@
+version: 1
+profile: default
+profiles:
+  default:
+    plugins: {}
+  minimal:
+    plugins: {}

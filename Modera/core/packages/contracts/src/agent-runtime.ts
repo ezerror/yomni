@@ -1,0 +1,166 @@
+import type {
+  ChatMessage,
+  ContextCheckpoint,
+  RunId,
+  SessionId,
+  ToolCall,
+  TokenUsage,
+  ToolImage,
+} from "./session";
+import type {
+  ToolDefinition,
+  ToolContext,
+  ContextRequest,
+  ContextSnippet,
+  PromptSectionRequest,
+  PromptSection,
+} from "./plugins";
+
+export type ModelStreamEvent =
+  | {
+      readonly type: "message-phase";
+      readonly phase: "commentary" | "final_answer";
+    }
+  | {
+      readonly type: "model-blocks";
+      readonly blocks: readonly Readonly<Record<string, unknown>>[];
+    }
+  | { readonly type: "text-delta"; readonly text: string }
+  | { readonly type: "thinking-delta"; readonly text: string }
+  | {
+      readonly type: "tool-call";
+      readonly id: string;
+      readonly name: string;
+      readonly input: unknown;
+    }
+  | {
+      readonly type: "completed";
+      readonly usage?: TokenUsage;
+      readonly reasoning?: ChatMessage["reasoning"];
+    };
+
+export interface ModelRequest {
+  readonly recovery?: RecoveryBudgetPort;
+  readonly contextCheckpoint?: ContextCheckpoint;
+  readonly projectId?: string;
+  readonly workspacePath?: string;
+  readonly sessionId: SessionId;
+  readonly runId: RunId;
+  readonly messages: readonly ChatMessage[];
+  readonly tools: readonly ToolDefinition[];
+  readonly signal: AbortSignal;
+}
+
+export interface ModelAdapter {
+  stream(request: ModelRequest): AsyncIterable<ModelStreamEvent>;
+}
+
+export interface AgentRuntimeDependencies {
+  readonly collectContext?: (
+    request: ContextRequest,
+  ) => Promise<readonly ContextSnippet[]>;
+  readonly collectPromptSections?: (
+    request: PromptSectionRequest,
+  ) => Promise<readonly (PromptSection & { owner: string })[]>;
+  readonly waitForResume?: (signal: AbortSignal) => Promise<void>;
+  readonly takeInput?: (finishing: boolean) => Promise<readonly ChatMessage[]>;
+  readonly context?: ContextOptions;
+  readonly model: ModelAdapter;
+  readonly executor?: AgentToolExecutor;
+  readonly limits?: RunLimits;
+  readonly diagnostics?: DiagnosticSink;
+}
+
+export type AgentEvent =
+  | { readonly type: "external-tool"; readonly id: string; readonly name: string; readonly input?: unknown; readonly status: "running" | "completed" | "failed"; readonly output?: string }
+  | { readonly type: "context-compacting" }
+  | {
+      readonly type: "context-usage";
+      readonly phase: "start" | "end";
+      readonly inputTokens: number;
+      readonly inputBudget: number;
+      readonly usage?: TokenUsage;
+    }
+  | { readonly type: "tool-round-prepared"; readonly assistant: ChatMessage }
+  | {
+      readonly type: "context-compacted";
+      readonly checkpoint: ContextCheckpoint;
+    }
+  | ModelStreamEvent
+  | { readonly type: "tool-finished"; readonly message: ChatMessage }
+  | { readonly type: "tool-started"; readonly call: ToolCall }
+  | { readonly type: "messages"; readonly messages: readonly ChatMessage[] };
+
+export interface AgentRuntime {
+  /** Consume with backpressure: persist checkpoint events before requesting the next event. */
+  run(request: ModelRequest): AsyncIterable<AgentEvent>;
+}
+
+export type AgentRuntimeFactory = (
+  dependencies: AgentRuntimeDependencies,
+) => AgentRuntime;
+
+/** Shared recovery accounting, with no dependency on the default Agent implementation. */
+export interface RecoveryBudgetPort {
+  readonly limit: number;
+  readonly used: number;
+  tryConsume(kind: RecoveryKind): boolean;
+  resetAfterSuccess(): void;
+}
+export type RecoveryKind = "transport" | "context" | "continuation";
+
+/** Host retains permission enforcement, approval and result ownership. */
+export interface AgentToolExecutor {
+  definitions(context?: ToolContext): readonly ToolDefinition[];
+  guidance(context: ToolContext): readonly string[];
+  title(name: string): string;
+  execute(
+    call: ToolCall,
+    context: ToolContext,
+    maxResultBytes?: number,
+  ): Promise<string>;
+  completedCall(
+    sessionId: string,
+    callId: string,
+  ):
+    | {
+        readonly toolProvenance?: NonNullable<ChatMessage["toolProvenance"]>;
+        readonly images?: readonly ToolImage[];
+      }
+    | undefined;
+}
+
+export interface ContextOptions {
+  /** Conservative estimate, not a provider tokenizer or a claimed model window. */
+  readonly inputBudget?: number;
+  readonly summaryInputBudget?: number;
+}
+
+export interface RunLimits {
+  readonly maxSteps?: number;
+  readonly maxDurationMs?: number;
+  readonly maxTokens?: number;
+}
+
+/** Metadata only: prompts, tool arguments, credentials and results are never logged. */
+export interface RunDiagnostic {
+  readonly phase: "model" | "tool" | "compaction";
+  readonly step: number;
+  readonly durationMs: number;
+  readonly firstEventMs?: number;
+  readonly toolId?: string;
+  readonly toolCallCount?: number;
+  readonly usage?: TokenUsage;
+  readonly outcome: "completed" | "interrupted";
+}
+
+export type DiagnosticSink = (event: RunDiagnostic) => void;
+
+/** In-process runtime v1: dependencies contain host capabilities and cannot be cloned. */
+export const AGENT_RUNTIME_CONTRACT = {
+  contract: "modera.agent.runtime", apiVersion: 1, transport: "reference",
+} as const;
+export interface AgentRunInvocation {
+  readonly dependencies: AgentRuntimeDependencies;
+  readonly request: ModelRequest;
+}

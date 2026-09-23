@@ -1,0 +1,1034 @@
+import { serviceAgentFactory } from "@modera/agent-host";
+import { localData } from "./local-data";
+import {
+  mkdir,
+  realpath,
+  writeFile,
+  rename,
+  rm,
+  lstat,
+} from "node:fs/promises";
+import { dirname, join, basename } from "node:path";
+import { randomUUID } from "node:crypto";
+import { readPackageTree, treeDigest } from "./plugin-package";
+import { localizeMetadata, type PluginStatus } from "@modera/contracts";
+import {
+  requestedPlugins,
+  resolveComposition,
+  dumpComposition,
+  type CompositionLayer,
+  type PluginSource,
+  type ResolvedComposition,
+} from "@modera/plugin-host";
+import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
+import type { ToolRegistry } from "@modera/agent-host";
+import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { localPluginSource } from "./local-plugin-source";
+import { scanPluginDirectories } from "./plugin-directory";
+import { localSkillSource } from "./local-skill-source";
+import { PluginConfigStore } from "./plugin-config-store";
+import { GrantLedger, manifestFingerprint } from "./grant-ledger";
+import {
+  COMPOSITION_FILE,
+  PROJECT_COMPOSITION_DIR,
+  loadCompositionLayers,
+  setLayerEnabled,
+} from "./composition-store";
+
+interface ImportRecord {
+  package?: import("@modera/contracts").PluginPackageRecord & {
+    treeDigest: string;
+  };
+  id: string;
+  directory: string;
+  manifest: string;
+  kind?: "skill" | "plugin";
+  revision?: { id: string; digest: string };
+}
+
+/**
+ * Import registry. Enablement used to live here as two boolean maps; it now
+ * belongs to the composition layers, so only the registry is still owned here.
+ * The legacy maps are read once to migrate an existing installation.
+ */
+interface Preferences {
+  removedBundled?: string[];
+  legacyAdopted?: string[];
+  installed: ImportRecord[];
+  global?: Record<string, boolean>;
+  projects?: Record<string, Record<string, boolean>>;
+}
+
+export interface PluginServiceOptions {
+  readonly removableDirectories?: readonly string[];
+  /** Previous releases shipped these optional directory names; adopt retained files into user storage. */
+  readonly optionalDirectories?: readonly string[];
+  /** Directory scan roots for plugins shipped with the application. */
+  readonly pluginDirectories?: readonly string[];
+  /** Shipped default composition. The product always supplies one. */
+  readonly defaultComposition?: string;
+  /** The user's own layer. Defaults next to the preferences file. */
+  readonly globalComposition?: string;
+  /** Highest-precedence layer, for development and tests. */
+  readonly overlayComposition?: string;
+  readonly grantsFile?: string;
+  readonly profile?: string;
+  /** Projects, so each one's own layer can be resolved. */
+  readonly projects?: () => readonly { id: string; path: string }[];
+}
+
+export class PluginService {
+  revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
+  requestObservation?: (
+    owner: string,
+    context: import("@modera/contracts").ToolContext,
+    selection: import("@modera/contracts").ModelSelection,
+  ) => Promise<void>;
+  history: import("@modera/contracts").PluginHistoryApi | undefined;
+  setCleanupPending(owners: readonly string[]) {
+    this.runtime.setCleanupPending(owners);
+  }
+  private cleanupProcessor?: () => Promise<void>;
+  setCleanupProcessor(processor: () => Promise<void>) {
+    this.cleanupProcessor = processor;
+  }
+  sessionCleanupOwners() {
+    return this.runtime.sessionCleanupOwners();
+  }
+  cleanupSession(
+    owner: string,
+    event: import("@modera/contracts").SessionDeletedEvent,
+    signal: AbortSignal,
+  ) {
+    return this.runtime.cleanupSession(owner, event, signal);
+  }
+  observeRun(
+    event: import("@modera/contracts").CompletedRunObservation,
+    generate: import("@modera/contracts").ObservationGenerator,
+    signal?: AbortSignal,
+    owner?: string,
+  ) {
+    return this.runtime.observeRun(event, generate, signal, owner);
+  }
+  observationSchedule(
+    items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
+  ) {
+    this.runtime.observationSchedule(items);
+  }
+  collectContext(request: import("@modera/contracts").ContextRequest) {
+    return this.runtime.context.collect(request);
+  }
+  collectPromptSections(
+    request: import("@modera/contracts").PromptSectionRequest,
+  ) {
+    return this.runtime.promptSections.collect(request);
+  }
+  listOpeners(projectId?: string) {
+    return this.runtime.openers.list(projectId);
+  }
+  openProjectWith(id: string, directory: string, projectId?: string) {
+    return this.runtime.openers.open(id, directory, projectId);
+  }
+  backgroundTasks() {
+    return this.runtime.backgroundTasks();
+  }
+  webPages:
+    | ((
+        owner: string,
+        command: import("@modera/contracts").WebPageCommand,
+        context: import("@modera/contracts").ToolContext,
+      ) => Promise<unknown>)
+    | undefined;
+  panels:
+    | ((
+        owner: string,
+        id: string,
+        resource: string | undefined,
+        context: import("@modera/contracts").ToolContext,
+        close?: boolean,
+      ) => Promise<void>)
+    | undefined;
+  readonly config: PluginConfigStore;
+  async updateConfig(
+    input: import("@modera/contracts").PluginConfigUpdate,
+  ) {
+    await this.config.update(input);
+    await this.refresh();
+    this.notify({ owner: input.id });
+  }
+  private sources = new Map<string, PluginSource>();
+  /** Where each plugin came from. Presentation only: it grants nothing. */
+  private origins = new Map<string, "bundled" | "installed">();
+  private readonly grants: GrantLedger;
+  private readonly profile: string;
+  private readonly globalCompositionPath: string;
+  private readonly defaultCompositionPath: string | undefined;
+  private readonly overlayCompositionPath: string | undefined;
+  private snapshot = new Map<string | null, ResolvedComposition>();
+  frontend(owner: string, projectId: string, name: string, settings = false) {
+    const source = this.sources.get(owner);
+    const definition = source?.manifest.frontends?.[name];
+    if (
+      !(settings
+        ? source?.manifest.settings?.frontend === name
+        : this.runtime.available(owner, projectId)) ||
+      !definition ||
+      !source?.readFrontend
+    )
+      throw new Error("Frontend unavailable");
+    return {
+      entry: definition.entry,
+      read: (path: string) => {
+        if (
+          !(settings
+            ? this.sources.get(owner)?.manifest.settings?.frontend === name
+            : this.runtime.available(owner, projectId))
+        )
+          throw new Error("Frontend disabled");
+        return source.readFrontend!(name, path);
+      },
+    };
+  }
+  private listeners = new Set<
+    (event: import("@modera/contracts").PluginUiChange) => void
+  >();
+  settingsList(projectId: string | null) {
+    return [...this.sources.values()].flatMap((source) =>
+      source.manifest.settings &&
+      this.runtime.available(source.manifest.id, projectId ?? undefined)
+        ? [
+            {
+              ...source.manifest.settings,
+              id: source.manifest.id,
+              ...(source.manifest.icon ? { icon: source.manifest.icon } : {}),
+              enabled: this.runtime.available(
+                source.manifest.id,
+                projectId ?? undefined,
+              ),
+            },
+          ]
+        : [],
+    );
+  }
+  settingsAction(
+    id: string,
+    projectId: string | null,
+    action: { id: string; value?: string },
+  ) {
+    return this.runtime.settingsAction(id, projectId, action);
+  }
+  settingsSnapshot(id: string, projectId: string | null, locale = "en") {
+    const source = this.sources.get(id);
+    if (!source?.manifest.settings) throw new Error("Settings unavailable");
+    return {
+      title: localizeMetadata(source.manifest.settings, locale).title,
+      children: [],
+      data: {
+        projectId,
+        config: this.config.read(id, projectId),
+        fields: source.manifest.config ?? {},
+        enabled: this.runtime.available(id, projectId ?? undefined),
+      },
+    };
+  }
+  onUiChanged(
+    listener: (event: import("@modera/contracts").PluginUiChange) => void,
+  ): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  private notify(
+    event: import("@modera/contracts").PluginUiChange = {},
+  ): void {
+    for (const listener of this.listeners) listener(event);
+  }
+  uiList(projectId: string) {
+    return this.runtime.ui.list(projectId);
+  }
+  async uiRequest(
+    request: import("@modera/contracts").PluginUiRequest,
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    try {
+      return await this.runtime.ui.request(request, context);
+    } finally {
+      if (request.action) {
+        const owner = this.runtime.ui
+          .list(context.projectId ?? "")
+          .find((item) => item.id === request.id)?.owner;
+        this.notify({
+          ...(owner ? { owner } : {}),
+          sessionId: context.sessionId,
+        });
+      }
+    }
+  }
+  private prefs: Preferences = { installed: [] };
+  private readonly runtime: PluginRuntime;
+  private readonly discoveryErrors = new Map<string, string>();
+  private queue = Promise.resolve();
+  constructor(
+    private readonly file: string,
+    storageRoot: string,
+    registry: ToolRegistry,
+    /**
+     * Sources supplied directly instead of discovered on disk. The product
+     * passes none; tests and embedding use it. They receive no special
+     * treatment: they are treated as installed and must still be selected by
+     * composition like any other plugin.
+     */
+    private readonly supplied: readonly PluginSource[] = [],
+    private readonly options: PluginServiceOptions = {},
+  ) {
+    this.profile = options.profile ?? "default";
+    this.globalCompositionPath =
+      options.globalComposition ?? join(dirname(file), COMPOSITION_FILE);
+    this.defaultCompositionPath = options.defaultComposition;
+    this.overlayCompositionPath = options.overlayComposition;
+    this.grants = new GrantLedger(options.grantsFile ?? `${file}.grants.json`);
+    this.config = new PluginConfigStore(file + ".config.json", (id) => {
+      const source = this.sources.get(id);
+      if (!source) throw new Error("Plugin not found");
+      return source.manifest;
+    });
+    this.runtime = new PluginRuntime(
+      registry,
+      (id, project) => this.enabled(id, project),
+      async (id) => {
+        const path = join(storageRoot, id);
+        await mkdir(path, { recursive: true });
+        return path;
+      },
+      (event) => this.notify(event),
+      (id) => ({
+        read: async (projectId) => this.config.read(id, projectId ?? null),
+      }),
+      (id) => ({
+        execute: async (command, context) => {
+          if (
+            !this.runtime.available(id, context.projectId) ||
+            !this.sources
+              .get(id)
+              ?.manifest.permissions.includes("browser.control")
+          )
+            throw new Error("Browser capability unavailable");
+          if (
+            command.type === "cdp" &&
+            command.method === "DOM.setFileInputFiles" &&
+            !this.sources
+              .get(id)
+              ?.manifest.permissions.includes("workspace.read")
+          )
+            throw new Error("Workspace read permission required");
+          context.signal.throwIfAborted();
+          if (!this.webPages) throw new Error("Browser host unavailable");
+          return this.webPages(id, command, context);
+        },
+      }),
+      (id, signal) =>
+        localData(
+          id,
+          () => !signal.aborted,
+          () =>
+            !!this.sources
+              .get(id)
+              ?.manifest.permissions.includes("browser.control"),
+        ),
+      {
+        execute: (command, context) => {
+          if (!this.history) throw new Error("History host unavailable");
+          return this.history.execute(command, context);
+        },
+      },
+      (owner, context, selection) => {
+        if (!this.requestObservation)
+          throw new Error("Observation host unavailable");
+        return this.requestObservation(owner, context, selection);
+      },
+      {
+        execute: (command, context) => {
+          if (!this.revisions) throw new Error("Revision host unavailable");
+          return this.revisions.execute(command, context);
+        },
+      },
+      (id) => ({
+        open: async (panelId, resource, context) => {
+          if (!this.runtime.available(id, context.projectId))
+            throw new Error("Panel capability unavailable");
+          context.signal.throwIfAborted();
+          if (!this.panels) throw new Error("Panel host unavailable");
+          return this.panels(id, panelId, resource, context);
+        },
+        close: async (panelId, resource, context) => {
+          if (!this.runtime.available(id, context.projectId))
+            throw new Error("Panel capability unavailable");
+          context.signal.throwIfAborted();
+          if (!this.panels) throw new Error("Panel host unavailable");
+          return this.panels(id, panelId, resource, context, true);
+        },
+      }),
+    );
+  }
+  async initialize(): Promise<void> {
+    await this.config.initialize();
+    await this.grants.initialize();
+    this.prefs = await readJson(this.file, { installed: [] });
+    for (const source of this.supplied) this.register(source, "installed");
+    const scanned = await scanPluginDirectories(
+      this.options.pluginDirectories ?? [],
+    );
+    for (const error of scanned.errors)
+      this.discoveryErrors.set(error.id, error.message);
+    for (const source of scanned.sources) {
+      if (this.prefs.removedBundled?.includes(source.manifest.id)) continue;
+      if (
+        source.resourcePath &&
+        this.options.optionalDirectories?.includes(
+          basename(source.resourcePath),
+        )
+      ) {
+        if (
+          !this.prefs.legacyAdopted?.includes(source.manifest.id) &&
+          !this.prefs.installed.some((item) => item.id === source.manifest.id)
+        ) {
+          try {
+            const files = await readPackageTree(source.resourcePath);
+            const hash = treeDigest(files);
+            const target = join(
+              dirname(this.file),
+              "plugin-market",
+              "packages",
+              source.manifest.id,
+              hash,
+            );
+            const staging = `${target}.${randomUUID()}.tmp`;
+            try {
+              await mkdir(staging, { recursive: true });
+              for (const [path, content] of Object.entries(files)) {
+                await mkdir(dirname(join(staging, path)), { recursive: true });
+                await writeFile(join(staging, path), content, { flag: "wx" });
+              }
+              try {
+                await rename(staging, target);
+              } catch (error) {
+                const existing = await lstat(target).catch(() => undefined);
+                if (
+                  !["EEXIST", "ENOTEMPTY", "EPERM"].includes(
+                    (error as NodeJS.ErrnoException).code ?? "",
+                  ) ||
+                  !existing?.isDirectory() ||
+                  existing.isSymbolicLink()
+                )
+                  throw error;
+              }
+              const next = {
+                ...this.prefs,
+                legacyAdopted: [
+                  ...(this.prefs.legacyAdopted ?? []),
+                  source.manifest.id,
+                ],
+                installed: [
+                  ...this.prefs.installed,
+                  {
+                    id: source.manifest.id,
+                    directory: target,
+                    manifest: JSON.stringify(source.manifest),
+                    kind: "plugin" as const,
+                    package: {
+                      digest: hash,
+                      treeDigest: hash,
+                      version: source.manifest.version,
+                      source: "legacy-bundled",
+                      installedAt: new Date().toISOString(),
+                    },
+                  },
+                ],
+              };
+              await writeJson(this.file, next);
+              this.prefs = next;
+            } finally {
+              await rm(staging, { recursive: true, force: true });
+            }
+          } catch (cause) {
+            this.discoveryErrors.set(
+              source.manifest.id,
+              `Optional plugin migration failed: ${String(cause)}`,
+            );
+          }
+        }
+        continue;
+      }
+      if (this.sources.has(source.manifest.id)) {
+        this.discoveryErrors.set(
+          source.manifest.id,
+          "Plugin id already provided by another plugin directory",
+        );
+        continue;
+      }
+      this.register(source, "bundled");
+    }
+    for (const record of this.prefs.installed) {
+      try {
+        const source = await (record.kind === "skill"
+          ? localSkillSource(record.directory)
+          : localPluginSource(
+              record.directory,
+              record.revision?.digest,
+              record.package?.treeDigest,
+            ));
+        if (source.manifest.id !== record.id)
+          throw new Error("Plugin ID changed; re-import required");
+        const previousManifest = JSON.parse(record.manifest);
+        // Older standalone skills had no rootPath metadata. Preserve their import identity.
+        if (
+          record.kind === "skill" &&
+          previousManifest.skills?.[0] &&
+          !previousManifest.skills[0].rootPath
+        )
+          previousManifest.skills[0].rootPath =
+            source.manifest.skills?.[0]?.rootPath;
+        if (
+          JSON.stringify(source.manifest) !== JSON.stringify(previousManifest)
+        )
+          throw new Error(
+            "Plugin manifest changed; remove and re-import before enabling",
+          );
+        this.register(source, "installed");
+      } catch (cause) {
+        this.discoveryErrors.set(record.id, String(cause));
+      }
+    }
+    await this.migrateLegacyEnablement();
+    await this.refresh();
+    await this.reconcile();
+  }
+  /**
+   * Carries enablement from the pre-composition format into the layers, once.
+   * Confirmed plugins are recorded as granted so an upgrade does not demand
+   * that every user re-approve what they already turned on.
+   */
+  private async migrateLegacyEnablement(): Promise<void> {
+    const legacyGlobal = this.prefs.global;
+    const legacyProjects = this.prefs.projects;
+    if (!legacyGlobal && !legacyProjects) return;
+    const adopted: Record<string, string> = {};
+    for (const [id, enabled] of Object.entries(legacyGlobal ?? {}))
+      if (enabled) await this.writeLayer(this.globalCompositionPath, id, true);
+    for (const [projectId, scope] of Object.entries(legacyProjects ?? {})) {
+      const project = this.projectPath(projectId);
+      if (!project) continue;
+      for (const [id, enabled] of Object.entries(scope)) {
+        if (!enabled) continue;
+        await this.writeLayer(
+          join(project, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
+          id,
+          true,
+        );
+      }
+    }
+    for (const [id, enabled] of Object.entries(legacyGlobal ?? {})) {
+      const source = this.sources.get(id);
+      if (enabled && source) adopted[id] = manifestFingerprint(source.manifest);
+    }
+    for (const scope of Object.values(legacyProjects ?? {}))
+      for (const [id, enabled] of Object.entries(scope)) {
+        const source = this.sources.get(id);
+        if (enabled && source)
+          adopted[id] = manifestFingerprint(source.manifest);
+      }
+    await this.grants.adopt(adopted);
+    const next: Preferences = {
+      ...this.prefs,
+      installed: this.prefs.installed,
+    };
+    delete next.global;
+    delete next.projects;
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
+  private register(
+    source: PluginSource,
+    origin: "bundled" | "installed",
+  ): void {
+    this.runtime.add(source);
+    this.sources.set(source.manifest.id, source);
+    this.origins.set(source.manifest.id, origin);
+  }
+  private projectPath(projectId: string): string | undefined {
+    return this.options.projects?.().find((item) => item.id === projectId)
+      ?.path;
+  }
+  private async writeLayer(
+    path: string,
+    id: string,
+    enabled: boolean | null,
+  ): Promise<void> {
+    await setLayerEnabled(path, this.profile, id, enabled);
+  }
+  /**
+   * Re-reads every layer and caches the result. `enabled` must stay synchronous
+   * because the runtime consults it on every availability check, so resolution
+   * happens here and is only ever read from the snapshot.
+   */
+  async refresh(): Promise<void> {
+    const next = new Map<string | null, ResolvedComposition>();
+    next.set(null, await this.resolveScope(null));
+    for (const project of this.options.projects?.() ?? [])
+      next.set(project.id, await this.resolveScope(project.id));
+    this.snapshot = next;
+  }
+  private async resolveScope(
+    projectId: string | null,
+  ): Promise<ResolvedComposition> {
+    const layers = await loadCompositionLayers({
+      ...(this.defaultCompositionPath
+        ? { default: this.defaultCompositionPath }
+        : {}),
+      global: this.globalCompositionPath,
+      ...(projectId
+        ? {
+            project: join(
+              this.projectPath(projectId) ?? "",
+              PROJECT_COMPOSITION_DIR,
+              COMPOSITION_FILE,
+            ),
+          }
+        : {}),
+      ...(this.overlayCompositionPath
+        ? { overlay: this.overlayCompositionPath }
+        : {}),
+    });
+    // Scoped config keeps its own revision-checked editor; composition only
+    // reads the outcome so there is a single place that decides a value.
+    const withConfig: CompositionLayer[] = layers.map((layer) => {
+      if (layer.level === "global")
+        return { ...layer, config: this.config.scope(null) };
+      if (layer.level === "project" && projectId)
+        return { ...layer, config: this.config.scope(projectId) };
+      return layer;
+    });
+    const fields = Object.fromEntries(
+      [...this.sources].map(([id, source]) => [
+        id,
+        source.manifest.config ?? {},
+      ]),
+    );
+    const granted = new Set(
+      [...this.sources]
+        .filter(([id, source]) => this.grants.isGranted(id, source.manifest))
+        .map(([id]) => id),
+    );
+    return resolveComposition({
+      profile: this.profile,
+      layers: withConfig,
+      known: [...this.sources.keys()],
+      granted,
+      fields,
+    });
+  }
+  /** The resolved view for a scope, falling back to the machine-wide one. */
+  private resolved(projectId?: string): ResolvedComposition | undefined {
+    return (
+      (projectId ? this.snapshot.get(projectId) : undefined) ??
+      this.snapshot.get(null)
+    );
+  }
+  readonly createAgent: import("@modera/contracts").AgentRuntimeFactory = (
+    dependencies,
+  ) =>
+    serviceAgentFactory(
+      this.runtime.services,
+      (projectId) => this.resolved(projectId)?.serviceBindings?.host?.agent,
+    )(dependencies);
+
+  /** Inspect the resolved composition, including provenance, for `dump`. */
+  dump(projectId?: string): unknown {
+    const resolved = this.resolved(projectId);
+    return resolved ? dumpComposition(resolved) : undefined;
+  }
+  list(projectId: string): {
+    plugins: PluginStatus[];
+    errors: { id: string; message: string }[];
+  } {
+    const global = this.resolved();
+    const scoped = this.resolved(projectId);
+    return {
+      plugins: this.runtime.list().map((item) => {
+        const id = item.manifest.id;
+        const globalEntry = global?.plugins[id];
+        const scopedEntry = scoped?.plugins[id];
+        const source = this.sources.get(id);
+        const granted = source
+          ? this.grants.isGranted(id, source.manifest)
+          : false;
+        return {
+          ...item,
+          ...(this.prefs.installed.find((record) => record.id === id)?.package
+            ? {
+                package: this.prefs.installed.find(
+                  (record) => record.id === id,
+                )!.package!,
+              }
+            : {}),
+          ...(this.prefs.installed.find((record) => record.id === id)?.revision
+            ? {
+                revisionId: this.prefs.installed.find(
+                  (record) => record.id === id,
+                )!.revision!.id,
+              }
+            : {}),
+          origin: this.origins.get(id) ?? "installed",
+          removable:
+            this.origins.get(id) === "installed" ||
+            !!(
+              source?.resourcePath &&
+              this.options.removableDirectories?.includes(
+                basename(source.resourcePath),
+              )
+            ),
+          enabled: globalEntry?.enabled ?? false,
+          enabledSource: globalEntry?.enabledSource ?? "default",
+          granted,
+          pendingGrant: (scopedEntry?.enabled ?? false) && !granted,
+          globalEnabled: globalEntry?.enabled ?? false,
+          projectOverride:
+            scopedEntry?.enabledSource === "project"
+              ? (scopedEntry.enabled ?? null)
+              : null,
+          effectiveEnabled: this.runtime.available(id, projectId),
+          issues: [...(scopedEntry?.issues ?? [])],
+        };
+      }),
+      errors: [...this.discoveryErrors, ...this.compositionWarnings()].map(
+        ([id, message]) => ({ id, message }),
+      ),
+    };
+  }
+  private compositionWarnings(): [string, string][] {
+    const resolved = this.resolved();
+    return [
+      // A layer that failed to load must be visible: otherwise a typo in a
+      // configuration file looks exactly like a plugin that was never enabled.
+      ...(resolved?.layers ?? [])
+        .filter((layer) => layer.error)
+        .map(
+          (layer) =>
+            [`composition:${layer.level}`, layer.error!] as [string, string],
+        ),
+      ...(resolved?.warnings ?? []).map(
+        (warning) =>
+          [`composition:${warning.level}`, warning.message] as [string, string],
+      ),
+    ];
+  }
+  translations(projectId: string) {
+    return this.runtime.translations
+      .list()
+      .filter((entry) => this.runtime.available(entry.ownerPluginId, projectId))
+      .map((entry) => entry.contribution);
+  }
+  importDirectory(
+    directory: string,
+    kind: "skill" | "plugin" = "plugin",
+    revision?: { id: string; digest: string },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.serialize(async () => {
+      signal?.throwIfAborted();
+      const root = await realpath(directory);
+      const source = await (kind === "skill"
+        ? localSkillSource(root)
+        : localPluginSource(root, revision?.digest));
+      const id = source.manifest.id;
+      if (
+        this.sources.has(id) ||
+        this.prefs.installed.some((item) => item.id === id)
+      )
+        throw new Error("Plugin already installed: " + id);
+      const next: Preferences = {
+        ...this.prefs,
+        installed: [
+          ...this.prefs.installed,
+          {
+            id,
+            directory: root,
+            manifest: JSON.stringify(source.manifest),
+            kind,
+            ...(revision ? { revision } : {}),
+          },
+        ],
+      };
+      if (revision) {
+        // Import never inherits stale authorization or starts candidate code.
+        await this.grants.revoke(id);
+        await this.writeLayer(this.globalCompositionPath, id, false);
+      }
+      await writeJson(this.file, next);
+      this.prefs = next;
+      this.register(source, "installed");
+      await this.refresh();
+    });
+  }
+  /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
+  installPackage(
+    directory: string,
+    record: import("@modera/contracts").PluginPackageRecord & {
+      treeDigest: string;
+    },
+  ): Promise<void> {
+    return this.serialize(async () => {
+      const root = await realpath(directory);
+      const source = await localPluginSource(
+        root,
+        undefined,
+        record.treeDigest,
+      );
+      const id = source.manifest.id;
+      const previous = this.prefs.installed.find((item) => item.id === id);
+      const previousSource = this.sources.get(id);
+      if (previousSource && !previous?.package)
+        throw new Error(
+          "This plugin is bundled or a directory import; it cannot be replaced by a market package",
+        );
+      if (
+        this.runtime.list().find((item) => item.manifest.id === id)?.state ===
+        "active"
+      )
+        throw new Error(
+          "请先在所有项目中停用此插件，再更新或回退 / Disable the plugin in all scopes before updating",
+        );
+      if (
+        previousSource &&
+        (JSON.stringify(source.manifest.config ?? {}) !==
+          JSON.stringify(previousSource.manifest.config ?? {}) ||
+          source.manifest.configScope !== previousSource.manifest.configScope)
+      )
+        throw new Error(
+          "Plugin configuration changes require a migration; old version retained",
+        );
+      const next: Preferences = {
+        ...this.prefs,
+        installed: [
+          ...this.prefs.installed.filter((item) => item.id !== id),
+          {
+            id,
+            directory: root,
+            manifest: JSON.stringify(source.manifest),
+            kind: "plugin",
+            package: record,
+          },
+        ],
+      };
+      await this.grants.revoke(id);
+      if (!previous)
+        await this.writeLayer(this.globalCompositionPath, id, false);
+      await this.runtime.remove(id);
+      this.sources.delete(id);
+      try {
+        this.register(source, "installed");
+        await this.refresh();
+        await writeJson(this.file, next);
+        this.prefs = next;
+      } catch (error) {
+        await this.runtime.remove(id);
+        this.sources.delete(id);
+        if (previousSource) this.register(previousSource, "installed");
+        await this.refresh();
+        throw error;
+      }
+      this.discoveryErrors.delete(id);
+      this.notify();
+    });
+  }
+  /** Replace only a stopped, revision-managed plugin. No uninstall/config deletion. */
+  replaceRevision(
+    id: string,
+    directory: string,
+    revision: { id: string; digest: string },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.serialize(async () => {
+      signal?.throwIfAborted();
+      const previous = this.prefs.installed.find((record) => record.id === id);
+      if (!previous?.revision || this.origins.get(id) !== "installed")
+        throw new Error(
+          "Only revision-managed installed plugins can be replaced",
+        );
+      if (
+        this.runtime.list().find((item) => item.manifest.id === id)?.state ===
+        "active"
+      )
+        throw new Error(
+          "Disable this plugin in all scopes before switching revisions",
+        );
+      const root = await realpath(directory);
+      const source = await localPluginSource(root, revision.digest);
+      if (source.manifest.id !== id)
+        throw new Error("Revision plugin identity mismatch");
+      const previousSource = this.sources.get(id);
+      if (!previousSource)
+        throw new Error("Installed plugin source unavailable");
+      if (previous.revision.id === revision.id) return;
+      // Schema/data migration is a separate capability; preserve existing config shape here.
+      if (
+        JSON.stringify(source.manifest.config ?? {}) !==
+          JSON.stringify(previousSource.manifest.config ?? {}) ||
+        source.manifest.configScope !== previousSource.manifest.configScope
+      )
+        throw new Error("Revision configuration changes require a migration");
+      const before = this.prefs;
+      const next: Preferences = {
+        ...before,
+        installed: before.installed.map((record) =>
+          record.id === id
+            ? {
+                id,
+                directory: root,
+                manifest: JSON.stringify(source.manifest),
+                kind: "plugin",
+                revision,
+              }
+            : record,
+        ),
+      };
+      // No candidate execution during replacement. The normal enable flow grants the new manifest.
+      await this.grants.revoke(id);
+      await this.runtime.remove(id);
+      this.sources.delete(id);
+      try {
+        this.register(source, "installed");
+        await this.refresh();
+        await writeJson(this.file, next);
+        this.prefs = next;
+      } catch (error) {
+        await this.runtime.remove(id);
+        this.sources.delete(id);
+        this.register(previousSource, "installed");
+        await this.refresh();
+        throw error;
+      }
+      this.discoveryErrors.delete(id);
+      this.notify();
+    });
+  }
+  /**
+   * The user-facing switch. Enabling records a grant for the exact manifest, so
+   * callers must have confirmed it first (see register-plugin-ipc). A
+   * composition file never reaches this path, which is what keeps a config file
+   * from granting anything.
+   */
+  setEnabled(
+    id: string,
+    projectId: string | null,
+    enabled: boolean | null,
+    expectedRevision?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.serialize(async () => {
+      signal?.throwIfAborted();
+      if (
+        expectedRevision &&
+        this.prefs.installed.find((record) => record.id === id)?.revision
+          ?.id !== expectedRevision
+      )
+        throw new Error("Installed revision changed; retry confirmation");
+      const source = this.sources.get(id);
+      if (!source) throw new Error("Plugin not found");
+      if (projectId === null)
+        await this.writeLayer(this.globalCompositionPath, id, enabled);
+      else {
+        const path = this.projectPath(projectId);
+        if (!path) throw new Error("Project not found");
+        await this.writeLayer(
+          join(path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
+          id,
+          enabled,
+        );
+      }
+      if (enabled === true) await this.grants.grant(id, source.manifest);
+      await this.refresh();
+      await this.reconcile();
+    });
+  }
+  /**
+   * Removes a plugin from the composition and forgets everything the user set
+   * for it. A plugin shipped with the application keeps its directory; because
+   * it is no longer selected, it stays gone across restarts.
+   */
+  uninstall(id: string): Promise<void> {
+    return this.serialize(async () => {
+      if (!this.sources.has(id)) throw new Error("Plugin not found");
+      const shipped = this.origins.get(id) === "bundled";
+      const directory = this.sources.get(id)?.resourcePath;
+      if (
+        shipped &&
+        (!directory ||
+          !this.options.removableDirectories?.includes(basename(directory)))
+      )
+        throw new Error(
+          "Core plugins cannot be uninstalled; disable them instead",
+        );
+      const packaged = !!this.prefs.installed.find((item) => item.id === id)
+        ?.package;
+      await this.writeLayer(this.globalCompositionPath, id, false);
+      const next: Preferences = {
+        ...this.prefs,
+        ...(shipped
+          ? {
+              removedBundled: [
+                ...new Set([...(this.prefs.removedBundled ?? []), id]),
+              ],
+            }
+          : {}),
+        installed: this.prefs.installed.filter((item) => item.id !== id),
+      };
+      await writeJson(this.file, next);
+      this.prefs = next;
+      await this.grants.revoke(id);
+      await this.runtime.remove(id);
+      // Package uninstall preserves configuration and plugin storage for a later reinstall.
+      if (!packaged && !shipped) await this.config.forget({ pluginId: id });
+      this.sources.delete(id);
+      this.origins.delete(id);
+      this.discoveryErrors.delete(id);
+      await this.refresh();
+      await this.reconcile();
+    });
+  }
+  close(): Promise<void> {
+    return this.serialize(() => this.runtime.close());
+  }
+  forgetProject(projectId: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.config.forget({ projectId });
+      await this.refresh();
+      await this.reconcile();
+    });
+  }
+  private enabled(id: string, projectId?: string): boolean {
+    const entry = this.resolved(projectId)?.plugins[id];
+    if (!entry || entry.issues.length) return false;
+    if (!entry.enabled) return false;
+    const source = this.sources.get(id);
+    return source ? this.grants.isGranted(id, source.manifest) : false;
+  }
+  private async reconcile(): Promise<void> {
+    const wanted = new Set<string>();
+    for (const [scope, resolved] of this.snapshot)
+      for (const id of requestedPlugins(resolved))
+        if (this.enabled(id, scope ?? undefined)) wanted.add(id);
+    await this.runtime.reconcile(
+      wanted,
+      this.resolved()?.serviceBindings ?? {},
+    );
+    await this.cleanupProcessor?.();
+    this.notify();
+  }
+  private serialize(action: () => Promise<void>): Promise<void> {
+    const result = this.queue.then(action);
+    this.queue = result.catch(() => {});
+    return result;
+  }
+}

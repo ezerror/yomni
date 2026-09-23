@@ -1,0 +1,85 @@
+import type { ConnectionService } from "../connections/connection-service";
+import type {
+  DiscoverModelsInput,
+  ModelProfile,
+  SaveModelProfileInput,
+} from "@modera/contracts";
+import {
+  HttpModelEndpoint,
+  type ModelEndpointAdapter,
+} from "../model/model-endpoint";
+import { ModelCatalogService } from "./model-catalog-service";
+import { resolveHeaderVariables, withCatalogBudgets } from "@modera/model-catalog";
+import type { ModelProfileRepository } from "../infrastructure/model-profile-repository";
+
+export class ModelProfileService {
+  constructor(
+    private readonly repository: ModelProfileRepository,
+    readonly catalog = new ModelCatalogService(),
+    private readonly endpoint: ModelEndpointAdapter = new HttpModelEndpoint(),
+  ) {}
+
+  connections?: ConnectionService;
+  async list(): Promise<readonly ModelProfile[]> {
+    return [...await this.repository.list(), ...await this.connections?.profiles() ?? []];
+  }
+
+  setEnabled(id: string, enabled: boolean): Promise<ModelProfile> {
+    return this.repository.setEnabled(id, enabled);
+  }
+  delete(id: string): Promise<void> {
+    return this.repository.delete(id);
+  }
+  duplicate(id: string, name: string): Promise<ModelProfile> {
+    return this.repository.duplicate(id, name);
+  }
+
+  save(input: SaveModelProfileInput): Promise<ModelProfile> {
+    return this.repository.save(input);
+  }
+
+  async discover(input: DiscoverModelsInput): Promise<readonly string[]> {
+    return this.endpoint.discover(
+      await this.resolveEndpoint(input),
+      input.seedModels,
+    );
+  }
+
+  async test(input: DiscoverModelsInput & { model: string }) {
+    const started = Date.now();
+    await this.endpoint.test(await this.resolveEndpoint(input), input.model);
+    return {
+      model: input.model,
+      checkedAt: new Date().toISOString(),
+      elapsedMs: Date.now() - started,
+    };
+  }
+
+  private async resolveEndpoint(input: DiscoverModelsInput) {
+    const stored = input.profileId
+      ? await this.repository.resolve(input.profileId)
+      : undefined;
+    const sameEndpoint =
+      stored &&
+      stored.baseUrl.replace(/\/+$/, "") === input.baseUrl.replace(/\/+$/, "");
+    const apiKey =
+      input.apiKey?.trim() || (sameEndpoint ? stored.apiKey : "") || "";
+    return {
+      protocol: input.protocol,
+      baseUrl: input.baseUrl,
+      apiKey,
+      headers:
+        resolveHeaderVariables(input.headers ?? (sameEndpoint ? stored.headers : undefined) ?? {}),
+    };
+  }
+
+  async resolve(profileId: string) {
+    const external = (await this.connections?.profiles())?.find(p => p.id === profileId);
+    if (external) return { ...external, apiKey: "" };
+    const [profile, catalog] = await Promise.all([
+      this.repository.resolve(profileId),
+      this.catalog.list(),
+    ]);
+    return withCatalogBudgets(profile, catalog.models);
+  }
+}

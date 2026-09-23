@@ -1,0 +1,206 @@
+import type { SkillInstaller } from "../extensions/skill-installer";
+import { dialog, ipcMain } from "electron";
+import { z } from "zod";
+import type { PluginService } from "../plugins/plugin-service";
+import type { ProjectService } from "../projects/project-service";
+import { EnableTickets } from "../plugins/enable-tickets";
+import type { PluginRevisionService } from "../plugins/plugin-revision-service";
+import {
+  marketSourceSchema,
+  type PluginMarket,
+} from "../plugins/plugin-market";
+
+const idSchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9.-]+$/)
+  .max(120);
+export function registerPluginIpc(
+  plugins: PluginService,
+  projects: ProjectService,
+  installer?: SkillInstaller,
+  revisions?: PluginRevisionService,
+  market?: PluginMarket,
+): void {
+  const tickets = new EnableTickets();
+  const marketService = () => {
+    if (!market) throw new Error("Plugin market unavailable");
+    return market;
+  };
+  ipcMain.handle("plugins:market:snapshot", (_event, value: unknown) =>
+    marketService().snapshot(z.boolean().optional().parse(value)),
+  );
+  ipcMain.handle("plugins:market:configure", (_event, value: unknown) =>
+    marketService().configure(marketSourceSchema.parse(value)),
+  );
+  const selection = z
+    .object({ id: idSchema, digest: z.string().regex(/^[a-f0-9]{64}$/) })
+    .strict();
+  ipcMain.handle("plugins:market:install", (_event, input: unknown) => {
+    const value = selection.parse(input);
+    return marketService().install(value.id, value.digest);
+  });
+  ipcMain.handle("plugins:market:rollback", (_event, input: unknown) => {
+    const value = selection.parse(input);
+    return marketService().rollback(value.id, value.digest);
+  });
+  ipcMain.handle("plugins:market:versions", (_event, input: unknown) =>
+    marketService().versions(idSchema.parse(input)),
+  );
+  ipcMain.handle("plugins:market:import", async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ["openFile"],
+      filters: [{ name: "Modera plugin", extensions: ["moderax"] }],
+    });
+    if (!result.canceled && result.filePaths[0])
+      await marketService().importFile(result.filePaths[0]);
+  });
+  const revisionService = () => {
+    if (!revisions) throw new Error("Revision service unavailable");
+    return revisions;
+  };
+  ipcMain.handle("plugins:revisions:prepare", (_event, input: unknown) => {
+    const value = z
+      .object({
+        sources: z
+          .record(z.string().max(8 * 1024 * 1024))
+          .refine((files) => Object.keys(files).length <= 512),
+        parent: z.string().uuid().optional(),
+      })
+      .strict()
+      .parse(input);
+    return revisionService().prepare({
+      sources: value.sources,
+      ...(value.parent ? { parent: value.parent } : {}),
+    });
+  });
+  ipcMain.handle("plugins:revisions:list", (_event, input: unknown) =>
+    revisionService().list(idSchema.parse(input)),
+  );
+  ipcMain.handle("plugins:revisions:install", (_event, input: unknown) =>
+    revisionService().install(z.string().uuid().parse(input)),
+  );
+  ipcMain.handle("plugins:revisions:replace", (_event, input: unknown) =>
+    revisionService().replace(z.string().uuid().parse(input)),
+  );
+  ipcMain.handle("plugins:revisions:preview", (_event, input: unknown) =>
+    revisionService().preview(z.string().uuid().parse(input)),
+  );
+  ipcMain.handle("plugins:revisions:previews", (_event, input: unknown) =>
+    revisionService().previews(z.string().uuid().parse(input)),
+  );
+  ipcMain.handle("plugins:background-tasks", () => plugins.backgroundTasks());
+  ipcMain.handle("plugins:settings", (_event, input: unknown) =>
+    plugins.settingsList(input === null ? null : project(input)),
+  );
+  const configScope = z
+    .object({ id: idSchema, projectId: z.string().min(1).max(80).nullable() })
+    .strict();
+  ipcMain.handle("plugins:config", (_event, input: unknown) => {
+    const value = configScope.parse(input);
+    if (value.projectId !== null) project(value.projectId);
+    return plugins.config.read(value.id, value.projectId);
+  });
+  ipcMain.handle("plugins:save-config", (_event, input: unknown) => {
+    const value = configScope
+      .extend({
+        revision: z.number().int().nonnegative(),
+        overrides: z
+          .record(
+            z.union([z.string().max(4000), z.boolean(), z.number().finite()]),
+          )
+          .refine((v) => Object.keys(v).length <= 40),
+      })
+      .parse(input);
+    if (value.projectId !== null) project(value.projectId);
+    return plugins.updateConfig(value);
+  });
+  const changeSchema = z
+    .object({
+      id: idSchema,
+      projectId: z.string().nullable(),
+      enabled: z.boolean().nullable(),
+      token: z.string().uuid().optional(),
+    })
+    .strict();
+  const resolveChange = (input: unknown) => {
+    const value = changeSchema.parse(input);
+    if (value.projectId !== null) project(value.projectId);
+    const item = plugins
+      .list(value.projectId ?? projects.snapshot().activeId)
+      .plugins.find((entry) => entry.manifest.id === value.id);
+    if (!item) throw new Error("Plugin not found");
+    return { value, item };
+  };
+  const binding = (
+    sender: number,
+    value: z.infer<typeof changeSchema>,
+    manifest: unknown,
+  ) =>
+    JSON.stringify([
+      sender,
+      value.id,
+      value.projectId,
+      value.enabled,
+      manifest,
+    ]);
+  ipcMain.handle("plugins:prepare-enable", (event, input: unknown) => {
+    const { value, item } = resolveChange(input);
+    return {
+      token: tickets.issue(
+        binding(event.sender.id, value, [item.manifest, item.package?.digest]),
+      ),
+      manifest: item.manifest,
+    };
+  });
+  ipcMain.handle("plugins:import-skill", async (_event, input: unknown) => {
+    const defaultPath = z.string().min(1).max(4000).optional().parse(input);
+    const result = await dialog.showOpenDialog({
+      ...(defaultPath ? { defaultPath } : {}),
+      properties: ["openFile"],
+      filters: [{ name: "Skill Markdown / ZIP", extensions: ["md", "zip"] }],
+    });
+    if (!result.canceled && result.filePaths[0]) {
+      if (!installer)
+        return plugins.importDirectory(result.filePaths[0], "skill");
+      const signal = AbortSignal.timeout(180_000);
+      const resolved = await installer.resolve(
+        { source: result.filePaths[0] },
+        signal,
+      );
+      for (const plan of resolved.plans ?? [])
+        await installer.install(
+          plan.id,
+          projects.snapshot().activeId,
+          signal,
+          "disabled",
+        );
+    }
+  });
+  const project = (input: unknown) =>
+    projects.get(z.string().min(1).max(80).parse(input)).id;
+  ipcMain.handle("plugins:list", (_event, input: unknown) =>
+    plugins.list(project(input)),
+  );
+  ipcMain.handle("plugins:translations", (_event, input: unknown) =>
+    plugins.translations(project(input)),
+  );
+  ipcMain.handle("plugins:import", async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ["openDirectory"],
+    });
+    if (!result.canceled && result.filePaths[0])
+      await plugins.importDirectory(result.filePaths[0]);
+  });
+  ipcMain.handle("plugins:set-enabled", async (event, input: unknown) => {
+    const { value, item } = resolveChange(input);
+    if ((value.enabled ?? item.globalEnabled) && item.manifest.kind !== "skill")
+      tickets.consume(
+        value.token,
+        binding(event.sender.id, value, [item.manifest, item.package?.digest]),
+      );
+    await plugins.setEnabled(value.id, value.projectId, value.enabled);
+  });
+  ipcMain.handle("plugins:remove", (_event, input: unknown) =>
+    plugins.uninstall(idSchema.parse(input)),
+  );
+}

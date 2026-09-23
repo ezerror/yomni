@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import type { Conversation, RunId, SessionId } from "@modera/contracts";
+import {
+  ConversationService,
+  type ConversationRepository,
+} from "../apps/desktop/src/main/services/conversation-service";
+
+describe("conversation draft lifecycle", () => {
+  it("atomically clears observation intents on deletion and does not revive them on a late acknowledgement", async () => {
+    const id = "deleted-source" as SessionId;
+    const runId = "observed-run" as RunId;
+    let stored: Conversation = {
+      id, projectId: "project", title: "source", createdAt: "now", updatedAt: "now", messages: [],
+      pendingObservations: [{ runId, startMessageId: "u", endMessageId: "a", selection: { profileId: "profile", model: "model", reasoningEffort: "none" } }],
+    };
+    let failSave = true;
+    const repository: ConversationRepository = {
+      list: async () => [stored],
+      get: async () => stored,
+      save: async value => {
+        if (failSave) throw new Error("disk unavailable");
+        stored = value;
+      },
+    };
+    const service = new ConversationService(repository);
+    await expect(service.delete(id)).rejects.toThrow("disk unavailable");
+    expect(stored.deletedAt).toBeUndefined();
+    expect(await service.pendingObservationIntents()).toHaveLength(1);
+    failSave = false;
+    await service.delete(id);
+    expect(stored.deletedAt).toBeTruthy();
+    expect(stored.pendingObservations).toEqual([]);
+    const reopened = new ConversationService(repository);
+    expect(await reopened.pendingObservationIntents()).toEqual([]);
+    await reopened.acknowledgeObservation(id, "project", runId);
+    expect(await reopened.get(id)).toBeNull();
+    expect(stored.pendingObservations).toEqual([]);
+  });
+
+  it("keeps empty drafts out of storage and commits the first message exactly once", async () => {
+    const records = new Map<SessionId, Conversation>();
+    const repository: ConversationRepository = {
+      list: async () => [...records.values()],
+      get: async (id) => records.get(id) ?? null,
+      save: async (conversation) => {
+        records.set(conversation.id, conversation);
+      },
+    };
+    const service = new ConversationService(repository);
+    const drafts = await Promise.all([
+      service.create("default"),
+      service.create("default"),
+    ]);
+    expect(await service.list("default")).toEqual([]);
+    const id = drafts[0]!.id;
+    await service.appendMessage(
+      id,
+      {
+        id: "u1",
+        role: "user",
+        content: "首条消息",
+        createdAt: "2026-09-10T00:00:00Z",
+      },
+      "default",
+    );
+    await service.appendMessage(id, {
+      id: "a1",
+      role: "assistant",
+      content: "回答",
+      createdAt: "2026-09-10T00:00:01Z",
+    });
+    expect(await service.list("default")).toHaveLength(1);
+    expect(await service.list("other")).toHaveLength(0);
+    await expect(
+      service.appendMessage(
+        id,
+        { id: "wrong", role: "user", content: "wrong project", createdAt: "" },
+        "other",
+      ),
+    ).rejects.toThrow("对话不属于该项目");
+    expect(await service.get(id)).toMatchObject({
+      title: "首条消息",
+      messages: [{ id: "u1" }, { id: "a1" }],
+    });
+    expect(await service.get(drafts[1]!.id)).toMatchObject({
+      messages: [],
+      projectId: "default",
+    });
+    await expect(
+      service.appendMessage(drafts[1]!.id, {
+        id: "a2",
+        role: "assistant",
+        content: "orphan",
+        createdAt: "",
+      }),
+    ).rejects.toThrow();
+    expect(records.size).toBe(1);
+    await service.saveContextCheckpoint(id, {
+      version: 1,
+      throughMessageId: "a1",
+      summary: "handoff",
+      createdAt: "now",
+    });
+    const reopened = new ConversationService(repository);
+    expect(await reopened.get(id)).toMatchObject({
+      contextCheckpoint: { summary: "handoff" },
+      messages: [{ id: "u1" }, { id: "a1" }],
+    });
+    await service.delete(id);
+    await service.saveContextCheckpoint(id, {
+      version: 1,
+      throughMessageId: "a1",
+      summary: "late",
+      createdAt: "now",
+    });
+    expect(await service.get(id)).toBeNull();
+  });
+});

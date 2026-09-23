@@ -1,0 +1,22 @@
+{
+  "apiVersion": 1,
+  "id": "modera.openers",
+  "name": "Openers",
+  "version": "0.1.0",
+  "description": "在外部编辑器中打开当前项目。",
+  "category": "development",
+  "icon": "compass",
+  "main": "dist/index.cjs",
+  "permissions": [
+    "process.spawn"
+  ],
+  "locales": {
+    "en": {
+      "description": "Detect locally installed editors and open the current project in them."
+    },
+    "zh-CN": {
+      "name": "外部编辑器",
+      "description": "探测本机已安装的编辑器，并在其中打开当前项目。"
+    }
+  }
+}

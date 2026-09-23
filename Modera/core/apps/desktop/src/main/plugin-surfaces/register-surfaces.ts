@@ -1,0 +1,146 @@
+import { BrowserWindow, ipcMain } from "electron";
+import { z } from "zod";
+import { SurfaceService } from "./surface-service";
+import {
+  actionSchema,
+  boundsSchema,
+  resizeGuideSchema,
+  surfaceRequestSchema,
+  settingsRequestSchema,
+  stageStateSchema,
+} from "./policy";
+export function registerSurfaces(service: SurfaceService): void {
+  const parent = (event: Electron.IpcMainInvokeEvent) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Host renderer required");
+    return window;
+  };
+  ipcMain.handle("surfaces:mount", (event, input: unknown) =>
+    service.mount(
+      parent(event),
+      z.union([surfaceRequestSchema, settingsRequestSchema]).parse(input) as
+        | import("@modera/contracts").PluginUiRequest
+        | import("@modera/contracts").PluginSettingsRequest,
+    ),
+  );
+  ipcMain.handle("surfaces:layout", (event, id: unknown, bounds: unknown) =>
+    service.layout(
+      parent(event),
+      z.string().uuid().parse(id),
+      boundsSchema.parse(bounds),
+    ),
+  );
+  ipcMain.handle(
+    "surfaces:update-stage",
+    (event, id: unknown, state: unknown) =>
+      service.updateStage(
+        parent(event),
+        z.string().uuid().parse(id),
+        stageStateSchema.parse(state),
+      ),
+  );
+  ipcMain.handle("surfaces:close", (event, id: unknown) =>
+    service.close(parent(event), z.string().uuid().parse(id)),
+  );
+  ipcMain.on("surfaces:resize-guide", (event, bounds: unknown) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || event.senderFrame !== event.sender.mainFrame) return;
+    const parsed = bounds === null ? null : resizeGuideSchema.safeParse(bounds);
+    if (parsed && !parsed.success) return;
+    service.resizeGuide.show(window, parsed ? parsed.data : null);
+  });
+  ipcMain.handle("frontend:open-settings", (event, page) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    service.openSettings(
+      event.sender,
+      z
+        .string()
+        .regex(/^[a-z-]{0,40}$/)
+        .optional()
+        .parse(page),
+    );
+  });
+  ipcMain.handle("frontend:ready", (event) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    service.ready(event.sender);
+  });
+  ipcMain.handle("frontend:snapshot", (event) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    return service.invoke(event.sender);
+  });
+  ipcMain.handle(
+    "frontend:settings",
+    (event, operation: unknown, input: unknown) => {
+      if (event.senderFrame !== event.sender.mainFrame)
+        throw new Error("Top frame required");
+      const op = z
+        .enum(["read", "save", "action", "pickFile"])
+        .parse(operation);
+      const value =
+        op === "save"
+          ? z
+              .object({
+                scope: z.enum(["global", "project"]).optional(),
+                revision: z.number().int().nonnegative(),
+                overrides: z
+                  .record(
+                    z.union([
+                      z.string().max(4000),
+                      z.boolean(),
+                      z.number().finite(),
+                    ]),
+                  )
+                  .refine((v) => Object.keys(v).length <= 40),
+              })
+              .strict()
+              .parse(input)
+          : op === "action"
+            ? actionSchema.parse(input)
+            : op === "read"
+              ? z
+                  .object({ scope: z.enum(["global", "project"]).optional() })
+                  .strict()
+                  .parse(input ?? {})
+              : undefined;
+      return service.settings(
+        event.sender,
+        op,
+        value && "id" in value
+          ? {
+              id: value.id,
+              ...(value.value === undefined ? {} : { value: value.value }),
+            }
+          : value,
+      );
+    },
+  );
+  ipcMain.handle("frontend:action", (event, input: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const action = actionSchema.parse(input);
+    return service.invoke(event.sender, {
+      id: action.id,
+      ...(action.value === undefined ? {} : { value: action.value }),
+    });
+  });
+  ipcMain.on("frontend:pong", (event) => {
+    if (event.senderFrame === event.sender.mainFrame)
+      service.pong(event.sender);
+  });
+  ipcMain.handle(
+    "frontend:open-panel",
+    (event, input: unknown, resource: unknown) => {
+      if (event.senderFrame !== event.sender.mainFrame)
+        throw new Error("Top frame required");
+      return service.openPanel(
+        event.sender,
+        z.string().min(1).max(200).parse(input),
+        z.string().min(1).max(4000).optional().parse(resource),
+      );
+    },
+  );
+}

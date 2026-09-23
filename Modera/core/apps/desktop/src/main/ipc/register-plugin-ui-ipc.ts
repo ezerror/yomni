@@ -1,0 +1,142 @@
+import { BrowserWindow, ipcMain } from "electron";
+import { z } from "zod";
+import type { SessionId } from "@modera/contracts";
+import type { PluginService } from "../plugins/plugin-service";
+import type { ProjectService } from "../projects/project-service";
+import type { ConversationService } from "../services/conversation-service";
+import type { ApprovalService } from "../tools/approval-service";
+import type { ToolExecutor } from "@modera/agent-host";
+import { toolUiState } from "./tool-ui-state";
+
+const requestSchema = z
+  .object({
+    id: z.string().min(1).max(200),
+    resource: z.string().max(4000).optional(),
+    toolCallId: z.string().min(1).max(200).optional(),
+    approvalId: z.string().uuid().optional(),
+    sessionId: z.string().uuid(),
+    locale: z.string().max(30),
+    tool: z
+      .object({
+        name: z.string().max(64),
+        input: z.unknown(),
+        result: z.string().max(100_000).optional(),
+      })
+      .strict()
+      .optional(),
+    action: z
+      .object({
+        id: z.string().max(120),
+        value: z.string().max(4000).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+export function registerPluginUiIpc(
+  plugins: PluginService,
+  projects: ProjectService,
+  conversations: ConversationService,
+  approvals: ApprovalService,
+  executor: ToolExecutor,
+): (input: unknown) => Promise<import("@modera/contracts").PluginUiView> {
+  ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
+    plugins.uiList(projects.get(z.string().parse(id)).id),
+  );
+  const requestUi = async (input: unknown) => {
+    if (JSON.stringify(input).length > 150_000)
+      throw new Error("UI request too large");
+    const request = requestSchema.parse(input);
+    const conversation = await conversations.get(
+      request.sessionId as SessionId,
+    );
+    if (!conversation) throw new Error("Conversation unavailable");
+    const project = projects.get(conversation.projectId);
+    const contribution = plugins
+      .uiList(project.id)
+      .find((item) => item.id === request.id);
+    if (contribution?.slot === "tool.result") {
+      if (!request.toolCallId)
+        throw new Error("Tool renderer requires a tool call ID");
+      const active = executor.activeCall(conversation.id, request.toolCallId);
+      const completed = executor.completedCall(
+        conversation.id,
+        request.toolCallId,
+      );
+      const call =
+        active ??
+        completed?.call ??
+        conversation.messages
+          .flatMap((message) => message.toolCalls ?? [])
+          .find((item) => item.id === request.toolCallId);
+      const result =
+        conversation.messages.find(
+          (message) =>
+            message.role === "tool" &&
+            message.toolCallId === request.toolCallId,
+        ) ?? completed;
+      if (!call) {
+        if (request.action)
+          throw new Error("Tool action unavailable before execution");
+        return toolUiState(undefined, request.locale)!;
+      }
+      if (!contribution.toolNames?.includes(call.name))
+        throw new Error("Tool renderer does not own this call");
+      if (!active && !result && request.action)
+        throw new Error("Tool action unavailable before execution");
+      if (!active && result) {
+        const state = toolUiState(result.content, request.locale);
+        if (state) {
+          if (request.action)
+            throw new Error("Tool action unavailable after failure");
+          return state;
+        }
+      }
+      request.tool = {
+        name: call.name,
+        input: call.input,
+        ...(!active && result ? { result: result.content } : {}),
+      };
+    }
+    if (contribution?.slot === "tool.approval" || request.approvalId) {
+      if (contribution?.slot !== "tool.approval" || request.action)
+        throw new Error("Invalid approval renderer request");
+      const pending = approvals
+        .list()
+        .find(
+          (item) =>
+            item.id === request.approvalId &&
+            item.sessionId === conversation.id,
+        );
+      if (!pending) throw new Error("Approval no longer pending");
+      // Approval content always uses the pending host call, never renderer-supplied arguments.
+      request.tool = {
+        name: pending.call.name,
+        input: pending.call.input,
+        ...(pending.call.approvalPreview !== undefined
+          ? { result: JSON.stringify(pending.call.approvalPreview) }
+          : {}),
+      };
+    }
+    return plugins.uiRequest(
+      request as import("@modera/contracts").PluginUiRequest,
+      {
+        sessionId: conversation.id,
+        projectId: project.id,
+        workspacePath: project.path,
+        runId: "user-interface",
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+  };
+  ipcMain.handle("plugins:ui-request", (_event, input: unknown) =>
+    requestUi(input),
+  );
+  plugins.onUiChanged((event) => {
+    for (const window of BrowserWindow.getAllWindows())
+      if (!window.isDestroyed())
+        window.webContents.send("plugins:ui-changed", event);
+  });
+  return requestUi;
+}

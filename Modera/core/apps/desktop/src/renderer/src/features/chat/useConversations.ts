@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  Conversation,
+  ConversationPatch,
+  ConversationSummary,
+  ModelSelection,
+  SessionId,
+} from "@modera/contracts";
+
+/** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
+export function useConversations(projectId: string) {
+  const [items, setItems] = useState<readonly ConversationSummary[]>([]);
+  const [active, setActive] = useState<Conversation | null>(null);
+  const [draftGeneration, setDraftGeneration] = useState(0);
+  const [error, setError] = useState("");
+  const [archived, setArchived] = useState(false);
+  const cache = useRef(new Map<string, Conversation>());
+  function remember(value: Conversation) {
+    cache.current.delete(value.id);
+    if (
+      value.messages.reduce(
+        (n, m) => n + m.content.length + (m.thinking?.length ?? 0),
+        0,
+      ) < 2_000_000
+    )
+      cache.current.set(value.id, value);
+    while (cache.current.size > 6)
+      cache.current.delete(cache.current.keys().next().value!);
+  }
+  const activeRef = useRef<Conversation | null>(null);
+  const selectionVersion = useRef(0);
+  const refreshVersion = useRef(0);
+  const projectRef = useRef(projectId);
+  projectRef.current = projectId;
+  useEffect(() => {
+    refreshVersion.current += 1;
+    selectionVersion.current += 1;
+    activeRef.current = null;
+    setActive(null);
+    setItems([]);
+    setArchived(false);
+    setError("");
+    setDraftGeneration((value) => value + 1);
+  }, [projectId]);
+  const refresh = useCallback(async () => {
+    const request = ++refreshVersion.current;
+    const id = activeRef.current?.id;
+    const version = selectionVersion.current;
+    const [list, conversation] = await Promise.all([
+      window.modera.conversations.list(projectId),
+      id ? window.modera.conversations.get(id) : Promise.resolve(null),
+    ]);
+    if (request !== refreshVersion.current || projectRef.current !== projectId)
+      return;
+    setItems(list);
+    if (conversation && selectionVersion.current === version) {
+      remember(conversation);
+      activeRef.current = conversation;
+      setActive(conversation);
+    }
+  }, [projectId]);
+  useEffect(() => {
+    void refresh().catch((cause: unknown) => setError(String(cause)));
+  }, [refresh]);
+
+  function newDraft(): void {
+    setArchived(false);
+    selectionVersion.current += 1;
+    activeRef.current = null;
+    setActive(null);
+    setError("");
+    setDraftGeneration((value) => value + 1);
+  }
+  async function update(
+    id: SessionId,
+    patch: ConversationPatch,
+  ): Promise<void> {
+    await window.modera.conversations.update(id, patch);
+    if (patch.archived !== undefined && activeRef.current?.id === id) {
+      selectionVersion.current += 1;
+      activeRef.current = null;
+      setActive(null);
+      setDraftGeneration((value) => value + 1);
+    }
+    await refresh();
+  }
+  async function remove(id: SessionId, forgetDerivedData = false): Promise<void> {
+    cache.current.delete(id);
+    await window.modera.conversations.delete(id, forgetDerivedData);
+    if (activeRef.current?.id === id) {
+      selectionVersion.current += 1;
+      activeRef.current = null;
+      setActive(null);
+      setDraftGeneration((value) => value + 1);
+    }
+    await refresh();
+  }
+  async function select(id: SessionId): Promise<void> {
+    if (activeRef.current?.id === id) return;
+    const version = ++selectionVersion.current;
+    const cached = cache.current.get(id);
+    if (cached) {
+      activeRef.current = cached;
+      setActive(cached);
+    }
+    try {
+      const conversation = await window.modera.conversations.get(id);
+      if (version !== selectionVersion.current) return;
+      if (!conversation) {
+        cache.current.delete(id);
+        throw new Error("Conversation unavailable");
+      }
+      remember(conversation);
+      activeRef.current = conversation;
+      setActive((current) =>
+        current?.updatedAt === conversation.updatedAt &&
+        current.id === conversation.id
+          ? current
+          : conversation,
+      );
+      setError("");
+    } catch (cause) {
+      setError(String(cause));
+    }
+  }
+  async function send(
+    content: string,
+    selection: ModelSelection,
+    attachmentIds: readonly string[] = [],
+  ): Promise<void> {
+    const version = selectionVersion.current;
+    // create() allocates an unsaved draft. RunService persists the first user message.
+    const target =
+      activeRef.current ??
+      (await window.modera.conversations.create(projectId));
+    if (version === selectionVersion.current) {
+      activeRef.current = target;
+      setActive(target);
+    }
+    await window.modera.runs.start({
+      projectId,
+      sessionId: target.id,
+      content,
+      selection,
+      attachmentIds,
+    });
+    await refresh();
+  }
+  async function ensureSession(): Promise<void> {
+    if (activeRef.current) return;
+    const version = selectionVersion.current;
+    const draft = await window.modera.conversations.create(projectId);
+    if (
+      version !== selectionVersion.current ||
+      projectRef.current !== projectId
+    )
+      return;
+    activeRef.current = draft;
+    setActive(draft);
+  }
+  return {
+    ensureSession,
+    items,
+    archived,
+    setArchived,
+    update,
+    remove,
+    active,
+    draftGeneration,
+    error,
+    refresh,
+    newDraft,
+    select,
+    send,
+  };
+}

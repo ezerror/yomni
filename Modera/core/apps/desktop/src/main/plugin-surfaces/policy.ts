@@ -1,0 +1,95 @@
+import { z } from "zod";
+export const stageStateSchema = z
+  .object({
+    phase: z.enum([
+      "idle",
+      "thinking",
+      "responding",
+      "tools",
+      "waiting",
+      "completed",
+      "cancelled",
+      "failed",
+    ]),
+    runId: z.string().max(200).nullable(),
+    tools: z
+      .array(
+        z
+          .object({
+            id: z.string().max(200),
+            name: z.string().max(200),
+            title: z.string().max(200),
+          })
+          .strict(),
+      )
+      .max(32),
+    theme: z.enum(["light", "dark"]),
+  })
+  .strict();
+export const boundsSchema = z
+  .object({
+    accent: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{3,8}$/)
+      .optional(),
+    x: z.number().int().min(0),
+    y: z.number().int().min(0),
+    width: z.number().int().min(0).max(8000),
+    height: z.number().int().min(0).max(8000),
+    visible: z.boolean(),
+  })
+  .strict();
+export const resizeGuideSchema = z
+  .object({
+    accent: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{3,8}$/)
+      .optional(),
+    x: z.number().int().min(0).max(8000),
+    y: z.number().int().min(0).max(8000),
+    height: z.number().int().min(1).max(8000),
+  })
+  .strict();
+export const actionSchema = z
+  .object({
+    id: z.string().min(1).max(120),
+    value: z.string().max(4000).optional(),
+  })
+  .strict();
+export const surfaceRequestSchema = z
+  .object({
+    id: z.string().min(1).max(200),
+    sessionId: z.string().uuid(),
+    locale: z.string().max(30),
+    toolCallId: z.string().max(200).optional(),
+    approvalId: z.string().uuid().optional(),
+    resource: z.string().max(4000).optional(),
+  })
+  .strict();
+export const settingsRequestSchema = z
+  .object({
+    kind: z.literal("settings"),
+    page: z
+      .string()
+      .regex(/^[a-z-]{0,40}$/)
+      .optional(),
+    id: z.string().min(1).max(120),
+    projectId: z.string().min(1).max(200).nullable(),
+    locale: z.string().max(30),
+  })
+  .strict();
+export const surfaceCsp =
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+export function assetPath(url: string, origin: string): string {
+  const parsed = new URL(url);
+  if (
+    `${parsed.protocol}//${parsed.host}` !== origin ||
+    parsed.username ||
+    parsed.password
+  )
+    throw new Error("Foreign frontend origin");
+  const path = decodeURIComponent(parsed.pathname.slice(1));
+  if (!path || path.includes("..") || path.includes("\\") || path.includes(":"))
+    throw new Error("Invalid asset path");
+  return path;
+}

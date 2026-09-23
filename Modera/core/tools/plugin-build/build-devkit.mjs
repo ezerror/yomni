@@ -1,0 +1,66 @@
+import { mkdir, readFile, writeFile, cp } from "node:fs/promises";
+import { dirname, join, resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { build } from "esbuild";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const packages = join(root, "core/packages");
+const names = ["contracts", "plugin-sdk"];
+// Emit declarations from the same sources without exposing monorepo paths.
+const sources = names.flatMap(name => ts.sys.readDirectory(join(packages, name, "src"), [".ts", ".tsx"]));
+const config = ts.readConfigFile(join(root, "tsconfig.json"), ts.sys.readFile);
+if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, "\n"));
+const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
+const program = ts.createProgram(sources, {
+  ...parsed.options, noEmit: false, declaration: true, emitDeclarationOnly: true,
+  noEmitOnError: true, rootDir: packages, outDir: join(root, "artifacts/devkit-types"),
+});
+const diagnostics = ts.getPreEmitDiagnostics(program);
+if (diagnostics.length) throw new Error(ts.formatDiagnosticsWithColorAndContext(diagnostics, {
+  getCanonicalFileName: p => p, getCurrentDirectory: () => root, getNewLine: () => "\n",
+}));
+const writes = [];
+const emitted = program.emit(undefined, (file, content) => {
+  const parts = relative(join(root, "artifacts/devkit-types"), file).split(/[\\/]/);
+  const [name, source, ...rest] = parts;
+  if (!names.includes(name) || source !== "src") throw new Error("Unexpected declaration output: " + file);
+  const target = join(packages, name, "dist/types", ...rest);
+  const fixed = content.replace(/(from\s+|import\()(["'])(\.[^"']+)\2/g, (full, prefix, quote, path) =>
+    `${prefix}${quote}${/\.[cm]?js$/.test(path) ? path : path + ".js"}${quote}`);
+  writes.push(mkdir(dirname(target), { recursive: true }).then(() => writeFile(target, fixed)));
+});
+if (emitted.emitSkipped) throw new Error("Declaration emit failed");
+await Promise.all(writes);
+
+for (const name of names) {
+  const dir = join(packages, name);
+  const entries = name === "contracts" ? { index: "src/index.ts" } : {
+    index: "src/index.ts", react: "src/react.tsx", browser: "src/browser/index.ts",
+    presentation: "src/presentation.ts", paths: "src/paths.ts", net: "src/net.ts",
+  };
+  for (const [entry, source] of Object.entries(entries)) for (const format of ["esm", "cjs"]) {
+    await build({ entryPoints: [join(dir, source)], outfile: join(dir, "dist", entry + (format === "esm" ? ".js" : ".cjs")),
+      bundle: true, packages: "external", platform: entry === "react" ? "browser" : "node", format,
+      target: "es2022", jsx: "automatic", tsconfigRaw: {}, logLevel: "silent" });
+  }
+}
+const tool = join(packages, "plugin-build");
+await mkdir(join(tool, "dist"), { recursive: true });
+await cp(join(tool, "src/build.mjs"), join(tool, "dist/build.mjs"));
+await cp(join(root, "core/tools/plugin-build/host-modules.json"), join(tool, "dist/host-modules.json"));
+// Compile the exact production manifest parser, not a second schema or desktop loader.
+await build({ entryPoints: [join(packages, "plugin-host/src/manifest.ts")], outfile: join(tool, "dist/manifest.cjs"),
+  bundle: true, platform: "node", format: "cjs", target: "node22", tsconfig: join(root, "tsconfig.json"), logLevel: "silent" });
+const declarations = (await readFile(join(root, "core/tools/plugin-build/build.d.mts"), "utf8"))
+  .replace(/\/\*\* Absolute path[^]*?export declare const repoRoot: string;\s*/, "")
+  .replace("discoverPlugins(root?: string)", "discoverPlugins(root: string)");
+await writeFile(join(tool, "dist/build.d.mts"), declarations);
+process.stdout.write("Built contracts, plugin-sdk and plugin-build distribution packages.\n");
+
+// Each distributable package carries the license of this source repository.
+for (const name of [...names, "plugin-build"]) {
+  const target = join(packages, name, "dist");
+  await cp(join(root, "LICENSE"), join(target, "LICENSE"));
+}
+await cp(join(tool, "src/package.mjs"), join(tool, "dist/package.mjs"));

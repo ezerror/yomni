@@ -1,0 +1,65 @@
+{
+  "name": "@modera/plugin-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./react": {
+      "types": "./dist/types/react.d.ts",
+      "import": "./dist/react.js",
+      "require": "./dist/react.cjs"
+    },
+    "./browser": {
+      "types": "./dist/types/browser/index.d.ts",
+      "import": "./dist/browser.js",
+      "require": "./dist/browser.cjs"
+    },
+    "./presentation": {
+      "types": "./dist/types/presentation.d.ts",
+      "import": "./dist/presentation.js",
+      "require": "./dist/presentation.cjs"
+    },
+    "./paths": {
+      "types": "./dist/types/paths.d.ts",
+      "import": "./dist/paths.js",
+      "require": "./dist/paths.cjs"
+    },
+    "./net": {
+      "types": "./dist/types/net.d.ts",
+      "import": "./dist/net.js",
+      "require": "./dist/net.cjs"
+    }
+  },
+  "dependencies": {
+    "@modera/contracts": "0.1.0",
+    "ipaddr.js": "2.2.0",
+    "@types/react": "^19.2.17",
+    "@types/node": "^24.3.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "puppeteer-core": "25.10.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "puppeteer-core": {
+      "optional": true
+    }
+  }
+}

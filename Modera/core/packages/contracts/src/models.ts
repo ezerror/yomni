@@ -1,0 +1,188 @@
+import type {
+  ChatMessage,
+  RunId,
+  RunLifecycle,
+  RunMetrics,
+  SessionId,
+} from "./session";
+
+export type ModelProtocol = "openai-chat" | "anthropic-messages";
+export type ReasoningEffort =
+  "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
+
+export interface ModelRuntimeBudget {
+  /** Explicit provider-documented combined input/output window; never inferred from ID. */
+  readonly contextWindowTokens?: number;
+  /** Conservative input estimation units, not provider tokens. */
+  readonly contextInputBudget?: number;
+  readonly maxOutputTokens?: number;
+}
+
+export interface ModelProfile {
+  readonly connection?: import("./model-configuration").ModelConnection;
+  readonly providerId?: string;
+  readonly modelConfigurations?: Readonly<
+    Record<string, import("./model-configuration").ModelConfiguration>
+  >;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly modelBudgets?: Readonly<Record<string, ModelRuntimeBudget>>;
+  readonly contextInputBudget?: number;
+  readonly promptCaching?: boolean;
+  readonly enabled: boolean;
+  readonly id: string;
+  readonly name: string;
+  readonly protocol: ModelProtocol;
+  readonly baseUrl: string;
+  readonly defaultModel: string;
+  readonly models: readonly string[];
+  readonly availableModels?: readonly string[];
+  readonly hasApiKey: boolean;
+  readonly updatedAt: string;
+}
+
+export interface SaveModelProfileInput {
+  readonly providerId?: string;
+  readonly modelConfigurations?: Readonly<
+    Record<string, import("./model-configuration").ModelConfiguration>
+  >;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly modelBudgets?: Readonly<Record<string, ModelRuntimeBudget>>;
+  readonly contextInputBudget?: number;
+  readonly promptCaching?: boolean;
+  readonly enabled?: boolean;
+  readonly id?: string;
+  readonly name: string;
+  readonly protocol: ModelProtocol;
+  readonly baseUrl: string;
+  readonly defaultModel: string;
+  readonly models: readonly string[];
+  readonly availableModels?: readonly string[];
+  /** Empty means preserve the existing secret while editing. */
+  readonly apiKey?: string;
+}
+
+export interface DiscoverModelsInput {
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly profileId?: string;
+  readonly protocol: ModelProtocol;
+  readonly baseUrl: string;
+  readonly apiKey?: string;
+  readonly seedModels: readonly string[];
+}
+
+export interface ModelSelection {
+  /** CLI-native option identifier. API requests continue to use reasoningEffort. */
+  readonly cliReasoning?: string | undefined;
+  readonly profileId: string;
+  readonly model: string;
+  readonly reasoningEffort: ReasoningEffort;
+}
+
+export interface StartRunInput {
+  readonly attachmentIds?: readonly string[];
+  readonly projectId: string;
+  readonly sessionId: SessionId;
+  readonly content: string;
+  readonly selection: ModelSelection;
+}
+
+export interface StartedRun {
+  readonly runId: RunId;
+}
+
+export interface RunSnapshot extends RunLifecycle {
+  readonly messagePhase?: "commentary" | "final_answer" | undefined;
+  readonly compaction?: "running" | "completed";
+  readonly eventSequence?: number;
+  readonly toolCalls?: readonly import("./session").ToolCall[];
+  readonly toolResults?: readonly ChatMessage[];
+  readonly projectId: string;
+  readonly sessionId: SessionId;
+}
+
+export type RunEvent = RunEventPayload & { readonly eventSequence?: number };
+type RunEventPayload =
+  | {
+      readonly type: "model.message.phase";
+      readonly phase: "commentary" | "final_answer";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "run.compaction";
+      readonly state: "running" | "completed";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "run.pause";
+      readonly state: "running" | "requested" | "paused";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "run.input.queued";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "tool.finished";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly message: ChatMessage;
+    }
+  | {
+      readonly type: "run.step.saved";
+      /** Native CLI tools do not end the current assistant stream. */
+      readonly preserveDraft?: boolean;
+      readonly messages: readonly ChatMessage[];
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "tool.started";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly name: string;
+      readonly call: import("./session").ToolCall;
+    }
+  | {
+      readonly type: "run.metrics";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly metrics: RunMetrics;
+    }
+  | {
+      readonly type: "run.started";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "model.text.delta";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly delta: string;
+    }
+  | {
+      readonly type: "model.thinking.delta";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly delta: string;
+    }
+  | {
+      readonly type: "run.completed";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly message: ChatMessage;
+    }
+  | {
+      readonly type: "run.cancelled";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "run.failed";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly message: string;
+    };

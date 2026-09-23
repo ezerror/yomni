@@ -1,0 +1,75 @@
+import { expect, it, vi } from "vitest";
+import { ToolRegistry } from "@modera/agent-host";
+
+import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
+import type { PluginContext } from "@modera/contracts";
+it("reports live managed tasks, removes settled tasks, and cancels on disable", async () => {
+  let host!: PluginContext;
+  const changed = vi.fn();
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    () => true,
+    async () => "storage",
+    changed,
+  );
+  runtime.add({
+    manifest: {
+      apiVersion: 1,
+      id: "example.background",
+      name: "Worker",
+      version: "1",
+      main: "index.cjs",
+      permissions: [],
+    },
+    load: async () => ({
+      activate: async (context) => {
+        host = context;
+      },
+    }),
+  });
+  await runtime.reconcile(new Set(["example.background"]));
+  let finish!: () => void;
+  host.runBackground!(
+    {
+      sessionId: "chat-a",
+      runId: "run-a",
+      projectId: "project-a",
+      label: "Build server",
+    },
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  expect(runtime.backgroundTasks()).toMatchObject([
+    {
+      sessionId: "chat-a",
+      projectId: "project-a",
+      label: "Build server",
+      stopping: false,
+    },
+  ]);
+  finish();
+  await vi.waitFor(() => expect(runtime.backgroundTasks()).toHaveLength(0));
+  let aborted = false;
+  host.runBackground!(
+    { sessionId: "chat-b", runId: "run-b" },
+    (signal) =>
+      new Promise<void>((resolve) =>
+        signal.addEventListener(
+          "abort",
+          () => {
+            aborted = true;
+            resolve();
+          },
+          { once: true },
+        ),
+      ),
+  );
+  await Promise.resolve();
+  await runtime.reconcile(new Set());
+  await vi.waitFor(() => expect(runtime.backgroundTasks()).toHaveLength(0));
+  expect(aborted).toBe(true);
+  expect(changed).toHaveBeenCalled();
+});

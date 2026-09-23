@@ -1,0 +1,83 @@
+import { expect, it } from "vitest";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import type { Attachment, Conversation, SessionId } from "@modera/contracts";
+import { AttachmentService } from "../apps/desktop/src/main/extensions/attachment-service";
+import { JsonConversationRepository } from "../apps/desktop/src/main/infrastructure/json-conversation-repository";
+import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
+
+function conversation(attachments: Attachment[]): Conversation {
+  return { id: randomUUID() as SessionId, projectId: "p", title: "attachment test", createdAt: "now", updatedAt: "now",
+    messages: [{ id: "u", role: "user", content: "", attachments, createdAt: "now" }] };
+}
+function storage(attachments: AttachmentService) {
+  return { validate: async (ids: readonly string[]) => { for (const id of ids) await attachments.get(id); },
+    remove: (ids: readonly string[]) => attachments.remove(ids) };
+}
+
+it("retains shared attachments until the last conversation is deleted and preserves originals and unsent uploads", async () => {
+  const root = await mkdtemp(join(tmpdir(), "attachment-cleanup-"));
+  try {
+    const attachments = new AttachmentService(join(root, "attachments"));
+    const original = join(root, "original.txt");
+    await writeFile(original, "original file");
+    const shared = await attachments.importFile(original);
+    const pending = await attachments.upload("pending.txt", Buffer.from("pending"));
+    const unused = await attachments.upload("unsent.txt", Buffer.from("unsent"));
+    const repository = new JsonConversationRepository(join(root, "sessions"), undefined, storage(attachments));
+    const service = new ConversationService(repository);
+    const a = conversation([shared]), b = { ...conversation([shared]), projectId: "other" };
+    await repository.save({ ...a, pendingInputs: [{ id: "pending", role: "user", content: "", attachments: [pending], createdAt: "now" }] });
+    await repository.save(b);
+    await service.delete(a.id);
+    expect(await attachments.get(shared.id)).toMatchObject(shared);
+    await expect(attachments.get(pending.id)).rejects.toThrow("unavailable");
+    expect((await repository.get(a.id))!.pendingAttachmentCleanup).toEqual([]);
+    await service.delete(b.id);
+    await expect(attachments.get(shared.id)).rejects.toThrow("unavailable");
+    expect(await attachments.get(unused.id)).toMatchObject(unused);
+    expect(await readFile(original, "utf8")).toBe("original file");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+it("rejects an already resolved attachment queued after deletion instead of saving a dangling reference", async () => {
+  const root = await mkdtemp(join(tmpdir(), "attachment-race-"));
+  try {
+    const attachments = new AttachmentService(join(root, "attachments"));
+    const item = await attachments.upload("data.txt", Buffer.from("data"));
+    const repository = new JsonConversationRepository(join(root, "sessions"), undefined, storage(attachments));
+    const service = new ConversationService(repository);
+    const a = conversation([item]);
+    await repository.save(a);
+    const resolved = await attachments.resolve([item.id]);
+    await service.delete(a.id);
+    const b = conversation(resolved);
+    await expect(repository.save(b)).rejects.toThrow("unavailable");
+    expect(await repository.get(b.id)).toBeNull();
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+it("persists cleanup IDs across a failed removal and completes cleanup when rebuilding after restart", async () => {
+  const root = await mkdtemp(join(tmpdir(), "attachment-retry-"));
+  try {
+    const attachments = new AttachmentService(join(root, "attachments"));
+    const item = await attachments.upload("secret-name.txt", Buffer.from("private payload"));
+    const repository = new JsonConversationRepository(join(root, "sessions"), undefined, {
+      ...storage(attachments), remove: async () => { throw new Error("file locked"); },
+    });
+    const a = conversation([item]);
+    await repository.save(a);
+    await expect(new ConversationService(repository).delete(a.id, { owners: ["memory"], forgetDerivedData: true })).rejects.toThrow("file locked");
+    const tombstone = await repository.get(a.id);
+    expect(tombstone!.pendingAttachmentCleanup).toEqual([item.id]);
+    expect(JSON.stringify(tombstone)).not.toContain("secret-name");
+    const reopened = new JsonConversationRepository(join(root, "sessions"), undefined, storage(attachments));
+    await reopened.rebuildIndex();
+    await expect(attachments.get(item.id)).rejects.toThrow("unavailable");
+    expect((await reopened.get(a.id))!.pendingAttachmentCleanup).toEqual([]);
+    expect(await new ConversationService(reopened).pendingPluginCleanups()).toMatchObject([{ owners: ["memory"] }]);
+    await expect(attachments.remove(["../outside"])).rejects.toThrow("Invalid attachment ID");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

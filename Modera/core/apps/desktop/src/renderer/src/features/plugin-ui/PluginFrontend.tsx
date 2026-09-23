@@ -1,0 +1,192 @@
+import { useEffect, useRef, useState } from "react";
+import type { PluginUiRequest } from "@modera/contracts";
+import { useTranslation } from "react-i18next";
+import "./frontend.css";
+import { frontendBounds } from "./frontend-layout";
+
+/** The placeholder owns layout; a plugin never sends geometry or styles to the application. */
+export function PluginFrontend({
+  request,
+  panel = false,
+  prewarm = false,
+  stage,
+}: {
+  request:
+    PluginUiRequest | import("@modera/contracts").PluginSettingsRequest;
+  panel?: boolean;
+  prewarm?: boolean;
+  stage?: import("@modera/contracts").ConversationStageState;
+}): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const { i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  const key = JSON.stringify(request);
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+  useEffect(() => {
+    const element = ref.current!;
+    let alive = true,
+      mounting = false;
+    let id = "",
+      previous = "",
+      hiddenSince = 0;
+    let previousStage = "";
+    let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+    setError("");
+    const update = async () => {
+      if (!alive || mounting) return;
+      const bounds = frontendBounds(element);
+      const { visible } = bounds;
+      if (!id && !visible && !prewarm) return;
+      if (!visible && id) {
+        hiddenSince ||= Date.now();
+        if (!panel && Date.now() - hiddenSince > 2000) {
+          const closing = id;
+          id = "";
+          previous = "";
+          await window.modera.surfaces.close(closing).catch(() => {});
+          return;
+        }
+      } else hiddenSince = 0;
+      if (!id) {
+        mounting = true;
+        try {
+          const created = await window.modera.surfaces.mount(
+            JSON.parse(key),
+          );
+          if (!alive) {
+            await window.modera.surfaces.close(created);
+            return;
+          }
+          id = created;
+          previousStage = "";
+          setError("");
+        } catch (cause) {
+          if (alive) setError(String(cause));
+          alive = false;
+        } finally {
+          mounting = false;
+        }
+        return;
+      }
+      const stageState = stageRef.current;
+      if (stageState && JSON.stringify(stageState) !== previousStage) {
+        try {
+          await window.modera.surfaces.updateStage(id, stageState);
+          previousStage = JSON.stringify(stageState);
+        } catch (cause) {
+          if (alive) setError(String(cause));
+        }
+      }
+      const next = JSON.stringify(bounds);
+      if (next === previous) return;
+      previous = next;
+      const layoutId = id;
+      try {
+        await window.modera.surfaces.layout(id, bounds);
+      } catch (cause) {
+        // A crash notification can race an in-flight layout. The recovery
+        // callback owns that case and will mount a fresh surface.
+        if (alive && id === layoutId) {
+          setError(String(cause));
+          alive = false;
+        }
+      }
+    };
+    const timer = setInterval(() => void update(), 100);
+    const unsubscribe = window.modera.surfaces.onClosed((closed) => {
+      if (alive && closed === id) {
+        id = "";
+        previous = "";
+        previousStage = "";
+        hiddenSince = 0;
+        clearTimeout(recoveryTimer);
+        recoveryTimer = setTimeout(() => void update(), 300);
+      }
+    });
+    let frame = 0;
+    const schedule = () => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          void update();
+        });
+    };
+    const onScroll = () => {
+      void update();
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [
+        "class",
+        "style",
+        "hidden",
+        "open",
+        "aria-expanded",
+        "data-panel-resizing",
+      ],
+    });
+    // ResizeObserver runs before paint. Avoid adding an extra animation frame,
+    // otherwise the native child view visibly trails the DOM while dragging.
+    const resizeObserver = new ResizeObserver(() => void update());
+    resizeObserver.observe(element);
+    document.addEventListener("pointerdown", schedule, true);
+    document.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", schedule);
+    void update();
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      clearTimeout(recoveryTimer);
+      unsubscribe();
+      document.removeEventListener("pointerdown", schedule, true);
+      observer.disconnect();
+      resizeObserver.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("scroll", onScroll, true);
+      if (id) void window.modera.surfaces.close(id).catch(() => {});
+    };
+  }, [key, retry, panel, prewarm]);
+  return (
+    <div
+      className={[
+        "plugin-frontend",
+        panel ? "panel" : "",
+        !("kind" in request) &&
+        "id" in request &&
+        request.id.includes("terminal")
+          ? "terminal"
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      {!panel && !("kind" in request) && (
+        <div className="plugin-frontend-label">
+          {zh ? "插件自定义界面 · 隔离运行" : "Plugin interface · isolated"}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="plugin-frontend-error">
+          {zh
+            ? "插件界面暂时不可用，对话不受影响。"
+            : "Plugin interface unavailable. Chat is unaffected."}
+          <details>
+            <summary>{zh ? "详情" : "Details"}</summary>
+            {error}
+          </details>
+          <button onClick={() => setRetry((value) => value + 1)}>
+            {zh ? "重新加载" : "Reload"}
+          </button>
+        </div>
+      )}
+      <div ref={ref} className="plugin-frontend-surface" hidden={!!error} />
+    </div>
+  );
+}

@@ -1,0 +1,46 @@
+import type { MetadataLocales } from "./localization";
+import type { PluginConfigSnapshot, PluginConfigValues } from "./plugin-config";
+export interface PluginSettingsDefinition {
+  /** Keep the native surface hidden until frontend.ready() signals its first content commit. */
+  waitForReady?: boolean;
+  title: string;
+  frontend: string;
+  locales?: MetadataLocales;
+}
+export interface PluginSettingsDescriptor extends PluginSettingsDefinition {
+  id: string;
+  enabled: boolean;
+  /** Presentation hint copied from the owning plugin manifest. */
+  icon?: string;
+}
+/** Settings has a scope, never a fabricated conversation/run. */
+export interface PluginSettingsRequest {
+  kind: "settings";
+  page?: string;
+  id: string;
+  projectId: string | null;
+  locale: string;
+}
+export interface PluginSettingsContext {
+  projectId?: string;
+  signal: AbortSignal;
+}
+export interface PluginSettingsContribution {
+  /** Bounded deadline for user actions; default 15 seconds, maximum 120 seconds. */
+  timeoutMs?: number;
+  actions: readonly string[];
+  act(
+    action: { id: string; value?: string },
+    context: PluginSettingsContext,
+  ): Promise<unknown>;
+}
+export interface PluginSettingsApi {
+  read(scope?: "global" | "project"): Promise<PluginConfigSnapshot>;
+  save(
+    revision: number,
+    overrides: PluginConfigValues,
+    scope?: "global" | "project",
+  ): Promise<void>;
+  action(id: string, value?: string): Promise<unknown>;
+  pickFile(): Promise<string | null>;
+}

@@ -1,0 +1,63 @@
+import type { ModelProfile, ReasoningEffort } from "./models";
+export interface AgentConnectionInput {
+  id?: string | undefined;
+  name: string;
+  adapterId: string;
+  executable: string;
+  launchArgs?: readonly string[] | undefined;
+  authentication: "cli" | "isolated-cli";
+  enabled: boolean;
+  models: readonly string[];
+  availableModels?: readonly string[] | undefined;
+}
+export interface AgentConnection extends AgentConnectionInput {
+  id: string;
+  updatedAt: string;
+}
+export interface AgentModel {
+  images?: boolean;
+  id: string;
+  name: string;
+  reasoningEfforts: readonly ReasoningEffort[];
+  reasoningOptions?: readonly CliReasoningOption[];
+}
+export interface CliReasoningOption { id: string; label: string }
+export interface ConnectionInspection {
+  connected: boolean;
+  account: {
+    state: "connected" | "sign-in-required";
+    label: string;
+    managed: boolean;
+  };
+  models: readonly AgentModel[];
+}
+export interface ConnectionsApi {
+  discover(): Promise<readonly CliInstallation[]>;
+  adapters(): Promise<readonly ConnectionAdapterDescriptor[]>;
+  list(): Promise<readonly AgentConnection[]>;
+  save(input: AgentConnectionInput): Promise<AgentConnection>;
+  inspect(id: string): Promise<ConnectionInspection>;
+  modelOptions(id: string, model: string): Promise<AgentModel>;
+  login(id: string): Promise<void>;
+  logout(id: string): Promise<void>;
+  cancelLogin(id: string): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+export interface CliInstallation { adapterId: string; executable?: string; version?: string; error?: string }
+export interface ConnectionAdapterDescriptor {
+  id: string;
+  name: string;
+  executable: string;
+  providerId: string;
+  protocol: "codex-app-server" | "claude-json" | "acp";
+  capabilities: {
+    isolatedLogin: boolean;
+    modelDiscovery: boolean;
+    manualModels: boolean;
+    resume: boolean;
+    approvals: boolean;
+  };
+}
+export type ConnectedModelProfile = ModelProfile & {
+  connection: { kind: "agent"; adapterId: string; instanceId: string };
+};

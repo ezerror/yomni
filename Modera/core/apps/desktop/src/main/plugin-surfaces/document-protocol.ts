@@ -1,0 +1,152 @@
+import { BrowserWindow, ipcMain, protocol } from "electron";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { PluginService } from "../plugins/plugin-service";
+import { assetPath } from "./policy";
+
+/** Ephemeral local documents for opaque-origin iframe guests; never workspace paths. */
+export function registerDocumentProtocol(plugins: PluginService) {
+  const documents = new Map<
+    string,
+    {
+      owner: number;
+      html: string;
+      requests: number;
+      bytes: number;
+      pending: number;
+      assets?: ReturnType<PluginService["frontend"]>;
+    }
+  >();
+  const owners = new Set<number>();
+  const parent = (event: Electron.IpcMainInvokeEvent) => {
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    return event.sender;
+  };
+  const create = (
+    sender: Electron.WebContents,
+    html: string,
+    assets?: ReturnType<PluginService["frontend"]>,
+  ) => {
+    if (
+      [...documents.values()].filter((item) => item.owner === sender.id)
+        .length >= 16
+    )
+      throw new Error("Document limit reached");
+    if (!owners.has(sender.id)) {
+      owners.add(sender.id);
+      const owner = sender.id;
+      const clear = () => {
+        for (const [id, doc] of documents)
+          if (doc.owner === owner) documents.delete(id);
+      };
+      sender.on("did-start-navigation", (_event, _url, inPlace, mainFrame) => {
+        if (mainFrame && !inPlace) clear();
+      });
+      sender.on("will-frame-navigate", (event) => {
+        if (
+          event.initiator?.url.startsWith("df-plugin-document:") &&
+          event.url !== event.frame?.url
+        )
+          event.preventDefault();
+      });
+      sender.once("destroyed", () => {
+        clear();
+        owners.delete(owner);
+      });
+    }
+    const origin = `df-plugin-document://${randomUUID()}`;
+    const url = `${origin}/${assets?.entry ?? "index.html"}`;
+    documents.set(origin, {
+      owner: sender.id,
+      html,
+      requests: 0,
+      bytes: 0,
+      pending: 0,
+      ...(assets ? { assets } : {}),
+    });
+    return url;
+  };
+  ipcMain.handle("surfaces:document", (event, value: unknown) => {
+    return create(parent(event), z.string().max(262144).parse(value));
+  });
+  ipcMain.handle("surfaces:stage-document", (event, value: unknown) => {
+    const sender = parent(event);
+    const request = z
+      .object({
+        id: z.string().min(1).max(200),
+        projectId: z.string().max(200),
+      })
+      .strict()
+      .parse(value);
+    const descriptor = plugins
+      .uiList(request.projectId)
+      .find(
+        (item) =>
+          item.id === request.id &&
+          item.slot === "conversation.stage" &&
+          item.stage?.embedded,
+      );
+    if (!descriptor?.frontend) throw new Error("Embedded stage unavailable");
+    return create(
+      sender,
+      "",
+      plugins.frontend(
+        descriptor.owner,
+        request.projectId,
+        descriptor.frontend,
+      ),
+    );
+  });
+  ipcMain.handle("surfaces:release-document", (event, value: unknown) => {
+    const sender = parent(event);
+    const url = z.string().max(200).parse(value);
+    const origin = `df-plugin-document://${new URL(url).host}`;
+    if (documents.get(origin)?.owner === sender.id) documents.delete(origin);
+  });
+  protocol.handle("df-plugin-document", async (request) => {
+    const address = new URL(request.url);
+    const origin = `df-plugin-document://${address.host}`;
+    const document = documents.get(origin);
+    if (!document) return new Response("Document unavailable", { status: 404 });
+    if (
+      ++document.requests > 256 ||
+      document.bytes > 32 * 1024 * 1024 ||
+      document.pending >= 4
+    )
+      return new Response("Asset budget exceeded", { status: 429 });
+    document.pending++;
+    let body: string | Uint8Array = document.html,
+      mime = "text/html; charset=utf-8";
+    try {
+      if (document.assets) {
+        const path = assetPath(request.url, origin);
+        const asset = await document.assets.read(path);
+        document.bytes += asset.body.byteLength;
+        if (asset.body.byteLength > 8 * 1024 * 1024)
+          throw new Error("Asset budget exceeded");
+        body = new Uint8Array(asset.body);
+        mime = asset.mime;
+      } else if (address.pathname !== "/index.html")
+        return new Response("Not found", { status: 404 });
+    } catch {
+      return new Response("Stage unavailable", { status: 404 });
+    } finally {
+      document.pending--;
+    }
+    return new Response(
+      typeof body === "string" ? body : new Uint8Array(body),
+      {
+        headers: {
+          "Content-Type": mime,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": `default-src 'none'; script-src 'unsafe-inline' ${origin}; style-src 'unsafe-inline' ${origin}; img-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; sandbox allow-scripts`,
+        },
+      },
+    );
+  });
+}

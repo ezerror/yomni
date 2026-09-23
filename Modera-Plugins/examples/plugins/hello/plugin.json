@@ -1,0 +1,83 @@
+{
+  "apiVersion": 1,
+  "id": "example.hello",
+  "name": "你好插件",
+  "locales": {
+    "en": {
+      "name": "Hello plugin",
+      "description": "One tool, a result card, and a conversation header panel."
+    },
+    "zh-CN": {
+      "name": "你好插件",
+      "description": "一个工具、一张结果卡片、一个会话标题栏面板。"
+    }
+  },
+  "version": "0.1.0",
+  "description": "一个工具、一张结果卡片、一个会话标题栏面板。",
+  "author": "Modera 示例",
+  "main": "index.cjs",
+  "frontends": {
+    "greeting": {
+      "root": "ui",
+      "entry": "index.html"
+    },
+    "settings": {
+      "root": "ui",
+      "entry": "settings.html"
+    }
+  },
+  "permissions": [],
+  "config": {
+    "greeting": {
+      "type": "string",
+      "title": "Default greeting",
+      "default": "Hello!",
+      "maxLength": 200,
+      "locales": {
+        "zh-CN": {
+          "title": "默认问候",
+          "description": "会话尚未保存问候时显示的文字。"
+        }
+      }
+    }
+  },
+  "tools": [
+    {
+      "id": "example_hello",
+      "title": "打个招呼",
+      "locales": {
+        "en": {
+          "title": "Say hello",
+          "description": "Show and remember a greeting for the current conversation."
+        },
+        "zh-CN": {
+          "title": "打个招呼",
+          "description": "展示一句问候，并记住当前会话的最新问候。"
+        }
+      },
+      "description": "Show a short greeting and remember it for the current conversation. Call when the user asks to demonstrate the hello plugin.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["message"],
+        "additionalProperties": false
+      },
+      "requiredPermissions": []
+    }
+  ],
+  "settings": {
+    "title": "Hello settings",
+    "frontend": "settings",
+    "locales": {
+      "zh-CN": {
+        "title": "问候设置"
+      }
+    }
+  }
+}

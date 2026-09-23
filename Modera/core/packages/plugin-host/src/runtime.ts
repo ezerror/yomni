@@ -1,0 +1,658 @@
+import type {
+  PluginManifest,
+  PluginModule,
+  ToolContext,
+} from "@modera/contracts";
+import { TranslationRegistry } from "./translation-registry";
+import { lifecycle, cancellable } from "./lifecycle";
+import { UiRegistry } from "./ui-registry";
+import { OpenerRegistry } from "./opener-registry";
+import { ServiceRegistry, serviceOwner } from "./service-registry";
+
+export interface PluginSource {
+  readonly resourcePath?: string;
+  readFrontend?(
+    name: string,
+    path: string,
+  ): Promise<{ body: Uint8Array; mime: string }>;
+  readonly manifest: PluginManifest;
+  load(): Promise<PluginModule>;
+}
+export interface PluginRuntimeEntry {
+  serviceBindings?: Readonly<
+    Record<string, import("@modera/contracts").ServiceBinding>
+  >;
+  settings?: import("@modera/contracts").PluginSettingsContribution;
+  source: PluginSource;
+  module?: PluginModule;
+  controller?: AbortController;
+  disposers: (() => void)[];
+  calls: Set<{
+    context: Pick<ToolContext, "projectId">;
+    controller: AbortController;
+  }>;
+  state: "inactive" | "active" | "error";
+  error?: string;
+}
+
+/** Host-owned contribution adapters. The substrate does not import their domain implementations. */
+export interface PluginRuntimeExtension {
+  readonly contributionKeys?: readonly string[];
+  add?(entry: PluginRuntimeEntry): void;
+  remove?(id: string): void;
+  available?(id: string): boolean;
+  context?(
+    entry: PluginRuntimeEntry,
+  ): Partial<import("@modera/contracts").PluginContext>;
+  contextData?(projectId?: string): Readonly<Record<string, unknown>>;
+  activate?(
+    entry: PluginRuntimeEntry,
+    contributions: import("@modera/contracts").PluginContributions | void,
+  ): void;
+  metadata?(entry: PluginRuntimeEntry): Readonly<Record<string, unknown>>;
+  backgroundTasks?(): readonly import("@modera/contracts").BackgroundTask[];
+}
+
+/** No Electron, disk discovery or UI state. All mutations are serialized by the host. */
+export class PluginRuntime {
+  private bindings: import("@modera/contracts").ServiceBindings = {};
+  private serviceDependencies(entry: PluginRuntimeEntry): string[] {
+    return Object.entries(entry.source.manifest.consumes ?? {}).flatMap(
+      ([alias, requirement]) => {
+        if (!requirement.contract || requirement.optional) return [];
+        const provider = entry.serviceBindings?.[alias]?.provider;
+        return provider ? [provider] : [];
+      },
+    );
+  }
+  private taskSequence = 0;
+  private readonly background = new Map<
+    string,
+    {
+      task: import("@modera/contracts").BackgroundTask;
+      signal: AbortSignal;
+    }
+  >();
+  backgroundTasks(): readonly import("@modera/contracts").BackgroundTask[] {
+    return [...this.background.values()]
+      .map(({ task, signal }) => ({
+        ...task,
+        stopping: signal.aborted,
+      }))
+      .concat(
+        this.extensions.flatMap(
+          (extension) => extension.backgroundTasks?.() ?? [],
+        ),
+      );
+  }
+  private readonly entries = new Map<string, PluginRuntimeEntry>();
+  readonly translations = new TranslationRegistry();
+  readonly ui: UiRegistry;
+  readonly openers: OpenerRegistry;
+  readonly services: ServiceRegistry;
+  /**
+   * Activation happens once, before any project is chosen, so handles are built
+   * machine-wide and scope is re-checked on every call instead. A declared
+   * service the host cannot satisfy is simply absent.
+   */
+  private serviceHandles(
+    id: string,
+    entry: PluginRuntimeEntry,
+  ): {
+    services?: Readonly<
+      Record<string, import("@modera/contracts").ServiceHandle>
+    >;
+  } {
+    const handles = this.services.handles(
+      id,
+      entry.source.manifest.consumes ?? {},
+      undefined,
+      entry.serviceBindings,
+      entry.controller?.signal,
+      true,
+    );
+    return Object.keys(handles).length ? { services: handles } : {};
+  }
+  constructor(
+    private readonly extensions: readonly PluginRuntimeExtension[],
+    private readonly enabled: (id: string, projectId?: string) => boolean,
+    private readonly storagePath: (id: string) => Promise<string>,
+    private readonly changed: (
+      event: import("@modera/contracts").PluginUiChange,
+    ) => void = () => {},
+    private readonly config?: (
+      id: string,
+    ) => import("@modera/contracts").PluginConfigApi,
+    private readonly webPages?: (
+      id: string,
+    ) => import("@modera/contracts").WebPagesApi,
+    private readonly localData?: (
+      id: string,
+      signal: AbortSignal,
+    ) => NonNullable<
+      import("@modera/contracts").PluginContext["localData"]
+    >,
+    private readonly revisions?: import("@modera/contracts").PluginRevisionsApi,
+    private readonly panels?: (
+      id: string,
+    ) => import("@modera/contracts").PluginPanelsApi,
+  ) {
+    this.ui = new UiRegistry((id, project) => this.available(id, project));
+    this.openers = new OpenerRegistry((id, project) =>
+      this.available(id, project),
+    );
+    this.services = new ServiceRegistry(
+      (id, project) => this.available(id, project),
+      (id) => new Set(this.entries.get(id)?.source.manifest.permissions ?? []),
+      (provider, projectId, controller) => {
+        const entry = this.entries.get(provider);
+        if (!entry) return () => {};
+        const call = {
+          context: projectId === undefined ? {} : { projectId },
+          controller,
+        };
+        entry.calls.add(call);
+        return () => entry.calls.delete(call);
+      },
+    );
+  }
+
+  add(source: PluginSource): void {
+    if (this.entries.has(source.manifest.id))
+      throw new Error("Duplicate plugin: " + source.manifest.id);
+    const entry: PluginRuntimeEntry = {
+      source,
+      disposers: [],
+      calls: new Set(),
+      state: "inactive",
+    };
+    this.entries.set(source.manifest.id, entry);
+    for (const extension of this.extensions) extension.add?.(entry);
+  }
+  list() {
+    return [...this.entries.values()].map((entry) => ({
+      manifest: entry.source.manifest,
+      state: entry.state,
+      toolDefinitions: entry.source.manifest.tools ?? [],
+      skills: entry.source.manifest.skills ?? [],
+      tools: [] as string[],
+      ...Object.assign(
+        {},
+        ...this.extensions.map((extension) => extension.metadata?.(entry)),
+      ),
+      ...(entry.error ? { error: entry.error } : {}),
+    }));
+  }
+  available(
+    id: string,
+    projectId?: string,
+    visited = new Set<string>(),
+  ): boolean {
+    if (
+      visited.has(id) ||
+      this.extensions.some((extension) => extension.available?.(id) === false)
+    )
+      return false;
+    const entry = this.entries.get(id);
+    if (!entry || entry.state !== "active" || !this.enabled(id, projectId))
+      return false;
+    visited.add(id);
+    return (
+      this.serviceDependencies(entry).every((provider) =>
+        this.available(provider, projectId, new Set(visited)),
+      ) &&
+      (entry.source.manifest.dependencies ?? []).every(
+        (dep) =>
+          dep.optional || this.available(dep.id, projectId, new Set(visited)),
+      )
+    );
+  }
+  async reconcile(
+    wanted: ReadonlySet<string>,
+    bindings: import("@modera/contracts").ServiceBindings = this.bindings,
+  ): Promise<void> {
+    this.bindings = structuredClone(bindings);
+    // Revoke schemas and abort cooperatively before invoking plugin teardown.
+    for (const [id, entry] of this.entries) {
+      if (
+        !wanted.has(id) ||
+        this.serviceDependencies(entry).some(
+          (provider) => !wanted.has(provider),
+        ) ||
+        (entry.source.manifest.dependencies ?? []).some(
+          (dep) => !dep.optional && !wanted.has(dep.id),
+        )
+      )
+        await this.stop(entry);
+    }
+    for (const id of [...wanted].sort()) {
+      try {
+        await this.start(id, wanted, new Set());
+      } catch {
+        /* per-plugin status retains the error */
+      }
+    }
+    for (const [id, entry] of this.entries) {
+      for (const call of entry.calls)
+        if (!this.available(id, call.context.projectId))
+          call.controller.abort(new Error("PLUGIN_DISABLED"));
+    }
+    this.ui.reconcile();
+  }
+  async remove(id: string): Promise<void> {
+    const entry = this.entries.get(id);
+    if (entry) {
+      await this.stop(entry);
+      this.entries.delete(id);
+      for (const extension of this.extensions) extension.remove?.(id);
+    }
+  }
+  async close(): Promise<void> {
+    for (const entry of [...this.entries.values()].reverse())
+      await this.stop(entry);
+  }
+  async settingsAction(
+    id: string,
+    projectId: string | null,
+    action: { id: string; value?: string },
+  ): Promise<unknown> {
+    const entry = this.entries.get(id);
+    if (
+      !entry?.settings ||
+      !this.available(id, projectId ?? undefined) ||
+      !entry.settings.actions.includes(action.id)
+    )
+      throw new Error(
+        "Settings action unavailable; enable this plugin in the selected scope",
+      );
+    if (entry.calls.size >= 32) throw new Error("Plugin task limit reached");
+    const controller = new AbortController();
+    const context = {
+      ...(projectId ? { projectId } : {}),
+      signal: AbortSignal.any([
+        controller.signal,
+        entry.controller!.signal,
+        AbortSignal.timeout(
+          Math.max(1000, Math.min(120000, entry.settings.timeoutMs ?? 15000)),
+        ),
+      ]),
+    };
+    const call = { context, controller };
+    entry.calls.add(call);
+    try {
+      return await cancellable(
+        entry.settings.act(action, context),
+        context.signal,
+      );
+    } finally {
+      entry.calls.delete(call);
+    }
+  }
+  private async start(
+    id: string,
+    wanted: ReadonlySet<string>,
+    visiting: Set<string>,
+  ): Promise<void> {
+    const entry = this.entries.get(id);
+    if (!entry) throw new Error("Missing dependency: " + id);
+    if (visiting.has(id)) throw new Error("Circular dependency: " + id);
+    if (entry.state === "active") {
+      const desired = this.bindings[id] ?? {};
+      const aliases = Object.keys(entry.source.manifest.consumes ?? {}).filter(
+        (alias) => entry.source.manifest.consumes![alias]!.contract,
+      );
+      const changed = aliases.some(
+        (alias) =>
+          desired[alias]?.provider !==
+            entry.serviceBindings?.[alias]?.provider ||
+          desired[alias]?.service !== entry.serviceBindings?.[alias]?.service,
+      );
+      if (changed)
+        entry.error =
+          "Service bindings changed; restart or disable and enable the consumer to apply";
+      else if (entry.error?.startsWith("Service bindings changed;"))
+        delete entry.error;
+      return;
+    }
+    entry.serviceBindings = structuredClone(this.bindings[id] ?? {});
+    try {
+      visiting.add(id);
+      for (const dep of entry.source.manifest.dependencies ?? []) {
+        if (dep.optional && !wanted.has(dep.id)) continue;
+        const target = this.entries.get(dep.id);
+        if (!wanted.has(dep.id) || !target)
+          throw new Error("Enable dependency first: " + dep.id);
+        if (dep.version !== target.source.manifest.version)
+          throw new Error("Dependency version must match exactly: " + dep.id);
+        await this.start(dep.id, wanted, new Set(visiting));
+      }
+      // An optional service carries no dependency edge, so nothing has forced
+      // its provider to start yet, and a handle is injected once at activation
+      // and never re-issued. Order the provider first, softly: a provider that
+      // cannot start must leave the optional service silently absent instead
+      // of failing the consumer.
+      for (const [name, requirement] of Object.entries(
+        entry.source.manifest.consumes ?? {},
+      )) {
+        const owner = requirement.contract
+          ? entry.serviceBindings[name]?.provider
+          : serviceOwner(name, wanted);
+        if (
+          requirement.contract &&
+          !requirement.optional &&
+          (!owner || !wanted.has(owner))
+        )
+          throw new Error("Missing or disabled service binding: " + name);
+        if (
+          !owner ||
+          !wanted.has(owner) ||
+          owner === id ||
+          visiting.has(owner) ||
+          !this.entries.has(owner)
+        )
+          continue;
+        try {
+          await this.start(owner, wanted, new Set(visiting));
+        } catch {
+          /* an unsatisfiable optional service stays silent */
+        }
+      }
+      // A required service is declared together with a non-optional dependency,
+      // so the provider is already active and this check is deterministic
+      // rather than a race. `optional: true` is what buys the silent path.
+      for (const [name, requirement] of Object.entries(
+        entry.source.manifest.consumes ?? {},
+      )) {
+        if (requirement.optional) continue;
+        this.services.check(id, name, requirement, entry.serviceBindings[name]);
+      }
+      const module = await lifecycle(entry.source.load());
+      if (typeof module.activate !== "function")
+        throw new Error("Plugin must export activate()");
+      entry.module = module;
+      const controller = new AbortController();
+      entry.controller = controller;
+      const contributions = await lifecycle(
+        module.activate({
+          pluginId: id,
+          ...(this.revisions &&
+          entry.source.manifest.permissions.includes("plugins.manage")
+            ? {
+                revisions: {
+                  execute: async (
+                    command: import("@modera/contracts").RevisionCommand,
+                    context: ToolContext,
+                  ) => {
+                    if (!this.available(id, context.projectId))
+                      throw new Error("Revision capability unavailable");
+                    const signal = AbortSignal.any([
+                      context.signal,
+                      controller.signal,
+                    ]);
+                    signal.throwIfAborted();
+                    return this.revisions!.execute(command, {
+                      ...context,
+                      signal,
+                    });
+                  },
+                },
+              }
+            : {}),
+          ...Object.assign(
+            {},
+            ...this.extensions.map((extension) => extension.context?.(entry)),
+          ),
+          ...(entry.source.resourcePath
+            ? { resourcePath: entry.source.resourcePath }
+            : {}),
+          ...this.serviceHandles(id, entry),
+          ...(this.localData &&
+          entry.source.manifest.permissions.includes("storage.write")
+            ? { localData: this.localData(id, controller.signal) }
+            : {}),
+          ...(this.config ? { config: this.config(id) } : {}),
+          storagePath: await this.storagePath(id),
+          ...(this.webPages &&
+          entry.source.manifest.permissions.includes("browser.control")
+            ? { webPages: this.webPages(id) }
+            : {}),
+          ...(this.panels ? { panels: this.panels(id) } : {}),
+          grantedPermissions: new Set(entry.source.manifest.permissions),
+          signal: controller.signal,
+          invalidateUi: (sessionId) => {
+            if (!controller.signal.aborted)
+              this.changed({ owner: id, ...(sessionId ? { sessionId } : {}) });
+          },
+          runBackground: (context, task) => {
+            if (!this.available(id, context.projectId))
+              throw new Error("PLUGIN_DISABLED");
+            if (entry.calls.size >= 32)
+              throw new Error("Background task limit reached");
+            const cancellation = new AbortController();
+            const signal = AbortSignal.any([
+              controller.signal,
+              cancellation.signal,
+            ]);
+            const call = {
+              context: { ...context, signal },
+              controller: cancellation,
+            };
+            entry.calls.add(call);
+            const taskId = `${id}:${++this.taskSequence}`;
+            this.background.set(taskId, {
+              signal,
+              task: {
+                id: taskId,
+                owner: id,
+                sessionId: context.sessionId,
+                ...(context.projectId ? { projectId: context.projectId } : {}),
+                label: (context.label || entry.source.manifest.name).slice(
+                  0,
+                  160,
+                ),
+                startedAt: Date.now(),
+                stopping: false,
+              },
+            });
+            this.changed({ owner: id, sessionId: context.sessionId });
+            void Promise.resolve()
+              .then(() => task(signal))
+              .catch(() => {})
+              .finally(() => {
+                this.background.delete(taskId);
+                entry.calls.delete(call);
+                this.changed({ owner: id, sessionId: context.sessionId });
+              });
+          },
+        }),
+      );
+      const supported = new Set([
+        "services",
+        "settings",
+        "openers",
+        "translations",
+        "ui",
+        ...this.extensions.flatMap(
+          (extension) => extension.contributionKeys ?? [],
+        ),
+      ]);
+      for (const key of Object.keys(contributions ?? {}))
+        if (!supported.has(key))
+          throw new Error(
+            "Unsupported contribution; host extension required: " + key,
+          );
+      for (const extension of this.extensions)
+        extension.activate?.(entry, contributions);
+      if (contributions?.settings) {
+        if (
+          (contributions.settings.timeoutMs !== undefined &&
+            !Number.isFinite(contributions.settings.timeoutMs)) ||
+          !entry.source.manifest.settings ||
+          contributions.settings.actions.length > 20 ||
+          typeof contributions.settings.act !== "function"
+        )
+          throw new Error("Invalid settings contribution");
+        entry.settings = contributions.settings;
+      }
+      if (contributions?.openers?.length) {
+        if (
+          contributions.openers.length > 4 ||
+          contributions.openers.some(
+            (item) =>
+              typeof item.id !== "string" ||
+              !item.id.startsWith(id + ".") ||
+              item.id.length > 80 ||
+              typeof item.label !== "string" ||
+              !item.label.trim() ||
+              item.label.length > 80 ||
+              typeof item.available !== "function" ||
+              typeof item.open !== "function",
+          )
+        )
+          throw new Error("Invalid opener contributions");
+        if (!entry.source.manifest.permissions.includes("process.spawn"))
+          throw new Error("Opener contribution requires process.spawn");
+        entry.disposers.push(this.openers.register(id, contributions.openers));
+      }
+      if (contributions?.services) {
+        const services = Object.entries(contributions.services);
+        if (services.length > 8) throw new Error("Too many plugin services");
+        for (const [name, service] of services) {
+          if (
+            !service ||
+            typeof service !== "object" ||
+            !service.methods ||
+            typeof service.methods !== "object" ||
+            !Number.isSafeInteger(service.apiVersion)
+          )
+            throw new Error("Invalid service contribution: " + name);
+          const advertised = entry.source.manifest.provides?.[name];
+          if (service.contract || advertised) {
+            if (
+              !advertised ||
+              service.contract !== advertised.contract ||
+              service.apiVersion !== advertised.apiVersion ||
+              (service.transport ?? "clone") !==
+                (advertised.transport ?? "clone")
+            )
+              throw new Error(
+                "Service contribution differs from manifest: " + name,
+              );
+          }
+          // The provider must already hold what it asks callers to hold.
+          for (const implementation of [
+            ...Object.values(service.methods),
+            ...Object.values(service.events ?? {}),
+          ])
+            if (
+              !(implementation?.requiredPermissions ?? []).every((permission) =>
+                entry.source.manifest.permissions.includes(permission),
+              )
+            )
+              throw new Error("Undeclared service permission");
+        }
+        entry.disposers.push(
+          this.services.register(id, contributions.services, controller.signal),
+        );
+      }
+      for (const name of Object.keys(entry.source.manifest.provides ?? {}))
+        if (!Object.hasOwn(contributions?.services ?? {}, name))
+          throw new Error("Missing advertised service: " + name);
+      for (const translation of contributions?.translations ?? [])
+        entry.disposers.push(this.translations.register(id, translation));
+      if ((contributions?.ui?.length ?? 0) > 20)
+        throw new Error("Too many UI contributions");
+      for (const ui of contributions?.ui ?? []) {
+        if (
+          ui.frontend &&
+          (!Object.hasOwn(entry.source.manifest.frontends ?? {}, ui.frontend) ||
+            !entry.source.readFrontend)
+        )
+          throw new Error(
+            "UI frontend must be declared and supplied by its plugin",
+          );
+        if (
+          !ui.requiredPermissions.every((permission) =>
+            entry.source.manifest.permissions.includes(permission),
+          )
+        )
+          throw new Error("Undeclared UI permission");
+        entry.disposers.push(
+          this.ui.register(
+            id,
+            {
+              ...ui,
+              render: (request, context) =>
+                ui.render(request, {
+                  ...context,
+                  ...Object.assign(
+                    {},
+                    ...this.extensions.map((extension) =>
+                      extension.contextData?.(context.projectId),
+                    ),
+                  ),
+                }),
+              ...(ui.act
+                ? {
+                    act: (action, context, request) =>
+                      ui.act!(
+                        action,
+                        {
+                          ...context,
+                          ...Object.assign(
+                            {},
+                            ...this.extensions.map((extension) =>
+                              extension.contextData?.(context.projectId),
+                            ),
+                          ),
+                        },
+                        request,
+                      ),
+                  }
+                : {}),
+            },
+            controller.signal,
+          ),
+        );
+      }
+      entry.state = "active";
+      delete entry.error;
+    } catch (cause) {
+      await this.stop(entry);
+      entry.state = "error";
+      entry.error = String(cause);
+      throw cause;
+    }
+  }
+  private async stop(
+    entry: PluginRuntimeEntry,
+    stopping = new Set<string>(),
+  ): Promise<void> {
+    const id = entry.source.manifest.id;
+    if (stopping.has(id)) return;
+    stopping.add(id);
+    // Required consumers must release handles before a provider instance goes away.
+    for (const dependent of this.entries.values())
+      if (
+        dependent.state === "active" &&
+        (this.serviceDependencies(dependent).includes(id) ||
+          dependent.source.manifest.dependencies?.some(
+            (dep) => !dep.optional && dep.id === id,
+          ))
+      )
+        await this.stop(dependent, stopping);
+    delete entry.settings;
+    entry.state = "inactive";
+    entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
+    for (const dispose of entry.disposers.splice(0).reverse()) dispose();
+    const module = entry.module;
+    delete entry.module;
+    delete entry.controller;
+    try {
+      if (module?.deactivate) await lifecycle(module.deactivate());
+    } catch (cause) {
+      entry.state = "error";
+      entry.error = String(cause);
+    }
+  }
+}

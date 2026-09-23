@@ -1,0 +1,70 @@
+import { expect, it } from "vitest";
+import type { Conversation, PluginHistoryApi, SessionId } from "@modera/contracts";
+import { ToolRegistry } from "@modera/agent-host";
+
+import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
+import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
+import { PluginHistoryService } from "../apps/desktop/src/main/services/plugin-history-service";
+
+const id = "11111111-1111-4111-8111-111111111111" as SessionId;
+const other = "22222222-2222-4222-8222-222222222222" as SessionId;
+const context = { projectId: "p", sessionId: "current", runId: "r", signal: new AbortController().signal };
+const conversation = (sessionId: SessionId, projectId: string, content: string): Conversation => ({ id: sessionId, projectId, title: "history", createdAt: "2026-09-14", updatedAt: "2026-09-14", messages: [{ id: "u", role: "user", content, createdAt: "2026-09-14", thinking: "private reasoning" }] });
+function setup(values: Conversation[]) {
+  const records = new Map(values.map(value => [value.id, value]));
+  const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
+  return { records, history: new PluginHistoryService(service) };
+}
+
+it("searches and reads only visible project messages", async () => {
+  const { records, history } = setup([conversation(id, "p", "配置路径 config/runtime.toml"), conversation(other, "other", "配置路径 secret.toml")]);
+  const result = await history.execute({ action: "search", query: "配置路径" }, context) as { matches: { sessionId: string; messageId: string }[] };
+  expect(result.matches.map(item => item.sessionId)).toEqual([id]);
+  expect(await history.execute({ action: "read", sessionId: result.matches[0]!.sessionId, messageId: result.matches[0]!.messageId }, context)).toMatchObject({ text: "配置路径 config/runtime.toml", nextOffset: null });
+  await expect(history.execute({ action: "read", sessionId: other, messageId: "u" }, context)).rejects.toThrow("unavailable");
+  expect(JSON.stringify(await history.execute({ action: "read", sessionId: id, messageId: "u" }, context))).not.toContain("private reasoning");
+  records.set(id, { ...records.get(id)!, deletedAt: "now" });
+  expect(await history.execute({ action: "search", query: "配置路径" }, context)).toMatchObject({ matches: [] });
+  await expect(history.execute({ action: "read", sessionId: id, messageId: "u" }, context)).rejects.toThrow("unavailable");
+});
+
+it("pages search beyond 1000 messages and long reads without crossing project cursors", async () => {
+  const value = conversation(id, "p", "unused");
+  const { history } = setup([{ ...value, messages: Array.from({ length: 1002 }, (_, index) => ({ id: String(index), role: "user" as const, content: index === 0 ? "needle" + "x".repeat(4500) : "noise", createdAt: "2026-09-14" })) }]);
+  const page = await history.execute({ action: "search", query: "needle" }, context) as { nextCursor: string; matches: unknown[] };
+  expect(page.matches).toEqual([]);
+  const next = await history.execute({ action: "search", query: "needle", cursor: page.nextCursor }, context) as { matches: { messageId: string }[] };
+  expect(next.matches[0]!.messageId).toBe("0");
+  await expect(history.execute({ action: "search", query: "needle", cursor: page.nextCursor }, { ...context, projectId: "other" })).rejects.toThrow("cursor");
+  const read = await history.execute({ action: "read", sessionId: id, messageId: "0" }, context) as { text: string; nextOffset: number };
+  expect(read.text).toHaveLength(4000);
+  expect(await history.execute({ action: "read", sessionId: id, messageId: "0", offset: read.nextOffset }, context)).toMatchObject({ text: "x".repeat(506), nextOffset: null });
+});
+
+it("redacts recognized secrets and honors cancellation", async () => {
+  const { history } = setup([conversation(id, "p", "token sk-" + "x".repeat(24))]);
+  expect(await history.execute({ action: "read", sessionId: id, messageId: "u" }, context)).toMatchObject({ text: "token [REDACTED]" });
+  await expect(history.execute({ action: "search", query: "token" }, { ...context, signal: AbortSignal.abort() })).rejects.toThrow();
+});
+
+it("drops hits deleted while searching and rejects stale pagination", async () => {
+  let reads = 0;
+  const value = conversation(id, "p", "needle");
+  const history = new PluginHistoryService({ list: async () => [value], get: async () => ++reads === 1 ? value : null });
+  expect(await history.execute({ action: "search", query: "needle" }, context)).toMatchObject({ matches: [] });
+  const stale = Buffer.from(JSON.stringify({ projectId: "p", query: "needle", sessionId: id, updatedAt: "old", messageIndex: 0 })).toString("base64url");
+  await expect(history.execute({ action: "search", query: "needle", cursor: stale }, context)).rejects.toThrow("restart");
+});
+
+it("exposes history only with permission and revokes retained handles on disable", async () => {
+  for (const permitted of [false, true]) {
+    let api: PluginHistoryApi | undefined;
+    const runtime = new PluginRuntime(new ToolRegistry(), () => true, async () => "unused", undefined, undefined, undefined, undefined, { execute: async () => ({ matches: [] }) });
+    runtime.add({ manifest: { apiVersion: 1, id: "test.history", name: "history", version: "1", main: "index.cjs", permissions: permitted ? ["history.read"] : [] }, load: async () => ({ activate: async host => { api = host.history; } }) });
+    await runtime.reconcile(new Set(["test.history"]));
+    if (permitted) expect(await api!.execute({ action: "search", query: "x" }, context)).toEqual({ matches: [] });
+    else expect(api).toBeUndefined();
+    await runtime.close();
+    if (permitted) await expect(api!.execute({ action: "search", query: "x" }, context)).rejects.toThrow();
+  }
+});

@@ -1,0 +1,187 @@
+import { expect, it, vi } from "vitest";
+vi.mock("electron", () => ({
+  BrowserWindow: {},
+  WebContentsView: class {},
+  dialog: {},
+  session: {},
+}));
+import { SurfaceService } from "../apps/desktop/src/main/plugin-surfaces/surface-service";
+
+function fixture() {
+  const parent = { id: 1 };
+  // Exercise the actual admission path without spawning native windows.
+  const service = Object.create(SurfaceService.prototype);
+  service.entries = new Map();
+  service.pending = new Map();
+  service.conversations = { get: async () => ({ projectId: "p" }) };
+  service.plugins = {
+    uiList: () => [
+      { id: "panel", slot: "panel" },
+      { id: "tool", slot: "tool.result" },
+    ],
+  };
+  let next = 0;
+  service.create = vi.fn(async (_parent, request) => {
+    const id = String(++next);
+    service.entries.set(id, {
+      id,
+      parent,
+      owner: request.id,
+      request,
+      projectId: "kind" in request ? (request.projectId ?? "") : "p",
+      view: {
+        setVisible: vi.fn(),
+        webContents: {
+          isDestroyed: () => false,
+          send: vi.fn(),
+          executeJavaScript: vi.fn().mockResolvedValue(undefined),
+        },
+      },
+      slot:
+        "kind" in request
+          ? "settings"
+          : request.id === "panel"
+            ? "panel"
+            : "tool.result",
+    });
+    return id;
+  });
+  return { parent, service };
+}
+
+it("admits more than eight persistent tabs alongside settings and tool UI", async () => {
+  const { parent, service } = fixture();
+  for (let i = 0; i < 24; i++)
+    await service.mount(parent, { id: "panel", sessionId: "s" });
+  await expect(
+    service.mount(parent, { kind: "settings", id: "settings" }),
+  ).resolves.toBeDefined();
+  await expect(
+    service.mount(parent, { id: "tool", sessionId: "s" }),
+  ).resolves.toBeDefined();
+  await expect(
+    service.mount(parent, { id: "panel", sessionId: "s" }),
+  ).resolves.toBeDefined();
+  service.entries.delete("1");
+  await expect(
+    service.mount(parent, { id: "panel", sessionId: "s" }),
+  ).resolves.toBeDefined();
+});
+
+it("serializes overlapping snapshots and actions without rejecting normal concurrency", async () => {
+  const { service } = fixture();
+  const sender = {};
+  const entry = {
+    id: "s",
+    view: { webContents: sender },
+    request: { id: "panel", sessionId: "s" },
+    calls: 0,
+    lastCall: 0,
+  };
+  service.entries.set("s", entry);
+  let active = 0;
+  let peak = 0;
+  service.requestUi = vi.fn(async () => {
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    active--;
+    return { title: "ok" };
+  });
+  await Promise.all(
+    Array.from({ length: 24 }, (_, i) =>
+      service.invoke(sender, i % 2 ? { id: "visit" } : undefined),
+    ),
+  );
+  expect(peak).toBe(1);
+  expect(service.requestUi).toHaveBeenCalledTimes(24);
+  expect(service.entries.get("s").queuedRequests).toBe(0);
+});
+
+it("releases failed requests and rejects queued work after the surface closes", async () => {
+  const { service } = fixture();
+  const sender = {};
+  service.entries.set("s", {
+    id: "s",
+    view: { webContents: sender },
+    request: { id: "panel" },
+    calls: 0,
+    lastCall: 0,
+  });
+  service.requestUi = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("failed"))
+    .mockResolvedValue({ title: "ok" });
+  const results = await Promise.allSettled([
+    service.invoke(sender),
+    service.invoke(sender),
+  ]);
+  expect(results.map((r) => r.status)).toEqual(["rejected", "fulfilled"]);
+  service.requestUi.mockImplementation(async () => {
+    service.entries.delete("s");
+    return {};
+  });
+  const closed = await Promise.allSettled([
+    service.invoke(sender),
+    service.invoke(sender),
+  ]);
+  expect(
+    closed.every(
+      (r) => r.status === "rejected" && r.reason.message === "Frontend closed",
+    ),
+  ).toBe(true);
+});
+
+it("counts in-flight inline mounts and releases reservations after failure", async () => {
+  const { parent, service } = fixture();
+  const rejects: ((reason: Error) => void)[] = [];
+  service.create.mockImplementation(
+    () =>
+      new Promise((_resolve, fail) => {
+        rejects.push(fail);
+      }),
+  );
+  const pending = Array.from({ length: 8 }, () =>
+    service.mount(parent, { id: "tool", sessionId: "s" }),
+  );
+  const failures = pending.map((item) =>
+    expect(item).rejects.toThrow("load failed"),
+  );
+  await expect(
+    service.mount(parent, { id: "tool", sessionId: "s" }),
+  ).rejects.toThrow("8 pending");
+  rejects.forEach((reject) => reject(new Error("load failed")));
+  await Promise.all(failures);
+  service.create.mockResolvedValue("recovered");
+  await expect(
+    service.mount(parent, { id: "tool", sessionId: "s" }),
+  ).resolves.toBe("recovered");
+});
+
+it("caches settings surfaces by plugin identity without a count limit", async () => {
+  const { parent, service } = fixture();
+  const first = await service.mount(parent, {
+    kind: "settings",
+    id: "settings",
+    projectId: "p",
+    locale: "en",
+  });
+  service.close(parent, first);
+  const reopened = await service.mount(parent, {
+    kind: "settings",
+    id: "settings",
+    projectId: "p",
+    locale: "zh-CN",
+  });
+  expect(reopened).toBe(first);
+  expect(service.create).toHaveBeenCalledTimes(1);
+  expect(service.entries.get(first).request.locale).toBe("zh-CN");
+  for (let i = 0; i < 12; i++)
+    await expect(
+      service.mount(parent, {
+        kind: "settings",
+        id: `settings-${i}`,
+        projectId: "p",
+        locale: "en",
+      }),
+    ).resolves.toBeDefined();
+});

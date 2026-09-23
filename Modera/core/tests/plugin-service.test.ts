@@ -1,0 +1,174 @@
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { afterEach, describe, expect, it } from "vitest";
+import { ToolRegistry } from "@modera/agent-host";
+import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
+import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin-source";
+
+const roots: string[] = [];
+afterEach(async () => {
+  for (const root of roots.splice(0))
+    await rm(root, { recursive: true, force: true });
+});
+async function setup() {
+  const root = await mkdtemp(join(tmpdir(), "modera-plugin-test-"));
+  roots.push(root);
+  const directory = join(root, "plugin");
+  await mkdir(directory);
+  const manifest = {
+    apiVersion: 1,
+    id: "example.local",
+    name: "Local",
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: [],
+  };
+  await writeFile(join(directory, "plugin.json"), JSON.stringify(manifest));
+  await writeFile(
+    join(directory, "index.cjs"),
+    "exports.activate = async () => ({tools: [{definition: {id:'local_echo',title:'Echo',description:'Echo',inputSchema:{type:'object'},requiredPermissions:[]}, execute:async x=>x}]});",
+  );
+  // Two projects, so a project layer has somewhere to live.
+  const projects = ["one", "two"].map((id) => ({ id, path: join(root, id) }));
+  for (const project of projects)
+    await mkdir(project.path, { recursive: true });
+  const registry = new ToolRegistry();
+  const service = new PluginService(
+    join(root, "prefs.json"),
+    join(root, "storage"),
+    registry,
+    [],
+    { projects: () => projects },
+  );
+  await service.initialize();
+  return { root, directory, manifest, service, registry, projects };
+}
+describe("local plugin service", () => {
+  it("persists global defaults and project overrides, removes without deleting source", async () => {
+    const { root, directory, service, registry, projects } = await setup();
+    await service.importDirectory(directory);
+    expect(registry.entries()).toHaveLength(0);
+    await service.setEnabled("example.local", "one", true);
+    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
+    expect(service.list("two").plugins[0]?.effectiveEnabled).toBe(false);
+    // A project's own layer travels with the project, so a fresh service that
+    // is handed the same projects resolves the same result.
+    const reopened = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      new ToolRegistry(),
+      [],
+      { projects: () => projects },
+    );
+    await reopened.initialize();
+    expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(true);
+    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", "one", false);
+    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+    expect(service.list("two").plugins[0]?.effectiveEnabled).toBe(true);
+    await service.setEnabled("example.local", "one", null);
+    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
+    await service.uninstall("example.local");
+    expect(registry.entries()).toHaveLength(0);
+    expect((await localPluginSource(directory)).manifest.id).toBe(
+      "example.local",
+    );
+    await reopened.close();
+  });
+  it("stops resolving a project once it is no longer known", async () => {
+    const { service, registry, projects, directory } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", "one", true);
+    expect(registry.entries()).toHaveLength(1);
+    // The project is gone from the app, so its layer is no longer merged in.
+    projects.splice(
+      projects.findIndex((item) => item.id === "one"),
+      1,
+    );
+    await service.forgetProject("one");
+    expect(registry.entries()).toHaveLength(0);
+    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+  });
+  it("does not evaluate code during discovery and reports activation errors", async () => {
+    const { directory, service } = await setup();
+    await writeFile(
+      join(directory, "index.cjs"),
+      "throw new Error('broken plugin')",
+    );
+    await service.importDirectory(directory);
+    expect(service.list("one").plugins[0]?.state).toBe("inactive");
+    await service.setEnabled("example.local", null, true);
+    expect(service.list("one").plugins[0]?.error).toContain("broken plugin");
+  });
+  it("rejects entry traversal, manifest changes and duplicate imports", async () => {
+    const { root, directory, manifest, service } = await setup();
+    await service.importDirectory(directory);
+    await expect(service.importDirectory(directory)).rejects.toThrow(
+      "already installed",
+    );
+    const source = await localPluginSource(directory);
+    await writeFile(
+      join(directory, "plugin.json"),
+      JSON.stringify({ ...manifest, name: "Changed" }),
+    );
+    await expect(source.load()).rejects.toThrow("Manifest changed");
+    await writeFile(
+      join(root, "outside.cjs"),
+      "exports.activate = async()=>{}",
+    );
+    await writeFile(
+      join(directory, "plugin.json"),
+      JSON.stringify({ ...manifest, main: "../outside.cjs" }),
+    );
+    await expect(localPluginSource(directory)).rejects.toThrow("inside");
+  });
+});
+
+it("uninstalls optional development plugins persistently without deleting source; protects core", async () => {
+  const { root, directory, service } = await setup();
+  await service.close();
+  const create = () =>
+    new PluginService(
+      join(root, "dev-prefs.json"),
+      join(root, "dev-storage"),
+      new ToolRegistry(),
+      [],
+      { pluginDirectories: [root], removableDirectories: ["plugin"] },
+    );
+  const dev = create();
+  await dev.initialize();
+  expect(
+    dev.list("one").plugins.find((p) => p.manifest.id === "example.local")
+      ?.removable,
+  ).toBe(true);
+  await dev.uninstall("example.local");
+  await dev.close();
+  expect((await localPluginSource(directory)).manifest.id).toBe(
+    "example.local",
+  );
+  const restarted = create();
+  await restarted.initialize();
+  expect(
+    restarted
+      .list("one")
+      .plugins.some((p) => p.manifest.id === "example.local"),
+  ).toBe(false);
+  await restarted.importDirectory(directory);
+  expect(
+    restarted
+      .list("one")
+      .plugins.some((p) => p.manifest.id === "example.local"),
+  ).toBe(true);
+  await restarted.close();
+  const core = new PluginService(
+    join(root, "core-prefs.json"),
+    join(root, "core-storage"),
+    new ToolRegistry(),
+    [],
+    { pluginDirectories: [root] },
+  );
+  await core.initialize();
+  await expect(core.uninstall("example.local")).rejects.toThrow("Core plugins");
+  await core.close();
+});

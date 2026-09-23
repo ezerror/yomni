@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "id": "example.pass-through-agent",
+  "name": "Pass-through Agent example",
+  "version": "0.1.0",
+  "main": "dist/index.cjs",
+  "permissions": [],
+  "provides": {
+    "example.pass-through-agent.runtime": {
+      "contract": "modera.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  }
+}

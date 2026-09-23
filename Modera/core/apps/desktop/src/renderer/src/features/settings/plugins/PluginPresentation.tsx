@@ -1,0 +1,130 @@
+import type { ReactNode } from "react";
+import type {
+  PluginManifest,
+  ToolDefinition,
+  SkillDefinition,
+} from "@modera/contracts";
+import { useTranslation } from "react-i18next";
+import { ArrowLeft, FileText } from "lucide-react";
+import { ToolIcon } from "../../chat/ToolIcon";
+import { ExtensionIcon } from "./ExtensionVisuals";
+import { ExtensionPoints } from "./ExtensionPoints";
+
+export function PluginPresentation({
+  manifest,
+  onBack,
+  backLabel,
+  actions,
+}: {
+  manifest: PluginManifest;
+  onBack(): void;
+  backLabel?: string;
+  actions?: ReactNode;
+}) {
+  const { t } = useTranslation("core");
+  return (
+    <>
+      <button className="extension-back" onClick={onBack}>
+        <ArrowLeft size={16} />
+        {backLabel ?? t("extensions.back")}
+      </button>
+      <ExtensionIcon
+        icon={manifest.icon}
+        kind={manifest.kind === "skill" ? "skill" : "plugin"}
+        large
+      />
+      <header className="extension-detail-heading">
+        <div>
+          <h1>{manifest.name}</h1>
+          <p>{manifest.description}</p>
+        </div>
+        <div className="plugin-detail-actions">{actions}</div>
+      </header>
+      {manifest.banner && (
+        <img
+          className="plugin-banner"
+          src={manifest.banner}
+          alt={manifest.name}
+        />
+      )}
+      <ExtensionPoints manifest={manifest} />
+    </>
+  );
+}
+
+export function PluginInformation({
+  manifest,
+  tools = manifest.tools ?? [],
+  skills = manifest.skills ?? [],
+  source,
+}: {
+  manifest: PluginManifest;
+  tools?: readonly ToolDefinition[];
+  skills?: readonly SkillDefinition[];
+  source?: string;
+}) {
+  const { t } = useTranslation("core");
+  return (
+    <>
+      <section>
+        <h2>
+          SKILL <small>{skills.length}</small>
+        </h2>
+        {skills.length ? (
+          skills.map((entry) => (
+            <div className="capability-row" key={entry.id}>
+              <FileText size={19} />
+              <div>
+                <strong>{entry.name}</strong>
+                <p>{entry.description}</p>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="extension-empty">{t("extensions.noSkills")}</p>
+        )}
+      </section>
+      <section>
+        <h2>
+          TOOL <small>{tools.length}</small>
+        </h2>
+        {tools.length ? (
+          tools.map((tool) => (
+            <details className="capability-row tool-capability" key={tool.id}>
+              <summary>
+                <ToolIcon name={tool.presentation?.icon} size={17} />
+                <div>
+                  <strong>{tool.title}</strong>
+                  <small>{tool.id}</small>
+                </div>
+              </summary>
+              <p>{tool.description}</p>
+              <pre>{JSON.stringify(tool.inputSchema, null, 2)}</pre>
+            </details>
+          ))
+        ) : (
+          <p className="extension-empty">{t("extensions.noTools")}</p>
+        )}
+      </section>
+      <section>
+        <h2>{t("extensions.information")}</h2>
+        <dl className="extension-metadata">
+          <dt>ID</dt>
+          <dd>{manifest.id}</dd>
+          <dt>{t("extensions.author")}</dt>
+          <dd>{manifest.author ?? "—"}</dd>
+          <dt>{t("extensions.version")}</dt>
+          <dd>{manifest.version}</dd>
+          {source && (
+            <>
+              <dt>{t("extensions.source")}</dt>
+              <dd>{source}</dd>
+            </>
+          )}
+          <dt>{t("extensions.permissions")}</dt>
+          <dd>{manifest.permissions.join(", ") || "—"}</dd>
+        </dl>
+      </section>
+    </>
+  );
+}

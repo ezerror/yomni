@@ -1,0 +1,92 @@
+import type { AgentEvent } from "@modera/contracts";
+type ToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
+export function codexTool(
+  method: string,
+  params: Record<string, any>,
+): ToolEvent | undefined {
+  const item = params.item;
+  if (
+    !["item/started", "item/completed"].includes(method) ||
+    !item?.id ||
+    !["commandExecution", "fileChange", "mcpToolCall", "webSearch"].includes(
+      item.type,
+    )
+  )
+    return;
+  return {
+    type: "external-tool",
+    id: item.id,
+    name: item.type,
+    input: item.command ?? item.arguments ?? item.changes ?? item.query ?? {},
+    status:
+      method === "item/started"
+        ? "running"
+        : item.status === "failed" || item.status === "declined"
+          ? "failed"
+          : "completed",
+    output: String(
+      item.aggregatedOutput ??
+        (item.result
+          ? JSON.stringify(item.result)
+          : (item.error?.message ?? "")),
+    ),
+  };
+}
+export function acpTool(update: Record<string, any>): ToolEvent | undefined {
+  if (
+    !["tool_call", "tool_call_update"].includes(update.sessionUpdate) ||
+    !update.toolCallId
+  )
+    return;
+  const output = (update.content ?? [])
+    .map(
+      (item: any) =>
+        item.content?.text ??
+        (item.type === "diff" ? `${item.path}\n${item.newText}` : ""),
+    )
+    .filter(Boolean)
+    .join("\n");
+  return {
+    type: "external-tool",
+    id: update.toolCallId,
+    name: update.title ?? update.kind ?? "tool",
+    input: update.rawInput,
+    status:
+      update.status === "completed"
+        ? "completed"
+        : update.status === "failed"
+          ? "failed"
+          : "running",
+    output,
+  };
+}
+export function claudeTools(message: Record<string, any>): ToolEvent[] {
+  if (!["assistant", "user"].includes(message.type)) return [];
+  if (!Array.isArray(message.message?.content)) return [];
+  return message.message.content.flatMap((block: any): ToolEvent[] => {
+    if (block.type === "tool_use")
+      return [
+        {
+          type: "external-tool",
+          id: block.id,
+          name: block.name,
+          input: block.input,
+          status: "running",
+        },
+      ];
+    if (block.type === "tool_result")
+      return [
+        {
+          type: "external-tool",
+          id: block.tool_use_id,
+          name: "tool",
+          status: block.is_error ? "failed" : "completed",
+          output:
+            typeof block.content === "string"
+              ? block.content
+              : JSON.stringify(block.content ?? []),
+        },
+      ];
+    return [];
+  });
+}

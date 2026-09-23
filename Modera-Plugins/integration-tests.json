@@ -1,0 +1,19 @@
+[
+  "plugins/default-agent/tests/adaptive-tool-results.test.ts",
+  "plugins/default-agent/tests/capability-guidance.test.ts",
+  "plugins/default-agent/tests/context-full-tools.test.ts",
+  "plugins/default-agent/tests/model-runtime-budget.test.ts",
+  "plugins/default-agent/tests/plugin-context-loop.test.ts",
+  "plugins/default-agent/tests/prompt-section-registry.test.ts",
+  "plugins/default-agent/tests/recovery-budget.test.ts",
+  "plugins/default-agent/tests/run-budget.test.ts",
+  "plugins/default-agent/tests/tool-checkpoint-boundary.test.ts",
+  "plugins/default-agent/tests/tool-scheduler.test.ts",
+  "plugins/interaction/tests/user-interaction.test.ts",
+  "plugins/search/tests/search-missing-binary.test.ts",
+  "plugins/terminal/tests/terminal-plugin.test.ts",
+  "plugins/terminal/tests/terminal-sessions.test.ts",
+  "plugins/websearch/tests/chat-feedback.test.ts",
+  "plugins/websearch/tests/websearch-browser.test.ts",
+  "plugins/workspace/tests/workspace-write.test.ts"
+]

@@ -1,0 +1,78 @@
+import { expect, it } from "vitest";
+import type { ChatMessage } from "@modera/contracts";
+import { projectProcess } from "../apps/desktop/src/renderer/src/features/chat/processProjection";
+const message = (
+  id: string,
+  content: string,
+  extra: Partial<ChatMessage> = {},
+): ChatMessage => ({ id, role: "assistant", content, createdAt: "", ...extra });
+
+it("keeps commentary as body text, merges consecutive tool rounds, and renders final once", () => {
+  const raw = [
+    message("a", "Inspecting project", {
+      thinking: "Plan",
+      toolCalls: [{ id: "c1", name: "workspace_read", input: {} }],
+    }),
+    message("b", "", {
+      toolCalls: [{ id: "c2", name: "grep_search", input: {} }],
+    }),
+    message("c", "Applying the fix", {
+      toolCalls: [{ id: "c3", name: "workspace_edit", input: {} }],
+    }),
+    message("d", "Done", { thinking: "Verified" }),
+  ];
+  const before = JSON.stringify(raw);
+  const result = projectProcess(raw, false);
+  expect(result.final?.id).toBe("d");
+  expect(result.items.map((i) => i.kind)).toEqual([
+    "message",
+    "message",
+    "tools",
+    "message",
+    "tools",
+    "message",
+  ]);
+  expect(
+    result.items
+      .filter((i) => i.kind === "message")
+      .map((i) => i.message.content),
+  ).toEqual(["", "Inspecting project", "Applying the fix", ""]);
+  const first = result.items[2]!;
+  expect(first.kind === "tools" && first.calls.map((c) => c.id)).toEqual([
+    "c1",
+    "c2",
+  ]);
+  expect(JSON.stringify(raw)).toBe(before);
+});
+
+it("does not call a provider commentary phase a final answer", () => {
+  expect(
+    projectProcess(
+      [message("a", "Still working", { phase: "commentary" })],
+      false,
+    ).final,
+  ).toBeUndefined();
+  expect(projectProcess([message("a", "Done")], false).final?.content).toBe(
+    "Done",
+  );
+  expect(
+    projectProcess([message("a", "Streaming")], true).final,
+  ).toBeUndefined();
+});
+
+it("places thought before commentary and tools", () => {
+  const r = projectProcess(
+    [
+      message("a", "progress", {
+        thinking: "plan",
+        toolCalls: [{ id: "c", name: "read", input: {} }],
+      }),
+    ],
+    true,
+  );
+  expect(
+    r.items.map((i) =>
+      i.kind === "message" ? i.message.thinking || i.message.content : "tools",
+    ),
+  ).toEqual(["plan", "progress", "tools"]);
+});

@@ -1,0 +1,153 @@
+import { useRunStreams } from "../features/chat/useRunStreams";
+import { useGlobalModel } from "./useGlobalModel";
+import { useState, useEffect } from "react";
+import { PanelProvider } from "../features/panels/PanelProvider";
+import { PanelDock } from "../features/panels/PanelDock";
+import { PluginUiProvider } from "../features/plugin-ui/PluginUiProvider";
+import { useProjects } from "../features/projects/useProjects";
+import { ProjectPicker } from "../features/projects/ProjectPicker";
+import { Sidebar } from "./Sidebar";
+import { ChatWorkspace } from "../features/chat/ChatWorkspace";
+import { useConversations } from "../features/chat/useConversations";
+import { useModelProfiles } from "../features/settings/models/useModelProfiles";
+import {
+  SettingsPage,
+  type SettingsSection,
+} from "../features/settings/SettingsPage";
+
+export function App(): React.JSX.Element {
+  const projects = useProjects();
+  if (!projects.snapshot)
+    return (
+      <main className="shell">
+        <p role="status">{projects.error || "Modera…"}</p>
+      </main>
+    );
+  return (
+    <ProjectApp
+      projectId={projects.snapshot.activeId}
+      picker={
+        <ProjectPicker
+          snapshot={projects.snapshot}
+          busy={projects.busy}
+          error={projects.error}
+          perform={projects.perform}
+        />
+      }
+    />
+  );
+}
+function ProjectApp({
+  projectId,
+  picker,
+}: {
+  projectId: string;
+  picker: React.ReactNode;
+}): React.JSX.Element {
+  const conversations = useConversations(projectId);
+  const api = useModelProfiles();
+  const streams = useRunStreams(conversations.refresh);
+  const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
+  const [settingsPage, setSettingsPage] = useState("");
+  const [sourceTarget, setSourceTarget] = useState<{
+    sessionId: string;
+    messageId: string;
+    key: number;
+  }>();
+  useEffect(
+    () =>
+      window.modera.surfaces.onOpenSettings((value) => {
+        setSettingsPage(value.page);
+        setSettings(`plugin:${value.id}`);
+      }),
+    [],
+  );
+  const [settings, setSettings] = useState<SettingsSection | null>(null);
+  return (
+    <main className="shell">
+      <Sidebar
+        projects={picker}
+        items={conversations.items}
+        activeId={conversations.active?.id}
+        settingsOpen={settings !== null}
+        archived={conversations.archived}
+        onArchiveView={conversations.setArchived}
+        onUpdate={conversations.update}
+        onDelete={conversations.remove}
+        onNew={() => {
+          setSourceTarget(undefined);
+          conversations.newDraft();
+          setSettings(null);
+        }}
+        onSelect={(id) => {
+          setSourceTarget(undefined);
+          void conversations.select(id);
+          setSettings(null);
+        }}
+        onSettings={() => setSettings("general")}
+      />
+      <div className="content-slot">
+        <PluginUiProvider
+          projectId={projectId}
+          sessionId={conversations.active?.id ?? ""}
+          openConversation={async (id, messageId) => {
+            const source = await window.modera.conversations
+              .get(id as import("@modera/contracts").SessionId)
+              .catch(() => null);
+            if (!source || source.projectId !== projectId || source.deletedAt)
+              return false;
+            if (
+              messageId &&
+              !source.messages.some((message) => message.id === messageId)
+            )
+              return false;
+            await conversations.select(source.id);
+            setSourceTarget(
+              messageId
+                ? { sessionId: id, messageId, key: Date.now() }
+                : undefined,
+            );
+            setSettings(null);
+            return true;
+          }}
+        >
+          <PanelProvider ensureSession={conversations.ensureSession}>
+            <PanelDock>
+              {settings === null ? (
+                <ChatWorkspace
+                  sourceTarget={sourceTarget}
+                  streams={streams}
+                  conversation={conversations.active}
+                  draftGeneration={conversations.draftGeneration}
+                  profiles={api.enabledProfiles}
+                  selection={selection}
+                  onSelection={setSelection}
+                  onSend={conversations.send}
+                  onOpenSettings={() => setSettings("models")}
+                />
+              ) : (
+                <SettingsPage
+                  initialPage={settingsPage}
+                  projectId={projectId}
+                  section={settings}
+                  onSectionChange={(section) => {
+                    setSettingsPage("");
+                    setSettings(section);
+                  }}
+                  onBack={() => setSettings(null)}
+                  profiles={api.profiles}
+                  onProfilesChanged={api.refresh}
+                />
+              )}
+            </PanelDock>
+          </PanelProvider>
+        </PluginUiProvider>
+        {(api.error || conversations.error) && (
+          <p role="alert" className="app-error">
+            {api.error || conversations.error}
+          </p>
+        )}
+      </div>
+    </main>
+  );
+}

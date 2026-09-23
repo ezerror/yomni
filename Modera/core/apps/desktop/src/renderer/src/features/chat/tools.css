@@ -1,0 +1,284 @@
+.tool-timeline {
+  /* Global tool-header standard: context after the slash is always semibold. */
+  --tool-context-font-weight: 600;
+  margin: 4px 0 28px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.tool-timeline summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 26px;
+}
+.tool-timeline summary::-webkit-details-marker {
+  display: none;
+}
+.tool-timeline > summary {
+  width: fit-content;
+  margin-bottom: 5px;
+}
+.tool-timeline > summary > svg,
+.tool-node > summary > svg:last-child {
+  transition: transform 160ms ease;
+}
+.tool-timeline[open] > summary > svg,
+.tool-node[open] > summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.tool-timeline-list {
+  margin-left: 10px;
+  padding: 1px 0 4px 17px;
+  border-left: 1px solid var(--border);
+}
+.tool-node {
+  position: relative;
+  padding-bottom: 6px;
+}
+.tool-node > summary {
+  margin-left: -5px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  transition: background 150ms ease;
+}
+.tool-node > summary:hover {
+  background: rgba(238, 243, 249, 0.72);
+}
+.tool-state {
+  position: absolute;
+  left: -24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 16px;
+  background: var(--surface, white);
+}
+.tool-node.done .tool-state {
+  color: light-dark(#27a565,#8be4b7);
+}
+.tool-node.failed .tool-state {
+  color: light-dark(#d65353,#e48c8c);
+}
+.tool-node.running .tool-state {
+  color: light-dark(#8190a6,var(--text-muted));
+}
+.tool-node.running > summary {
+  color: light-dark(#66758b,var(--text-secondary));
+}
+.tool-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: light-dark(#f0f2f6,var(--surface-hover));
+  font-size: var(--font-small, 12px);
+  white-space: nowrap;
+}
+.tool-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: light-dark(#354056,var(--text));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 65%;
+  font-weight: var(--tool-context-font-weight);
+}
+.tool-target::before {
+  content: "/";
+  color: light-dark(#a4adba,var(--text-muted));
+  font-weight: 400;
+}
+.tool-node-detail {
+  padding: 10px 8px 4px;
+  font-size: var(--font-small, 12px);
+  animation: tool-detail-in 160ms ease-out both;
+}
+.tool-node-detail > span {
+  display: block;
+  color: light-dark(#8390a4,var(--text-muted));
+  margin-bottom: 5px;
+}
+.tool-node pre,
+.tool-approval pre,
+.tool-message pre {
+  margin: 4px 0 14px;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--font-small, 12px);
+  line-height: 1.65;
+}
+.tool-node pre {
+  padding: 10px;
+  background: light-dark(#f8f9fb,var(--surface-hover));
+  border-radius: 6px;
+  color: light-dark(#475569,var(--text-secondary));
+}
+.tool-approval {
+  margin: 8px 0 30px;
+  padding: 14px;
+  border: 1px solid light-dark(#f0dadd,var(--border-strong));
+  border-radius: 9px;
+  background: light-dark(#f8f9fb,var(--surface-hover));
+  font-size: 12px;
+}
+.tool-approval header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: light-dark(#465164,var(--text-secondary));
+  margin-bottom: 12px;
+}
+.tool-approval strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tool-approval header p {
+  margin: 5px 0 0;
+  color: light-dark(#8590a1,var(--text-muted));
+  line-height: 1.6;
+}
+.tool-approval-body {
+  padding: 12px;
+  background: light-dark(white,var(--surface));
+  border: 1px solid light-dark(#edf0f5,var(--border));
+  border-radius: 6px;
+}
+.tool-approval-body label {
+  display: block;
+  font-size: var(--font-small, 12px);
+  color: light-dark(#8390a4,var(--text-muted));
+  margin-bottom: 7px;
+}
+.tool-approval-body code {
+  display: inline-block;
+  padding: 3px 6px;
+  background: light-dark(#f2f4f7,var(--surface-hover));
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+.tool-approval footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.tool-approval button {
+  padding: 6px 12px;
+  font: inherit;
+  border: 1px solid light-dark(#dde2eb,var(--border));
+  border-radius: 6px;
+  cursor: pointer;
+  background: light-dark(white,var(--surface));
+  color: light-dark(#334155,var(--text));
+}
+.tool-approval .approval-deny {
+  color: light-dark(#bd3636,#df9090);
+  background: transparent;
+  border-color: transparent;
+}
+.tool-approval .approval-allow {
+  background: #202939;
+  color: white;
+  border-color: light-dark(#202939,var(--border));
+}
+.tool-approval button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.approval-other {
+  font-size: 12px;
+  color: light-dark(#8793a6,var(--text-muted));
+  margin: 12px 0;
+}
+.tool-error,
+.tool-node pre.tool-error {
+  color: light-dark(#b44444,#d89797);
+}
+.tool-message {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 12px 0;
+}
+.tool-spinner {
+  animation: tool-spin 1.4s linear infinite;
+}
+@keyframes tool-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tool-detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-spinner,
+  .tool-node-detail {
+    animation: none;
+  }
+  .tool-timeline > summary > svg,
+  .tool-node > summary > svg:last-child {
+    transition: none;
+  }
+}
+.message-row.tool-turn {
+  margin-bottom: 12px;
+}
+
+.tool-approval footer {
+  flex-wrap: wrap;
+}
+.tool-approval .approval-always {
+  background: var(--button-primary);
+  border-color: var(--accent, #367cff);
+  color: white;
+}
+.tool-approval .approval-allow {
+  background: light-dark(white,var(--surface));
+  color: var(--text-primary, #334155);
+  border-color: light-dark(#dde2eb,var(--border));
+}
+.approval-scope {
+  color: var(--text-secondary, #8590a1);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+:root[data-theme="dark"] .tool-node > summary:hover,
+:root[data-theme="dark"] .tool-badge,
+:root[data-theme="dark"] .tool-node pre,
+:root[data-theme="dark"] .tool-approval,
+:root[data-theme="dark"] .tool-approval-body,
+:root[data-theme="dark"] .tool-approval button {
+  border-color: var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+}
+:root[data-theme="dark"] .tool-target,
+:root[data-theme="dark"] .tool-approval header {
+  color: var(--text);
+}
+:root[data-theme="dark"] .tool-approval-body code {
+  background: #111214;
+}
+:root[data-theme="dark"] .tool-state {
+  background: var(--surface);
+}
+:root[data-theme="dark"] .tool-approval .approval-allow {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}

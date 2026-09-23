@@ -1,0 +1,30 @@
+{
+  "modules": [
+    {
+      "name": "node-pty",
+      "reason": "原生 PTY 模块，带平台二进制；由宿主安装并提供给终端插件"
+    },
+    {
+      "name": "better-sqlite3",
+      "reason": "原生模块，带平台二进制，不能打进插件产物；由宿主安装并提供"
+    },
+    {
+      "name": "@vscode/ripgrep",
+      "reason": "自带平台二进制，rgPath 相对安装位置解析，打进产物后路径失效"
+    }
+  ],
+  "optional": [
+    {
+      "name": "bufferutil",
+      "reason": "ws 的可选 peer 依赖（加速用原生实现）。缺失时 ws 回退到纯 JS，属正常状态，不算构建错误。"
+    },
+    {
+      "name": "utf-8-validate",
+      "reason": "ws 的可选 peer 依赖，同上。"
+    },
+    {
+      "name": "proxy-agent",
+      "reason": "@puppeteer/browsers 的可选 peer 依赖。只有通过 puppeteer 自带的代理参数下载浏览器时才需要；本插件不使用该路径。"
+    }
+  ]
+}

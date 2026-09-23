@@ -1,0 +1,321 @@
+import { it, expect } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
+import { ToolRegistry } from "../packages/agent-host/src/tool-registry";
+import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
+import { builtPlugin } from "./built-plugin";
+
+const context = {
+  sessionId: "one",
+  projectId: "p",
+  runId: "ui",
+  signal: new AbortController().signal,
+};
+it("panel stage references remain within the contributing plugin", () => {
+  const registry = new UiRegistry(() => true);
+  const panel = {
+    id: "example.pet.panel",
+    slot: "panel" as const,
+    stageId: "example.pet.stage",
+    requiredPermissions: [],
+    render: async () => ({ title: "Pet", children: [] }),
+  };
+  registry.register("example.pet", panel, context.signal);
+  expect(registry.list("p")[0]?.stageId).toBe("example.pet.stage");
+  for (const invalid of [
+    { ...panel, stageId: "other.pet.stage" },
+    { ...panel, slot: "conversation.header" as const },
+  ]) {
+    const isolated = new UiRegistry(() => true);
+    expect(() =>
+      isolated.register("example.pet", invalid, context.signal),
+    ).toThrow();
+  }
+});
+it("stage composer themes accept colors, never host CSS or executable styling", () => {
+  const registry = new UiRegistry(() => true);
+  const palette = {
+    surface: "#fff9e9ed",
+    text: "#514b38",
+    muted: "#847c61",
+    border: "#b9b394",
+    accent: "#82956a",
+  };
+  const contribution = {
+    id: "example.stage.home",
+    slot: "conversation.stage" as const,
+    frontend: "home",
+    requiredPermissions: [],
+    stage: {
+      title: "Example",
+      embedded: true,
+      composerTheme: { light: palette, dark: palette },
+    },
+    render: async () => ({ title: "Example", children: [] }),
+  };
+  expect(() =>
+    registry.register("example.stage", contribution, context.signal),
+  ).not.toThrow();
+  expect(() =>
+    registry.register(
+      "example.stage",
+      {
+        ...contribution,
+        stage: {
+          ...contribution.stage,
+          composerTheme: {
+            light: { ...palette, surface: "url(https://example.com)" },
+            dark: palette,
+          },
+        },
+      },
+      context.signal,
+    ),
+  ).toThrow();
+});
+it("result actions require a call binding and declared action; approvals remain read-only", async () => {
+  const registry = new UiRegistry(() => true);
+  let invoked = 0;
+  const contribution = {
+    id: "example.console.result",
+    slot: "tool.result" as const,
+    requiredPermissions: [],
+    toolNames: ["example_console"],
+    actions: ["send"],
+    act: async () => {
+      invoked++;
+    },
+    render: async () => ({
+      title: "Console",
+      live: true,
+      children: [
+        {
+          type: "console" as const,
+          cwd: "project",
+          command: "echo test",
+          output: "test",
+        },
+      ],
+    }),
+  };
+  registry.register("example.console", contribution, context.signal);
+  const request = {
+    id: contribution.id,
+    sessionId: "one",
+    locale: "en",
+    tool: { name: "example_console", input: {} },
+    action: { id: "send" },
+  };
+  await expect(registry.request(request, context)).rejects.toThrow(
+    "action unavailable",
+  );
+  expect(
+    await registry.request({ ...request, toolCallId: "call-1" }, context),
+  ).toMatchObject({ live: true });
+  expect(invoked).toBe(1);
+  registry.register(
+    "example.console",
+    { ...contribution, id: "example.console.approval", slot: "tool.approval" },
+    context.signal,
+  );
+  await expect(
+    registry.request(
+      { ...request, id: "example.console.approval", toolCallId: "call-1" },
+      context,
+    ),
+  ).rejects.toThrow("action unavailable");
+  expect(invoked).toBe(1);
+});
+it("TODO UI and tool share storage; contributions revoke with project enable state", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-ui-"));
+  // The todo plugin is the vehicle: it is loaded the way an installed plugin
+  // would be, so nothing here depends on the plugin's source tree.
+  const todo = await builtPlugin("todo");
+  let enabled = true;
+  const tools = new ToolRegistry();
+  const runtime = new PluginRuntime(
+    tools,
+    () => enabled,
+    async () => root,
+  );
+  try {
+    runtime.add(todo.source);
+    await runtime.reconcile(new Set([todo.source.manifest.id]));
+    expect(runtime.ui.list("p")).toHaveLength(2);
+    const request = {
+      id: "modera.todo.panel",
+      sessionId: "one",
+      locale: "zh-CN",
+    };
+    await runtime.ui.request(
+      { ...request, action: { id: "add", value: "人工任务" } },
+      context,
+    );
+    const tool = tools.get("todo_manage")!.contribution;
+    expect(await tool.execute({ action: "get" }, context)).toMatchObject({
+      todos: [{ content: "人工任务" }],
+    });
+    await tool.execute({ action: "add", content: "模型任务" }, context);
+    expect(await runtime.ui.request(request, context)).toMatchObject({
+      badge: "0/2 已完成",
+    });
+    expect(
+      await runtime.ui.request(
+        { ...request, sessionId: "two" },
+        { ...context, sessionId: "two" },
+      ),
+    ).toMatchObject({ badge: "0/0 已完成" });
+    await expect(
+      runtime.ui.request(
+        { ...request, action: { id: "execute-shell" } },
+        context,
+      ),
+    ).rejects.toThrow("action unavailable");
+    enabled = false;
+    await runtime.reconcile(new Set());
+    expect(runtime.ui.list("p")).toEqual([]);
+    await expect(runtime.ui.request(request, context)).rejects.toThrow(
+      "unavailable",
+    );
+  } finally {
+    await runtime.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("UI registry accepts arbitrary plugin IDs, rejects invalid views and revokes pending requests", async () => {
+  let enabled = true;
+  const registry = new UiRegistry(() => enabled);
+  const descriptor = {
+    id: "example.notes.panel",
+    slot: "conversation.header" as const,
+    requiredPermissions: [],
+  };
+  const signal = new AbortController().signal;
+  const dispose = registry.register(
+    "example.notes",
+    {
+      ...descriptor,
+      render: async () => ({
+        title: "Notes",
+        children: [{ type: "text", text: "<script>not HTML</script>" }],
+      }),
+    },
+    signal,
+  );
+  expect(registry.list("p")[0]?.owner).toBe("example.notes");
+  expect(() =>
+    registry.register(
+      "example.notes",
+      { ...descriptor, render: async () => ({ title: "", children: [] }) },
+      signal,
+    ),
+  ).toThrow("duplicate");
+  dispose();
+  const revoke = registry.register(
+    "example.notes",
+    {
+      ...descriptor,
+      render: async () =>
+        ({ title: "bad", children: [{ type: "html", html: "x" }] }) as never,
+    },
+    signal,
+  );
+  await expect(
+    registry.request(
+      { id: descriptor.id, sessionId: "one", locale: "en" },
+      context,
+    ),
+  ).rejects.toThrow();
+  revoke();
+  registry.register(
+    "example.notes",
+    { ...descriptor, render: () => new Promise(() => {}) },
+    signal,
+  );
+  const pending = registry.request(
+    { id: descriptor.id, sessionId: "one", locale: "en" },
+    context,
+  );
+  enabled = false;
+  registry.reconcile();
+  await expect(pending).rejects.toThrow("disabled");
+});
+
+it("bounds embedded documents to extension slots and keeps overlays read-only", async () => {
+  const registry = new UiRegistry(() => true);
+  for (const slot of [
+    "conversation.composer",
+    "window.overlay",
+    "panel",
+  ] as const) {
+    const id = `example.embed.${slot}`;
+    registry.register(
+      "example.embed",
+      {
+        id,
+        slot,
+        requiredPermissions: [],
+        actions: ["go"],
+        act: async () => {},
+        render: async () => ({
+          title: "Guest",
+          surface: { html: "<p>Plugin owned</p>", width: 70, height: 112 },
+          data: { custom: true },
+          children: [],
+        }),
+      },
+      context.signal,
+    );
+    const request = { id, sessionId: context.sessionId, locale: "en" };
+    if (slot === "panel")
+      await expect(registry.request(request, context)).rejects.toThrow(
+        "embedded surface slot",
+      );
+    else
+      expect(await registry.request(request, context)).toMatchObject({
+        data: { custom: true },
+        surface: { width: 70 },
+      });
+    if (slot === "window.overlay")
+      await expect(
+        registry.request({ ...request, action: { id: "go" } }, context),
+      ).rejects.toThrow("action unavailable");
+  }
+});
+
+it("exposes validated conversation stages without host capabilities", () => {
+  const registry = new UiRegistry(() => true);
+  registry.register(
+    "example.pet",
+    {
+      id: "example.pet.stage",
+      slot: "conversation.stage",
+      stage: { title: "Example Stage" },
+      frontend: "scene",
+      requiredPermissions: [],
+      render: async () => ({ title: "Example Stage", children: [] }),
+    },
+    context.signal,
+  );
+  expect(registry.list("p")[0]).toMatchObject({
+    owner: "example.pet",
+    slot: "conversation.stage",
+    stage: { title: "Example Stage" },
+  });
+  expect(() =>
+    registry.register(
+      "example.bad",
+      {
+        id: "example.bad.stage",
+        slot: "conversation.stage",
+        requiredPermissions: [],
+        render: async () => ({ title: "Bad", children: [] }),
+      },
+      context.signal,
+    ),
+  ).toThrow("requires stage metadata");
+});

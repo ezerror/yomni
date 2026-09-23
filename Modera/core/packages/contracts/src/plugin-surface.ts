@@ -1,0 +1,99 @@
+import type { PluginUiRequest, PluginUiView } from "./plugin-ui";
+/** Read-only presentation data; no prompts, tool arguments, credentials or execution authority. */
+export interface ConversationStageState {
+  phase:
+    | "idle"
+    | "thinking"
+    | "responding"
+    | "tools"
+    | "waiting"
+    | "completed"
+    | "cancelled"
+    | "failed";
+  runId: string | null;
+  tools: readonly { id: string; name: string; title: string }[];
+  theme: "light" | "dark";
+}
+export interface PluginSurfaceSnapshot {
+  /** Native stage visibility; Electron child views do not reliably change document.hidden. */
+  visible?: boolean;
+  stage?: ConversationStageState;
+  locale: string;
+  slot: string;
+  view: PluginUiView;
+}
+/** The guest cannot choose a plugin, session, tool call or IPC channel. */
+export interface PluginFrontendApi {
+  openSettings(page?: string): Promise<void>;
+  ready(): Promise<void>;
+  settings: import("./plugin-settings").PluginSettingsApi;
+  openPanel(id: string, resource?: string): Promise<void>;
+  webPreview: import("./web-preview").WebPreviewApi;
+  terminal: import("./terminal").TerminalApi;
+  onChanged(listener: () => void): () => void;
+  snapshot(): Promise<PluginSurfaceSnapshot>;
+  action(id: string, value?: string): Promise<PluginSurfaceSnapshot>;
+}
+export interface PluginSurfaceBounds {
+  accent?: string | undefined;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
+}
+export interface PluginResizeGuideBounds {
+  accent?: string | undefined;
+  x: number;
+  y: number;
+  height: number;
+}
+export interface PluginSurfaceApi {
+  stageDocument(request: { id: string; projectId: string }): Promise<string>;
+  document(html: string): Promise<string>;
+  releaseDocument(url: string): Promise<void>;
+  onOpenSettings(
+    listener: (value: { id: string; page: string }) => void,
+  ): () => void;
+  onOpenPanel(
+    listener: (value: {
+      id: string;
+      sessionId: string;
+      title: string;
+      resource?: string;
+    }) => void,
+  ): () => void;
+  onClosePanel(
+    listener: (value: {
+      id: string;
+      sessionId: string;
+      resource?: string;
+    }) => void,
+  ): () => void;
+  onClosed(listener: (id: string) => void): () => void;
+  mount(
+    request:
+      PluginUiRequest | import("./plugin-settings").PluginSettingsRequest,
+  ): Promise<string>;
+  layout(id: string, bounds: PluginSurfaceBounds): Promise<void>;
+  updateStage(id: string, state: ConversationStageState): Promise<void>;
+  resizeGuide(bounds: PluginResizeGuideBounds | null): void;
+  close(id: string): Promise<void>;
+}
+
+/** Read-only current-conversation presentation. Never contains tool arguments or authority. */
+export interface ConversationStagePresentation {
+  contextId: string;
+  locale: string;
+  placement: "immersive" | "sidebar";
+  composerHeight: number;
+  visible: boolean;
+  state: ConversationStageState;
+  activity: readonly {
+    id: string;
+    kind: "user" | "thinking" | "progress" | "tool" | "error";
+    text: string;
+  }[];
+  results: readonly { id: string; text: string }[];
+  completionId: string | null;
+}

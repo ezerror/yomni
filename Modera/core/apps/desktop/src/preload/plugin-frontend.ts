@@ -1,0 +1,81 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { PluginFrontendApi } from "@modera/contracts";
+// Deliberately not the application preload: no raw IPC, files, credentials or approval API.
+const api: PluginFrontendApi = {
+  openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
+  ready: () => ipcRenderer.invoke("frontend:ready"),
+  settings: {
+    read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),
+    save: (revision, overrides, scope) =>
+      ipcRenderer.invoke("frontend:settings", "save", {
+        revision,
+        overrides,
+        scope,
+      }),
+    action: (id, value) =>
+      ipcRenderer.invoke("frontend:settings", "action", {
+        id,
+        ...(value === undefined ? {} : { value }),
+      }),
+    pickFile: () => ipcRenderer.invoke("frontend:settings", "pickFile"),
+  },
+  openPanel: (id, resource) =>
+    ipcRenderer.invoke("frontend:open-panel", id, resource),
+  webPreview: {
+    capture: () => ipcRenderer.invoke("frontend:web-capture"),
+    command: (command) => ipcRenderer.invoke("frontend:web-command", command),
+    layout: (bounds) => ipcRenderer.invoke("frontend:web-layout", bounds),
+    onChanged: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        state: import("@modera/contracts").WebPreviewState,
+      ) => listener(state);
+      ipcRenderer.on("frontend:web-changed", handler);
+      return () => {
+        ipcRenderer.removeListener("frontend:web-changed", handler);
+      };
+    },
+  },
+  terminal: {
+    create: (options) =>
+      ipcRenderer.invoke("frontend:terminal-create", options),
+    write: (id, data) =>
+      ipcRenderer.invoke("frontend:terminal-write", { id, data }),
+    resize: (id, cols, rows) =>
+      ipcRenderer.invoke("frontend:terminal-resize", { id, cols, rows }),
+    close: (id) => ipcRenderer.invoke("frontend:terminal-close", { id }),
+    onOutput: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: import("@modera/contracts").TerminalOutputEvent,
+      ) => listener(value);
+      ipcRenderer.on("frontend:terminal-output", handler);
+      return () =>
+        ipcRenderer.removeListener("frontend:terminal-output", handler);
+    },
+    onExit: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: import("@modera/contracts").TerminalExitEvent,
+      ) => listener(value);
+      ipcRenderer.on("frontend:terminal-exit", handler);
+      return () =>
+        ipcRenderer.removeListener("frontend:terminal-exit", handler);
+    },
+  },
+  onChanged: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on("frontend:changed", handler);
+    return () => {
+      ipcRenderer.removeListener("frontend:changed", handler);
+    };
+  },
+  snapshot: () => ipcRenderer.invoke("frontend:snapshot"),
+  action: (id, value) =>
+    ipcRenderer.invoke("frontend:action", {
+      id,
+      ...(value === undefined ? {} : { value }),
+    }),
+};
+contextBridge.exposeInMainWorld("moderaPlugin", api);
+ipcRenderer.on("frontend:ping", () => ipcRenderer.send("frontend:pong"));

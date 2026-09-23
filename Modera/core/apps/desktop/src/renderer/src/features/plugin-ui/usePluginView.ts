@@ -1,0 +1,100 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { PluginUiRequest, PluginUiView } from "@modera/contracts";
+import { usePluginUi } from "./PluginUiProvider";
+
+export function usePluginView(
+  id: string,
+  tool?: PluginUiRequest["tool"],
+  toolCallId?: string,
+  resource?: string,
+  sessionOverride?: string,
+) {
+  const { sessionId: currentSessionId, revisions, descriptors } = usePluginUi();
+  const sessionId = sessionOverride ?? currentSessionId;
+  const owner = descriptors.find((item) => item.id === id)?.owner ?? "";
+  const { i18n } = useTranslation();
+  const [view, setView] = useState<PluginUiView | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [liveTick, setLiveTick] = useState(0);
+  const generation = useRef(0);
+  const busyRef = useRef(false);
+  const toolKey = JSON.stringify(tool);
+  const refreshVersion =
+    tool?.result !== undefined && !view?.live
+      ? 0
+      : (revisions[owner] ?? 0) + (revisions["*"] ?? 0);
+  useEffect(() => {
+    if (!view?.live) return;
+    const timer = window.setTimeout(
+      () => setLiveTick((value) => value + 1),
+      750,
+    );
+    return () => window.clearTimeout(timer);
+  }, [toolCallId, view?.live, liveTick]);
+  useEffect(() => {
+    const current = ++generation.current;
+    setError("");
+    if (!sessionId) {
+      setView(null);
+      return;
+    }
+    void window.modera.plugins
+      .uiRequest({
+        id,
+        sessionId,
+        locale: i18n.language,
+        ...(resource ? { resource } : {}),
+        ...(toolCallId ? { toolCallId } : {}),
+        ...(toolKey ? { tool: JSON.parse(toolKey) } : {}),
+      })
+      .then((value) => {
+        if (generation.current === current) setView(value);
+      })
+      .catch((cause) => {
+        if (generation.current === current) {
+          setError(String(cause));
+          setView(null);
+        }
+      });
+    return () => {
+      generation.current++;
+    };
+  }, [
+    id,
+    sessionId,
+    i18n.language,
+    refreshVersion,
+    toolKey,
+    toolCallId,
+    resource,
+    liveTick,
+  ]);
+  async function act(action: string, value?: string): Promise<boolean> {
+    if (busyRef.current) return false;
+    const current = generation.current;
+    busyRef.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await window.modera.plugins.uiRequest({
+        id,
+        sessionId,
+        locale: i18n.language,
+        ...(resource ? { resource } : {}),
+        ...(toolCallId ? { toolCallId } : {}),
+        ...(tool ? { tool } : {}),
+        action: { id: action, ...(value === undefined ? {} : { value }) },
+      });
+      return true; // Event invalidation supplies the latest snapshot, including concurrent model edits.
+    } catch (cause) {
+      if (generation.current === current) setError(String(cause));
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+  return { view, error, busy, act };
+}

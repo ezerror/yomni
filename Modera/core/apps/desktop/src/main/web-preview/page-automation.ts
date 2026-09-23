@@ -1,0 +1,209 @@
+import { browserCookies } from "./page-cookies";
+import { setTimeout as delay } from "node:timers/promises";
+import type {
+  ToolContext,
+  WebPageCommand,
+  WebPageInfo,
+} from "@modera/contracts";
+import type {
+  SurfaceService,
+  Surface,
+} from "../plugin-surfaces/surface-service";
+import type { WebContents } from "electron";
+import { webUrl } from "./policy";
+import { realpath, stat } from "node:fs/promises";
+import { relative, isAbsolute } from "node:path";
+
+/** Generic backend capability; tools and selector semantics remain in the plugin. */
+export class PageAutomation {
+  private logs = new WeakMap<
+    WebContents,
+    { level: number; message: string }[]
+  >();
+  constructor(
+    private surfaces: SurfaceService,
+    private contents: (surface: Surface) => WebContents,
+  ) {}
+  observe(contents: WebContents) {
+    const log: { level: number; message: string }[] = [];
+    this.logs.set(contents, log);
+    contents.on("console-message", (event) => {
+      const { message } = event;
+      const level = { debug: 0, info: 1, warning: 2, error: 3 }[event.level];
+      log.push({ level, message: message.slice(0, 1500) });
+      if (log.length > 100) log.shift();
+    });
+  }
+  async execute(
+    owner: string,
+    command: WebPageCommand,
+    context: ToolContext,
+  ): Promise<unknown> {
+    const signal = AbortSignal.any([
+      context.signal,
+      AbortSignal.timeout(30000),
+    ]);
+    const scope = () => this.surfaces.pageScope(owner, { ...context, signal });
+    let entries = await scope();
+    const info = (entry: Surface): WebPageInfo => {
+      const wc = this.contents(entry);
+      return {
+        instanceId: entry.id,
+        title: wc.getTitle(),
+        url: wc.getURL(),
+        loading: wc.isLoading(),
+        active: entry.view.getVisible(),
+      };
+    };
+    if (command.type === "list") return entries.map(info);
+    if (command.type === "create") {
+      if (entries.length >= 6)
+        throw new Error("Browser page limit reached (6)");
+      await this.surfaces.openPage(
+        owner,
+        context,
+        command.panel,
+        command.resource,
+      );
+      while (true) {
+        signal.throwIfAborted();
+        entries = await scope();
+        const created = entries.find(
+          (entry) =>
+            "resource" in entry.request &&
+            entry.request.resource === command.resource,
+        );
+        if (created) return info(created);
+        await delay(100, undefined, { signal });
+      }
+    }
+    const entry = command.instanceId
+      ? entries.find((item) => item.id === command.instanceId)
+      : (entries.find((item) => item.view.getVisible()) ?? entries.at(-1));
+    if (!entry)
+      throw new Error(
+        "Browser page unavailable. Open this conversation and use create/list first.",
+      );
+    const wc = this.contents(entry);
+    const run = async () => {
+      switch (command.type) {
+        case "focus":
+          this.surfaces.pageTab(entry, false);
+          break;
+        case "close":
+          this.surfaces.pageTab(entry, true);
+          return { closed: entry.id };
+        case "navigate":
+          await wc.loadURL(webUrl(command.url));
+          break;
+        case "back":
+          if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+          break;
+        case "forward":
+          if (wc.navigationHistory.canGoForward())
+            wc.navigationHistory.goForward();
+          break;
+        case "cookies":
+        case "cookieDelete":
+          return {
+            ...info(entry),
+            ...(await browserCookies(wc.session.cookies, command)),
+          };
+        case "console":
+          return this.logs.get(wc) ?? [];
+        case "capture": {
+          const image = await wc.capturePage();
+          const size = image.getSize();
+          const resized =
+            size.width > 1280 ? image.resize({ width: 1280 }) : image;
+          return {
+            mimeType: "image/jpeg",
+            data: resized.toJPEG(75).toString("base64"),
+            ...info(entry),
+          };
+        }
+        case "evaluate": {
+          if (command.expression.length > 100000)
+            throw new Error("Script too large");
+          const value: unknown = await wc.executeJavaScript(
+            command.expression,
+            true,
+          );
+          if (JSON.stringify(value ?? null).length > 100000)
+            throw new Error("Page result too large; narrow the query");
+          return value;
+        }
+        case "insertText":
+          await wc.insertText(command.text);
+          break;
+        case "input":
+          wc.sendInputEvent(
+            command.event as unknown as
+              | Electron.MouseInputEvent
+              | Electron.MouseWheelInputEvent
+              | Electron.KeyboardInputEvent,
+          );
+          break;
+        case "cdp": {
+          if (
+            ![
+              "DOM.getDocument",
+              "DOM.querySelector",
+              "DOM.setFileInputFiles",
+              "Accessibility.getFullAXTree",
+            ].includes(command.method)
+          )
+            throw new Error("CDP method unavailable");
+          let params = command.params;
+          if (command.method === "DOM.setFileInputFiles") {
+            if (
+              !context.workspacePath ||
+              !Array.isArray(command.params?.files) ||
+              command.params.files.length > 10
+            )
+              throw new Error("Workspace files required");
+            const root = await realpath(context.workspacePath);
+            const files: string[] = [];
+            for (const file of command.params.files) {
+              const path = await realpath(String(file));
+              const rel = relative(root, path);
+              const info = await stat(path);
+              if (
+                isAbsolute(rel) ||
+                rel === ".." ||
+                rel.startsWith("../") ||
+                rel.startsWith("..\\") ||
+                !info.isFile() ||
+                info.size > 10 * 1024 * 1024
+              )
+                throw new Error("Upload must be a workspace file up to 10 MiB");
+              files.push(path);
+            }
+            params = { ...command.params, files };
+          }
+          const attached = wc.debugger.isAttached();
+          if (!attached) wc.debugger.attach("1.3");
+          // Keep one CDP session for the page lifetime: DOM node IDs belong to this session.
+          return await wc.debugger.sendCommand(command.method, params);
+        }
+      }
+      return info(entry);
+    };
+    let abort: () => void = () => {};
+    try {
+      return await Promise.race([
+        run(),
+        new Promise<never>((_resolve, reject) => {
+          abort = () => {
+            if (!wc.isDestroyed()) wc.stop();
+            reject(signal.reason);
+          };
+          if (signal.aborted) abort();
+          else signal.addEventListener("abort", abort, { once: true });
+        }),
+      ]);
+    } finally {
+      signal.removeEventListener("abort", abort);
+    }
+  }
+}

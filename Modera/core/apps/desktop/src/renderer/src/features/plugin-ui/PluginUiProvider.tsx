@@ -1,0 +1,91 @@
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { PluginUiDescriptor, ToolDefinition } from "@modera/contracts";
+
+const Context = createContext({
+  projectId: "",
+  sessionId: "",
+  descriptors: [] as readonly PluginUiDescriptor[],
+  tools: [] as readonly ToolDefinition[],
+  revisions: {} as Record<string, number>,
+  openId: "",
+  open: (_id: string) => {},
+  openConversation: async (
+    _id: string,
+    _messageId?: string,
+  ): Promise<boolean> => false,
+});
+export const usePluginUi = () => useContext(Context);
+export function PluginUiProvider({
+  projectId,
+  sessionId,
+  openConversation,
+  children,
+}: {
+  projectId: string;
+  sessionId: string;
+  openConversation: (id: string, messageId?: string) => Promise<boolean>;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const [descriptors, setDescriptors] = useState<readonly PluginUiDescriptor[]>(
+    [],
+  );
+  const [revisions, setRevisions] = useState<Record<string, number>>({});
+  const [tools, setTools] = useState<readonly ToolDefinition[]>([]);
+  const sessionRef = useRef(sessionId);
+  sessionRef.current = sessionId;
+  const previousProject = useRef(projectId);
+  const [openId, open] = useState("");
+  useEffect(() => {
+    let active = true;
+    let generation = 0;
+    const refresh = () => {
+      const current = ++generation;
+      void Promise.all([
+        window.modera.plugins.uiList(projectId),
+        window.modera.plugins.list(projectId),
+      ])
+        .then(([items, snapshot]) => {
+          if (active && generation === current) {
+            setDescriptors(items);
+            setTools(snapshot.plugins.flatMap((item) => item.toolDefinitions));
+          }
+        })
+        .catch(() => {
+          if (active && generation === current) setDescriptors([]);
+        });
+    };
+    if (previousProject.current !== projectId) setDescriptors([]);
+    previousProject.current = projectId;
+    open("");
+    refresh();
+    const unsubscribe = window.modera.plugins.onUiChanged((event) => {
+      if (!event.sessionId) refresh();
+      if (!event.sessionId || event.sessionId === sessionRef.current)
+        setRevisions((value) => ({
+          ...value,
+          [event.owner ?? "*"]: (value[event.owner ?? "*"] ?? 0) + 1,
+        }));
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [projectId]);
+  useEffect(() => open(""), [sessionId]);
+  return (
+    <Context.Provider
+      value={{
+        projectId,
+        sessionId,
+        descriptors,
+        tools,
+        revisions,
+        openId,
+        open,
+        openConversation,
+      }}
+    >
+      {children}
+    </Context.Provider>
+  );
+}

@@ -1,0 +1,41 @@
+.plugin-frontend {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 0;
+  margin: 8px 0;
+}
+.plugin-frontend-label {
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  padding: 5px 10px;
+  font-size: 11px;
+}
+.plugin-frontend-surface {
+  height: 260px;
+  background: light-dark(#fff, var(--surface));
+}
+.plugin-frontend.terminal .plugin-frontend-surface {
+  background: #101318;
+}
+.plugin-frontend.panel {
+  border: 0;
+  border-radius: 0;
+  height: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.plugin-frontend.panel .plugin-frontend-surface {
+  flex: 1;
+  min-height: 0;
+}
+.plugin-frontend-error {
+  padding: 16px;
+  color: var(--text-secondary);
+}
+.plugin-frontend-error details {
+  max-height: 100px;
+  overflow: auto;
+  margin: 8px 0;
+}

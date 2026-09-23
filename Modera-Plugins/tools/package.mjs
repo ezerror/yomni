@@ -1,0 +1,126 @@
+// Build inert binary-capable packages. Run build:plugins first; no package scripts are embedded/executed.
+import { readFile, writeFile, mkdir, readdir, lstat } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { gzipSync } from "node:zlib";
+import {
+  createHash,
+  sign,
+  createPrivateKey,
+  createPublicKey,
+} from "node:crypto";
+import { fileURLToPath } from "node:url";
+const root = fileURLToPath(new URL("../", import.meta.url));
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const index = args.indexOf(name);
+  return index < 0 ? fallback : args[index + 1];
+};
+const output = resolve(option("--out", "release/plugin-market"));
+const repo = option("--repo", ""),
+  tag = option("--tag", "");
+if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo))
+  throw new Error("--repo must be OWNER/REPOSITORY");
+if (tag && !/^[\w.-]+$/.test(tag)) throw new Error("Invalid release tag");
+const base = option(
+  "--base-url",
+  repo && tag ? `https://github.com/${repo}/releases/download/${tag}/` : "",
+);
+if (base && new URL(base).protocol !== "https:")
+  throw new Error("Public downloads require HTTPS");
+const keyPath = option("--key", "");
+const key = keyPath
+  ? createPrivateKey(await readFile(resolve(keyPath)))
+  : undefined;
+if (key && key.asymmetricKeyType !== "ed25519")
+  throw new Error("Use an Ed25519 signing key");
+if (key && !base)
+  throw new Error("Signing requires --repo and --tag, or --base-url");
+const compatibility = {
+  minHostVersion: option("--min-host", "0.1.0"),
+  maxHostVersion: option("--max-host", "0.2.0"),
+  platforms: ["any"],
+};
+const selection = JSON.parse(
+  await readFile(join(root, "selection.json"), "utf8"),
+);
+await mkdir(output, { recursive: true });
+const entries = [];
+for (const directory of selection.optional) {
+  const plugin = join(root, "plugins", directory);
+  const manifest = JSON.parse(
+    await readFile(join(plugin, "plugin.json"), "utf8"),
+  );
+  const files = Object.create(null);
+  async function collect(path) {
+    const stat = await lstat(join(plugin, path));
+    if (stat.isSymbolicLink()) throw new Error("Package links are forbidden");
+    if (stat.isDirectory())
+      for (const file of (await readdir(join(plugin, path))).sort())
+        await collect(`${path}/${file}`);
+    else if (stat.isFile())
+      files[path] = (await readFile(join(plugin, path))).toString("base64");
+    else throw new Error("Invalid package file");
+  }
+  const roots = new Set([
+    "plugin.json",
+    "dist",
+
+    ...Object.values(manifest.frontends ?? {}).map((frontend) => frontend.root),
+  ]);
+  for (const path of roots)
+    if (path !== "dist" && path.startsWith("dist/")) continue;
+    else await collect(path);
+  for (const [name, source] of [["LICENSE",join(root,"LICENSE")], ["NOTICE",join(plugin,"NOTICE")]]) {
+    try { files[name]=(await readFile(source)).toString("base64"); } catch(error) { if(error.code !== "ENOENT" || name === "LICENSE") throw error; }
+  }
+  const bytes = gzipSync(JSON.stringify({ format: 1, compatibility, files }), {
+    level: 9,
+  });
+  if (bytes.length > 64 * 1024 * 1024)
+    throw new Error("Package exceeds 64 MiB");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const name = `${manifest.id}-${manifest.version}-${sha256.slice(0, 12)}.moderax`;
+  await writeFile(join(output, name), bytes);
+  entries.push({
+    manifest,
+    url: base
+      ? new URL(name, base.endsWith("/") ? base : base + "/").href
+      : name,
+    sha256,
+    bytes: bytes.length,
+    ...compatibility,
+    notes: `独立插件版本 ${manifest.version}`,
+  });
+}
+const catalog = { format: 1, entries };
+if (key) {
+  const payload = Buffer.from(JSON.stringify(catalog));
+  await writeFile(
+    join(output, "catalog.json"),
+    JSON.stringify({
+      payload: payload.toString("base64"),
+      signature: sign(null, payload, key).toString("base64"),
+    }),
+  );
+  const publicKey = createPublicKey(key)
+    .export({ type: "spki", format: "pem" })
+    .toString();
+  const url = repo
+    ? `https://github.com/${repo}/releases/latest/download/catalog.json`
+    : new URL("catalog.json", base).href;
+  await writeFile(
+    join(output, "market-source.json"),
+    JSON.stringify({ url, publicKey }, null, 2),
+  );
+  console.log(
+    `Signed catalog and ${entries.length} packages ready in ${output}`,
+  );
+} else {
+  await writeFile(
+    join(output, "catalog.preview.json"),
+    JSON.stringify(catalog, null, 2),
+  );
+  console.log(
+    `${entries.length} local packages ready in ${output}. Public catalog requires --key and a download URL.`,
+  );
+}
