@@ -1,4 +1,52 @@
 @import "./settings-preferences.css";
+.desktop-settings-ui {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  --accent: var(--mu-accent);
+  --accent-soft: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
+  --button-primary: var(--mu-accent);
+}
+.desktop-settings-ui > .mu-settings-workspace {
+  height: 100%;
+  min-height: 0;
+  border-radius: 16px;
+}
+.desktop-settings-ui .mu-settings-workspace-content {
+  display: grid;
+  overflow: hidden;
+  padding-inline: 24px;
+}
+.desktop-settings-ui .settings-content {
+  min-height: 0;
+  width: min(100%, 980px);
+  margin-inline: auto;
+}
+.desktop-settings-ui .settings-content-ui {
+  padding: 0;
+}
+.desktop-settings-ui .mu-animated-sidebar-item[aria-current="page"] {
+  color: var(--mu-accent);
+}
+.desktop-settings-ui .mu-animated-sidebar-active {
+  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
+}
+.desktop-settings-ui .api-list-toolbar > .mu-field {
+  flex: 1;
+  max-width: 450px;
+}
+.desktop-settings-ui .model-settings-view > .mu-tabs {
+  margin: 20px 32px 0;
+}
+.desktop-settings-ui .extension-list {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .desktop-settings-ui .mu-settings-workspace-content {
+    padding-inline: 0;
+  }
+}
 .content-slot {
   display: grid;
   min-width: 0;
@@ -86,7 +134,7 @@
   overflow-y: auto;
   min-width: 0;
 }
-.settings-content h1 {
+.settings-content:not(.settings-content-ui) h1 {
   font-size: 22px;
   margin: 0 0 10px;
 }
@@ -95,7 +143,6 @@
   line-height: 1.8;
   margin: 0 0 24px;
 }
-.settings-content > .api-settings,
 .settings-content > .extension-manager {
   width: 100%;
   max-width: 960px;
@@ -913,5 +960,12 @@
   }
 }
 
-.settings-select-label { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
-.settings-select-label .model-brand-icon { flex-shrink: 0; }
+.settings-select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.settings-select-label .model-brand-icon {
+  flex-shrink: 0;
+}

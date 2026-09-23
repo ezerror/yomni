@@ -20,6 +20,22 @@ import {
 import { usePluginSettings } from "./usePluginSettings";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { ExtensionIcon } from "./ExtensionVisuals";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardGrid,
+  CardHeader,
+  CardMedia,
+  CardTitle,
+  DialogNotice,
+  Input,
+  Select,
+  Textarea,
+} from "@modera/ui";
+import { Form, FormItem } from "@modera/ui/settings";
 
 const version = (a: string, b: string) => {
   const aa = a.split(".").map(Number),
@@ -50,12 +66,13 @@ export function PluginMarketPage({
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState("all");
   const [sourceUrl, setSourceUrl] = useState("");
   const [publicKey, setPublicKey] = useState("");
   const [selected, setSelected] = useState<PluginMarketEntry>();
   const [sourceOpen, setSourceOpen] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
+  const [installingId, setInstallingId] = useState<string>();
   const categoryLabel = (value?: string) => {
     const labels: Record<string, string> = {
       web: "网络",
@@ -122,14 +139,16 @@ export function PluginMarketPage({
       (!updates ||
         (item?.package &&
           version(entry.manifest.version, item.manifest.version) > 0)) &&
-      (!category || entry.manifest.category === category) &&
+      (category === "all" || entry.manifest.category === category) &&
       [localized.name, localized.description, entry.manifest.id]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase())
     );
   });
-  const install = (entry: PluginMarketEntry) =>
+  const install = (entry: PluginMarketEntry) => {
+    if (busy || installingId) return;
+    setInstallingId(entry.manifest.id);
     void perform(async () => {
       setNotice("");
       await window.modera.plugins.market.install(
@@ -144,13 +163,13 @@ export function PluginMarketPage({
           ? "安装完成。请到“已安装”确认权限并启用。"
           : "Installed. Review permissions and enable in Installed.",
       );
-    });
+    }).finally(() => setInstallingId(undefined));
+  };
   const action = (entry: PluginMarketEntry) => {
     const item = find(entry.manifest.id);
     const newer =
       item && version(entry.manifest.version, item.manifest.version) > 0;
     const disabled =
-      busy ||
       loading ||
       !compatible(entry) ||
       (!!item && (!item.package || !newer));
@@ -158,23 +177,22 @@ export function PluginMarketPage({
       return (
         <div className="market-actions">
           {newer && item.package && (
-            <button
-              className="extension-primary"
+            <Button
+              variant="primary"
+              loading={installingId === entry.manifest.id}
               disabled={disabled}
               onClick={() => install(entry)}
             >
               <Download size={14} />
               {zh ? "更新" : "Update"}
-            </button>
+            </Button>
           )}
-          <button
-            className="market-manage"
-            onClick={() => onInstalled(item.manifest.id)}
-          >
+          <Button variant="quiet" onClick={() => onInstalled(item.manifest.id)}>
             {zh ? "管理" : "Manage"}
-          </button>
+          </Button>
           {(item.removable ?? item.origin === "installed") && (
-            <button
+            <Button
+              variant="quiet"
               className="market-uninstall"
               disabled={busy || loading}
               aria-label={
@@ -187,13 +205,14 @@ export function PluginMarketPage({
             >
               <Trash2 size={14} />
               {zh ? "卸载" : "Uninstall"}
-            </button>
+            </Button>
           )}
         </div>
       );
     return (
-      <button
-        className="extension-primary"
+      <Button
+        variant="primary"
+        loading={installingId === entry.manifest.id}
         disabled={disabled}
         onClick={() => install(entry)}
       >
@@ -205,7 +224,7 @@ export function PluginMarketPage({
           : zh
             ? "下载安装"
             : "Install"}
-      </button>
+      </Button>
     );
   };
   const selectedManifest =
@@ -249,15 +268,17 @@ export function PluginMarketPage({
             </p>
           </div>
           <div className="market-header-actions">
-            <button
+            <Button
+              variant="quiet"
               className="market-source-toggle"
               aria-expanded={sourceOpen || !catalog?.source.url}
               onClick={() => setSourceOpen(!sourceOpen)}
             >
               <SlidersHorizontal size={15} />
               {zh ? "下载源" : "Source"}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
               disabled={loading || busy || !catalog?.source.url}
               onClick={() => void refresh(true)}
             >
@@ -269,22 +290,22 @@ export function PluginMarketPage({
                 : zh
                   ? "刷新目录"
                   : "Refresh"}
-            </button>
+            </Button>
           </div>
         </header>
       )}
       {(failure || error || catalog?.error) && (
-        <p role="alert" className="extension-error">
+        <DialogNotice tone="error">
           {failure || error || catalog?.error}
-        </p>
+        </DialogNotice>
       )}
       {notice && (
-        <p role="status" className="market-notice">
+        <DialogNotice>
           {notice}{" "}
-          <button onClick={() => onInstalled()}>
+          <Button variant="quiet" size="small" onClick={() => onInstalled()}>
             {zh ? "管理已安装" : "Manage installed"}
-          </button>
-        </p>
+          </Button>
+        </DialogNotice>
       )}
       {(sourceOpen || (catalog && !catalog.source.url)) && (
         <div className="market-source">
@@ -293,25 +314,28 @@ export function PluginMarketPage({
               ? "填写发布者提供的 HTTPS 目录地址与 Ed25519 公钥。公钥用于验证发布身份；不需要服务器账号或私钥。"
               : "Use the publisher's HTTPS catalog URL and Ed25519 public key. No server credentials or private key needed."}
           </p>
-          <label>
-            {zh ? "目录地址" : "Catalog URL"}
-            <input
-              aria-label={zh ? "目录地址" : "Catalog URL"}
-              value={sourceUrl}
-              onChange={(event) => setSourceUrl(event.target.value)}
-              placeholder="https://github.com/OWNER/REPO/releases/latest/download/catalog.json"
-            />
-          </label>
-          <label>
-            {zh ? "发布公钥" : "Publisher public key"}
-            <textarea
-              aria-label={zh ? "发布公钥" : "Publisher public key"}
-              value={publicKey}
-              onChange={(event) => setPublicKey(event.target.value)}
-              rows={3}
-            />
-          </label>
-          <button
+          <Form>
+            <FormItem label={zh ? "目录地址" : "Catalog URL"}>
+              <Input
+                label={zh ? "目录地址" : "Catalog URL"}
+                hideLabel
+                value={sourceUrl}
+                onChange={setSourceUrl}
+                placeholder="https://github.com/OWNER/REPO/releases/latest/download/catalog.json"
+              />
+            </FormItem>
+            <FormItem label={zh ? "发布公钥" : "Publisher public key"}>
+              <Textarea
+                label={zh ? "发布公钥" : "Publisher public key"}
+                hideLabel
+                value={publicKey}
+                onChange={(event) => setPublicKey(event.target.value)}
+                rows={3}
+              />
+            </FormItem>
+          </Form>
+          <Button
+            variant="primary"
             disabled={busy || loading}
             onClick={() =>
               void perform(async () => {
@@ -326,7 +350,7 @@ export function PluginMarketPage({
             }
           >
             {zh ? "保存并获取目录" : "Save and fetch"}
-          </button>
+          </Button>
         </div>
       )}
       {selected && selectedManifest ? (
@@ -405,33 +429,33 @@ export function PluginMarketPage({
       ) : (
         <>
           <div className="market-filters">
-            <label className="market-search">
-              <Search size={16} />
-              <input
-                aria-label={zh ? "搜索市场" : "Search market"}
-                placeholder={zh ? "搜索插件名称或功能" : "Search plugins"}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <select
-              aria-label={zh ? "插件分类" : "Category"}
+            <Input
+              label={zh ? "搜索市场" : "Search market"}
+              hideLabel
+              leftIcon={<Search size={16} />}
+              placeholder={zh ? "搜索插件名称或功能" : "Search plugins"}
+              value={query}
+              onChange={setQuery}
+            />
+            <Select
+              label={zh ? "插件分类" : "Category"}
+              width="compact"
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
-              <option value="">{zh ? "全部分类" : "All categories"}</option>
-              {[
-                ...new Set(
-                  catalog?.entries
-                    .map((entry) => entry.manifest.category)
-                    .filter(Boolean),
-                ),
-              ].map((value) => (
-                <option key={value} value={value}>
-                  {categoryLabel(value)}
-                </option>
-              ))}
-            </select>
+              onValueChange={setCategory}
+              options={[
+                { value: "all", label: zh ? "全部分类" : "All categories" },
+                ...[
+                  ...new Set(
+                    catalog?.entries
+                      .map((entry) => entry.manifest.category)
+                      .filter(Boolean),
+                  ),
+                ].map((value) => ({
+                  value: value!,
+                  label: categoryLabel(value),
+                })),
+              ]}
+            />
           </div>
           <div className="market-results-label">
             {zh ? `${entries.length} 个插件` : `${entries.length} plugins`}
@@ -439,11 +463,12 @@ export function PluginMarketPage({
               {zh ? "为你的工作台添加新能力" : "Make your workspace your own"}
             </span>
           </div>
-          <div className="market-grid">
+          <CardGrid columns={2}>
             {entries.map((entry) => {
               const manifest = localizeMetadata(entry.manifest, i18n.language);
               return (
-                <article
+                <Card
+                  interactive
                   className="market-card"
                   data-category={manifest.category}
                   key={manifest.id}
@@ -452,16 +477,26 @@ export function PluginMarketPage({
                     className="market-card-info"
                     onClick={() => setSelected(entry)}
                   >
-                    <ExtensionIcon kind="plugin" large icon={manifest.icon} />
-                    <div>
-                      <h2>{manifest.name}</h2>
-                      <p>{manifest.description}</p>
-                      <small>
-                        v{manifest.version} · {sizeLabel(entry.bytes)}
-                      </small>
-                    </div>
+                    <CardHeader>
+                      <CardMedia>
+                        <ExtensionIcon
+                          kind="plugin"
+                          bare
+                          icon={manifest.icon}
+                        />
+                      </CardMedia>
+                      <div>
+                        <CardTitle>{manifest.name}</CardTitle>
+                        <CardDescription>
+                          {manifest.description}
+                        </CardDescription>
+                      </div>
+                    </CardHeader>
                   </button>
-                  <footer>
+                  <CardContent>
+                    v{manifest.version} · {sizeLabel(entry.bytes)}
+                  </CardContent>
+                  <CardFooter>
                     <span className="market-card-status">
                       {find(manifest.id) ? (
                         <>
@@ -480,15 +515,15 @@ export function PluginMarketPage({
                       )}
                     </span>
                     {action(entry)}
-                  </footer>
-                </article>
+                  </CardFooter>
+                </Card>
               );
             })}
-          </div>
+          </CardGrid>
           {!entries.length && (
-            <div className="extension-empty">
-              <Package size={32} />
-              <p>
+            <DialogNotice>
+              <Package size={20} />
+              <span>
                 {!catalog?.source.url
                   ? zh
                     ? "尚未配置下载源，也可以从本地安装插件包。"
@@ -500,8 +535,8 @@ export function PluginMarketPage({
                     : zh
                       ? "暂无匹配插件，点击刷新获取目录。"
                       : "No matches. Refresh the catalog."}
-              </p>
-            </div>
+              </span>
+            </DialogNotice>
           )}
         </>
       )}

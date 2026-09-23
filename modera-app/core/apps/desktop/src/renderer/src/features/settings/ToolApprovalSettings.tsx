@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronRight, ShieldCheck, X } from "lucide-react";
-import { createPortal } from "react-dom";
+import { ChevronDown, ShieldCheck } from "lucide-react";
 import type { RememberedToolApproval } from "@modera/contracts";
+import { ActionTile, Button, Dialog, DialogNotice } from "@modera/ui";
 import { useToolLabel } from "../plugin-ui/useToolLabel";
 
 export function ToolApprovalSettings(): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const label = useToolLabel();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   const [grants, setGrants] = useState<readonly RememberedToolApproval[]>([]);
   const [projects, setProjects] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -47,9 +47,7 @@ export function ToolApprovalSettings(): React.JSX.Element {
     grants.reduce<Record<string, RememberedToolApproval[]>>((all, grant) => {
       const parts = grant.name.split(/[.:/_]/).filter(Boolean);
       const rawOwner =
-        parts[0] === "modera"
-          ? (parts[1] ?? parts[0])
-          : (parts[0] ?? "other");
+        parts[0] === "modera" ? (parts[1] ?? parts[0]) : (parts[0] ?? "other");
       const owner =
         rawOwner === "glob"
           ? "workspace"
@@ -70,92 +68,65 @@ export function ToolApprovalSettings(): React.JSX.Element {
     })[name] ?? name;
   return (
     <>
-      <div className="general-setting-icon">
-        <ShieldCheck size={18} />
-      </div>
-      <button
-        type="button"
-        className="preference-row approval-entry"
-        onClick={() => {
-          if (dialog.current && !dialog.current.open)
-            dialog.current.showModal();
-        }}
+      <ActionTile
+        icon={<ShieldCheck size={17} />}
+        title={t("tools.remembered")}
+        description={
+          zh
+            ? `按插件管理长期授权 · ${grants.length} 项`
+            : `Manage persistent access by plugin · ${grants.length}`
+        }
+        onClick={() => setOpen(true)}
+      />
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        size="wide"
+        title={t("tools.remembered")}
+        description={t("tools.rememberedDescription")}
+        icon={<ShieldCheck size={21} />}
       >
-        <span>
-          <strong>{t("tools.remembered")}</strong>
-          <small>
-            {zh
-              ? `按插件管理长期授权 · ${grants.length} 项`
-              : `Manage persistent access by plugin · ${grants.length}`}
-          </small>
-        </span>
-        <ChevronRight size={16} />
-      </button>
-      {createPortal(
-        <dialog
-          className="dialog approval-dialog"
-          ref={dialog}
-          aria-labelledby="approval-dialog-title"
-          onCancel={() => dialog.current?.close()}
-        >
-          <header>
-            <div>
-              <h2 id="approval-dialog-title">{t("tools.remembered")}</h2>
-              <p>{t("tools.rememberedDescription")}</p>
-            </div>
-            <button
-              type="button"
-              aria-label={zh ? "关闭" : "Close"}
-              onClick={() => dialog.current?.close()}
-            >
-              <X size={17} />
-            </button>
-          </header>
-          <div className="approval-dialog-body">
-            {!grants.length && (
-              <p className="settings-description">{t("tools.noRemembered")}</p>
-            )}
-            {groups.map(([name, items]) => (
-              <details className="approval-group" key={name} open>
-                <summary>
-                  <span>
-                    <strong>{groupName(name)}</strong>
-                    <small>
-                      {items.length} {zh ? "项授权" : "approvals"}
-                    </small>
-                  </span>
-                  <ChevronDown size={15} />
-                </summary>
-                <div>
-                  {items.map((grant) => (
-                    <div className="approval-detail-row" key={grant.id}>
-                      <div>
-                        <strong>{label(grant.name, grant.title)}</strong>
-                        <p
-                          className="settings-description"
-                          title={grant.scopeId}
-                        >
-                          {t(`tools.scope.${grant.scope}`)} ·{" "}
-                          {projects[grant.scopeId] ?? grant.scopeId.slice(0, 8)}
-                        </p>
-                      </div>
-                      <button
-                        className="action-button compact"
-                        disabled={busy}
-                        onClick={() => void revoke(grant.id)}
-                      >
-                        {t("tools.revoke")}
-                      </button>
+        <div className="approval-dialog-body">
+          {!grants.length && (
+            <p className="settings-description">{t("tools.noRemembered")}</p>
+          )}
+          {groups.map(([name, items]) => (
+            <details className="approval-group" key={name} open>
+              <summary>
+                <span>
+                  <strong>{groupName(name)}</strong>
+                  <small>
+                    {items.length} {zh ? "项授权" : "approvals"}
+                  </small>
+                </span>
+                <ChevronDown size={15} />
+              </summary>
+              <div>
+                {items.map((grant) => (
+                  <div className="approval-detail-row" key={grant.id}>
+                    <div>
+                      <strong>{label(grant.name, grant.title)}</strong>
+                      <p className="settings-description" title={grant.scopeId}>
+                        {t(`tools.scope.${grant.scope}`)} ·{" "}
+                        {projects[grant.scopeId] ?? grant.scopeId.slice(0, 8)}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              </details>
-            ))}
-            {error && <p role="alert">{error}</p>}
-          </div>
-        </dialog>,
-        document.body,
-      )}
+                    <Button
+                      variant="outline"
+                      size="small"
+                      disabled={busy}
+                      onClick={() => void revoke(grant.id)}
+                    >
+                      {t("tools.revoke")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ))}
+          {error && <DialogNotice tone="error">{error}</DialogNotice>}
+        </div>
+      </Dialog>
     </>
   );
 }

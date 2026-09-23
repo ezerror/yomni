@@ -162,6 +162,17 @@ function assertResolvableAtRuntime(result) {
  */
 async function buildFrontend(root, manifest, dependencyCheck) {
   const written = [];
+  // Linked UI packages can have their own node_modules. Resolve React from the
+  // plugin package so the renderer and every component share one hook dispatcher.
+  const pluginRequire = createRequire(join(root, "package.json"));
+  const reactSingleton = {
+    name: "plugin-frontend-react-singleton",
+    setup(builder) {
+      builder.onResolve({ filter: /^react(?:-dom)?(?:\/.*)?$/ }, (args) => ({
+        path: pluginRequire.resolve(args.path),
+      }));
+    },
+  };
   const source = join(root, "src");
   for (const entry of await readdir(source, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".worker.ts")) continue;
@@ -217,7 +228,7 @@ async function buildFrontend(root, manifest, dependencyCheck) {
         jsx: "automatic",
         tsconfigRaw: { compilerOptions: { jsx: "react-jsx" } },
         minify: true,
-        plugins: [dependencyCheck],
+        plugins: [dependencyCheck, reactSingleton],
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",
       });

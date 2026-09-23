@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginPackageRecord, PluginStatus } from "@modera/contracts";
+import { Button, DialogNotice } from "@modera/ui";
 
 export function PluginPackageHistory({
   item,
@@ -37,14 +38,14 @@ export function PluginPackageHistory({
           ? "卸载保留配置与数据。更新或恢复版本前，请先在所有项目中停用插件。代码回退不会还原业务数据。"
           : "Uninstall retains settings and data. Disable in all scopes before updating or restoring. Code rollback does not restore data."}
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && <DialogNotice tone="error">{error}</DialogNotice>}
       {versions.map((record) => (
         <div className="market-version" key={record.digest}>
           <span>
             v{record.version} ·{" "}
             {new Date(record.installedAt).toLocaleDateString()}
           </span>
-          <button
+          <Button variant="outline"
             disabled={
               busy ||
               item.state === "active" ||
@@ -59,7 +60,7 @@ export function PluginPackageHistory({
               : zh
                 ? "恢复此版本"
                 : "Restore"}
-          </button>
+          </Button>
         </div>
       ))}
     </section>

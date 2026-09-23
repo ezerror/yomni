@@ -47,6 +47,7 @@
     "@electron-toolkit/utils": "^4.0.0",
     "@lobehub/icons-static-svg": "^1.95.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modera/ui": "file:../modera-ui",
     "@vscode/ripgrep": "1.18.0",
     "ajv": "^8.20.0",
     "better-sqlite3": "^13.0.3",

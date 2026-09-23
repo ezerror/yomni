@@ -16,11 +16,13 @@ export function ExtensionIcon({
   category,
   large = false,
   icon,
+  bare = false,
 }: {
   kind: "plugin" | "skill" | "mcp";
   category?: string;
   large?: boolean;
   icon?: string | undefined;
+  bare?: boolean;
 }): React.JSX.Element {
   const custom = (
     {
@@ -47,21 +49,23 @@ export function ExtensionIcon({
             : category === "tasks"
               ? ListChecks
               : Puzzle);
+  const glyph = icon?.match(/^data:image\/(png|webp);base64,/) ? (
+    <img
+      src={icon}
+      alt=""
+      width={large ? 32 : 22}
+      height={large ? 32 : 22}
+      style={{ objectFit: "contain" }}
+    />
+  ) : (
+    <Icon size={large ? 32 : 22} strokeWidth={1.7} />
+  );
+  if (bare) return <>{glyph}</>;
   return (
     <span
       className={`extension-icon ${kind} ${large ? "large" : ""} ${icon?.startsWith("data:image/") ? "custom-image" : ""}`}
     >
-      {icon?.match(/^data:image\/(png|webp);base64,/) ? (
-        <img
-          src={icon}
-          alt=""
-          width={large ? 32 : 22}
-          height={large ? 32 : 22}
-          style={{ objectFit: "contain" }}
-        />
-      ) : (
-        <Icon size={large ? 32 : 22} strokeWidth={1.7} />
-      )}
+      {glyph}
     </span>
   );
 }

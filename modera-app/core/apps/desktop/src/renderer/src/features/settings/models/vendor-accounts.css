@@ -1,4 +1,4 @@
-.vendor-accounts-section { margin-top: 32px; }
+.vendor-accounts-section { margin-top: 18px; }
 .vendor-account-list { display: grid; gap: 10px; margin-top: 16px; }
 .vendor-account-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; transition: border-color .18s ease, box-shadow .18s ease; }
 .vendor-account-card:hover { border-color: var(--accent); box-shadow: 0 8px 26px #0000000b; }
@@ -16,30 +16,24 @@
 .vendor-model-row small { color: var(--text-muted); font-size: 11px; }
 .vendor-empty { color: var(--text-secondary); padding: 12px 0; }
 .vendor-picker-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #0008; backdrop-filter: blur(4px); }
-.vendor-picker, .vendor-login-dialog { width: min(540px, calc(100vw - 36px)); max-height: min(680px, calc(100dvh - 48px)); overflow: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 25px 80px #0005; }
+.vendor-picker { width: min(540px, calc(100vw - 36px)); max-height: min(680px, calc(100dvh - 48px)); overflow: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 25px 80px #0005; }
+.mu-dialog.vendor-login-dialog { width: min(540px, calc(100vw - 36px)); max-height: min(680px, calc(100dvh - 48px)); }
 .vendor-picker { padding: 18px; }
-.vendor-picker > header, .vendor-login-dialog > header { display: flex; align-items: center; gap: 10px; }
-.vendor-picker h3, .vendor-login-dialog h2 { margin: 0; font-size: 17px; flex: 1; }
-.vendor-picker > header button, .vendor-login-dialog > header button { border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.vendor-picker > header { display: flex; align-items: center; gap: 10px; }
+.vendor-picker h3 { margin: 0; font-size: 17px; flex: 1; }
+.vendor-picker > header button { border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .vendor-picker > p { color: var(--text-secondary); font-size: 12px; }
 .vendor-picker-list { display: grid; gap: 5px; max-height: 490px; overflow: auto; }
 .vendor-picker-list > button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid transparent; border-radius: 9px; padding: 11px; background: transparent; color: var(--text); cursor: pointer; }
 .vendor-picker-list > button:hover { border-color: var(--border); background: var(--surface-hover, #8a95aa12); transform: translateX(2px); }
 .vendor-picker-list > button span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .vendor-picker-list small { color: var(--text-secondary); font-size: 11px; }
-.vendor-login-dialog { padding: 0; margin: auto; }
-.vendor-login-dialog::backdrop { background: #0008; backdrop-filter: blur(4px); }
-.vendor-login-dialog > header, .vendor-login-dialog > footer { padding: 16px 20px; }
-.vendor-login-dialog > header { border-bottom: 1px solid var(--border); justify-content: space-between; }
-.vendor-login-dialog > header small { color: var(--text-muted); font-size: 11px; }
-.vendor-login-dialog > footer { border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
-.vendor-login-body { padding: 20px; display: grid; gap: 16px; min-height: 170px; }
+.vendor-login-body { display: grid; gap: 16px; min-height: 170px; }
 .vendor-login-progress, .vendor-login-success { display: flex; align-items: center; gap: 10px; }
 .vendor-login-success { color: var(--accent); }
 .vendor-auth-link { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; color: var(--accent); }
 .vendor-device-code { display: flex; flex-direction: column; gap: 7px; }
 .vendor-device-code strong { font-size: 23px; letter-spacing: .08em; }
 .vendor-prompt { display: grid; gap: 9px; }
-.vendor-prompt input, .vendor-prompt select { min-height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--surface); color: var(--text); }
-.vendor-prompt .primary-button { justify-self: end; }
+.vendor-prompt .mu-button { justify-self: end; }
 .vendor-login-note { margin: 0; color: var(--text-secondary); font-size: 12px; }

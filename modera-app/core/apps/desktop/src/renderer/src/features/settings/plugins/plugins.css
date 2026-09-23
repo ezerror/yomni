@@ -504,56 +504,20 @@
   margin: 0;
   opacity: 0.7;
 }
-.plugin-config-field input:not([type="checkbox"]),
-.plugin-config-field select {
+.plugin-config-field .mu-field,
+.plugin-config-field .mu-select-trigger {
   width: min(400px, 100%);
-  padding: 8px;
 }
 .plugin-config-field > button {
   justify-self: start;
 }
-.plugin-config-field input[type="number"] {
+.plugin-config-field .mu-field:has(input[type="number"]) {
   width: 104px;
 }
 .plugin-config-actions {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-}
-.plugin-config input:not([type="checkbox"]),
-.plugin-config select {
-  border: 1px solid light-dark(#dce2eb, var(--border));
-  border-radius: 8px;
-  background: light-dark(#fff, var(--surface));
-  color: light-dark(#334155, var(--text));
-  font: inherit;
-}
-.plugin-config > select {
-  padding: 7px 10px;
-}
-.plugin-config-field > button,
-.plugin-config-actions > button {
-  padding: 6px 10px;
-  border: 1px solid light-dark(#dce2eb, var(--border));
-  border-radius: 7px;
-  background: light-dark(
-    #f8fafc,
-    color-mix(in srgb, #f8fafc 12%, var(--surface))
-  );
-  color: light-dark(#475569, var(--text-secondary));
-  cursor: pointer;
-}
-.plugin-config button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.plugin-config button[type="submit"] {
-  background: light-dark(
-    #376af5,
-    color-mix(in srgb, #376af5 12%, var(--surface))
-  );
-  border-color: light-dark(#376af5, var(--border-strong));
-  color: white;
 }
 .extension-load-error {
   display: flex;
@@ -1150,4 +1114,35 @@
   color: light-dark(#b44b4b, #e39999);
   font-size: 12px;
   cursor: pointer;
+}
+.plugin-trust-ui-dialog .plugin-trust-permissions {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.plugin-trust-ui-dialog .plugin-trust-permissions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--mu-line);
+}
+.plugin-trust-ui-dialog .plugin-trust-permissions li:last-child {
+  border-bottom: 0;
+}
+.plugin-trust-ui-dialog .plugin-trust-permissions code {
+  color: var(--mu-muted);
+}
+.plugin-uninstall-ui-dialog .mu-button-primary {
+  background: var(--mu-danger);
+  border-color: var(--mu-danger);
+}
+.extension-toolbar > .mu-field {
+  flex: 1;
+  min-width: 180px;
+  max-width: 330px;
+}
+.extension-scope > .mu-field {
+  flex: none;
+  width: min(190px, 100%);
 }

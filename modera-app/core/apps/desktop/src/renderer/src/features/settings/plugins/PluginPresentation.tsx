@@ -9,6 +9,7 @@ import { ArrowLeft, FileText } from "lucide-react";
 import { ToolIcon } from "../../chat/ToolIcon";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ExtensionPoints } from "./ExtensionPoints";
+import { Button } from "@modera/ui";
 
 export function PluginPresentation({
   manifest,
@@ -24,10 +25,10 @@ export function PluginPresentation({
   const { t } = useTranslation("core");
   return (
     <>
-      <button className="extension-back" onClick={onBack}>
+      <Button variant="quiet" className="extension-back" onClick={onBack}>
         <ArrowLeft size={16} />
         {backLabel ?? t("extensions.back")}
-      </button>
+      </Button>
       <ExtensionIcon
         icon={manifest.icon}
         kind={manifest.kind === "skill" ? "skill" : "plugin"}

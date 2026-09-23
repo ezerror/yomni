@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, LoaderCircle, X } from "lucide-react";
+import { Check, ExternalLink, LoaderCircle } from "lucide-react";
+import { Button, Dialog, DialogNotice, Input, Select } from "@modera/ui";
 import type {
   VendorAccountProvider,
   VendorLoginEvent,
@@ -16,7 +17,6 @@ export function VendorLoginDialog({
   onDone(): Promise<void>;
   zh: boolean;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const loginId = useRef("");
   const [events, setEvents] = useState<VendorLoginEvent[]>([]);
   const [answer, setAnswer] = useState("");
@@ -24,7 +24,6 @@ export function VendorLoginDialog({
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    dialog.current?.showModal();
     const off = window.modera.vendorAccounts.onEvent((event) => {
       if (
         event.vendorId !== vendor.id ||
@@ -89,20 +88,7 @@ export function VendorLoginDialog({
     }
   }
   return (
-    <dialog ref={dialog} className="vendor-login-dialog" onCancel={onClose}>
-      <header>
-        <div>
-          <small>{zh ? "厂商账户" : "Vendor account"}</small>
-          <h2>{vendor.name}</h2>
-        </div>
-        <button
-          type="button"
-          aria-label={zh ? "关闭" : "Close"}
-          onClick={onClose}
-        >
-          <X size={17} />
-        </button>
-      </header>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title={vendor.name} description={zh ? "厂商账户" : "Vendor account"} className="vendor-login-dialog" footer={<Button variant="outline" onClick={onClose}>{done ? (zh ? "完成" : "Done") : zh ? "取消" : "Cancel"}</Button>}>
       <div className="vendor-login-body">
         {done ? (
           <div className="vendor-login-success">
@@ -148,26 +134,17 @@ export function VendorLoginDialog({
           <div className="vendor-prompt">
             <label htmlFor="vendor-login-answer">{latestPrompt.message}</label>
             {latestPrompt.promptType === "select" ? (
-              <select
-                id="vendor-login-answer"
-                value={answer}
-                onChange={(event) => setAnswer(event.target.value)}
-              >
-                <option value="">{zh ? "请选择" : "Select"}</option>
-                {latestPrompt.options?.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              <Select label={latestPrompt.message} value={answer} placeholder={zh ? "请选择" : "Select"} onValueChange={setAnswer} options={(latestPrompt.options ?? []).map((option) => ({ value: option.id, label: option.label }))} />
             ) : (
-              <input
+              <Input
                 id="vendor-login-answer"
+                label={latestPrompt.message}
+                hideLabel
                 type={
                   latestPrompt.promptType === "secret" ? "password" : "text"
                 }
                 value={answer}
-                onChange={(event) => setAnswer(event.target.value)}
+                onChange={setAnswer}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     event.preventDefault();
@@ -176,14 +153,13 @@ export function VendorLoginDialog({
                 }}
               />
             )}
-            <button
-              type="button"
-              className="primary-button"
+            <Button
+              variant="primary"
               disabled={!answer.trim() || busy}
               onClick={() => void submit()}
             >
               {zh ? "继续" : "Continue"}
-            </button>
+            </Button>
           </div>
         )}
         {events
@@ -201,17 +177,8 @@ export function VendorLoginDialog({
               {event.message}
             </p>
           ))}
-        {error && (
-          <p role="alert" className="form-status error">
-            {error}
-          </p>
-        )}
+        {error && <DialogNotice tone="error">{error}</DialogNotice>}
       </div>
-      <footer>
-        <button type="button" onClick={onClose}>
-          {done ? (zh ? "完成" : "Done") : zh ? "取消" : "Cancel"}
-        </button>
-      </footer>
-    </dialog>
+    </Dialog>
   );
 }

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ArrowLeft, Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { McpServerStatus } from "@modera/contracts";
+import { Button, Dialog, DialogNotice, Input } from "@modera/ui";
+import { Form, FormItem } from "@modera/ui/settings";
 import { ExtensionIcon, ExtensionToggle } from "./ExtensionVisuals";
 
 export function McpDetail({
@@ -18,12 +20,13 @@ export function McpDetail({
   const { t } = useTranslation("core");
   const [name, setName] = useState(item?.name ?? "");
   const [url, setUrl] = useState(item?.url ?? "");
+  const [removeOpen, setRemoveOpen] = useState(false);
   return (
     <div className="extension-detail">
-      <button className="extension-back" onClick={onBack}>
+      <Button variant="quiet" className="extension-back" onClick={onBack}>
         <ArrowLeft size={16} />
         {t("extensions.back")}
-      </button>
+      </Button>
       <ExtensionIcon kind="mcp" large />
       <header className="extension-detail-heading">
         <div>
@@ -45,7 +48,7 @@ export function McpDetail({
           />
         )}
       </header>
-      <form
+      <Form
         className="extension-form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -59,29 +62,29 @@ export function McpDetail({
           });
         }}
       >
-        <label>
-          {t("mcp.name")}
-          <input
+        <FormItem label={t("mcp.name")}><Input
+            label={t("mcp.name")}
+            hideLabel
             required
             value={name}
             maxLength={80}
-            onChange={(event) => setName(event.target.value)}
+            onChange={setName}
           />
-        </label>
-        <label>
-          URL
-          <input
+        </FormItem>
+        <FormItem label="URL"><Input
+            label="URL"
+            hideLabel
             required
             type="url"
             value={url}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={setUrl}
             placeholder="https://example.com/mcp"
           />
-        </label>
-        <button className="extension-primary" disabled={busy}>
+        </FormItem>
+        <Button type="submit" variant="primary" disabled={busy}>
           {t("mcp.save")}
-        </button>
-      </form>
+        </Button>
+      </Form>
       <p className="extension-footnote">{t("mcp.description")}</p>
       {item && (
         <>
@@ -99,20 +102,18 @@ export function McpDetail({
               <p className="extension-empty">{t("extensions.connectTools")}</p>
             )}
           </section>
-          {item.error && <p role="alert">{item.error}</p>}
-          <button
+          {item.error && <DialogNotice tone="error">{item.error}</DialogNotice>}
+          <Button
             disabled={busy}
+            variant="outline"
             className="extension-danger"
-            onClick={() => {
-              if (window.confirm(t("extensions.removeMcp")))
-                void perform(async () => {
-                  await window.modera.mcp.remove(item.id);
-                  onBack();
-                });
-            }}
+            onClick={() => setRemoveOpen(true)}
           >
             {t("plugins.remove")}
-          </button>
+          </Button>
+          <Dialog open={removeOpen} onOpenChange={setRemoveOpen} title={t("extensions.removeMcp")} footer={<><Button variant="quiet" onClick={() => setRemoveOpen(false)}>{t("settings.cancel")}</Button><Button variant="primary" disabled={busy} onClick={() => void perform(async () => { await window.modera.mcp.remove(item.id); setRemoveOpen(false); onBack(); })}>{t("plugins.remove")}</Button></>}>
+            <p>{item.name}</p>
+          </Dialog>
         </>
       )}
     </div>

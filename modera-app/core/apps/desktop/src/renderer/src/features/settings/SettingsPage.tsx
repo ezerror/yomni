@@ -1,5 +1,14 @@
 import { hostSettingsStyle } from "@modera/plugin-sdk/react";
 import { useEffect, useState } from "react";
+import {
+  AnimatedSidebar,
+  AnimatedSidebarContent,
+  AnimatedSidebarGroup,
+  AnimatedSidebarItem,
+  SettingsWorkspace,
+  UiProvider,
+} from "@modera/ui";
+import "@modera/ui/styles.css";
 
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 
@@ -9,7 +18,6 @@ import {
 } from "@modera/contracts";
 
 import {
-  X,
   Palette,
   Plug,
   SlidersHorizontal,
@@ -73,6 +81,22 @@ export function SettingsPage({
 
   const [error, setError] = useState("");
   const [warmedPlugins, setWarmedPlugins] = useState<readonly string[]>([]);
+  const [uiTheme, setUiTheme] = useState<"light" | "dark">(
+    document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+  );
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      setUiTheme(
+        document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+      );
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   const target = projectId;
 
@@ -95,9 +119,7 @@ export function SettingsPage({
         });
 
     void refresh();
-    const unsubscribe = window.modera.plugins.onUiChanged(
-      () => void refresh(),
-    );
+    const unsubscribe = window.modera.plugins.onUiChanged(() => void refresh());
     return () => {
       unsubscribe();
       alive = false;
@@ -129,98 +151,100 @@ export function SettingsPage({
       "chart-no-axes-column-increasing": BarChart3,
       globe: Globe2,
     })[page.icon ?? ""] ?? Box;
+  const pluginItem = (page: PluginSettingsDescriptor) => {
+    const Icon = pluginIcon(page);
+    return (
+      <AnimatedSidebarItem
+        key={page.id}
+        icon={<Icon size={18} />}
+        active={section === `plugin:${page.id}`}
+        onClick={() => onSectionChange(`plugin:${page.id}`)}
+      >
+        {localizeMetadata(page, i18n.language).title}
+      </AnimatedSidebarItem>
+    );
+  };
+  const workspacePages = pages.filter(
+    (page) =>
+      !["modera.usage", "modera.browser", "modera.websearch"].includes(page.id),
+  );
+  const connectionPages = pages.filter((page) =>
+    ["modera.browser", "modera.websearch"].includes(page.id),
+  );
+  const statisticsPages = pages.filter((page) => page.id === "modera.usage");
 
-  return (
-    <section className="settings-workspace">
-      <style>{hostSettingsStyle}</style>
-      <header className="topbar">
-        <span>{t("navigation.settings")}</span>
-
-        <button
-          type="button"
-
-          className="settings-close back-button"
-
-          aria-label={t("settings.back")}
-
-          title={t("settings.back")}
-
-          onClick={onBack}
-        >
-          <X size={16} />
-        </button>
-      </header>
-
-      <div className="settings-layout">
-        <nav className="settings-nav" aria-label={t("settings.sections")}>
-          <button
-            type="button"
-
-            aria-current={section === "general" ? "page" : undefined}
-
+  const sidebar = (
+    <AnimatedSidebar aria-label={t("settings.sections")}>
+      <AnimatedSidebarContent>
+        <AnimatedSidebarGroup label={zh ? "偏好" : "Preferences"}>
+          <AnimatedSidebarItem
+            icon={<SlidersHorizontal size={18} />}
+            active={section === "general"}
             onClick={() => onSectionChange("general")}
           >
-            <SlidersHorizontal size={16} />
-
             {t("settings.general")}
-          </button>
-
-          <button
-            type="button"
-            aria-current={section === "theme" ? "page" : undefined}
+          </AnimatedSidebarItem>
+          <AnimatedSidebarItem
+            icon={<Palette size={18} />}
+            active={section === "theme"}
             onClick={() => onSectionChange("theme")}
           >
-            <Palette size={16} />
             {t("theme.title")}
-          </button>
-
-          <button
-            type="button"
-
-            aria-current={section === "models" ? "page" : undefined}
-
+          </AnimatedSidebarItem>
+        </AnimatedSidebarGroup>
+        <AnimatedSidebarGroup label={zh ? "工作台" : "Workspace"}>
+          <AnimatedSidebarItem
+            icon={<Plug size={18} />}
+            active={section === "models"}
             onClick={() => onSectionChange("models")}
           >
-            <Plug size={16} />
-
             {t("settings.api")}
-          </button>
-
-          <button
-            type="button"
-
-            aria-current={section === "plugins" ? "page" : undefined}
-
+          </AnimatedSidebarItem>
+          <AnimatedSidebarItem
+            icon={<Plug size={18} />}
+            active={section === "plugins"}
             onClick={() => onSectionChange("plugins")}
           >
-            <Plug size={16} />
-
             {t("plugins.title")}
-          </button>
+          </AnimatedSidebarItem>
+          {workspacePages.map(pluginItem)}
+        </AnimatedSidebarGroup>
+        {connectionPages.length > 0 && (
+          <AnimatedSidebarGroup label={zh ? "连接" : "Connections"}>
+            {connectionPages.map(pluginItem)}
+          </AnimatedSidebarGroup>
+        )}
+        {statisticsPages.length > 0 && (
+          <AnimatedSidebarGroup label={zh ? "统计" : "Statistics"}>
+            {statisticsPages.map(pluginItem)}
+          </AnimatedSidebarGroup>
+        )}
+      </AnimatedSidebarContent>
+    </AnimatedSidebar>
+  );
 
-          {pages.map((page) => {
-            const Icon = pluginIcon(page);
-            return (
-              <button
-                key={page.id}
-                type="button"
-                aria-current={
-                  section === `plugin:${page.id}` ? "page" : undefined
-                }
-                onClick={() => onSectionChange(`plugin:${page.id}`)}
-              >
-                <Icon size={16} />
-                {localizeMetadata(page, i18n.language).title}
-              </button>
-            );
-          })}
-        </nav>
-
+  return (
+    <UiProvider
+      theme={uiTheme}
+      locale={zh ? "zh-CN" : "en"}
+      className="desktop-settings-ui"
+    >
+      <style>{hostSettingsStyle}</style>
+      <SettingsWorkspace
+        title={t("navigation.settings")}
+        sidebar={sidebar}
+        onClose={onBack}
+        closeLabel={t("settings.back")}
+      >
         <div
           className={
             section.startsWith("plugin:")
               ? "settings-content plugin-settings-content"
-              : "settings-content"
+              : section === "general" ||
+                  section === "theme" ||
+                  section === "models"
+                ? "settings-content settings-content-ui"
+                : "settings-content"
           }
         >
           {mountedPages.map((page) => (
@@ -262,7 +286,7 @@ export function SettingsPage({
             <GeneralSettings />
           )}
         </div>
-      </div>
-    </section>
+      </SettingsWorkspace>
+    </UiProvider>
   );
 }

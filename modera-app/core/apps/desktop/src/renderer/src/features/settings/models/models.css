@@ -2,7 +2,7 @@
 @import "./model-editor-motion.css";
 
 /* Scoped editor layout: never inherits the generic settings form grid. */
-.model-service-dialog {
+dialog.model-service-dialog {
   width: min(840px, calc(100vw - 48px));
   height: min(820px, calc(100dvh - 64px));
   max-width: none;
@@ -16,14 +16,14 @@
   overflow: hidden;
   box-shadow: 0 24px 90px #0004;
 }
-.model-service-dialog::backdrop {
+dialog.model-service-dialog::backdrop {
   background: #0006;
   backdrop-filter: blur(4px);
 }
-.model-service-dialog:not([open]) {
+dialog.model-service-dialog:not([open]) {
   display: none;
 }
-.model-service-dialog > form {
+dialog.model-service-dialog > form {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -47,7 +47,7 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.model-service-dialog button {
+.model-service-dialog button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -61,10 +61,10 @@
   font: inherit;
   font-size: 12px;
 }
-.model-service-dialog button:hover {
+.model-service-dialog button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-.model-service-dialog button:disabled {
+.model-service-dialog button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -92,7 +92,7 @@
   font-size: 12px;
   color: var(--text-secondary);
 }
-.model-service-dialog input:not([type="checkbox"]) {
+.model-service-dialog input:not([type="checkbox"]):not(.mu-input) {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -325,6 +325,17 @@
   gap: 12px;
   margin-bottom: 12px;
 }
+.service-model-toolbar > .mu-field {
+  flex: 1;
+}
+.service-custom-model > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.service-custom-model .mu-field {
+  flex: 1;
+}
 .model-service-dialog .service-search-field {
   display: flex;
   align-items: center;
@@ -471,6 +482,21 @@
 .service-selection-count svg {
   color: var(--accent);
 }
+.model-service-editor-fields {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.service-headers-form-item {
+  grid-column: 1 / -1;
+}
+.model-delete-ui-dialog .mu-button-primary {
+  background: var(--mu-danger);
+  border-color: var(--mu-danger);
+}
 @media (max-width: 760px) {
   .model-service-dialog {
     width: calc(100vw - 24px);
@@ -554,7 +580,7 @@
 .model-service-dialog .header-variable-trigger:hover { color: var(--accent); background: var(--accent-soft); }
 .model-service-dialog .header-variable-trigger:active:not(:disabled) { transform: translateY(-50%); }
 
-.agent-connections-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+.agent-connections-section { display: grid; gap: 10px; margin-top: 18px; }
 .connection-model-option { display: flex !important; padding: 10px; gap: 10px !important; border-bottom: 1px solid var(--border); }
 .connection-model-option small { margin-left: auto; color: var(--text-muted); }
 

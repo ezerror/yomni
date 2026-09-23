@@ -1,6 +1,15 @@
 import { useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import {
+  Button,
+  DialogNotice,
+  Input,
+  Select,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@modera/ui";
 import { usePluginSettings } from "./usePluginSettings";
 import { ExtensionList } from "./ExtensionList";
 import { PluginDetail } from "./PluginDetail";
@@ -8,7 +17,6 @@ import { McpDetail } from "./McpDetail";
 import type { PluginManifest } from "@modera/contracts";
 import { PluginTrustDialog } from "./PluginTrustDialog";
 import "./plugins.css";
-import { SettingsSelect } from "../SettingsSelect";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 
@@ -19,36 +27,29 @@ export function PluginSettingsPage({
   projectId: string;
 }): React.JSX.Element {
   const [page, setPage] = useState<"installed" | "discover" | "updates">(
-    "installed",
+    "discover",
   );
   const { i18n } = useTranslation();
   const [manageId, setManageId] = useState<string>();
   const zh = i18n.language.startsWith("zh");
   return (
     <div>
-      <nav
-        className="market-navigation"
-        aria-label={zh ? "插件管理" : "Plugin management"}
+      <Tabs
+        variant="quiet"
+        value={page}
+        onValueChange={(value) => {
+          setManageId(undefined);
+          setPage(value as typeof page);
+        }}
       >
-        {(["discover", "installed", "updates"] as const).map((value) => (
-          <button
-            key={value}
-            aria-current={page === value ? "page" : undefined}
-            onClick={() => {
-              setManageId(undefined);
-              setPage(value);
-            }}
-          >
-            {
-              {
-                discover: zh ? "发现" : "Discover",
-                installed: zh ? "已安装" : "Installed",
-                updates: zh ? "更新" : "Updates",
-              }[value]
-            }
-          </button>
-        ))}
-      </nav>
+        <TabsList aria-label={zh ? "插件管理" : "Plugin management"}>
+          <TabsTrigger value="discover">{zh ? "发现" : "Discover"}</TabsTrigger>
+          <TabsTrigger value="installed">
+            {zh ? "已安装" : "Installed"}
+          </TabsTrigger>
+          <TabsTrigger value="updates">{zh ? "更新" : "Updates"}</TabsTrigger>
+        </TabsList>
+      </Tabs>
       {page === "installed" ? (
         <InstalledPluginsPage projectId={projectId} initialId={manageId} />
       ) : (
@@ -103,11 +104,7 @@ function InstalledPluginsPage({
         );
         setTrust({ ...confirmation, projectId: target, enabled: next });
       } else
-        await window.modera.plugins.setEnabled(
-          item.manifest.id,
-          target,
-          next,
-        );
+        await window.modera.plugins.setEnabled(item.manifest.id, target, next);
     });
   const [selected, setSelected] = useState<{
     kind: "plugin" | "mcp";
@@ -218,10 +215,7 @@ function InstalledPluginsPage({
           onRemove={() => remove(detail.manifest.id)}
           onRestorePackage={(digest) => {
             void perform(() =>
-              window.modera.plugins.market.rollback(
-                detail.manifest.id,
-                digest,
-              ),
+              window.modera.plugins.market.rollback(detail.manifest.id, digest),
             );
           }}
           onReplaceRevision={(id) => {
@@ -246,17 +240,18 @@ function InstalledPluginsPage({
               <p>{t("extensions.subtitle")}</p>
             </div>
             <div className="extension-add">
-              <button
-                className="extension-primary"
+              <Button
+                variant="primary"
                 aria-expanded={adding}
                 onClick={() => setAdding(!adding)}
               >
                 {t("extensions.add")}
                 <ChevronDown size={14} />
-              </button>
+              </Button>
               {adding && (
                 <div className="extension-add-menu">
-                  <button
+                  <Button
+                    variant="quiet"
                     onClick={() => {
                       setAdding(false);
                       void perform(() =>
@@ -267,8 +262,9 @@ function InstalledPluginsPage({
                     {t("plugins.installPackage", {
                       defaultValue: "安装插件包…",
                     })}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="quiet"
                     onClick={() => {
                       setAdding(false);
                       void perform(() =>
@@ -277,62 +273,62 @@ function InstalledPluginsPage({
                     }}
                   >
                     {t("plugins.import")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="quiet"
                     onClick={() => {
                       setAdding(false);
-                      void perform(() =>
-                        window.modera.plugins.importSkill(),
-                      );
+                      void perform(() => window.modera.plugins.importSkill());
                     }}
                   >
                     {t("extensions.importSkill")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="quiet"
                     onClick={() => {
                       setAdding(false);
                       setSelected({ kind: "mcp", id: "new" });
                     }}
                   >
                     {t("extensions.addMcp")}
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
           </header>
           <div className="extension-toolbar">
-            <div className="extension-tabs" role="tablist">
-              {(["all", "plugin", "mcp", "skill"] as const).map((value) => (
-                <button
-                  key={value}
-                  role="tab"
-                  aria-selected={tab === value}
-                  onClick={() => setTab(value)}
-                >
-                  {t(`extensions.tab.${value}`)} <small>{counts[value]}</small>
-                </button>
-              ))}
-            </div>
-            <label className="extension-search">
-              <Search size={14} />
-              <input
-                aria-label={t("extensions.search")}
-                placeholder={t("extensions.search")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
+            <Tabs
+              variant="quiet"
+              value={tab}
+              onValueChange={(value) => setTab(value as Tab)}
+            >
+              <TabsList aria-label={t("extensions.tab.all")}>
+                {(["all", "plugin", "mcp", "skill"] as const).map((value) => (
+                  <TabsTrigger key={value} value={value} count={counts[value]}>
+                    {t(`extensions.tab.${value}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            <Input
+              label={t("extensions.search")}
+              hideLabel
+              leftIcon={<Search size={14} />}
+              placeholder={t("extensions.search")}
+              value={query}
+              onChange={setQuery}
+            />
           </div>
           <div className="extension-scope">
-            <SettingsSelect
-              ariaLabel={t("extensions.scope")}
+            <Select
+              label={t("extensions.scope")}
               value={scope}
-              width="small"
+              width="compact"
               options={[
                 { value: "project", label: t("plugins.project") },
                 { value: "global", label: t("plugins.global") },
               ]}
-              onChange={(value) => setScope(value as typeof scope)}
+              onValueChange={(value) => setScope(value as typeof scope)}
             />
             <span>{t("extensions.scopeHint")}</span>
           </div>
@@ -361,13 +357,14 @@ function InstalledPluginsPage({
                   <code>{item.message}</code>
                 </details>
               </div>
-              <button
-                className="extension-error-remove"
+              <Button
+                variant="outline"
+                size="small"
                 disabled={busy}
                 onClick={() => remove(item.id)}
               >
                 {t("plugins.remove")}
-              </button>
+              </Button>
             </div>
           ))}
           <ExtensionList
@@ -386,7 +383,7 @@ function InstalledPluginsPage({
             }
           />
           {!plugins.length && !servers.length && (
-            <p className="extension-empty">{t("extensions.empty")}</p>
+            <DialogNotice>{t("extensions.empty")}</DialogNotice>
           )}
           {(tab === "mcp" || servers.length > 0) && (
             <p className="extension-footnote">{t("extensions.mcpScope")}</p>

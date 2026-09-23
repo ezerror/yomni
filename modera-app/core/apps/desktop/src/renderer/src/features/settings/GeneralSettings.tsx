@@ -1,8 +1,14 @@
 import { preferenceKey } from "../../app/preference-storage";
 import { ToolApprovalSettings } from "./ToolApprovalSettings";
 import { useTranslation } from "react-i18next";
-import { Languages } from "lucide-react";
-import { SettingsSelect } from "./SettingsSelect";
+import { Select } from "@modera/ui";
+import {
+  Form,
+  FormItem,
+  SettingsColumns,
+  SettingsPage,
+  SettingsPanel,
+} from "@modera/ui/settings";
 
 export function GeneralSettings(): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
@@ -11,35 +17,59 @@ export function GeneralSettings(): React.JSX.Element {
     { value: "en", label: "English" },
   ];
   return (
-    <div className="general-settings">
-      <h1>{t("settings.general")}</h1>
-      <p className="settings-description">{t("settings.generalDescription")}</p>
-      <section className="settings-card general-preference-card">
-        <div className="general-setting-icon">
-          <Languages size={18} />
-        </div>
-        <label className="preference-row">
-          <span>
-            <strong>{t("settings.language")}</strong>
-            <small>
-              {i18n.language.startsWith("zh")
-                ? "选择菜单、按钮和提示信息使用的语言"
-                : "Choose the language used by menus, controls and messages"}
-            </small>
-          </span>
-          <SettingsSelect
-            ariaLabel={t("settings.language")}
-            width="small"
-            value={i18n.language.startsWith("en") ? "en" : "zh-CN"}
-            options={languages}
-            onChange={(value) => {
-              localStorage.setItem(preferenceKey("locale"), value);
-              void i18n.changeLanguage(value);
-            }}
-          />
-        </label>
-        <ToolApprovalSettings />
-      </section>
-    </div>
+    <SettingsPage
+      title={t("settings.general")}
+      description={t("settings.generalDescription")}
+    >
+      <SettingsColumns columns={2}>
+        <SettingsPanel
+          title={
+            i18n.language.startsWith("zh")
+              ? "界面与语言"
+              : "Interface and language"
+          }
+          description={
+            i18n.language.startsWith("zh")
+              ? "适用于所有工作区。"
+              : "Applies to every workspace."
+          }
+        >
+          <Form>
+            <FormItem
+              variant="inline"
+              label={t("settings.language")}
+              description={
+                i18n.language.startsWith("zh")
+                  ? "菜单、按钮和提示信息使用的语言"
+                  : "Language used by menus, controls, and messages."
+              }
+            >
+              <Select
+                label={t("settings.language")}
+                width="compact"
+                value={i18n.language.startsWith("en") ? "en" : "zh-CN"}
+                options={languages}
+                onValueChange={(value) => {
+                  localStorage.setItem(preferenceKey("locale"), value);
+                  void i18n.changeLanguage(value);
+                }}
+              />
+            </FormItem>
+          </Form>
+        </SettingsPanel>
+        <SettingsPanel
+          title={
+            i18n.language.startsWith("zh") ? "操作确认" : "Action approvals"
+          }
+          description={
+            i18n.language.startsWith("zh")
+              ? "管理已记住的工具授权。"
+              : "Manage remembered tool approvals."
+          }
+        >
+          <ToolApprovalSettings />
+        </SettingsPanel>
+      </SettingsColumns>
+    </SettingsPage>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginRevision, PluginStatus } from "@modera/contracts";
 import { PluginRevisionPreview } from "./PluginRevisionPreview";
+import { Button, DialogNotice } from "@modera/ui";
 
 export function PluginRevisionHistory({
   item,
@@ -35,7 +36,7 @@ export function PluginRevisionHistory({
     <section>
       <h2>{t("plugins.revisions.title")}</h2>
       <p>{t("plugins.revisions.help")}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <DialogNotice tone="error">{error}</DialogNotice>}
       {records.map((record) => (
         <details key={record.id} className="capability-row">
           <summary>
@@ -53,12 +54,12 @@ export function PluginRevisionHistory({
               <pre key={index}>{check.detail}</pre>
             ))}
           {record.status === "validated" && record.id !== item.revisionId && (
-            <button
+            <Button variant="outline"
               disabled={busy || item.state === "active"}
               onClick={() => onReplace(record.id)}
             >
               {t("plugins.revisions.select")}
-            </button>
+            </Button>
           )}
         </details>
       ))}

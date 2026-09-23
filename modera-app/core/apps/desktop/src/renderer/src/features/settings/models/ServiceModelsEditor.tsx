@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, RefreshCw, Search } from "lucide-react";
+import { Button, Input } from "@modera/ui";
 import { ServiceModelRow } from "./ServiceModelRow";
 import { useModelCatalog } from "./useModelCatalog";
 import {
@@ -86,9 +87,10 @@ export function ServiceModelsEditor({
           <p>{t("models.selectionHelp")}</p>
         </div>
         <div className="service-model-heading-actions">
-        <button type="button" ref={addTrigger} aria-expanded={adding} onClick={() => setAdding(true)}><Plus size={14} />{t("models.addModel")}</button>
-        <button
-          type="button"
+        <Button variant="quiet" size="small" ref={addTrigger} aria-expanded={adding} onClick={() => setAdding(true)}><Plus size={14} />{t("models.addModel")}</Button>
+        <Button
+          variant="quiet"
+          size="small"
           className="service-fetch"
           onClick={() => void editor.fetchModels()}
         >
@@ -97,39 +99,39 @@ export function ServiceModelsEditor({
             className={editor.busy ? "service-spinning" : ""}
           />
           {t("models.fetch")}
-        </button>
+        </Button>
         </div>
       </header>
       <div className="service-model-toolbar">
-        <label className="service-search-field">
-          <Search size={15} />
-          <input
-            aria-label={t("models.candidates")}
-            placeholder={t("models.candidates")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <button
-          type="button"
+        <Input
+          label={t("models.candidates")}
+          hideLabel
+          leftIcon={<Search size={15} />}
+          placeholder={t("models.candidates")}
+          value={query}
+          onChange={setQuery}
+        />
+        <Button
+          variant={enabledOnly ? "secondary" : "outline"}
           className="service-filter"
           aria-pressed={enabledOnly}
           onClick={() => setEnabledOnly(!enabledOnly)}
         >
           {t("models.enabledModels")}
           <span>{models.length}</span>
-        </button>
+        </Button>
       </div>
       {adding && <div className="service-custom-model">
-        <label>
-          {t("models.customId")}
+        <div>
           <div>
-            <input
+            <Input
+              label={t("models.customId")}
+              hideLabel
               autoFocus
               value={custom}
               maxLength={200}
               placeholder="my-model-id"
-              onChange={(e) => setCustom(e.target.value)}
+              onChange={setCustom}
               onKeyDown={(e) => {
                 if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelAdd(); }
                 if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -138,13 +140,13 @@ export function ServiceModelsEditor({
                 }
               }}
             />
-            <button type="button" disabled={!custom.trim()} onClick={() => addCustom()}>
+            <Button variant="primary" disabled={!custom.trim()} onClick={() => addCustom()}>
               <Plus size={14} />
               {t("models.addModel")}
-            </button>
-            <button type="button" onClick={cancelAdd}>{t("settings.cancel")}</button>
+            </Button>
+            <Button variant="quiet" onClick={cancelAdd}>{t("settings.cancel")}</Button>
           </div>
-        </label>
+        </div>
       </div>}
       <div className="service-model-list" ref={list}>
         {candidates.map((id) => (
@@ -165,7 +167,7 @@ export function ServiceModelsEditor({
         ))}
         {!candidates.length && (
           <div className="service-empty"><p>{t(models.length || form.availableModels.length || query ? "models.noCandidates" : "models.fetchHint")}</p>
-            {query.trim() && query.trim().length <= 200 ? <button type="button" onClick={() => addCustom(query)}><Plus size={14} />{t("models.addSearchId", { id: query.trim() })}</button> : !form.availableModels.length && !models.length && <button type="button" onClick={() => setAdding(true)}><Plus size={14} />{t("models.customId")}</button>}
+            {query.trim() && query.trim().length <= 200 ? <Button variant="outline" onClick={() => addCustom(query)}><Plus size={14} />{t("models.addSearchId", { id: query.trim() })}</Button> : !form.availableModels.length && !models.length && <Button variant="outline" onClick={() => setAdding(true)}><Plus size={14} />{t("models.customId")}</Button>}
           </div>
         )}
       </div>

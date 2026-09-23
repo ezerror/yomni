@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RevisionPreview } from "@modera/contracts";
+import { Button, DialogNotice } from "@modera/ui";
 
 export function PluginRevisionPreview({ id }: { id: string }) {
   const { t } = useTranslation("core");
@@ -35,15 +36,15 @@ export function PluginRevisionPreview({ id }: { id: string }) {
   }
   return (
     <div>
-      <button
+      <Button variant="outline"
         disabled={busy}
         onClick={() => {
           void preview();
         }}
       >
         {t("plugins.revisions.preview")}
-      </button>
-      {error && <p role="alert">{error}</p>}
+      </Button>
+      {error && <DialogNotice tone="error">{error}</DialogNotice>}
       {results.map((result) => (
         <details key={result.id}>
           <summary>

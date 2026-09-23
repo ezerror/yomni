@@ -6,7 +6,7 @@ import {
   type PluginConfigSnapshot,
   type PluginConfigValues,
 } from "@modera/contracts";
-import { SettingsSelect } from "../SettingsSelect";
+import { Button, DialogNotice, Input, Select, Switch } from "@modera/ui";
 
 export function PluginConfigForm({
   manifest,
@@ -23,15 +23,14 @@ export function PluginConfigForm({
     <section className="plugin-config">
       <h2>{zh ? "配置" : "Configuration"}</h2>
       {manifest.configScope !== "global" && (
-        <SettingsSelect
-          ariaLabel={zh ? "配置作用域" : "Configuration scope"}
-          value={scope ?? ""}
-          width="medium"
+        <Select
+          label={zh ? "配置作用域" : "Configuration scope"}
+          value={scope ?? "global"}
           options={[
-            { value: "", label: zh ? "全局" : "Global" },
+            { value: "global", label: zh ? "全局" : "Global" },
             { value: projectId, label: zh ? "当前项目" : "Current project" },
           ]}
-          onChange={(value) => setScope(value || null)}
+          onValueChange={(value) => setScope(value === "global" ? null : value)}
         />
       )}
       <ConfigEditor
@@ -141,36 +140,39 @@ function ConfigEditor({
           };
           return (
             <div className="plugin-config-field" key={key}>
-              <label htmlFor={`config-${key}`}>{field.title}</label>
+              <strong>{field.title}</strong>
               {field.description && <p>{field.description}</p>}
               {field.type === "boolean" ? (
-                <input
-                  id={`config-${key}`}
-                  type="checkbox"
+                <Switch
+                  label={field.title}
+                  disabled={busy || !snapshot}
                   checked={Boolean(value)}
-                  onChange={(e) => {
-                    const next = { ...draft, [key]: e.target.checked };
+                  onCheckedChange={(checked) => {
+                    const next = { ...draft, [key]: checked };
                     setDraft(next);
                     void persist(next);
                   }}
                 />
               ) : field.type === "enum" ? (
-                <SettingsSelect
+                <Select
+                  label={field.title}
+                  disabled={busy || !snapshot}
                   value={String(value)}
-                  width="wide"
                   options={(field.options ?? []).map((option) => ({
                     value: option,
                     label: option,
                   }))}
-                  onChange={(value) => {
+                  onValueChange={(value) => {
                     const next = { ...draft, [key]: value };
                     setDraft(next);
                     void persist(next);
                   }}
                 />
               ) : (
-                <input
+                <Input
                   id={`config-${key}`}
+                  label={field.title}
+                  hideLabel
                   type={field.type === "number" ? "number" : "text"}
                   value={String(value)}
                   required={field.required}
@@ -178,13 +180,13 @@ function ConfigEditor({
                   max={field.maximum}
                   step="any"
                   maxLength={field.maxLength ?? 4000}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     change(
                       field.type === "number"
-                        ? e.target.value === ""
+                        ? value === ""
                           ? ""
-                          : Number(e.target.value)
-                        : e.target.value,
+                          : Number(value)
+                        : value,
                     )
                   }
                   onBlur={() => {
@@ -205,7 +207,7 @@ function ConfigEditor({
                     ? "继承"
                     : "Inherited"}
               </small>
-              <button
+              <Button
                 type="button"
                 disabled={!overridden}
                 onClick={() => {
@@ -216,12 +218,12 @@ function ConfigEditor({
                 }}
               >
                 {zh ? "恢复继承" : "Inherit"}
-              </button>
+              </Button>
             </div>
           );
         })}
         <div className="plugin-config-actions">
-          <button
+          <Button
             type="button"
             onClick={() => {
               setError("");
@@ -230,8 +232,8 @@ function ConfigEditor({
             }}
           >
             {zh ? "重新加载" : "Reload"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             disabled={!Object.keys(draft).length}
             onClick={() => {
@@ -240,11 +242,11 @@ function ConfigEditor({
             }}
           >
             {zh ? "清除全部覆盖" : "Clear overrides"}
-          </button>
+          </Button>
         </div>
       </fieldset>
-      {error && <p role="alert">{error}</p>}
-      {saved && <p role="status">{zh ? "已保存" : "Saved"}</p>}
+      {error && <DialogNotice tone="error">{error}</DialogNotice>}
+      {saved && <DialogNotice tone="success">{zh ? "已保存" : "Saved"}</DialogNotice>}
     </form>
   );
 }

@@ -5,6 +5,7 @@ import { ExtensionToggle } from "./ExtensionVisuals";
 import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
+import { Button, DialogNotice } from "@modera/ui";
 
 interface Props {
   projectId: string;
@@ -42,13 +43,14 @@ export function PluginDetail({
         actions={
           <>
             {(item.removable ?? item.origin === "installed") && (
-              <button
+              <Button
+                variant="outline"
                 className="extension-danger"
                 disabled={busy}
                 onClick={onRemove}
               >
                 {t("plugins.uninstall", { defaultValue: "卸载插件" })}
-              </button>
+              </Button>
             )}
             <ExtensionToggle
               enabled={enabled}
@@ -65,15 +67,16 @@ export function PluginDetail({
           {t(`plugins.${item.state}`)}
         </span>
         {scope === "project" && (
-          <button
+          <Button
+            variant="quiet"
             disabled={busy || item.projectOverride === null}
             onClick={onInherit}
           >
             {t("plugins.inherit")}
-          </button>
+          </Button>
         )}
       </div>
-      {item.error && <p role="alert">{item.error}</p>}
+      {item.error && <DialogNotice tone="error">{item.error}</DialogNotice>}
       {item.package && (
         <PluginPackageHistory
           item={item}
@@ -101,8 +104,8 @@ export function PluginDetail({
         skills={item.skills}
         source={t(`plugins.${item.origin}`)}
       />
-      {item.pendingGrant && <p role="alert">{t("plugins.pendingGrant")}</p>}
-      {item.issues.length > 0 && <p role="alert">{item.issues.join("; ")}</p>}
+      {item.pendingGrant && <DialogNotice tone="warning">{t("plugins.pendingGrant")}</DialogNotice>}
+      {item.issues.length > 0 && <DialogNotice tone="error">{item.issues.join("; ")}</DialogNotice>}
       {!skill && <p className="extension-footnote">{t("plugins.warning")}</p>}
     </div>
   );

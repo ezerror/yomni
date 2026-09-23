@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { VendorAccountProvider, VendorAccount } from "@modera/contracts";
@@ -8,8 +8,10 @@ import "./vendor-accounts.css";
 
 export function VendorAccountsSection({
   onChanged,
+  addRequest,
 }: {
   onChanged(): Promise<void>;
+  addRequest: number;
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -19,6 +21,11 @@ export function VendorAccountsSection({
   const [expanded, setExpanded] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const lastAddRequest = useRef(addRequest);
+  useEffect(() => {
+    if (addRequest !== lastAddRequest.current) setPicker(true);
+    lastAddRequest.current = addRequest;
+  }, [addRequest]);
   async function refresh() {
     setVendors(await window.modera.vendorAccounts.list());
     await onChanged();
@@ -46,24 +53,6 @@ export function VendorAccountsSection({
   );
   return (
     <section className="vendor-accounts-section">
-      <header className="settings-heading">
-        <div>
-          <h2>{zh ? "厂商账户" : "Vendor accounts"}</h2>
-          <p className="settings-description">
-            {zh
-              ? "使用厂商账户额度，由 Modera 执行对话和工具。"
-              : "Use your provider account with Modera's conversation and tools."}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="action-button"
-          onClick={() => setPicker(true)}
-        >
-          <Plus size={15} />
-          {zh ? "连接账户" : "Connect account"}
-        </button>
-      </header>
       {error && (
         <p role="alert" className="form-status error">
           {error}
