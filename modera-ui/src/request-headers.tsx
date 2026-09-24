@@ -1,8 +1,8 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { Popover } from "radix-ui";
 import { CircleHelp, Plus, Trash2 } from "lucide-react";
 import { Button, Input } from "./primitives.js";
-import { Card } from "./card.js";
 import { useUi } from "./provider.js";
 
 export interface HeaderPreset { name: string; value: string; }
@@ -12,18 +12,17 @@ export const defaultHeaderPresets: readonly HeaderPreset[] = [
 export interface VariableOption { token: string; description: string; }
 export interface VariableInputProps { label: string; value: string; onChange: (value: string) => void; variables?: readonly VariableOption[]; }
 export function VariableInput({ label, value, onChange, variables }: VariableInputProps) {
-  const { locale } = useUi();
-  const id = useId();
-  const popup = useRef<HTMLDivElement>(null);
+  const { locale, portal } = useUi();
+  const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const options = variables ?? [
     { token: "{{session_id}}", description: locale === "en" ? "Current session ID" : "当前对话 ID" },
     { token: "{{conversation_id}}", description: locale === "en" ? "Current conversation ID" : "当前会话 ID" },
   ];
   const title = locale === "en" ? "Available variables" : "可用变量";
-  return <div className="mu-variable-input"><Input ref={input} label={label} hideLabel value={value} onChange={onChange} placeholder={locale === "en" ? "Value" : "值"} rightIcon={<button type="button" className="mu-variable-trigger" aria-label={title} aria-controls={id} onClick={(event) => { const el = popup.current; if (!el) return; if (el.matches(":popover-open")) { el.hidePopover(); return; } el.showPopover(); const rect = event.currentTarget.getBoundingClientRect(); el.style.left = `${Math.max(12, Math.min(rect.right - el.offsetWidth, innerWidth - el.offsetWidth - 12))}px`; el.style.top = `${Math.max(12, Math.min(rect.bottom + 6, innerHeight - el.offsetHeight - 12))}px`; }}><CircleHelp size={17} /></button>} />
-    <Card id={id} ref={popup} popover="auto" className="mu-variable-popover"><strong>{title}</strong><p>{locale === "en" ? "Insert at the cursor. Variables are replaced when the request is sent." : "点击插入到值中，发送时替换为当前对话 ID；获取列表和测试时省略包含该变量的请求头。"}</p>{options.map((option) => <button type="button" key={option.token} onClick={() => { const start = input.current?.selectionStart ?? value.length; const end = input.current?.selectionEnd ?? start; onChange(value.slice(0, start) + option.token + value.slice(end)); popup.current?.hidePopover(); input.current?.focus(); }}><code>{option.token}</code><span>{option.description}</span></button>)}</Card>
-  </div>;
+  return <Popover.Root open={open} onOpenChange={setOpen}><div className="mu-variable-input"><Input ref={input} label={label} hideLabel value={value} onChange={onChange} placeholder={locale === "en" ? "Value" : "值"} rightIcon={<Popover.Trigger asChild><button type="button" className="mu-variable-trigger" aria-label={title}><CircleHelp size={17} /></button></Popover.Trigger>} />
+    <Popover.Portal container={portal ?? undefined}><Popover.Content sideOffset={6} align="end" collisionPadding={12} className="mu-variable-popover"><strong>{title}</strong><p>{locale === "en" ? "Insert at the cursor. Variables are replaced when the request is sent." : "点击插入到值中，发送时替换为当前对话 ID；获取列表和测试时省略包含该变量的请求头。"}</p>{options.map((option) => <button type="button" key={option.token} onClick={() => { const start = input.current?.selectionStart ?? value.length; const end = input.current?.selectionEnd ?? start; onChange(value.slice(0, start) + option.token + value.slice(end)); setOpen(false); input.current?.focus(); }}><code>{option.token}</code><span>{option.description}</span></button>)}</Popover.Content></Popover.Portal>
+  </div></Popover.Root>;
 }
 
 export function RequestHeadersEditor({ value, onChange, presets = defaultHeaderPresets }: { value: Readonly<Record<string, string>>; onChange: (value: Record<string, string>) => void; presets?: readonly HeaderPreset[] }) {

@@ -6,6 +6,7 @@ import type { ModelProtocol } from "@modera/contracts";
 import { Button, DialogInset, Input, Select, ToggleRow } from "@modera/ui";
 import { Form, FormItem } from "@modera/ui/settings";
 import { ServiceHeadersEditor } from "./ServiceHeadersEditor";
+import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
 
 export function ServiceProfileFields({
@@ -28,6 +29,7 @@ export function ServiceProfileFields({
             options={MODEL_PROVIDER_PRESETS.map((p) => ({
               value: p.id,
               label: p.name,
+              icon: <ModelBrandIcon model={p.id} size={16} />,
             }))}
             onValueChange={editor.applyPreset}
           />

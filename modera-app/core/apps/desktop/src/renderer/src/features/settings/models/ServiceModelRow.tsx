@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ModelCard } from "@modera/ui";
+import { ModelCard, ModelCardSection } from "@modera/ui";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
@@ -46,11 +46,15 @@ export function ServiceModelRow({ id, editor, enabled, expanded, onToggle, onExp
         enabled: id,
       }}
     >
-      <ModelConfigurationFields
-        value={configuration ?? {}}
-        onChange={(value) => update("modelConfigurations", { ...form.modelConfigurations, [id]: value })}
-      />
-      <ModelBudgetFields form={form} model={id} onChange={(value) => update("modelBudgets", value)} />
+      <ModelCardSection title={t("models.basicSettings")}>
+        <ModelConfigurationFields
+          value={configuration ?? {}}
+          onChange={(value) => update("modelConfigurations", { ...form.modelConfigurations, [id]: value })}
+        />
+      </ModelCardSection>
+      <ModelCardSection title={t("settings.modelBudgets")}>
+        <ModelBudgetFields form={form} model={id} onChange={(value) => update("modelBudgets", value)} />
+      </ModelCardSection>
     </ModelCard>
   );
 }

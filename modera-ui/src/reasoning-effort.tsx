@@ -3,7 +3,7 @@ import { useRef, type CSSProperties } from "react";
 import { Power } from "lucide-react";
 import { cx, useUi } from "./provider.js";
 
-export const reasoningEfforts = ["none", "minimal", "low", "medium", "high", "ultra"] as const;
+export const reasoningEfforts = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;
 export type ReasoningEffort = typeof reasoningEfforts[number];
 export interface ReasoningEffortControlProps { levels: readonly ReasoningEffort[]; onChange: (levels: ReasoningEffort[]) => void; labels?: Partial<Record<ReasoningEffort, string>>; className?: string; }
 

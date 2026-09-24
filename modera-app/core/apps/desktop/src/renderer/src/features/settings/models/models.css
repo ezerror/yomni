@@ -1,4 +1,3 @@
-@import "./model-effort-staircase.css";
 @import "./model-editor-motion.css";
 
 /* Scoped editor layout: never inherits the generic settings form grid. */
@@ -623,6 +622,12 @@ dialog.model-service-dialog > form {
   align-content: start;
   gap: 12px;
   min-width: 0;
+}
+.model-service-ui-dialog .model-budget-fields {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .model-service-ui-dialog .model-fields-title {
   margin: 0;

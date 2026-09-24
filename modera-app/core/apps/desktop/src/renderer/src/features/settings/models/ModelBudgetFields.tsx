@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { ModelRuntimeBudget } from "@modera/contracts";
 import { catalogBudget, modelBudgetPreset } from "@modera/model-catalog";
-import { Input } from "@modera/ui";
+import { Input, ModelCardSection } from "@modera/ui";
+import { Form } from "@modera/ui/settings";
 import type { ServiceProfileForm } from "./useServiceProfileForm";
 import { TokenBudgetInput } from "./TokenBudgetInput";
 import { useModelCatalog } from "./useModelCatalog";
@@ -45,31 +46,13 @@ export function ModelBudgetFields({
   }
   return (
     <div className="model-budget-fields" role="group" aria-label={t("settings.modelBudgets")}>
-      <h4 className="model-fields-title">{t("settings.modelBudgets")}</h4>
-      <div className="service-budget-grid">
-        <label>
-          {t("settings.contextWindowTokens")}
-          <TokenBudgetInput
-            kind="context"
-            value={budget?.contextWindowTokens ?? ""}
-            placeholder={String(preset?.contextWindowTokens ?? "")}
-            onChange={(value) => update("contextWindowTokens", value)}
-          />
-        </label>
-        <label>
-          {t("settings.maxOutputTokens")}
-          <TokenBudgetInput
-            kind="output"
-            value={budget?.maxOutputTokens ?? ""}
-            placeholder={String(preset?.maxOutputTokens ?? "")}
-            onChange={(value) => update("maxOutputTokens", value)}
-          />
-        </label>
-      </div>
-      <section className="model-parameter-section">
-        <h4 className="model-fields-title">{t("models.inputBudget")}</h4>
+      <Form columns={2}>
+        <TokenBudgetInput label={t("settings.contextWindowTokens")} kind="context" value={budget?.contextWindowTokens ?? ""} placeholder={String(preset?.contextWindowTokens ?? "")} onChange={(value) => update("contextWindowTokens", value)} />
+        <TokenBudgetInput label={t("settings.maxOutputTokens")} kind="output" value={budget?.maxOutputTokens ?? ""} placeholder={String(preset?.maxOutputTokens ?? "")} onChange={(value) => update("maxOutputTokens", value)} />
+      </Form>
+      <ModelCardSection title={t("models.inputBudget")}>
         <Input label={t("settings.contextInputBudget")} type="number" min={16000} max={2000000} value={budget?.contextInputBudget ?? ""} placeholder={form.contextInputBudget} onChange={(value) => update("contextInputBudget", value)} />
-      </section>
+      </ModelCardSection>
     </div>
   );
 }
