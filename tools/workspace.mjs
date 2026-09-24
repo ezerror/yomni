@@ -33,6 +33,10 @@ function run(directory, ...args) {
   runWithEnv(directory, process.env, ...args);
 }
 
+function ensureUi() {
+  run(root, "run", "ui:prepare");
+}
+
 function hostArgs(command) {
   if (!existsSync(pluginDir) || !existsSync(config)) {
     throw new Error("The first-party plugin directory or config is missing.");
@@ -97,6 +101,7 @@ async function prepareCorePlugins(parent) {
 switch (command) {
   case "setup":
     if (forwarded.length) throw new Error("setup takes no arguments");
+    ensureUi();
     if (process.platform === "win32") {
       // better-sqlite3 v13 bundles a Windows binary, but npm still invokes
       // node-gyp implicitly during npm ci. Install it without scripts, then

@@ -10,10 +10,10 @@
   ],
   "main": "out/main/index.js",
   "scripts": {
-    "predev": "npm run build:devkit",
+    "predev": "node ../tools/ensure-ui.mjs && npm run build:devkit",
     "dev": "node core/tools/host-command.mjs dev",
     "build:plugins": "node core/tools/plugin-build/build.mjs",
-    "prebuild": "npm run build:devkit",
+    "prebuild": "node ../tools/ensure-ui.mjs && npm run build:devkit",
     "build": "node core/tools/host-command.mjs build",
     "typecheck": "tsc --noEmit",
     "boundary": "node core/tools/boundary-check.mjs",
@@ -27,7 +27,7 @@
     "eval:agent": "node core/tools/agent-eval/typecheck.mjs && node core/tools/agent-eval/run.mjs",
     "eval:coding": "node core/tools/agent-eval/typecheck.mjs && node core/tools/agent-eval/coding.mjs",
     "build:devkit": "node core/tools/plugin-build/build-devkit.mjs",
-    "prebuild:plugins": "npm run build:devkit",
+    "prebuild:plugins": "node ../tools/ensure-ui.mjs && npm run build:devkit",
     "pretest": "npm run build:devkit",
     "prepare": "npm run build:devkit",
     "verify:independent": "npm run build:devkit && node core/tools/plugin-build/verify-independent.mjs",
@@ -37,8 +37,8 @@
     "sync:devkit": "node core/tools/plugin-build/sync-devkit.mjs",
     "brand:icons": "electron core/tools/branding/render.cjs",
     "test:integration": "node core/tools/test-integration.mjs",
-    "prebuild:product": "npm run build:devkit",
-    "prepackage:desktop": "npm run build:devkit",
+    "prebuild:product": "node ../tools/ensure-ui.mjs && npm run build:devkit",
+    "prepackage:desktop": "node ../tools/ensure-ui.mjs && npm run build:devkit",
     "pretest:integration": "npm run build:devkit"
   },
   "dependencies": {

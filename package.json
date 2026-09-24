@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "ui:prepare": "node tools/ensure-ui.mjs",
     "ui:setup": "npm --prefix modera-ui ci && npm --prefix modera-ui run build && npm --prefix modera-ui-site ci",
     "ui:dev": "npm --prefix modera-ui run build && npm --prefix modera-ui-site run dev",
     "ui:build": "npm --prefix modera-ui run check && npm --prefix modera-ui-site run build",
