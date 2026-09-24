@@ -203,19 +203,22 @@ async function buildFrontend(root, manifest, dependencyCheck) {
   );
   const hostEntries = new Set(Object.values(manifest.hostRenderers ?? {}).map((renderer) => `${renderer.root}/${renderer.entry}`.replaceAll("\\", "/")));
   const names = async (specifier) => Object.keys(await import(pathToFileURL(
-    specifier === "@modera/ui" ? join(dirname(pluginRequire.resolve("@modera/ui/styles.css")), "index.js") : pluginRequire.resolve(specifier)
+    specifier.startsWith("@modera/ui") ? join(dirname(pluginRequire.resolve("@modera/ui/styles.css")), specifier === "@modera/ui" ? "index.js" : "tool-execution.js") : pluginRequire.resolve(specifier)
   ).href))
     .filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
   const reactExports = hostEntries.size ? await names("react") : [];
   const uiExports = hostEntries.size ? await names("@modera/ui") : [];
+  const toolUiExports = hostEntries.size ? await names("@modera/ui/tool-execution") : [];
   const hostImports = {
     name: "trusted-host-react-imports",
     setup(builder) {
-      builder.onResolve({ filter: /^(react|@modera\/ui)$/ }, (args) => ({ path: args.path, namespace: "host-react" }));
+      builder.onResolve({ filter: /^(react|@modera\/ui(?:\/tool-execution)?)$/ }, (args) => ({ path: args.path, namespace: "host-react" }));
       builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
         contents: args.path === "react"
           ? `const React = globalThis.__moderaTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
-          : `const UI = globalThis.__moderaTrustedRenderer.ui; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
+          : args.path === "@modera/ui/tool-execution"
+            ? `const UI = globalThis.__moderaTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+            : `const UI = globalThis.__moderaTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
         loader: "js",
       }));
     },

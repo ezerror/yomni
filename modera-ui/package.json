@@ -31,6 +31,10 @@
       "import": "./dist/catalog.js"
     },
     "./styles.css": "./dist/styles.css",
+    "./tool-execution": {
+      "types": "./dist/tool-execution.d.ts",
+      "import": "./dist/tool-execution.js"
+    },
     "./tokens.css": "./dist/tokens.css"
   },
   "scripts": {

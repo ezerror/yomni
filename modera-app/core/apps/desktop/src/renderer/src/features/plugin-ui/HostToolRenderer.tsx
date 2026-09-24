@@ -1,5 +1,4 @@
 import * as React from "react";
-import { useEffect, useState } from "react";
 import "@modera/ui/styles.css";
 import type {
   PluginToolRendererProps,
@@ -27,17 +26,29 @@ function loadRenderer(id: string, projectId: string): Promise<Renderer> {
   let pending = modules.get(key);
   if (!pending) {
     pending = (async () => {
-      const [source, ui] = await Promise.all([
-        window.modera.plugins.hostRenderer({ id, projectId }),
-        import("@modera/ui"),
-      ]);
+      const started = performance.now();
+      const source = await window.modera.plugins.hostRenderer({ id, projectId });
+      const fetched = performance.now();
+      // The plugin bundle names the UI entry it imports. Keep the full public
+      // package available for other renderers without loading it for this one.
+      const fullUi = source.includes("__moderaTrustedRenderer.uiFull")
+        ? await import("@modera/ui")
+        : undefined;
+      const toolUi = source.includes("__moderaTrustedRenderer.uiToolExecution")
+        ? await import("@modera/ui/tool-execution")
+        : undefined;
       // Host and plugin share the same React dispatcher and UI component instances.
-      Object.assign(globalThis, {
-        __moderaTrustedRenderer: {
-          react: React,
-          ui,
-        },
-      });
+      const bridge = globalThis as typeof globalThis & {
+        __moderaTrustedRenderer?: {
+          react: typeof React;
+          uiFull?: typeof import("@modera/ui");
+          uiToolExecution?: typeof import("@modera/ui/tool-execution");
+        };
+      };
+      bridge.__moderaTrustedRenderer ??= { react: React };
+      if (fullUi) bridge.__moderaTrustedRenderer.uiFull = fullUi;
+      if (toolUi) bridge.__moderaTrustedRenderer.uiToolExecution = toolUi;
+      const uiReady = performance.now();
       const url = URL.createObjectURL(
         new Blob([source], { type: "text/javascript" }),
       );
@@ -50,6 +61,10 @@ function loadRenderer(id: string, projectId: string): Promise<Renderer> {
           typeof loaded.default !== "function"
         )
           throw new Error("Invalid plugin tool renderer");
+        const loadedAt = performance.now();
+        performance.measure("modera:trusted-renderer:fetch", { start: started, end: fetched });
+        performance.measure("modera:trusted-renderer:ui", { start: fetched, end: uiReady });
+        performance.measure("modera:trusted-renderer:module", { start: uiReady, end: loadedAt });
         return loaded.default as Renderer;
       } finally {
         URL.revokeObjectURL(url);
@@ -71,26 +86,20 @@ export function HostToolRenderer({
   fallback: React.ReactNode;
 }) {
   const { projectId } = usePluginUi();
-  const [renderer, setRenderer] = useState<Renderer | null>(null);
-  useEffect(() => {
-    let active = true;
-    setRenderer(null);
-    void loadRenderer(descriptor.id, projectId)
-      .then((loaded) => {
-        if (active) setRenderer(() => loaded);
-      })
-      .catch(() => {
-        if (active) setRenderer(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [descriptor.id, projectId]);
-  return renderer ? (
-    <RendererBoundary key={descriptor.id} fallback={fallback}>
-      {React.createElement(renderer, props)}
+  return (
+    <RendererBoundary key={`${projectId}:${descriptor.id}`} fallback={fallback}>
+      <React.Suspense fallback={fallback}>
+        <LoadedRenderer id={descriptor.id} projectId={projectId} props={props} />
+      </React.Suspense>
     </RendererBoundary>
-  ) : (
-    <>{fallback}</>
   );
+}
+
+function LoadedRenderer({ id, projectId, props }: {
+  id: string;
+  projectId: string;
+  props: PluginToolRendererProps;
+}) {
+  const renderer = React.use(loadRenderer(id, projectId));
+  return React.createElement(renderer, props);
 }
