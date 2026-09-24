@@ -1,10 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Square, Pause, Play, Paperclip, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
 import { ContextUsage } from "./ContextUsage";
 import { modelAvailable } from "./model-availability";
+
+const clipboardExtension: Readonly<Record<string, string>> = {
+  "image/gif": "gif",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+function uploadName(file: File, index: number): string {
+  if (file.name.trim()) return file.name;
+  const extension = clipboardExtension[file.type] ?? "bin";
+  return `clipboard-${new Date().toISOString().replace(/[:.]/g, "-")}-${index + 1}.${extension}`;
+}
 
 interface Props {
   readonly attachments?: readonly import("@modera/contracts").Attachment[];
@@ -61,22 +74,36 @@ export function ChatComposer({
   }, []);
   const uploadPending = useRef(false);
   const [uploading, setUploading] = useState(false);
-  async function attach(files?: FileList) {
+  const [pasteNotice, setPasteNotice] = useState("");
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = textarea.current;
+    if (!element) return;
+    element.style.height = "0px";
+    element.style.height = `${Math.min(element.scrollHeight, 240)}px`;
+  }, [input]);
+  useEffect(() => {
+    if (!pasteNotice) return;
+    const timer = window.setTimeout(() => setPasteNotice(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [pasteNotice]);
+  async function attach(files?: Iterable<File>) {
     if (attachmentsDisabled || uploadPending.current || pending) return;
     uploadPending.current = true;
     setUploading(true);
     try {
+      const selectedFiles = files ? Array.from(files) : undefined;
       if (
-        files &&
-        (files.length + attachments.length > 8 ||
-          Array.from(files).some((file) => file.size > 25 * 1024 * 1024))
+        selectedFiles &&
+        (selectedFiles.length + attachments.length > 8 ||
+          selectedFiles.some((file) => file.size > 25 * 1024 * 1024))
       )
         throw new Error(t("attachments.limit"));
-      const added = files
+      const added = selectedFiles
         ? await window.modera.attachments.upload(
             await Promise.all(
-              Array.from(files).map(async (file) => ({
-                name: file.name,
+              selectedFiles.map(async (file, index) => ({
+                name: uploadName(file, index),
                 bytes: new Uint8Array(await file.arrayBuffer()),
               })),
             ),
@@ -100,6 +127,29 @@ export function ChatComposer({
       if (added.length + attachments.length > 8)
         throw new Error(t("attachments.limit"));
       if (mounted.current) onAttachments?.([...attachments, ...added]);
+    } catch (error) {
+      if (mounted.current) onAttachmentError?.(String(error));
+    } finally {
+      uploadPending.current = false;
+      if (mounted.current) setUploading(false);
+    }
+  }
+  async function attachLargePaste(text: string): Promise<void> {
+    if (attachmentsDisabled || uploadPending.current || pending) return;
+    uploadPending.current = true;
+    setUploading(true);
+    try {
+      if (attachments.length >= 8) throw new Error(t("attachments.limit"));
+      const [added] = await window.modera.attachments.upload([
+        {
+          name: `pasted-text-${new Date().toISOString().replace(/[:.]/g, "-")}.md`,
+          bytes: new TextEncoder().encode(text),
+        },
+      ]);
+      if (added && mounted.current) {
+        onAttachments?.([...attachments, added]);
+        setPasteNotice(t("attachments.largePasteAttached"));
+      }
     } catch (error) {
       if (mounted.current) onAttachmentError?.(String(error));
     } finally {
@@ -141,7 +191,13 @@ export function ChatComposer({
           ))}
         </div>
       )}
+      {pasteNotice && (
+        <p className="composer-notice" role="status">
+          {pasteNotice}
+        </p>
+      )}
       <textarea
+        ref={textarea}
         value={input}
         aria-label={t("conversation.inputLabel")}
         placeholder={t(
@@ -150,6 +206,35 @@ export function ChatComposer({
             : "conversation.noModel",
         )}
         onChange={(event) => onInput(event.target.value)}
+        onPaste={(event) => {
+          const directFiles = Array.from(event.clipboardData.files);
+          const files = directFiles.length
+            ? directFiles
+            : Array.from(event.clipboardData.items).flatMap((item) => {
+                if (item.kind !== "file") return [];
+                const file = item.getAsFile();
+                return file ? [file] : [];
+              });
+          if (files.length) {
+            event.preventDefault();
+            if (attachmentsDisabled) {
+              onAttachmentError?.(t("connections.imagesOnly"));
+              return;
+            }
+            void attach(files);
+            return;
+          }
+          const text = event.clipboardData.getData("text/plain");
+          if (
+            text.length >= 20_000 &&
+            !attachmentsDisabled &&
+            !pending &&
+            !uploading
+          ) {
+            event.preventDefault();
+            void attachLargePaste(text);
+          }
+        }}
         onKeyDown={(event) => {
           if (
             event.key === "Enter" &&

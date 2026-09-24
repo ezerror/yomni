@@ -5,6 +5,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "attachments.remove": "Remove {{name}}",
   "attachments.help": "Attach or drop files (up to 25 MB each)",
   "attachments.limit": "Up to 8 attachments, 25 MB each",
+  "attachments.largePasteAttached":
+    "Large pasted text was added as a Markdown attachment",
   "conversation.pause": "Pause after the current step",
   "conversation.cancelPause": "Withdraw pause request",
   "conversation.resume": "Resume task",
@@ -255,7 +257,6 @@ export const en: Record<keyof typeof zhCN, string> = {
 
   "settings.cancel": "Cancel",
 
-
   "api.search": "Search profiles, models or API URLs",
   "api.count": "{{count}} profiles · {{enabled}} enabled",
   "api.enabled": "Enabled",
@@ -265,7 +266,6 @@ export const en: Record<keyof typeof zhCN, string> = {
   "api.disabledNotice": "Disabled for new requests",
   "api.copyName": "{{name}} copy",
   "api.copied": "Profile copied and disabled. Edit it before enabling.",
-
 
   "api.deletePrompt":
     "Delete “{{name}}” and its saved key? Existing conversations will be retained.",
@@ -319,8 +319,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.emptyDescription":
     "The core stays small. Explicitly authorized plugins provide capabilities.",
   "conversation.inputLabel": "Message",
-  "conversation.inputPlaceholder":
-    "Tell Modera what you want to accomplish…",
+  "conversation.inputPlaceholder": "Tell Modera what you want to accomplish…",
   "conversation.send": "Send",
   "conversation.stop": "Stop",
   "conversation.thinking": "Thinking",
@@ -352,7 +351,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "navigation.settings": "Settings",
 
   "models.catalog": "Model catalog",
-  "models.catalogHelp": "Catalog capabilities do not imply account access. Unknown models can be added manually.",
+  "models.catalogHelp":
+    "Catalog capabilities do not imply account access. Unknown models can be added manually.",
   "models.services": "AI services",
   "models.imageInput": "Image input",
   "models.refreshCatalog": "Refresh catalog",
@@ -363,24 +363,32 @@ export const en: Record<keyof typeof zhCN, string> = {
   "models.tools": "Tools",
   "models.showing": "Showing {{shown}} / {{total}}",
   "models.basicSettings": "Basic settings",
-  "models.fetchHint": "Enter your API key and fetch available models, or add a model ID manually.",
-  "models.referenceFound": "Context and output limits follow catalog references; your overrides take priority.",
-  "models.referenceMissing": "No matching catalog entry. Consult your service for model parameters.",
+  "models.fetchHint":
+    "Enter your API key and fetch available models, or add a model ID manually.",
+  "models.referenceFound":
+    "Context and output limits follow catalog references; your overrides take priority.",
+  "models.referenceMissing":
+    "No matching catalog entry. Consult your service for model parameters.",
   "models.reasoningSupported": "Catalog indicates reasoning support.",
   "models.reasoningUnsupported": "Catalog indicates no reasoning support.",
   "models.reasoningUnknown": "Reasoning support is unspecified.",
-  "models.referenceLevels": "Reasoning levels are configurable options; the catalog does not specify supported levels. Follow your service documentation.",
+  "models.referenceLevels":
+    "Reasoning levels are configurable options; the catalog does not specify supported levels. Follow your service documentation.",
   "models.referenceLoading": "Updating references…",
   "models.refreshReference": "Update references",
-  "models.referenceOffline": "Reference update failed. Existing data is still available.",
+  "models.referenceOffline":
+    "Reference update failed. Existing data is still available.",
   "models.addSearchId": "Add “{{id}}”",
   "models.saved": "Saved successfully",
-  "models.headerVariables": "Variables resolve to the current conversation ID. Headers containing conversation variables are omitted for discovery and connection tests. Click a variable to insert it into the new header value.",
+  "models.headerVariables":
+    "Variables resolve to the current conversation ID. Headers containing conversation variables are omitted for discovery and connection tests. Click a variable to insert it into the new header value.",
   "models.variables": "Available variables",
-  "models.variableHelp": "Click to insert. Resolves to the conversation ID when sending. Headers using these variables are omitted for discovery and tests.",
+  "models.variableHelp":
+    "Click to insert. Resolves to the conversation ID when sending. Headers using these variables are omitted for discovery and tests.",
   "models.currentConversation": "Conversation ID",
   "connections.title": "Local CLI",
-  "connections.description": "Use the local CLI’s models, tools and execution workflow.",
+  "connections.description":
+    "Use the local CLI’s models, tools and execution workflow.",
   "connections.add": "Add CLI",
   "connections.executable": "CLI executable path",
   "connections.authentication": "Authentication",
@@ -392,22 +400,29 @@ export const en: Record<keyof typeof zhCN, string> = {
   "connections.scanning": "Detecting…",
   "connections.notFound": "CLI not found; enter its executable path",
   "connections.launchArgs": "Launch arguments (one per line)",
-  "connections.imagesOnly": "This CLI accepts PDF, TXT, Markdown, JSON, and PNG/JPEG images when supported by the model",
+  "connections.imagesOnly":
+    "This CLI accepts PDF, TXT, Markdown, JSON, and PNG/JPEG images when supported by the model",
   "connections.cliType": "Local CLI",
   "connections.inspectOnly": "Check connection",
-  "connections.manualHint": "Discover models from the CLI, or enter a model ID you know is available.",
+  "connections.manualHint":
+    "Discover models from the CLI, or enter a model ID you know is available.",
   "connections.modelId": "Model ID or CLI alias",
-  "connections.externalPermissions": "Uses CLI permission rules. Actions requiring additional confirmation are denied.",
-  "connections.cliHint": "Uses existing local login; manage login and logout in the CLI.",
-  "connections.managedHint": "Isolates CLI credentials only. Execution still uses the CLI harness, not direct account inference.",
+  "connections.externalPermissions":
+    "Uses CLI permission rules. Actions requiring additional confirmation are denied.",
+  "connections.cliHint":
+    "Uses existing local login; manage login and logout in the CLI.",
+  "connections.managedHint":
+    "Isolates CLI credentials only. Execution still uses the CLI harness, not direct account inference.",
   "connections.inspect": "Check connection and models",
   "connections.login": "Sign in to ChatGPT",
   "connections.logout": "Sign out",
   "connections.cancelLogin": "Cancel sign-in",
   "connections.connected": "Connected",
   "connections.signInRequired": "Sign-in required",
-  "connections.modelsHint": "Check the connection, then enable models for chat.",
-  "connections.runtimeHint": "CLI owns tools and context. Model and attachment capabilities follow inspection.",
+  "connections.modelsHint":
+    "Check the connection, then enable models for chat.",
+  "connections.runtimeHint":
+    "CLI owns tools and context. Model and attachment capabilities follow inspection.",
   "models.alias": "Display alias (keeps the request model ID)",
   "models.reasoningLevels": "Allowed reasoning levels",
   "models.defaultReasoning": "Default reasoning level",
@@ -419,7 +434,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "models.moveUp": "Move {{model}} up",
   "models.remove": "Remove {{model}}",
 
-  "models.testHelp": "Testing sends a short request and may incur usage. Discovery does not change selected models.",
+  "models.testHelp":
+    "Testing sends a short request and may incur usage. Discovery does not change selected models.",
   "models.testSuccess": "{{model}} responded \u00b7 {{ms}} ms",
 
   "models.headers": "Custom headers (non-secret)",
@@ -442,19 +458,26 @@ export const en: Record<keyof typeof zhCN, string> = {
   "models.available": "Available models",
   "models.enabledModels": "Enabled models",
   "models.fetch": "Fetch models",
-  "models.selectionHelp": "Enable models to use in chat. Expand a row to adjust its settings.",
-  "models.editorHelp": "Connect a service and choose the models you want to use.",
+  "models.selectionHelp":
+    "Enable models to use in chat. Expand a row to adjust its settings.",
+  "models.editorHelp":
+    "Connect a service and choose the models you want to use.",
   "models.connection": "Connection",
   "models.enabledCount": "{{count}} models enabled",
   "models.closeEditor": "Close editor",
   "models.searchSelected": "Search enabled models",
-  "models.noCandidates": "Fetch models from the service, or add a custom model.",
-  "models.selectHint": "Select models on the left. Your choice in chat will be remembered.",
-  "models.invalidUrl": "Enter a valid http:// or https:// endpoint in advanced settings.",
+  "models.noCandidates":
+    "Fetch models from the service, or add a custom model.",
+  "models.selectHint":
+    "Select models on the left. Your choice in chat will be remembered.",
+  "models.invalidUrl":
+    "Enter a valid http:// or https:// endpoint in advanced settings.",
   "models.test": "Test this model",
   "models.chooseDefault": "Enable at least one model",
-  "models.budgetHint": "Leave blank for model metadata; manual values take precedence.",
+  "models.budgetHint":
+    "Leave blank for model metadata; manual values take precedence.",
   "models.inputBudget": "Input budget (advanced)",
-  "settings.apiDescription": "Manage AI services and enabled models. Your choice is remembered in chat.",
+  "settings.apiDescription":
+    "Manage AI services and enabled models. Your choice is remembered in chat.",
   "models.candidates": "Search model name or ID",
 };

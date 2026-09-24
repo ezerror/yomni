@@ -3,6 +3,7 @@ export const zhCN = {
   "attachments.remove": "移除 {{name}}",
   "attachments.help": "添加附件 / 拖放文件（每个最多 25 MB）",
   "attachments.limit": "最多 8 个附件，每个不超过 25 MB",
+  "attachments.largePasteAttached": "大段文本已作为 Markdown 附件添加",
   "conversation.pause": "当前步骤结束后暂停",
   "conversation.cancelPause": "取消暂停请求",
   "conversation.resume": "恢复任务",
@@ -243,7 +244,6 @@ export const zhCN = {
 
   "settings.cancel": "取消",
 
-
   "api.search": "搜索配置、模型或 API 地址",
   "api.count": "{{count}} 个配置 · {{enabled}} 个已启用",
   "api.enabled": "已启用",
@@ -253,7 +253,6 @@ export const zhCN = {
   "api.disabledNotice": "已禁用，不再用于新请求",
   "api.copyName": "{{name}} 副本",
   "api.copied": "已复制配置，副本默认禁用，可编辑后启用",
-
 
   "api.deletePrompt":
     "确定删除“{{name}}”及其保存的密钥吗？已有对话记录不会被删除。",
@@ -335,7 +334,8 @@ export const zhCN = {
   "navigation.conversations": "对话列表",
   "navigation.settings": "设置",
   "models.catalog": "模型目录",
-  "models.catalogHelp": "目录描述模型能力，不代表当前服务或账户可调用。未知模型仍可手动添加。",
+  "models.catalogHelp":
+    "目录描述模型能力，不代表当前服务或账户可调用。未知模型仍可手动添加。",
   "models.services": "AI 服务",
   "models.imageInput": "支持图片输入",
   "models.refreshCatalog": "刷新目录",
@@ -352,15 +352,18 @@ export const zhCN = {
   "models.reasoningSupported": "目录标注支持推理。",
   "models.reasoningUnsupported": "目录标注不支持推理。",
   "models.reasoningUnknown": "目录未提供推理支持信息。",
-  "models.referenceLevels": "思考等级为可配置选项，目录未提供各等级的支持范围，请以服务实际支持为准。",
+  "models.referenceLevels":
+    "思考等级为可配置选项，目录未提供各等级的支持范围，请以服务实际支持为准。",
   "models.referenceLoading": "更新参数参考中…",
   "models.refreshReference": "更新参数参考",
   "models.referenceOffline": "参考数据更新失败，继续使用现有数据。",
   "models.addSearchId": "添加「{{id}}」",
   "models.saved": "保存成功",
-  "models.headerVariables": "变量在发送时替换为当前对话 ID；获取列表和测试连接时，会省略含对话变量的请求头。点击变量可插入待添加的请求头值。",
+  "models.headerVariables":
+    "变量在发送时替换为当前对话 ID；获取列表和测试连接时，会省略含对话变量的请求头。点击变量可插入待添加的请求头值。",
   "models.variables": "可用变量",
-  "models.variableHelp": "点击插入到值中。发送时替换为当前对话 ID；获取列表和测试时省略包含该变量的请求头。",
+  "models.variableHelp":
+    "点击插入到值中。发送时替换为当前对话 ID；获取列表和测试时省略包含该变量的请求头。",
   "models.currentConversation": "当前对话 ID",
   "connections.title": "本机 CLI",
   "connections.description": "使用本机 CLI 的模型、工具与执行流程。",
@@ -375,14 +378,17 @@ export const zhCN = {
   "connections.scanning": "正在检测…",
   "connections.notFound": "未找到当前 CLI，可手动填写路径",
   "connections.launchArgs": "启动参数（每行一个参数）",
-  "connections.imagesOnly": "当前 CLI 支持 PDF、TXT、Markdown、JSON，以及模型支持的 PNG/JPEG 图片",
+  "connections.imagesOnly":
+    "当前 CLI 支持 PDF、TXT、Markdown、JSON，以及模型支持的 PNG/JPEG 图片",
   "connections.cliType": "本机 CLI",
   "connections.inspectOnly": "检测连接",
   "connections.manualHint": "从 CLI 获取模型，或输入你已确认可用的模型 ID。",
   "connections.modelId": "模型 ID 或 CLI 支持的别名",
-  "connections.externalPermissions": "沿用 CLI 自身的权限规则；需要额外确认的操作将被拒绝。",
+  "connections.externalPermissions":
+    "沿用 CLI 自身的权限规则；需要额外确认的操作将被拒绝。",
   "connections.cliHint": "使用本机已有登录；登录与退出由 CLI 管理。",
-  "connections.managedHint": "仅隔离 CLI 登录环境；仍使用 CLI 的执行流程，不是厂商账户直连。",
+  "connections.managedHint":
+    "仅隔离 CLI 登录环境；仍使用 CLI 的执行流程，不是厂商账户直连。",
   "connections.inspect": "检测连接并获取模型",
   "connections.login": "登录 ChatGPT",
   "connections.logout": "退出账户",
@@ -390,7 +396,8 @@ export const zhCN = {
   "connections.connected": "已连接",
   "connections.signInRequired": "需要登录",
   "connections.modelsHint": "检测连接后选择允许在对话中使用的模型。",
-  "connections.runtimeHint": "CLI 使用自己的工具与上下文；模型和附件能力以检测结果为准。",
+  "connections.runtimeHint":
+    "CLI 使用自己的工具与上下文；模型和附件能力以检测结果为准。",
   "models.alias": "显示别名（不改变请求中的模型 ID）",
   "models.reasoningLevels": "可用思考等级",
   "models.defaultReasoning": "默认思考等级",
@@ -402,7 +409,8 @@ export const zhCN = {
   "models.moveUp": "上移 {{model}}",
   "models.remove": "移除 {{model}}",
 
-  "models.testHelp": "测试会发送一条简短请求，可能产生少量用量；获取模型列表不会修改已选模型。",
+  "models.testHelp":
+    "测试会发送一条简短请求，可能产生少量用量；获取模型列表不会修改已选模型。",
   "models.testSuccess": "{{model}} 调用成功 · {{ms}} ms",
 
   "models.headers": "自定义请求头（非密钥）",
@@ -433,7 +441,8 @@ export const zhCN = {
   "models.searchSelected": "搜索已启用模型",
   "models.noCandidates": "获取服务模型列表，或在右侧手动添加模型。",
   "models.selectHint": "勾选左侧模型即可启用。对话时选择，自动记住。",
-  "models.invalidUrl": "服务地址无效，请在高级设置中填写以 http:// 或 https:// 开头的地址。",
+  "models.invalidUrl":
+    "服务地址无效，请在高级设置中填写以 http:// 或 https:// 开头的地址。",
   "models.test": "测试此模型",
   "models.chooseDefault": "请至少启用一个模型",
   "models.budgetHint": "留空跟随模型数据；手动修改优先。",
