@@ -84,11 +84,19 @@ html,body,#root{margin:0;min-height:100%;background:#f4f7fb}body{font-family:Int
 .site-sample:has(.sample-chat-app) .mu-chat-empty-icon img{width:37px;height:37px;object-fit:contain}
 .site-sample:has(.sample-chat-app) .mu-chat-empty h2{font-size:30px}
 .site-sample:has(.sample-chat-app) .mu-chat-empty p{margin-top:11px;font-size:16px}
-.site-sample:has(.sample-chat-app) .mu-chat-composer-dock{width:min(100% - 48px,1020px);padding:10px 0 22px}
+.site-sample:has(.sample-chat-app) .mu-chat-composer-dock{width:min(100% - 48px,800px);padding:10px 0 22px}
 .site-sample:has(.sample-chat-app) .mu-prompt-input{padding:17px 19px 13px;border-radius:17px}
 .site-sample:has(.sample-chat-app) .mu-prompt-input textarea{min-height:61px;font-size:15px;resize:none}
 .site-sample:has(.sample-chat-app) .mu-prompt-input-submit{width:35px;height:35px}
 .site-sample:has(.sample-chat-app) .mu-model-selector-trigger{font-size:13px}
 .site-sample:has(.sample-chat-app) .sample-deepseek-mark{color:#3468f6;font-size:20px;font-weight:700}
+.site-sample:has(.sample-chat-app) .mu-chat-sidebar-section{display:flex;flex-direction:column;overflow:hidden}
+.site-sample:has(.sample-chat-app) .sample-chat-conversations{flex:1;min-height:0}
+.site-sample:has(.sample-chat-app) .mu-animated-sidebar-group-label{padding-right:68px}
+.site-sample:has(.sample-chat-app) .sample-chat-open-projects,.site-sample:has(.sample-chat-app) .sample-chat-new-project{top:0;width:27px;height:27px;padding:4px}
+.site-sample:has(.sample-chat-app) .sample-chat-open-projects{right:39px}
+.site-sample:has(.sample-chat-app) .sample-chat-new-project{right:7px}
+.site-sample:has(.sample-chat-app) .mu-menu-host>.mu-animated-sidebar-item,.site-sample:has(.sample-chat-app) .mu-menu-host>.mu-conversation-list-item{padding-right:34px}
+.site-sample:has(.sample-chat-app) .mu-chat-message-list{width:min(100%,800px)}
 @media(max-width:900px){.site-sample:has(.sample-chat-app) .mu-chat-app-sidebar{width:240px}.site-sample:has(.sample-chat-app) .mu-chat-composer-dock{width:calc(100% - 32px)}}
 @media(max-width:700px){.site-sample:has(.sample-chat-app) .sample-chat-app{height:680px;min-height:0}.site-sample:has(.sample-chat-app) .mu-chat-app-sidebar{display:none}}

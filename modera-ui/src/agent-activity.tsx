@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Brain, Check, ChevronDown, Clock3, LoaderCircle, Search, ShieldCheck, Wrench } from "lucide-react";
+import { Brain, Check, ChevronDown, Clock3, LoaderCircle, Search, ShieldAlert, ShieldCheck, Wrench } from "lucide-react";
 import { cx } from "./provider.js";
 
 export type AgentActivityStatus = "running" | "complete" | "denied";
@@ -21,4 +21,7 @@ export function AgentToolExecution({ title, subtitle, status, children, details,
 }
 export function AgentApproval({ title, description, onApprove, onDeny, status = "pending" }: { title: string; description: string; onApprove: () => void; onDeny: () => void; status?: "pending" | "approved" | "denied" }) {
   return <section className="mu-agent-approval" role="group" aria-label={title}><div className="mu-agent-approval-head"><ShieldCheck size={18} /><strong>{title}</strong></div><p>{description}</p>{status === "pending" ? <div className="mu-agent-approval-actions"><button type="button" onClick={onDeny}>拒绝</button><button type="button" onClick={onApprove}>允许执行</button></div> : <span className="mu-agent-approval-result">{status === "approved" ? "已批准" : "已拒绝"}</span>}</section>;
+}
+export function AgentToolApproval({ title, warning, tool, arguments: args, onApprove, onDeny, status = "pending" }: { title: string; warning: string; tool: string; arguments?: unknown; onApprove: () => void; onDeny: () => void; status?: "pending" | "approved" | "denied" }) {
+  return <section className="mu-agent-tool-approval" role="region" aria-label={title}><header><ShieldAlert size={18} /><div><strong>{title}</strong><p>{warning}</p></div></header><div className="mu-agent-tool-approval-body"><label>工具</label><code>{tool}</code>{args !== undefined && <><label>参数</label><pre>{JSON.stringify(args, null, 2)}</pre></>}{status === "pending" ? <footer><button type="button" onClick={onDeny}>拒绝</button><button type="button" onClick={onApprove}>允许</button></footer> : <small>{status === "approved" ? "已允许执行" : "已拒绝"}</small>}</div></section>;
 }

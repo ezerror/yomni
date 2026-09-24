@@ -2,6 +2,7 @@
 import { forwardRef, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowUp, Paperclip, PanelRight } from "lucide-react";
 import { AnimatedSidebarProvider } from "./animated-sidebar.js";
+import { Menu, type MenuItem } from "./menu.js";
 import { cx } from "./provider.js";
 
 export interface ChatAppProps extends HTMLAttributes<HTMLDivElement> { sidebar: ReactNode; children: ReactNode; sidebarWidth?: number; }
@@ -17,7 +18,7 @@ export function ChatComposerDock({ children, className, ...props }: HTMLAttribut
 export function ChatSidebarSectionHeader({ title, actions, className }: { title: string; actions?: ReactNode; className?: string }) { return <div className={cx("mu-chat-sidebar-section-header", className)}><span>{title}</span>{actions}</div>; }
 export function ChatSidebarSection({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) { return <div {...props} className={cx("mu-chat-sidebar-section", className)}>{children}</div>; }
 export interface ConversationGroup { label: string; items: readonly { id: string; title: string }[]; }
-export function ConversationList({ groups, activeId, onSelect, className }: { groups: readonly ConversationGroup[]; activeId?: string; onSelect?: (id: string) => void; className?: string }) { return <div className={cx("mu-conversation-list", className)}>{groups.map((group) => <section key={group.label}><h3>{group.label}</h3>{group.items.map((item) => <button key={item.id} type="button" className="mu-conversation-list-item" aria-current={activeId === item.id ? "page" : undefined} onClick={() => onSelect?.(item.id)} title={item.title}>{item.title}</button>)}</section>)}</div>; }
+export function ConversationList({ groups, activeId, onSelect, itemMenu, className }: { groups: readonly ConversationGroup[]; activeId?: string; onSelect?: (id: string) => void; itemMenu?: (item: ConversationGroup["items"][number]) => readonly MenuItem[]; className?: string }) { return <div className={cx("mu-conversation-list", className)}>{groups.map((group) => <section key={group.label}><h3>{group.label}</h3>{group.items.map((item) => { const button = <button key={item.id} type="button" className="mu-conversation-list-item" aria-current={activeId === item.id ? "page" : undefined} onClick={() => onSelect?.(item.id)} title={item.title}>{item.title}</button>; return itemMenu ? <Menu key={item.id} items={itemMenu(item)} label={`${item.title} actions`}>{button}</Menu> : button; })}</section>)}</div>; }
 export function ChatMessage({ role, children, variant = "bubble" }: { role: "user" | "assistant"; children: ReactNode; variant?: "bubble" | "plain" }) { return <div className="mu-chat-message" data-role={role} data-variant={variant}><div>{children}</div></div>; }
 export interface PromptInputProps extends HTMLAttributes<HTMLDivElement> { value: string; onValueChange: (value: string) => void; onSubmit: () => void; placeholder?: string; attachments?: ReactNode; options?: ReactNode; submitLabel?: string; disabled?: boolean; }
 export function PromptInput({ value, onValueChange, onSubmit, placeholder, attachments, options, submitLabel = "Send", disabled, className, ...props }: PromptInputProps) {
