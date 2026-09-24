@@ -36,7 +36,7 @@ import {
   sep,
   posix,
 } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, transform } from "esbuild";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -198,8 +198,28 @@ async function buildFrontend(root, manifest, dependencyCheck) {
     written.push(outfile);
   }
   const frontendRoots = new Set(
-    Object.values(manifest.frontends ?? {}).map((frontend) => frontend.root),
+    [...Object.values(manifest.frontends ?? {}), ...Object.values(manifest.hostRenderers ?? {})]
+      .map((frontend) => frontend.root),
   );
+  const hostEntries = new Set(Object.values(manifest.hostRenderers ?? {}).map((renderer) => `${renderer.root}/${renderer.entry}`.replaceAll("\\", "/")));
+  const names = async (specifier) => Object.keys(await import(pathToFileURL(
+    specifier === "@modera/ui" ? join(dirname(pluginRequire.resolve("@modera/ui/styles.css")), "index.js") : pluginRequire.resolve(specifier)
+  ).href))
+    .filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
+  const reactExports = hostEntries.size ? await names("react") : [];
+  const uiExports = hostEntries.size ? await names("@modera/ui") : [];
+  const hostImports = {
+    name: "trusted-host-react-imports",
+    setup(builder) {
+      builder.onResolve({ filter: /^(react|@modera\/ui)$/ }, (args) => ({ path: args.path, namespace: "host-react" }));
+      builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
+        contents: args.path === "react"
+          ? `const React = globalThis.__moderaTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
+          : `const UI = globalThis.__moderaTrustedRenderer.ui; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
+        loader: "js",
+      }));
+    },
+  };
   const sourceRoot = join(root, "ui");
   for (const relativeRoot of frontendRoots) {
     const directory = resolve(root, relativeRoot);
@@ -219,16 +239,18 @@ async function buildFrontend(root, manifest, dependencyCheck) {
     for (const entry of await readdir(from, { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.endsWith(".tsx")) continue;
       const outfile = join(directory, entry.name.replace(/\.tsx$/, ".js"));
+      const hostModule = hostEntries.has(relative(root, outfile).replaceAll("\\", "/"));
       await build({
         entryPoints: [join(from, entry.name)],
         outfile,
         bundle: true,
         platform: "browser",
-        format: "iife",
-        jsx: "automatic",
-        tsconfigRaw: { compilerOptions: { jsx: "react-jsx" } },
+        format: hostModule ? "esm" : "iife",
+        jsx: hostModule ? "transform" : "automatic",
+        ...(hostModule ? { jsxFactory: "React.createElement", jsxFragment: "React.Fragment" } : {}),
+        tsconfigRaw: { compilerOptions: { jsx: hostModule ? "react" : "react-jsx" } },
         minify: true,
-        plugins: [dependencyCheck, reactSingleton],
+        plugins: hostModule ? [dependencyCheck, hostImports] : [dependencyCheck, reactSingleton],
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",
       });

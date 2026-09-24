@@ -129,9 +129,7 @@ export class PluginRuntime {
     private readonly localData?: (
       id: string,
       signal: AbortSignal,
-    ) => NonNullable<
-      import("@modera/contracts").PluginContext["localData"]
-    >,
+    ) => NonNullable<import("@modera/contracts").PluginContext["localData"]>,
     private readonly revisions?: import("@modera/contracts").PluginRevisionsApi,
     private readonly panels?: (
       id: string,
@@ -563,6 +561,18 @@ export class PluginRuntime {
       if ((contributions?.ui?.length ?? 0) > 20)
         throw new Error("Too many UI contributions");
       for (const ui of contributions?.ui ?? []) {
+        if (
+          ui.hostRenderer &&
+          (!Object.hasOwn(
+            entry.source.manifest.hostRenderers ?? {},
+            ui.hostRenderer,
+          ) ||
+            !entry.source.readFrontend ||
+            ui.slot !== "tool.result")
+        )
+          throw new Error(
+            "Host renderer must be a declared tool result module",
+          );
         if (
           ui.frontend &&
           (!Object.hasOwn(entry.source.manifest.frontends ?? {}, ui.frontend) ||

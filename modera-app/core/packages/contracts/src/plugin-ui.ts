@@ -149,6 +149,8 @@ export interface PluginUiDescriptor {
   };
   /** Key from manifest.frontends. Omit for portable declarative components. */
   frontend?: string;
+  /** Named host React module. Available only to trusted bundled plugins. */
+  hostRenderer?: string;
   /** Opt-in action shown in the empty sidebar launcher. */
   launcher?: {
     image?: string;
@@ -187,6 +189,16 @@ export interface PluginUiRequest {
   locale: string;
   tool?: { name: string; input: unknown; result?: string };
   action?: { id: string; value?: string };
+}
+/** Props passed directly to a trusted plugin's React tool renderer. */
+export interface PluginToolRendererProps {
+  call: { id: string; name: string; input: unknown };
+  result?: string;
+  state: "running" | "done" | "failed" | "interrupted";
+  title: string;
+  locale: "zh" | "en";
+  open: boolean;
+  onOpenChange(open: boolean): void;
 }
 export interface PluginUiContribution extends Omit<
   PluginUiDescriptor,

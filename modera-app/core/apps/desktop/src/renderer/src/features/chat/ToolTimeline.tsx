@@ -9,6 +9,7 @@ import { PluginToolResult } from "../plugin-ui/PluginToolResult";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { localizeMetadata } from "@modera/contracts";
 import { ToolCard } from "./ToolCard";
+import { HostToolRenderer } from "../plugin-ui/HostToolRenderer";
 import { cliToolPresentation } from "./cliToolPresentation";
 export function ToolTimeline({
   calls,
@@ -26,7 +27,7 @@ export function ToolTimeline({
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
-  const { tools } = usePluginUi();
+  const { tools, descriptors } = usePluginUi();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(initiallyExpanded ? calls.map((c) => c.id) : []),
   );
@@ -79,7 +80,7 @@ export function ToolTimeline({
             : running
               ? "running"
               : "interrupted";
-          return (
+          const fallback = (
             <ToolCard
               key={call.id}
               call={call}
@@ -119,6 +120,34 @@ export function ToolTimeline({
                 )
               }
             />
+          );
+          const renderer =
+            !renderResult &&
+            descriptors.find(
+              (item) =>
+                item.slot === "tool.result" &&
+                item.hostRenderer &&
+                item.toolNames?.includes(call.name),
+            );
+          return renderer ? (
+            <HostToolRenderer
+              key={call.id}
+              descriptor={renderer}
+              props={{
+                call: { id: call.id, name: call.name, input: call.input },
+                ...(message ? { result: message.content } : {}),
+                state,
+                title: definition
+                  ? localizeMetadata(definition, i18n.language).title
+                  : (cli?.label ?? call.title ?? call.name),
+                locale: i18n.language.startsWith("zh") ? "zh" : "en",
+                open: expanded.has(call.id),
+                onOpenChange: (value) => toggle(call.id, value),
+              }}
+              fallback={fallback}
+            />
+          ) : (
+            fallback
           );
         })}
       </div>

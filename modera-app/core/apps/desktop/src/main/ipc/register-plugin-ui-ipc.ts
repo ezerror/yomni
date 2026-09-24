@@ -44,6 +44,35 @@ export function registerPluginUiIpc(
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
     plugins.uiList(projects.get(z.string().parse(id)).id),
   );
+  ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    const { id, projectId } = z
+      .object({
+        id: z.string().min(1).max(200),
+        projectId: z.string().min(1).max(200),
+      })
+      .strict()
+      .parse(input);
+    const project = projects.get(projectId);
+    const descriptor = plugins
+      .uiList(project.id)
+      .find((item) => item.id === id);
+    if (
+      !descriptor ||
+      descriptor.slot !== "tool.result" ||
+      !descriptor.hostRenderer
+    )
+      throw new Error("Host renderer unavailable");
+    return plugins.hostRenderer(
+      descriptor.owner,
+      project.id,
+      descriptor.hostRenderer,
+    );
+  });
   const requestUi = async (input: unknown) => {
     if (JSON.stringify(input).length > 150_000)
       throw new Error("UI request too large");

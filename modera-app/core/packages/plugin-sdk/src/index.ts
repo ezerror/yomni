@@ -59,6 +59,7 @@ export type {
   PluginUiNode,
   PluginUiRequest,
   PluginUiView,
+  PluginToolRendererProps,
   SkillDefinition,
   SkillContribution,
   PluginContext,

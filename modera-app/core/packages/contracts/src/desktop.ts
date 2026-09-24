@@ -61,6 +61,7 @@ export interface DesktopApi {
     uiList(
       projectId: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
+    hostRenderer(input: { id: string; projectId: string }): Promise<string>;
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<import("./plugin-ui").PluginUiView>;

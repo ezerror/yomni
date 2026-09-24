@@ -51,6 +51,10 @@ export interface PluginManifest {
   readonly frontends?: Readonly<
     Record<string, { readonly root: string; readonly entry: string }>
   >;
+  /** Host React modules are only loaded for verified, app-shipped plugins. */
+  readonly hostRenderers?: Readonly<
+    Record<string, { readonly root: string; readonly entry: string }>
+  >;
   readonly locales?: import("./localization").MetadataLocales;
   readonly kind?: "plugin" | "skill";
   readonly author?: string;

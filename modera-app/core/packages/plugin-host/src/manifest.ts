@@ -94,6 +94,33 @@ const manifestSchema = z.object({
     )
     .refine((value) => Object.keys(value).length <= 10)
     .optional(),
+  hostRenderers: z
+    .record(
+      z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      z
+        .object({
+          root: z
+            .string()
+            .min(1)
+            .max(200)
+            .refine(
+              (value) => !value.includes("..") && !/^[\\/]|:/.test(value),
+            ),
+          entry: z
+            .string()
+            .min(1)
+            .max(200)
+            .refine(
+              (value) =>
+                value.endsWith(".js") &&
+                !value.includes("..") &&
+                !/^[\\/]|:/.test(value),
+            ),
+        })
+        .strict(),
+    )
+    .refine((value) => Object.keys(value).length <= 10)
+    .optional(),
   locales: locales.optional(),
   kind: z.enum(["plugin", "skill"]).optional(),
   author: z.string().max(100).optional(),

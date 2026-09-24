@@ -99,6 +99,7 @@ const api: DesktopApi = {
       ipcRenderer.invoke("plugins:config", { id, projectId }),
     saveConfig: (input) => ipcRenderer.invoke("plugins:save-config", input),
     uiList: (projectId) => ipcRenderer.invoke("plugins:ui-list", projectId),
+    hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     onUiChanged: (listener) => {
       const handler = (

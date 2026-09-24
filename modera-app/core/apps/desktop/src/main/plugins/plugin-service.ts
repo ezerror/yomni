@@ -151,9 +151,7 @@ export class PluginService {
       ) => Promise<void>)
     | undefined;
   readonly config: PluginConfigStore;
-  async updateConfig(
-    input: import("@modera/contracts").PluginConfigUpdate,
-  ) {
+  async updateConfig(input: import("@modera/contracts").PluginConfigUpdate) {
     await this.config.update(input);
     await this.refresh();
     this.notify({ owner: input.id });
@@ -242,9 +240,7 @@ export class PluginService {
       this.listeners.delete(listener);
     };
   }
-  private notify(
-    event: import("@modera/contracts").PluginUiChange = {},
-  ): void {
+  private notify(event: import("@modera/contracts").PluginUiChange = {}): void {
     for (const listener of this.listeners) listener(event);
   }
   uiList(projectId: string) {
@@ -580,6 +576,26 @@ export class PluginService {
     this.sources.set(source.manifest.id, source);
     this.origins.set(source.manifest.id, origin);
   }
+  async hostRenderer(
+    owner: string,
+    projectId: string,
+    name: string,
+  ): Promise<string> {
+    const source = this.sources.get(owner);
+    const definition = source?.manifest.hostRenderers?.[name];
+    if (
+      !this.trustedBundled.has(owner) ||
+      this.origins.get(owner) !== "bundled" ||
+      !this.runtime.available(owner, projectId) ||
+      !definition ||
+      !source?.readFrontend
+    )
+      throw new Error("Trusted host renderer unavailable");
+    const asset = await source.readFrontend(name, definition.entry);
+    if (asset.mime !== "text/javascript" || asset.body.byteLength > 512_000)
+      throw new Error("Invalid host renderer module");
+    return new TextDecoder().decode(asset.body);
+  }
   private isGranted(id: string, source: PluginSource): boolean {
     return (
       (this.trustedBundled.has(id) && this.origins.get(id) === "bundled") ||
@@ -690,9 +706,7 @@ export class PluginService {
         const globalEntry = global?.plugins[id];
         const scopedEntry = scoped?.plugins[id];
         const source = this.sources.get(id);
-        const granted = source
-          ? this.isGranted(id, source)
-          : false;
+        const granted = source ? this.isGranted(id, source) : false;
         return {
           ...item,
           ...(this.prefs.installed.find((record) => record.id === id)?.package
