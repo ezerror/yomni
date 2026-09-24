@@ -30,7 +30,7 @@ export const settingsTokens = `
 export const hostSettingsStyle = `
 .settings-workspace{${settingsTokens}}
 .settings-workspace .settings-content{padding:0;scrollbar-width:thin;scrollbar-color:var(--settings-border) transparent;scrollbar-gutter:stable}.settings-workspace .plugin-settings-content{scrollbar-gutter:auto}.settings-workspace .extension-toolbar{margin-top:0}
-.settings-workspace .settings-content>.general-settings,.settings-workspace .settings-content>.theme-settings,.settings-workspace .settings-content>.api-settings,.settings-workspace .settings-content>.extension-manager{width:100%;max-width:var(--settings-page-width);margin:0 auto;padding:var(--settings-page-padding) var(--settings-page-padding) 40px}
+.settings-workspace .settings-content>.general-settings,.settings-workspace .settings-content>.theme-settings,.settings-workspace .settings-content>.api-settings{width:100%;max-width:var(--settings-page-width);margin:0 auto;padding:var(--settings-page-padding) var(--settings-page-padding) 40px}
 .settings-workspace .settings-content h1{font-size:var(--settings-title-size);font-weight:600;line-height:1.4;letter-spacing:-.4px;margin:0 0 var(--settings-title-gap);color:var(--settings-text)}
 .settings-workspace .settings-description,.settings-workspace .extension-heading p{font-size:var(--settings-font-ui);line-height:1.6;color:var(--settings-muted);margin:0 0 var(--settings-description-gap)}
 .settings-workspace .settings-heading,.settings-workspace .extension-heading{align-items:flex-start}

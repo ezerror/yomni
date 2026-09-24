@@ -29,6 +29,7 @@ export function ExtensionList({
         <ManageItem
           variant="row"
           key={item.manifest.id}
+          iconBare={Boolean(item.manifest.icon?.startsWith("data:image/"))}
           icon={
             <ExtensionIcon
               bare

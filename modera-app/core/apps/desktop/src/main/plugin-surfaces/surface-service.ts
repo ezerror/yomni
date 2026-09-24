@@ -457,7 +457,24 @@ export class SurfaceService {
       entry.accent = bounds.accent;
       void entry.view.webContents
         .executeJavaScript(
-          `document.documentElement.style.setProperty('--accent', ${JSON.stringify(bounds.accent)})`,
+          `(() => {
+            const key = '__moderaApplyAccent';
+            if (!globalThis[key]) {
+              let accent = '';
+              const apply = () => {
+                for (const element of [document.documentElement, ...document.querySelectorAll('.mu-scope')]) {
+                  for (const name of ['--accent', '--mu-accent', '--settings-primary', '--settings-focus']) {
+                    if (element.style.getPropertyValue(name) !== accent || element.style.getPropertyPriority(name) !== 'important') {
+                      element.style.setProperty(name, accent, 'important');
+                    }
+                  }
+                }
+              };
+              globalThis[key] = (next) => { accent = next; apply(); };
+              new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
+            }
+            globalThis[key](${JSON.stringify(bounds.accent)});
+          })()`,
         )
         .catch(() => {
           delete entry.accent;

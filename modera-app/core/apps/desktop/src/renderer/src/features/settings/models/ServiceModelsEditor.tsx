@@ -50,7 +50,7 @@ export function ServiceModelsEditor({
     if (!located) return;
     const row = Array.from(list.current?.querySelectorAll<HTMLElement>("[data-model-id]") ?? []).find(el => el.dataset.modelId === located.id);
     row?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    row?.querySelector<HTMLButtonElement>(".service-model-expand")?.focus({ preventScroll: true });
+    row?.querySelector<HTMLButtonElement>(".mu-model-card-title")?.focus({ preventScroll: true });
     row?.classList.remove("model-located");
     if (row) { void row.offsetWidth; row.classList.add("model-located"); }
     const timer = setTimeout(() => row?.classList.remove("model-located"), 1400);
@@ -92,12 +92,10 @@ export function ServiceModelsEditor({
           variant="quiet"
           size="small"
           className="service-fetch"
+          loading={editor.busy}
           onClick={() => void editor.fetchModels()}
         >
-          <RefreshCw
-            size={14}
-            className={editor.busy ? "service-spinning" : ""}
-          />
+          <RefreshCw size={14} />
           {t("models.fetch")}
         </Button>
         </div>

@@ -544,7 +544,7 @@ dialog.model-service-dialog > form {
 
 .service-model-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .service-custom-model { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--settings-card); }
-.service-model-card.model-located { box-shadow: inset 3px 0 var(--accent); background: var(--accent-soft); transition: background 250ms; }
+.service-model-card.model-located,.mu-model-card.model-located { box-shadow: inset 3px 0 var(--accent); background: var(--accent-soft); transition: background 250ms; }
 
 
 .model-service-dialog input:not([type="checkbox"]),
@@ -557,29 +557,6 @@ dialog.model-service-dialog > form {
 .service-card-actions button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .service-card-actions button:hover { background: var(--surface-hover); color: var(--text); }
 .model-save-toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 100; padding: 10px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: 0 6px 24px #0002; }
-.service-header-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 8px; margin: 10px 0; }
-.service-header-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-
-.service-header-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 32px; align-items: center; }
-.service-header-labels { font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
-.header-value-control { position: relative; min-width: 0; }
-.model-service-dialog .header-value-control input { padding-right: 36px; }
-.header-value-control > button { position: absolute; right: 2px; top: 2px; }
-.header-variable-popup { position: fixed; margin: 0; padding: 14px; width: min(310px, calc(100vw - 48px)); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: 0 12px 40px #0003; }
-.header-variable-popup strong { font-size: 12px; }
-.header-variable-popup p { font-size: 11px; line-height: 1.6; color: var(--text-secondary); margin: 8px 0; }
-.model-service-dialog .header-variable-popup button { display: flex; justify-content: space-between; width: 100%; gap: 12px; padding: 10px 8px; background: var(--surface-hover); margin-top: 6px; }
-.header-variable-popup button span { font-size: 10px; color: var(--text-secondary); }
-
-.model-service-dialog .header-value-control > .header-variable-trigger {
-  display: grid; place-items: center; width: 30px; height: 30px;
-  padding: 0; top: 50%; right: 3px; transform: translateY(-50%);
-  color: var(--text-secondary); border-radius: 6px;
-}
-.header-variable-trigger svg { display: block; width: 17px; height: 17px; flex-shrink: 0; }
-.model-service-dialog .header-variable-trigger:hover { color: var(--accent); background: var(--accent-soft); }
-.model-service-dialog .header-variable-trigger:active:not(:disabled) { transform: translateY(-50%); }
-
 .agent-connections-section { display: grid; gap: 10px; margin-top: 18px; }
 .connection-model-option { display: flex !important; padding: 10px; gap: 10px !important; border-bottom: 1px solid var(--border); }
 .connection-model-option small { margin-left: auto; color: var(--text-muted); }
@@ -587,6 +564,85 @@ dialog.model-service-dialog > form {
 .connection-model-entry { display: flex; gap: 10px; margin-block: 12px; }
 .connection-model-entry input { flex: 1; min-width: 0; }
 .connection-model-entry button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* Keep the product editor on the same component recipe as the UI site sample. */
+.model-service-ui-dialog.mu-dialog-wide {
+  width: min(1120px, calc(100vw - 32px));
+  max-height: min(850px, calc(100dvh - 32px));
+}
+.model-service-ui-dialog .mu-dialog-header {
+  align-items: center;
+  padding: 24px 30px;
+}
+.model-service-ui-dialog .mu-dialog-header h2 {
+  font-size: 20px;
+}
+.model-service-ui-dialog .mu-dialog-header p {
+  font-size: 14px;
+}
+.model-service-ui-dialog .mu-dialog-body {
+  gap: 28px;
+  padding: 24px 30px;
+}
+.model-service-ui-dialog .mu-dialog-section {
+  padding: 24px 26px;
+}
+.model-service-ui-dialog .mu-form {
+  gap: 16px 22px;
+}
+.model-service-ui-dialog .service-endpoint {
+  display: block;
+  margin-top: 8px;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.model-service-ui-dialog .service-model-section > .service-section-heading {
+  margin-bottom: 18px;
+}
+.model-service-ui-dialog .service-model-list {
+  overflow: hidden;
+  border: 1px solid var(--mu-line);
+  border-radius: 12px;
+}
+.model-service-ui-dialog .service-selection-count {
+  color: var(--mu-muted);
+}
+.model-service-ui-dialog .service-selection-count svg {
+  color: var(--mu-accent);
+}
+.model-service-ui-dialog .service-headers-editor > summary {
+  margin-bottom: 12px;
+  color: var(--mu-muted);
+  cursor: pointer;
+  font-size: 12px;
+}
+.model-service-ui-dialog .model-detail-fields,
+.model-service-ui-dialog .model-budget-fields,
+.model-service-ui-dialog .model-parameter-section {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.model-service-ui-dialog .model-fields-title {
+  margin: 0;
+  color: var(--mu-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+.model-service-ui-dialog .service-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.model-service-ui-dialog .mu-dialog-footer {
+  padding: 15px 30px;
+}
+@media (max-width: 650px) {
+  .model-service-ui-dialog .service-budget-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
 .cli-launch-args { grid-column: 1 / -1; }
 .cli-discovery { display: flex; gap: 8px; align-items: center; min-width: 0; }

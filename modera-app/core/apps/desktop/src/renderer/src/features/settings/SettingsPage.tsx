@@ -242,6 +242,8 @@ export function SettingsPage({
           className={
             section.startsWith("plugin:")
               ? "settings-content plugin-settings-content"
+              : section === "plugins"
+                ? "settings-content settings-content-ui plugin-manager-content"
               : section === "general" ||
                   section === "theme" ||
                   section === "models"

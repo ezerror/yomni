@@ -29,7 +29,7 @@ export function ServiceProfileDialog({
         if (!open && !editor.busy) onClose();
       }}
       size="wide"
-      className="model-service-ui-dialog model-service-dialog"
+      className="model-service-ui-dialog"
       icon={<Plug size={21} />}
       title={t(profile ? "api.editTitle" : "api.add")}
       description={t("models.editorHelp")}

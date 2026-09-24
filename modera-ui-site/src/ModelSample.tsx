@@ -31,6 +31,7 @@ function ServiceEditor({ locale, inline = false, onClose, onSave, service }: { l
   const [adding, setAdding] = useState(false);
   const [newId, setNewId] = useState("");
   const [notice, setNotice] = useState("");
+  const [fetching, setFetching] = useState(false);
   const enabledCount = models.filter((model) => model.enabled).length;
   const updateModel = (id: string, patch: Partial<Model>) => setModels((current) => current.map((model) => model.id === id ? { ...model, ...patch } : model));
   const addModel = () => { const id = newId.trim(); if (!id || models.some((model) => model.id === id)) return; setModels((current) => [...current, { id, alias: "", enabled: true, context: "", output: "", budget: contextBudget, efforts: ["minimal", "low", "medium"] }]); setExpanded(id); setNewId(""); setAdding(false); };
@@ -49,7 +50,7 @@ function ServiceEditor({ locale, inline = false, onClose, onSave, service }: { l
       </Form></DialogInset>}
     </DialogSection>
     <section className="sample-model-section">
-      <div className="sample-model-heading"><div><h3>{t("可用模型", "Available models")}</h3><p>{t("启用后即可在对话中选择，模型参数按需展开。", "Enable models for conversations and expand their settings when needed.")}</p></div><div className="sample-model-heading-actions"><Button variant="quiet" size="small" onClick={() => setAdding(!adding)}><Plus size={15} />{t("添加模型", "Add model")}</Button><Button variant="quiet" size="small" onClick={() => setNotice(t("模型列表已刷新", "Model list refreshed"))}><RefreshCw size={15} />{t("获取列表", "Fetch list")}</Button></div></div>
+      <div className="sample-model-heading"><div><h3>{t("可用模型", "Available models")}</h3><p>{t("启用后即可在对话中选择，模型参数按需展开。", "Enable models for conversations and expand their settings when needed.")}</p></div><div className="sample-model-heading-actions"><Button variant="quiet" size="small" onClick={() => setAdding(!adding)}><Plus size={15} />{t("添加模型", "Add model")}</Button><Button variant="quiet" size="small" loading={fetching} onClick={() => { setFetching(true); setNotice(""); window.setTimeout(() => { setFetching(false); setNotice(t("模型列表已刷新", "Model list refreshed")); }, 900); }}><RefreshCw size={15} />{t("获取列表", "Fetch list")}</Button></div></div>
       <div className="sample-model-toolbar"><Input label={t("搜索模型名称或 ID", "Search model name or ID")} hideLabel leftIcon={<Search size={16} />} placeholder={t("搜索模型名称或 ID", "Search model name or ID")} value={query} onChange={setQuery} /><button type="button" className="sample-model-filter" aria-pressed={enabledOnly} onClick={() => setEnabledOnly(!enabledOnly)}>{t("已启用模型", "Enabled models")} <span>{enabledCount}</span></button></div>
       {adding && <div className="sample-model-add"><Input label={t("自定义模型 ID", "Custom model ID")} value={newId} onChange={setNewId} placeholder="my-model-id" onKeyDown={(event) => { if (event.key === "Enter") addModel(); }} /><Button variant="primary" size="small" onClick={addModel}>{t("添加模型", "Add model")}</Button></div>}
       {notice && <DialogNotice>{notice}</DialogNotice>}

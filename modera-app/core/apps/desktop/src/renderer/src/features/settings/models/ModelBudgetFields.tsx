@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ModelRuntimeBudget } from "@modera/contracts";
 import { catalogBudget, modelBudgetPreset } from "@modera/model-catalog";
+import { Input } from "@modera/ui";
 import type { ServiceProfileForm } from "./useServiceProfileForm";
 import { TokenBudgetInput } from "./TokenBudgetInput";
 import { useModelCatalog } from "./useModelCatalog";
@@ -67,17 +68,7 @@ export function ModelBudgetFields({
       </div>
       <section className="model-parameter-section">
         <h4 className="model-fields-title">{t("models.inputBudget")}</h4>
-        <label>
-          {t("settings.contextInputBudget")}
-          <input
-            type="number"
-            min={16000}
-            max={2000000}
-            value={budget?.contextInputBudget ?? ""}
-            placeholder={form.contextInputBudget}
-            onChange={(e) => update("contextInputBudget", e.target.value)}
-          />
-        </label>
+        <Input label={t("settings.contextInputBudget")} type="number" min={16000} max={2000000} value={budget?.contextInputBudget ?? ""} placeholder={form.contextInputBudget} onChange={(value) => update("contextInputBudget", value)} />
       </section>
     </div>
   );

@@ -19,6 +19,7 @@ import { PluginTrustDialog } from "./PluginTrustDialog";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
+import { SettingsPage } from "@modera/ui/settings";
 
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
@@ -33,7 +34,7 @@ export function PluginSettingsPage({
   const [manageId, setManageId] = useState<string>();
   const zh = i18n.language.startsWith("zh");
   return (
-    <div>
+    <div className="plugin-settings-view">
       <Tabs
         variant="quiet"
         value={page}
@@ -158,7 +159,30 @@ function InstalledPluginsPage({
       ? mcp.filter((item) => matches(item.name, item.url))
       : [];
   return (
-    <section className="extension-manager">
+    <SettingsPage
+      className="extension-manager"
+      title={t("plugins.title")}
+      description={t("extensions.subtitle")}
+      actions={!detail && !selected ? <div className="extension-add">
+        <Button variant="primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          {t("extensions.add")}<ChevronDown size={14} />
+        </Button>
+        {adding && <div className="extension-add-menu">
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.market.importPackage()); }}>
+            {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
+          </Button>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.importDirectory()); }}>
+            {t("plugins.import")}
+          </Button>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.importSkill()); }}>
+            {t("extensions.importSkill")}
+          </Button>
+          <Button variant="quiet" onClick={() => { setAdding(false); setSelected({ kind: "mcp", id: "new" }); }}>
+            {t("extensions.addMcp")}
+          </Button>
+        </div>}
+      </div> : undefined}
+    >
       {snapshot.plugins
         .filter((item) => item.manifest.id === uninstallId)
         .map((item) => (
@@ -234,68 +258,6 @@ function InstalledPluginsPage({
         />
       ) : (
         <>
-          <header className="extension-heading">
-            <div>
-              <h1>{t("plugins.title")}</h1>
-              <p>{t("extensions.subtitle")}</p>
-            </div>
-            <div className="extension-add">
-              <Button
-                variant="primary"
-                aria-expanded={adding}
-                onClick={() => setAdding(!adding)}
-              >
-                {t("extensions.add")}
-                <ChevronDown size={14} />
-              </Button>
-              {adding && (
-                <div className="extension-add-menu">
-                  <Button
-                    variant="quiet"
-                    onClick={() => {
-                      setAdding(false);
-                      void perform(() =>
-                        window.modera.plugins.market.importPackage(),
-                      );
-                    }}
-                  >
-                    {t("plugins.installPackage", {
-                      defaultValue: "安装插件包…",
-                    })}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    onClick={() => {
-                      setAdding(false);
-                      void perform(() =>
-                        window.modera.plugins.importDirectory(),
-                      );
-                    }}
-                  >
-                    {t("plugins.import")}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    onClick={() => {
-                      setAdding(false);
-                      void perform(() => window.modera.plugins.importSkill());
-                    }}
-                  >
-                    {t("extensions.importSkill")}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    onClick={() => {
-                      setAdding(false);
-                      setSelected({ kind: "mcp", id: "new" });
-                    }}
-                  >
-                    {t("extensions.addMcp")}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </header>
           <div className="extension-toolbar">
             <Tabs
               variant="quiet"
@@ -390,6 +352,6 @@ function InstalledPluginsPage({
           )}
         </>
       )}
-    </section>
+    </SettingsPage>
   );
 }

@@ -25,6 +25,12 @@
 .desktop-settings-ui .settings-content-ui {
   padding: 0;
 }
+.desktop-settings-ui .plugin-manager-content {
+  scrollbar-width: none;
+}
+.desktop-settings-ui .plugin-manager-content::-webkit-scrollbar {
+  display: none;
+}
 .desktop-settings-ui .mu-animated-sidebar-item[aria-current="page"] {
   color: var(--mu-accent);
 }
@@ -36,6 +42,9 @@
   max-width: 450px;
 }
 .desktop-settings-ui .model-settings-view > .mu-tabs {
+  margin: 20px 32px 0;
+}
+.desktop-settings-ui .plugin-settings-view > .mu-tabs {
   margin: 20px 32px 0;
 }
 .desktop-settings-ui .extension-list {
@@ -142,12 +151,6 @@
   color: var(--text-secondary);
   line-height: 1.8;
   margin: 0 0 24px;
-}
-.settings-content > .extension-manager {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 0 0 40px;
 }
 .settings-close {
   margin-left: auto;

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ModelConfiguration } from "@modera/contracts";
 import { REASONING_EFFORTS } from "@modera/model-catalog";
+import { Input } from "@modera/ui";
 import { ReasoningEnergyControl } from "./ReasoningEnergyControl";
 
 export function ModelConfigurationFields({
@@ -15,14 +16,7 @@ export function ModelConfigurationFields({
   return (
     <div className="model-detail-fields">
       <h4 className="model-fields-title">{t("models.basicSettings")}</h4>
-      <label>
-        {t("models.alias")}
-        <input
-          value={value.alias ?? ""}
-          maxLength={100}
-          onChange={(e) => onChange({ ...value, alias: e.target.value })}
-        />
-      </label>
+      <Input label={t("models.alias")} value={value.alias ?? ""} maxLength={100} onChange={(alias) => onChange({ ...value, alias })} />
       <section className="model-parameter-section">
         <h4 className="model-fields-title">{t("models.reasoningLevels")}</h4>
         <ReasoningEnergyControl levels={levels} onChange={reasoningEfforts => onChange({ ...value, reasoningEfforts })} />

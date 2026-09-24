@@ -35,7 +35,7 @@ import {
   Select,
   Textarea,
 } from "@modera/ui";
-import { Form, FormItem } from "@modera/ui/settings";
+import { Form, FormItem, SettingsPage } from "@modera/ui/settings";
 
 const version = (a: string, b: string) => {
   const aa = a.split(".").map(Number),
@@ -230,7 +230,19 @@ export function PluginMarketPage({
   const selectedManifest =
     selected && localizeMetadata(selected.manifest, i18n.language);
   return (
-    <section className="plugin-market">
+    <SettingsPage
+      className="plugin-market"
+      title={updates ? (zh ? "插件更新" : "Plugin updates") : (zh ? "插件市场" : "Plugin market")}
+      description={zh ? "按需添加能力，让工作台保持轻巧。" : "Add the capabilities you need."}
+      actions={!selected ? <div className="market-header-actions">
+        <Button variant="quiet" className="market-source-toggle" aria-expanded={sourceOpen || !catalog?.source.url} onClick={() => setSourceOpen(!sourceOpen)}>
+          <SlidersHorizontal size={15} />{zh ? "下载源" : "Source"}
+        </Button>
+        <Button variant="outline" disabled={loading || busy || !catalog?.source.url} onClick={() => void refresh(true)}>
+          <RefreshCw size={14} />{loading ? (zh ? "正在获取…" : "Loading…") : (zh ? "刷新目录" : "Refresh")}
+        </Button>
+      </div> : undefined}
+    >
       {installed.plugins
         .filter((item) => item.manifest.id === uninstallId)
         .map((item) => (
@@ -249,51 +261,6 @@ export function PluginMarketPage({
             }
           />
         ))}
-      {!selected && (
-        <header className="extension-heading">
-          <div>
-            <h1>
-              {updates
-                ? zh
-                  ? "插件更新"
-                  : "Plugin updates"
-                : zh
-                  ? "插件市场"
-                  : "Plugin market"}
-            </h1>
-            <p>
-              {zh
-                ? "按需添加能力，让工作台保持轻巧。"
-                : "Add the capabilities you need."}
-            </p>
-          </div>
-          <div className="market-header-actions">
-            <Button
-              variant="quiet"
-              className="market-source-toggle"
-              aria-expanded={sourceOpen || !catalog?.source.url}
-              onClick={() => setSourceOpen(!sourceOpen)}
-            >
-              <SlidersHorizontal size={15} />
-              {zh ? "下载源" : "Source"}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={loading || busy || !catalog?.source.url}
-              onClick={() => void refresh(true)}
-            >
-              <RefreshCw size={14} />{" "}
-              {loading
-                ? zh
-                  ? "正在获取…"
-                  : "Loading…"
-                : zh
-                  ? "刷新目录"
-                  : "Refresh"}
-            </Button>
-          </div>
-        </header>
-      )}
       {(failure || error || catalog?.error) && (
         <DialogNotice tone="error">
           {failure || error || catalog?.error}
@@ -472,19 +439,30 @@ export function PluginMarketPage({
                   className="market-card"
                   data-category={manifest.category}
                   key={manifest.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={manifest.name}
+                  onClick={(event) => {
+                    if (!(event.target as HTMLElement).closest("button,a,input,select,textarea")) setSelected(entry);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                      event.preventDefault();
+                      setSelected(entry);
+                    }
+                  }}
                 >
-                  <button
-                    className="market-card-info"
-                    onClick={() => setSelected(entry)}
-                  >
+                  <div className="market-card-info">
                     <CardHeader>
-                      <CardMedia>
+                      {manifest.icon?.startsWith("data:image/") ? (
+                        <ExtensionIcon kind="plugin" bare large icon={manifest.icon} />
+                      ) : <CardMedia>
                         <ExtensionIcon
                           kind="plugin"
                           bare
                           icon={manifest.icon}
                         />
-                      </CardMedia>
+                      </CardMedia>}
                       <div>
                         <CardTitle>{manifest.name}</CardTitle>
                         <CardDescription>
@@ -492,7 +470,7 @@ export function PluginMarketPage({
                         </CardDescription>
                       </div>
                     </CardHeader>
-                  </button>
+                  </div>
                   <CardContent>
                     v{manifest.version} · {sizeLabel(entry.bytes)}
                   </CardContent>
@@ -540,6 +518,6 @@ export function PluginMarketPage({
           )}
         </>
       )}
-    </section>
+    </SettingsPage>
   );
 }

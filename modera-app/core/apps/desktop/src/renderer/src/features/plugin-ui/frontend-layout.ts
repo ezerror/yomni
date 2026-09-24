@@ -59,6 +59,7 @@ export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
   });
   return {
     accent:
+      getComputedStyle(element).getPropertyValue("--mu-accent").trim() ||
       getComputedStyle(element).getPropertyValue("--accent").trim() ||
       "#3977f6",
     x: Math.max(0, x),

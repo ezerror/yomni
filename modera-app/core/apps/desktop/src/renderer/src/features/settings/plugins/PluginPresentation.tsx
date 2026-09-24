@@ -33,6 +33,7 @@ export function PluginPresentation({
         icon={manifest.icon}
         kind={manifest.kind === "skill" ? "skill" : "plugin"}
         large
+        bare={Boolean(manifest.icon?.startsWith("data:image/"))}
       />
       <header className="extension-detail-heading">
         <div>
