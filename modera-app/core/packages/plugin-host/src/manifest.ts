@@ -7,6 +7,8 @@ const permissionSchema = z.enum([
   "plugins.manage",
   "history.read",
   "runs.observe",
+  "notifications.show",
+  "runs.schedule",
   "models.generate",
   "workspace.read",
   "workspace.write",

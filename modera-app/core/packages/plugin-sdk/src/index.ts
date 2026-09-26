@@ -1,4 +1,6 @@
 export { AGENT_RUNTIME_CONTRACT } from "@modera/contracts";
+export type { PluginNotification, PluginNotificationsApi } from "@modera/contracts";
+export type { ScheduledRunTarget, PluginSchedulingApi } from "@modera/contracts";
 export type {
   AgentRuntime,
   AgentRuntimeFactory,

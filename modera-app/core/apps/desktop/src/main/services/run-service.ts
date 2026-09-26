@@ -34,6 +34,7 @@ export type ModelAdapterFactory = (
 ) => ModelAdapter;
 
 interface ActiveRun {
+  readonly selection: import("@modera/contracts").ModelSelection;
   readonly external: boolean;
   readonly profileId: string;
   readonly model: string;
@@ -66,6 +67,12 @@ class TerminalPersistenceError extends Error {
 }
 
 export class RunService {
+  captureScheduledTarget(context: import("@modera/contracts").ToolContext): import("@modera/contracts").ScheduledRunTarget {
+    context.signal.throwIfAborted();
+    const active = this.active.get(context.runId as RunId);
+    if (!active || active.projectId !== context.projectId || active.sessionId !== context.sessionId) throw new Error("Scheduling requires the current live conversation");
+    return { projectId: active.projectId, sessionId: active.sessionId, selection: { ...active.selection } };
+  }
   private readonly cleanupShutdown = new AbortController();
   private cleanupRunning: Promise<void> | undefined;
   private cleanupTimer: ReturnType<typeof setInterval> | undefined;
@@ -542,6 +549,7 @@ export class RunService {
     if (this.pendingStarts.get(input.sessionId) === pendingStart)
       this.pendingStarts.delete(input.sessionId);
     this.active.set(runId, {
+      selection: { ...input.selection },
       external: profile.connection?.kind === "agent",
       profileId: input.selection.profileId,
       model: input.selection.model,

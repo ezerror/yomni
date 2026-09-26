@@ -1,5 +1,7 @@
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
+import { notificationExtension, deliverDesktopNotification } from "./notification-extension";
+import { schedulingExtension } from "./scheduling-extension";
 import {
   mkdir,
   realpath,
@@ -80,6 +82,7 @@ export interface PluginServiceOptions {
 }
 
 export class PluginService {
+  scheduling: import("@modera/contracts").PluginSchedulingApi | undefined;
   revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
   requestObservation?: (
     owner: string,
@@ -368,6 +371,10 @@ export class PluginService {
           return this.panels(id, panelId, resource, context, true);
         },
       }),
+      [
+        notificationExtension((id, projectId) => this.runtime.available(id, projectId), deliverDesktopNotification),
+        schedulingExtension((id, projectId) => this.runtime.available(id, projectId), () => this.scheduling),
+      ],
     );
   }
   async initialize(): Promise<void> {

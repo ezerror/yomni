@@ -8,6 +8,8 @@ export type PluginPermission =
   | "plugins.manage"
   | "history.read"
   | "runs.observe"
+  | "notifications.show"
+  | "runs.schedule"
   | "models.generate"
   | "workspace.read"
   | "workspace.write"
@@ -404,6 +406,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  readonly notifications?: import("./plugin-notifications").PluginNotificationsApi;
+  readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
   readonly revisions?: import("./plugin-revisions").PluginRevisionsApi;
   /**
    * Handles for the services this plugin declared in `manifest.consumes` and
