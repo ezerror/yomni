@@ -3,7 +3,16 @@ import {
   execFile,
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL, fileURLToPath } from "node:url";
+
+function uriKey(uri: string): string {
+  try {
+    const path = fileURLToPath(uri);
+    return process.platform === "win32" ? path.toLowerCase() : path;
+  } catch {
+    return uri;
+  }
+}
 
 export interface ServerConfig {
   id: string;
@@ -22,7 +31,10 @@ export class LanguageClient {
   private buffer = Buffer.alloc(0);
   private sequence = 0;
   private pending = new Map<number, Pending>();
-  private documents = new Map<string, { text: string; version: number }>();
+  private documents = new Map<
+    string,
+    { uri: string; text: string; version: number }
+  >();
   private diagnostics = new Map<
     string,
     { items: unknown[]; version?: number }
@@ -197,13 +209,14 @@ export class LanguageClient {
       if (message.method) {
         if (message.method === "textDocument/publishDiagnostics") {
           const { uri, diagnostics, version } = message.params ?? {};
-          const document = this.documents.get(uri);
+          const key = typeof uri === "string" ? uriKey(uri) : "";
+          const document = this.documents.get(key);
           if (
             document &&
             Array.isArray(diagnostics) &&
             (version === undefined || version === document.version)
           )
-            this.diagnostics.set(uri, {
+            this.diagnostics.set(key, {
               items: diagnostics.slice(0, 200),
               version,
             });
@@ -249,18 +262,21 @@ export class LanguageClient {
     }
   }
   sync(uri: string, text: string) {
-    let document = this.documents.get(uri);
+    const key = uriKey(uri);
+    let document = this.documents.get(key);
     if (document?.text === text) return document.version;
-    this.diagnostics.delete(uri);
+    this.diagnostics.delete(key);
     if (!document) {
       if (this.documents.size >= 64) {
         const first = this.documents.keys().next().value!;
-        this.notify("textDocument/didClose", { textDocument: { uri: first } });
+        this.notify("textDocument/didClose", {
+          textDocument: { uri: this.documents.get(first)!.uri },
+        });
         this.documents.delete(first);
         this.diagnostics.delete(first);
       }
-      document = { text, version: 1 };
-      this.documents.set(uri, document);
+      document = { uri, text, version: 1 };
+      this.documents.set(key, document);
       this.notify("textDocument/didOpen", {
         textDocument: {
           uri,
@@ -280,7 +296,7 @@ export class LanguageClient {
     return document.version;
   }
   pushedDiagnostics(uri: string) {
-    return this.diagnostics.get(uri);
+    return this.diagnostics.get(uriKey(uri));
   }
   private fail(error: Error) {
     for (const pending of this.pending.values()) {

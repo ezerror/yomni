@@ -8,7 +8,24 @@ export interface ScheduledRunTarget {
   readonly selection: ModelSelection;
 }
 export interface PluginSchedulingApi {
+  inspect(
+    target: ScheduledRunTarget,
+    runId?: string,
+  ): Promise<{
+    busy: boolean;
+    outcome:
+      | "running"
+      | "completed"
+      | "cancelled"
+      | "failed"
+      | "interrupted"
+      | "unknown";
+  }>;
   capture(context: ToolContext): Promise<ScheduledRunTarget>;
   /** Starts through the regular run/approval pipeline; fails if disabled or busy. */
-  start(target: ScheduledRunTarget, prompt: string, signal: AbortSignal): Promise<StartedRun>;
+  start(
+    target: ScheduledRunTarget,
+    prompt: string,
+    signal: AbortSignal,
+  ): Promise<StartedRun>;
 }
