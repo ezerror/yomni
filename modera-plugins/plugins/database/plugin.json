@@ -1,5 +1,22 @@
 {
   "apiVersion": 1,
+  "extensions": ["panel"],
+  "config": {
+    "driver": {
+      "type": "enum",
+      "title": "Database driver",
+      "default": "sqlite",
+      "options": ["sqlite", "service"],
+      "description": "Use SQLite or an explicitly bound project database driver service."
+    }
+  },
+  "consumes": {
+    "databaseDriver": {
+      "contract": "modera.project-database-driver",
+      "apiVersion": 1,
+      "optional": true
+    }
+  },
   "id": "modera.database",
   "name": "Database",
   "version": "0.1.0",
@@ -8,10 +25,7 @@
   "author": "Modera",
   "category": "development",
   "icon": "database",
-  "permissions": [
-    "workspace.read",
-    "workspace.write"
-  ],
+  "permissions": ["workspace.read", "workspace.write"],
   "tools": [
     {
       "id": "database_read",
@@ -35,11 +49,7 @@
             "type": "array",
             "maxItems": 500,
             "items": {
-              "type": [
-                "string",
-                "number",
-                "null"
-              ]
+              "type": ["string", "number", "null"]
             }
           },
           "limit": {
@@ -48,20 +58,12 @@
             "maximum": 1000
           },
           "action": {
-            "enum": [
-              "schema",
-              "query"
-            ]
+            "enum": ["schema", "query"]
           }
         },
-        "required": [
-          "path",
-          "action"
-        ]
+        "required": ["path", "action"]
       },
-      "requiredPermissions": [
-        "workspace.read"
-      ]
+      "requiredPermissions": ["workspace.read"]
     },
     {
       "id": "database_write",
@@ -85,11 +87,7 @@
             "type": "array",
             "maxItems": 500,
             "items": {
-              "type": [
-                "string",
-                "number",
-                "null"
-              ]
+              "type": ["string", "number", "null"]
             }
           },
           "limit": {
@@ -98,15 +96,9 @@
             "maximum": 1000
           }
         },
-        "required": [
-          "path",
-          "sql"
-        ]
+        "required": ["path", "sql"]
       },
-      "requiredPermissions": [
-        "workspace.read",
-        "workspace.write"
-      ]
+      "requiredPermissions": ["workspace.read", "workspace.write"]
     }
   ],
   "locales": {

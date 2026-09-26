@@ -131,6 +131,16 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                 <code>{node.text}</code>
               </pre>
             );
+          case "table":
+            return (
+              <div key={index} style={{ overflow: "auto", maxHeight: 420, border: "1px solid var(--border)", borderRadius: 8 }} tabIndex={0}>
+                <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
+                  {node.caption && <caption style={{ textAlign: "left", padding: 8 }}>{node.caption}</caption>}
+                  <thead><tr>{node.columns.map((column, i) => <th key={i} scope="col" style={{ padding: 8, textAlign: "left", borderBottom: "1px solid var(--border)" }}>{column}</th>)}</tr></thead>
+                  <tbody>{node.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} style={{ padding: 8, verticalAlign: "top", whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: 360, borderBottom: "1px solid var(--border)" }}>{cell}</td>)}</tr>)}</tbody>
+                </table>
+              </div>
+            );
           case "document":
             return <PluginDocument key={index} node={node} />;
           case "progress":

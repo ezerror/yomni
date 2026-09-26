@@ -406,6 +406,8 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Long-lived resources in a project must use this revocable signal. Call after activation. */
+  scopeSignal?(projectId?: string): AbortSignal;
   readonly notifications?: import("./plugin-notifications").PluginNotificationsApi;
   readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
   readonly revisions?: import("./plugin-revisions").PluginRevisionsApi;

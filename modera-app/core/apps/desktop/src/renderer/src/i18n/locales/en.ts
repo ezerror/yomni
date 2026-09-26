@@ -58,6 +58,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "trust.network.fetch": "Access the network",
   "trust.storage.read": "Read plugin storage",
   "trust.storage.write": "Write plugin storage",
+  "trust.notifications.show": "Show desktop notifications",
+  "trust.runs.schedule": "Start scheduled conversation tasks",
   "extensions.subtitle": "Manage plugins, skills and MCP",
   "extensions.add": "Add",
   "extensions.back": "Back to extensions",
