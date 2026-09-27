@@ -16,12 +16,15 @@ import type {
 } from "@modera/contracts";
 import { localizeMetadata } from "@modera/contracts";
 import { ChatComposer } from "./ChatComposer";
+import { QueuedInputs } from "./QueuedInputs";
+import { useComposerDraft } from "./useComposerDraft";
 import { modelAvailable } from "./model-availability";
 import { conversationMetrics } from "./conversationMetrics";
 import { RunStatistics } from "./RunStatistics";
 import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
+import { MessageBookmarkList } from "./MessageBookmarkList";
 import { MessagesSquare, PanelRight, Sparkles } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
@@ -34,6 +37,12 @@ import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
 
 interface Props {
+  readonly onOpenBranchSource: (source: NonNullable<Conversation["branchedFrom"]>) => Promise<void>;
+  readonly onBranch: (messageId: string, editContent?: string) => Promise<void>;
+  readonly onRefresh: () => Promise<void>;
+  readonly onPlugins: () => void;
+  readonly onNewConversation: () => void;
+  readonly projectId: string;
   readonly sourceTarget?:
     { sessionId: string; messageId: string; key: number } | undefined;
   readonly streams: Record<string, StreamState>;
@@ -51,6 +60,12 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  onOpenBranchSource,
+  onBranch,
+  onRefresh,
+  onPlugins,
+  onNewConversation,
+  projectId,
   sourceTarget,
   streams,
   selection,
@@ -138,13 +153,12 @@ export function ChatWorkspace({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const [input, setInput] = useState("");
-  const [attachments, setAttachments] = useState<
-    readonly import("@modera/contracts").Attachment[]
-  >([]);
+  const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences } =
+    useComposerDraft(projectId, conversation?.id);
   const [error, setError] = useState("");
   const [stageWaiting, setStageWaiting] = useState(false);
   const [pending, setPending] = useState(false);
+  const [queueTiming, setQueueTiming] = useState<"safe-boundary" | "after-turn">("after-turn");
   const pendingRef = useRef(false);
   const messagesRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -192,8 +206,6 @@ export function ChatWorkspace({
   }, [running]);
   useEffect(() => {
     setError("");
-    setInput("");
-    setAttachments([]);
     stickToBottom.current = true;
     readingHistory.current = false;
   }, [conversation?.id, draftGeneration]);
@@ -223,7 +235,7 @@ export function ChatWorkspace({
     const content = override ?? input;
     if (
       (!running && !modelAvailable(profiles, selection)) ||
-      (!content.trim() && !attachments.length) ||
+      (!content.trim() && !attachments.length && !references.length) ||
       pendingRef.current
     )
       return;
@@ -231,31 +243,41 @@ export function ChatWorkspace({
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
+    const sendingReferences = override === undefined ? references : [];
     if (override === undefined) {
       setInput("");
       setAttachments([]);
+      setReferences([]);
     }
     stickToBottom.current = true;
     readingHistory.current = false;
     try {
+      let resolvedContent = content;
+      for (const reference of sendingReferences) {
+        const result = await window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: reference.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: reference.resourceId } });
+        if (Array.isArray(result) || !("text" in result)) throw new Error(t("conversation.contextUnavailable"));
+        if (reference.revision && reference.revision !== result.revision) throw new Error(t("conversation.contextChanged", { name: reference.title }));
+        if (result.truncated || resolvedContent.length + result.text.length > 100000) throw new Error(t("conversation.contextLimit"));
+        resolvedContent += `\n\n[Context: ${reference.title}]\n${result.text}`;
+      }
       if (running && stream.runId && conversation) {
         await window.modera.runs.enqueue({
+          timing: queueTiming,
           runId: stream.runId,
           sessionId: conversation.id,
           projectId: conversation.projectId,
-          content,
+          content: resolvedContent,
           attachmentIds: sendingAttachments.map((item) => item.id),
         });
       } else
         await onSend(
-          content,
+          resolvedContent,
           selection,
           sendingAttachments.map((item) => item.id),
         );
     } catch (cause) {
       if (override === undefined) {
-        setInput(content);
-        setAttachments(sendingAttachments);
+        restore({ input: content, attachments: sendingAttachments, references: sendingReferences });
       }
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -313,6 +335,9 @@ export function ChatWorkspace({
     >
       <header className="topbar">
         {conversation?.title ?? t("conversation.new")}
+        {conversation?.branchedFrom && <button type="button" onClick={() => {
+          void onOpenBranchSource(conversation.branchedFrom!).catch(cause => setError(String(cause)));
+        }}>{t("conversation.branchSource")}</button>}
         <div
           style={{
             marginLeft: "auto",
@@ -447,14 +472,54 @@ export function ChatWorkspace({
           />
         ) : !immersive ? (
           <div className="standard-conversation">
+            {conversation && <MessageBookmarkList conversation={conversation} onJump={id => {
+              const target = Array.from(messagesRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find(element => element.dataset.messageId === id);
+              if (!target) { setError(t("conversation.bookmarkUnavailable")); return; }
+              readingHistory.current = true;
+              stickToBottom.current = false;
+              target.scrollIntoView({ block: "center" });
+              target.focus({ preventScroll: true });
+            }} />}
             {!conversation?.messages.length && !running && (
               <div className="empty-state">
-                <span className="mark"><AppMark /></span>
+                <span className="mark">
+                  <AppMark />
+                </span>
                 <h1>{t("conversation.emptyTitle")}</h1>
                 <p>{t("conversation.emptyDescription")}</p>
               </div>
             )}
             <ConversationMessages
+              deletion={conversation ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
+              bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
+                await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
+                await onRefresh();
+              } } : undefined}
+              onQuote={(message, mode = "quote") => {
+                if (mode === "regenerate") {
+                  const history = conversation?.messages ?? [];
+                  const index = history.findIndex(item => item.id === message.id);
+                  const user = index < 0 ? undefined : history.slice(0, index).reverse().find(item => item.role === "user");
+                  if (!user) { setError(t("conversation.regenerateUnavailable")); return; }
+                  if (pendingRef.current) return;
+                  pendingRef.current = true;
+                  setPending(true);
+                  return onBranch(user.id, user.content).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
+                }
+                if (mode === "branch" || mode === "edit") {
+                  if (pendingRef.current) return;
+                  pendingRef.current = true;
+                  setPending(true);
+                  return onBranch(message.id, mode === "edit" ? message.content : undefined).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
+                }
+                if (mode === "restore") {
+                  const ids = new Set([...attachments, ...(message.attachments ?? [])].map(file => file.id));
+                  if (ids.size > 8) { setError(t("attachments.limit")); return; }
+                  restore({ input: message.content, attachments: message.attachments ?? [] });
+                } else restore({ input: message.content.split(/\r?\n/).map(line => `> ${line}`).join("\n") + (input ? "" : "\n\n"), attachments: [] });
+                setComposerCollapsed(false);
+                requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
+              }}
               sourceMessageId={
                 sourceTarget?.sessionId === conversation?.id
                   ? sourceTarget?.messageId
@@ -529,13 +594,11 @@ export function ChatWorkspace({
           )}
         </p>
       )}
-      {!!conversation?.pendingInputs?.length && (
-        <div className="waiting" role="status">
-          <strong>{t("conversation.queuedInput")}</strong>
-          {conversation.pendingInputs.map((message) => (
-            <p key={message.id}>{message.content}</p>
-          ))}
-        </div>
+      {conversation && (
+        <QueuedInputs key={conversation.id} conversation={conversation} onRefresh={onRefresh}
+          selection={selection} running={running}
+          onRestoreQueue={restoreQueue}
+          onRestore={message => restore({ input: message.content, attachments: message.attachments ?? [] })} />
       )}
       <div
         className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}`}
@@ -575,7 +638,23 @@ export function ChatWorkspace({
           selection={selection}
           disabled={running || pending}
         />
+        {running && <label className="queue-timing">{t("queue.timing")}
+          <select aria-label={t("queue.timing")} value={queueTiming} disabled={pending} onChange={event => setQueueTiming(event.target.value as "safe-boundary" | "after-turn")}>
+            <option value="after-turn">{t("queue.afterTurn")}</option>
+            <option value="safe-boundary">{t("queue.safeBoundary")}</option>
+          </select>
+        </label>}
         <ChatComposer
+          onPlugins={onPlugins}
+          onNewConversation={onNewConversation}
+          references={references}
+          onReferences={setReferences}
+          projectId={projectId}
+          sessionId={conversation?.id}
+          inputHistory={(conversation?.messages ?? [])
+            .filter((message) => message.role === "user" && message.content)
+            .map((message) => message.content)
+            .reverse()}
           key={`${conversation?.id ?? "draft"}:${draftGeneration}`}
           attachments={attachments}
           onAttachments={setAttachments}

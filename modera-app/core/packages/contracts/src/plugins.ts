@@ -288,6 +288,7 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  readonly composer?: readonly import("./composer").ComposerContribution[];
   /**
    * Named services offered to other plugins. Keys must start with the owning
    * plugin id and a dot. The host registers these; plugins never touch a registry.

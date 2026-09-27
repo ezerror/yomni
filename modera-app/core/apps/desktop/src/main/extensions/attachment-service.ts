@@ -12,6 +12,9 @@ const types: Record<string, string> = {
   txt: "text/plain",
   png: "image/png",
   jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
   pdf: "application/pdf",
 };
 export class AttachmentService {
@@ -62,6 +65,21 @@ export class AttachmentService {
     } finally {
       await file.close();
     }
+  }
+  async clone(id: string): Promise<Attachment> {
+    const original = await this.get(id);
+    const file = await open(original.path, "r");
+    try {
+      const buffer = Buffer.alloc(original.size + 1);
+      let offset = 0;
+      while (offset < buffer.length) {
+        const { bytesRead } = await file.read(buffer, offset, buffer.length - offset, offset);
+        if (!bytesRead) break;
+        offset += bytesRead;
+      }
+      if (offset !== original.size) throw new Error("Attachment changed while cloning");
+      return this.upload(original.name, buffer.subarray(0, offset));
+    } finally { await file.close(); }
   }
   async get(id: string): Promise<Attachment & { path: string }> {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");

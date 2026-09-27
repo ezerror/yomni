@@ -40,6 +40,9 @@ export interface Attachment {
 }
 
 export interface ChatMessage {
+  /** Scheduling hint while in pendingInputs; missing values use a safe boundary. */
+  readonly queueTiming?: "safe-boundary" | "after-turn";
+  readonly queueFailure?: { readonly message: string; readonly failedAt: string };
   /** Execution-time host provenance; never accepted from model tool arguments. */
   readonly toolProvenance?: { readonly tool: string; readonly owner: string; readonly version: string };
   readonly attachments?: readonly Attachment[];
@@ -92,6 +95,9 @@ export interface ConversationPatch {
 }
 
 export interface Conversation extends ConversationSummary {
+  /** Host-only message navigation metadata; never part of model input. */
+  readonly bookmarkedMessageIds?: readonly string[];
+  readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string };
   /** Attachment IDs awaiting deletion/reference reconciliation; contains no filenames or content. */
   readonly pendingAttachmentCleanup?: readonly string[];
   readonly pendingPluginCleanup?: { readonly owners: readonly string[]; readonly forgetDerivedData: boolean };

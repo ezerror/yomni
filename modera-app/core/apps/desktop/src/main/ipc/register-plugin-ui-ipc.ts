@@ -41,6 +41,26 @@ export function registerPluginUiIpc(
   approvals: ApprovalService,
   executor: ToolExecutor,
 ): (input: unknown) => Promise<import("@modera/contracts").PluginUiView> {
+  ipcMain.handle("composer:list", (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    return plugins.composerList(projects.get(z.string().min(1).max(200).parse(input)).id);
+  });
+  ipcMain.handle("composer:call", async (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    const value = z.object({
+      projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional(),
+      id: z.string().min(1).max(200), operation: z.enum(["search", "execute", "resolve"]),
+      request: z.object({ locale: z.string().max(30), query: z.string().max(16000), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional() }).strict(),
+    }).strict().parse(input);
+    const project = projects.get(value.projectId);
+    if (value.sessionId) {
+      const conversation = await conversations.get(value.sessionId as SessionId);
+      if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
+    }
+    return plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
+      projectId: project.id, workspacePath: project.path, sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.timeout(10000),
+    });
+  });
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
     plugins.uiList(projects.get(z.string().parse(id)).id),
   );

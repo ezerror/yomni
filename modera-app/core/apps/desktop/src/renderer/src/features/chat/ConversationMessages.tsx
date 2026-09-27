@@ -2,7 +2,8 @@ import { memo, useMemo, useState } from "react";
 import { ChevronRight, LoaderCircle, Workflow, CheckCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, ToolDefinition } from "@modera/contracts";
-import { MessageView } from "./MessageView";
+import { MessageView, type MessageBookmarks } from "./MessageView";
+import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
 import { projectProcess } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
@@ -21,6 +22,9 @@ export function groupTurns(messages: readonly ChatMessage[]) {
   return turns;
 }
 export const ConversationMessages = memo(function ConversationMessages({
+  deletion,
+  bookmarks,
+  onQuote,
   sourceMessageId,
   messages,
   live,
@@ -31,6 +35,9 @@ export const ConversationMessages = memo(function ConversationMessages({
   stopped: stoppedByHost = false,
   runMetrics,
 }: {
+  bookmarks?: MessageBookmarks | undefined;
+  deletion?: MessageDeletionContext | undefined;
+  onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate") => void | Promise<void>) | undefined;
   sourceMessageId?: string | undefined;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
@@ -45,6 +52,9 @@ export const ConversationMessages = memo(function ConversationMessages({
   if (!turns.length && live)
     return (
       <ProcessTurn
+        deletion={deletion}
+        bookmarks={bookmarks}
+        onQuote={onQuote}
         definitions={definitions}
         steps={[]}
         live={live}
@@ -57,7 +67,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     <>
       {turns.map((turn, index) => (
         <section className="conversation-turn" key={turn.id}>
-          {turn.user && <div {...(turn.user.id === sourceMessageId ? { "data-source-target": true, tabIndex: -1 } : {})}><MessageView message={turn.user} /></div>}
+          {turn.user && <div {...(turn.user.id === sourceMessageId ? { "data-source-target": true, tabIndex: -1 } : {})}><MessageView message={turn.user} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} /></div>}
           {turn.steps.filter(message => message.id === sourceMessageId).map(message => (
             <aside key={message.id} data-source-target tabIndex={-1} aria-label="Source message">
               <strong>Source · {message.role}</strong>
@@ -65,6 +75,9 @@ export const ConversationMessages = memo(function ConversationMessages({
             </aside>
           ))}
           <ProcessTurn
+            deletion={deletion}
+            bookmarks={bookmarks}
+            onQuote={onQuote}
             definitions={definitions}
             runMetrics={index === turns.length - 1 ? runMetrics : undefined}
             stopped={index === turns.length - 1 && stoppedByHost}
@@ -80,6 +93,9 @@ export const ConversationMessages = memo(function ConversationMessages({
   );
 });
 const ProcessTurn = memo(function ProcessTurn({
+  deletion,
+  bookmarks,
+  onQuote,
   steps,
   live,
   running,
@@ -89,6 +105,9 @@ const ProcessTurn = memo(function ProcessTurn({
   stopped: stoppedByHost = false,
   runMetrics,
 }: {
+  bookmarks?: MessageBookmarks | undefined;
+  deletion?: MessageDeletionContext | undefined;
+  onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate") => void | Promise<void>) | undefined;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
@@ -147,6 +166,7 @@ const ProcessTurn = memo(function ProcessTurn({
                 <div className="process-step" key={item.id}>
                   {item.kind === "message" ? (
                     <MessageView
+                      onQuote={onQuote}
                       message={item.message}
                       live={
                         item.message.id === live?.id &&
@@ -208,7 +228,7 @@ const ProcessTurn = memo(function ProcessTurn({
           )}
         </div>
       )}
-      {final?.content && <MessageView message={{ ...final, thinking: "" }} />}
+      {final?.content && <MessageView message={{ ...final, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />}
       {live?.content &&
         !live.toolCalls?.length &&
         live.phase === "final_answer" && (

@@ -29,3 +29,4 @@ export * from "./model-errors";
 export * from "./agent-contributions";
 
 export * from "./connections";
+export * from "./composer";

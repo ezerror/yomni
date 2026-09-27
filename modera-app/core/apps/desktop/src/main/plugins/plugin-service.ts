@@ -246,6 +246,17 @@ export class PluginService {
   uiList(projectId: string) {
     return this.runtime.ui.list(projectId);
   }
+  composerList(projectId: string) {
+    return this.runtime.composer.list(projectId);
+  }
+  composerCall(
+    id: string,
+    operation: "search" | "execute" | "resolve",
+    request: import("@modera/contracts").ComposerRequest,
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    return this.runtime.composer.call(id, operation, request, context);
+  }
   async uiRequest(
     request: import("@modera/contracts").PluginUiRequest,
     context: import("@modera/contracts").ToolContext,

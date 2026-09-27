@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { deletionHistory, messageHistoryRevision, planMessageDeletion } from "./message-deletion";
 import { conversationTombstone } from "./conversation-tombstone";
 import { archiveInterruptedOutput } from "./interrupted-output";
 import {
@@ -36,10 +37,169 @@ export type UnstartedRunReconciliation =
   "absent" | "reconciled" | "terminal" | "deleted" | "conflict";
 
 export class ConversationService {
+  private readonly claimedInputs = new Map<SessionId, Set<string>>();
+
+  claimQueuedInput(id: SessionId, projectId: string, messageId: string): Promise<ChatMessage> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      const message = current.pendingInputs?.find(item => item.id === messageId);
+      if (!message) throw new Error("Queued input already consumed");
+      const claims = this.claimedInputs.get(id) ?? new Set<string>();
+      if (claims.has(messageId)) throw new Error("Queued input is being processed");
+      claims.add(messageId);
+      this.claimedInputs.set(id, claims);
+      return message;
+    });
+  }
+
+  markQueuedInputFailed(id: SessionId, projectId: string, messageId: string, error: string): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current.pendingInputs?.some(item => item.id === messageId)) return;
+      await this.repository.save({ ...current, pendingInputs: current.pendingInputs.map(item => item.id === messageId
+        ? { ...item, queueFailure: { message: error.slice(0, 2000), failedAt: new Date().toISOString() } } : item) });
+    });
+  }
+
+  clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (current.run && ["starting", "running", "pause-requested", "paused"].includes(current.run.status))
+        throw new Error("Stop the current run before clearing the queue");
+      const inputs = current.pendingInputs ?? [];
+      if (inputs.length !== expectedIds.length || inputs.some((item, index) => item.id !== expectedIds[index]))
+        throw new Error("Queue changed; review it before clearing");
+      if (expectedContents && (expectedContents.length !== inputs.length || inputs.some((item, index) => item.content !== expectedContents[index])))
+        throw new Error("Queue changed; review it before clearing");
+      if (inputs.some(item => this.claimedInputs.get(id)?.has(item.id)))
+        throw new Error("Queued input is being processed");
+      await this.repository.save({ ...current, pendingInputs: [] });
+    });
+  }
+
+  changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content?: string; remove?: boolean; move?: "up" | "down" }): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      const inputs = [...(current.pendingInputs ?? [])];
+      const index = inputs.findIndex(item => item.id === messageId);
+      if (index < 0) throw new Error("Queued input already consumed");
+      if (this.claimedInputs.get(id)?.has(messageId)) throw new Error("Queued input is being processed");
+      if (change.remove) inputs.splice(index, 1);
+      else if (change.move) {
+        const target = index + (change.move === "up" ? -1 : 1);
+        if (target < 0 || target >= inputs.length) return;
+        if (this.claimedInputs.get(id)?.has(inputs[target]!.id)) throw new Error("Queued input is being processed");
+        [inputs[index], inputs[target]] = [inputs[target]!, inputs[index]!];
+      } else if (change.content !== undefined) {
+        if (change.content.length > 100000 || (!change.content.trim() && !inputs[index]!.attachments?.length)) throw new Error("Invalid queued content");
+        inputs[index] = { ...inputs[index]!, content: change.content };
+      }
+      await this.repository.save({ ...current, pendingInputs: inputs });
+    });
+  }
   private readonly drafts = new Map<SessionId, Conversation>();
   private readonly queues = new Map<SessionId, Promise<void>>();
 
   constructor(private readonly repository: ConversationRepository) {}
+
+  previewMessageDeletion(id: SessionId, projectId: string, messageId: string) {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      return { ...planMessageDeletion(deletionHistory(current), messageId), revision: messageHistoryRevision(current), includesRecovery: !!current.toolExecution };
+    });
+  }
+
+  deleteMessageTurn(id: SessionId, projectId: string, messageId: string, revision: string): Promise<void> {
+    return this.serialize(id, async () => {
+      const stored = await this.get(id);
+      if (!stored || stored.projectId !== projectId) throw new Error("Conversation unavailable");
+      if ((stored.run && !["completed", "cancelled", "failed", "interrupted"].includes(stored.run.status)) || (stored.toolExecution && !stored.run) || this.claimedInputs.get(id)?.size)
+        throw new Error("Finish or resolve the current run before deleting messages");
+      if (messageHistoryRevision(stored) !== revision) throw new Error("History changed; review the deletion again");
+      const current = deletionHistory(stored);
+      const plan = planMessageDeletion(current, messageId);
+      const removed = new Set(plan.messageIds);
+      const { contextCheckpoint: _checkpoint, run: _run, ...retained } = current;
+      await this.repository.save({
+        ...retained,
+        messages: current.messages.filter(message => !removed.has(message.id)),
+        bookmarkedMessageIds: (current.bookmarkedMessageIds ?? []).filter(id => !removed.has(id)),
+        pendingObservations: [],
+        pendingAttachmentCleanup: [...new Set([...(current.pendingAttachmentCleanup ?? []), ...plan.attachmentIds])],
+        updatedAt: new Date().toISOString(),
+      });
+    });
+  }
+
+  setBookmark(id: SessionId, projectId: string, messageId: string, bookmarked: boolean): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current.messages.some(message => message.id === messageId)) throw new Error("Message unavailable");
+      const ids = new Set(current.bookmarkedMessageIds ?? []);
+      if (bookmarked) ids.add(messageId); else ids.delete(messageId);
+      await this.repository.save({ ...current, bookmarkedMessageIds: [...ids] });
+    });
+  }
+
+  fork(id: SessionId, projectId: string, throughMessageId: string,
+    cloneAttachment: (id: string) => Promise<import("@modera/contracts").Attachment>,
+    removeAttachments: (ids: readonly string[]) => Promise<void>,
+    editContent?: string): Promise<Conversation> {
+    return this.serialize(id, async () => {
+      const source = await this.get(id);
+      if (!source || source.projectId !== projectId) throw new Error("Conversation unavailable");
+      const index = source.messages.findIndex(message => message.id === throughMessageId);
+      if (index < 0) throw new Error("Message unavailable");
+      const selected = source.messages[index]!;
+      if (editContent !== undefined && (selected.role !== "user" || editContent.length > 100000 || (!editContent.trim() && !selected.attachments?.length)))
+        throw new Error("Invalid edited user message");
+      const prefix = source.messages.slice(0, index + 1);
+      const pendingTools = new Set<string>();
+      for (const message of prefix) {
+        for (const call of message.toolCalls ?? []) pendingTools.add(call.id);
+        if (message.role === "tool" && message.toolCallId) pendingTools.delete(message.toolCallId);
+      }
+      if (pendingTools.size) throw new Error("Cannot branch inside an unfinished tool round");
+      const copies = new Map<string, import("@modera/contracts").Attachment>();
+      const branchId = randomUUID() as SessionId;
+      try {
+      const messages: ChatMessage[] = [];
+      for (const message of prefix) {
+        const attachments = [];
+        for (const file of message.attachments ?? []) {
+          let copy = copies.get(file.id);
+          if (!copy) { copy = await cloneAttachment(file.id); copies.set(file.id, copy); }
+          attachments.push(copy);
+        }
+        const { queueFailure: _failure, queueTiming: _timing, ...content } = message;
+        messages.push({ ...content, id: randomUUID(), ...(attachments.length ? { attachments } : {}) });
+      }
+      const now = new Date().toISOString();
+      const edited = editContent !== undefined ? { ...messages.pop()!, content: editContent, createdAt: now } : undefined;
+      const branch: Conversation = {
+        id: branchId, projectId, title: source.title,
+        branchedFrom: { sessionId: id, messageId: throughMessageId },
+        createdAt: now, updatedAt: now, messages,
+        ...(edited ? { pendingInputs: [edited] } : {}),
+      };
+      await this.repository.save(branch);
+      return branch;
+      } catch (error) {
+        // A repository can throw after replacing the authoritative JSON but
+        // before updating its index. Never delete a possibly committed copy.
+        try {
+          if (!(await this.repository.get(branchId))) await removeAttachments([...copies.values()].map(file => file.id));
+        } catch (cleanupError) { console.warn("[Branch attachment cleanup]", cleanupError); }
+        throw error;
+      }
+    });
+  }
 
   async list(projectId: string): Promise<readonly ConversationSummary[]> {
     return (await this.repository.list()).filter(
@@ -154,6 +314,7 @@ export class ConversationService {
           : [],
       };
       await this.repository.save(value);
+      this.claimedInputs.delete(id);
       this.drafts.delete(id);
       return value;
     });
@@ -292,6 +453,7 @@ export class ConversationService {
         },
         updatedAt: now,
       });
+      this.claimedInputs.delete(id);
     });
   }
 
@@ -381,6 +543,7 @@ export class ConversationService {
               : {}),
         }),
       );
+      this.claimedInputs.delete(id);
       this.drafts.delete(id);
     });
   }
@@ -513,6 +676,9 @@ export class ConversationService {
             }
           : {}),
       });
+      const claims = this.claimedInputs.get(id);
+      for (const message of messages) claims?.delete(message.id);
+      if (!claims?.size) this.claimedInputs.delete(id);
     });
   }
 
@@ -574,12 +740,26 @@ export class ConversationService {
   readPendingInputs(
     id: SessionId,
     closeIfEmpty: () => void,
+    claim = true,
+    limit = Number.POSITIVE_INFINITY,
+    safeBoundaryOnly = false,
   ): Promise<readonly ChatMessage[]> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      const inputs = current?.pendingInputs ?? [];
+      const pending = current?.pendingInputs ?? [];
+      const barrier = safeBoundaryOnly ? pending.findIndex(item => item.queueTiming === "after-turn") : -1;
+      const inputs = (barrier < 0 ? pending : pending.slice(0, barrier)).slice(0, limit);
+      if (claim && inputs.length) this.claimedInputs.set(id, new Set([...(this.claimedInputs.get(id) ?? []), ...inputs.map(item => item.id)]));
       if (!inputs.length) closeIfEmpty();
       return inputs; // Acknowledge only when appendToolTurn atomically persists them.
+    });
+  }
+
+  releaseQueuedInput(id: SessionId, messageId: string): Promise<void> {
+    return this.serialize(id, async () => {
+      const claims = this.claimedInputs.get(id);
+      claims?.delete(messageId);
+      if (!claims?.size) this.claimedInputs.delete(id);
     });
   }
 

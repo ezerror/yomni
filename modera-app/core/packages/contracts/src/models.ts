@@ -121,7 +121,7 @@ type RunEventPayload =
       readonly runId: RunId;
     }
   | {
-      readonly type: "run.input.queued";
+      readonly type: "run.input.queued" | "run.queue.changed";
       readonly sessionId: SessionId;
       readonly runId: RunId;
     }

@@ -1,4 +1,5 @@
 import { registerModelIpc } from "./register-model-ipc";
+import type { AttachmentService } from "../extensions/attachment-service";
 import { app, BrowserWindow, ipcMain, nativeTheme } from "electron";
 import { z } from "zod";
 import type { ProjectService } from "../projects/project-service";
@@ -22,6 +23,7 @@ export function registerIpc(
   models: ModelProfileService,
   runs: RunService,
   projects: ProjectService,
+  attachments: AttachmentService,
 ): void {
   ipcMain.handle("app:get-version", () => app.getVersion());
   ipcMain.handle("app:set-theme", (event, input: unknown) => {
@@ -40,6 +42,47 @@ export function registerIpc(
   });
   const projectId = (input: unknown): string =>
     projects.get(z.string().min(1).max(80).parse(input)).id;
+  ipcMain.handle("conversations:set-bookmark", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host window required");
+    const input = z.object({ id: idSchema, projectId: z.string().min(1).max(80), messageId: z.string().min(1).max(200), bookmarked: z.boolean() }).strict().parse(raw);
+    return conversations.setBookmark(input.id as SessionId, projectId(input.projectId), input.messageId, input.bookmarked);
+  });
+  const messageDeletionSchema = z.object({ id: idSchema, projectId: z.string().min(1).max(80), messageId: z.string().min(1).max(200) }).strict();
+  ipcMain.handle("conversations:preview-message-deletion", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host window required");
+    const input = messageDeletionSchema.parse(raw);
+    return conversations.previewMessageDeletion(input.id as SessionId, projectId(input.projectId), input.messageId);
+  });
+  ipcMain.handle("conversations:delete-message-turn", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host window required");
+    const input = messageDeletionSchema.extend({ revision: z.string().regex(/^[a-f0-9]{64}$/) }).parse(raw);
+    return runs.deleteMessageTurn(input.id as SessionId, projectId(input.projectId), input.messageId, input.revision);
+  });
+  ipcMain.handle("conversations:fork", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host window required");
+    const input = z.object({ id: idSchema, projectId: z.string().min(1).max(80), messageId: z.string().min(1).max(200), editContent: z.string().max(100000).optional() }).strict().parse(raw);
+    return conversations.fork(input.id as SessionId, projectId(input.projectId), input.messageId, id => attachments.clone(id), ids => attachments.remove(ids), input.editContent);
+  });
+  ipcMain.handle("conversations:clear-queue", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host window required");
+    const input = z.object({ id: idSchema, projectId: z.string().min(1).max(80), expectedIds: z.array(idSchema).min(1).max(16), expectedContents: z.array(z.string().max(100000)).min(1).max(16).optional() }).strict().parse(raw);
+    return conversations.clearQueuedInputs(input.id as SessionId, projectId(input.projectId), input.expectedIds, input.expectedContents);
+  });
+  ipcMain.handle("conversations:change-queued-input", (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Host window required");
+    const value = z.object({
+      id: idSchema,
+      projectId: z.string().min(1).max(80),
+      messageId: idSchema,
+      change: z.union([
+        z.object({ content: z.string().max(100000) }).strict(),
+        z.object({ remove: z.literal(true) }).strict(),
+        z.object({ move: z.enum(["up", "down"]) }).strict(),
+      ]),
+    }).strict().parse(input);
+    return conversations.changeQueuedInput(value.id as SessionId, projectId(value.projectId), value.messageId, value.change);
+  });
   ipcMain.handle("conversations:list", (_event, input: unknown) =>
     conversations.list(projectId(input)),
   );
@@ -58,6 +101,17 @@ export function registerIpc(
     conversations.get(idSchema.parse(id) as SessionId),
   );
   registerModelIpc(models);
+  ipcMain.handle("runs:interrupt-with-queued", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host window required");
+    const input = startRunSchema.omit({ content: true, attachmentIds: true }).extend({ messageId: idSchema }).strict().parse(raw);
+    return runs.interruptWithQueued({ ...input, projectId: projectId(input.projectId), sessionId: input.sessionId as SessionId });
+  });
+  ipcMain.handle("runs:retry-queued", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Host window required");
+    const input = startRunSchema.omit({ content: true, attachmentIds: true }).strict().parse(raw);
+    return runs.retryQueued({ ...input, projectId: projectId(input.projectId), sessionId: input.sessionId as SessionId });
+  });
   ipcMain.handle("runs:start", (_event, raw: unknown) => {
     const input = startRunSchema.parse(raw);
     return runs.start({ ...input, sessionId: input.sessionId as SessionId });
@@ -75,6 +129,7 @@ export function registerIpc(
   ipcMain.handle("runs:enqueue", (_event, raw: unknown) => {
     const input = z
       .object({
+        timing: z.enum(["safe-boundary", "after-turn"]).optional(),
         runId: idSchema,
         sessionId: idSchema,
         projectId: z.string().min(1),

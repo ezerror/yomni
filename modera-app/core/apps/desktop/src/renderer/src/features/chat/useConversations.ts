@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { moveNewComposerDraft, removeComposerDraft } from "./useComposerDraft";
 import type {
   Conversation,
   ConversationPatch,
@@ -84,9 +85,13 @@ export function useConversations(projectId: string) {
     }
     await refresh();
   }
-  async function remove(id: SessionId, forgetDerivedData = false): Promise<void> {
+  async function remove(
+    id: SessionId,
+    forgetDerivedData = false,
+  ): Promise<void> {
     cache.current.delete(id);
     await window.modera.conversations.delete(id, forgetDerivedData);
+    removeComposerDraft(projectId, id);
     if (activeRef.current?.id === id) {
       selectionVersion.current += 1;
       activeRef.current = null;
@@ -130,13 +135,10 @@ export function useConversations(projectId: string) {
   ): Promise<void> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
+    const newSession = !activeRef.current;
     const target =
       activeRef.current ??
       (await window.modera.conversations.create(projectId));
-    if (version === selectionVersion.current) {
-      activeRef.current = target;
-      setActive(target);
-    }
     await window.modera.runs.start({
       projectId,
       sessionId: target.id,
@@ -144,7 +146,16 @@ export function useConversations(projectId: string) {
       selection,
       attachmentIds,
     });
-    await refresh();
+    if (
+      version === selectionVersion.current &&
+      projectRef.current === projectId
+    ) {
+      if (newSession) moveNewComposerDraft(projectId, target.id);
+      activeRef.current = target;
+      setActive(target);
+    }
+    // The run was accepted. A refresh failure must not restore an already sent request.
+    await refresh().catch((cause: unknown) => setError(String(cause)));
   }
   async function ensureSession(): Promise<void> {
     if (activeRef.current) return;
@@ -159,6 +170,19 @@ export function useConversations(projectId: string) {
     setActive(draft);
   }
   return {
+    fork: async (messageId: string, editContent?: string, selection?: ModelSelection) => {
+      const source = activeRef.current;
+      if (!source) throw new Error("Conversation unavailable");
+      const version = selectionVersion.current;
+      const branch = await window.modera.conversations.fork(source.id, projectId, messageId, editContent);
+      if (projectRef.current !== projectId) return;
+      await refresh();
+      if (version === selectionVersion.current) await select(branch.id);
+      if (editContent !== undefined && selection) {
+        try { await window.modera.runs.retryQueued({ sessionId: branch.id, projectId, selection }); }
+        finally { await refresh(); }
+      }
+    },
     ensureSession,
     items,
     archived,

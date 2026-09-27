@@ -406,3 +406,23 @@
   background: var(--surface);
   box-shadow: 0 12px 36px #0005;
 }
+#composer-command-list { display: grid; max-height: 220px; overflow-y: auto; gap: 4px; margin: 8px 0; }
+#composer-command-list button { text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; color: var(--text); background: transparent; cursor: pointer; }
+#composer-command-list button[aria-selected="true"], #composer-command-list button:hover { background: var(--surface-hover); }
+.composer-mentions { display: grid; max-height: 240px; overflow-y: auto; gap: 4px; }
+.composer-mentions button { text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px; cursor: pointer; }
+.composer-mentions button:hover, .composer-mentions button:focus-visible { background: var(--surface-hover); }
+.composer-mentions [role="listbox"] { display: grid; gap: 4px; }
+.composer-mentions [aria-selected="true"] { background: var(--surface-hover); }
+.queued-inputs { max-height: 280px; overflow: auto; }
+.queued-inputs ol { padding-left: 24px; }
+.queued-inputs ol > li { margin-block: 8px; }
+.queued-input-content { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 100px; overflow: auto; }
+.queued-input-actions { display: flex; gap: 8px; }
+.queued-inputs textarea { width: 100%; min-height: 72px; resize: vertical; }
+.message-bookmarks { margin-block: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.message-bookmarks summary { cursor: pointer; }
+.message-bookmarks ul { max-height: 220px; overflow: auto; padding: 0; list-style: none; }
+.message-bookmarks button { width: 100%; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; border: 0; border-radius: 6px; color: var(--text); background: transparent; cursor: pointer; }
+.message-bookmarks button:hover, .message-bookmarks button:focus-visible { background: var(--surface-hover); }
+.message-row[data-message-id]:focus { outline: 2px solid var(--text); outline-offset: 4px; }

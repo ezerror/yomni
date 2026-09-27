@@ -1,0 +1,96 @@
+import { _electron as electron, expect } from "@playwright/test";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const data = await mkdtemp(join(tmpdir(), "modera-composer-"));
+let app;
+const launch = async () => {
+  app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" } });
+  const page = await app.firstWindow();
+  await expect(page.locator(".composer textarea")).toBeVisible();
+  return page;
+};
+try {
+  let page = await launch();
+  const input = page.locator(".composer textarea");
+  await input.fill("/");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await input.press("ArrowDown");
+  await expect(page.getByRole("listbox").getByRole("option", { selected: true })).toContainText("new");
+  await input.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await input.fill("");
+  await input.fill("/attach");
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1);
+  await expect(page.getByRole("listbox").getByRole("option")).toContainText("attach");
+  await input.press("Tab");
+  await expect(input).toHaveValue("/attach ");
+  await input.press("Escape");
+  await input.fill("/status");
+  await input.press("Enter");
+  await expect(input).toHaveValue("");
+  await expect(page.locator(".composer-notice")).toBeVisible();
+  await input.fill("/");
+  await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("status");
+  await input.press("Escape");
+  await input.fill("prefix");
+  await input.evaluate(element => {
+    element.setSelectionRange(6, 6);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "x".repeat(20000));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  });
+  await page.getByRole("button", { name: "作为正文", exact: true }).click();
+  await expect(input).toHaveValue("prefix" + "x".repeat(20000));
+  await input.fill("keep this draft");
+  const pasteText = async (text) => input.evaluate((element, value) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", value);
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  }, text);
+  await pasteText("a".repeat(20000));
+  await pasteText("b".repeat(21000));
+  await page.getByRole("button", { name: "作为正文", exact: true }).click();
+  await expect(input).toHaveValue("keep this draft" + "a".repeat(20000));
+  await input.fill("keep this draft");
+  await pasteText("c".repeat(20000));
+  await page.getByRole("button", { name: "取消粘贴", exact: true }).click();
+  await expect(input).toHaveValue("keep this draft");
+  await pasteText("d".repeat(20000));
+  await page.getByRole("button", { name: "作为附件", exact: true }).click();
+  await expect(page.locator(".attachment-chip")).toContainText("pasted-text-");
+  await expect(input).toHaveValue("keep this draft");
+  await page.locator(".attachment-chip button").click();
+  await input.evaluate(element => {
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File(["clipboard file content"], "clipboard-notes.txt", { type: "text/plain" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  });
+  await expect(page.locator(".attachment-chip")).toContainText("clipboard-notes.txt");
+  await expect(input).toHaveValue("keep this draft");
+  await page.locator(".attachment-chip button").click();
+  await input.fill("restart draft");
+  await page.getByLabel("发送快捷键", { exact: true }).selectOption("modified");
+  await input.press("End");
+  await input.press("Enter");
+  await expect(input).toHaveValue("restart draft\n");
+  await input.evaluate(element => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16; canvas.height = 16;
+    canvas.getContext("2d").fillRect(0, 0, 16, 16);
+    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(",")[1]), c => c.charCodeAt(0));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([bytes], "screenshot.png", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  });
+  await expect(page.locator(".attachment-chip img")).toBeVisible();
+  await app.close(); app = undefined;
+  page = await launch();
+  await expect(page.locator(".composer textarea")).toHaveValue("restart draft\n");
+  await expect(page.getByLabel("发送快捷键", { exact: true })).toHaveValue("modified");
+  await expect(page.locator(".attachment-chip img")).toBeVisible();
+  await page.locator(".composer textarea").fill("/");
+  await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("status");
+  console.log("PASS: large paste choice, modified send key, image paste/thumbnail, restart draft with attachment", data);
+} finally { await app?.close(); }

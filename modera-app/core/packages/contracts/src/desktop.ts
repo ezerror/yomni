@@ -21,7 +21,13 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly composer: {
+    list(projectId: string): Promise<readonly (import("./composer").ComposerContributionDescriptor & { owner: string })[]>;
+    call(input: { projectId: string; sessionId?: string; id: string; operation: "search" | "execute" | "resolve"; request: import("./composer").ComposerRequest }): Promise<import("./composer").ComposerSearchResult | import("./composer").ComposerResolvedContext | readonly import("./composer").ComposerEdit[]>;
+  };
   readonly attachments: {
+    resolve(ids: readonly string[]): Promise<readonly import("./session").Attachment[]>;
+    thumbnail(id: string): Promise<string | null>;
     pick(): Promise<readonly import("./session").Attachment[]>;
     upload(
       files: readonly { name: string; bytes: Uint8Array }[],
@@ -131,6 +137,12 @@ export interface DesktopApi {
     setTheme(theme: "system" | "light" | "dark"): Promise<void>;
   };
   readonly conversations: {
+    setBookmark(id: SessionId, projectId: string, messageId: string, bookmarked: boolean): Promise<void>;
+    previewMessageDeletion(id: SessionId, projectId: string, messageId: string): Promise<{ messageIds: string[]; attachmentIds: string[]; revision: string; includesRecovery: boolean }>;
+    deleteMessageTurn(id: SessionId, projectId: string, messageId: string, revision: string): Promise<void>;
+    fork(id: SessionId, projectId: string, messageId: string, editContent?: string): Promise<Conversation>;
+    clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<void>;
+    changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content: string } | { remove: true } | { move: "up" | "down" }): Promise<void>;
     list(projectId: string): Promise<readonly ConversationSummary[]>;
     /** Allocates an unsaved draft; the first user message commits it. */
     create(projectId: string): Promise<Conversation>;
@@ -178,10 +190,13 @@ export interface DesktopApi {
     discoverModels(input: DiscoverModelsInput): Promise<readonly string[]>;
   };
   readonly runs: {
+    interruptWithQueued(input: Omit<StartRunInput, "content" | "attachmentIds"> & { messageId: string }): Promise<StartedRun>;
+    retryQueued(input: Omit<StartRunInput, "content" | "attachmentIds">): Promise<StartedRun>;
     list(): Promise<readonly RunSnapshot[]>;
     pause(runId: RunId): Promise<boolean>;
     resume(runId: RunId): Promise<boolean>;
     enqueue(input: {
+      timing?: "safe-boundary" | "after-turn";
       runId: RunId;
       sessionId: SessionId;
       projectId: string;

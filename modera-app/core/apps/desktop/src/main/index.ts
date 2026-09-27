@@ -451,7 +451,7 @@ app.whenReady().then(async () => {
     },
     plugins.createAgent,
   );
-  registerIpc(conversations, models, runs, projects);
+  registerIpc(conversations, models, runs, projects, attachments);
   plugins.requestObservation = (owner, context, selection) =>
     runs.requestObservation(
       owner,

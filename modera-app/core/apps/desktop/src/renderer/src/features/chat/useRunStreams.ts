@@ -138,7 +138,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
       });
       if (
         event.type === "run.step.saved" ||
-        event.type === "run.input.queued"
+        event.type === "run.input.queued" || event.type === "run.queue.changed"
       ) {
         void onFinished();
       }

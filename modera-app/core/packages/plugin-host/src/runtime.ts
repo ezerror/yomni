@@ -6,6 +6,7 @@ import type {
 import { TranslationRegistry } from "./translation-registry";
 import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
+import { ComposerRegistry } from "./composer-registry";
 import { OpenerRegistry } from "./opener-registry";
 import { ServiceRegistry, serviceOwner } from "./service-registry";
 
@@ -88,6 +89,7 @@ export class PluginRuntime {
   private readonly entries = new Map<string, PluginRuntimeEntry>();
   readonly translations = new TranslationRegistry();
   readonly ui: UiRegistry;
+  readonly composer = new ComposerRegistry((id, projectId) => this.available(id, projectId));
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
   /**
@@ -468,6 +470,7 @@ export class PluginRuntime {
         "services",
         "settings",
         "openers",
+        "composer",
         "translations",
         "ui",
         ...this.extensions.flatMap(
@@ -560,6 +563,7 @@ export class PluginRuntime {
         entry.disposers.push(this.translations.register(id, translation));
       if ((contributions?.ui?.length ?? 0) > 20)
         throw new Error("Too many UI contributions");
+      if (contributions?.composer) entry.disposers.push(this.composer.register(id, contributions.composer, entry.source.manifest.permissions, controller.signal));
       for (const ui of contributions?.ui ?? []) {
         if (
           ui.hostRenderer &&

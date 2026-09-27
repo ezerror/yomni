@@ -11,7 +11,13 @@ import type {
 } from "@modera/contracts";
 
 const api: DesktopApi = {
+  composer: {
+    list: (projectId) => ipcRenderer.invoke("composer:list", projectId),
+    call: (input) => ipcRenderer.invoke("composer:call", input),
+  },
   attachments: {
+    resolve: (ids) => ipcRenderer.invoke("attachments:resolve", ids),
+    thumbnail: (id) => ipcRenderer.invoke("attachments:thumbnail", id),
     pick: () => ipcRenderer.invoke("attachments:pick"),
     upload: (files) => ipcRenderer.invoke("attachments:upload", files),
   },
@@ -165,6 +171,13 @@ const api: DesktopApi = {
     setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),
   },
   conversations: {
+    setBookmark: (id, projectId, messageId, bookmarked) => ipcRenderer.invoke("conversations:set-bookmark", { id, projectId, messageId, bookmarked }),
+    previewMessageDeletion: (id, projectId, messageId) => ipcRenderer.invoke("conversations:preview-message-deletion", { id, projectId, messageId }),
+    deleteMessageTurn: (id, projectId, messageId, revision) => ipcRenderer.invoke("conversations:delete-message-turn", { id, projectId, messageId, revision }),
+    fork: (id, projectId, messageId, editContent) => ipcRenderer.invoke("conversations:fork", { id, projectId, messageId, ...(editContent !== undefined ? { editContent } : {}) }),
+    clearQueuedInputs: (id, projectId, expectedIds, expectedContents) => ipcRenderer.invoke("conversations:clear-queue", { id, projectId, expectedIds, ...(expectedContents ? { expectedContents } : {}) }),
+    changeQueuedInput: (id, projectId, messageId, change) =>
+      ipcRenderer.invoke("conversations:change-queued-input", { id, projectId, messageId, change }),
     update: (id, patch) =>
       ipcRenderer.invoke("conversations:update", { id, patch }),
     delete: (id, forgetDerivedData = false) =>
@@ -229,6 +242,8 @@ const api: DesktopApi = {
       ipcRenderer.invoke("models:discover", input),
   },
   runs: {
+    interruptWithQueued: (input) => ipcRenderer.invoke("runs:interrupt-with-queued", input),
+    retryQueued: (input) => ipcRenderer.invoke("runs:retry-queued", input),
     list: () => ipcRenderer.invoke("runs:list"),
     enqueue: (input) => ipcRenderer.invoke("runs:enqueue", input),
     start: (input: StartRunInput) => ipcRenderer.invoke("runs:start", input),

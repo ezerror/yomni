@@ -1,6 +1,7 @@
 import { useRunStreams } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { PanelProvider } from "../features/panels/PanelProvider";
 import { PanelDock } from "../features/panels/PanelDock";
 import { PluginUiProvider } from "../features/plugin-ui/PluginUiProvider";
@@ -49,6 +50,7 @@ function ProjectApp({
   const streams = useRunStreams(conversations.refresh);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
   const [settingsPage, setSettingsPage] = useState("");
+  const { t } = useTranslation("core");
   const [sourceTarget, setSourceTarget] = useState<{
     sessionId: string;
     messageId: string;
@@ -115,6 +117,18 @@ function ProjectApp({
             <PanelDock>
               {settings === null ? (
                 <ChatWorkspace
+                  onRefresh={conversations.refresh}
+                  onBranch={(id, content) => conversations.fork(id, content, selection)}
+                  onOpenBranchSource={async origin => {
+                    const source = await window.modera.conversations.get(origin.sessionId);
+                    if (!source || source.projectId !== projectId || !source.messages.some(message => message.id === origin.messageId))
+                      throw new Error(t("conversation.branchSourceUnavailable"));
+                    await conversations.select(source.id);
+                    setSourceTarget({ sessionId: source.id, messageId: origin.messageId, key: Date.now() });
+                  }}
+                  onPlugins={() => { setSettingsPage(""); setSettings("plugins"); }}
+                  onNewConversation={conversations.newDraft}
+                  projectId={projectId}
                   sourceTarget={sourceTarget}
                   streams={streams}
                   conversation={conversations.active}
