@@ -78,7 +78,7 @@ try {
   ).toHaveCount(0);
   await page.getByRole("button", { name: "添加 AI 服务", exact: true }).click();
   await expect(page.locator(".service-model-card")).toHaveCount(0);
-  const serviceSelect = page.locator(".service-connection-row .settings-select-trigger");
+  const serviceSelect = page.locator(".service-connection-row .mu-select-trigger");
   await expect(serviceSelect.locator("img.model-brand-icon")).toHaveCount(1);
   await serviceSelect.click();
   await expect(page.getByRole("option", { name: "DeepSeek", exact: true }).locator("img.model-brand-icon")).toHaveCount(1);
@@ -254,7 +254,7 @@ try {
     .evaluate((root) =>
       [
         ...root.querySelectorAll(
-          "input, .settings-select-trigger, .service-model-pane",
+          "input, .mu-select-trigger, .service-model-pane",
         ),
       ].some((el) => {
         const r = el.getBoundingClientRect();

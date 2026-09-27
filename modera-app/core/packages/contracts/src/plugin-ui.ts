@@ -2,6 +2,7 @@ import type { PluginPermission, ToolContext } from "./plugins";
 
 /** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
 export type PluginUiNode =
+  | { type: "table"; caption?: string; columns: readonly string[]; rows: readonly (readonly string[])[] }
   | { type: "skill-import"; label: string; path: string }
   | {
       type: "conversation-link";
@@ -199,6 +200,13 @@ export interface PluginToolRendererProps {
   locale: "zh" | "en";
   open: boolean;
   onOpenChange(open: boolean): void;
+  /** Business snapshot from the contribution; React owns its presentation. */
+  data?: unknown;
+  busy?: boolean;
+  error?: string;
+  /** Uses the contribution's declared actions and the current tool/session binding. */
+  act?(action: string, value?: string): Promise<boolean>;
+  openSlot?(id: string): void;
 }
 export interface PluginUiContribution extends Omit<
   PluginUiDescriptor,

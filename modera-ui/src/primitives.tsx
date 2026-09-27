@@ -2,15 +2,17 @@
 import { forwardRef, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
 import { Popover, Select as RSelect, Switch as RSwitch } from "radix-ui";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { cx, useUi } from "./provider.js";
+import { useUiReducedMotion as useReducedMotion } from "./provider.js";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { variant?: "default" | "primary" | "secondary" | "quiet" | "ghost" | "outline"; size?: "default" | "small" | "large" | "icon" | "sm" | "md" | "lg"; loading?: boolean; ripple?: boolean; }
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = "default", size = "default", loading, ripple, disabled, className, type = "button", children, onPointerDown, ...props }, ref) {
   const [waves, setWaves] = useState<{ id: number; x: number; y: number; size: number }[]>([]);
   const nextWave = useRef(0);
+  const reduced = useReducedMotion();
   const press = (event: PointerEvent<HTMLButtonElement>) => {
-    if (ripple && !disabled && !loading && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (ripple && !disabled && !loading && !reduced) {
       const bounds = event.currentTarget.getBoundingClientRect();
       setWaves((current) => [...current, { id: nextWave.current++, x: event.clientX - bounds.left, y: event.clientY - bounds.top, size: Math.max(bounds.width, bounds.height) * 2 }]);
     }

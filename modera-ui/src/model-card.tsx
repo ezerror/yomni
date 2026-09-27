@@ -3,8 +3,9 @@ import { useState, type ReactNode } from "react";
 import { Pencil, Plug, RotateCcw, Trash2 } from "lucide-react";
 import { Button, Switch } from "./primitives.js";
 import { cx } from "./provider.js";
+import { useUiReducedMotion as useReducedMotion } from "./provider.js";
 import { Icon } from "./icon.js";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 
 export interface ModelCardProps {
   id: string;

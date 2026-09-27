@@ -1,3 +1,4 @@
+import { ChatApp } from "@modera/ui";
 import { useRunStreams } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { useState, useEffect } from "react";
@@ -65,9 +66,26 @@ function ProjectApp({
     [],
   );
   const [settings, setSettings] = useState<SettingsSection | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  useEffect(() => {
+    const toggleSidebar = () => setSidebarCollapsed((value) => !value);
+    const newConversation = () => {
+      setSourceTarget(undefined);
+      conversations.newDraft();
+      setSettings(null);
+    };
+    const openSettings = () => setSettings("general");
+    window.addEventListener("modera:toggle-sidebar", toggleSidebar);
+    window.addEventListener("modera:new-conversation", newConversation);
+    window.addEventListener("modera:open-settings", openSettings);
+    return () => {
+      window.removeEventListener("modera:toggle-sidebar", toggleSidebar);
+      window.removeEventListener("modera:new-conversation", newConversation);
+      window.removeEventListener("modera:open-settings", openSettings);
+    };
+  }, [conversations.newDraft]);
   return (
-    <main className="shell">
-      <Sidebar
+    <ChatApp className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`} sidebar={<Sidebar
         projects={picker}
         items={conversations.items}
         activeId={conversations.active?.id}
@@ -87,7 +105,7 @@ function ProjectApp({
           setSettings(null);
         }}
         onSettings={() => setSettings("general")}
-      />
+      />}>
       <div className="content-slot">
         <PluginUiProvider
           projectId={projectId}
@@ -162,6 +180,6 @@ function ProjectApp({
           </p>
         )}
       </div>
-    </main>
+    </ChatApp>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Button, Dialog } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 
 export function ProjectRemoveDialog({
@@ -11,29 +11,20 @@ export function ProjectRemoveDialog({
   confirm(): void;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      open
+      onOpenChange={(open) => { if (!open) close(); }}
       className="project-remove-dialog"
-      onCancel={close}
-      aria-labelledby="project-remove-title"
+      title={`${t("project.remove")} · ${name}`}
+      footer={
+        <>
+          <Button autoFocus onClick={close}>{t("trust.cancel")}</Button>
+          <Button className="danger-text" onClick={confirm}>{t("project.remove")}</Button>
+        </>
+      }
     >
-      <h2 id="project-remove-title">
-        {t("project.remove")} · {name}
-      </h2>
       <p>{t("project.removeConfirm")}</p>
-      <footer>
-        <button autoFocus onClick={close}>
-          {t("trust.cancel")}
-        </button>
-        <button className="danger-text" onClick={confirm}>
-          {t("project.remove")}
-        </button>
-      </footer>
-    </dialog>
+    </Dialog>
   );
 }

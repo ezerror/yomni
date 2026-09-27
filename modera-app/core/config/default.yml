@@ -19,5 +19,10 @@ profiles:
       modera.todo: { enabled: true }
       modera.usage: { enabled: true }
       modera.websearch: { enabled: true }
+      modera.git: { enabled: true }
+      modera.notifications: { enabled: true }
+      modera.database: { enabled: false }
+      modera.scheduler: { enabled: false }
+      modera.lsp: { enabled: false }
   minimal:
     plugins: {}

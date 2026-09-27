@@ -32,6 +32,8 @@ export interface Surface {
   persistentSession?: boolean;
   ready?: boolean;
   accent?: string;
+  themeSignature?: string;
+  themeReady?: boolean;
   pendingBounds?: PluginSurfaceBounds;
   requestTail?: Promise<void>;
   queuedRequests?: number;
@@ -429,6 +431,12 @@ export class SurfaceService {
       delete entry.unresponsiveSince;
       entry.lastPong = Date.now();
     });
+    view.webContents.on("did-finish-load", () => {
+      delete entry.themeSignature;
+      delete entry.themeReady;
+      if (entry.pendingBounds && this.entries.get(entry.id) === entry)
+        this.layout(entry.parent, entry.id, entry.pendingBounds);
+    });
     // Loading errors stay local. No failed plugin promise may tear down the application window.
     void view.webContents
       .loadURL(
@@ -443,41 +451,55 @@ export class SurfaceService {
     );
     if (!entry) throw new Error("Frontend unavailable");
     entry.ready = true;
+    delete entry.themeSignature;
     if (entry.pendingBounds)
       this.layout(entry.parent, entry.id, entry.pendingBounds);
   }
   layout(parent: BrowserWindow, id: string, bounds: PluginSurfaceBounds): void {
     const entry = this.owned(parent, id);
     entry.pendingBounds = bounds;
+    const themeSignature = JSON.stringify({ accent: bounds.accent, colors: bounds.colors });
     if (
       bounds.accent &&
-      entry.accent !== bounds.accent &&
+      entry.themeSignature !== themeSignature &&
       !entry.view.webContents.isLoadingMainFrame()
     ) {
       entry.accent = bounds.accent;
+      entry.themeSignature = themeSignature;
       void entry.view.webContents
         .executeJavaScript(
           `(() => {
-            const key = '__moderaApplyAccent';
+            const key = '__moderaApplyTheme';
             if (!globalThis[key]) {
-              let accent = '';
+              let theme = { accent: '', colors: {} };
               const apply = () => {
-                for (const element of [document.documentElement, ...document.querySelectorAll('.mu-scope')]) {
+                for (const element of [document.documentElement, document.body, ...document.querySelectorAll('.mu-scope')]) {
                   for (const name of ['--accent', '--mu-accent', '--settings-primary', '--settings-focus']) {
-                    if (element.style.getPropertyValue(name) !== accent || element.style.getPropertyPriority(name) !== 'important') {
-                      element.style.setProperty(name, accent, 'important');
-                    }
+                    if (element.style.getPropertyValue(name) !== theme.accent || element.style.getPropertyPriority(name) !== 'important') element.style.setProperty(name, theme.accent, 'important');
                   }
+                  const map = { page: ['--mu-page','--bg'], card: ['--mu-card','--surface'], control: ['--mu-control','--surface2'], ink: ['--mu-ink','--text'], muted: ['--mu-muted','--text-secondary','--text-muted','--muted'], line: ['--mu-line','--border','--border-strong'], soft: ['--mu-soft','--surface-hover','--hover','--selected'] };
+                  for (const [token, names] of Object.entries(map)) for (const name of names) if (theme.colors[token] && (element.style.getPropertyValue(name) !== theme.colors[token] || element.style.getPropertyPriority(name) !== 'important')) element.style.setProperty(name, theme.colors[token], 'important');
                 }
+                if (theme.colors.page) {
+                  document.documentElement.style.setProperty('background-color', theme.colors.page, 'important');
+                  document.body.style.setProperty('background-color', theme.colors.page, 'important');
+                }
+                if (theme.colors.ink) document.body.style.setProperty('color', theme.colors.ink, 'important');
               };
-              globalThis[key] = (next) => { accent = next; apply(); };
+              globalThis[key] = (next) => { theme = next; apply(); };
               new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
             }
-            globalThis[key](${JSON.stringify(bounds.accent)});
+            globalThis[key](${JSON.stringify({ accent: bounds.accent, colors: bounds.colors ?? {} })});
           })()`,
         )
+        .then(() => {
+          entry.themeReady = true;
+          if (entry.pendingBounds && this.entries.get(entry.id) === entry)
+            this.layout(entry.parent, entry.id, entry.pendingBounds);
+        })
         .catch(() => {
           delete entry.accent;
+          delete entry.themeSignature;
         });
     }
     const [width = 0, height = 0] = parent.getContentSize();
@@ -500,6 +522,11 @@ export class SurfaceService {
       width: bounds.width,
       height: bounds.height,
     });
+    if (!entry.themeReady) {
+      entry.view.setVisible(false);
+      this.notifyVisibility(entry);
+      return;
+    }
     if (becomingVisible) entry.lastPong = Date.now();
     entry.view.setVisible(entry.ready !== false);
     this.notifyVisibility(entry);

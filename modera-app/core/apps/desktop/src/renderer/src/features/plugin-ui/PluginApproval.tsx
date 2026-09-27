@@ -4,6 +4,7 @@ import type { PluginUiView, ToolApprovalRequest } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginView } from "./PluginView";
 import { PluginFrontend } from "./PluginFrontend";
+import { HostToolRenderer } from "./HostToolRenderer";
 
 /** Read-only contribution; approval buttons and resolution stay outside plugin control. */
 export function PluginApproval({
@@ -45,7 +46,7 @@ export function PluginApproval({
   return descriptor && view ? (
     <div className="plugin-approval">
       <strong>{view.title}</strong>
-      {descriptor.frontend ? (
+      {descriptor.hostRenderer ? <HostToolRenderer descriptor={descriptor} snapshot={view.data} fallback={fallback} props={{ call: request.call, state: "running", title: view.title, locale: i18n.language.startsWith("zh") ? "zh" : "en", open: true, onOpenChange: () => {} }} /> : descriptor.frontend ? (
         <PluginFrontend
           request={{
             id: descriptor.id,

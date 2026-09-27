@@ -1,5 +1,6 @@
 "use client";
 import { useId, type ReactNode, type HTMLAttributes, type FormHTMLAttributes } from "react";
+import { ChevronDown } from "lucide-react";
 import { cx } from "./provider.js";
 export interface SettingsPageProps { title: string; description?: string; actions?: ReactNode; children: ReactNode; className?: string; }
 export function SettingsPage({ title, description, actions, children, className }: SettingsPageProps) { return <div className={cx("mu-settings-page", className)}><header className="mu-settings-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{actions && <div className="mu-settings-heading-actions">{actions}</div>}</header>{children}</div>; }
@@ -17,3 +18,4 @@ export function SettingsSummary({ items }: { items: readonly SettingsMetric[] })
 export interface SettingsColumnsProps extends HTMLAttributes<HTMLDivElement> { columns?: 1 | 2; children: ReactNode; }
 export function SettingsColumns({ columns = 2, children, className, ...props }: SettingsColumnsProps) { return <div {...props} className={cx("mu-settings-columns", columns === 2 && "mu-settings-columns-two", className)}>{children}</div>; }
 export function FieldRow({ children, className }: { children: ReactNode; className?: string }) { return <div className={cx("mu-field-row", className)}>{children}</div>; }
+export function SettingsDisclosure({ title, description, children, defaultOpen = false, className }: { title: string; description?: string; children: ReactNode; defaultOpen?: boolean; className?: string }) { return <details className={cx("mu-settings-disclosure", className)} open={defaultOpen}><summary><span><strong>{title}</strong>{description && <small>{description}</small>}</span><ChevronDown size={16} /></summary><div className="mu-settings-disclosure-body">{children}</div></details>; }

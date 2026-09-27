@@ -352,58 +352,66 @@ it("adopts retained legacy optional plugins once, preserving an uninstall across
   expect(reopened.list("p").plugins).toHaveLength(0);
   await reopened.close();
 });
-it.runIf(process.env.MODERA_INTEGRATION === "1")("release tooling signs all independent packages including Luca binary assets", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "modera-packaging-"));
-  cleanup.push(() => rm(directory, { recursive: true, force: true }));
-  const key = join(directory, "test-only.pem");
-  await promisify(execFile)(process.execPath, [
-    resolve("core/tools/marketplace/keygen.mjs"),
-    key,
-  ]);
-  await promisify(execFile)(process.execPath, [
-    pluginPath("../tools/package.mjs"),
-    "--out",
-    directory,
-    "--key",
-    key,
-    "--repo",
-    "example/fixture",
-    "--tag",
-    "test",
-  ]);
-  const path = (await readdir(directory)).find(
-    (name) =>
-      name.startsWith("modera.luca-stage-") && name.endsWith(".moderax"),
-  )!;
-  const value = decodePackage(await readFile(join(directory, path)));
-  expect(value.manifest.id).toBe("modera.luca-stage");
-  expect(Object.keys(value.files).some((name) => name.endsWith(".glb"))).toBe(
-    true,
-  );
-  expect(value.manifest.icon).toMatch(/^data:image\/png;base64,/);
-  const { service } = await setup();
-  const source = JSON.parse(
-    await readFile(join(directory, "market-source.json"), "utf8"),
-  );
-  await writeFile(join(directory, "source.json"), JSON.stringify(source));
-  const envelope = JSON.parse(
-    await readFile(join(directory, "catalog.json"), "utf8"),
-  );
-  await writeFile(join(directory, "cache.json"), JSON.stringify(envelope));
-  // Catalog persistence is the same signed envelope as the public release, never executable code.
-  await writeFile(
-    join(directory, "catalog.json"),
-    JSON.stringify({ source, envelope, fetchedAt: new Date().toISOString() }),
-  );
-  const market = new PluginMarket(directory, service, "0.1.0");
-  await market.initialize();
-  const snapshot = await market.snapshot();
-  expect(snapshot.entries).toHaveLength(8);
-  for (const entry of snapshot.entries) {
-    const bytes = await readFile(
-      join(directory, new URL(entry.url).pathname.split("/").at(-1)!),
+it.runIf(process.env.MODERA_INTEGRATION === "1")(
+  "release tooling signs all independent packages including Luca binary assets",
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), "modera-packaging-"));
+    cleanup.push(() => rm(directory, { recursive: true, force: true }));
+    const key = join(directory, "test-only.pem");
+    await promisify(execFile)(process.execPath, [
+      resolve("core/tools/marketplace/keygen.mjs"),
+      key,
+    ]);
+    await promisify(execFile)(process.execPath, [
+      pluginPath("../tools/package.mjs"),
+      "--out",
+      directory,
+      "--key",
+      key,
+      "--repo",
+      "example/fixture",
+      "--tag",
+      "test",
+    ]);
+    const path = (await readdir(directory)).find(
+      (name) =>
+        name.startsWith("modera.luca-stage-") && name.endsWith(".moderax"),
+    )!;
+    const value = decodePackage(await readFile(join(directory, path)));
+    expect(value.manifest.id).toBe("modera.luca-stage");
+    expect(Object.keys(value.files).some((name) => name.endsWith(".glb"))).toBe(
+      true,
     );
-    expect(digest(bytes)).toBe(entry.sha256);
-    expect(decodePackage(bytes).manifest.id).toBe(entry.manifest.id);
-  }
-});
+    expect(value.manifest.icon).toMatch(/^data:image\/png;base64,/);
+    const { service } = await setup();
+    const source = JSON.parse(
+      await readFile(join(directory, "market-source.json"), "utf8"),
+    );
+    await writeFile(join(directory, "source.json"), JSON.stringify(source));
+    const envelope = JSON.parse(
+      await readFile(join(directory, "catalog.json"), "utf8"),
+    );
+    await writeFile(join(directory, "cache.json"), JSON.stringify(envelope));
+    // Catalog persistence is the same signed envelope as the public release, never executable code.
+    await writeFile(
+      join(directory, "catalog.json"),
+      JSON.stringify({ source, envelope, fetchedAt: new Date().toISOString() }),
+    );
+    const market = new PluginMarket(directory, service, "0.1.0");
+    await market.initialize();
+    const snapshot = await market.snapshot();
+    const selection = JSON.parse(
+      await readFile(pluginPath("../market-plugins.json"), "utf8"),
+    );
+    expect(snapshot.entries.map((entry) => entry.manifest.id).sort()).toEqual(
+      selection.packages.map((name: string) => `modera.${name}`).sort(),
+    );
+    for (const entry of snapshot.entries) {
+      const bytes = await readFile(
+        join(directory, new URL(entry.url).pathname.split("/").at(-1)!),
+      );
+      expect(digest(bytes)).toBe(entry.sha256);
+      expect(decodePackage(bytes).manifest.id).toBe(entry.manifest.id);
+    }
+  },
+);

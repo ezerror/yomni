@@ -452,6 +452,32 @@ app.whenReady().then(async () => {
     plugins.createAgent,
   );
   registerIpc(conversations, models, runs, projects, attachments);
+  plugins.scheduling = {
+    inspect: (target, runId) => runs.inspectScheduledTarget(target, runId),
+    capture: async (context) => runs.captureScheduledTarget(context),
+    start: async (target, prompt, signal) => {
+      signal.throwIfAborted();
+      const input = (await import("./ipc/schemas")).startRunSchema.parse({
+        ...target,
+        content: prompt,
+      });
+      const conversation = await conversations.get(
+        input.sessionId as import("@modera/contracts").SessionId,
+      );
+      if (
+        !conversation ||
+        conversation.deletedAt ||
+        conversation.archived ||
+        conversation.projectId !== input.projectId
+      )
+        throw new Error("Scheduled conversation is unavailable");
+      signal.throwIfAborted();
+      return runs.start({
+        ...input,
+        sessionId: input.sessionId as import("@modera/contracts").SessionId,
+      });
+    },
+  };
   plugins.requestObservation = (owner, context, selection) =>
     runs.requestObservation(
       owner,

@@ -1,0 +1,104 @@
+"use client";
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "lucide-react";
+import { lineDiff } from "./line-diff.js";
+import { useLabel } from "./provider.js";
+import { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
+export { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
+import { AgentDataResult } from "./agent-data-result.js";
+import { AgentResultLink } from "./agent-result-link.js";
+import { ToolExecutionData } from "./tool-execution.js";
+
+export type AgentToolNode = { type: string; [key: string]: unknown };
+export type AgentToolViewData = { title?: string; badge?: string; children?: AgentToolNode[] };
+
+const text = (node: AgentToolNode, key: string) => String(node[key] ?? "");
+
+export function AgentWebResults({ items, query, queryLabel, countLabel = "results" }: { items: readonly Record<string, unknown>[]; query?: string; queryLabel?: string; countLabel?: string }) {
+  return <section className="mu-agent-web-results">{query && <div className="mu-agent-result-meta"><span><Search size={12} />{queryLabel && <em>{queryLabel}</em>}<code>{query}</code></span><small>{items.length} {countLabel}</small></div>}<div className="mu-agent-result-items">{items.map((item, index) => { const url = String(item.url ?? ""); let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = String(item.source ?? ""); } return <article key={`${url}:${index}`}><span className="mu-agent-result-rank">{index + 1}</span><AgentResultLink href={url}>{String(item.title ?? url)}<ArrowUpRight size={12} /></AgentResultLink><small><Globe2 size={11} />{host}</small>{item.description || item.snippet ? <p>{String(item.description ?? item.snippet)}</p> : null}</article>; })}</div></section>;
+}
+
+export function AgentDocumentResult({ label, meta, value, preview }: { label: string; meta?: string; value: string; preview?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState(false);
+  const t = useLabel();
+  const long = value.length > 360 || value.split("\n").length > 6;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); setCopied(true); setError(false); window.setTimeout(() => setCopied(false), 1400); }
+    catch { setError(true); }
+  };
+  return <section className={`mu-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileText size={14} />{label}</span><span className="mu-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="mu-agent-document-body">{expanded ? value : preview ?? value}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
+}
+
+export function AgentDiffResult({ before = "", after, startLine = 1, truncated = false }: { before?: string; after: string; startLine?: number; truncated?: boolean }) {
+  const diff = useMemo(() => lineDiff(before, after, startLine), [before, after, startLine]);
+  const t = useLabel();
+  return <section className="mu-agent-diff"><div className="mu-agent-diff-stats"><span>+{diff.added}</span><span>−{diff.removed}</span>{(truncated || diff.truncated) && <small>{t("仅展示节选", "Excerpt")}</small>}{diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}</div><div className="mu-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>{diff.rows.map((row,index) => <div className="mu-agent-diff-row" role="row" key={index}>{(["left","right"] as const).map(side => <div key={side} role="cell" className={`mu-agent-diff-cell ${row[side]?.changed ? side === "left" ? "removed" : "added" : ""}`}><span>{row[side]?.line}</span><code>{row[side] ? `${row[side]!.changed ? side === "left" ? "− " : "+ " : "  "}${row[side]!.text}` : ""}</code></div>)}</div>)}</div></section>;
+}
+
+export function AgentConsoleResult({ command, output, status, cwd, description }: { command?: string; output?: string; status?: string; cwd?: string; description?: string }) {
+  return <section className="mu-agent-console">{cwd && <div>{cwd}</div>}{description && <div className="mu-agent-console-description">{description}</div>}{command && <pre className="mu-agent-console-command"><span>$ </span>{command}</pre>}{output && <pre>{output}</pre>}{status && <small role="status">{status}</small>}</section>;
+}
+
+export function AgentChoiceResult({ node, onAction }: { node: AgentToolNode; onAction?: (action: string, value?: string) => void }) {
+  const options = Array.isArray(node.options) ? node.options : [];
+  const initial = Array.isArray(node.selected) ? node.selected.filter((value): value is number => typeof value === "number") : [];
+  const [selected, setSelected] = useState<number[]>(initial);
+  const [response, setResponse] = useState(text(node, "responseText"));
+  const readOnly = Boolean(node.readOnly);
+  const multiple = Boolean(node.multiple);
+  const toggle = (index: number) => !readOnly && setSelected((current) => multiple ? current.includes(index) ? current.filter((item) => item !== index) : [...current, index] : [index]);
+  const submit = () => onAction?.(text(node, "action") || "submit", JSON.stringify({ selected, text: response.trim() }));
+  return <form className="mu-agent-choice" onSubmit={(event) => { event.preventDefault(); submit(); }}><fieldset disabled={readOnly}><div className="mu-agent-choice-options">{options.map((option, index) => { const item = record(option) ? option : { label: String(option) }; const active = selected.includes(index); return <label key={index} data-selected={active}><input type={multiple ? "checkbox" : "radio"} checked={active} onChange={() => toggle(index)} /><span>{String(item.label ?? item.value ?? option)}</span>{item.description ? <small>{String(item.description)}</small> : null}</label>; })}</div>{(!readOnly || response) && <textarea rows={3} value={response} readOnly={readOnly} placeholder={text(node, "placeholder")} onChange={(event) => setResponse(event.target.value)} />}{!readOnly && <button type="submit" disabled={!selected.length && !response.trim()}><Send size={14} />{text(node, "label") || "提交回答"}</button>}</fieldset></form>;
+}
+
+export function AgentFormResult({ node, onAction }: { node: AgentToolNode; onAction?: (action: string, value?: string) => void }) {
+  const [value, setValue] = useState(text(node, "initialValue"));
+  return <form className="mu-agent-form" onSubmit={(event) => { event.preventDefault(); if (!value.trim()) return; onAction?.(text(node, "action") || "submit", value); }}><input value={value} onChange={(event) => setValue(event.target.value)} placeholder={text(node, "placeholder")} /><button type="submit" disabled={!value.trim()} aria-label={text(node, "label") || "Send"}><Send size={14} /></button></form>;
+}
+
+export function AgentTaskResult({ items }: { items: readonly Record<string, unknown>[] }) {
+  return <div className="mu-agent-task-list">{items.map((item, index) => <div key={index} data-complete={item.status === "completed"}>{item.status === "completed" ? <CheckCircle2 size={16} /> : ["in_progress", "inProgress"].includes(String(item.status)) ? <CircleDot size={16} /> : <Circle size={16} />}<span>{String(item.content ?? item.title ?? "")}</span><small>{String(item.status ?? "")}</small></div>)}</div>;
+}
+
+const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+export function AgentToolOutput({ name, kind, value, locale = "zh" }: { name: string; kind?: string | undefined; value: unknown; locale?: "zh" | "en" }) {
+  const zh = locale !== "en";
+  if (kind === "file") return <AgentFileResult value={value} zh={zh} />;
+  if (kind === "search") return <AgentSearchResult value={value} zh={zh} />;
+  if (kind === "browser") return <AgentBrowserResult value={value} zh={zh} />;
+  if (kind === "terminal" && record(value)) return <><AgentConsoleResult command={typeof value.command === "string" ? value.command : undefined} output={String(value.stdout ?? value.output ?? "")} status={String(value.status ?? "")} cwd={typeof value.cwd === "string" ? value.cwd : undefined} />{typeof value.stderr === "string" && value.stderr && <AgentConsoleResult output={value.stderr} />}<AgentDataResult value={Object.fromEntries(Object.entries(value).filter(([key]) => !["command", "stdout", "stderr", "output", "cwd", "status"].includes(key)))} zh={zh} /></>;
+  if (kind === "tasks" && record(value) && Array.isArray(value.todos)) return <AgentTaskResult items={value.todos.filter(record)} />;
+  if (kind === "web" && record(value) && Array.isArray(value.results)) return <AgentWebResults items={value.results.filter(record)} />;
+  return <AgentDataResult value={value} zh={zh} />;
+}
+
+export function AgentFileList({ items, path = "" }: { items: readonly Record<string, unknown>[]; path?: string }) {
+  return <AgentFileResult value={{ entries: items, path }} />;
+}
+export function AgentSearchMatches({ items, empty }: { items: readonly Record<string, unknown>[]; empty: string }) {
+  return items.length ? <AgentSearchResult value={{ matches: items }} /> : <div className="mu-agent-empty"><Search size={16} />{empty}</div>;
+}
+
+export function AgentToolView({ view, onAction }: { view: AgentToolViewData; onAction?: (action: string, value?: string) => void }) {
+  return <div className="mu-agent-tool-view">{view.title && <header><strong>{view.title}</strong>{view.badge && <small>{view.badge}</small>}</header>}{view.children?.map((node, index) => <AgentToolViewNode key={index} node={node} onAction={onAction} />)}</div>;
+}
+
+export function AgentToolViewNode({ node, onAction }: { node: AgentToolNode; onAction?: (action: string, value?: string) => void }): ReactNode {
+  if (node.type === "result-list" && Array.isArray(node.items)) return <AgentWebResults items={node.items as Record<string, unknown>[]} query={text(node, "query")} queryLabel={text(node, "queryLabel")} countLabel={text(node, "countLabel") || "results"} />;
+  if (node.type === "document") return <AgentDocumentResult label={text(node, "label")} meta={text(node, "meta")} value={text(node, "text")} preview={text(node, "previewText")} />;
+  if (node.type === "diff") return <AgentDiffResult before={text(node, "before")} after={text(node, "after")} />;
+  if (node.type === "console") return <AgentConsoleResult command={text(node, "command")} output={text(node, "output")} status={text(node, "status")} cwd={text(node, "cwd")} />;
+  if (node.type === "choice-form") return <AgentChoiceResult node={node} onAction={onAction} />;
+  if (node.type === "form") return <AgentFormResult node={node} onAction={onAction} />;
+  if (node.type === "progress") return <div className="mu-agent-progress"><LoaderCircle size={15} /><span><strong>{text(node, "label")}</strong>{text(node, "description") && <small>{text(node, "description")}</small>}</span></div>;
+  if (node.type === "status") { const state = text(node, "state"); return <div className="mu-agent-status" data-state={state}>{state === "done" ? <CheckCircle2 size={16} /> : state === "running" ? <CircleDot size={16} /> : <Circle size={16} />}<span>{text(node, "label")}</span><small>{text(node, "detail")}</small></div>; }
+  if (node.type === "link") return <article className="mu-agent-link"><FileText size={13} /><AgentResultLink href={text(node, "url")}>{text(node, "label")}</AgentResultLink><ExternalLink size={11} /><small>{text(node, "description")}</small></article>;
+  if (node.type === "code") return <pre className="mu-agent-code"><code>{text(node, "code") || text(node, "text")}</code></pre>;
+  if (node.type === "text") return <span className="mu-agent-view-text" data-tone={text(node, "tone")}>{text(node, "text")}</span>;
+  if (node.type === "button" || node.type === "open-slot") return <button type="button" className="mu-agent-action" onClick={() => onAction?.(text(node, "action") || node.type, text(node, "target") || undefined)}>{text(node, "label") || text(node, "title")} {node.type === "open-slot" && "↗"}</button>;
+  if ((node.type === "stack" || node.type === "row") && Array.isArray(node.children)) return <div className={`mu-agent-${node.type}`}><AgentToolView view={{ children: node.children as AgentToolNode[] }} onAction={onAction} /></div>;
+  return <ToolExecutionData value={node} />;
+}
+

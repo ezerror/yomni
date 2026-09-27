@@ -16,6 +16,7 @@ try {
     .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
     .click();
+  await page.getByRole("tab", { name: "本地 CLI", exact: true }).click();
   await page.getByRole("button", { name: "添加 CLI", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();

@@ -2,24 +2,69 @@
   height: 38px;
   display: flex;
   align-items: center;
-  gap: 8px;
   padding: 0 150px 0 18px;
   -webkit-app-region: drag;
   user-select: none;
-  color: var(--text-secondary);
-  background: var(--app-bg);
-  font-size: 12px;
+  background: var(--mu-soft, var(--app-bg));
 }
-.app-mark {
-  display: block;
-  width: 27px;
-  height: 27px;
-  flex-shrink: 0;
+.window-titlebar-controls,
+.window-titlebar-controls nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
 }
-.window-titlebar .app-mark {
-  width: 21px;
-  height: 21px;
+.window-titlebar-controls > button,
+.window-titlebar-menu > button {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  min-width: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mu-muted, var(--text-secondary));
+  font: inherit;
+  cursor: pointer;
 }
+.window-titlebar-menu > button { min-width: auto; }
+.window-titlebar-controls button:hover,
+.window-titlebar-controls button[aria-expanded="true"] {
+  background: var(--mu-control, var(--surface-hover));
+  color: var(--mu-ink, var(--text));
+}
+.window-titlebar-menu { position: relative; }
+.window-titlebar-menu-panel {
+  position: absolute;
+  z-index: 1000;
+  top: 31px;
+  left: 0;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--mu-line, var(--border));
+  border-radius: 10px;
+  background: var(--mu-page, var(--surface));
+  box-shadow: 0 14px 38px rgb(0 0 0 / 16%);
+}
+.window-titlebar-menu-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mu-ink, var(--text));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.window-titlebar-menu-panel button:hover { background: var(--mu-soft, var(--surface-hover)); }
+.window-titlebar-menu-panel kbd { color: var(--mu-muted, var(--text-secondary));font: inherit;font-size: 11px; }
 .shell {
   height: calc(100vh - 38px);
   padding-top: 0;

@@ -1,5 +1,6 @@
-import { memo, useMemo, useState } from "react";
-import { ChevronRight, LoaderCircle, Workflow, CheckCheck } from "lucide-react";
+import { AgentActivity } from "@modera/ui";
+import { memo, useMemo } from "react";
+import { LoaderCircle, CheckCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, ToolDefinition } from "@modera/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
@@ -119,7 +120,6 @@ const ProcessTurn = memo(function ProcessTurn({
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const [manual, setManual] = useState<boolean | null>(null);
   const liveProcess = live && live.phase !== "final_answer" ? live : undefined;
   const { items, final, last } = useMemo(
     () =>
@@ -132,11 +132,6 @@ const ProcessTurn = memo(function ProcessTurn({
   );
   const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
   const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
-  const open =
-    manual ??
-    (stopped && !final?.content
-      ? true
-      : running);
   const seconds = Math.max(0, Math.floor((metrics?.durationMs ?? 0) / 1000));
   const elapsed = zh
     ? (seconds < 60 ? `用时 ${seconds}秒` : `用时 ${Math.floor(seconds / 60)}分钟${seconds % 60}秒`)
@@ -144,49 +139,10 @@ const ProcessTurn = memo(function ProcessTurn({
   return (
     <>
       {(items.length > 0 || running || stopped) && (
-        <div className={`process-timeline ${running ? "running" : "done"}`}>
-          <button
-            className="process-toggle"
-            aria-expanded={open}
-            onClick={() => setManual(!open)}
-          >
-            {running ? (
-              <LoaderCircle size={14} className="tool-spinner" />
-            ) : (
-              <Workflow size={14} />
-            )}
-            <span>{elapsed}</span>
-            {compaction === "running" && <small>{zh ? "正在压缩上下文" : "Compacting context"}</small>}
-            <ChevronRight size={12} className={open ? "expanded" : ""} />
-          </button>
-
-          {open && (
-            <div className="process-steps">
-              {items.map((item) => (
-                <div className="process-step" key={item.id}>
-                  {item.kind === "message" ? (
-                    <MessageView
-                      onQuote={onQuote}
-                      message={item.message}
-                      live={
-                        item.message.id === live?.id &&
-                        running &&
-                        !live?.toolCalls?.length &&
-                        (!item.message.thinking || !live?.content)
-                      }
-                      intermediate
-                    />
-                  ) : (
-                    <ProcessToolGroup
-                      item={item}
-                      results={results}
-                      running={running}
-                      zh={zh}
-                      definitions={definitions}
-                    />
-                  )}
-                </div>
-              ))}
+        <AgentActivity label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete {...(stopped && !final?.content ? { defaultOpen: true } : {})}
+          items={items.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" : "tool", title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
+            content: item.kind === "message" ? <MessageView message={item.message} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} />,
+          }))}>
               {compaction && (
                 <div
                   className={`process-compaction ${compaction}`}
@@ -217,8 +173,6 @@ const ProcessTurn = memo(function ProcessTurn({
                   </small>
                 </div>
               )}
-            </div>
-          )}
           {stopped && !final?.content && (
             <p className="process-stopped" role="status">
               {zh
@@ -226,7 +180,7 @@ const ProcessTurn = memo(function ProcessTurn({
                 : "Stopped before a final response. Execution details are preserved above."}
             </p>
           )}
-        </div>
+        </AgentActivity>
       )}
       {final?.content && <MessageView message={{ ...final, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />}
       {live?.content &&

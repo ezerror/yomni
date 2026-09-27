@@ -2,7 +2,6 @@ import { localizeMetadata } from "@modera/contracts";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  X,
   Plus,
   PanelRight,
   Globe,
@@ -19,6 +18,20 @@ import { PluginView } from "../plugin-ui/PluginView";
 import "./panels.css";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import {
+  PanelDockAction,
+  PanelDockContent,
+  PanelDockHeader,
+  PanelDockLauncher,
+  PanelDockSurface,
+  PanelDockTab,
+  PanelDockToolbar,
+  PanelResizeHandle,
+  MenuAction,
+  MenuPanel,
+  PopoverMorph,
+  ActionTile,
+} from "@modera/ui";
 
 function StagePanelTarget({ id }: { id: string }) {
   const { setStageTarget } = usePanels();
@@ -79,26 +92,10 @@ export function PanelDock({
   const [expanded, setExpanded] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [newPanelOpen, setNewPanelOpen] = useState(false);
-  const newPanelMenu = useRef<HTMLDivElement>(null);
+  const newPanelButton = useRef<HTMLButtonElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
   const dockRef = useRef<HTMLElement>(null);
   useEffect(() => () => stopDrag.current?.(), []);
-  useEffect(() => {
-    if (!newPanelOpen) return;
-    const closeMenu = (event: PointerEvent) => {
-      if (!newPanelMenu.current?.contains(event.target as Node))
-        setNewPanelOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setNewPanelOpen(false);
-    };
-    window.addEventListener("pointerdown", closeMenu);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("pointerdown", closeMenu);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [newPanelOpen]);
   const tab = tabs.find((item) => item.key === active);
   const launch = (id: string, title: string) => {
     const descriptor = descriptors.find((item) => item.id === id);
@@ -121,8 +118,7 @@ export function PanelDock({
       <div style={{ display: visible ? "contents" : "none" }}>
         {
           <>
-            <div
-              className="panel-resize"
+            <PanelResizeHandle
               style={{ display: expanded ? "none" : undefined }}
               aria-valuenow={width}
               aria-valuemin={280}
@@ -211,7 +207,7 @@ export function PanelDock({
                 window.addEventListener("blur", end, { once: true });
               }}
             />
-            <aside
+            <PanelDockSurface
               ref={dockRef}
               className="panel-dock"
               style={{
@@ -219,19 +215,19 @@ export function PanelDock({
               }}
               aria-label={zh ? "扩展面板" : "Extension panel"}
             >
-              <div className="panel-tabs" role="tablist">
-                <div className="panel-new" ref={newPanelMenu}>
-                  <button
-                    className="panel-toggle panel-new-button"
+              <PanelDockHeader role="tablist">
+                <div className="panel-new">
+                  <PanelDockAction
+                    ref={newPanelButton}
                     onClick={() => setNewPanelOpen((value) => !value)}
                     aria-label={zh ? "新建面板" : "New panel"}
                     aria-haspopup="menu"
                     aria-expanded={newPanelOpen}
                   >
                     <Plus size={16} />
-                  </button>
-                  {newPanelOpen && (
-                    <div className="panel-new-menu" role="menu">
+                  </PanelDockAction>
+                  <PopoverMorph open={newPanelOpen} onOpenChange={setNewPanelOpen} anchor={newPanelButton.current}>
+                    <MenuPanel label={zh ? "选择面板" : "Choose panel"}>
                       {descriptors
                         .filter(
                           (item) => item.slot === "panel" && item.launcher,
@@ -248,27 +244,20 @@ export function PanelDock({
                             box: Box,
                           }[item.launcher!.icon ?? "box"];
                           return (
-                            <button
-                              type="button"
-                              role="menuitem"
+                            <MenuAction
                               key={item.id}
-                              onClick={() => {
+                              onSelect={() => {
                                 launch(item.id, label.title);
                                 setNewPanelOpen(false);
                               }}
-                            >
-                              {item.launcher!.image ? (
-                                <img
-                                  src={item.launcher!.image}
-                                  width={22}
-                                  height={22}
-                                  alt=""
-                                />
+                              icon={item.launcher!.image ? (
+                                <img src={item.launcher!.image} width={22} height={22} alt="" />
                               ) : (
                                 <Icon size={15} />
                               )}
-                              <span>{label.title}</span>
-                            </button>
+                            >
+                              {label.title}
+                            </MenuAction>
                           );
                         })}
                       {!descriptors.some(
@@ -276,22 +265,18 @@ export function PanelDock({
                       ) && (
                         <p>{zh ? "没有可用的面板" : "No panels available"}</p>
                       )}
-                    </div>
-                  )}
+                    </MenuPanel>
+                  </PopoverMorph>
                 </div>
                 {tabs.map((item) => (
-                  <div
+                  <PanelDockTab
                     key={item.key}
-                    className={
-                      item.key === active ? "panel-tab active" : "panel-tab"
-                    }
-                  >
-                    <button
-                      role="tab"
-                      aria-selected={item.key === active}
-                      onClick={() => select(item.key)}
-                      title={item.title}
-                    >
+                    active={item.key === active}
+                    onSelect={() => select(item.key)}
+                    onClose={() => close(item.key)}
+                    closeLabel={zh ? "关闭标签" : "Close tab"}
+                    title={item.title}
+                    icon={<>
                       {item.id.includes("terminal") && <Terminal size={13} />}
                       {descriptors.find(
                         (descriptor) => descriptor.id === item.id,
@@ -307,19 +292,13 @@ export function PanelDock({
                           alt=""
                         />
                       )}
-                      {item.title}
-                    </button>
-                    <button
-                      aria-label={zh ? "关闭标签" : "Close tab"}
-                      onClick={() => close(item.key)}
-                    >
-                      <X size={13} />
-                    </button>
-                  </div>
+                    </>}
+                  >
+                    {item.title}
+                  </PanelDockTab>
                 ))}
-                <button
-                  className="panel-toggle"
-                  style={{ marginLeft: "auto" }}
+                <PanelDockToolbar>
+                <PanelDockAction
                   aria-label={
                     expanded
                       ? zh
@@ -333,17 +312,17 @@ export function PanelDock({
                   onClick={() => setExpanded((v) => !v)}
                 >
                   {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-                </button>
-                <button
-                  className="panel-toggle"
+                </PanelDockAction>
+                <PanelDockAction
                   onClick={toggle}
                   aria-label={zh ? "收起侧栏" : "Hide sidebar"}
                 >
                   <PanelRight size={16} />
-                </button>
-              </div>
+                </PanelDockAction>
+                </PanelDockToolbar>
+              </PanelDockHeader>
               {!tab && (
-                <div className="panel-launcher">
+                <PanelDockLauncher className="panel-launcher">
                   {descriptors
                     .filter((item) => item.slot === "panel" && item.launcher)
                     .map((item) => {
@@ -358,11 +337,10 @@ export function PanelDock({
                         box: Box,
                       }[item.launcher!.icon ?? "box"];
                       return (
-                        <button
+                        <ActionTile
                           key={item.id}
                           onClick={() => launch(item.id, label.title)}
-                        >
-                          {item.launcher!.image ? (
+                          icon={item.launcher!.image ? (
                             <img
                               src={item.launcher!.image}
                               width={32}
@@ -372,14 +350,11 @@ export function PanelDock({
                           ) : (
                             <Icon size={17} />
                           )}
-                          <span>
-                            {label.title}
-                            {label.description && (
-                              <small>{label.description}</small>
-                            )}
-                          </span>
-                          <span className="panel-launch-arrow">↗</span>
-                        </button>
+                          title={label.title}
+                          {...(label.description
+                            ? { description: label.description }
+                            : {})}
+                        />
                       );
                     })}
                   {!descriptors.some((item) => item.launcher) && (
@@ -389,14 +364,13 @@ export function PanelDock({
                         : "Enable a plugin with sidebar actions to get started."}
                     </p>
                   )}
-                </div>
+                </PanelDockLauncher>
               )}
               {tabs.map((item) => (
-                <div
+                <PanelDockContent
                   key={item.key}
                   className="panel-content"
-                  role="tabpanel"
-                  style={{ display: item.key === active ? undefined : "none" }}
+                  active={item.key === active}
                 >
                   <PanelBoundary
                     key={item.key}
@@ -408,9 +382,9 @@ export function PanelDock({
                   >
                     <PanelContent key={item.key} tab={item} />
                   </PanelBoundary>
-                </div>
+                </PanelDockContent>
               ))}
-            </aside>
+            </PanelDockSurface>
           </>
         }
       </div>

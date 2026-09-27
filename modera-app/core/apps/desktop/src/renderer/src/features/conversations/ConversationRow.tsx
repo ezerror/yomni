@@ -5,12 +5,12 @@ import {
   AlertCircle,
   Archive,
   ArchiveRestore,
-  MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
   Trash2,
 } from "lucide-react";
+import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ConversationSummary } from "@modera/contracts";
 import { InlineConversationTitle } from "./InlineConversationTitle";
@@ -62,10 +62,8 @@ export function ConversationRow({
     },
     { action: "delete", label: "delete", Icon: Trash2 },
   ] as const;
-  return (
-    <div
-      className={`conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`}
-    >
+  const content = (
+    <>
       {editing ? (
         <InlineConversationTitle
           title={item.title}
@@ -123,46 +121,24 @@ export function ConversationRow({
         </>
       )}
       {!selecting && !editing && <BackgroundTasks tasks={background} />}
-      {!selecting && !editing && (
-        <details
-          className="conversation-actions"
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget))
-              event.currentTarget.open = false;
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.currentTarget.open = false;
-              event.currentTarget.querySelector("summary")?.focus();
-            }
-          }}
-        >
-          <summary
-            aria-label={t("conversations.actions", { title: item.title })}
-            title={t("conversations.more")}
-          >
-            <MoreHorizontal size={16} />
-          </summary>
-          <div className="conversation-action-menu">
-            {actions.map(({ action, label, Icon }) => (
-              <button
-                key={action}
-                type="button"
-                disabled={busy}
-                className={action === "delete" ? "danger" : ""}
-                onClick={(event) => {
-                  const details = event.currentTarget.closest("details");
-                  if (details) details.open = false;
-                  onAction(action);
-                }}
-              >
-                <Icon size={14} />
-                {t(`conversations.${label}`)}
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
-    </div>
+    </>
+  );
+  const className = `conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`;
+  if (selecting || editing) return <div className={className}>{content}</div>;
+  const menuItems: MenuItem[] = actions.map(({ action, label, Icon }) => ({
+    label: t(`conversations.${label}`),
+    icon: Icon,
+    disabled: busy,
+    danger: action === "delete",
+    onSelect: () => onAction(action),
+  }));
+  return (
+    <Menu
+      className={className}
+      label={t("conversations.actions", { title: item.title })}
+      items={menuItems}
+    >
+      {content}
+    </Menu>
   );
 }

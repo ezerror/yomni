@@ -20,7 +20,7 @@ try {
   // No model, Agent or tools are configured: recovery must be a storage-only operation.
   app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" } });
   const page = await app.firstWindow();
-  await page.getByRole("button", { name: /删除恢复测试/ }).click();
+  await page.locator('button.conversation[title="删除恢复测试"]').click();
   const old = page.locator(".message-row.user").filter({ hasText: "旧问题" });
   await old.getByRole("button", { name: "删除所在轮次", exact: true }).click();
   const confirmation = page.getByRole("group", { name: "确认删除轮次", exact: true });

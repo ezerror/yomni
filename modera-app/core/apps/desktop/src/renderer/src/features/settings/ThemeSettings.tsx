@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, ColorPicker, Input, Select, Tabs, TabsList, TabsTrigger } from "@modera/ui";
+import { ThemePreview } from "./ThemePreview";
+import { AppearanceSettings, TypographySettings, Button, ColorPicker, Tabs, TabsList, TabsTrigger } from "@modera/ui";
 import {
   Form,
   FormItem,
@@ -13,11 +14,17 @@ import {
   readThemePreferences,
   saveThemePreferences,
   type ThemePreferences,
+  THEME_CHANGE_EVENT,
 } from "../../app/theme";
 
 export function ThemeSettings(): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const [preferences, setPreferences] = useState(readThemePreferences);
+  useEffect(() => {
+    const update = () => setPreferences(readThemePreferences());
+    window.addEventListener(THEME_CHANGE_EVENT, update);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, update);
+  }, []);
   const label = (cn: string, en: string) =>
     i18n.language.startsWith("zh") ? cn : en;
   const update = <K extends keyof ThemePreferences>(
@@ -28,37 +35,6 @@ export function ThemeSettings(): React.JSX.Element {
     setPreferences(next);
     saveThemePreferences(next);
   };
-  const number = (
-    key: "uiSize" | "contentSize" | "codeSize" | "lineHeight",
-    title: string,
-    min: number,
-    max: number,
-    step = 1,
-    unit?: string,
-  ) => (
-    <FormItem variant="inline" label={title} key={key}>
-      <Input
-        label={title}
-        hideLabel
-        type="number"
-        value={preferences[key]}
-        min={min}
-        max={max}
-        step={step}
-        {...(unit ? { unit } : {})}
-        onChange={(raw) => {
-          const value = Number(raw);
-          if (
-            raw !== "" &&
-            Number.isFinite(value) &&
-            value >= min &&
-            value <= max
-          )
-            update(key, value);
-        }}
-      />
-    </FormItem>
-  );
   return (
     <SettingsPage
       title={t("theme.title")}
@@ -76,7 +52,7 @@ export function ThemeSettings(): React.JSX.Element {
         </Button>
       }
     >
-      <SettingsColumns columns={2}>
+      <SettingsColumns columns={1} className="theme-settings-stack">
         <SettingsPanel title={label("显示", "Display")} variant="preferences">
           <Form>
             <FormItem
@@ -110,62 +86,10 @@ export function ThemeSettings(): React.JSX.Element {
             </FormItem>
           </Form>
         </SettingsPanel>
-        <SettingsPanel
-          title={label("字体与排版", "Typography")}
-          variant="preferences"
-        >
-          <Form>
-            <FormItem variant="inline" label={t("theme.uiFont")}>
-              <Select
-                label={t("theme.uiFont")}
-                value={preferences.uiFont}
-                onValueChange={(value) =>
-                  update("uiFont", value as ThemePreferences["uiFont"])
-                }
-                options={[
-                  { value: "system", label: t("theme.font.system") },
-                  { value: "noto", label: "Noto Sans SC" },
-                  { value: "yahei", label: "Microsoft YaHei UI" },
-                ]}
-              />
-            </FormItem>
-            <FormItem variant="inline" label={t("theme.contentFont")}>
-              <Select
-                label={t("theme.contentFont")}
-                value={preferences.contentFont}
-                onValueChange={(value) =>
-                  update(
-                    "contentFont",
-                    value as ThemePreferences["contentFont"],
-                  )
-                }
-                options={[
-                  { value: "ui", label: t("theme.font.sameAsUi") },
-                  { value: "noto", label: "Noto Sans SC" },
-                  { value: "yahei", label: "Microsoft YaHei" },
-                ]}
-              />
-            </FormItem>
-            <FormItem variant="inline" label={t("theme.codeFont")}>
-              <Select
-                label={t("theme.codeFont")}
-                value={preferences.codeFont}
-                onValueChange={(value) =>
-                  update("codeFont", value as ThemePreferences["codeFont"])
-                }
-                options={[
-                  { value: "system", label: t("theme.font.systemMono") },
-                  { value: "consolas", label: "Consolas" },
-                ]}
-              />
-            </FormItem>
-            {number("uiSize", t("theme.uiSize"), 12, 18, 1, "px")}
-            {number("contentSize", t("theme.contentSize"), 13, 20, 1, "px")}
-            {number("codeSize", t("theme.codeSize"), 10, 18, 1, "px")}
-            {number("lineHeight", t("theme.lineHeight"), 1.4, 2, 0.025)}
-          </Form>
-        </SettingsPanel>
+        <AppearanceSettings />
+        <TypographySettings />
       </SettingsColumns>
+      <ThemePreview />
     </SettingsPage>
   );
 }

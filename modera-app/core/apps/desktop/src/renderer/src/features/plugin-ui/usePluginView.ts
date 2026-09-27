@@ -78,7 +78,7 @@ export function usePluginView(
     setBusy(true);
     setError("");
     try {
-      await window.modera.plugins.uiRequest({
+      const nextView = await window.modera.plugins.uiRequest({
         id,
         sessionId,
         locale: i18n.language,
@@ -87,7 +87,8 @@ export function usePluginView(
         ...(tool ? { tool } : {}),
         action: { id: action, ...(value === undefined ? {} : { value }) },
       });
-      return true; // Event invalidation supplies the latest snapshot, including concurrent model edits.
+      if (generation.current === current) setView(nextView);
+      return true;
     } catch (cause) {
       if (generation.current === current) setError(String(cause));
       return false;

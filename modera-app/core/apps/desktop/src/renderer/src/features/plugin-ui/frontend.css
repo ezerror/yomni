@@ -13,7 +13,7 @@
 }
 .plugin-frontend-surface {
   height: 260px;
-  background: light-dark(#fff, var(--surface));
+  background: var(--mu-page, var(--surface));
 }
 .plugin-frontend.terminal .plugin-frontend-surface {
   background: #101318;

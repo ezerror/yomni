@@ -56,6 +56,7 @@ export interface PluginRuntimeExtension {
 
 /** No Electron, disk discovery or UI state. All mutations are serialized by the host. */
 export class PluginRuntime {
+  private readonly scopeControllers = new Map<string, Map<string | undefined, AbortController>>();
   private bindings: import("@modera/contracts").ServiceBindings = {};
   private serviceDependencies(entry: PluginRuntimeEntry): string[] {
     return Object.entries(entry.source.manifest.consumes ?? {}).flatMap(
@@ -233,6 +234,12 @@ export class PluginRuntime {
       }
     }
     for (const [id, entry] of this.entries) {
+      for (const [projectId, controller] of this.scopeControllers.get(id) ?? []) {
+        if (!this.available(id, projectId)) {
+          controller.abort(new Error("PLUGIN_SCOPE_DISABLED"));
+          this.scopeControllers.get(id)?.delete(projectId);
+        }
+      }
       for (const call of entry.calls)
         if (!this.available(id, call.context.projectId))
           call.controller.abort(new Error("PLUGIN_DISABLED"));
@@ -375,6 +382,17 @@ export class PluginRuntime {
       const contributions = await lifecycle(
         module.activate({
           pluginId: id,
+          scopeSignal: (projectId) => {
+            if (!this.available(id, projectId)) throw new Error("PLUGIN_DISABLED");
+            let scopes = this.scopeControllers.get(id);
+            if (!scopes) { scopes = new Map(); this.scopeControllers.set(id, scopes); }
+            let scope = scopes.get(projectId);
+            if (!scope) {
+              if (scopes.size >= 128) throw new Error("Plugin scope resource limit reached");
+              scope = new AbortController(); scopes.set(projectId, scope);
+            }
+            return scope.signal;
+          },
           ...(this.revisions &&
           entry.source.manifest.permissions.includes("plugins.manage")
             ? {
@@ -572,10 +590,10 @@ export class PluginRuntime {
             ui.hostRenderer,
           ) ||
             !entry.source.readFrontend ||
-            ui.slot !== "tool.result")
+            !["tool.result", "tool.approval"].includes(ui.slot))
         )
           throw new Error(
-            "Host renderer must be a declared tool result module",
+            "Host renderer must be a declared tool result or approval module",
           );
         if (
           ui.frontend &&
@@ -657,6 +675,8 @@ export class PluginRuntime {
         await this.stop(dependent, stopping);
     delete entry.settings;
     entry.state = "inactive";
+    for (const scope of this.scopeControllers.get(id)?.values() ?? []) scope.abort(new Error("PLUGIN_DEACTIVATED"));
+    this.scopeControllers.delete(id);
     entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
     for (const dispose of entry.disposers.splice(0).reverse()) dispose();
     const module = entry.module;

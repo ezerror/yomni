@@ -43,8 +43,12 @@ try {
   await expect(trigger).toContainText("model-a");
   await trigger.click();
   await page.locator(".model-menu-row").first().click();
-  await page.getByRole("button", { name: "model-b", exact: true }).click();
+  await page.getByRole("button", { name: /^model-b ·/ }).click();
   await expect(trigger).toContainText("model-b");
+  await trigger.click();
+  await page.getByRole("button", { name: /^思考强度/ }).click();
+  await page.getByRole("button", { name: "高", exact: true }).click();
+  await expect(trigger).toContainText("高");
   await page.getByRole("button", { name: "新对话", exact: true }).click();
   await expect(trigger).toContainText("model-b");
   for (const name of ["second", "default"]) {
@@ -76,9 +80,10 @@ try {
     .locator(".panel-launcher button")
     .filter({ hasText: "浏览器" })
     .click();
-  await expect(page.locator(".panel-tab")).toHaveCount(1);
+  await expect(page.locator(".mu-panel-dock-tab")).toHaveCount(1);
   await page.getByRole("button", { name: "新建面板", exact: true }).click();
-  await expect(page.locator(".panel-tab")).toHaveCount(2);
+  await page.getByRole("menuitem", { name: "浏览器", exact: true }).click();
+  await expect(page.locator(".mu-panel-dock-tab")).toHaveCount(2);
   await expect
     .poll(() =>
       app.evaluate(

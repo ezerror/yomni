@@ -132,6 +132,8 @@ export const zhCN = {
   "trust.network.fetch": "访问网络",
   "trust.storage.read": "读取插件存储",
   "trust.storage.write": "写入插件存储",
+  "trust.notifications.show": "显示系统通知",
+  "trust.runs.schedule": "定时启动对话任务",
   "extensions.subtitle": "管理插件、技能和 MCP",
   "extensions.add": "添加",
   "extensions.back": "返回插件",

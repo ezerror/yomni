@@ -6,7 +6,7 @@
 }
 .conversation-list-heading {
   margin: 10px 5px 0;
-  color: var(--text-muted);
+  color: var(--mu-muted);
   font-size: var(--font-small, 12px);
 }
 .conversation-list-heading > span {
@@ -20,14 +20,14 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--mu-muted);
   padding: 5px;
   cursor: pointer;
 }
 .conversation-list-tools button:hover,
 .conversation-list-tools button[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--surface-hover);
+  color: var(--mu-accent);
+  background: var(--mu-soft);
 }
 .conversation-list-tools button:disabled {
   opacity: 0.35;
@@ -37,7 +37,7 @@
   margin-top: 8px;
   padding: 5px;
   border-radius: 7px;
-  background: light-dark(#f3f6fa,color-mix(in srgb,#f3f6fa 12%,var(--surface)));
+  background: var(--mu-soft);
 }
 .conversation-batch-toolbar label {
   display: flex;
@@ -57,7 +57,7 @@
   flex-shrink: 0;
 }
 .conversation-row.selected {
-  background: light-dark(#eaf2fd,color-mix(in srgb,#eaf2fd 12%,var(--surface)));
+  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
 }
 .conversation-inline-edit {
   width: 100%;
@@ -92,7 +92,7 @@
   border-radius: 9px;
 }
 .conversation-row.active {
-  background: light-dark(#edf3fb,color-mix(in srgb,#edf3fb 12%,var(--surface)));
+  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
 }
 .conversation-row > .conversation {
   min-width: 0;
@@ -105,59 +105,6 @@
 .conversation-row > .conversation svg {
   flex-shrink: 0;
 }
-.conversation-actions {
-  position: absolute;
-  right: 5px;
-  top: 7px;
-}
-.conversation-actions > summary {
-  display: flex;
-  padding: 4px;
-  border-radius: 5px;
-  list-style: none;
-  cursor: pointer;
-  color: var(--text-secondary);
-  opacity: 0;
-}
-.conversation-row:hover .conversation-actions > summary,
-.conversation-row:focus-within .conversation-actions > summary,
-.conversation-actions[open] > summary {
-  opacity: 1;
-}
-.conversation-actions > summary:hover {
-  background: light-dark(#e3eaf3,color-mix(in srgb,#e3eaf3 12%,var(--surface)));
-}
-.conversation-actions[open] {
-  z-index: 5;
-}
-.conversation-action-menu {
-  width: 140px;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: light-dark(white,var(--surface));
-  box-shadow: 0 6px 20px #1720331a;
-}
-.conversation-actions[open] > summary {
-  justify-content: flex-end;
-}
-.conversation-action-menu button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  text-align: left;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.conversation-action-menu button:hover {
-  background: var(--surface-hover);
-}
-.conversation-action-menu button.danger,
 .conversation-dialog button.danger {
   color: var(--danger);
 }
@@ -165,13 +112,6 @@
   margin: 18px 10px;
   font-size: 12px;
   color: var(--text-muted);
-}
-.conversation-dialog {
-  width: min(420px, calc(100vw - 40px));
-}
-.conversation-dialog h2 {
-  font-size: 17px;
-  margin: 0 0 18px;
 }
 .conversation-dialog .conversation-cleanup-choice {
   display: flex;
@@ -183,35 +123,16 @@
   flex: none;
   margin: 3px 0 0;
 }
-.conversation-dialog input {
-  width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-}
 .conversation-dialog p {
   line-height: 1.7;
   overflow-wrap: anywhere;
-}
-.conversation-dialog footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
-}
-.conversation-dialog button {
-  padding: 7px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  background: light-dark(#f8fafc,color-mix(in srgb,#f8fafc 12%,var(--surface)));
 }
 
 .conversation-group h3 {
   font-size: var(--font-small, 12px);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: light-dark(#96a5ba,var(--text-muted));
+  color: var(--mu-muted);
   margin: 18px 11px 7px;
 }
 .conversation-row {
@@ -222,13 +143,13 @@
     border-color 0.16s;
 }
 .conversation-row:hover {
-  background: light-dark(#f3f6fb,color-mix(in srgb,#f3f6fb 12%,var(--surface)));
-  border-color: light-dark(#edf1f7,var(--border-strong));
+  background: var(--mu-soft);
+  border-color: var(--mu-line);
 }
 .conversation-row.active {
-  background: linear-gradient(100deg, #e8f0ff, #f2f6fc);
-  border-color: light-dark(#dce7f9,var(--border-strong));
-  box-shadow: 0 2px 4px #305b9704;
+  background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page));
+  border-color: color-mix(in srgb, var(--mu-accent) 22%, var(--mu-line));
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--mu-accent) 4%, transparent);
 }
 .conversation-row.active::before {
   content: "";
@@ -238,24 +159,29 @@
   bottom: 11px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--button-primary);
+  background: var(--mu-accent);
 }
 .conversation-row.active > .conversation {
-  color: light-dark(#3468b7,#90afdf);
+  color: var(--mu-accent);
   font-weight: 550;
 }
 .conversation-row > .conversation {
   padding-top: 11px;
   padding-bottom: 11px;
-  color: light-dark(#505866,var(--text-secondary));
+  background: transparent;
+  color: var(--mu-ink);
   font-size: 13px;
   line-height: 1.6;
 }
+.conversation-row > .conversation:hover,
+.conversation-row.active > .conversation {
+  background: transparent;
+}
 .conversation-row > .conversation svg {
-  color: light-dark(#95a8c5,var(--text-muted));
+  color: var(--mu-muted);
 }
 .conversation-row.active > .conversation svg {
-  color: var(--accent);
+  color: var(--mu-accent);
 }
 @media (prefers-reduced-motion: reduce) {
   .conversation-row {
@@ -265,7 +191,7 @@
 .conversation-activity {
   display: inline-flex;
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--mu-accent);
 }
 .conversation-activity.running svg {
   animation: tool-spin 1.2s linear infinite;
@@ -275,36 +201,6 @@
 }
 .conversation-activity.failed {
   color: light-dark(#c36373,#d798a2);
-}
-:root[data-theme="dark"] .conversation-batch-toolbar,
-:root[data-theme="dark"] .conversation-row.selected,
-:root[data-theme="dark"] .conversation-row:hover,
-:root[data-theme="dark"] .conversation-row.active {
-  border-color: var(--border);
-  background: var(--surface-hover);
-  box-shadow: none;
-}
-:root[data-theme="dark"] .conversation-row.active > .conversation,
-:root[data-theme="dark"] .conversation-row > .conversation {
-  color: var(--text);
-}
-:root[data-theme="dark"] .conversation-row > .conversation svg {
-  color: var(--text-muted);
-}
-:root[data-theme="dark"] .conversation-row.active > .conversation svg {
-  color: var(--accent);
-}
-:root[data-theme="dark"] .conversation-inline-edit input,
-:root[data-theme="dark"] .conversation-action-menu,
-:root[data-theme="dark"] .conversation-dialog,
-:root[data-theme="dark"] .conversation-dialog input,
-:root[data-theme="dark"] .conversation-dialog button {
-  border-color: var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-:root[data-theme="dark"] .conversation-actions > summary:hover {
-  background: var(--surface-hover);
 }
 @media (prefers-reduced-motion: reduce) {
   .conversation-activity.running svg {

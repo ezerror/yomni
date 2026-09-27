@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChatAttachments, ChatToolbarButton, PromptInputSurface, PromptInputTextarea, PromptInputToolbar, PromptInputActions, PromptInputSubmit } from "@modera/ui";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Square, Pause, Play, Paperclip, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
@@ -162,12 +163,6 @@ export function ChatComposer({
     end: number;
   } | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const element = textarea.current;
-    if (!element) return;
-    element.style.height = "0px";
-    element.style.height = `${Math.min(element.scrollHeight, 240)}px`;
-  }, [input]);
   useEffect(() => {
     if (!pasteNotice) return;
     const timer = window.setTimeout(() => setPasteNotice(""), 3000);
@@ -234,7 +229,7 @@ export function ChatComposer({
     }
   }
   return (
-    <div
+    <PromptInputSurface
       className="composer"
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("Files")) event.preventDefault();
@@ -275,7 +270,7 @@ export function ChatComposer({
         </p>
       )}
       {uploading && <div role="status" className="composer-notice"><progress aria-label={t("attachments.uploading")} /> {t("attachments.uploading")}</div>}
-      <textarea
+      <PromptInputTextarea
         onSelect={event => setCaret(event.currentTarget.selectionStart)}
         aria-controls={commands.open ? "composer-command-list" : undefined}
         readOnly={!!largePaste || commandBusy}
@@ -425,8 +420,8 @@ export function ChatComposer({
           </button>
         </div>
       )}
-      <div className="composer-toolbar">
-        <div className="composer-controls">
+      <PromptInputToolbar>
+        <PromptInputActions>
           <select
             aria-label={t("conversation.sendKey")}
             title={t("conversation.inputHistoryHint")}
@@ -444,7 +439,7 @@ export function ChatComposer({
             <option value="enter">{t("conversation.sendEnter")}</option>
             <option value="modified">{t("conversation.sendModified")}</option>
           </select>
-          <button
+          <ChatToolbarButton
             type="button"
             aria-label={t("attachments.add")}
             title={t("attachments.help")}
@@ -453,9 +448,9 @@ export function ChatComposer({
           >
             <Paperclip size={16} />
             {uploading ? "…" : null}
-          </button>
+          </ChatToolbarButton>
           {running && !external && onPause && (
-            <button
+            <ChatToolbarButton
               type="button"
               className="send-button"
               onClick={onPause}
@@ -475,10 +470,10 @@ export function ChatComposer({
               )}
             >
               {pause === "running" ? <Pause size={15} /> : <Play size={15} />}
-            </button>
+            </ChatToolbarButton>
           )}
           {running && (input.trim() || attachments.length > 0) && (
-            <button
+            <ChatToolbarButton
               type="button"
               className="send-button"
               disabled={pending || uploading || !!largePaste || commandBusy}
@@ -487,7 +482,7 @@ export function ChatComposer({
               aria-label={t("conversation.queueInput")}
             >
               <ArrowUp size={17} />
-            </button>
+            </ChatToolbarButton>
           )}
           <ModelMenu
             profiles={profiles}
@@ -497,7 +492,7 @@ export function ChatComposer({
             onSettings={onSettings}
           />
           <ContextUsage context={context} compacting={compacting} />
-          <button
+          <PromptInputSubmit
             className="send-button"
             type="button"
             title={t(running ? "conversation.stop" : "conversation.send")}
@@ -514,9 +509,9 @@ export function ChatComposer({
             onClick={running ? onCancel : onSend}
           >
             {running ? <Square size={14} /> : <ArrowUp size={17} />}
-          </button>
-        </div>
-      </div>
-    </div>
+          </PromptInputSubmit>
+        </PromptInputActions>
+      </PromptInputToolbar>
+    </PromptInputSurface>
   );
 }

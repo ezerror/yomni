@@ -1,38 +1,7 @@
 .messages {
   min-height: 0;
   overflow-y: auto;
-  padding: 32px max(40px, calc((100% - var(--conversation-width)) / 2));
-}
-.empty-state {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  height: 100%;
-  min-height: 340px;
-  text-align: center;
-}
-.mark {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 1px solid light-dark(#bfd5f4,var(--border-strong));
-  border-radius: 14px;
-  color: var(--accent);
-  background: light-dark(#f8fbff,color-mix(in srgb,#f8fbff 12%,var(--surface)));
-  font-size: 22px;
-  box-shadow: 0 8px 22px rgba(56, 114, 205, 0.08);
-}
-.empty-state h1 {
-  margin: 20px 0 7px;
-  color: light-dark(#1d2a3d,#9eb3d1);
-  font-size: 27px;
-  letter-spacing: -0.04em;
-}
-.empty-state p {
-  margin: 0;
-  color: light-dark(#7b8799,var(--text-muted));
-  line-height: 1.6;
+  padding: 0;
 }
 .message-row {
   margin-bottom: 28px;
@@ -48,8 +17,18 @@
   max-width: 80%;
   padding: 12px 18px;
   border-radius: 18px;
-  background: light-dark(#f3f4f6,var(--surface-hover));
+  background: var(--mu-soft);
   white-space: pre-wrap;
+}
+.message-row.user[data-variant="plain"] {
+  align-items: stretch;
+}
+.message-row.user[data-variant="plain"] .message-content {
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .message-content {
   line-height: var(--line-body, 1.625);
@@ -222,8 +201,8 @@
   margin-bottom: 32px;
 }
 .message-row.user .message-content {
-  background: linear-gradient(110deg, #edf3fb, #f2f5fa);
-  border: 1px solid light-dark(#e7edf5,var(--border-strong));
+  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
+  border: 1px solid color-mix(in srgb, var(--mu-accent) 15%, var(--mu-line));
   border-radius: 18px 18px 5px 18px;
   color: var(--text);
   padding: 12px 18px;

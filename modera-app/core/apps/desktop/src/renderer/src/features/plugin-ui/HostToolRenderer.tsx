@@ -1,10 +1,13 @@
 import * as React from "react";
+import { AgentResultProvider } from "@modera/ui";
+import { PreviewLink } from "../panels/PreviewLink";
 import "@modera/ui/styles.css";
 import type {
   PluginToolRendererProps,
   PluginUiDescriptor,
 } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
+import { usePluginView } from "./usePluginView";
 
 type Renderer = React.ComponentType<PluginToolRendererProps>;
 const modules = new Map<string, Promise<Renderer>>();
@@ -80,19 +83,26 @@ export function HostToolRenderer({
   descriptor,
   props,
   fallback,
+  snapshot,
 }: {
   descriptor: PluginUiDescriptor;
   props: PluginToolRendererProps;
   fallback: React.ReactNode;
+  snapshot?: unknown;
 }) {
   const { projectId } = usePluginUi();
   return (
-    <RendererBoundary key={`${projectId}:${descriptor.id}`} fallback={fallback}>
+    <AgentResultProvider link={PreviewLink}><RendererBoundary key={`${projectId}:${descriptor.id}`} fallback={fallback}>
       <React.Suspense fallback={fallback}>
-        <LoadedRenderer id={descriptor.id} projectId={projectId} props={props} />
+        {descriptor.slot === "tool.approval" ? <StaticRenderer id={descriptor.id} projectId={projectId} props={{ ...props, data: snapshot, busy: true }} /> : <LoadedRenderer id={descriptor.id} projectId={projectId} props={props} />}
       </React.Suspense>
-    </RendererBoundary>
+    </RendererBoundary></AgentResultProvider>
   );
+}
+
+function StaticRenderer({ id, projectId, props }: { id: string; projectId: string; props: PluginToolRendererProps }) {
+  const renderer = React.use(loadRenderer(id, projectId));
+  return React.createElement(renderer, props);
 }
 
 function LoadedRenderer({ id, projectId, props }: {
@@ -100,6 +110,19 @@ function LoadedRenderer({ id, projectId, props }: {
   projectId: string;
   props: PluginToolRendererProps;
 }) {
+  const { open } = usePluginUi();
+  const { view, busy, error, act } = usePluginView(id, {
+    name: props.call.name,
+    input: props.call.input,
+    ...(props.result === undefined ? {} : { result: props.result }),
+  }, props.call.id);
   const renderer = React.use(loadRenderer(id, projectId));
-  return React.createElement(renderer, props);
+  return React.createElement(renderer, {
+    ...props,
+    data: view?.data,
+    busy,
+    error,
+    act,
+    openSlot: open,
+  });
 }
