@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Square, Pause, Play, Paperclip, X } from "lucide-react";
+import { ChatAttachments, ChatToolbarButton, PromptInputSurface, PromptInputTextarea, PromptInputToolbar, PromptInputActions, PromptInputSubmit } from "@modera/ui";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, Square, Pause, Play, Paperclip } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
@@ -75,13 +76,6 @@ export function ChatComposer({
   const uploadPending = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [pasteNotice, setPasteNotice] = useState("");
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const element = textarea.current;
-    if (!element) return;
-    element.style.height = "0px";
-    element.style.height = `${Math.min(element.scrollHeight, 240)}px`;
-  }, [input]);
   useEffect(() => {
     if (!pasteNotice) return;
     const timer = window.setTimeout(() => setPasteNotice(""), 3000);
@@ -158,7 +152,7 @@ export function ChatComposer({
     }
   }
   return (
-    <div
+    <PromptInputSurface
       className="composer"
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("Files")) event.preventDefault();
@@ -170,34 +164,13 @@ export function ChatComposer({
         }
       }}
     >
-      {!!attachments.length && (
-        <div className="attachment-list">
-          {attachments.map((file) => (
-            <span className="attachment-chip" key={file.id}>
-              {file.name} · {Math.ceil(file.size / 1024)} KB
-              <button
-                type="button"
-                aria-label={t("attachments.remove", { name: file.name })}
-                disabled={pending || uploading}
-                onClick={() =>
-                  onAttachments?.(
-                    attachments.filter((item) => item.id !== file.id),
-                  )
-                }
-              >
-                <X size={13} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+      <ChatAttachments items={attachments} disabled={pending || uploading} removeLabel={file => t("attachments.remove", { name: file.name })} onRemove={id => onAttachments?.(attachments.filter(file => file.id !== id))} />
       {pasteNotice && (
         <p className="composer-notice" role="status">
           {pasteNotice}
         </p>
       )}
-      <textarea
-        ref={textarea}
+      <PromptInputTextarea
         value={input}
         aria-label={t("conversation.inputLabel")}
         placeholder={t(
@@ -246,9 +219,9 @@ export function ChatComposer({
           }
         }}
       />
-      <div className="composer-toolbar">
-        <div className="composer-controls">
-          <button
+      <PromptInputToolbar>
+        <PromptInputActions>
+          <ChatToolbarButton
             type="button"
             aria-label={t("attachments.add")}
             title={t("attachments.help")}
@@ -257,9 +230,9 @@ export function ChatComposer({
           >
             <Paperclip size={16} />
             {uploading ? "…" : null}
-          </button>
+          </ChatToolbarButton>
           {running && !external && onPause && (
-            <button
+            <ChatToolbarButton
               type="button"
               className="send-button"
               onClick={onPause}
@@ -279,10 +252,10 @@ export function ChatComposer({
               )}
             >
               {pause === "running" ? <Pause size={15} /> : <Play size={15} />}
-            </button>
+            </ChatToolbarButton>
           )}
           {running && (input.trim() || attachments.length > 0) && (
-            <button
+            <ChatToolbarButton
               type="button"
               className="send-button"
               disabled={pending || uploading}
@@ -291,7 +264,7 @@ export function ChatComposer({
               aria-label={t("conversation.queueInput")}
             >
               <ArrowUp size={17} />
-            </button>
+            </ChatToolbarButton>
           )}
           <ModelMenu
             profiles={profiles}
@@ -301,7 +274,7 @@ export function ChatComposer({
             onSettings={onSettings}
           />
           <ContextUsage context={context} compacting={compacting} />
-          <button
+          <PromptInputSubmit
             className="send-button"
             type="button"
             title={t(running ? "conversation.stop" : "conversation.send")}
@@ -316,9 +289,9 @@ export function ChatComposer({
             onClick={running ? onCancel : onSend}
           >
             {running ? <Square size={14} /> : <ArrowUp size={17} />}
-          </button>
-        </div>
-      </div>
-    </div>
+          </PromptInputSubmit>
+        </PromptInputActions>
+      </PromptInputToolbar>
+    </PromptInputSurface>
   );
 }

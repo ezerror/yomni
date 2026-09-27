@@ -1,8 +1,9 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useId, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion, type HTMLMotionProps } from "motion/react";
+import { AnimatePresence, motion, type HTMLMotionProps } from "motion/react";
 import { PanelLeft } from "lucide-react";
 import { cx } from "./provider.js";
+import { useUiMotion } from "./provider.js";
 
 type SidebarContextValue = { open: boolean; toggle: () => void; layoutId: string; reduced: boolean };
 const SidebarContext = createContext<SidebarContextValue | null>(null);
@@ -16,7 +17,7 @@ export interface AnimatedSidebarProviderProps extends HTMLAttributes<HTMLDivElem
 export function AnimatedSidebarProvider({ open, defaultOpen = true, onOpenChange, className, children, ...props }: AnimatedSidebarProviderProps) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const expanded = open ?? internalOpen;
-  const reduced = Boolean(useReducedMotion());
+  const { reduced } = useUiMotion();
   const layoutId = useId();
   const setOpen = useCallback((next: boolean) => { if (open === undefined) setInternalOpen(next); onOpenChange?.(next); }, [onOpenChange, open]);
   useEffect(() => {
@@ -28,7 +29,8 @@ export function AnimatedSidebarProvider({ open, defaultOpen = true, onOpenChange
 }
 export function AnimatedSidebar({ children, className, ...props }: HTMLMotionProps<"aside">) {
   const { open, reduced } = useSidebar();
-  return <motion.aside {...props} className={cx("mu-animated-sidebar", className)} initial={false} animate={{ width: open ? 256 : 66 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 35, mass: .75 }}>{children}</motion.aside>;
+  const animation = useUiMotion();
+  return <motion.aside {...props} className={cx("mu-animated-sidebar", className)} initial={false} animate={{ width: open ? 256 : 66 }} transition={reduced ? { duration: 0 } : animation.spring(380, 35, .75)}>{children}</motion.aside>;
 }
 export function AnimatedSidebarContent({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div {...props} className={cx("mu-animated-sidebar-content", className)}>{children}</div>;
@@ -39,12 +41,13 @@ export function AnimatedSidebarHeader({ children, className, ...props }: HTMLAtt
 export function AnimatedSidebarFooter({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div {...props} className={cx("mu-animated-sidebar-footer", className)}>{children}</div>;
 }
-export function AnimatedSidebarGroup({ label, collapsible = false, defaultOpen = true, children, className }: { label: string; collapsible?: boolean; defaultOpen?: boolean; children: ReactNode; className?: string }) {
+export function AnimatedSidebarGroup({ label, actions, collapsible = false, defaultOpen = true, children, className }: { label: string; actions?: ReactNode; collapsible?: boolean; defaultOpen?: boolean; children: ReactNode; className?: string }) {
   const { open, reduced } = useSidebar();
+  const animation = useUiMotion();
   const [expanded, setExpanded] = useState(defaultOpen);
   return <div className={cx("mu-animated-sidebar-group", className)}>
-    {open && (collapsible ? <button type="button" className="mu-animated-sidebar-group-label" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{label}<span aria-hidden="true">{expanded ? "⌄" : "›"}</span></button> : <span className="mu-animated-sidebar-group-label">{label}</span>)}
-    <AnimatePresence initial={false}>{(expanded || !open) && <motion.div className="mu-animated-sidebar-group-items" initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={reduced ? { height: 0, opacity: 0 } : { height: 0, opacity: 0 }} transition={{ duration: reduced ? 0 : .19 }}>{children}</motion.div>}</AnimatePresence>
+    {open && <div className="mu-animated-sidebar-group-heading">{collapsible ? <button type="button" className="mu-animated-sidebar-group-label" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{label}<span aria-hidden="true">{expanded ? "⌄" : "›"}</span></button> : <span className="mu-animated-sidebar-group-label">{label}</span>}{actions && <div className="mu-animated-sidebar-group-actions">{actions}</div>}</div>}
+    <AnimatePresence initial={false}>{(expanded || !open) && <motion.div className="mu-animated-sidebar-group-items" initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={reduced ? { height: 0, opacity: 0 } : { height: 0, opacity: 0 }} transition={{ duration: animation.duration(.19) }}>{children}</motion.div>}</AnimatePresence>
   </div>;
 }
 export function AnimatedSidebarInset({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -58,10 +61,11 @@ export interface AnimatedSidebarItemProps extends ButtonHTMLAttributes<HTMLButto
 }
 export function AnimatedSidebarItem({ icon, active, badge, children, className, ...props }: AnimatedSidebarItemProps) {
   const { open, layoutId, reduced } = useSidebar();
+  const animation = useUiMotion();
   return <button {...props} type="button" title={!open ? String(children) : props.title} aria-current={active ? "page" : undefined} className={cx("mu-animated-sidebar-item", className)}>
-    {active && <motion.span layoutId={layoutId} className="mu-animated-sidebar-active" transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 460, damping: 38 }} />}
+    {active && <motion.span layoutId={layoutId} className="mu-animated-sidebar-active" transition={reduced ? { duration: 0 } : animation.spring(460, 38, 1)} />}
     <span className="mu-animated-sidebar-item-icon" aria-hidden="true">{icon}</span>
-    <AnimatePresence initial={false}>{open && <motion.span className="mu-animated-sidebar-item-label" initial={reduced ? false : { opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={reduced ? { opacity: 0, x: -8 } : { opacity: 0, x: -8 }} transition={{ duration: reduced ? 0 : .16 }}>{children}</motion.span>}</AnimatePresence>
+    <AnimatePresence initial={false}>{open && <motion.span className="mu-animated-sidebar-item-label" initial={reduced ? false : { opacity: 0, x: animation.offset(-8) }} animate={{ opacity: 1, x: 0 }} exit={reduced ? { opacity: 0, x: animation.offset(-8) } : { opacity: 0, x: animation.offset(-8) }} transition={{ duration: animation.duration(.16) }}>{children}</motion.span>}</AnimatePresence>
     {open && badge && <span className="mu-animated-sidebar-item-badge">{badge}</span>}
   </button>;
 }

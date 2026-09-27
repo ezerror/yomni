@@ -7,6 +7,14 @@ import {
   useLayoutEffect,
 } from "react";
 import { AppMark } from "../../app/AppMark";
+import {
+  ChatComposerDock,
+  ChatEmptyState,
+  ChatMessageList,
+  ChatStage,
+  ChatTopbar,
+  ChatToolbarButton,
+} from "@modera/ui";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -311,20 +319,11 @@ export function ChatWorkspace({
         } as React.CSSProperties
       }
     >
-      <header className="topbar">
-        {conversation?.title ?? t("conversation.new")}
-        <div
-          style={{
-            marginLeft: "auto",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
+      <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} actions={<>
           <PluginHeaderSlot />
           <PluginOverlaySlot />
           {stageDescriptor?.stage && (
-            <button
+            <ChatToolbarButton
               className="stage-toggle"
               aria-pressed={stageActive}
               title={
@@ -356,10 +355,10 @@ export function ChatWorkspace({
                   : localizeMetadata(stageDescriptor.stage, i18n.language)
                       .title}
               </span>
-            </button>
+            </ChatToolbarButton>
           )}
           {!panels.visible && (
-            <button
+            <ChatToolbarButton
               className="panel-toggle"
               aria-label={
                 i18n.language.startsWith("zh") ? "切换侧栏" : "Toggle sidebar"
@@ -368,10 +367,9 @@ export function ChatWorkspace({
               onClick={panels.toggle}
             >
               <PanelRight size={17} />
-            </button>
+            </ChatToolbarButton>
           )}
-        </div>
-      </header>
+      </>} />
       {embedded && stageDescriptor && (
         <aside
           ref={stageHome}
@@ -400,7 +398,7 @@ export function ChatWorkspace({
           )}
         </aside>
       )}
-      <div
+      <ChatStage
         className={
           immersive || (stageActive && !embedded)
             ? "messages stage-mode"
@@ -410,7 +408,7 @@ export function ChatWorkspace({
         onClickCapture={(event) => {
           if (
             (event.target as Element).closest(
-              "summary, .thinking-toggle, .process-toggle, .process-group-toggle",
+              "summary, .mu-agent-reasoning > button, .mu-agent-activity-toggle, .process-group-toggle, .mu-tool-execution-summary",
             )
           )
             readingHistory.current = true;
@@ -446,13 +444,14 @@ export function ChatWorkspace({
             onModal={setStageModal}
           />
         ) : !immersive ? (
-          <div className="standard-conversation">
+          <ChatMessageList className="standard-conversation">
             {!conversation?.messages.length && !running && (
-              <div className="empty-state">
-                <span className="mark"><AppMark /></span>
-                <h1>{t("conversation.emptyTitle")}</h1>
-                <p>{t("conversation.emptyDescription")}</p>
-              </div>
+              <ChatEmptyState
+                className="empty-state"
+                icon={<AppMark />}
+                title={t("conversation.emptyTitle")}
+                description={t("conversation.emptyDescription")}
+              />
             )}
             <ConversationMessages
               sourceMessageId={
@@ -468,7 +467,26 @@ export function ChatWorkspace({
               compaction={stream.compaction}
               live={liveMessage}
             />
-          </div>
+            <ToolApprovals
+              onWaitingChange={setStageWaiting}
+              {...(conversation ? { sessionId: conversation.id } : {})}
+              onPendingChange={scrollToPending}
+            />
+            {running &&
+              !stream.content &&
+              !stream.thinking &&
+              !stream.toolCalls.length && (
+                <p className="waiting">{t("conversation.waiting")}</p>
+              )}
+            {(error || stream.error) && (
+              <p role="alert" className="run-error">
+                {t("conversation.error")}：{error || stream.error}
+              </p>
+            )}
+            {cumulative && !running && (
+              <RunStatistics metrics={cumulative} cumulative />
+            )}
+          </ChatMessageList>
         ) : null}
         {immersive && !!interactions.length && (
           <div className="stage-interactions">
@@ -480,27 +498,14 @@ export function ChatWorkspace({
             />
           </div>
         )}
-        <ToolApprovals
-          onWaitingChange={setStageWaiting}
-          {...(conversation ? { sessionId: conversation.id } : {})}
-          onPendingChange={scrollToPending}
-        />
-        {!immersive &&
-          running &&
-          !stream.content &&
-          !stream.thinking &&
-          !stream.toolCalls.length && (
-            <p className="waiting">{t("conversation.waiting")}</p>
-          )}
-        {!immersive && (error || stream.error) && (
-          <p role="alert" className="run-error">
-            {t("conversation.error")}：{error || stream.error}
-          </p>
+        {immersive && (
+          <ToolApprovals
+            onWaitingChange={setStageWaiting}
+            {...(conversation ? { sessionId: conversation.id } : {})}
+            onPendingChange={scrollToPending}
+          />
         )}
-        {!immersive && cumulative && !running && (
-          <RunStatistics metrics={cumulative} cumulative />
-        )}
-      </div>
+      </ChatStage>
       {conversation?.toolExecution && !running && (
         <div className="execution-recovery" role="status">
           <strong>{t("conversation.recoveryTitle")}</strong>
@@ -537,7 +542,7 @@ export function ChatWorkspace({
           ))}
         </div>
       )}
-      <div
+      <ChatComposerDock
         className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}`}
         ref={composerRef}
       >
@@ -609,7 +614,7 @@ export function ChatWorkspace({
                 .catch((cause: unknown) => setError(String(cause)));
           }}
         />
-      </div>
+      </ChatComposerDock>
     </section>
   );
 }

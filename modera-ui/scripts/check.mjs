@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { UiProvider, Button, Input, Select, Switch } from "../dist/index.js";
+import { UiProvider, useUi, Button, Input, Select, Switch } from "../dist/index.js";
 import { SettingsPanel } from "../dist/settings.js";
 import { TokenActivity } from "../dist/agent.js";
 import { catalog } from "../dist/catalog.js";
@@ -22,3 +22,15 @@ const html = renderToString(createElement(UiProvider, null,
 for (const phrase of ["Continue", "Address", "Engine", "Settings", "Token 活动"]) assert.ok(html.includes(phrase), `missing SSR content: ${phrase}`);
 assert.ok((await readFile("dist/styles.css", "utf8")).includes("@import"));
 console.log(`PASS: ${catalog.length} catalog entries, independent exports, SSR render.`);
+
+function ReadContext() {
+  const { locale, motion, density, theme, accent } = useUi();
+  return createElement("output", null, [locale, motion, density, theme, accent].join("|"));
+}
+const inherited = renderToString(createElement(UiProvider, { locale: "en", motion: "reduced", density: "compact", theme: "dark", accent: "#8855cc" },
+  createElement(UiProvider, null, createElement(ReadContext))));
+assert.ok(inherited.includes("en|reduced|compact|dark|#8855cc"), "nested providers must preserve host preferences");
+const overridden = renderToString(createElement(UiProvider, { locale: "en", motion: "reduced", density: "compact" },
+  createElement(UiProvider, { locale: "zh-CN", appearance: { motion: "system", density: "comfortable" } }, createElement(ReadContext))));
+assert.ok(overridden.includes("zh-CN|system|comfortable|system|#3978f6"), "explicit child preferences must override inheritance");
+console.log("PASS: nested provider preference inheritance and explicit overrides.");

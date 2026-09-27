@@ -1,4 +1,5 @@
 import { preferenceKey, readPreference } from "./preference-storage";
+import { appearancePresets, appearanceVariables, resolveAppearance, resolveTypography, type Appearance } from "@modera/ui";
 export type ThemeMode = "system" | "light" | "dark";
 export type UiFont = "system" | "noto" | "yahei";
 export type ContentFont = "ui" | "noto" | "yahei";
@@ -14,9 +15,11 @@ export interface ThemePreferences {
   contentSize: number;
   codeSize: number;
   lineHeight: number;
+  appearance: Appearance;
 }
 
 export const THEME_STORAGE_KEY = preferenceKey("theme");
+export const THEME_CHANGE_EVENT = "modera:theme-change";
 
 export const defaultThemePreferences: ThemePreferences = {
   mode: "system",
@@ -28,6 +31,7 @@ export const defaultThemePreferences: ThemePreferences = {
   contentSize: 15,
   codeSize: 12,
   lineHeight: 1.625,
+  appearance: { ...appearancePresets.modera },
 };
 
 const uiFonts: Record<UiFont, string> = {
@@ -80,6 +84,7 @@ export function readThemePreferences(): ThemePreferences {
       contentSize: numberInRange(stored.contentSize, 15, 13, 20),
       codeSize: numberInRange(stored.codeSize, 12, 10, 18),
       lineHeight: numberInRange(stored.lineHeight, 1.625, 1.4, 2),
+      appearance: resolveAppearance({ ...(stored.appearance && typeof stored.appearance === "object" ? stored.appearance : {}), typography: stored.appearance?.typography ?? resolveTypography(stored) }),
     } as ThemePreferences;
   } catch {
     return defaultThemePreferences;
@@ -88,31 +93,39 @@ export function readThemePreferences(): ThemePreferences {
 
 export function applyThemePreferences(preferences: ThemePreferences): void {
   const root = document.documentElement;
+  const typography = preferences.appearance.typography;
   const dark =
     preferences.mode === "dark" ||
     (preferences.mode === "system" &&
       matchMedia("(prefers-color-scheme: dark)").matches);
   root.dataset.theme = dark ? "dark" : "light";
+  root.dataset.layout = preferences.appearance.layout;
+  root.dataset.executionStyle = preferences.appearance.execution;
+  for (const key of ["--mu-page", "--mu-card", "--mu-control", "--mu-ink", "--mu-line", "--app-bg", "--surface", "--text", "--border", "--border-strong"]) root.style.removeProperty(key);
+  const palette = preferences.appearance.colors;
+  for (const [key, value] of Object.entries({ "--app-bg": palette.background, "--surface": palette.surface, "--text": palette.text, "--border": palette.border, "--border-strong": palette.border })) if (value) root.style.setProperty(key, value);
+  for (const [key, value] of Object.entries(appearanceVariables(preferences.appearance))) root.style.setProperty(key, String(value));
   root.style.setProperty("--mu-accent", preferences.accent);
   document.querySelectorAll<HTMLElement>(".desktop-settings-ui").forEach((scope) => scope.style.setProperty("--mu-accent", preferences.accent));
   void window.modera.app.setTheme(preferences.mode);
-  root.style.setProperty("--font-ui-family", uiFonts[preferences.uiFont]);
+  root.style.setProperty("--font-ui-family", uiFonts[typography.uiFont]);
   root.style.setProperty(
     "--font-content-family",
-    preferences.contentFont === "ui"
-      ? uiFonts[preferences.uiFont]
-      : uiFonts[preferences.contentFont],
+    typography.contentFont === "ui"
+      ? uiFonts[typography.uiFont]
+      : uiFonts[typography.contentFont],
   );
-  root.style.setProperty("--font-code-family", codeFonts[preferences.codeFont]);
-  root.style.setProperty("--font-ui", `${preferences.uiSize}px`);
-  root.style.setProperty("--font-body", `${preferences.contentSize}px`);
-  root.style.setProperty("--font-code", `${preferences.codeSize}px`);
-  root.style.setProperty("--line-body", String(preferences.lineHeight));
+  root.style.setProperty("--font-code-family", codeFonts[typography.codeFont]);
+  root.style.setProperty("--font-ui", `${typography.uiSize}px`);
+  root.style.setProperty("--font-body", `${typography.contentSize}px`);
+  root.style.setProperty("--font-code", `${typography.codeSize}px`);
+  root.style.setProperty("--line-body", String(typography.lineHeight));
 }
 
 export function saveThemePreferences(preferences: ThemePreferences): void {
   localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(preferences));
   applyThemePreferences(preferences);
+  window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
 }
 
 export function initializeTheme(): void {

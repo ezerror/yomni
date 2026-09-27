@@ -1,7 +1,8 @@
 "use client";
+import { useUiMotion } from "./provider.js";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 
 export interface PopoverMorphProps {
   open: boolean;
@@ -14,7 +15,7 @@ export interface PopoverMorphProps {
 /** A portal that grows from its trigger or a pointer position. */
 export function PopoverMorph({ open, onOpenChange, anchor, children, className }: PopoverMorphProps) {
   const panel = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const { reduced, duration, offset, intensity } = useUiMotion();
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => { if (!panel.current?.contains(event.target as Node) && !(anchor instanceof HTMLElement && anchor.contains(event.target as Node))) onOpenChange(false); };
@@ -30,5 +31,6 @@ export function PopoverMorph({ open, onOpenChange, anchor, children, className }
   const y = bounds ? bounds.bottom + 6 : pointer?.y ?? 0;
   const left = Math.max(8, Math.min(x, window.innerWidth - 260));
   const top = Math.max(8, Math.min(y, window.innerHeight - 320));
-  return createPortal(<AnimatePresence>{open && <motion.div ref={panel} className={`mu-popover-morph ${className ?? ""}`} style={{ left, top, transformOrigin: "top right" }} initial={reduced ? { opacity: 0 } : { opacity: 0, scale: .94, clipPath: "inset(0 0 92% 92% round 12px)" }} animate={{ opacity: 1, scale: 1, clipPath: "inset(0 0 0 0 round 12px)" }} exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .96, clipPath: "inset(0 0 92% 92% round 12px)" }} transition={{ duration: reduced ? .1 : .22, ease: [0.2, 0.8, 0.2, 1] }}>{children}</motion.div>}</AnimatePresence>, document.body);
+  const portalHost = anchor instanceof HTMLElement ? anchor.closest(".mu-scope") ?? document.body : document.querySelector(".mu-scope") ?? document.body;
+  return createPortal(<AnimatePresence>{open && <motion.div ref={panel} className={`mu-popover-morph ${className ?? ""}`} style={{ left, top, transformOrigin: "top right" }} initial={reduced || intensity === 0 ? { opacity: 0 } : { opacity: 0, scale: 1 - offset(.06), clipPath: "inset(0 0 92% 92% round 12px)" }} animate={{ opacity: 1, scale: 1, clipPath: "inset(0 0 0 0 round 12px)", transitionEnd: { clipPath: "none" } }} exit={reduced || intensity === 0 ? { opacity: 0 } : { opacity: 0, scale: 1 - offset(.04), clipPath: "inset(0 0 92% 92% round 12px)" }} transition={{ duration: duration(.22), ease: [0.2, 0.8, 0.2, 1] }}>{children}</motion.div>}</AnimatePresence>, portalHost);
 }

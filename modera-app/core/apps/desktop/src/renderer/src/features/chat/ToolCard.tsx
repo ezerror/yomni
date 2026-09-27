@@ -1,12 +1,5 @@
-import { useEffect, useState } from "react";
-import {
-  ChevronRight,
-  AlertCircle,
-  Check,
-  Clock3,
-  LoaderCircle,
-  Braces,
-} from "lucide-react";
+import { ToolExecution } from "@modera/ui";
+import { AlertCircle } from "lucide-react";
 import type {
   ChatMessage,
   ToolCall,
@@ -49,17 +42,6 @@ export function ToolCard({
   const target = toolTarget(call, message, presentation);
   const output = parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (state !== "running") return;
-    const start = Date.now();
-    setElapsed(0);
-    const timer = setInterval(
-      () => setElapsed((Date.now() - start) / 1000),
-      250,
-    );
-    return () => clearInterval(timer);
-  }, [state]);
   const status =
     state === "running"
       ? zh
@@ -113,110 +95,12 @@ export function ToolCard({
           </p>
         </div>
         {state === "running" && (
-          <span className="tool-elapsed">{elapsed.toFixed(1)} s</span>
+          <span className="tool-elapsed">…</span>
         )}
       </div>
     );
-  return (
-    <details
-      className={`tool-node ${state}`}
-      data-tone={presentation?.tone ?? "slate"}
-      data-kind={presentation?.kind ?? "generic"}
-      open={open || undefined}
-    >
-      <summary
-        title={call.name}
-        onClick={(e) => {
-          e.preventDefault();
-          onToggle(!open);
-        }}
-      >
-        <span className="tool-state" title={status} aria-label={status}>
-          {state === "running" ? (
-            <LoaderCircle size={12} className="tool-spinner" />
-          ) : state === "done" ? (
-            <span className="tool-success-dot" />
-          ) : (
-            <AlertCircle size={12} />
-          )}
-        </span>
-        <span className="tool-badge">
-          <ToolIcon name={presentation?.icon ?? icon} size={12} />
-          {label}
-        </span>
-        {target && (
-          <>
-            <span className="tool-summary-divider">/</span>
-            <span className="tool-target" title={target}>
-              {target}
-            </span>
-          </>
-        )}
-        <span className={`tool-metric ${state}`}>
-          {state === "running" ? (
-            <>
-              <span className="tool-pulse-bars">
-                <i />
-                <i />
-                <i />
-              </span>
-              {elapsed.toFixed(1)} s
-            </>
-          ) : state === "done" ? (
-            metric || (
-              <>
-                <Check size={10} />
-                {zh ? "完成" : "Done"}
-              </>
-            )
-          ) : (
-            status
-          )}
-        </span>
-        <ChevronRight size={12} className="tool-chevron" />
-      </summary>
-      {open && (
-        <div className="tool-node-detail">
-          <div className="tool-detail-heading">
-            <span className="tool-detail-icon">
-              <ToolIcon name={presentation?.icon ?? icon} size={18} />
-            </span>
-            <div>
-              <strong>{label}</strong>
-              <small>{target || call.name}</small>
-            </div>
-            <span className={`tool-detail-status ${state}`}>
-              <Clock3 size={12} />
-              {status}
-            </span>
-          </div>
-          <div className="tool-rendered-output">
-            {renderResult ? renderResult(fallback) : fallback}
-          </div>
-          {message?.images?.map((img, i) => (
-            <img
-              key={i}
-              className="tool-image"
-              alt={zh ? "工具截图" : "Tool screenshot"}
-              src={`data:${img.mimeType};base64,${img.data}`}
-            />
-          ))}
-          <details className="tool-raw">
-            <summary>
-              <Braces size={12} />
-              {zh ? "调用详情" : "Call details"}
-            </summary>
-            <span>{zh ? "参数" : "Arguments"}</span>
-            <pre>{JSON.stringify(call.input, null, 2)}</pre>
-            {message && (
-              <>
-                <span>{zh ? "原始结果" : "Raw output"}</span>
-                <pre>{message.content}</pre>
-              </>
-            )}
-          </details>
-        </div>
-      )}
-    </details>
-  );
+  return <ToolExecution name={call.name} title={label} target={target} metric={metric} state={state} tone={presentation?.tone ?? "slate"} icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />} locale={zh ? "zh" : "en"} input={call.input} output={output} open={open} onOpenChange={onToggle}>
+    {renderResult ? renderResult(fallback) : fallback}
+    {message?.images?.map((image, index) => <img key={index} className="tool-image" alt={zh ? "工具截图" : "Tool screenshot"} src={`data:${image.mimeType};base64,${image.data}`} />)}
+  </ToolExecution>;
 }

@@ -568,10 +568,10 @@ export class PluginRuntime {
             ui.hostRenderer,
           ) ||
             !entry.source.readFrontend ||
-            ui.slot !== "tool.result")
+            !["tool.result", "tool.approval"].includes(ui.slot))
         )
           throw new Error(
-            "Host renderer must be a declared tool result module",
+            "Host renderer must be a declared tool result or approval module",
           );
         if (
           ui.frontend &&

@@ -1,6 +1,7 @@
+import { ChatAttachments, ChatMessageSurface, AgentReasoning } from "@modera/ui";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
-import { memo, useEffect, useRef, useState } from "react";
-import { Brain, Check, ChevronDown, Copy, Timer } from "lucide-react";
+import { memo, useEffect, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
@@ -19,13 +20,8 @@ export const MessageView = memo(function MessageView({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const thinkingActive = live && !message.content;
-  const [expanded, setExpanded] = useState(thinkingActive);
-  const manuallyToggled = useRef(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
-  useEffect(() => {
-    if (!manuallyToggled.current) setExpanded(thinkingActive);
-  }, [thinkingActive]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1500);
@@ -48,67 +44,20 @@ export const MessageView = memo(function MessageView({
       </details>
     );
   return (
-    <article
+    <ChatMessageSurface
+      role={message.role === "user" ? "user" : "assistant"}
       className={`message-row ${message.role}${message.toolCalls?.length ? " tool-turn" : ""}`}
     >
-      {!!message.attachments?.length && <div className="attachment-list">{message.attachments.map(file => <span className="attachment-chip" key={file.id}>📎 {file.name} · {Math.ceil(file.size / 1024)} KB</span>)}</div>}
-      {message.thinking && (
-        <section className="thinking-block">
-          <button
-            type="button"
-            className="thinking-toggle"
-            aria-expanded={expanded}
-            onClick={() => {
-              manuallyToggled.current = true;
-              setExpanded(!expanded);
-            }}
-          >
-            <Brain size={16} />
-            <span>
-              {thinkingActive
-                ? t("conversation.thinking")
-                : expanded
-                  ? t("conversation.thinkingContent")
-                  : i18n.language.startsWith("zh")
-                    ? "思考完毕"
-                    : "Thought"}
-            </span>
-            {(message.reasoning || message.metrics) && (
-              <span className="thinking-meta">
-                <Timer size={12} />
-                {(
-                  (message.reasoning?.durationMs ??
-                    message.metrics!.thinkingDurationMs) / 1000
-                ).toFixed(1)}
-                s ·{" "}
-                {(message.reasoning?.estimated ??
-                message.metrics!.thinkingTokensEstimated)
-                  ? "≈"
-                  : ""}
-                {formatTokens(
-                  message.reasoning?.tokens ?? message.metrics!.thinkingTokens,
-                )}{" "}
-                tokens
-              </span>
-            )}
-            <ChevronDown size={14} className={expanded ? "" : "collapsed"} />
-          </button>
-          {expanded && (
-            <div className="thinking-content markdown" dir="auto">
-              <Markdown
-                remarkPlugins={[remarkGfm]}
-                components={{
-                  a: PreviewLink,
-                  pre: MarkdownCode,
-                  table: MarkdownTable,
-                }}
-              >
-                {message.thinking}
-              </Markdown>
-            </div>
-          )}
-        </section>
-      )}
+      <ChatAttachments items={message.attachments ?? []} />
+      {message.thinking && <AgentReasoning
+        title={thinkingActive ? t("conversation.thinking") : i18n.language.startsWith("zh") ? "思考完毕" : "Thought"}
+        running={thinkingActive}
+        {...(message.reasoning || message.metrics ? {
+          duration: `${((message.reasoning?.durationMs ?? message.metrics?.thinkingDurationMs ?? 0) / 1000).toFixed(1)}s`,
+          tokens: `${(message.reasoning?.estimated ?? message.metrics?.thinkingTokensEstimated) ? "≈" : ""}${formatTokens(message.reasoning?.tokens ?? message.metrics?.thinkingTokens ?? 0)} tokens`,
+        } : {})}
+        content={<div className="markdown" dir="auto"><Markdown remarkPlugins={[remarkGfm]} components={{ a: PreviewLink, pre: MarkdownCode, table: MarkdownTable }}>{message.thinking}</Markdown></div>}
+      />}
       {message.content && (
         <div
           className={`message-content${message.role === "assistant" ? " markdown" : ""}`}
@@ -156,6 +105,6 @@ export const MessageView = memo(function MessageView({
           {t(`conversation.${message.outcome}`)}
         </p>
       )}
-    </article>
+    </ChatMessageSurface>
   );
 });

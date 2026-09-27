@@ -69,6 +69,9 @@
   margin: 0;
 }
 .conversation-turn {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   content-visibility: auto;
   contain-intrinsic-size: auto 160px;
 }

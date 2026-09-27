@@ -9,7 +9,7 @@ it("ships exactly the plugins named in the default composition", async () => {
   try {
     const plugins = join(root, "plugins");
     await mkdir(plugins);
-    for (const [directory, id] of [["agent", "modera.agent"], ["market", "modera.market"]]) {
+    for (const [directory, id] of [["agent", "modera.agent"], ["market", "modera.market"]] as const) {
       await mkdir(join(plugins, directory));
       await writeFile(join(plugins, directory, "plugin.json"), JSON.stringify({ id }));
     }

@@ -8,7 +8,10 @@
   position: relative;
 }
 .standard-conversation {
-  display: contents;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 100%;
 }
 .standard-conversation[hidden] {
   display: none;

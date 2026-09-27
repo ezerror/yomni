@@ -7,6 +7,7 @@ import type {
   ConversationSummary,
   SessionId,
 } from "@modera/contracts";
+import { ChatSidebarSection } from "@modera/ui";
 import { groupConversations } from "./groupConversations";
 import { ConversationRow, type ConversationAction } from "./ConversationRow";
 import { ConversationDeleteDialog } from "./ConversationDeleteDialog";
@@ -133,29 +134,30 @@ export function ConversationList({
   }
   return (
     <>
-      <ConversationListToolbar
-        archived={archived}
-        selecting={selecting}
-        count={selectedIds.length}
-        allSelected={
-          visibleIds.length > 0 && selectedIds.length === visibleIds.length
-        }
-        busy={busy}
-        onArchiveView={() => onArchiveView(!archived)}
-        onSelectMode={() => {
-          setEditing(null);
-          setSelected(new Set());
-          setSelecting(!selecting);
-        }}
-        onSelectAll={() => toggle(visibleIds)}
-        onAction={(action) => batch(selectedIds, action)}
-      />
-      <nav
-        className="conversation-list"
-        aria-label={t(
-          archived ? "conversations.archived" : "navigation.conversations",
-        )}
-      >
+      <ChatSidebarSection>
+        <ConversationListToolbar
+          archived={archived}
+          selecting={selecting}
+          count={selectedIds.length}
+          allSelected={
+            visibleIds.length > 0 && selectedIds.length === visibleIds.length
+          }
+          busy={busy}
+          onArchiveView={() => onArchiveView(!archived)}
+          onSelectMode={() => {
+            setEditing(null);
+            setSelected(new Set());
+            setSelecting(!selecting);
+          }}
+          onSelectAll={() => toggle(visibleIds)}
+          onAction={(action) => batch(selectedIds, action)}
+        />
+        <nav
+          className="conversation-list"
+          aria-label={t(
+            archived ? "conversations.archived" : "navigation.conversations",
+          )}
+        >
         {groups.map((group) => (
           <section
             key={group.key}
@@ -213,7 +215,8 @@ export function ConversationList({
             {error}
           </p>
         )}
-      </nav>
+        </nav>
+      </ChatSidebarSection>
       {deleting && (
         <ConversationDeleteDialog
           count={deleting.length}

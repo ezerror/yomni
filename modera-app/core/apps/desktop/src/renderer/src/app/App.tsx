@@ -1,3 +1,4 @@
+import { ChatApp } from "@modera/ui";
 import { useRunStreams } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { useState, useEffect } from "react";
@@ -64,8 +65,7 @@ function ProjectApp({
   );
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   return (
-    <main className="shell">
-      <Sidebar
+    <ChatApp className="shell" sidebar={<Sidebar
         projects={picker}
         items={conversations.items}
         activeId={conversations.active?.id}
@@ -85,7 +85,7 @@ function ProjectApp({
           setSettings(null);
         }}
         onSettings={() => setSettings("general")}
-      />
+      />}>
       <div className="content-slot">
         <PluginUiProvider
           projectId={projectId}
@@ -148,6 +148,6 @@ function ProjectApp({
           </p>
         )}
       </div>
-    </main>
+    </ChatApp>
   );
 }

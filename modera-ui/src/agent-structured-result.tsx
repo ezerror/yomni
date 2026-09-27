@@ -1,3 +1,4 @@
+"use client";
 import {
   FileText,
   Folder,
@@ -9,8 +10,9 @@ import {
   Circle,
   Terminal,
 } from "lucide-react";
-import { PreviewLink } from "../panels/PreviewLink";
-import type { ToolPresentation } from "@modera/contracts";
+import { AgentResultLink as PreviewLink } from "./agent-result-link.js";
+import { AgentDataResult } from "./agent-data-result.js";
+
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
@@ -23,31 +25,24 @@ const fileHref = (value: unknown) => {
 function FileIcon({ name, directory }: { name: string; directory?: boolean }) {
   const code = /\.(tsx?|jsx?|json|html|css|ya?ml)$/.test(name);
   return directory ? (
-    <Folder size={14} className="file-folder" />
+    <Folder size={14} className="mu-result-file-folder" />
   ) : code ? (
-    <Code2 size={14} className="file-code" />
+    <Code2 size={14} className="mu-result-file-code" />
   ) : (
     <FileText size={14} />
   );
 }
-/** Semantic layouts for different result structures; unknown shapes use the inspectable fallback. */
-export function StructuredOutput({
-  value,
-  kind,
-  zh,
-}: {
-  value: unknown;
-  kind?: ToolPresentation["kind"] | undefined;
-  zh: boolean;
-}): React.ReactNode | undefined {
-  if (kind === "file" && record(value) && Array.isArray(value.entries))
+
+type ResultProps = { value: unknown; zh?: boolean };
+export function AgentFileResult({value, zh = true}: ResultProps) {
+  if (record(value) && Array.isArray(value.entries))
     return (
-      <div className="compact-output">
-        <div className="output-caption">
+      <div className="mu-result-compact-output">
+        <div className="mu-result-output-caption">
           <Folder size={13} />
           {str(value.path)}
         </div>
-        <div className="directory-list">
+        <div className="mu-result-directory-list">
           {value.entries.map(
             (entry, i) =>
               record(entry) && (
@@ -73,16 +68,16 @@ export function StructuredOutput({
           )}
         </div>
         {value.hasMore === true && (
-          <p className="output-caption">
+          <p className="mu-result-output-caption">
             {zh ? "还有更多目录项" : "More entries available"}
           </p>
         )}
       </div>
     );
-  if (kind === "file" && record(value) && typeof value.content === "string")
+  if (record(value) && typeof value.content === "string")
     return (
-      <div className="compact-output">
-        <div className="output-caption">
+      <div className="mu-result-compact-output">
+        <div className="mu-result-output-caption">
           <FileText size={13} />
           <PreviewLink href={fileHref(value.path)}>
             {str(value.path)}
@@ -92,17 +87,20 @@ export function StructuredOutput({
             {zh ? "行" : "lines"}
           </small>
         </div>
-        <pre className="source-content">{value.content}</pre>
+        <pre className="mu-result-source-content">{value.content}</pre>
         {value.hasMore === true && (
           <small>{zh ? "内容未全部读取" : "Partial content"}</small>
         )}
       </div>
     );
-  if (kind === "search" && record(value)) {
+  return <AgentDataResult value={value} zh={zh} />;
+}
+export function AgentSearchResult({value, zh = true}: ResultProps) {
+  if (record(value)) {
     if (Array.isArray(value.files))
       return (
-        <div className="compact-output">
-          <div className="directory-list">
+        <div className="mu-result-compact-output">
+          <div className="mu-result-directory-list">
             {value.files.map((path, i) => (
               <div key={i}>
                 <FileIcon name={str(path)} />
@@ -117,12 +115,12 @@ export function StructuredOutput({
       );
     if (Array.isArray(value.matches))
       return (
-        <div className="compact-output search-matches">
+        <div className="mu-result-compact-output mu-result-search-matches">
           {value.matches.map(
             (match, i) =>
               record(match) && (
                 <div key={i}>
-                  <span className="match-location">
+                  <span className="mu-result-match-location">
                     <Search size={12} />
                     <PreviewLink href={fileHref(match.path)}>
                       {str(match.path)}
@@ -137,24 +135,26 @@ export function StructuredOutput({
         </div>
       );
   }
-  if (kind !== "browser") return undefined;
+  return <AgentDataResult value={value} zh={zh} />;
+}
+export function AgentBrowserResult({value, zh = true}: ResultProps) {
   if (
     Array.isArray(value) &&
     value.every((v) => record(v) && "instanceId" in v)
   )
     return (
-      <div className="browser-tab-results">
+      <div className="mu-result-browser-tab-results">
         {value.map(
           (tab, i) =>
             record(tab) && (
-              <div key={i} className={tab.active ? "active" : ""}>
+              <div key={i} className={tab.active ? "mu-result-active" : ""}>
                 <Globe2 size={14} />
                 <div>
                   <strong>{str(tab.title) || str(tab.url)}</strong>
                   <PreviewLink href={str(tab.url)}>{str(tab.url)}</PreviewLink>
                 </div>
                 {tab.active === true && (
-                  <small className="active-label">
+                  <small className="mu-result-active-label">
                     {zh ? "当前" : "Active"}
                   </small>
                 )}
@@ -167,7 +167,7 @@ export function StructuredOutput({
     );
   if (Array.isArray(value))
     return (
-      <div className="browser-console">
+      <div className="mu-result-browser-console">
         {value.map(
           (entry, i) =>
             record(entry) && (
@@ -183,16 +183,16 @@ export function StructuredOutput({
   if (!record(value)) return undefined;
   if (Array.isArray(value.cookies))
     return (
-      <div className="compact-output">
-        <div className="output-caption">
+      <div className="mu-result-compact-output">
+        <div className="mu-result-output-caption">
           <Cookie size={14} />
           {value.cookies.length} Cookie
           {value.masked === true && (
             <small>{zh ? "值已隐藏" : "Values masked"}</small>
           )}
         </div>
-        <div className="result-table-scroll">
-          <table className="result-table">
+        <div className="mu-result-result-table-scroll">
+          <table className="mu-result-result-table">
             <thead>
               <tr>
                 {[
@@ -229,12 +229,12 @@ export function StructuredOutput({
   if (Array.isArray(value.nodes) || Array.isArray(value.elements)) {
     const nodes = (value.nodes ?? value.elements) as unknown[];
     return (
-      <div className="compact-output">
-        <div className="output-caption">
+      <div className="mu-result-compact-output">
+        <div className="mu-result-output-caption">
           <Code2 size={14} />
           {nodes.length} {zh ? "个页面元素" : "page elements"}
         </div>
-        <div className="element-results">
+        <div className="mu-result-element-results">
           {nodes.map(
             (node, i) =>
               record(node) && (
@@ -247,27 +247,11 @@ export function StructuredOutput({
           )}
         </div>
         {typeof value.text === "string" && (
-          <pre className="source-content">{value.text}</pre>
+          <pre className="mu-result-source-content">{value.text}</pre>
         )}
       </div>
     );
   }
-  if (typeof value.url === "string")
-    return (
-      <div className="compact-output">
-        <div className="browser-page-result">
-          <Globe2 size={19} />
-          <div>
-            <strong>{str(value.title) || value.url}</strong>
-            <PreviewLink href={value.url}>{value.url}</PreviewLink>
-          </div>
-          <code>{str(value.instanceId)}</code>
-        </div>
-        {typeof value.text === "string" && (
-          <pre className="source-content">{value.text}</pre>
-        )}
-      </div>
-    );
   const actions: Record<string, string> = {
     clicked: zh ? "已点击目标元素" : "Element clicked",
     hovered: zh ? "已移动到目标" : "Target hovered",
@@ -281,9 +265,8 @@ export function StructuredOutput({
     values: zh ? "已选择选项" : "Options selected",
   };
   const key = Object.keys(actions).find((k) => k in value);
-  if (key)
-    return (
-      <div className="browser-action-result">
+  const actionResult = key ? (
+      <div className="mu-result-browser-action-result">
         <CheckCircle2 size={16} />
         <span>{actions[key]}</span>
         {typeof value[key] !== "boolean" && (
@@ -294,6 +277,24 @@ export function StructuredOutput({
           </code>
         )}
       </div>
+    ) : null;
+  if (typeof value.url === "string")
+    return (
+      <div className="mu-result-compact-output">
+        {actionResult}
+        <div className="mu-result-browser-page-result">
+          <Globe2 size={19} />
+          <div>
+            <strong>{str(value.title) || value.url}</strong>
+            <PreviewLink href={value.url}>{value.url}</PreviewLink>
+          </div>
+          <code>{str(value.instanceId)}</code>
+        </div>
+        {typeof value.text === "string" && (
+          <pre className="mu-result-source-content">{value.text}</pre>
+        )}
+      </div>
     );
-  return undefined;
+  if (actionResult) return actionResult;
+  return <AgentDataResult value={value} zh={zh} />;
 }

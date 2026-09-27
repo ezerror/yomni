@@ -1,3 +1,4 @@
+import { AgentDisclosure } from "@modera/ui";
 import { memo, useState } from "react";
 import { ChevronRight, LoaderCircle, Layers } from "lucide-react";
 import type { ChatMessage, ToolDefinition } from "@modera/contracts";
@@ -37,16 +38,14 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
         <small>{item.calls.length}</small>
         <ChevronRight size={12} className={open ? "expanded" : ""} />
       </button>
-      {open && (
-        <div className="process-group-body">
+      <AgentDisclosure open={open}><div className="process-group-body">
           <ToolTimeline
             calls={item.calls}
             results={results}
             running={pending}
             {...(definitions ? { definitions } : {})}
           />
-        </div>
-      )}
+        </div></AgentDisclosure>
       {item.thoughts.map((message) => (
         <MessageView key={message.id} message={message} intermediate />
       ))}

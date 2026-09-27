@@ -1,3 +1,4 @@
+import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarHeader, AnimatedSidebarFooter, AnimatedSidebarItem } from "@modera/ui";
 import { MessageSquarePlus, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppMark } from "./AppMark";
@@ -27,15 +28,14 @@ export function Sidebar({
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
   return (
-    <aside className="sidebar">
-      <div className="brand">
+    <AnimatedSidebar><AnimatedSidebarContent>
+      <AnimatedSidebarHeader>
         <AppMark />
         <span>{t("brand.name")}</span>
-      </div>
-      <button className="new-button" type="button" onClick={onNew}>
-        <MessageSquarePlus size={17} />
+      </AnimatedSidebarHeader>
+      <AnimatedSidebarItem active={!activeId && !settingsOpen} icon={<MessageSquarePlus size={17} />} onClick={onNew}>
         {t("conversation.new")}
-      </button>
+      </AnimatedSidebarItem>
       {projects}
       <ConversationList
         items={items}
@@ -46,14 +46,9 @@ export function Sidebar({
         onUpdate={onUpdate}
         onDelete={onDelete}
       />
-      <button
-        className={`settings-button${settingsOpen ? " active" : ""}`}
-        type="button"
-        onClick={onSettings}
-      >
-        <Settings size={17} />
+      <AnimatedSidebarFooter><AnimatedSidebarItem active={settingsOpen} icon={<Settings size={17} />} onClick={onSettings}>
         {t("navigation.settings")}
-      </button>
-    </aside>
+      </AnimatedSidebarItem></AnimatedSidebarFooter>
+    </AnimatedSidebarContent></AnimatedSidebar>
   );
 }

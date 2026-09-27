@@ -175,7 +175,7 @@ export function SettingsPage({
   const statisticsPages = pages.filter((page) => page.id === "modera.usage");
 
   const sidebar = (
-    <AnimatedSidebar aria-label={t("settings.sections")}>
+    <AnimatedSidebar className="settings-nav" aria-label={t("settings.sections")}>
       <AnimatedSidebarContent>
         <AnimatedSidebarGroup label={zh ? "偏好" : "Preferences"}>
           <AnimatedSidebarItem
