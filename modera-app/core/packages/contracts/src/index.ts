@@ -29,3 +29,6 @@ export * from "./model-errors";
 export * from "./agent-contributions";
 
 export * from "./connections";
+export * from "./plugin-notifications";
+export * from "./plugin-scheduling";
+export * from "./plugin-database";

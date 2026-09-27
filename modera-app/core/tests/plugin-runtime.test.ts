@@ -37,6 +37,21 @@ const context = {
   runId: "r",
   signal: new AbortController().signal,
 };
+it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
+  let enabled = true;
+  let scopeSignal: NonNullable<import("@modera/contracts").PluginContext["scopeSignal"]>;
+  const runtime = new PluginRuntime(new ToolRegistry(), (_id, project) => project !== "p" || enabled, async () => "storage");
+  runtime.add(source("example.scoped", { activate: async (host) => { scopeSignal = host.scopeSignal!; } }));
+  await runtime.reconcile(new Set(["example.scoped"]));
+  const first = scopeSignal!("p"), other = scopeSignal!("other");
+  expect(first.aborted).toBe(false);
+  enabled = false; await runtime.reconcile(new Set(["example.scoped"]));
+  expect(first.aborted).toBe(true); expect(other.aborted).toBe(false);
+  expect(() => scopeSignal!("p")).toThrow("DISABLED");
+  enabled = true; await runtime.reconcile(new Set(["example.scoped"]));
+  const next = scopeSignal!("p"); expect(next).not.toBe(first); expect(next.aborted).toBe(false);
+  await runtime.close(); expect(next.aborted).toBe(true); expect(other.aborted).toBe(true);
+});
 /** Same as `source`, with manifest overrides for the service channel tests. */
 const plugin = (
   id: string,

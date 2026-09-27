@@ -2,6 +2,7 @@ import type { PluginPermission, ToolContext } from "./plugins";
 
 /** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
 export type PluginUiNode =
+  | { type: "table"; caption?: string; columns: readonly string[]; rows: readonly (readonly string[])[] }
   | { type: "skill-import"; label: string; path: string }
   | {
       type: "conversation-link";

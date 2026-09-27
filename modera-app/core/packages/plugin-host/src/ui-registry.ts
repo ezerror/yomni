@@ -119,6 +119,11 @@ const node: z.ZodType<unknown> = z.lazy(() =>
       })
       .strict(),
     z.object({ type: z.literal("code"), text: z.string().max(16000) }).strict(),
+    z.object({
+      type: z.literal("table"), caption: z.string().max(200).optional(),
+      columns: z.array(z.string().max(200)).min(1).max(20),
+      rows: z.array(z.array(z.string().max(2000)).max(20)).max(50),
+    }).strict().refine((table) => table.rows.every((row) => row.length === table.columns.length), "Table rows must match columns"),
     z
       .object({
         type: z.literal("document"),
