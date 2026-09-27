@@ -36,6 +36,7 @@ export interface PluginFrontendApi {
 }
 export interface PluginSurfaceBounds {
   accent?: string | undefined;
+  colors?: Readonly<{ page?: string | undefined; card?: string | undefined; control?: string | undefined; ink?: string | undefined; muted?: string | undefined; line?: string | undefined; soft?: string | undefined }> | undefined;
   x: number;
   y: number;
   width: number;

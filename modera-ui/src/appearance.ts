@@ -41,6 +41,7 @@ export function resolveTypography(input: unknown): Typography {
   return { uiFont: value.uiFont === "noto" || value.uiFont === "yahei" ? value.uiFont : "system", contentFont: value.contentFont === "ui" || value.contentFont === "yahei" ? value.contentFont : "noto", codeFont: value.codeFont === "consolas" ? "consolas" : "system", uiSize: number("uiSize", 12, 20), contentSize: number("contentSize", 12, 24), codeSize: number("codeSize", 10, 20), lineHeight: number("lineHeight", 1.2, 2) };
 }
 export interface Appearance {
+  palette: "modera" | "codex" | "graphite" | "warm";
   layout: "separated" | "connected";
   execution: ExecutionStyle;
   messageStyle: "bubble" | "plain";
@@ -60,13 +61,14 @@ export interface Appearance {
   typography: Typography;
 }
 export type AppearancePreset = "modera" | "codex" | "compact" | "soft";
-const base = { motionSpeed: 1, motionIntensity: 1, messageStyle: "bubble", controlRadius: 10, shadow: "soft", density: "comfortable", motion: "system", colors: {}, typography: defaultTypography } as const;
+const base = { palette: "modera", motionSpeed: 1, motionIntensity: 1, messageStyle: "bubble", controlRadius: 10, shadow: "soft", density: "comfortable", motion: "system", colors: {}, typography: defaultTypography } as const;
 export const appearancePresets: Record<AppearancePreset, Readonly<Appearance>> = {
   modera: { ...base, layout: "separated", execution: "cards", outerSpacing: 8, panelGap: 12, panelRadius: 18, sidebarWidth: 256, conversationWidth: 800, conversationPadding: 20 },
-  codex: { ...base, shadow: "none", layout: "connected", execution: "timeline", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 260, conversationWidth: 800, conversationPadding: 20 },
-  compact: { ...base, controlRadius: 6, shadow: "none", density: "compact", layout: "connected", execution: "compact", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 224, conversationWidth: 760, conversationPadding: 16 },
-  soft: { ...base, controlRadius: 14, layout: "separated", execution: "cards", outerSpacing: 12, panelGap: 16, panelRadius: 24, sidebarWidth: 264, conversationWidth: 840, conversationPadding: 24 },
+  codex: { ...base, palette: "codex", shadow: "none", layout: "connected", execution: "timeline", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 260, conversationWidth: 800, conversationPadding: 20 },
+  compact: { ...base, palette: "graphite", controlRadius: 6, shadow: "none", density: "compact", layout: "connected", execution: "compact", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 224, conversationWidth: 760, conversationPadding: 16 },
+  soft: { ...base, palette: "warm", controlRadius: 14, layout: "separated", execution: "cards", outerSpacing: 12, panelGap: 16, panelRadius: 24, sidebarWidth: 264, conversationWidth: 840, conversationPadding: 24 },
 };
+export const appearancePresetAccents: Record<AppearancePreset, string> = { modera: "#3978f6", codex: "#10a37f", compact: "#7c6cf2", soft: "#d16f4d" };
 /** Validate persisted or imported configuration before using it as CSS. */
 export function resolveAppearance(input: unknown = {}): Appearance {
   const value = input && typeof input === "object" && !Array.isArray(input) ? input as Partial<Appearance> : {};
@@ -76,6 +78,7 @@ export function resolveAppearance(input: unknown = {}): Appearance {
     return typeof candidate === "number" && Number.isFinite(candidate) ? Math.min(max, Math.max(min, candidate)) : defaults[key] as number;
   };
   return {
+    palette: value.palette === "codex" || value.palette === "graphite" || value.palette === "warm" ? value.palette : "modera",
     messageStyle: value.messageStyle === "plain" ? "plain" : "bubble",
     typography: resolveTypography(value.typography),
     controlRadius: number("controlRadius", 0, 24),
@@ -105,6 +108,13 @@ export function parseAppearance(text: string): Appearance {
 export function appearanceVariables(value: Appearance): CSSProperties {
   const fonts = { system: 'system-ui, "Segoe UI", "Microsoft YaHei UI", sans-serif', noto: '"Noto Sans SC", "Microsoft YaHei", sans-serif', yahei: '"Microsoft YaHei UI", sans-serif' };
   const typography = value.typography;
+  const palettes = {
+    modera: { page: "light-dark(#ffffff,#17191d)", card: "light-dark(#ffffff,#20232a)", control: "light-dark(#fbfcfe,#252830)", ink: "light-dark(#191b20,#ecedf0)", line: "light-dark(rgba(35,40,52,.10),rgba(238,241,248,.10))", soft: "light-dark(rgba(30,38,55,.055),rgba(255,255,255,.065))" },
+    codex: { page: "light-dark(#ffffff,#171717)", card: "light-dark(#f7f7f7,#212121)", control: "light-dark(#eeeeee,#2a2a2a)", ink: "light-dark(#202123,#ececec)", line: "light-dark(#e5e5e5,#383838)", soft: "light-dark(#f1f1f1,#272727)" },
+    graphite: { page: "light-dark(#f7f8fa,#15171b)", card: "light-dark(#ffffff,#1d2026)", control: "light-dark(#f0f2f5,#252931)", ink: "light-dark(#20242b,#eef0f4)", line: "light-dark(#dfe2e8,#343840)", soft: "light-dark(#eceff3,#252931)" },
+    warm: { page: "light-dark(#fffaf7,#1d1917)", card: "light-dark(#faf1eb,#27211e)", control: "light-dark(#f5e8df,#302824)", ink: "light-dark(#302722,#f3ebe6)", line: "light-dark(#e8d9cf,#453a34)", soft: "light-dark(#f2e5dc,#342b27)" },
+  } as const;
+  const palette = palettes[value.palette];
   return {
     "--mu-motion-time-scale": 1 / value.motionSpeed,
     "--mu-font": fonts[typography.uiFont],
@@ -116,9 +126,11 @@ export function appearanceVariables(value: Appearance): CSSProperties {
     "--mu-conversation-width": `${value.conversationWidth}px`, "--mu-conversation-padding": `${value.conversationPadding}px`,
     "--mu-control-radius": `${value.controlRadius}px`,
     "--mu-elevation": value.shadow === "none" ? "none" : "0 12px 32px rgb(25 35 55 / .07)",
-    ...(value.colors.background ? { "--mu-page": value.colors.background } : {}),
-    ...(value.colors.surface ? { "--mu-card": value.colors.surface, "--mu-control": value.colors.surface } : {}),
-    ...(value.colors.text ? { "--mu-ink": value.colors.text } : {}),
-    ...(value.colors.border ? { "--mu-line": value.colors.border } : {}),
+    "--mu-page": value.colors.background ?? palette.page,
+    "--mu-card": value.colors.surface ?? palette.card,
+    "--mu-control": value.colors.surface ?? palette.control,
+    "--mu-ink": value.colors.text ?? palette.ink,
+    "--mu-line": value.colors.border ?? palette.line,
+    "--mu-soft": palette.soft,
   } as CSSProperties;
 }

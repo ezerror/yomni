@@ -52,8 +52,7 @@ export function ThemeSettings(): React.JSX.Element {
         </Button>
       }
     >
-      <SettingsColumns columns={2}>
-        <AppearanceSettings />
+      <SettingsColumns columns={1} className="theme-settings-stack">
         <SettingsPanel title={label("显示", "Display")} variant="preferences">
           <Form>
             <FormItem
@@ -87,6 +86,7 @@ export function ThemeSettings(): React.JSX.Element {
             </FormItem>
           </Form>
         </SettingsPanel>
+        <AppearanceSettings />
         <TypographySettings />
       </SettingsColumns>
       <ThemePreview />

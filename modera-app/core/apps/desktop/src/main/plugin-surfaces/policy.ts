@@ -32,6 +32,10 @@ export const boundsSchema = z
       .string()
       .regex(/^#[0-9a-fA-F]{3,8}$/)
       .optional(),
+    colors: z.object({
+      page: z.string().max(64).optional(), card: z.string().max(64).optional(), control: z.string().max(64).optional(),
+      ink: z.string().max(64).optional(), muted: z.string().max(64).optional(), line: z.string().max(64).optional(), soft: z.string().max(64).optional(),
+    }).strict().optional(),
     x: z.number().int().min(0),
     y: z.number().int().min(0),
     width: z.number().int().min(0).max(8000),

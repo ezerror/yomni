@@ -4,6 +4,7 @@ test('motion preferences persist while preserving interactive drafts', async ({ 
   await page.goto('/#/sample/theme');
   const draft = page.getByRole('textbox', { name: '补充回答', exact: true });
   await draft.fill('保持输入');
+  await page.locator('summary').filter({ hasText: '动画' }).click();
   for (const [label, option] of [['动画速度', '快速'], ['动画幅度', '轻微'], ['动画', '减少动态效果']]) {
     await page.getByRole('combobox', { name: label, exact: true }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
@@ -11,6 +12,7 @@ test('motion preferences persist while preserving interactive drafts', async ({ 
   }
   await expect(page.locator('.site-root')).toHaveAttribute('data-motion', 'reduced');
   await page.reload();
+  await page.locator('summary').filter({ hasText: '动画' }).click();
   await expect(page.getByRole('combobox', { name: '动画速度', exact: true })).toContainText('快速');
   await expect(page.getByRole('combobox', { name: '动画幅度', exact: true })).toContainText('轻微');
   await expect(page.locator('.site-root')).toHaveAttribute('data-motion', 'reduced');
@@ -224,6 +226,7 @@ test('complete theme imports, persists and exports mode and accent', async ({ pa
   await expect(page.locator('.site-root')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'compact');
   expect(await page.locator('.site-root').evaluate(node => getComputedStyle(node).getPropertyValue('--mu-accent').trim())).toBe('#a855f7');
+  await page.locator('summary').filter({ hasText: '导入、导出与重置' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出配置', exact: true }).click();
   const stream = await (await downloading).createReadStream();
@@ -234,8 +237,7 @@ test('complete theme imports, persists and exports mode and accent', async ({ pa
 
 test('appearance preset, overrides and import survive reload', async ({ page }) => {
   await page.goto('/#/sample/theme');
-  await page.getByRole('combobox', { name: '风格预设', exact: true }).click();
-  await page.getByRole('option', { name: 'Codex', exact: true }).click();
+  await page.getByRole('button', { name: 'Codex', exact: true }).click();
   await expect(page.locator('.site-root')).toHaveAttribute('data-layout', 'connected');
   await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'timeline');
   await page.getByRole('combobox', { name: '执行过程', exact: true }).click();
@@ -246,6 +248,7 @@ test('appearance preset, overrides and import survive reload', async ({ page }) 
   await page.getByLabel('导入配置', { exact: true }).setInputFiles({ name: 'appearance.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, appearance: { layout: 'separated', panelGap: 22, execution: 'compact' } })) });
   await expect(page.locator('.site-root')).toHaveAttribute('data-layout', 'separated');
   await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'compact');
+  await page.locator('summary').filter({ hasText: '尺寸与形状' }).click();
   await expect(page.getByRole('spinbutton', { name: '两栏间距', exact: true })).toHaveValue('22');
 });
 

@@ -57,11 +57,23 @@ export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
     const top = document.elementFromPoint(px!, py!);
     return top === element || !!(top && element.contains(top));
   });
+  const style = getComputedStyle(element);
+  const probe = document.createElement("span");
+  probe.style.position = "fixed";
+  probe.style.visibility = "hidden";
+  element.append(probe);
+  const color = (name: string) => {
+    probe.style.color = `var(${name})`;
+    return getComputedStyle(probe).color || style.getPropertyValue(name).trim();
+  };
+  const colors = { page: color("--mu-page"), card: color("--mu-card"), control: color("--mu-control"), ink: color("--mu-ink"), muted: color("--mu-muted"), line: color("--mu-line"), soft: color("--mu-soft") };
+  probe.remove();
   return {
     accent:
       getComputedStyle(element).getPropertyValue("--mu-accent").trim() ||
       getComputedStyle(element).getPropertyValue("--accent").trim() ||
       "#3977f6",
+    colors,
     x: Math.max(0, x),
     y: Math.max(0, y),
     width: Math.max(0, width),

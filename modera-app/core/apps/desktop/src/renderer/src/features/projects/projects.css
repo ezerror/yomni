@@ -80,14 +80,6 @@
   overflow-wrap: anywhere;
 }
 
-:root[data-theme="dark"] .project-row:hover,
-:root[data-theme="dark"] .project-row.active {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-:root[data-theme="dark"] .project-row.active {
-  color: var(--accent);
-}
 :root[data-theme="dark"] .project-picker select,
 :root[data-theme="dark"] .project-picker input,
 :root[data-theme="dark"] .project-picker form button {

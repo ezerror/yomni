@@ -19,8 +19,8 @@ try {
  await page.getByRole('button',{name:'主题设置',exact:true}).click();
  const previewAnswer = page.getByRole('textbox',{name:'补充回答',exact:true});
  await previewAnswer.fill('关注科技');
- await page.getByRole('combobox',{name:'风格预设',exact:true}).click();
- await page.getByRole('option',{name:'Codex',exact:true}).click();
+ await page.getByRole('button',{name:'Codex',exact:true}).click();
+ await expect.poll(()=>page.locator('.desktop-appearance').evaluate(node=>getComputedStyle(node).getPropertyValue('--mu-accent').trim().toLowerCase())).toBe('#10a37f');
  await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-layout','connected');
  await expect(page.locator('.shell')).toHaveCSS('gap','0px');
  await page.getByRole('combobox',{name:'执行过程',exact:true}).click();

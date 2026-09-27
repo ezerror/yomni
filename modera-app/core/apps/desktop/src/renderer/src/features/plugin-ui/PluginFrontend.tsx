@@ -3,6 +3,7 @@ import type { PluginUiRequest } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import "./frontend.css";
 import { frontendBounds } from "./frontend-layout";
+import { THEME_CHANGE_EVENT } from "../../app/theme";
 
 /** The placeholder owns layout; a plugin never sends geometry or styles to the application. */
 export function PluginFrontend({
@@ -63,6 +64,14 @@ export function PluginFrontend({
           id = created;
           previousStage = "";
           setError("");
+          const mountedBounds = frontendBounds(element);
+          await window.modera.surfaces.layout(created, mountedBounds);
+          previous = JSON.stringify(mountedBounds);
+          const stageState = stageRef.current;
+          if (stageState) {
+            await window.modera.surfaces.updateStage(created, stageState);
+            previousStage = JSON.stringify(stageState);
+          }
         } catch (cause) {
           if (alive) setError(String(cause));
           alive = false;
@@ -118,7 +127,7 @@ export function PluginFrontend({
       void update();
     };
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, {
+    observer.observe(document.documentElement, {
       subtree: true,
       childList: true,
       attributes: true,
@@ -138,6 +147,11 @@ export function PluginFrontend({
     document.addEventListener("pointerdown", schedule, true);
     document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", schedule);
+    const onThemeChange = () => {
+      previous = "";
+      void update();
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
     void update();
     return () => {
       alive = false;
@@ -149,6 +163,7 @@ export function PluginFrontend({
       resizeObserver.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
       document.removeEventListener("scroll", onScroll, true);
       if (id) void window.modera.surfaces.close(id).catch(() => {});
     };

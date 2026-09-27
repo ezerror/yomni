@@ -1,4 +1,4 @@
-.desktop-appearance{min-height:0;height:calc(100dvh - 38px);font-family:var(--font-ui-family);font-size:var(--font-ui)}
+.desktop-appearance{min-height:0;height:calc(100dvh - 38px);font-family:var(--font-ui-family);font-size:var(--font-ui);--app-bg:var(--mu-soft);--surface:var(--mu-page);--surface-hover:var(--mu-soft);--text:var(--mu-ink);--text-secondary:var(--mu-muted);--text-muted:var(--mu-muted);--border:var(--mu-line);--border-strong:var(--mu-line);--accent:var(--mu-accent);--accent-soft:color-mix(in srgb,var(--mu-accent) 12%,var(--mu-page));--button-primary:var(--mu-accent)}
 .desktop-appearance .shell{grid-template-columns:var(--mu-chat-sidebar-width) minmax(0,1fr);gap:var(--mu-chat-panel-gap);padding:var(--mu-chat-outer-spacing);height:100%}
 .desktop-appearance .shell>.sidebar,.desktop-appearance .workspace{border-radius:var(--mu-chat-panel-radius)}
 .desktop-appearance[data-layout=connected] .shell>.sidebar{border-left:0;border-top:0;border-bottom:0;box-shadow:none}
@@ -24,3 +24,5 @@
 .desktop-appearance .shell.mu-chat-app{display:flex;min-height:0}
 .desktop-appearance .mu-chat-app-main>.content-slot{flex:1}
 .desktop-appearance .mu-chat-app-main .workspace{border:0;border-radius:0;box-shadow:none;background:transparent}
+.desktop-appearance .mu-chat-topbar,
+.desktop-appearance .mu-panel-dock-header{border-color:var(--mu-line);background:color-mix(in srgb,var(--mu-page) 94%,var(--mu-soft));color:var(--mu-ink)}

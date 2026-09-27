@@ -31,6 +31,11 @@
 .desktop-settings-ui .plugin-manager-content::-webkit-scrollbar {
   display: none;
 }
+.desktop-settings-ui input:not([type="checkbox"]):not([type="radio"]),
+.desktop-settings-ui select,
+.desktop-settings-ui textarea {
+  background-color: var(--mu-control) !important;
+}
 .desktop-settings-ui .mu-animated-sidebar-item[aria-current="page"] {
   color: var(--mu-accent);
 }
@@ -106,6 +111,7 @@
   padding: 24px 12px;
   gap: 6px;
   border-right: 1px solid light-dark(#edf0f4, var(--border));
+  background: var(--mu-page);
 }
 .settings-nav > button {
   display: flex;
@@ -121,8 +127,8 @@
 }
 .settings-nav > button[aria-current="page"],
 .settings-button.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--mu-accent) 12%, var(--mu-page));
+  color: var(--mu-accent);
 }
 .settings-nav-note {
   display: flex;
@@ -444,7 +450,7 @@
   display: none;
   width: 100%;
   height: 100%;
-  background: var(--surface);
+  background: var(--mu-page);
 }
 .plugin-settings-layer.active {
   display: block;

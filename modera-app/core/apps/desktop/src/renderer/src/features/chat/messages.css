@@ -17,7 +17,7 @@
   max-width: 80%;
   padding: 12px 18px;
   border-radius: 18px;
-  background: light-dark(#f3f4f6,var(--surface-hover));
+  background: var(--mu-soft);
   white-space: pre-wrap;
 }
 .message-row.user[data-variant="plain"] {
@@ -201,8 +201,8 @@
   margin-bottom: 32px;
 }
 .message-row.user .message-content {
-  background: linear-gradient(110deg, #edf3fb, #f2f5fa);
-  border: 1px solid light-dark(#e7edf5,var(--border-strong));
+  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
+  border: 1px solid color-mix(in srgb, var(--mu-accent) 15%, var(--mu-line));
   border-radius: 18px 18px 5px 18px;
   color: var(--text);
   padding: 12px 18px;

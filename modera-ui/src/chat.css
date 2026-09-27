@@ -26,7 +26,7 @@
 .mu-conversation-list-item{overflow:hidden;width:100%;padding:9px 11px;border:0;border-radius:var(--mu-control-radius,9px);background:transparent;color:var(--mu-muted);font:inherit;font-size:var(--mu-ui-size,14px);text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .mu-conversation-list-item:hover{background:var(--mu-soft);color:var(--mu-ink)}
 .mu-conversation-list-item[aria-current=page]{background:color-mix(in srgb,var(--mu-accent) 9%,var(--mu-page));color:var(--mu-accent);font-weight:600}
-.mu-chat-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;height:52px;padding:0 20px;border-bottom:1px solid var(--mu-line)}
+.mu-chat-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;height:52px;padding:0 20px;border-bottom:1px solid var(--mu-line);background:color-mix(in srgb,var(--mu-page) 94%,var(--mu-soft));color:var(--mu-ink)}
 .mu-chat-topbar strong{overflow:hidden;color:var(--mu-ink);font-size:calc(var(--mu-ui-size,14px) - 1px);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .mu-chat-topbar-actions{display:flex;align-items:center;gap:7px}
 .mu-chat-stage{display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto;scrollbar-gutter:stable both-edges;scrollbar-width:thin}

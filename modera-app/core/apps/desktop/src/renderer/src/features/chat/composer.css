@@ -72,12 +72,12 @@
   right: 0;
   width: 245px;
   padding: 14px;
-  border: 1px solid light-dark(#e4e7ed, var(--border));
+  border: 1px solid var(--mu-line);
   border-radius: 10px;
-  background: light-dark(white, var(--surface));
+  background: var(--mu-card);
   box-shadow: 0 5px 20px #00000012;
   z-index: 20;
-  color: light-dark(#555b66, var(--text-secondary));
+  color: var(--mu-muted);
   font-size: 12px;
 }
 .context-usage:hover .context-tooltip,
@@ -94,7 +94,7 @@
   display: block;
   margin-top: 10px;
   line-height: 1.5;
-  color: light-dark(#747b87, var(--text-muted));
+  color: var(--mu-muted);
 }
 
 .context-usage > button {
@@ -104,24 +104,18 @@
   width: auto;
   height: 30px;
   padding: 3px 8px 3px 5px;
-  border: 1px solid light-dark(#e4e9f1, var(--border-strong));
+  border: 1px solid var(--mu-line);
   border-radius: 16px;
-  background: light-dark(
-    #f7f9fc,
-    color-mix(in srgb, #f7f9fc 12%, var(--surface))
-  );
-  color: light-dark(#63748e, var(--text-secondary));
+  background: var(--mu-soft);
+  color: var(--mu-muted);
   transition:
     background 160ms,
     border-color 160ms;
 }
 .context-usage > button:hover,
 .context-usage > button:focus-visible {
-  background: light-dark(
-    #edf2fa,
-    color-mix(in srgb, #edf2fa 12%, var(--surface))
-  );
-  border-color: light-dark(#cbd7e9, var(--border-strong));
+  background: color-mix(in srgb, var(--mu-accent) 12%, var(--mu-page));
+  border-color: color-mix(in srgb, var(--mu-accent) 28%, var(--mu-line));
 }
 .context-usage svg {
   position: static;
@@ -135,13 +129,13 @@
   text-align: center;
 }
 .context-fill {
-  stroke: #8098ba;
+  stroke: var(--mu-accent);
   transition:
     stroke-dasharray 450ms ease,
     stroke 250ms;
 }
 .context-track {
-  stroke: #e2e8f1;
+  stroke: var(--mu-line);
 }
 .context-usage.near-limit .context-fill {
   stroke: #bb965c;
@@ -154,16 +148,16 @@
 }
 .context-tooltip strong {
   display: block;
-  color: light-dark(#303947, var(--text));
+  color: var(--mu-ink);
   margin-bottom: 12px;
   font-size: 13px;
 }
 .context-tooltip > div > span:last-child {
-  color: light-dark(#374256, var(--text));
+  color: var(--mu-ink);
   font-variant-numeric: tabular-nums;
 }
 .context-tooltip small {
-  border-top: 1px solid light-dark(#edf0f4, var(--border));
+  border-top: 1px solid var(--mu-line);
   padding-top: 10px;
 }
 .context-usage.compacting .context-fill {
@@ -199,9 +193,7 @@
 :root[data-theme="dark"] .context-track {
   stroke: #383b41;
 }
-:root[data-theme="dark"] .context-fill {
-  stroke: #86a6d8;
-}
+:root[data-theme="dark"] .context-fill { stroke:var(--mu-accent); }
 
 .attachment-list {
   display: flex;
