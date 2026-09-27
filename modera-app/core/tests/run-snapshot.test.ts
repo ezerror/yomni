@@ -59,16 +59,16 @@ it("merges a host snapshot with buffered events without dropping identity or dup
   const atRead = live.merge([snapshot]);
   listener(
     live.apply({
-      type: "run.pause",
+      type: "run.compaction",
       runId: snapshot.runId,
       sessionId: snapshot.sessionId,
-      state: "paused",
+      state: "running",
     }),
   );
   resolve(atRead);
   await Promise.resolve();
   expect(state).toMatchObject({ runId: "r", content: "first" });
-  expect(delivered.map((event) => event.type)).toEqual(["run.pause"]);
+  expect(delivered.map((event) => event.type)).toEqual(["run.compaction"]);
   off();
 });
 it("keeps tool state in the active snapshot and clears it after persistence", () => {

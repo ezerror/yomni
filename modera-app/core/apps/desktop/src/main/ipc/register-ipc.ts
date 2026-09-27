@@ -120,28 +120,31 @@ export function registerIpc(
   ipcMain.handle("runs:cancel", (_event, runId: RunId) =>
     runs.cancel(idSchema.parse(runId) as RunId),
   );
-  ipcMain.handle("runs:pause", (_event, runId: RunId) =>
-    runs.pause(idSchema.parse(runId) as RunId),
-  );
-  ipcMain.handle("runs:resume", (_event, runId: RunId) =>
-    runs.resume(idSchema.parse(runId) as RunId),
-  );
   ipcMain.handle("runs:enqueue", (_event, raw: unknown) => {
     const input = z
       .object({
-        timing: z.enum(["safe-boundary", "after-turn"]).optional(),
         runId: idSchema,
         sessionId: idSchema,
         projectId: z.string().min(1),
         content: z.string().trim().max(100_000),
         attachmentIds: z.array(idSchema).max(8).default([]),
+        timing: z.enum(["after-turn", "steer"]).optional(),
       })
       .strict()
       .parse(raw);
     return runs.enqueue({
-      ...input,
+      projectId: input.projectId,
+      content: input.content,
+      attachmentIds: input.attachmentIds,
+      ...(input.timing ? { timing: input.timing } : {}),
       runId: input.runId as RunId,
       sessionId: input.sessionId as SessionId,
     });
+  });
+  ipcMain.handle("runs:steer-queued", (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Host window required");
+    const input = z.object({ runId: idSchema, sessionId: idSchema, projectId: z.string().min(1), messageId: idSchema }).strict().parse(raw);
+    return runs.steerQueued({ ...input, runId: input.runId as RunId, sessionId: input.sessionId as SessionId });
   });
 }

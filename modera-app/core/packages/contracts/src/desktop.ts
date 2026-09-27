@@ -28,9 +28,10 @@ export interface DesktopApi {
   readonly attachments: {
     resolve(ids: readonly string[]): Promise<readonly import("./session").Attachment[]>;
     thumbnail(id: string): Promise<string | null>;
+    preview(id: string): Promise<string | null>;
     pick(): Promise<readonly import("./session").Attachment[]>;
     upload(
-      files: readonly { name: string; bytes: Uint8Array }[],
+      files: readonly { name: string; bytes: Uint8Array; previewText?: string }[],
     ): Promise<readonly import("./session").Attachment[]>;
   };
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
@@ -192,16 +193,15 @@ export interface DesktopApi {
   readonly runs: {
     interruptWithQueued(input: Omit<StartRunInput, "content" | "attachmentIds"> & { messageId: string }): Promise<StartedRun>;
     retryQueued(input: Omit<StartRunInput, "content" | "attachmentIds">): Promise<StartedRun>;
+    steerQueued(input: { runId: RunId; sessionId: SessionId; projectId: string; messageId: string }): Promise<void>;
     list(): Promise<readonly RunSnapshot[]>;
-    pause(runId: RunId): Promise<boolean>;
-    resume(runId: RunId): Promise<boolean>;
     enqueue(input: {
-      timing?: "safe-boundary" | "after-turn";
       runId: RunId;
       sessionId: SessionId;
       projectId: string;
       content: string;
       attachmentIds?: readonly string[];
+      timing?: "after-turn" | "steer";
     }): Promise<void>;
     start(input: StartRunInput): Promise<StartedRun>;
     cancel(runId: RunId): Promise<boolean>;

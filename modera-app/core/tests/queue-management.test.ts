@@ -65,19 +65,29 @@ it("rejects cross-project and invalid edits", async () => {
   expect((await service.get(id))?.pendingInputs).toHaveLength(3);
 });
 
-it("does not consume or overtake after-turn messages at a safe boundary", async () => {
+it("reads legacy queued messages in FIFO order without a timing boundary", async () => {
   const { service, id } = await fixture();
   const initial = await service.readPendingInputs(id, () => {});
   await service.appendToolTurn(id, initial);
   await service.queueInput(id, "p", user("safe"), () => true);
   await service.queueInput(id, "p", { ...user("later"), queueTiming: "after-turn" }, () => true);
   await service.queueInput(id, "p", user("behind"), () => true);
-  const safe = await service.readPendingInputs(id, () => {}, true, Infinity, true);
-  expect(safe.map(message => message.id)).toEqual(["safe"]);
-  await service.appendToolTurn(id, safe);
-  let closed = false;
-  expect(await service.readPendingInputs(id, () => { closed = true; }, true, Infinity, true)).toEqual([]);
-  expect(closed).toBe(true);
+  expect((await service.readPendingInputs(id, () => {}, false)).map(message => message.id)).toEqual(["safe", "later", "behind"]);
   await service.changeQueuedInput(id, "p", "later", { content: "still editable" });
-  expect((await service.readPendingInputs(id, () => {}, false)).map(message => message.id)).toEqual(["later", "behind"]);
+  expect((await service.readPendingInputs(id, () => {}, false)).map(message => message.id)).toEqual(["safe", "later", "behind"]);
+});
+
+it("does not fold pending instructions into an unrelated new run", async () => {
+  const { service, id } = await fixture();
+  await service.beginRun(id, "p", user("new-turn"), {
+    version: 1,
+    runId: "new-run" as import("@modera/contracts").RunId,
+    status: "starting",
+    phase: "model",
+    startedAt: "now",
+    updatedAt: "now",
+  });
+  const conversation = await service.get(id);
+  expect(conversation?.messages.map(message => message.id)).toEqual(["initial", "new-turn"]);
+  expect(conversation?.pendingInputs?.map(message => message.id)).toEqual(["a", "b", "c"]);
 });

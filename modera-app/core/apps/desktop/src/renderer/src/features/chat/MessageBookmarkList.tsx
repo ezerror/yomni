@@ -8,6 +8,7 @@ export function MessageBookmarkList({ conversation, onJump }: {
   const { t } = useTranslation("core");
   const ids = new Set(conversation.bookmarkedMessageIds ?? []);
   const messages = conversation.messages.filter(message => ids.has(message.id));
+  if (!messages.length) return <></>;
   return <details className="message-bookmarks">
     <summary>{t("conversation.bookmarks")} ({messages.length})</summary>
     {messages.length ? <ul>{messages.map(message => <li key={message.id}>

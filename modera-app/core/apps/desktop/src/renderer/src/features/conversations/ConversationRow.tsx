@@ -1,6 +1,5 @@
 import {
   LoaderCircle,
-  Pause,
   MessageCircleQuestion,
   AlertCircle,
   Archive,
@@ -20,7 +19,7 @@ import type { BackgroundTask } from "@modera/contracts";
 export type ConversationAction = "pin" | "archive" | "rename" | "delete";
 interface Props {
   readonly background?: readonly BackgroundTask[];
-  readonly activity?: "running" | "waiting" | "failed" | "paused" | undefined;
+  readonly activity?: "running" | "waiting" | "failed" | undefined;
   readonly item: ConversationSummary;
   readonly active: boolean;
   readonly busy: boolean;
@@ -94,9 +93,7 @@ export function ConversationRow({
               <span
                 className={`conversation-activity ${activity}`}
                 title={
-                  activity === "paused"
-                    ? t("conversation.pausedShort")
-                    : activity === "running"
+                  activity === "running"
                       ? "运行中 / Running"
                       : activity === "waiting"
                         ? "等待你的回答 / Waiting for you"
@@ -104,9 +101,7 @@ export function ConversationRow({
                 }
                 role="status"
               >
-                {activity === "paused" ? (
-                  <Pause size={15} />
-                ) : activity === "running" ? (
+                {activity === "running" ? (
                   <LoaderCircle size={15} />
                 ) : activity === "waiting" ? (
                   <MessageCircleQuestion size={15} />

@@ -1,11 +1,12 @@
 import { ChatAttachments, ChatToolbarButton, PromptInputSurface, PromptInputTextarea, PromptInputToolbar, PromptInputActions, PromptInputSubmit } from "@modera/ui";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Square, Pause, Play, Paperclip, X } from "lucide-react";
+import { ArrowUp, Square, Paperclip, FileText, X, Command, Puzzle, MessageSquarePlus, Brain, Gauge, Settings, Plus, Check, CornerDownLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
 import { ContextUsage } from "./ContextUsage";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
+import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { useComposerCommands } from "./useComposerCommands";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
@@ -38,8 +39,6 @@ interface Props {
   readonly onAttachmentError?: (error: string) => void;
   readonly context?: import("@modera/contracts").RunMetrics["context"];
   readonly compacting?: boolean;
-  readonly pause?: "running" | "requested" | "paused";
-  readonly onPause?: () => void;
   readonly input: string;
   readonly onInput: (value: string) => void;
   readonly selection: ModelSelection;
@@ -48,6 +47,7 @@ interface Props {
   readonly running: boolean;
   readonly pending: boolean;
   readonly onSend: () => void;
+  readonly onSteer: () => void;
   readonly onCancel: () => void;
   readonly onSettings: () => void;
 }
@@ -64,8 +64,6 @@ export function ChatComposer({
   onAttachmentError,
   context,
   compacting = false,
-  pause = "running",
-  onPause,
   input,
   onInput,
   selection,
@@ -74,6 +72,7 @@ export function ChatComposer({
   running,
   pending,
   onSend,
+  onSteer,
   onCancel,
   onSettings,
 }: Props): React.JSX.Element {
@@ -137,14 +136,23 @@ export function ChatComposer({
   const attachmentsDisabled =
     external && !cliConfig?.cliImages && !cliConfig?.cliFiles;
   const mounted = useRef(true);
+  const utilityMenu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (utilityMenu.current?.open && !utilityMenu.current.contains(event.target as Node)) utilityMenu.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
   const uploadPending = useRef(false);
   const [uploading, setUploading] = useState(false);
+  const [previewImage, setPreviewImage] = useState<import("@modera/contracts").Attachment | null>(null);
   const [pasteNotice, setPasteNotice] = useState("");
   const [sendKey, setSendKey] = useState(() => {
     try {
@@ -157,18 +165,13 @@ export function ChatComposer({
   });
   const historyIndex = useRef(-1);
   const historyDraft = useRef("");
-  const [largePaste, setLargePaste] = useState<{
-    text: string;
-    start: number;
-    end: number;
-  } | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (!pasteNotice) return;
     const timer = window.setTimeout(() => setPasteNotice(""), 3000);
     return () => window.clearTimeout(timer);
   }, [pasteNotice]);
-  async function attach(files?: Iterable<File>) {
+  async function attach(files?: Iterable<File>, pastedText?: string) {
     if (attachmentsDisabled || uploadPending.current || pending || commandBusy) return;
     uploadPending.current = true;
     setUploading(true);
@@ -186,6 +189,7 @@ export function ChatComposer({
               selectedFiles.map(async (file, index) => ({
                 name: uploadName(file, index),
                 bytes: new Uint8Array(await file.arrayBuffer()),
+                ...(index === 0 && pastedText ? { previewText: pastedText.trim().replace(/\s+/g, " ").slice(0, 120) } : {}),
               })),
             ),
           )
@@ -217,15 +221,18 @@ export function ChatComposer({
       if (mounted.current) setUploading(false);
     }
   }
-  async function attachLargePaste(text: string): Promise<void> {
+  async function attachLargePaste(text: string, start: number, end: number, original: string): Promise<void> {
     const added = await attach([
       new File([text], `pasted-text-${Date.now()}.md`, {
         type: "text/markdown",
       }),
-    ]);
-    if (added && mounted.current) {
-      setLargePaste(null);
+    ], text);
+    if (!mounted.current) return;
+    if (added) {
       setPasteNotice(t("attachments.largePasteAttached"));
+    } else {
+      // Never discard clipboard content when the managed attachment cannot be saved.
+      onInput(original.slice(0, start) + text + original.slice(end));
     }
   }
   return (
@@ -243,12 +250,15 @@ export function ChatComposer({
     >
       {!!attachments.length && (
         <div className="attachment-list">
-          {attachments.map((file) => (
-            <span className="attachment-chip" key={file.id}>
-              <AttachmentThumbnail file={file} />
-              {file.name} · {Math.ceil(file.size / 1024)} KB
+          {attachments.map((file) => {
+            const pasted = file.name.startsWith("pasted-text-") && file.mimeType === "text/markdown";
+            const image = file.mimeType.startsWith("image/");
+            return <span className={`attachment-chip${image ? " attachment-chip-image" : ""}${pasted ? " attachment-chip-pasted-text" : ""}`} key={file.id}>
+              {pasted ? <span className="attachment-pasted-icon"><FileText size={20} aria-hidden="true" /></span> : image ? <button type="button" className="attachment-image-open" aria-label={t("attachments.openImage", { name: file.name })} onClick={() => setPreviewImage(file)}><AttachmentThumbnail file={file} /></button> : <FileText size={20} aria-hidden="true" />}
+              <span className="attachment-chip-label" title={pasted ? file.previewText : file.name}>{pasted ? (file.previewText || t("attachments.pastedText")) : file.name}<small>{pasted ? t("attachments.pastedText") : `${Math.ceil(file.size / 1024)} KB`}</small></span>
               <button
                 type="button"
+                className="attachment-remove"
                 aria-label={t("attachments.remove", { name: file.name })}
                 disabled={pending || uploading || commandBusy}
                 onClick={() =>
@@ -259,21 +269,22 @@ export function ChatComposer({
               >
                 <X size={13} />
               </button>
-            </span>
-          ))}
+            </span>;
+          })}
         </div>
       )}
+      <AttachmentImagePreview file={previewImage} onClose={() => setPreviewImage(null)} />
       {!!references.length && <div className="attachment-list">{references.map(item => <span className="attachment-chip" key={JSON.stringify([item.providerId, item.resourceId])}>@{item.title}<button type="button" disabled={pending || commandBusy} aria-label={t("attachments.remove", { name: item.title })} onClick={() => onReferences(references.filter(value => value !== item))}><X size={13} /></button></span>)}</div>}
       {pasteNotice && (
         <p className="composer-notice" role="status">
           {pasteNotice}
         </p>
       )}
-      {uploading && <div role="status" className="composer-notice"><progress aria-label={t("attachments.uploading")} /> {t("attachments.uploading")}</div>}
+      {uploading && <div role="status" className="composer-notice">{t("attachments.uploading")}</div>}
       <PromptInputTextarea
         onSelect={event => setCaret(event.currentTarget.selectionStart)}
         aria-controls={commands.open ? "composer-command-list" : undefined}
-        readOnly={!!largePaste || commandBusy}
+        readOnly={uploading || commandBusy}
         ref={textarea}
         value={input}
         aria-label={t("conversation.inputLabel")}
@@ -288,8 +299,7 @@ export function ChatComposer({
           onInput(event.target.value);
         }}
         onPaste={(event) => {
-          // A pending review owns its clipboard payload until explicitly resolved.
-          if (largePaste || commandBusy) {
+          if (uploading || commandBusy) {
             event.preventDefault();
             return;
           }
@@ -318,15 +328,11 @@ export function ChatComposer({
             !uploading
           ) {
             event.preventDefault();
-            setLargePaste({
-              text,
-              start: event.currentTarget.selectionStart,
-              end: event.currentTarget.selectionEnd,
-            });
+            void attachLargePaste(text, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, input);
           }
         }}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || largePaste || commandBusy) return;
+          if (event.nativeEvent.isComposing || uploading || commandBusy) return;
           if (mentionOpen && event.key === "Escape") { event.preventDefault(); setMentionDismissed(input); return; }
           if (mentionOpen && !event.shiftKey && ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) { event.preventDefault(); mentionNavigation.current?.key(event.key); return; }
           if (commands.open) {
@@ -364,7 +370,7 @@ export function ChatComposer({
             !event.nativeEvent.isComposing
           ) {
             event.preventDefault();
-            if (!uploading && !largePaste) onSend();
+            if (!uploading) onSend();
           }
         }}
       />
@@ -379,104 +385,40 @@ export function ChatComposer({
         textarea.current?.focus();
       }} />}
       {commands.open && <div id="composer-command-list" role="listbox" aria-label={t("conversation.commands")}>
-        {candidates.map((item, index) => <button type="button" role="option" aria-selected={index === commands.index} key={item.id} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.title} · /{item.aliases?.[0] ?? item.id}</button>)}
+        {candidates.map((item, index) => <button type="button" role="option" aria-selected={index === commands.index} key={item.id} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plugins" ? <Puzzle size={16} aria-hidden="true" /> : item.id === "host.new" ? <MessageSquarePlus size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : item.id === "host.settings" ? <Settings size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span></button>)}
         {!candidates.length && <span>{t("conversation.noCommands")}</span>}
       </div>}
-      {largePaste && (
-        <div
-          className="composer-toolbar"
-          role="group"
-          aria-label={t("attachments.largePasteChoice")}
-        >
-          <span>{t("attachments.largePasteChoice")}</span>
-          <button
-            type="button"
-            disabled={uploading || pending}
-            onClick={() => void attachLargePaste(largePaste.text)}
-          >
-            {t("attachments.asFile")}
-          </button>
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => {
-              onInput(
-                input.slice(0, largePaste.start) +
-                  largePaste.text +
-                  input.slice(largePaste.end),
-              );
-              setLargePaste(null);
-              textarea.current?.focus();
-            }}
-          >
-            {t("attachments.asText")}
-          </button>
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => setLargePaste(null)}
-          >
-            {t("attachments.cancelPaste")}
-          </button>
-        </div>
-      )}
       <PromptInputToolbar>
-        <PromptInputActions>
-          <select
-            aria-label={t("conversation.sendKey")}
-            title={t("conversation.inputHistoryHint")}
-            value={sendKey}
-            onChange={(event) => {
-              const value = event.target.value;
+        <details ref={utilityMenu} className="composer-utility-menu" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
+          <summary role="button" aria-label={t("conversation.composerOptions")} title={t("conversation.composerOptions")}><Plus size={18} /></summary>
+          <div className="composer-utility-popover">
+            <button type="button" disabled={attachmentsDisabled || pending || uploading || commandBusy} onClick={event => { event.currentTarget.closest("details")!.open = false; void attach(); }}>
+              <Paperclip size={15} /><span>{t("attachments.add")}</span>
+            </button>
+            <div className="composer-utility-divider" />
+            <span className="composer-utility-heading">{t("conversation.sendKey")}</span>
+            {(["enter", "modified"] as const).map(value => <button type="button" key={value} aria-pressed={sendKey === value} onClick={event => {
               setSendKey(value);
-              try {
-                localStorage.setItem("modera.composer.sendKey", value);
-              } catch {
-                /* Keep the session preference when storage is unavailable. */
-              }
-            }}
-          >
-            <option value="enter">{t("conversation.sendEnter")}</option>
-            <option value="modified">{t("conversation.sendModified")}</option>
-          </select>
-          <ChatToolbarButton
-            type="button"
-            aria-label={t("attachments.add")}
-            title={t("attachments.help")}
-            disabled={attachmentsDisabled || pending || uploading || commandBusy}
-            onClick={() => void attach()}
-          >
-            <Paperclip size={16} />
-            {uploading ? "…" : null}
-          </ChatToolbarButton>
-          {running && !external && onPause && (
-            <ChatToolbarButton
+              try { localStorage.setItem("modera.composer.sendKey", value); } catch { /* Session preference still applies. */ }
+              event.currentTarget.closest("details")!.open = false;
+            }}><CornerDownLeft size={15} /><span>{value === "enter" ? "Enter" : "Ctrl/⌘+Enter"}</span>{sendKey === value && <Check size={14} className="composer-utility-check" />}</button>)}
+          </div>
+        </details>
+        <PromptInputActions>
+          {running && (input.trim() || attachments.length > 0) && (
+            !external && <ChatToolbarButton
               type="button"
-              className="send-button"
-              onClick={onPause}
-              title={t(
-                pause === "running"
-                  ? "conversation.pause"
-                  : pause === "requested"
-                    ? "conversation.cancelPause"
-                    : "conversation.resume",
-              )}
-              aria-label={t(
-                pause === "running"
-                  ? "conversation.pause"
-                  : pause === "requested"
-                    ? "conversation.cancelPause"
-                    : "conversation.resume",
-              )}
-            >
-              {pause === "running" ? <Pause size={15} /> : <Play size={15} />}
-            </ChatToolbarButton>
+              disabled={pending || uploading || commandBusy}
+              onClick={onSteer}
+              title={t("conversation.steerInput")}
+              aria-label={t("conversation.steerInput")}
+            >{t("conversation.steerInput")}</ChatToolbarButton>
           )}
           {running && (input.trim() || attachments.length > 0) && (
             <ChatToolbarButton
               type="button"
               className="send-button"
-              disabled={pending || uploading || !!largePaste || commandBusy}
+              disabled={pending || uploading || commandBusy}
               onClick={onSend}
               title={t("conversation.queueInput")}
               aria-label={t("conversation.queueInput")}
@@ -501,7 +443,6 @@ export function ChatComposer({
               !running &&
               (pending ||
                 commandBusy ||
-                !!largePaste ||
                 uploading ||
                 (!input.trim() && !attachments.length && !references.length) ||
                 !modelAvailable(profiles, selection))

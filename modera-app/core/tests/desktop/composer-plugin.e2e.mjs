@@ -26,6 +26,7 @@ try {
   await input.press("Home");
   for (let index = 0; index < 24; index++) await input.press("ArrowRight");
   await expect(page.getByRole("option", { name: /composer-reference.txt/ })).toBeVisible();
+  await page.screenshot({ path: join(data, "mention-menu.png") });
   await input.press("Enter");
   await expect(page.getByLabel("引用预览")).toContainText("Reference preview fixture");
   await page.getByRole("button", { name: "添加引用", exact: true }).click();

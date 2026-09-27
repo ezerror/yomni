@@ -80,7 +80,7 @@ export class ConversationService {
     });
   }
 
-  changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content?: string; remove?: boolean; move?: "up" | "down" }): Promise<void> {
+  changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content?: string; remove?: boolean; move?: "up" | "down"; steer?: true }): Promise<void> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
       if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
@@ -88,7 +88,8 @@ export class ConversationService {
       const index = inputs.findIndex(item => item.id === messageId);
       if (index < 0) throw new Error("Queued input already consumed");
       if (this.claimedInputs.get(id)?.has(messageId)) throw new Error("Queued input is being processed");
-      if (change.remove) inputs.splice(index, 1);
+      if (change.steer) inputs[index] = { ...inputs[index]!, queueTiming: "steer" };
+      else if (change.remove) inputs.splice(index, 1);
       else if (change.move) {
         const target = index + (change.move === "up" ? -1 : 1);
         if (target < 0 || target >= inputs.length) return;
@@ -300,18 +301,12 @@ export class ConversationService {
           : message.content.trim().slice(0, 32) || current.title,
         run,
         updatedAt: message.createdAt,
-        messages: queuedMessageId
-          ? [...archiveInterruptedOutput(current), message]
-          : [
-              ...archiveInterruptedOutput(current),
-              ...(current.pendingInputs ?? []),
-              message,
-            ],
+        messages: [...archiveInterruptedOutput(current), message],
         pendingInputs: queuedMessageId
           ? (current.pendingInputs ?? []).filter(
               (item) => item.id !== queuedMessageId,
             )
-          : [],
+          : current.pendingInputs ?? [],
       };
       await this.repository.save(value);
       this.claimedInputs.delete(id);
@@ -637,12 +632,7 @@ export class ConversationService {
         ...current,
         title,
         updatedAt: message.createdAt,
-        messages: [
-          ...current.messages,
-          ...(message.role === "user" ? (current.pendingInputs ?? []) : []),
-          message,
-        ],
-        ...(message.role === "user" ? { pendingInputs: [] } : {}),
+        messages: [...current.messages, message],
       };
       await this.repository.save(conversation);
       this.drafts.delete(id);
@@ -742,13 +732,12 @@ export class ConversationService {
     closeIfEmpty: () => void,
     claim = true,
     limit = Number.POSITIVE_INFINITY,
-    safeBoundaryOnly = false,
+    mode: "all" | "steer" = "all",
   ): Promise<readonly ChatMessage[]> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
       const pending = current?.pendingInputs ?? [];
-      const barrier = safeBoundaryOnly ? pending.findIndex(item => item.queueTiming === "after-turn") : -1;
-      const inputs = (barrier < 0 ? pending : pending.slice(0, barrier)).slice(0, limit);
+      const inputs = (mode === "steer" ? pending.filter(item => item.queueTiming === "steer") : pending).slice(0, limit);
       if (claim && inputs.length) this.claimedInputs.set(id, new Set([...(this.claimedInputs.get(id) ?? []), ...inputs.map(item => item.id)]));
       if (!inputs.length) closeIfEmpty();
       return inputs; // Acknowledge only when appendToolTurn atomically persists them.

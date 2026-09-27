@@ -4,7 +4,7 @@ import { SessionEventJournal } from "@modera/agent-host";
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import { RunService } from "../apps/desktop/src/main/services/run-service";
 
-it.each([false, true])("retries once and respects after-turn scheduling (%s)", async (afterTurn) => {
+it.each([false, true])("retries once and runs legacy timing markers after the turn (%s)", async (legacySafeBoundary) => {
   const records = new Map<SessionId, Conversation>();
   const conversations = new ConversationService({
     list: async () => [...records.values()],
@@ -15,7 +15,7 @@ it.each([false, true])("retries once and respects after-turn scheduling (%s)", a
   const user = (id: string) => ({ id, role: "user" as const, content: id, createdAt: "now" });
   await conversations.appendMessage(id, user("initial"), "p");
   await conversations.queueInput(id, "p", user("head"), () => true);
-  await conversations.queueInput(id, "p", { ...user("tail"), ...(afterTurn ? { queueTiming: "after-turn" as const } : {}) }, () => true);
+  await conversations.queueInput(id, "p", { ...user("tail"), queueTiming: legacySafeBoundary ? "safe-boundary" : "after-turn" }, () => true);
   let releaseProfile!: () => void;
   const profileGate = new Promise<void>(resolve => { releaseProfile = resolve; });
   let profileEntered!: () => void;
@@ -54,13 +54,11 @@ it.each([false, true])("retries once and respects after-turn scheduling (%s)", a
     expect((await conversations.get(id))?.messages.map(message => message.id)).toEqual(["initial", "head"]);
     expect((await conversations.get(id))?.pendingInputs?.map(message => message.content)).toEqual(["editable tail"]);
   } finally { releaseRun(); }
-  await expect.poll(() => events.filter(event => event.type === "run.completed").length).toBe(afterTurn ? 2 : 1);
+  await expect.poll(() => events.filter(event => event.type === "run.completed").length).toBe(2);
   expect(seen[0]).toEqual(["initial", "head"]);
-  expect(seen).toHaveLength(afterTurn ? 2 : 1);
-  if (afterTurn) {
-    expect(seen[1]?.at(-1)).toBe("tail");
-    expect((await conversations.get(id))?.messages.filter(message => message.id === "tail")).toHaveLength(1);
-  }
+  expect(seen).toHaveLength(2);
+  expect(seen[1]?.at(-1)).toBe("tail");
+  expect((await conversations.get(id))?.messages.filter(message => message.id === "tail")).toHaveLength(1);
   expect((await conversations.get(id))?.messages.filter(message => message.id === "head")).toHaveLength(1);
-  expect((await conversations.get(id))?.pendingInputs?.map(message => message.id)).toEqual(afterTurn ? [] : ["tail"]);
+  expect((await conversations.get(id))?.pendingInputs?.map(message => message.id)).toEqual([]);
 });

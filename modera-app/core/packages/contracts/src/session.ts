@@ -37,11 +37,13 @@ export interface Attachment {
   readonly name: string;
   readonly mimeType: string;
   readonly size: number;
+  /** Short display-only excerpt for text pasted into the composer. */
+  readonly previewText?: string;
 }
 
 export interface ChatMessage {
-  /** Scheduling hint while in pendingInputs; missing values use a safe boundary. */
-  readonly queueTiming?: "safe-boundary" | "after-turn";
+  /** Scheduling hint while in pendingInputs; legacy values remain readable. */
+  readonly queueTiming?: "safe-boundary" | "after-turn" | "steer";
   readonly queueFailure?: { readonly message: string; readonly failedAt: string };
   /** Execution-time host provenance; never accepted from model tool arguments. */
   readonly toolProvenance?: { readonly tool: string; readonly owner: string; readonly version: string };

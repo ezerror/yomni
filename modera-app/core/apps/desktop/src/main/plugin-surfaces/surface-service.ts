@@ -487,7 +487,15 @@ export class SurfaceService {
                 if (theme.colors.ink) document.body.style.setProperty('color', theme.colors.ink, 'important');
               };
               globalThis[key] = (next) => { theme = next; apply(); };
-              new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
+              let scheduled = false;
+              const schedule = () => {
+                if (scheduled) return;
+                scheduled = true;
+                requestAnimationFrame(() => { scheduled = false; apply(); });
+              };
+              const observer = new MutationObserver(schedule);
+              observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'], childList: true });
+              if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'], childList: true });
             }
             globalThis[key](${JSON.stringify({ accent: bounds.accent, colors: bounds.colors ?? {} })});
           })()`,
@@ -522,11 +530,6 @@ export class SurfaceService {
       width: bounds.width,
       height: bounds.height,
     });
-    if (!entry.themeReady) {
-      entry.view.setVisible(false);
-      this.notifyVisibility(entry);
-      return;
-    }
     if (becomingVisible) entry.lastPong = Date.now();
     entry.view.setVisible(entry.ready !== false);
     this.notifyVisibility(entry);

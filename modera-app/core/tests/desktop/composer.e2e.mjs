@@ -16,6 +16,7 @@ try {
   const input = page.locator(".composer textarea");
   await input.fill("/");
   await expect(page.getByRole("listbox")).toBeVisible();
+  await page.screenshot({ path: join(data, "slash-menu.png") });
   await input.press("ArrowDown");
   await expect(page.getByRole("listbox").getByRole("option", { selected: true })).toContainText("new");
   await input.press("Escape");
@@ -41,8 +42,14 @@ try {
     clipboardData.setData("text/plain", "x".repeat(20000));
     element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
   });
-  await page.getByRole("button", { name: "作为正文", exact: true }).click();
-  await expect(input).toHaveValue("prefix" + "x".repeat(20000));
+  await expect(page.locator(".attachment-chip-pasted-text")).toBeVisible();
+  await expect(page.locator(".attachment-chip-pasted-text .attachment-chip-label")).toContainText("xxxxxxxx");
+  await expect(page.locator(".attachment-chip-pasted-text .attachment-chip-label small")).toHaveText("粘贴的文本");
+  expect((await page.locator(".attachment-chip-pasted-text").boundingBox()).width).toBeLessThan(300);
+  await expect(page.locator(".attachment-chip-pasted-text .attachment-remove")).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("group", { name: "大段文本：选择粘贴方式" })).toHaveCount(0);
+  await expect(input).toHaveValue("prefix");
+  await page.locator(".attachment-chip-pasted-text button").click();
   await input.fill("keep this draft");
   const pasteText = async (text) => input.evaluate((element, value) => {
     const clipboardData = new DataTransfer();
@@ -50,18 +57,9 @@ try {
     element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
   }, text);
   await pasteText("a".repeat(20000));
-  await pasteText("b".repeat(21000));
-  await page.getByRole("button", { name: "作为正文", exact: true }).click();
-  await expect(input).toHaveValue("keep this draft" + "a".repeat(20000));
-  await input.fill("keep this draft");
-  await pasteText("c".repeat(20000));
-  await page.getByRole("button", { name: "取消粘贴", exact: true }).click();
+  await expect(page.locator(".attachment-chip-pasted-text")).toBeVisible();
   await expect(input).toHaveValue("keep this draft");
-  await pasteText("d".repeat(20000));
-  await page.getByRole("button", { name: "作为附件", exact: true }).click();
-  await expect(page.locator(".attachment-chip")).toContainText("pasted-text-");
-  await expect(input).toHaveValue("keep this draft");
-  await page.locator(".attachment-chip button").click();
+  await page.locator(".attachment-chip-pasted-text button").click();
   await input.evaluate(element => {
     const clipboardData = new DataTransfer();
     clipboardData.items.add(new File(["clipboard file content"], "clipboard-notes.txt", { type: "text/plain" }));
@@ -71,7 +69,12 @@ try {
   await expect(input).toHaveValue("keep this draft");
   await page.locator(".attachment-chip button").click();
   await input.fill("restart draft");
-  await page.getByLabel("发送快捷键", { exact: true }).selectOption("modified");
+  await page.getByRole("button", { name: "添加与输入选项" }).click();
+  await page.screenshot({ path: join(data, "composer-utility-menu.png") });
+  await page.getByRole("button", { name: "Ctrl/⌘+Enter" }).click();
+  await page.locator(".composer-utility-menu > summary").click();
+  await input.click();
+  await expect(page.locator(".composer-utility-menu")).not.toHaveAttribute("open");
   await input.press("End");
   await input.press("Enter");
   await expect(input).toHaveValue("restart draft\n");
@@ -85,12 +88,22 @@ try {
     element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
   });
   await expect(page.locator(".attachment-chip img")).toBeVisible();
+  await expect(page.locator(".attachment-chip-image .attachment-remove")).toHaveCSS("opacity", "0");
+  await page.locator(".attachment-chip-image").hover();
+  await expect(page.locator(".attachment-chip-image .attachment-remove")).toHaveCSS("opacity", "1");
+  await page.locator(".attachment-image-open").click();
+  await expect(page.locator(".attachment-image-preview[open] img")).toBeVisible();
+  await page.locator(".attachment-preview-close").click();
+  await expect(page.locator(".attachment-image-preview[open]")).toHaveCount(0);
+  await page.screenshot({ path: join(data, "image-attachment.png") });
   await app.close(); app = undefined;
   page = await launch();
   await expect(page.locator(".composer textarea")).toHaveValue("restart draft\n");
-  await expect(page.getByLabel("发送快捷键", { exact: true })).toHaveValue("modified");
+  await page.locator(".composer-utility-menu > summary").click();
+  await expect(page.getByRole("button", { name: "Ctrl/⌘+Enter" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".composer-utility-menu > summary").click();
   await expect(page.locator(".attachment-chip img")).toBeVisible();
   await page.locator(".composer textarea").fill("/");
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("status");
-  console.log("PASS: large paste choice, modified send key, image paste/thumbnail, restart draft with attachment", data);
+  console.log("PASS: automatic large-text card, modified send key, image paste/thumbnail, restart draft with attachment", data);
 } finally { await app?.close(); }

@@ -11,5 +11,5 @@ export function AttachmentThumbnail({ file }: { file: Attachment }) {
     }).catch(() => { /* The filename remains available when a preview cannot be decoded. */ });
     return () => { active = false; };
   }, [file.id, file.mimeType]);
-  return source ? <img src={source} alt={file.name} width={80} height={60} style={{ objectFit: "contain", borderRadius: 6 }} /> : null;
+  return source ? <img src={source} alt={file.name} className="attachment-thumbnail" /> : null;
 }

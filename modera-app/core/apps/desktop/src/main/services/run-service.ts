@@ -23,7 +23,6 @@ import { SessionEventJournal, type ToolExecutor } from "@modera/agent-host";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import { RunMetricsTracker } from "./run-metrics";
-import { RunPause } from "./run-pause";
 import { RunLiveState } from "./run-live-state";
 
 export type RunEventSink = (event: RunEvent) => void;
@@ -38,7 +37,6 @@ interface ActiveRun {
   readonly external: boolean;
   readonly profileId: string;
   readonly model: string;
-  readonly pause: RunPause;
   readonly projectId: string;
   acceptingInput: boolean;
   readonly sessionId: StartRunInput["sessionId"];
@@ -676,18 +674,6 @@ export class RunService {
       external: profile.connection?.kind === "agent",
       profileId: input.selection.profileId,
       model: input.selection.model,
-      pause: new RunPause(async (state) => {
-        await this.conversations.updateRun(input.sessionId, runId, {
-          status: state === "requested" ? "pause-requested" : state,
-          updatedAt: new Date().toISOString(),
-        });
-        await this.publish({
-          type: "run.pause",
-          state,
-          runId,
-          sessionId: input.sessionId,
-        });
-      }),
       sessionId: input.sessionId,
       projectId: input.projectId,
       acceptingInput: true,
@@ -747,29 +733,13 @@ export class RunService {
     return true;
   }
 
-  async pause(runId: RunId): Promise<boolean> {
-    const active = this.active.get(runId);
-    if (!active || !active.acceptingInput || active.controller.signal.aborted)
-      return false;
-    if (active.external) throw new Error("CLI 任务不支持暂停，请使用停止");
-    await active.pause.request();
-    return true;
-  }
-
-  async resume(runId: RunId): Promise<boolean> {
-    const active = this.active.get(runId);
-    if (!active || active.controller.signal.aborted) return false;
-    await active.pause.resume();
-    return true;
-  }
-
   async enqueue(input: {
-    timing?: "safe-boundary" | "after-turn" | undefined;
     runId: RunId;
     sessionId: StartRunInput["sessionId"];
     projectId: string;
     content: string;
     attachmentIds?: readonly string[];
+    timing?: "after-turn" | "steer";
   }): Promise<void> {
     const active = this.active.get(input.runId);
     const content = input.content.trim();
@@ -782,6 +752,8 @@ export class RunService {
     )
       throw new Error("无效的追加指令");
     const attachments = await this.resolveAttachments(input.attachmentIds);
+    if (input.timing === "steer" && active.external)
+      throw new Error("当前 Agent 连接不支持运行中调整方向，可使用排队");
     if (active.external && attachments.length) {
       const profile = await this.models.resolve(active.profileId);
       const config = profile.modelConfigurations?.[active.model];
@@ -807,7 +779,7 @@ export class RunService {
         id: randomUUID(),
         role: "user",
         ...(attachments.length ? { attachments } : {}),
-        queueTiming: active.external ? "after-turn" : input.timing ?? "safe-boundary",
+        queueTiming: input.timing === "steer" ? "steer" : "after-turn",
         content,
         createdAt: new Date().toISOString(),
       },
@@ -821,6 +793,15 @@ export class RunService {
       sessionId: input.sessionId,
       runId: input.runId,
     });
+  }
+
+  async steerQueued(input: { runId: RunId; sessionId: StartRunInput["sessionId"]; projectId: string; messageId: string }): Promise<void> {
+    const active = this.active.get(input.runId);
+    if (!active || active.sessionId !== input.sessionId || active.projectId !== input.projectId || !active.acceptingInput || active.controller.signal.aborted)
+      throw new Error("当前任务已结束，无法调整方向");
+    if (active.external) throw new Error("当前 Agent 连接不支持运行中调整方向，可使用排队");
+    await this.conversations.changeQueuedInput(input.sessionId, input.projectId, input.messageId, { steer: true });
+    await this.publish({ type: "run.queue.changed", sessionId: input.sessionId, runId: input.runId });
   }
 
   private async continueQueued(input: StartRunInput) {
@@ -939,13 +920,12 @@ export class RunService {
               ...(this.collectPromptSections
                 ? { collectPromptSections: this.collectPromptSections }
                 : {}),
-              waitForResume: (signal) =>
-                this.active.get(runId)!.pause.wait(signal),
-              takeInput: (finishing) =>
-                this.conversations.readPendingInputs(input.sessionId, () => {
-                  const active = this.active.get(runId);
-                  if (finishing && active) active.acceptingInput = false;
-                }, true, Number.POSITIVE_INFINITY, true),
+              takeInput: async (finishing) => {
+                const active = this.active.get(runId);
+                const steers = await this.conversations.readPendingInputs(input.sessionId, () => {}, true, Number.POSITIVE_INFINITY, "steer");
+                if (finishing && active && !steers.length) active.acceptingInput = false;
+                return steers;
+              },
               context: resolveModelBudget(profile, input.selection.model),
               model: this.createAdapter(profile, input),
               diagnostics: (event) =>
@@ -1131,8 +1111,7 @@ export class RunService {
       const active = this.active.get(runId);
       if (active) active.acceptingInput = false;
       const queuedInputs = await this.conversations.readPendingInputs(input.sessionId, () => {}, false);
-      const hasQueuedInput = queuedInputs.length > 0 &&
-        (profile.connection?.kind === "agent" || queuedInputs.some(message => message.queueTiming === "after-turn"));
+      const hasQueuedInput = queuedInputs.length > 0;
       await this.publishCommitted(
         {
           type: "run.completed",

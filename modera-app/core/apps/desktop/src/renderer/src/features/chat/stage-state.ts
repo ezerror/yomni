@@ -19,7 +19,7 @@ export function stageState(
     : [];
   const phase = error
     ? "failed"
-    : waiting || (stream.runId && stream.pause && stream.pause !== "running")
+    : waiting
       ? "waiting"
       : !stream.runId
         ? (stream.outcome ?? "idle")

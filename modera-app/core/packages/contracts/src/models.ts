@@ -115,12 +115,6 @@ type RunEventPayload =
       readonly runId: RunId;
     }
   | {
-      readonly type: "run.pause";
-      readonly state: "running" | "requested" | "paused";
-      readonly sessionId: SessionId;
-      readonly runId: RunId;
-    }
-  | {
       readonly type: "run.input.queued" | "run.queue.changed";
       readonly sessionId: SessionId;
       readonly runId: RunId;

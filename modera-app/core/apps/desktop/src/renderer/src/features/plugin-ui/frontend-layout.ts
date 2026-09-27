@@ -1,6 +1,31 @@
 import type { PluginSurfaceBounds } from "@modera/contracts";
 
-export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
+const colorNames = [
+  "page",
+  "card",
+  "control",
+  "ink",
+  "muted",
+  "line",
+  "soft",
+] as const;
+const colorProbes = new WeakMap<HTMLElement, HTMLElement[]>();
+
+function probesFor(element: HTMLElement): HTMLElement[] {
+  let probes = colorProbes.get(element);
+  if (!probes) {
+    probes = colorNames.map((name) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;color:var(--mu-${name})`;
+      element.append(probe);
+      return probe;
+    });
+    colorProbes.set(element, probes);
+  }
+  return probes;
+}
+
+export function frontendBounds(element: HTMLElement, cachedColors?: PluginSurfaceBounds["colors"]): PluginSurfaceBounds {
   const rect = element.getBoundingClientRect();
   const x = Math.ceil(rect.x),
     y = Math.ceil(rect.y),
@@ -39,14 +64,10 @@ export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
     rect.right > other.left &&
     rect.top < other.bottom &&
     rect.bottom > other.top;
-  for (const overlay of document.querySelectorAll(
+  if (visible) for (const overlay of document.querySelectorAll(
     '[role="dialog"], [role="menu"], [aria-modal="true"]',
   )) {
-    if (
-      !overlay.contains(element) &&
-      intersects(overlay.getBoundingClientRect())
-    )
-      visible = false;
+    if (!overlay.contains(element) && intersects(overlay.getBoundingClientRect())) visible = false;
   }
   const points = [
     [x + 10, y + 10],
@@ -58,20 +79,17 @@ export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
     return top === element || !!(top && element.contains(top));
   });
   const style = getComputedStyle(element);
-  const probe = document.createElement("span");
-  probe.style.position = "fixed";
-  probe.style.visibility = "hidden";
-  element.append(probe);
-  const color = (name: string) => {
-    probe.style.color = `var(${name})`;
-    return getComputedStyle(probe).color || style.getPropertyValue(name).trim();
-  };
-  const colors = { page: color("--mu-page"), card: color("--mu-card"), control: color("--mu-control"), ink: color("--mu-ink"), muted: color("--mu-muted"), line: color("--mu-line"), soft: color("--mu-soft") };
-  probe.remove();
+  const colors = cachedColors ?? (() => {
+    const probes = probesFor(element);
+    return Object.fromEntries(colorNames.map((name, index) => [
+      name,
+      getComputedStyle(probes[index]!).color || style.getPropertyValue(`--mu-${name}`).trim(),
+    ])) as PluginSurfaceBounds["colors"];
+  })();
   return {
     accent:
-      getComputedStyle(element).getPropertyValue("--mu-accent").trim() ||
-      getComputedStyle(element).getPropertyValue("--accent").trim() ||
+      style.getPropertyValue("--mu-accent").trim() ||
+      style.getPropertyValue("--accent").trim() ||
       "#3977f6",
     colors,
     x: Math.max(0, x),

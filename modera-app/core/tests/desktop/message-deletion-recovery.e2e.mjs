@@ -22,7 +22,8 @@ try {
   const page = await app.firstWindow();
   await page.locator('button.conversation[title="删除恢复测试"]').click();
   const old = page.locator(".message-row.user").filter({ hasText: "旧问题" });
-  await old.getByRole("button", { name: "删除所在轮次", exact: true }).click();
+  await old.locator(".message-actions-more summary").click();
+  await page.locator(".message-actions-menu").getByRole("button", { name: "删除所在轮次", exact: true }).click();
   const confirmation = page.getByRole("group", { name: "确认删除轮次", exact: true });
   await expect(confirmation).toContainText("不会重跑工具");
   await confirmation.getByRole("button", { name: "确认删除这些消息", exact: true }).click();
@@ -32,7 +33,8 @@ try {
   expect(saved.messages.map(item => item.role)).toEqual(["user", "assistant", "tool", "tool"]);
   expect(saved.messages[2].content).toContain("EXECUTION_UNKNOWN");
   expect(saved.messages[3].content).toContain("EXECUTION_NOT_STARTED");
-  await page.locator(".message-row.user").getByRole("button", { name: "删除所在轮次", exact: true }).click();
+  await page.locator(".message-row.user .message-actions-more summary").click();
+  await page.locator(".message-actions-menu").getByRole("button", { name: "删除所在轮次", exact: true }).click();
   await expect(confirmation).toContainText("4 条消息");
   await confirmation.getByRole("button", { name: "确认删除这些消息", exact: true }).click();
   await expect(page.locator(".message-row")).toHaveCount(0);

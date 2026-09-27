@@ -23,6 +23,10 @@ const moveId = randomUUID();
 const movePath = join(data, "sessions", "conversations", `${moveId}.json`);
 const moveFixture = { ...initial, id: moveId, title: "Move queue fixture" };
 await writeFile(movePath, JSON.stringify(moveFixture));
+const queueAction = async (row, name) => {
+  await row.locator(".mu-menu-trigger").click();
+  return row.page().getByRole("menuitem", { name, exact: true }).last();
+};
 let app;
 async function launch() {
   app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" } });
@@ -38,17 +42,23 @@ try {
   await app.evaluate(({ BrowserWindow }, sessionId) => {
     BrowserWindow.getAllWindows()[0].webContents.send("runs:event", { type: "run.started", sessionId, runId: "timing-ui-test" });
   }, id);
-  const timing = page.getByRole("combobox", { name: "排队执行时机", exact: true });
-  await expect(timing).toHaveValue("after-turn");
-  await expect(page.getByRole("button", { name: "中断并执行此条", exact: true })).toHaveCount(3);
-  await timing.selectOption("safe-boundary");
-  await expect(timing).toHaveValue("safe-boundary");
+  await expect(page.getByRole("combobox", { name: "排队执行时机", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "调整方向", exact: true })).toHaveCount(3);
+  await page.screenshot({ path: join(data, "queue-layout.png") });
+  await page.evaluate(() => localStorage.setItem("modera.theme", JSON.stringify({ mode: "dark" })));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByText(initial.title, { exact: true }).click();
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    BrowserWindow.getAllWindows()[0].webContents.send("runs:event", { type: "run.started", sessionId, runId: "timing-ui-test" });
+  }, id);
+  await expect(page.getByRole("combobox", { name: "排队执行时机", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: join(data, "queue-layout-dark.png") });
   await expect(page.getByRole("button", { name: "执行下一条排队消息", exact: true })).toHaveCount(0);
   await app.evaluate(({ BrowserWindow }, sessionId) => {
     BrowserWindow.getAllWindows()[0].webContents.send("runs:event", { type: "run.cancelled", sessionId, runId: "timing-ui-test" });
   }, id);
-  await expect(timing).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "中断并执行此条", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "调整方向", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "执行下一条排队消息", exact: true })).toBeVisible();
   const retryFailure = await page.evaluate(async ({ id, profileId }) => {
     try {
@@ -62,11 +72,11 @@ try {
   expect(failedStart.pendingInputs.map(item => item.content)).toEqual(initial.pendingInputs.map(item => item.content));
   expect(failedStart.pendingInputs[0].queueFailure.message).toBeTruthy();
   // Editing below also proves failed startup released the head claim.
-  await rows.first().getByRole("button", { name: "编辑排队消息", exact: true }).click();
+  await (await queueAction(rows.first(), "编辑排队消息")).click();
   await page.getByRole("textbox", { name: "编辑排队消息", exact: true }).fill("Edited first");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(rows.first()).toContainText("Edited first");
-  await rows.last().getByRole("button", { name: "上移", exact: true }).click();
+  await (await queueAction(rows.last(), "上移")).click();
   await expect(rows.nth(1)).toContainText("Third queued");
   await rows.last().getByRole("button", { name: "移除", exact: true }).click();
   await expect(rows).toHaveCount(2);
@@ -87,7 +97,7 @@ try {
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Edited first");
   await expect(rows.last()).toContainText("Third queued");
-  await rows.first().getByRole("button", { name: "编辑排队消息", exact: true }).click();
+  await (await queueAction(rows.first(), "编辑排队消息")).click();
   const editor = page.getByRole("textbox", { name: "编辑排队消息", exact: true });
   await editor.fill("Keep my unsaved correction");
   // Remove through the real host API while the renderer still has its snapshot.

@@ -27,7 +27,7 @@ export class AttachmentService {
       await rm(directory, { recursive: true, force: true });
     }
   }
-  async upload(name: string, bytes: Uint8Array): Promise<Attachment> {
+  async upload(name: string, bytes: Uint8Array, previewText?: string): Promise<Attachment> {
     if (!name || name.length > 255 || /[\\/\x00-\x1f]/.test(name))
       throw new Error("Invalid attachment filename");
     if (bytes.byteLength > MAX_ATTACHMENT_BYTES)
@@ -36,6 +36,7 @@ export class AttachmentService {
       id: randomUUID(),
       name,
       size: bytes.byteLength,
+      ...(previewText ? { previewText: previewText.trim().slice(0, 120) } : {}),
       mimeType:
         types[name.split(".").pop()!.toLowerCase()] ??
         "application/octet-stream",
@@ -78,7 +79,7 @@ export class AttachmentService {
         offset += bytesRead;
       }
       if (offset !== original.size) throw new Error("Attachment changed while cloning");
-      return this.upload(original.name, buffer.subarray(0, offset));
+    return this.upload(original.name, buffer.subarray(0, offset), original.previewText);
     } finally { await file.close(); }
   }
   async get(id: string): Promise<Attachment & { path: string }> {

@@ -3,14 +3,17 @@ import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { messagePlainText } from "./message-plain-text";
 import { downloadMessage } from "./message-export";
 import { DeleteMessageTurn, type MessageDeletionContext } from "./DeleteMessageTurn";
-import { memo, useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Bookmark, BookmarkCheck, Check, Copy, Ellipsis, FileDown, GitBranch, Pencil, Quote, RotateCcw, TextCursorInput } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage } from "@modera/contracts";
 import { formatTokens } from "./RunStatistics";
 import { PreviewLink } from "../panels/PreviewLink";
+import { AttachmentThumbnail } from "./AttachmentThumbnail";
+import { AttachmentImagePreview } from "./AttachmentImagePreview";
 
 export interface MessageBookmarks {
   readonly ids: readonly string[];
@@ -40,7 +43,45 @@ export const MessageView = memo(function MessageView({
   const [editText, setEditText] = useState("");
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
+  const [previewImage, setPreviewImage] = useState<import("@modera/contracts").Attachment | null>(null);
   const contentElement = useRef<HTMLDivElement>(null);
+  const moreActions = useRef<HTMLDetailsElement>(null);
+  const actionsMenu = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (moreActions.current && !moreActions.current.contains(target) && !actionsMenu.current?.contains(target)) {
+        moreActions.current.open = false;
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const position = () => {
+      const anchor = moreActions.current?.querySelector("summary");
+      const menu = actionsMenu.current;
+      if (!anchor || !menu) return;
+      const rect = anchor.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const below = rect.bottom + 6;
+      const above = rect.top - menuRect.height - 6;
+      const top = below + menuRect.height <= window.innerHeight - 8 || above < 8 ? below : above;
+      const left = message.role === "user" ? rect.right - menuRect.width : rect.left;
+      setMenuPosition({ top: Math.max(8, Math.min(top, window.innerHeight - menuRect.height - 8)), left: Math.max(8, Math.min(left, window.innerWidth - menuRect.width - 8)) });
+    };
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [menuOpen, message.role]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1500);
@@ -67,9 +108,11 @@ export const MessageView = memo(function MessageView({
       role={message.role === "user" ? "user" : "assistant"}
       data-message-id={message.id}
       tabIndex={-1}
-      className={`message-row ${message.role}${message.toolCalls?.length ? " tool-turn" : ""}`}
+      className={`message-row ${message.role}${message.toolCalls?.length ? " tool-turn" : ""}${editing ? " is-editing" : ""}`}
     >
-      <ChatAttachments items={message.attachments ?? []} />
+      <ChatAttachments items={(message.attachments ?? []).filter(file => !file.mimeType.startsWith("image/"))} />
+      {(message.attachments ?? []).some(file => file.mimeType.startsWith("image/")) && <div className="message-attachment-images">{message.attachments!.filter(file => file.mimeType.startsWith("image/")).map(file => <button type="button" key={file.id} aria-label={t("attachments.openImage", { name: file.name })} title={file.name} onClick={() => setPreviewImage(file)}><AttachmentThumbnail file={file} /></button>)}</div>}
+      <AttachmentImagePreview file={previewImage} onClose={() => setPreviewImage(null)} />
       {message.thinking && <AgentReasoning
         title={thinkingActive ? t("conversation.thinking") : i18n.language.startsWith("zh") ? "思考完毕" : "Thought"}
         running={thinkingActive}
@@ -85,7 +128,17 @@ export const MessageView = memo(function MessageView({
           className={`message-content${message.role === "assistant" ? " markdown" : ""}`}
           dir="auto"
         >
-          {message.role === "assistant" ? (
+          {editing ? <div className="message-inline-edit">
+            <textarea autoFocus aria-label={t("conversation.editResend")} value={editText} maxLength={100000} disabled={editBusy}
+              onChange={event => setEditText(event.target.value)} onKeyDown={event => { if (event.key === "Escape") setEditing(false); }} />
+            <div className="message-inline-edit-actions">
+              <button type="button" disabled={editBusy} onClick={() => setEditing(false)}>{t("queue.cancel")}</button>
+              <button type="button" className="message-inline-edit-send" disabled={editBusy || (!editText.trim() && !message.attachments?.length)} onClick={() => {
+                setEditBusy(true);
+                void Promise.resolve(onQuote?.({ ...message, content: editText }, "edit")).then(() => setEditing(false)).catch(cause => setEditError(String(cause))).finally(() => setEditBusy(false));
+              }}>{t("conversation.send")}</button>
+            </div>
+          </div> : message.role === "assistant" ? (
             <Markdown
               remarkPlugins={[remarkGfm]}
               components={{
@@ -104,12 +157,11 @@ export const MessageView = memo(function MessageView({
           )}
         </div>
       )}
-      {!live &&
+      {!editing && !live &&
         !intermediate &&
         (message.content || !!message.attachments?.length) &&
         !message.toolCalls?.length && (
           <div className="message-actions">
-            {deletion && <DeleteMessageTurn key={deletion.sessionId + message.id} messageId={message.id} context={deletion} />}
             <button
               type="button"
               title={t("conversation.copyMarkdown")}
@@ -119,34 +171,48 @@ export const MessageView = memo(function MessageView({
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
             </button>
-            <button type="button" disabled={!message.content} aria-label={t("conversation.copyPlain")} onClick={() => void copy(true)}>{t("conversation.copyPlain")}</button>
-            <button type="button" onClick={() => { try { downloadMessage(message); } catch (cause) { setEditError(String(cause)); } }}>{t("conversation.exportMarkdown")}</button>
-            {bookmarks && <button type="button" disabled={editBusy} aria-pressed={bookmarks.ids.includes(message.id)} onClick={() => {
+            {message.role === "user" && onQuote && <button type="button" title={t("conversation.editResend")} aria-label={t("conversation.editResend")} disabled={editBusy} onClick={() => { setEditText(message.content); setEditing(true); setEditError(""); }}><Pencil size={14} /></button>}
+            <details ref={moreActions} className="message-actions-more" onToggle={event => setMenuOpen(event.currentTarget.open)}>
+              <summary aria-label={t("conversation.moreActions")} title={t("conversation.moreActions")}><Ellipsis size={18} /></summary>
+              {menuOpen && createPortal(<div ref={actionsMenu} className="message-actions-menu" style={menuPosition} onClick={event => {
+                if ((event.target as Element).closest("button") && !(event.target as Element).closest(".message-delete")) {
+                  moreActions.current!.open = false;
+                  setMenuOpen(false);
+                }
+              }}>
+            <section className="message-menu-group" aria-label={t("conversation.menuCopy")}>
+              <span className="message-menu-heading">{t("conversation.menuCopy")}</span>
+              <button type="button" disabled={!message.content} aria-label={t("conversation.copyPlain")} onClick={() => void copy(true)}><Copy size={15} />{t("conversation.copyPlain")}</button>
+              <button type="button" onClick={() => { try { downloadMessage(message); } catch (cause) { setEditError(String(cause)); } }}><FileDown size={15} />{t("conversation.exportMarkdown")}</button>
+            </section>
+            {(bookmarks || (!live && onQuote)) && <section className="message-menu-group" aria-label={t("conversation.menuOrganize")}>
+              <span className="message-menu-heading">{t("conversation.menuOrganize")}</span>
+              {bookmarks && <button type="button" disabled={editBusy} aria-pressed={bookmarks.ids.includes(message.id)} onClick={() => {
               setEditBusy(true); setEditError("");
               void bookmarks.set(message.id, !bookmarks.ids.includes(message.id)).catch(cause => setEditError(String(cause))).finally(() => setEditBusy(false));
-            }}>{t(bookmarks.ids.includes(message.id) ? "conversation.removeBookmark" : "conversation.addBookmark")}</button>}
-            {!live && onQuote && <button type="button" disabled={!message.content} aria-label={t("conversation.quote")} onClick={() => onQuote(message)}>{t("conversation.quote")}</button>}
-            {!live && onQuote && <button type="button" aria-label={t("conversation.restoreInput")} onClick={() => onQuote(message, "restore")}>{t("conversation.restoreInput")}</button>}
-            {!live && onQuote && <button type="button" aria-label={t("conversation.branch")} onClick={() => void Promise.resolve(onQuote(message, "branch")).catch(cause => setEditError(String(cause)))}>{t("conversation.branch")}</button>}
-            {message.role === "user" && onQuote && <button type="button" disabled={editBusy} onClick={() => { setEditText(message.content); setEditing(true); setEditError(""); }}>{t("conversation.editResend")}</button>}
-            {message.role === "assistant" && onQuote && <button type="button" disabled={editBusy} onClick={() => {
+            }}>{bookmarks.ids.includes(message.id) ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}{t(bookmarks.ids.includes(message.id) ? "conversation.removeBookmark" : "conversation.addBookmark")}</button>}
+              {!live && onQuote && <button type="button" disabled={!message.content} aria-label={t("conversation.quote")} onClick={() => onQuote(message)}><Quote size={15} />{t("conversation.quote")}</button>}
+            </section>}
+            {!live && onQuote && <section className="message-menu-group" aria-label={t("conversation.menuContinue")}>
+              <span className="message-menu-heading">{t("conversation.menuContinue")}</span>
+              <button type="button" aria-label={t("conversation.restoreInput")} onClick={() => onQuote(message, "restore")}><TextCursorInput size={15} />{t("conversation.restoreInput")}</button>
+              <button type="button" aria-label={t("conversation.branch")} onClick={() => void Promise.resolve(onQuote(message, "branch")).catch(cause => setEditError(String(cause)))}><GitBranch size={15} />{t("conversation.branch")}</button>
+              {message.role === "assistant" && <button type="button" disabled={editBusy} onClick={() => {
               setEditBusy(true); setEditError("");
               void Promise.resolve(onQuote(message, "regenerate")).catch(cause => setEditError(String(cause))).finally(() => setEditBusy(false));
-            }}>{t("conversation.regenerate")}</button>}
+              }}><RotateCcw size={15} />{t("conversation.regenerate")}</button>}
+            </section>}
+            {deletion && <section className="message-menu-group message-menu-manage" aria-label={t("conversation.menuManage")}>
+              <span className="message-menu-heading">{t("conversation.menuManage")}</span>
+              <DeleteMessageTurn key={deletion.sessionId + message.id} messageId={message.id} context={deletion} />
+            </section>}
+              </div>, moreActions.current?.closest(".desktop-appearance") ?? document.body)}
+            </details>
             {copyError && (
               <span role="status">{t("conversation.copyFailed")}</span>
             )}
           </div>
         )}
-      {editing && <div className="message-edit">
-        <p>{t("conversation.editBranchHint")}</p>
-        <textarea aria-label={t("conversation.editResend")} value={editText} maxLength={100000} disabled={editBusy} onChange={event => setEditText(event.target.value)} />
-        <button disabled={editBusy || (!editText.trim() && !message.attachments?.length)} onClick={() => {
-          setEditBusy(true);
-          void Promise.resolve(onQuote?.({ ...message, content: editText }, "edit")).then(() => setEditing(false)).catch(cause => setEditError(String(cause))).finally(() => setEditBusy(false));
-        }}>{t("conversation.confirmEditResend")}</button>
-        <button disabled={editBusy} onClick={() => setEditing(false)}>{t("queue.cancel")}</button>
-      </div>}
       {editError && <p role="alert">{editError}</p>}
       {message.outcome && message.outcome !== "completed" && (
         <p className="message-outcome">

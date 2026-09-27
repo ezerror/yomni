@@ -6,6 +6,7 @@ import {
   type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { AtSign } from "lucide-react";
 import type { ComposerContextReference } from "@modera/contracts";
 
 export interface MentionNavigation {
@@ -191,8 +192,8 @@ export function ComposerMentions({
             key={JSON.stringify([item.providerId, item.resourceId])}
             onClick={() => void inspect(item)}
           >
-            {item.title}
-            <small> · {item.providerId}</small>
+            <AtSign size={15} aria-hidden="true" />
+            <span><strong>{item.title}</strong><small>{item.providerId}</small></span>
           </button>
         ))}
       </div>

@@ -13,6 +13,15 @@ export function registerAttachmentIpc(service: AttachmentService) {
     const scale = Math.min(1, 160 / size.width, 120 / size.height);
     return image.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) }).toDataURL();
   });
+  ipcMain.handle("attachments:preview", async (_event, input: unknown) => {
+    const item = await service.get(z.string().uuid().parse(input));
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(item.mimeType)) return null;
+    const image = nativeImage.createFromBuffer(await readFile(item.path));
+    if (image.isEmpty()) return null;
+    const size = image.getSize();
+    const scale = Math.min(1, 1800 / size.width, 1400 / size.height);
+    return image.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) }).toDataURL();
+  });
   ipcMain.handle("attachments:pick", async () => {
     const result = await dialog.showOpenDialog({
       properties: ["openFile", "multiSelections"],
@@ -29,6 +38,7 @@ export function registerAttachmentIpc(service: AttachmentService) {
         z
           .object({
             name: z.string().min(1).max(255),
+            previewText: z.string().max(120).optional(),
             bytes: z
               .instanceof(Uint8Array)
               .refine((v) => v.byteLength <= MAX_ATTACHMENT_BYTES),
@@ -38,7 +48,7 @@ export function registerAttachmentIpc(service: AttachmentService) {
       .max(8)
       .parse(input);
     return Promise.all(
-      files.map((file) => service.upload(file.name, file.bytes)),
+      files.map((file) => service.upload(file.name, file.bytes, file.previewText)),
     );
   });
 }

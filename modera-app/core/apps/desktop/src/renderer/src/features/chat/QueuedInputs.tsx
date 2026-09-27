@@ -1,13 +1,19 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage, Conversation, DesktopApi, ModelSelection } from "@modera/contracts";
+import { Button, Menu } from "@modera/ui";
+import { CornerDownRight, FileText, Trash2 } from "lucide-react";
+import type { ChatMessage, Conversation, DesktopApi, ModelSelection, RunId } from "@modera/contracts";
+import { AttachmentThumbnail } from "./AttachmentThumbnail";
+import { AttachmentImagePreview } from "./AttachmentImagePreview";
 
 type Change = Parameters<DesktopApi["conversations"]["changeQueuedInput"]>[3];
 
-export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueue, selection, running }: {
+export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueue, selection, running, runId, steerAvailable }: {
   onRestoreQueue: (messages: readonly ChatMessage[]) => void;
   selection: ModelSelection;
   running: boolean;
+  runId: RunId | null;
+  steerAvailable: boolean;
   conversation: Conversation;
   onRefresh: () => Promise<void>;
   onRestore: (message: ChatMessage) => void;
@@ -20,6 +26,7 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
   const busyRef = useRef(false);
   const [error, setError] = useState("");
   const [clearing, setClearing] = useState<readonly string[] | null>(null);
+  const [previewImage, setPreviewImage] = useState<import("@modera/contracts").Attachment | null>(null);
   const items = conversation.pendingInputs ?? [];
   const orphaned = editing && !items.some(item => item.id === editing.id);
   async function interrupt(messageId: string) {
@@ -35,6 +42,19 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
       setError(String(cause));
       await onRefresh().catch(() => undefined);
     } finally { busyRef.current = false; setBusy(false); setInterrupting(false); }
+  }
+  async function steer(messageId: string) {
+    if (busyRef.current || !runId) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await window.modera.runs.steerQueued({ runId, sessionId: conversation.id, projectId: conversation.projectId, messageId });
+      await onRefresh();
+    } catch (cause) {
+      setError(String(cause));
+      await onRefresh().catch(() => undefined);
+    } finally { busyRef.current = false; setBusy(false); }
   }
   async function moveToDraft() {
     if (busyRef.current) return;
@@ -101,42 +121,50 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
     }
   }
   if (!items.length && !editing) return <></>;
-  return <section className="queued-inputs waiting" aria-label={t("conversation.queuedInput")} aria-busy={busy}>
-    <strong>{t("conversation.queuedInput")}</strong>
+  return <section className={`queued-inputs waiting${running ? " queued-inputs-active" : ""}`} aria-label={t("conversation.queuedInput")} aria-busy={busy}>
+    <header className="queued-inputs-header"><strong>{t("conversation.queuedInput")}</strong>
+    <div className="queued-inputs-header-actions">
     {interrupting && <p role="status">{t("queue.interrupting")}</p>}
-    {!!items.length && !running && <button disabled={busy || editing !== null} onClick={() => void retry()}>{t("queue.retryNext")}</button>}
-    {!!items.length && !running && <button disabled={busy || editing !== null} onClick={() => setClearing(items.map(item => item.id))}>{t("queue.clear")}</button>}
-    {!!items.length && !running && <button disabled={busy || editing !== null} onClick={() => void moveToDraft()}>{t("queue.moveAllToDraft")}</button>}
+    {!!items.length && !running && <Button size="sm" variant="quiet" disabled={busy || editing !== null} onClick={() => void retry()}>{t("queue.retryNext")}</Button>}
+    {!!items.length && !running && <Button size="sm" variant="quiet" disabled={busy || editing !== null} onClick={() => setClearing(items.map(item => item.id))}>{t("queue.clear")}</Button>}
+    {!!items.length && !running && <Button size="sm" variant="quiet" disabled={busy || editing !== null} onClick={() => void moveToDraft()}>{t("queue.moveAllToDraft")}</Button>}
+    </div></header>
     {clearing && <div role="group" aria-label={t("queue.clearConfirm")}>
       <p>{t("queue.clearConfirm")}</p>
-      <button disabled={busy || running} onClick={() => void clearQueue()}>{t("queue.confirmClear")}</button>
-      <button disabled={busy} onClick={() => setClearing(null)}>{t("queue.cancel")}</button>
+      <Button size="sm" variant="primary" disabled={busy || running} onClick={() => void clearQueue()}>{t("queue.confirmClear")}</Button>
+      <Button size="sm" variant="quiet" disabled={busy} onClick={() => setClearing(null)}>{t("queue.cancel")}</Button>
     </div>}
-    <ol>{items.map((message, index) => <li key={message.id}>
-      <small>{t(message.queueTiming === "after-turn" ? "queue.afterTurn" : "queue.safeBoundary")}</small>
+    <ol>{items.map((message, index) => { const files = message.attachments ?? []; const images = files.filter(file => file.mimeType.startsWith("image/")); return <li key={message.id}>
+      <div className="queued-input-row">
+        <CornerDownRight size={15} aria-hidden="true" />
+        {files[0] && <span className="queued-input-preview">{images[0] ? <button type="button" aria-label={t("attachments.openImage", { name: images[0].name })} onClick={() => setPreviewImage(images[0]!)}><AttachmentThumbnail file={images[0]} /></button> : <FileText size={18} aria-hidden="true" />}</span>}
+        <p className="queued-input-content">{message.content || (images.length ? t("queue.imageCount", { count: images.length }) : files.map(file => file.name).join(", "))}</p>
+        {message.queueTiming === "steer" && <span className="queued-input-steer" role="status">{t("queue.steering")}</span>}
+        <div className="queued-input-actions">
+          {running && steerAvailable && message.queueTiming !== "steer" && <Button size="sm" variant="quiet" disabled={busy || editing !== null} onClick={() => void steer(message.id)}>{t("conversation.steerInput")}</Button>}
+          <button className="queued-input-icon" type="button" aria-label={t("queue.remove")} title={t("queue.remove")} disabled={busy || editing !== null} onClick={() => void change(message.id, { remove: true })}><Trash2 size={15} /></button>
+          <Menu label={t("conversation.moreActions")} items={[
+            ...(running ? [{ label: t("queue.interruptNow"), disabled: busy || editing !== null, onSelect: () => void interrupt(message.id) }] : []),
+            { label: t("queue.edit"), disabled: busy || editing !== null, onSelect: () => { setEditing(message); setText(message.content); setError(""); } },
+            { label: t("queue.up"), disabled: busy || editing !== null || index === 0, onSelect: () => void change(message.id, { move: "up" }) },
+            { label: t("queue.down"), disabled: busy || editing !== null || index === items.length - 1, onSelect: () => void change(message.id, { move: "down" }) },
+          ]}><span /></Menu>
+        </div>
+      </div>
       {message.queueFailure && <p className="queued-input-failure" role="status">{t("queue.startFailed")}: {message.queueFailure.message}</p>}
       {editing?.id === message.id ? <>
         <textarea aria-label={t("queue.edit")} value={text} maxLength={100000} disabled={busy} onChange={event => setText(event.target.value)} />
-        <button disabled={busy || (!text.trim() && !message.attachments?.length)} onClick={() => void change(message.id, { content: text })}>{t("queue.save")}</button>
-        <button disabled={busy} onClick={() => setEditing(null)}>{t("queue.cancel")}</button>
-      </> : <>
-        <p className="queued-input-content">{message.content}</p>
-        <div className="queued-input-actions">
-          {running && <button disabled={busy || editing !== null} onClick={() => void interrupt(message.id)}>{t("queue.interruptNow")}</button>}
-          <button disabled={busy || editing !== null} onClick={() => { setEditing(message); setText(message.content); setError(""); }}>{t("queue.edit")}</button>
-          <button disabled={busy || editing !== null || index === 0} onClick={() => void change(message.id, { move: "up" })}>{t("queue.up")}</button>
-          <button disabled={busy || editing !== null || index === items.length - 1} onClick={() => void change(message.id, { move: "down" })}>{t("queue.down")}</button>
-          <button disabled={busy || editing !== null} onClick={() => void change(message.id, { remove: true })}>{t("queue.remove")}</button>
-        </div>
-      </>}
-      {!!message.attachments?.length && <ul>{message.attachments.map(file => <li key={file.id}>{file.name} · {Math.ceil(file.size / 1024)} KB</li>)}</ul>}
-    </li>)}</ol>
+        <Button size="sm" variant="primary" disabled={busy || (!text.trim() && !message.attachments?.length)} onClick={() => void change(message.id, { content: text })}>{t("queue.save")}</Button>
+        <Button size="sm" variant="quiet" disabled={busy} onClick={() => setEditing(null)}>{t("queue.cancel")}</Button>
+      </> : null}
+    </li>; })}</ol>
     {orphaned && <div className="queued-input-orphan">
       <p role="status">{t("queue.consumedWhileEditing")}</p>
       <textarea aria-label={t("queue.edit")} value={text} maxLength={100000} disabled={busy} onChange={event => setText(event.target.value)} />
-      <button disabled={busy} onClick={() => { onRestore({ ...editing, content: text }); setEditing(null); setError(""); }}>{t("queue.restoreDraft")}</button>
-      <button disabled={busy} onClick={() => { setEditing(null); setError(""); }}>{t("queue.cancel")}</button>
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => { onRestore({ ...editing, content: text }); setEditing(null); setError(""); }}>{t("queue.restoreDraft")}</Button>
+      <Button size="sm" variant="quiet" disabled={busy} onClick={() => { setEditing(null); setError(""); }}>{t("queue.cancel")}</Button>
     </div>}
     {error && <p role="alert">{error}</p>}
+    <AttachmentImagePreview file={previewImage} onClose={() => setPreviewImage(null)} />
   </section>;
 }

@@ -166,7 +166,6 @@ export function ChatWorkspace({
   const [error, setError] = useState("");
   const [stageWaiting, setStageWaiting] = useState(false);
   const [pending, setPending] = useState(false);
-  const [queueTiming, setQueueTiming] = useState<"safe-boundary" | "after-turn">("after-turn");
   const pendingRef = useRef(false);
   const messagesRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -239,7 +238,7 @@ export function ChatWorkspace({
     [conversation],
   );
 
-  async function send(override?: string): Promise<void> {
+  async function send(override?: string, timing: "after-turn" | "steer" = "after-turn"): Promise<void> {
     const content = override ?? input;
     if (
       (!running && !modelAvailable(profiles, selection)) ||
@@ -270,12 +269,12 @@ export function ChatWorkspace({
       }
       if (running && stream.runId && conversation) {
         await window.modera.runs.enqueue({
-          timing: queueTiming,
           runId: stream.runId,
           sessionId: conversation.id,
           projectId: conversation.projectId,
           content: resolvedContent,
           attachmentIds: sendingAttachments.map((item) => item.id),
+          timing,
         });
       } else
         await onSend(
@@ -588,21 +587,6 @@ export function ChatWorkspace({
           </button>
         </div>
       )}
-      {running && stream.pause && stream.pause !== "running" && (
-        <p className="waiting" role="status">
-          {t(
-            stream.pause === "paused"
-              ? "conversation.paused"
-              : "conversation.pauseRequested",
-          )}
-        </p>
-      )}
-      {conversation && (
-        <QueuedInputs key={conversation.id} conversation={conversation} onRefresh={onRefresh}
-          selection={selection} running={running}
-          onRestoreQueue={restoreQueue}
-          onRestore={message => restore({ input: message.content, attachments: message.attachments ?? [] })} />
-      )}
       <ChatComposerDock
         className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}`}
         ref={composerRef}
@@ -637,16 +621,17 @@ export function ChatWorkspace({
             )}
           </div>
         )}
+        {conversation && (
+          <QueuedInputs key={conversation.id} conversation={conversation} onRefresh={onRefresh}
+            selection={selection} running={running} runId={stream.runId}
+            steerAvailable={profiles.find(profile => profile.id === selection.profileId)?.connection?.kind !== "agent"}
+            onRestoreQueue={restoreQueue}
+            onRestore={message => restore({ input: message.content, attachments: message.attachments ?? [] })} />
+        )}
         <PluginComposerSlot
           selection={selection}
           disabled={running || pending}
         />
-        {running && <label className="queue-timing">{t("queue.timing")}
-          <select aria-label={t("queue.timing")} value={queueTiming} disabled={pending} onChange={event => setQueueTiming(event.target.value as "safe-boundary" | "after-turn")}>
-            <option value="after-turn">{t("queue.afterTurn")}</option>
-            <option value="safe-boundary">{t("queue.safeBoundary")}</option>
-          </select>
-        </label>}
         <ChatComposer
           onPlugins={onPlugins}
           onNewConversation={onNewConversation}
@@ -662,17 +647,6 @@ export function ChatWorkspace({
           attachments={attachments}
           onAttachments={setAttachments}
           onAttachmentError={setError}
-          pause={stream.pause ?? "running"}
-          onPause={() => {
-            if (!stream.runId) return;
-            const operation =
-              !stream.pause || stream.pause === "running"
-                ? window.modera.runs.pause
-                : window.modera.runs.resume;
-            void operation(stream.runId).catch((cause: unknown) =>
-              setError(String(cause)),
-            );
-          }}
           input={input}
           context={stream.metrics?.context ?? cumulative?.context}
           compacting={running && stream.compaction === "running"}
@@ -684,6 +658,7 @@ export function ChatWorkspace({
           pending={pending}
           onSettings={onOpenSettings}
           onSend={() => void send()}
+          onSteer={() => void send(undefined, "steer")}
           onCancel={() => {
             if (stream.runId)
               void window.modera.runs

@@ -4,7 +4,7 @@ import { SessionEventJournal } from "@modera/agent-host";
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import { RunService } from "./fixtures/default-agent";
 
-it.each(["safe-boundary", "after-turn", "cancel", "startup-failure", "interrupt", "interrupt-timeout", "interrupt-delete"] as const)("default Agent queue scheduling: %s", async timing => {
+it.each(["after-turn", "multiple-after-turn", "steer", "cancel", "startup-failure", "interrupt", "interrupt-timeout", "interrupt-delete"] as const)("default Agent queue scheduling: %s", async timing => {
   const records = new Map<SessionId, Conversation>();
   const conversations = new ConversationService({
     list: async () => [...records.values()],
@@ -22,7 +22,9 @@ it.each(["safe-boundary", "after-turn", "cancel", "startup-failure", "interrupt"
   const adapter: ModelAdapter = { async *stream(request) {
     requests.push({ runId: request.runId, content: request.messages.map(message => message.content) });
     if (requests.length === 1) {
-      await service.enqueue({ runId: request.runId, sessionId: id, projectId: "p", content: "queued correction", timing: timing === "safe-boundary" ? timing : "after-turn" });
+      await service.enqueue({ runId: request.runId, sessionId: id, projectId: "p", content: "queued correction", timing: timing === "steer" ? "steer" : "after-turn" });
+      if (timing === "multiple-after-turn")
+        await service.enqueue({ runId: request.runId, sessionId: id, projectId: "p", content: "third instruction" });
       if (timing === "interrupt") {
         await new Promise<void>(resolve => request.signal.addEventListener("abort", () => resolve(), { once: true }));
         request.signal.throwIfAborted();
@@ -93,7 +95,7 @@ it.each(["safe-boundary", "after-turn", "cancel", "startup-failure", "interrupt"
     await expect.poll(() => events.filter(event => event.type === "run.started").length).toBe(2);
     expect(events.findIndex((event, index) => index > cancelledIndex && event.type === "run.started")).toBeGreaterThan(cancelledIndex);
   }
-  const completed = timing === "after-turn" ? 2 : 1;
+  const completed = timing === "multiple-after-turn" ? 3 : timing === "after-turn" ? 2 : 1;
   await expect.poll(() => events.filter(event => event.type === (timing === "cancel" ? "run.cancelled" : "run.completed")).length).toBe(completed);
   if (timing === "startup-failure") {
     await expect.poll(() => events.some(event => event.type === "run.queue.changed")).toBe(true);
@@ -111,9 +113,15 @@ it.each(["safe-boundary", "after-turn", "cancel", "startup-failure", "interrupt"
     expect(conversation?.pendingInputs?.map(message => message.content)).toEqual(["queued correction"]);
     expect(conversation?.messages.filter(message => message.content === "queued correction")).toHaveLength(0);
   } else {
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(timing === "multiple-after-turn" ? 3 : 2);
     expect(requests[1]?.content).toContain("queued correction");
-    expect(requests[0]?.runId === requests[1]?.runId).toBe(timing === "safe-boundary");
+    if (timing === "steer") expect(requests[0]?.runId).toBe(requests[1]?.runId);
+    else expect(requests[0]?.runId).not.toBe(requests[1]?.runId);
+    if (timing === "multiple-after-turn") {
+      expect(requests[1]?.content).not.toContain("third instruction");
+      expect(requests[2]?.content).toContain("third instruction");
+      expect(new Set(requests.map(request => request.runId)).size).toBe(3);
+    }
     expect(conversation?.pendingInputs).toEqual([]);
     expect(conversation?.messages.filter(message => message.content === "queued correction")).toHaveLength(1);
   }

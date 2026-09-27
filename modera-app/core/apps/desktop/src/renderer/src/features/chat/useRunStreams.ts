@@ -12,7 +12,6 @@ export interface StreamState {
   readonly savedMessages?: readonly ChatMessage[];
   readonly messagePhase?: "commentary" | "final_answer" | undefined;
   readonly compaction?: "running" | "completed";
-  readonly pause?: "running" | "requested" | "paused";
   readonly toolResults: ReadonlyMap<string, ChatMessage>;
   readonly toolCalls: readonly ToolCall[];
   readonly runId: RunId | null;
@@ -54,9 +53,6 @@ export function useRunStreams(onFinished: () => Promise<void>) {
             break;
           case "run.compaction":
             next = { ...current, compaction: event.state };
-            break;
-          case "run.pause":
-            next = { ...current, pause: event.state };
             break;
           case "tool.started":
             next = {
@@ -197,12 +193,6 @@ export function useRunStreams(onFinished: () => Promise<void>) {
                 ...(snapshot.compaction
                   ? { compaction: snapshot.compaction }
                   : {}),
-                pause:
-                  snapshot.status === "pause-requested"
-                    ? "requested"
-                    : snapshot.status === "paused"
-                      ? "paused"
-                      : "running",
               };
             } else if (snapshot.status === "interrupted") {
               next[snapshot.sessionId] = {

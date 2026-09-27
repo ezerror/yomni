@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Trash2 } from "lucide-react";
 import type { SessionId } from "@modera/contracts";
 import { messageDeletionErrorKey } from "./message-deletion-error";
 
@@ -28,7 +29,7 @@ export function DeleteMessageTurn({ messageId, context }: { messageId: string; c
     finally { busyRef.current = false; setBusy(false); }
   };
   return <div className="message-delete">
-    <button type="button" disabled={busy || context.disabled} onClick={() => void execute(false)}>{t("conversation.deleteTurn")}</button>
+    <button type="button" disabled={busy || context.disabled} onClick={() => void execute(false)}><Trash2 size={15} />{t("conversation.deleteTurn")}</button>
     {preview && <div role="group" aria-label={t("conversation.deleteTurnConfirm")}>
       <p>{t("conversation.deleteTurnWarning", { count: preview.messageIds.length })}</p>
       {preview.includesRecovery && <p>{t("conversation.deleteRecoveryWarning")}</p>}

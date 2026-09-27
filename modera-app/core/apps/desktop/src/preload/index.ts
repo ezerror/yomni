@@ -18,6 +18,7 @@ const api: DesktopApi = {
   attachments: {
     resolve: (ids) => ipcRenderer.invoke("attachments:resolve", ids),
     thumbnail: (id) => ipcRenderer.invoke("attachments:thumbnail", id),
+    preview: (id) => ipcRenderer.invoke("attachments:preview", id),
     pick: () => ipcRenderer.invoke("attachments:pick"),
     upload: (files) => ipcRenderer.invoke("attachments:upload", files),
   },
@@ -244,12 +245,11 @@ const api: DesktopApi = {
   runs: {
     interruptWithQueued: (input) => ipcRenderer.invoke("runs:interrupt-with-queued", input),
     retryQueued: (input) => ipcRenderer.invoke("runs:retry-queued", input),
+    steerQueued: (input) => ipcRenderer.invoke("runs:steer-queued", input),
     list: () => ipcRenderer.invoke("runs:list"),
     enqueue: (input) => ipcRenderer.invoke("runs:enqueue", input),
     start: (input: StartRunInput) => ipcRenderer.invoke("runs:start", input),
     cancel: (runId: RunId) => ipcRenderer.invoke("runs:cancel", runId),
-    pause: (runId: RunId) => ipcRenderer.invoke("runs:pause", runId),
-    resume: (runId: RunId) => ipcRenderer.invoke("runs:resume", runId),
     onEvent: (listener: (event: RunEvent) => void) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

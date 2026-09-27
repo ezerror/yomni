@@ -12,8 +12,7 @@ export function PluginFrontend({
   prewarm = false,
   stage,
 }: {
-  request:
-    PluginUiRequest | import("@modera/contracts").PluginSettingsRequest;
+  request: PluginUiRequest | import("@modera/contracts").PluginSettingsRequest;
   panel?: boolean;
   prewarm?: boolean;
   stage?: import("@modera/contracts").ConversationStageState;
@@ -34,11 +33,15 @@ export function PluginFrontend({
       previous = "",
       hiddenSince = 0;
     let previousStage = "";
+    let palette: import("@modera/contracts").PluginSurfaceBounds["colors"] | undefined;
+    let updating = false;
+    let queued = false;
     let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
     setError("");
-    const update = async () => {
+    const updateOnce = async () => {
       if (!alive || mounting) return;
-      const bounds = frontendBounds(element);
+      const bounds = frontendBounds(element, palette);
+      palette ??= bounds.colors;
       const { visible } = bounds;
       if (!id && !visible && !prewarm) return;
       if (!visible && id) {
@@ -54,9 +57,7 @@ export function PluginFrontend({
       if (!id) {
         mounting = true;
         try {
-          const created = await window.modera.surfaces.mount(
-            JSON.parse(key),
-          );
+          const created = await window.modera.surfaces.mount(JSON.parse(key));
           if (!alive) {
             await window.modera.surfaces.close(created);
             return;
@@ -64,7 +65,7 @@ export function PluginFrontend({
           id = created;
           previousStage = "";
           setError("");
-          const mountedBounds = frontendBounds(element);
+          const mountedBounds = frontendBounds(element, palette);
           await window.modera.surfaces.layout(created, mountedBounds);
           previous = JSON.stringify(mountedBounds);
           const stageState = stageRef.current;
@@ -104,7 +105,19 @@ export function PluginFrontend({
         }
       }
     };
-    const timer = setInterval(() => void update(), 100);
+    const update = async () => {
+      if (!alive) return;
+      if (updating) { queued = true; return; }
+      updating = true;
+      try { await updateOnce(); }
+      finally {
+        updating = false;
+        if (queued && alive) { queued = false; queueMicrotask(() => void update()); }
+      }
+    };
+    // Resize, scroll and DOM observers handle normal changes immediately.
+    // Keep a slower fallback for native-window visibility changes they miss.
+    const timer = setInterval(() => void update(), 1500);
     const unsubscribe = window.modera.surfaces.onClosed((closed) => {
       if (alive && closed === id) {
         id = "";
@@ -123,14 +136,11 @@ export function PluginFrontend({
           void update();
         });
     };
-    const onScroll = () => {
-      void update();
-    };
+    const onScroll = schedule;
     const observer = new MutationObserver(schedule);
-    observer.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
+    for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) observer.observe(ancestor, {
       attributes: true,
+      childList: ancestor === document.body,
       attributeFilter: [
         "class",
         "style",
@@ -148,6 +158,7 @@ export function PluginFrontend({
     document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", schedule);
     const onThemeChange = () => {
+      palette = undefined;
       previous = "";
       void update();
     };
