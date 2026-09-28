@@ -16,6 +16,8 @@ try {
   const input = page.locator(".composer textarea");
   await input.fill("/");
   await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.locator("#composer-command-list .composer-command-group").first()).toHaveText("应用命令");
+  await expect(page.locator("#composer-command-list .composer-command-footer")).toContainText("Tab");
   await page.screenshot({ path: join(data, "slash-menu.png") });
   await input.press("ArrowDown");
   await expect(page.getByRole("listbox").getByRole("option", { selected: true })).toContainText("new");

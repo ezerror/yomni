@@ -59,6 +59,7 @@ export type {
   WebPreviewCommand,
   WebPreviewState,
   PluginSurfaceSnapshot,
+  PluginSurfaceTheme,
   MetadataLocales,
   PluginUiContribution,
   PluginUiNode,

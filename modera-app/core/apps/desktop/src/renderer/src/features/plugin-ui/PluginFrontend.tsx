@@ -3,7 +3,7 @@ import type { PluginUiRequest } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import "./frontend.css";
 import { frontendBounds } from "./frontend-layout";
-import { THEME_CHANGE_EVENT } from "../../app/theme";
+import { THEME_CHANGE_EVENT, pluginThemeSnapshot } from "../../app/theme";
 
 /** The placeholder owns layout; a plugin never sends geometry or styles to the application. */
 export function PluginFrontend({
@@ -33,15 +33,14 @@ export function PluginFrontend({
       previous = "",
       hiddenSince = 0;
     let previousStage = "";
-    let palette: import("@modera/contracts").PluginSurfaceBounds["colors"] | undefined;
+    let theme = pluginThemeSnapshot();
     let updating = false;
     let queued = false;
     let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
     setError("");
     const updateOnce = async () => {
       if (!alive || mounting) return;
-      const bounds = frontendBounds(element, palette);
-      palette ??= bounds.colors;
+      const bounds = frontendBounds(element, theme);
       const { visible } = bounds;
       if (!id && !visible && !prewarm) return;
       if (!visible && id) {
@@ -65,7 +64,7 @@ export function PluginFrontend({
           id = created;
           previousStage = "";
           setError("");
-          const mountedBounds = frontendBounds(element, palette);
+          const mountedBounds = frontendBounds(element, theme);
           await window.modera.surfaces.layout(created, mountedBounds);
           previous = JSON.stringify(mountedBounds);
           const stageState = stageRef.current;
@@ -158,7 +157,7 @@ export function PluginFrontend({
     document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", schedule);
     const onThemeChange = () => {
-      palette = undefined;
+      theme = pluginThemeSnapshot();
       previous = "";
       void update();
     };

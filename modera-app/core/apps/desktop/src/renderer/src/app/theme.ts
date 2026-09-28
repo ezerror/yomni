@@ -21,6 +21,32 @@ export interface ThemePreferences {
 export const THEME_STORAGE_KEY = preferenceKey("theme");
 export const THEME_CHANGE_EVENT = "modera:theme-change";
 
+/** Resolve the same appearance tokens sent to isolated plugin views, without probing the DOM. */
+export function pluginThemeSnapshot(preferences = readThemePreferences()): import("@modera/contracts").PluginSurfaceTheme {
+  const mode = preferences.mode === "system"
+    ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : preferences.mode;
+  const variables = appearanceVariables(preferences.appearance) as Record<string, string>;
+  const resolve = (value: string): string => {
+    if (!value.startsWith("light-dark(")) return value;
+    const content = value.slice(11, -1);
+    let depth = 0;
+    for (let index = 0; index < content.length; index++) {
+      if (content[index] === "(") depth++;
+      else if (content[index] === ")") depth--;
+      else if (content[index] === "," && depth === 0)
+        return (mode === "dark" ? content.slice(index + 1) : content.slice(0, index)).trim();
+    }
+    return value;
+  };
+  const color = (name: string) => resolve(variables[`--mu-${name}`] ?? "");
+  return { mode, accent: preferences.accent, colors: {
+    page: color("page"), card: color("card"), control: color("control"),
+    ink: color("ink"), muted: mode === "dark" ? "#9297a0" : "#777d87",
+    line: color("line"), soft: color("soft"),
+  } };
+}
+
 export const defaultThemePreferences: ThemePreferences = {
   mode: "system",
   accent: "#3978F6",
@@ -131,5 +157,8 @@ export function saveThemePreferences(preferences: ThemePreferences): void {
 export function initializeTheme(): void {
   const apply = () => applyThemePreferences(readThemePreferences());
   apply();
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    apply();
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+  });
 }

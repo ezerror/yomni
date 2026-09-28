@@ -86,6 +86,7 @@ export function ChatComposer({
   const mentionOpen = !!mention && mentionDismissed !== input && !pending;
   useEffect(() => { setMentionDismissed(null); }, [input]);
   const query = input.slice(1).split(/\s/)[0]!.toLowerCase();
+  const commandArguments = /^\/([^\s]+)\s+(.+)$/.exec(input);
   const candidates = [
     { id: "host.plugins", title: t("conversation.commandPlugins"), aliases: ["plugins", "skills"] },
     { id: "host.new", title: t("conversation.new"), aliases: ["new"] },
@@ -100,6 +101,19 @@ export function ChatComposer({
     return rank(a.id) - rank(b.id);
   });
   const [commandBusy, setCommandBusy] = useState(false);
+  const [argumentItems, setArgumentItems] = useState<readonly import("@modera/contracts").ComposerCandidate[]>([]);
+  const [argumentIndex, setArgumentIndex] = useState(0);
+  const argumentCommand = commandArguments ? commands.plugins.find(item => item.kind === "command" && item.aliases?.includes(commandArguments[1]!)) : undefined;
+  useEffect(() => {
+    if (!argumentCommand || !commandArguments) { setArgumentItems([]); return; }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void window.modera.composer.call({ projectId, ...(sessionId ? { sessionId } : {}), id: argumentCommand.id, operation: "search", request: { locale: i18n.language, query: commandArguments[2]! } })
+        .then(result => { if (active && "items" in result) { setArgumentItems(result.items.slice(0, 8)); setArgumentIndex(0); } })
+        .catch(() => { if (active) setArgumentItems([]); });
+    }, 180);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [projectId, sessionId, argumentCommand?.id, commandArguments?.[2], i18n.language]);
   async function executeCommand(id: string) {
     if (commandBusy || uploading || pending) return;
     commands.dismiss();
@@ -336,6 +350,12 @@ export function ChatComposer({
           if (mentionOpen && event.key === "Escape") { event.preventDefault(); setMentionDismissed(input); return; }
           if (mentionOpen && !event.shiftKey && ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) { event.preventDefault(); mentionNavigation.current?.key(event.key); return; }
           if (commands.open) {
+            if (argumentCommand && argumentItems.length && ["ArrowUp", "ArrowDown", "Tab", "Enter"].includes(event.key)) {
+              event.preventDefault();
+              if (event.key === "ArrowUp" || event.key === "ArrowDown") setArgumentIndex((argumentIndex + (event.key === "ArrowDown" ? 1 : -1) + argumentItems.length) % argumentItems.length);
+              else onInput(`/${argumentCommand.aliases?.[0] ?? argumentCommand.id} ${argumentItems[argumentIndex]!.title}`);
+              return;
+            }
             if (event.key === "Tab" && !event.shiftKey && candidates.length) { event.preventDefault(); const item = candidates[commands.index % candidates.length]!; onInput(`/${item.aliases?.[0] ?? item.id} `); return; }
             if (event.key === "Escape") { event.preventDefault(); commands.dismiss(); return; }
             if (candidates.length && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); commands.setIndex((commands.index + (event.key === "ArrowDown" ? 1 : -1) + candidates.length) % candidates.length); return; }
@@ -385,8 +405,14 @@ export function ChatComposer({
         textarea.current?.focus();
       }} />}
       {commands.open && <div id="composer-command-list" role="listbox" aria-label={t("conversation.commands")}>
-        {candidates.map((item, index) => <button type="button" role="option" aria-selected={index === commands.index} key={item.id} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plugins" ? <Puzzle size={16} aria-hidden="true" /> : item.id === "host.new" ? <MessageSquarePlus size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : item.id === "host.settings" ? <Settings size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span></button>)}
-        {!candidates.length && <span>{t("conversation.noCommands")}</span>}
+        <div className="composer-command-heading">{t("conversation.commands")}</div>
+        {candidates.map((item, index) => <div key={item.id} className="composer-command-entry">
+          {index === 0 || candidates[index - 1]!.id.startsWith("host.") !== item.id.startsWith("host.") ? <div className="composer-command-group">{item.id.startsWith("host.") ? t("conversation.commandBuiltIn") : t("conversation.commandExtensions")}</div> : null}
+          <button type="button" role="option" aria-selected={index === commands.index} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plugins" ? <Puzzle size={16} aria-hidden="true" /> : item.id === "host.new" ? <MessageSquarePlus size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : item.id === "host.settings" ? <Settings size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span><span className="composer-command-alias">/{item.aliases?.[0] ?? item.id}</span></button>
+        </div>)}
+        {argumentCommand && argumentItems.length > 0 && <div className="composer-command-suggestions"><div className="composer-command-group">{t("conversation.commandSuggestions")}</div>{argumentItems.map((item, index) => <button type="button" key={item.id} role="option" aria-selected={index === argumentIndex} onClick={() => { onInput(`/${argumentCommand.aliases?.[0] ?? argumentCommand.id} ${item.title}`); textarea.current?.focus(); }}><Command size={15} aria-hidden="true" /><span className="composer-command-copy"><strong>{item.title}</strong>{item.description && <small>{item.description}</small>}</span></button>)}</div>}
+        {!candidates.length && <span className="composer-command-empty">{t("conversation.noCommands")}</span>}
+        <div className="composer-command-footer">↑↓ {t("conversation.commandNavigate")} · Tab {t("conversation.commandComplete")} · Enter {t("conversation.commandRun")}</div>
       </div>}
       <PromptInputToolbar>
         <details ref={utilityMenu} className="composer-utility-menu" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>

@@ -28,6 +28,7 @@ export const stageStateSchema = z
   .strict();
 export const boundsSchema = z
   .object({
+    mode: z.enum(["light", "dark"]).optional(),
     accent: z
       .string()
       .regex(/^#[0-9a-fA-F]{3,8}$/)

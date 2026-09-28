@@ -259,13 +259,19 @@
   background: var(--surface-hover);
   color: var(--text);
 }
-#composer-command-list { position: absolute; z-index: 40; left: 0; right: 0; bottom: calc(100% + 8px); display: grid; gap: 1px; max-height: min(310px, 55vh); overflow-y: auto; padding: 5px; border: 1px solid var(--mu-line); border-radius: 12px; background: var(--mu-page); box-shadow: 0 14px 38px #0002; }
-#composer-command-list button { display: flex; align-items: center; gap: 9px; min-height: 34px; text-align: left; padding: 4px 8px; border: 0; border-radius: 7px; color: var(--mu-ink); background: transparent; cursor: pointer; }
-#composer-command-list button > svg { flex: none; color: var(--mu-muted); }
-#composer-command-list .composer-command-copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; min-width: 0; }
-#composer-command-list strong { font-size: 12px; font-weight: 550; }
-#composer-command-list small { color: var(--mu-muted); font-size: 11px; }
-#composer-command-list button[aria-selected="true"], #composer-command-list button:hover { background: var(--mu-soft); }
+#composer-command-list { position: absolute; z-index: 40; left: 0; right: 0; bottom: calc(100% + 8px); display: grid; gap: 2px; max-height: min(390px, 55vh); overflow-y: auto; padding: 8px; border: 1px solid var(--mu-line); border-radius: 14px; background: var(--mu-page); color: var(--mu-ink); box-shadow: 0 18px 42px color-mix(in srgb, var(--mu-ink) 16%, transparent); }
+#composer-command-list .composer-command-heading { padding: 4px 10px 7px; font-size: 12px; font-weight: 650; }
+#composer-command-list .composer-command-group { padding: 9px 10px 4px; color: var(--mu-muted); font-size: 10px; font-weight: 650; letter-spacing: .04em; }
+#composer-command-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; text-align: left; padding: 6px 9px; border: 0; border-radius: 9px; color: var(--mu-ink); background: transparent; cursor: pointer; }
+#composer-command-list button > svg { flex: none; color: var(--mu-accent); }
+#composer-command-list .composer-command-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
+#composer-command-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 570; }
+#composer-command-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mu-muted); font-size: 10px; }
+#composer-command-list .composer-command-alias { flex: none; color: var(--mu-muted); font-size: 10px; }
+#composer-command-list button[aria-selected="true"], #composer-command-list button:hover { background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page)); }
+#composer-command-list .composer-command-suggestions { border-top: 1px solid var(--mu-line); margin-top: 5px; }
+#composer-command-list .composer-command-footer { border-top: 1px solid var(--mu-line); margin-top: 5px; padding: 8px 10px 3px; color: var(--mu-muted); font-size: 10px; }
+#composer-command-list .composer-command-empty { padding: 12px 10px; color: var(--mu-muted); font-size: 12px; }
 .composer-mentions { position: absolute; z-index: 40; left: 0; right: 0; bottom: calc(100% + 8px); display: grid; gap: 1px; max-height: min(310px, 55vh); overflow-y: auto; padding: 5px; border: 1px solid var(--mu-line); border-radius: 12px; background: var(--mu-page); color: var(--mu-ink); box-shadow: 0 14px 38px #0002; font-size: 12px; }
 .composer-mentions > [role="status"] { padding: 5px 8px; color: var(--mu-muted); }
 .composer-mentions > [role="status"]:empty { display: none; }

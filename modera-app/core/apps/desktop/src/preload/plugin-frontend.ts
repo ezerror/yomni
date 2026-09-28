@@ -70,6 +70,11 @@ const api: PluginFrontendApi = {
       ipcRenderer.removeListener("frontend:changed", handler);
     };
   },
+  onThemeChanged: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, theme: import("@modera/contracts").PluginSurfaceTheme) => listener(theme);
+    ipcRenderer.on("frontend:theme-changed", handler);
+    return () => ipcRenderer.removeListener("frontend:theme-changed", handler);
+  },
   snapshot: () => ipcRenderer.invoke("frontend:snapshot"),
   action: (id, value) =>
     ipcRenderer.invoke("frontend:action", {

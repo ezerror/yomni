@@ -1,31 +1,6 @@
-import type { PluginSurfaceBounds } from "@modera/contracts";
+import type { PluginSurfaceBounds, PluginSurfaceTheme } from "@modera/contracts";
 
-const colorNames = [
-  "page",
-  "card",
-  "control",
-  "ink",
-  "muted",
-  "line",
-  "soft",
-] as const;
-const colorProbes = new WeakMap<HTMLElement, HTMLElement[]>();
-
-function probesFor(element: HTMLElement): HTMLElement[] {
-  let probes = colorProbes.get(element);
-  if (!probes) {
-    probes = colorNames.map((name) => {
-      const probe = document.createElement("span");
-      probe.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;color:var(--mu-${name})`;
-      element.append(probe);
-      return probe;
-    });
-    colorProbes.set(element, probes);
-  }
-  return probes;
-}
-
-export function frontendBounds(element: HTMLElement, cachedColors?: PluginSurfaceBounds["colors"]): PluginSurfaceBounds {
+export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme): PluginSurfaceBounds {
   const rect = element.getBoundingClientRect();
   const x = Math.ceil(rect.x),
     y = Math.ceil(rect.y),
@@ -78,20 +53,10 @@ export function frontendBounds(element: HTMLElement, cachedColors?: PluginSurfac
     const top = document.elementFromPoint(px!, py!);
     return top === element || !!(top && element.contains(top));
   });
-  const style = getComputedStyle(element);
-  const colors = cachedColors ?? (() => {
-    const probes = probesFor(element);
-    return Object.fromEntries(colorNames.map((name, index) => [
-      name,
-      getComputedStyle(probes[index]!).color || style.getPropertyValue(`--mu-${name}`).trim(),
-    ])) as PluginSurfaceBounds["colors"];
-  })();
   return {
-    accent:
-      style.getPropertyValue("--mu-accent").trim() ||
-      style.getPropertyValue("--accent").trim() ||
-      "#3977f6",
-    colors,
+    mode: theme.mode,
+    accent: theme.accent,
+    colors: theme.colors,
     x: Math.max(0, x),
     y: Math.max(0, y),
     width: Math.max(0, width),

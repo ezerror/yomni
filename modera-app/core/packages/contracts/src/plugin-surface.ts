@@ -21,6 +21,13 @@ export interface PluginSurfaceSnapshot {
   locale: string;
   slot: string;
   view: PluginUiView;
+  /** Host-owned presentation state; plugins may render against it but cannot change it. */
+  theme?: PluginSurfaceTheme;
+}
+export interface PluginSurfaceTheme {
+  mode: "light" | "dark";
+  accent: string;
+  colors: NonNullable<PluginSurfaceBounds["colors"]>;
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
@@ -31,10 +38,13 @@ export interface PluginFrontendApi {
   webPreview: import("./web-preview").WebPreviewApi;
   terminal: import("./terminal").TerminalApi;
   onChanged(listener: () => void): () => void;
+  /** Fires only when the host commits a new theme; registration returns a disposer. */
+  onThemeChanged(listener: (theme: PluginSurfaceTheme) => void): () => void;
   snapshot(): Promise<PluginSurfaceSnapshot>;
   action(id: string, value?: string): Promise<PluginSurfaceSnapshot>;
 }
 export interface PluginSurfaceBounds {
+  mode?: "light" | "dark" | undefined;
   accent?: string | undefined;
   colors?: Readonly<{ page?: string | undefined; card?: string | undefined; control?: string | undefined; ink?: string | undefined; muted?: string | undefined; line?: string | undefined; soft?: string | undefined }> | undefined;
   x: number;
