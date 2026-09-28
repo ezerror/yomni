@@ -21,6 +21,11 @@ const html = renderToString(createElement(UiProvider, null,
 ));
 for (const phrase of ["Continue", "Address", "Engine", "Settings", "Token 活动"]) assert.ok(html.includes(phrase), `missing SSR content: ${phrase}`);
 assert.ok((await readFile("dist/styles.css", "utf8")).includes("@import"));
+const activityStyles = await readFile("src/styles.css", "utf8");
+for (const level of [0, 1, 2, 3, 4]) {
+  assert.ok(activityStyles.includes(`background:var(--mu-token-level-${level})`), `activity level ${level} must use theme color`);
+}
+assert.ok(activityStyles.includes("--mu-token-level-4:var(--mu-accent)"), "activity scale must follow theme accent");
 console.log(`PASS: ${catalog.length} catalog entries, independent exports, SSR render.`);
 
 function ReadContext() {

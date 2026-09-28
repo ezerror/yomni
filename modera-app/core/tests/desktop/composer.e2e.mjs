@@ -91,8 +91,16 @@ try {
   await expect(page.locator(".attachment-chip-image .attachment-remove")).toHaveCSS("opacity", "0");
   await page.locator(".attachment-chip-image").hover();
   await expect(page.locator(".attachment-chip-image .attachment-remove")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".attachment-chip-image .attachment-remove")).toHaveCSS("background-color", "rgb(23, 23, 23)");
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await expect(page.locator(".attachment-chip-image .attachment-remove")).toHaveCSS("background-color", "rgb(244, 244, 244)");
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   await page.locator(".attachment-image-open").click();
   await expect(page.locator(".attachment-image-preview[open] img")).toBeVisible();
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await expect(page.locator(".attachment-image-preview[open]")).toHaveCSS("padding", "0px");
+  await expect(page.locator(".attachment-image-preview[open]")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   await page.locator(".attachment-preview-close").click();
   await expect(page.locator(".attachment-image-preview[open]")).toHaveCount(0);
   await page.screenshot({ path: join(data, "image-attachment.png") });
@@ -103,6 +111,31 @@ try {
   await expect(page.getByRole("button", { name: "Ctrl/⌘+Enter" })).toHaveAttribute("aria-pressed", "true");
   await page.locator(".composer-utility-menu > summary").click();
   await expect(page.locator(".attachment-chip img")).toBeVisible();
+  await page.locator(".composer textarea").evaluate(element => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 8; canvas.height = 8;
+    canvas.getContext("2d").fillRect(0, 0, 8, 8);
+    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(",")[1]), c => c.charCodeAt(0));
+    const clipboardData = new DataTransfer();
+    for (let index = 0; index < 6; index++) clipboardData.items.add(new File([bytes], `extra-${index}.png`, { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  });
+  await expect(page.locator(".attachment-chip-image")).toHaveCount(7);
+  await page.locator(".composer textarea").evaluate(element => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "bottom-aligned pasted text ".repeat(1000));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  });
+  await expect(page.locator(".attachment-chip-pasted-text")).toBeVisible();
+  const strip = await page.locator(".composer .attachment-list").first().evaluate(element => {
+    const chips = [...element.querySelectorAll(".attachment-chip")];
+    return { wrap: getComputedStyle(element).flexWrap, overflow: element.scrollWidth > element.clientWidth, bottoms: chips.map(chip => Math.round(chip.getBoundingClientRect().bottom)) };
+  });
+  expect(strip.wrap).toBe("nowrap");
+  expect(strip.overflow).toBe(true);
+  expect(Math.max(...strip.bottoms) - Math.min(...strip.bottoms)).toBeLessThanOrEqual(1);
+  await page.locator(".composer .attachment-list").first().evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await page.screenshot({ path: join(data, "attachment-strip-scrolled.png") });
   await page.locator(".composer textarea").fill("/");
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("status");
   console.log("PASS: automatic large-text card, modified send key, image paste/thumbnail, restart draft with attachment", data);

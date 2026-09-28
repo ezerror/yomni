@@ -54,6 +54,15 @@ try {
   }, id);
   await expect(page.getByRole("combobox", { name: "排队执行时机", exact: true })).toHaveCount(0);
   await page.screenshot({ path: join(data, "queue-layout-dark.png") });
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    BrowserWindow.getAllWindows()[0].webContents.send("runs:event", { type: "model.text.delta", sessionId, runId: "timing-ui-test", delta: "Final answer is streaming" });
+  }, id);
+  await expect(page.locator(".mu-agent-activity-toggle").last()).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".message-row.assistant").filter({ hasText: "Final answer is streaming" })).toBeVisible();
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    BrowserWindow.getAllWindows()[0].webContents.send("runs:event", { type: "model.message.phase", sessionId, runId: "timing-ui-test", phase: "final_answer" });
+  }, id);
+  await expect(page.locator(".mu-agent-activity-toggle").last()).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: "执行下一条排队消息", exact: true })).toHaveCount(0);
   await app.evaluate(({ BrowserWindow }, sessionId) => {
     BrowserWindow.getAllWindows()[0].webContents.send("runs:event", { type: "run.cancelled", sessionId, runId: "timing-ui-test" });

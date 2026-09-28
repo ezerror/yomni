@@ -120,7 +120,12 @@ const ProcessTurn = memo(function ProcessTurn({
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const liveProcess = live && live.phase !== "final_answer" ? live : undefined;
+  // OpenAI-compatible providers often omit phase. Their first visible text is
+  // the answer unless a commentary phase or tool call explicitly says otherwise.
+  const liveFinalAnswer = !!live && !live.toolCalls?.length &&
+    (live.phase === "final_answer" || (live.phase !== "commentary" && !!live.content));
+  const finalAnswerStarted = running && liveFinalAnswer;
+  const liveProcess = live && !liveFinalAnswer ? live : undefined;
   const { items, final, last } = useMemo(
     () =>
       projectProcess(liveProcess ? [...steps, liveProcess] : steps, running),
@@ -139,7 +144,7 @@ const ProcessTurn = memo(function ProcessTurn({
   return (
     <>
       {(items.length > 0 || running || stopped) && (
-        <AgentActivity label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete {...(stopped && !final?.content ? { defaultOpen: true } : {})}
+        <AgentActivity key={finalAnswerStarted ? "final-answer" : "execution"} label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={!finalAnswerStarted && (running || (stopped && !final?.content))}
           items={items.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" : "tool", title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
             content: item.kind === "message" ? <MessageView message={item.message} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} />,
           }))}>
@@ -183,9 +188,7 @@ const ProcessTurn = memo(function ProcessTurn({
         </AgentActivity>
       )}
       {final?.content && <MessageView message={{ ...final, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />}
-      {live?.content &&
-        !live.toolCalls?.length &&
-        live.phase === "final_answer" && (
+      {live?.content && liveFinalAnswer && (
           <MessageView message={{ ...live, thinking: "" }} live={running} />
         )}
     </>
