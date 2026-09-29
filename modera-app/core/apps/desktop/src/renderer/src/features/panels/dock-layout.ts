@@ -1,0 +1,305 @@
+export type DockRegion = "right" | "bottom";
+export type SplitAxis = "horizontal" | "vertical";
+export type DockNode =
+  | { kind: "pane"; id: string }
+  | {
+      kind: "split";
+      id: string;
+      axis: SplitAxis;
+      first: DockNode;
+      second: DockNode;
+      ratio: number;
+    };
+
+export interface DockLayout {
+  regions: Record<DockRegion, DockNode | null>;
+  paneTabs: Record<string, string[]>;
+  activeTabs: Record<string, string>;
+  focusedPane: string;
+  visible: Record<DockRegion, boolean>;
+}
+
+export const initialDockLayout = (): DockLayout => ({
+  regions: { right: { kind: "pane", id: "right-root" }, bottom: null },
+  paneTabs: { "right-root": [] },
+  activeTabs: {},
+  focusedPane: "right-root",
+  visible: { right: false, bottom: false },
+});
+
+export function paneIds(node: DockNode | null): string[] {
+  if (!node) return [];
+  return node.kind === "pane"
+    ? [node.id]
+    : [...paneIds(node.first), ...paneIds(node.second)];
+}
+
+export function paneForTab(
+  layout: DockLayout,
+  key: string,
+): string | undefined {
+  return Object.keys(layout.paneTabs).find((id) =>
+    layout.paneTabs[id]?.includes(key),
+  );
+}
+
+export function selectTab(layout: DockLayout, key: string): DockLayout {
+  const pane = paneForTab(layout, key);
+  return pane
+    ? {
+        ...layout,
+        focusedPane: pane,
+        activeTabs: { ...layout.activeTabs, [pane]: key },
+      }
+    : layout;
+}
+
+export function showRegion(layout: DockLayout, region: DockRegion): DockLayout {
+  const regions = { ...layout.regions };
+  if (!regions[region])
+    regions[region] = { kind: "pane", id: `${region}-root` };
+  return {
+    ...layout,
+    regions,
+    focusedPane: paneIds(regions[region])[0]!,
+    visible: { ...layout.visible, [region]: true },
+  };
+}
+
+export function focusPane(layout: DockLayout, pane: string): DockLayout {
+  const region = regionForPane(layout, pane);
+  return region
+    ? {
+        ...layout,
+        focusedPane: pane,
+        visible: { ...layout.visible, [region]: true },
+      }
+    : layout;
+}
+
+export function regionForPane(
+  layout: DockLayout,
+  pane: string,
+): DockRegion | undefined {
+  return paneIds(layout.regions.right).includes(pane)
+    ? "right"
+    : paneIds(layout.regions.bottom).includes(pane)
+      ? "bottom"
+      : undefined;
+}
+
+function replacePane(
+  node: DockNode,
+  id: string,
+  replacement: DockNode,
+): DockNode {
+  if (node.kind === "pane") return node.id === id ? replacement : node;
+  return {
+    ...node,
+    first: replacePane(node.first, id, replacement),
+    second: replacePane(node.second, id, replacement),
+  };
+}
+
+function removePane(node: DockNode, id: string): DockNode | null {
+  if (node.kind === "pane") return node.id === id ? null : node;
+  const first = removePane(node.first, id);
+  const second = removePane(node.second, id);
+  return first && second ? { ...node, first, second } : (first ?? second);
+}
+
+function withTabRemoved(layout: DockLayout, key: string): DockLayout {
+  const pane = paneForTab(layout, key);
+  if (!pane) return layout;
+  const remaining = layout.paneTabs[pane]!.filter((item) => item !== key);
+  const paneTabs = { ...layout.paneTabs, [pane]: remaining };
+  const activeTabs = { ...layout.activeTabs };
+  if (activeTabs[pane] === key) activeTabs[pane] = remaining.at(-1) ?? "";
+  return { ...layout, paneTabs, activeTabs };
+}
+
+function collapseEmpty(layout: DockLayout, pane: string): DockLayout {
+  if (layout.paneTabs[pane]?.length) return layout;
+  const region = regionForPane(layout, pane);
+  if (!region) return layout;
+  // Retain the sole right pane as a launcher. Other empty panes disappear.
+  if (region === "right" && paneIds(layout.regions.right).length === 1)
+    return layout;
+  const regions = {
+    ...layout.regions,
+    [region]: removePane(layout.regions[region]!, pane),
+  };
+  const paneTabs = { ...layout.paneTabs };
+  const activeTabs = { ...layout.activeTabs };
+  delete paneTabs[pane];
+  delete activeTabs[pane];
+  const focusedPane =
+    layout.focusedPane === pane
+      ? (paneIds(regions[region])[0] ?? paneIds(regions.right)[0]!)
+      : layout.focusedPane;
+  return {
+    ...layout,
+    regions,
+    paneTabs,
+    activeTabs,
+    focusedPane,
+    visible: {
+      ...layout.visible,
+      [region]: regions[region] !== null && layout.visible[region],
+    },
+  };
+}
+
+export function openTab(
+  layout: DockLayout,
+  key: string,
+  preferred: DockRegion = "right",
+): DockLayout {
+  const existing = paneForTab(layout, key);
+  if (existing) {
+    const region = regionForPane(layout, existing)!;
+    return {
+      ...layout,
+      focusedPane: existing,
+      activeTabs: { ...layout.activeTabs, [existing]: key },
+      visible: { ...layout.visible, [region]: true },
+    };
+  }
+  const focusedRegion = regionForPane(layout, layout.focusedPane);
+  const region =
+    focusedRegion && layout.visible[focusedRegion] ? focusedRegion : preferred;
+  const regions = { ...layout.regions };
+  if (!regions[region])
+    regions[region] = { kind: "pane", id: `${region}-root` };
+  const pane =
+    focusedRegion === region
+      ? layout.focusedPane
+      : paneIds(regions[region])[0]!;
+  return {
+    ...layout,
+    regions,
+    paneTabs: {
+      ...layout.paneTabs,
+      [pane]: [...(layout.paneTabs[pane] ?? []), key],
+    },
+    activeTabs: { ...layout.activeTabs, [pane]: key },
+    focusedPane: pane,
+    visible: { ...layout.visible, [region]: true },
+  };
+}
+
+export function closeTabs(
+  layout: DockLayout,
+  keys: readonly string[],
+): DockLayout {
+  let next = layout;
+  const affected = new Set<string>();
+  for (const key of keys) {
+    const pane = paneForTab(next, key);
+    if (pane) affected.add(pane);
+    next = withTabRemoved(next, key);
+  }
+  for (const pane of affected) next = collapseEmpty(next, pane);
+  if (
+    next.regions.bottom &&
+    paneIds(next.regions.bottom).every((pane) => !next.paneTabs[pane]?.length)
+  ) {
+    next = {
+      ...next,
+      regions: { ...next.regions, bottom: null },
+      visible: { ...next.visible, bottom: false },
+    };
+  }
+  return next;
+}
+
+export function moveTabToRegion(
+  layout: DockLayout,
+  key: string,
+  region: DockRegion,
+): DockLayout {
+  const source = paneForTab(layout, key);
+  if (!source) return layout;
+  if (regionForPane(layout, source) === region) return layout;
+  let next = withTabRemoved(layout, key);
+  const regions = { ...next.regions };
+  if (!regions[region])
+    regions[region] = { kind: "pane", id: `${region}-root` };
+  const destination = paneIds(regions[region])[0]!;
+  next = {
+    ...next,
+    regions,
+    paneTabs: {
+      ...next.paneTabs,
+      [destination]: [...(next.paneTabs[destination] ?? []), key],
+    },
+    activeTabs: { ...next.activeTabs, [destination]: key },
+    focusedPane: destination,
+    visible: { ...next.visible, [region]: true },
+  };
+  return closeTabs(collapseEmpty(next, source), []);
+}
+
+export function splitTab(
+  layout: DockLayout,
+  key: string,
+  axis: SplitAxis,
+  newPaneId: string,
+): DockLayout {
+  const source = paneForTab(layout, key);
+  if (!source || layout.paneTabs[newPaneId]) return layout;
+  const region = regionForPane(layout, source)!;
+  const remaining = layout.paneTabs[source]!.filter((item) => item !== key);
+  const second: DockNode = { kind: "pane", id: newPaneId };
+  const replacement: DockNode = {
+    kind: "split",
+    id: `split-${newPaneId}`,
+    axis,
+    ratio: 0.5,
+    first: { kind: "pane", id: source },
+    second,
+  };
+  return {
+    ...layout,
+    regions: {
+      ...layout.regions,
+      [region]: replacePane(layout.regions[region]!, source, replacement),
+    },
+    paneTabs: { ...layout.paneTabs, [source]: remaining, [newPaneId]: [key] },
+    activeTabs: {
+      ...layout.activeTabs,
+      [source]:
+        layout.activeTabs[source] === key
+          ? (remaining.at(-1) ?? "")
+          : (layout.activeTabs[source] ?? remaining.at(-1) ?? ""),
+      [newPaneId]: key,
+    },
+    focusedPane: newPaneId,
+  };
+}
+
+export function resizeSplit(
+  layout: DockLayout,
+  splitId: string,
+  ratio: number,
+): DockLayout {
+  const adjust = (node: DockNode | null): DockNode | null =>
+    node?.kind === "split"
+      ? {
+          ...node,
+          ratio:
+            node.id === splitId
+              ? Math.max(0.2, Math.min(0.8, ratio))
+              : node.ratio,
+          first: adjust(node.first)!,
+          second: adjust(node.second)!,
+        }
+      : node;
+  return {
+    ...layout,
+    regions: {
+      right: adjust(layout.regions.right),
+      bottom: adjust(layout.regions.bottom),
+    },
+  };
+}

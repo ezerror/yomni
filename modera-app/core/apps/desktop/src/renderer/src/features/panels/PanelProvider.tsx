@@ -8,6 +8,20 @@ import {
 } from "react";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { keysToClose } from "./panel-tab-operations";
+import {
+  closeTabs,
+  focusPane,
+  initialDockLayout,
+  moveTabToRegion,
+  openTab,
+  paneForTab,
+  resizeSplit,
+  selectTab,
+  showRegion,
+  splitTab,
+  type DockRegion,
+  type SplitAxis,
+} from "./dock-layout";
 
 export interface PanelTab {
   stageId?: string;
@@ -22,6 +36,7 @@ const Context = createContext({
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
   tabs: [] as PanelTab[],
+  layout: initialDockLayout(),
   active: "",
   visible: false,
   toggle: () => {},
@@ -29,6 +44,12 @@ const Context = createContext({
   select: (_key: string) => {},
   close: (_key: string) => {},
   closeSide: (_key: string, _side: "left" | "right") => {},
+  moveToRegion: (_key: string, _region: DockRegion) => {},
+  split: (_key: string, _axis: SplitAxis) => {},
+  resizeSplit: (_id: string, _ratio: number) => {},
+  toggleRegion: (_region: DockRegion) => {},
+  showRegion: (_region: DockRegion) => {},
+  focusPane: (_pane: string) => {},
   open: (_id: string, _title: string, _resource?: string) => {},
   openWeb: (_url: string, _title: string): boolean => false,
   openFile: (_path: string, _title: string): boolean => false,
@@ -47,8 +68,7 @@ export function PanelProvider({
   >(undefined);
   const [launchError, setLaunchError] = useState("");
   const [tabs, setTabs] = useState<PanelTab[]>([]);
-  const [active, select] = useState("");
-  const [visible, setVisible] = useState(false);
+  const [layout, setLayout] = useState(initialDockLayout);
   const [stageTargets, setStageTargets] = useState(
     new Map<string, HTMLElement>(),
   );
@@ -68,12 +88,8 @@ export function PanelProvider({
   const available = tabs;
   const closeKeys = (keys: Set<string>) => {
     if (keys.size === 0) return;
-    const remaining = tabs.filter((item) => !keys.has(item.key));
-    setTabs(remaining);
-    if (keys.has(active)) {
-      const previousIndex = tabs.findIndex((item) => item.key === active);
-      select(remaining[Math.min(previousIndex, remaining.length - 1)]?.key ?? "");
-    }
+    setTabs((current) => current.filter((item) => !keys.has(item.key)));
+    setLayout((current) => closeTabs(current, [...keys]));
   };
   const open = (id: string, title: string, resource?: string) => {
     const descriptor = descriptors.find(
@@ -116,10 +132,19 @@ export function PanelProvider({
             },
           ],
     );
-    setVisible(true);
-    select(key);
+    setLayout((current) => openTab(current, key));
   };
   useEffect(() => {
+    const removed = tabs
+      .filter(
+        (tab) =>
+          tab.stageId &&
+          !descriptors.some(
+            (item) => item.id === tab.id && item.stageId === tab.stageId,
+          ),
+      )
+      .map((tab) => tab.key);
+    if (removed.length) setLayout((current) => closeTabs(current, removed));
     setTabs((current) =>
       current.filter(
         (tab) =>
@@ -152,6 +177,8 @@ export function PanelProvider({
   useEffect(
     () =>
       window.modera.surfaces.onClosePanel((value) => {
+        const key = JSON.stringify([value.id, value.resource ?? ""]);
+        setLayout((current) => closeTabs(current, [key]));
         setTabs((current) =>
           current.filter(
             (tab) =>
@@ -170,19 +197,40 @@ export function PanelProvider({
         stageTargets,
         setStageTarget,
         tabs: available,
-        visible,
-        toggle: () => setVisible((value) => !value),
-        showLauncher: () => {
-          setVisible(true);
-          select("");
-        },
-        active: available.some((tab) => tab.key === active) ? active : "",
-        select,
+        layout,
+        visible: layout.visible.right || layout.visible.bottom,
+        toggle: () =>
+          setLayout((current) => ({
+            ...current,
+            visible: { ...current.visible, right: !current.visible.right },
+          })),
+        toggleRegion: (region) =>
+          setLayout((current) => ({
+            ...current,
+            visible: { ...current.visible, [region]: !current.visible[region] },
+          })),
+        showRegion: (region) =>
+          setLayout((current) => showRegion(current, region)),
+        focusPane: (pane) => setLayout((current) => focusPane(current, pane)),
+        showLauncher: () =>
+          setLayout((current) => showRegion(current, "right")),
+        active: layout.activeTabs[layout.focusedPane] ?? "",
+        select: (key) => setLayout((current) => selectTab(current, key)),
         open,
         close: (key) => closeKeys(new Set([key])),
         closeSide: (key, side) => {
-          closeKeys(keysToClose(tabs.map((tab) => tab.key), key, side));
+          const pane = paneForTab(layout, key);
+          if (pane)
+            closeKeys(keysToClose(layout.paneTabs[pane] ?? [], key, side));
         },
+        moveToRegion: (key, region) =>
+          setLayout((current) => moveTabToRegion(current, key, region)),
+        split: (key, axis) =>
+          setLayout((current) =>
+            splitTab(current, key, axis, crypto.randomUUID()),
+          ),
+        resizeSplit: (id, ratio) =>
+          setLayout((current) => resizeSplit(current, id, ratio)),
         openWeb: (url, title) => {
           const provider = descriptors.find(
             (item) => item.slot === "panel" && item.accepts === "web",
