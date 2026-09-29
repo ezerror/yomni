@@ -34,6 +34,8 @@ import { appIcon } from "./window/app-icon";
 import { is } from "@electron-toolkit/utils";
 import { registerIpc } from "./ipc/register-ipc";
 import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
+import { JsonProjectRepository } from "./infrastructure/json-project-repository";
+import { NodeWorkspaceDirectory } from "./infrastructure/node-workspace-directory";
 import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-store";
 import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
 import type { SecretCodec } from "./infrastructure/model-profile-repository";
@@ -154,8 +156,9 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
   const projects = new ProjectService(
-    join(dataPath, "projects.json"),
+    new JsonProjectRepository(join(dataPath, "projects.json")),
     join(dataPath, "workspace"),
+    new NodeWorkspaceDirectory(),
   );
   await projects.initialize();
   const eventStore = new JsonlSessionEventStore(join(dataPath, "events"));

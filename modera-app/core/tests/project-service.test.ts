@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProjectService } from "../apps/desktop/src/main/projects/project-service";
+import { JsonProjectRepository } from "../apps/desktop/src/main/infrastructure/json-project-repository";
+import { NodeWorkspaceDirectory } from "../apps/desktop/src/main/infrastructure/node-workspace-directory";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -13,7 +15,11 @@ async function setup() {
   const root = await mkdtemp(join(tmpdir(), "modera-project-test-"));
   roots.push(root);
   const file = join(root, "projects.json");
-  const service = new ProjectService(file, join(root, "workspace"));
+  const service = new ProjectService(
+    new JsonProjectRepository(file),
+    join(root, "workspace"),
+    new NodeWorkspaceDirectory(),
+  );
   await service.initialize();
   return { root, file, service };
 }
@@ -31,7 +37,11 @@ describe("project catalog", () => {
     await service.importDirectory(directory);
     expect(service.snapshot().items).toHaveLength(2);
     await service.rename(id, "我的项目");
-    const reopened = new ProjectService(file, join(root, "workspace"));
+    const reopened = new ProjectService(
+      new JsonProjectRepository(file),
+      join(root, "workspace"),
+      new NodeWorkspaceDirectory(),
+    );
     await reopened.initialize();
     expect(reopened.get(id).name).toBe("我的项目");
     expect(reopened.snapshot().activeId).toBe(id);
@@ -62,5 +72,31 @@ describe("project catalog", () => {
       service.createDirectory(root, "two"),
     ]);
     expect(JSON.parse(await readFile(file, "utf8")).items).toHaveLength(3);
+  });
+  it("does not publish an in-memory selection when the repository rejects the write", async () => {
+    const root = await mkdtemp(join(tmpdir(), "modera-project-port-test-"));
+    roots.push(root);
+    let fail = false;
+    const repository = {
+      load: async (initial: import("@modera/contracts").ProjectSnapshot) =>
+        initial,
+      save: async () => {
+        if (fail) throw new Error("storage unavailable");
+      },
+    };
+    const service = new ProjectService(
+      repository,
+      join(root, "workspace"),
+      new NodeWorkspaceDirectory(),
+    );
+    await service.initialize();
+    const directory = join(root, "code");
+    await mkdir(directory);
+    fail = true;
+    await expect(service.importDirectory(directory)).rejects.toThrow(
+      "storage unavailable",
+    );
+    expect(service.snapshot().activeId).toBe("default");
+    expect(service.snapshot().items).toHaveLength(1);
   });
 });

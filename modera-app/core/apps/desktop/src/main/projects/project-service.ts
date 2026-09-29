@@ -1,33 +1,44 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, realpath, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
 import type { Project, ProjectSnapshot } from "@modera/contracts";
-import { readJson, writeJson } from "../infrastructure/atomic-json";
+
+export interface ProjectRepository {
+  load(initial: ProjectSnapshot): Promise<ProjectSnapshot>;
+  save(snapshot: ProjectSnapshot): Promise<void>;
+}
+
+export interface WorkspaceDirectoryPort {
+  ensure(path: string): Promise<string>;
+  resolve(path: string): Promise<string>;
+  create(parent: string, name: string): Promise<string>;
+  basename(path: string): string;
+  samePath(left: string, right: string): boolean;
+}
 
 /** Owns the project catalog only. Removing a record never removes user files. */
 export class ProjectService {
   private state: ProjectSnapshot = { activeId: "default", items: [] };
   private queue = Promise.resolve();
   constructor(
-    private readonly file: string,
+    private readonly repository: ProjectRepository,
     private readonly defaultPath: string,
+    private readonly directories: WorkspaceDirectoryPort,
   ) {}
 
   async initialize(): Promise<void> {
-    await mkdir(this.defaultPath, { recursive: true });
+    const workspacePath = await this.directories.ensure(this.defaultPath);
     const initial: ProjectSnapshot = {
       activeId: "default",
       items: [
         {
           id: "default",
           name: "Default",
-          path: await realpath(this.defaultPath),
+          path: workspacePath,
           source: "builtin",
         },
       ],
     };
-    this.state = await readJson(this.file, initial);
-    await writeJson(this.file, this.state);
+    this.state = await this.repository.load(initial);
+    await this.repository.save(this.state);
   }
 
   snapshot(): ProjectSnapshot {
@@ -40,18 +51,15 @@ export class ProjectService {
   }
 
   async importDirectory(path: string): Promise<void> {
-    const resolved = await realpath(path);
-    if (!(await stat(resolved)).isDirectory()) throw new Error("请选择文件夹");
+    const resolved = await this.directories.resolve(path);
     await this.update((state) => {
-      const key = (value: string) =>
-        process.platform === "win32" ? value.toLowerCase() : value;
-      const existing = state.items.find(
-        (item) => key(item.path) === key(resolved),
+      const existing = state.items.find((item) =>
+        this.directories.samePath(item.path, resolved),
       );
       if (existing) return { ...state, activeId: existing.id };
       const project: Project = {
         id: randomUUID(),
-        name: basename(resolved) || resolved,
+        name: this.directories.basename(resolved) || resolved,
         path: resolved,
         source: "local",
       };
@@ -69,8 +77,7 @@ export class ProjectService {
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(segment)
     )
       throw new Error("无效的文件夹名称");
-    const path = join(await realpath(parent), segment);
-    await mkdir(path); // Exclusive: never reuse or overwrite an existing directory.
+    const path = await this.directories.create(parent, segment);
     await this.importDirectory(path);
   }
 
@@ -112,7 +119,7 @@ export class ProjectService {
   ): Promise<void> {
     const result = this.queue.then(async () => {
       const next = change(this.state);
-      await writeJson(this.file, next);
+      await this.repository.save(next);
       this.state = next;
     });
     this.queue = result.catch(() => {});
