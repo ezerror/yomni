@@ -69,6 +69,7 @@ const hostUiContextKeys = new Set([
 
 /** No Electron, disk discovery or UI state. All mutations are serialized by the host. */
 export class PluginRuntime {
+  private readonly pendingRemoval = new Map<string, readonly PluginRuntimeExtension[]>();
   private extensionContext(entry: PluginRuntimeEntry): Partial<import("@modera/contracts").PluginContext> {
     const merged: Record<string, unknown> = Object.create(null);
     for (const extension of this.extensions) {
@@ -318,8 +319,24 @@ export class PluginRuntime {
     const entry = this.entries.get(id);
     if (entry) {
       await this.stop(entry);
+      const failed: PluginRuntimeExtension[] = [];
+      let firstError: unknown;
+      for (const extension of this.pendingRemoval.get(id) ?? this.extensions) {
+        try {
+          extension.remove?.(id);
+        } catch (cause) {
+          failed.push(extension);
+          firstError ??= cause;
+        }
+      }
+      if (failed.length) {
+        this.pendingRemoval.set(id, failed);
+        entry.state = "error";
+        entry.error = String(firstError);
+        throw firstError;
+      }
+      this.pendingRemoval.delete(id);
       this.entries.delete(id);
-      for (const extension of this.extensions) extension.remove?.(id);
       for (const [taskId, failure] of this.failures)
         if (failure.owner === id) this.failures.delete(taskId);
     }

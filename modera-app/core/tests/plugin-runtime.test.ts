@@ -82,6 +82,29 @@ it("rolls back extension registrations when adding a plugin fails", () => {
   expect(registered.size).toBe(0);
   expect(removed).toEqual(["example.add-rollback"]);
 });
+it("retries only failed extension removals without abandoning the runtime entry", async () => {
+  const removed: string[] = [];
+  let fail = true;
+  const runtime = new HostPluginRuntime(
+    [
+      { remove() { removed.push("first"); } },
+      { remove() { removed.push("second"); if (fail) throw new Error("adapter cleanup unavailable"); } },
+      { remove() { removed.push("third"); } },
+    ],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.remove-retry", { activate: async () => ({}) }));
+  await runtime.reconcile(new Set(["example.remove-retry"]));
+  await expect(runtime.remove("example.remove-retry"))
+    .rejects.toThrow("adapter cleanup unavailable");
+  expect(removed).toEqual(["first", "second", "third"]);
+  expect(runtime.list()[0]).toMatchObject({ state: "error" });
+  fail = false;
+  await runtime.remove("example.remove-retry");
+  expect(removed).toEqual(["first", "second", "third", "second"]);
+  expect(runtime.list()).toEqual([]);
+});
 
 it("rejects overlapping plugin context capabilities instead of silently overriding them", async () => {
   const activate = vi.fn(async () => ({}));

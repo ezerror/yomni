@@ -72,6 +72,28 @@ describe("local plugin service", () => {
       await reopened.close();
     }
   });
+  it("retries runtime removal after the uninstall intent is committed", async () => {
+    const { root, directory, service, registry } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", null, true);
+    const remove = vi.spyOn(service["runtime"], "remove");
+    remove.mockRejectedValueOnce(new Error("adapter cleanup unavailable"));
+    try {
+      await expect(service.uninstall("example.local"))
+        .rejects.toThrow("adapter cleanup unavailable");
+      expect(registry.entries()).toHaveLength(0);
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .pendingCompositionDisable).toEqual(["example.local"]);
+      await service.uninstall("example.local");
+      expect(service.list("one").plugins).toEqual([]);
+      expect(registry.entries()).toHaveLength(0);
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .pendingCompositionDisable).toEqual([]);
+    } finally {
+      remove.mockRestore();
+      await service.close();
+    }
+  });
   it("replays project-layer cleanup after a failed uninstall write", async () => {
     const { root, directory, service, projects, registry } = await setup();
     await service.importDirectory(directory);

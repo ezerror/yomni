@@ -1167,6 +1167,17 @@ export class PluginService {
     return this.serialize(async () => {
       if (!this.sources.has(id))
         throw new HostError("NOT_FOUND", "plugin-catalog", "Plugin not found", false);
+      // A previous attempt may have committed the uninstall intent while an
+      // adapter's in-memory removal failed. Retry that removal without
+      // rewriting the intent or changing the original config-retention rule.
+      if (
+        !this.prefs.installed.some((item) => item.id === id) &&
+        (this.prefs.pendingCompositionDisable?.includes(id) ||
+          this.prefs.pendingGrantRevocation?.includes(id))
+      ) {
+        await this.finishUninstall(id);
+        return;
+      }
       const shipped = this.origins.get(id) === "bundled";
       const directory = this.sources.get(id)?.resourcePath;
       if (
@@ -1208,31 +1219,48 @@ export class PluginService {
       };
       await writeJson(this.file, next);
       this.prefs = next;
-      await this.runtime.remove(id);
-      this.sources.delete(id);
-      this.origins.delete(id);
-      this.discoveryErrors.delete(id);
-      try {
-        await this.settleCompositionDisable(id);
-      } catch (cause) {
-        console.error("[PluginService] deferred composition disable failed", id, cause);
-      }
-      try {
-        await this.settleGrantRevocation(id);
-      } catch (cause) {
-        console.error("[PluginService] deferred grant revocation failed", id, cause);
-      }
-      await this.refresh();
-      await this.reconcile();
-      // Package uninstall preserves configuration and plugin storage for a later reinstall.
-      if (!packaged && !shipped) {
-        try {
-          await this.settleConfigCleanup(id);
-        } catch (cause) {
-          console.error("[PluginService] deferred config cleanup failed", id, cause);
-        }
-      }
+      await this.finishUninstall(id);
     });
+  }
+  private async finishUninstall(id: string): Promise<void> {
+    try {
+      await this.runtime.remove(id);
+    } catch (cause) {
+      // The durable intent already denies the grant. Stop any still-active
+      // instance in this process before exposing the retryable failure.
+      try {
+        await this.reconcile();
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [cause, cleanupError],
+          "Plugin removal and deactivation failed",
+        );
+      }
+      throw cause;
+    }
+    this.sources.delete(id);
+    this.origins.delete(id);
+    this.discoveryErrors.delete(id);
+    try {
+      await this.settleCompositionDisable(id);
+    } catch (cause) {
+      console.error("[PluginService] deferred composition disable failed", id, cause);
+    }
+    try {
+      await this.settleGrantRevocation(id);
+    } catch (cause) {
+      console.error("[PluginService] deferred grant revocation failed", id, cause);
+    }
+    await this.refresh();
+    await this.reconcile();
+    // Package uninstall preserves configuration and plugin storage for a later reinstall.
+    if (this.prefs.pendingConfigCleanup?.includes(id)) {
+      try {
+        await this.settleConfigCleanup(id);
+      } catch (cause) {
+        console.error("[PluginService] deferred config cleanup failed", id, cause);
+      }
+    }
   }
   close(): Promise<void> {
     return this.serialize(() => this.runtime.close());
