@@ -199,18 +199,37 @@ export function closeTabs(
     if (pane) affected.add(pane);
     next = withTabRemoved(next, key);
   }
+  if (!affected.size) return layout;
   for (const pane of affected) next = collapseEmpty(next, pane);
+  return removeEmptyBottom(next);
+}
+
+function removeEmptyBottom(layout: DockLayout): DockLayout {
   if (
-    next.regions.bottom &&
-    paneIds(next.regions.bottom).every((pane) => !next.paneTabs[pane]?.length)
+    layout.regions.bottom &&
+    paneIds(layout.regions.bottom).every(
+      (pane) => !layout.paneTabs[pane]?.length,
+    )
   ) {
-    next = {
-      ...next,
-      regions: { ...next.regions, bottom: null },
-      visible: { ...next.visible, bottom: false },
+    const paneTabs = { ...layout.paneTabs };
+    const activeTabs = { ...layout.activeTabs };
+    for (const pane of paneIds(layout.regions.bottom)) {
+      delete paneTabs[pane];
+      delete activeTabs[pane];
+    }
+    return {
+      ...layout,
+      regions: { ...layout.regions, bottom: null },
+      visible: { ...layout.visible, bottom: false },
+      paneTabs,
+      activeTabs,
+      focusedPane:
+        regionForPane(layout, layout.focusedPane) === "bottom"
+          ? paneIds(layout.regions.right)[0]!
+          : layout.focusedPane,
     };
   }
-  return next;
+  return layout;
 }
 
 export function moveTabToRegion(
@@ -237,7 +256,7 @@ export function moveTabToRegion(
     focusedPane: destination,
     visible: { ...next.visible, [region]: true },
   };
-  return closeTabs(collapseEmpty(next, source), []);
+  return removeEmptyBottom(collapseEmpty(next, source));
 }
 
 export function splitTab(

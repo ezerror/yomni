@@ -20,9 +20,8 @@ await writeFile(
 execFileSync("git", ["init"], { cwd: project, windowsHide: true });
 await writeFile(join(project, "dock-example.txt"), "Dock fixture\n");
 
-let app;
-try {
-  app = await electron.launch({
+const launch = () =>
+  electron.launch({
     args: [
       resolve("core/tests/desktop/bootstrap.mjs"),
       "--plugins-dir",
@@ -37,6 +36,9 @@ try {
       ELECTRON_RENDERER_URL: "",
     },
   });
+let app;
+try {
+  app = await launch();
   const page = await app.firstWindow();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -151,6 +153,26 @@ try {
   ).toHaveCount(1);
   await page.screenshot({ path: join(root, "dock.png") });
   expect(errors).toEqual([]);
+  const originalSize = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].getContentSize(),
+  );
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setContentSize(1000, 700),
+  );
+  await expect(page.locator(".panel-region-right")).toBeVisible();
+  await expect(page.locator(".panel-region-bottom")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const dock = await page.locator(".panel-region-right").boundingBox();
+      const viewportWidth = await page.evaluate(() => window.innerWidth);
+      return dock.x >= 0 && dock.x + dock.width <= viewportWidth + 1;
+    })
+    .toBe(true);
+  await app.evaluate(
+    ({ BrowserWindow }, size) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(...size),
+    originalSize,
+  );
   console.log(
     "PASS: simultaneous right/bottom regions, horizontal/vertical splits, plugin content preserved",
     root,

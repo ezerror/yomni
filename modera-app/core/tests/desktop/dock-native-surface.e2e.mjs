@@ -30,7 +30,11 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const id of ["modera.browser", "modera.notifications"]) {
+    for (const id of [
+      "modera.browser",
+      "modera.notifications",
+      "modera.terminal",
+    ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
         id,
@@ -52,7 +56,8 @@ try {
         .filter(
           (item) =>
             item.getURL().startsWith("df-plugin-ui:") &&
-            item.getURL().endsWith("index.html"),
+            (item.getURL().endsWith("index.html") ||
+              item.getURL().endsWith("terminal.html")),
         )
         .map((item) => item.id),
     );
@@ -89,7 +94,32 @@ try {
   await expect(page.locator(".panel-region-bottom .panel-pane")).toHaveCount(2);
   await expect.poll(async () => await guestIds()).toEqual(before);
   await expect.poll(visible).toBe(true);
-  console.log("PASS: native browser guest survives move and split", data);
+  await page
+    .locator(".panel-region-bottom .panel-pane")
+    .last()
+    .getByRole("button", { name: "新建面板" })
+    .click();
+  await page.getByRole("menuitem", { name: /^终端/ }).click();
+  await expect(
+    page.locator(".panel-region-bottom").getByRole("tab", { name: /^终端/ }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await guestIds()).length)
+    .toBeGreaterThan(before.length);
+  const withTerminal = await guestIds();
+  await page
+    .locator(".panel-region-bottom")
+    .getByRole("tab", { name: /^终端/ })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "移至右侧面板" }).click();
+  await expect(
+    page.locator(".panel-region-right").getByRole("tab", { name: /^终端/ }),
+  ).toBeVisible();
+  await expect.poll(async () => await guestIds()).toEqual(withTerminal);
+  console.log(
+    "PASS: native browser and terminal guests survive panel moves and splits",
+    data,
+  );
 } finally {
   await app?.close();
 }
