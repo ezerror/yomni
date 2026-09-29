@@ -13,7 +13,7 @@ try {
   await page.evaluate(async () => {
     const p = (await window.modera.projects.list()).activeId;
     const ticket = await window.modera.plugins.prepareEnable("modera.memory", p, true);
-    await window.modera.plugins.setEnabled("modera.memory", p, true, ticket.token);
+    await window.modera.plugins.setEnabled("modera.memory", p, true, ticket.value.token);
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.locator(".settings-nav").getByRole("button", { name: "记忆设置", exact: true }).click();

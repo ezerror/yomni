@@ -104,8 +104,14 @@ try {
       retryable: true,
     },
   });
+  expect(await page.evaluate(() => window.modera.plugins.prepareEnable("example.missing", null, true)))
+    .toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND", source: "plugin-catalog", retryable: false },
+    });
   const ticket = await page.evaluate(() => window.modera.plugins.prepareEnable("example.typed", null, true));
-  expect(await page.evaluate((token) => window.modera.plugins.setEnabled("example.typed", null, true, token), ticket.token)).toEqual({
+  expect(ticket).toMatchObject({ ok: true, value: { manifest: { id: "example.typed" } } });
+  expect(await page.evaluate((token) => window.modera.plugins.setEnabled("example.typed", null, true, token), ticket.value.token)).toEqual({
     ok: true, value: undefined,
   });
   expect(await page.evaluate(async () =>

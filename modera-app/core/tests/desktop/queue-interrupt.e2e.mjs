@@ -36,7 +36,7 @@ try {
   await page.evaluate(async baseUrl => {
     await window.modera.plugins.importDirectory();
     const ticket = await window.modera.plugins.prepareEnable("modera.default-agent", null, true);
-    await window.modera.plugins.setEnabled("modera.default-agent", null, true, ticket.token);
+    await window.modera.plugins.setEnabled("modera.default-agent", null, true, ticket.value.token);
     await window.modera.models.saveProfile({ name: "Queue fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();

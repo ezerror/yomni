@@ -22,7 +22,7 @@ try {
     const api = window.modera;
     const projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
-    await api.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+    await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const profile = await api.models.saveProfile({ name: "delete-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
     const attachments = await api.attachments.upload(["retain", "forget", "survivor"].map(name => ({ name: `${name}.txt`, bytes: new TextEncoder().encode(`private ${name} attachment`) })));
     return { projectId, profileId: profile.id, attachments: Object.fromEntries(attachments.map(item => [item.name.split(".")[0], item.id])) };
@@ -62,7 +62,7 @@ try {
       expect(pending.pendingPluginCleanup.owners).toContain("modera.memory");
       await page.evaluate(async projectId => {
         const plan = await window.modera.plugins.prepareEnable("modera.memory", projectId, true);
-        await window.modera.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+        await window.modera.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
       }, state.projectId);
       // First capability access after reactivation must not expose forgotten records.
       const first = await page.evaluate(id => window.modera.plugins.uiRequest({ id: "modera.memory.panel", sessionId: id, locale: "zh-CN" }), sessions.survivor);

@@ -109,3 +109,29 @@ it("restores a duplicate plugin import error in the renderer realm", async () =>
     retryable: false,
   });
 });
+
+it("restores a missing plugin confirmation error in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        prepareEnable: async () => ({
+          ok: false,
+          error: {
+            code: "NOT_FOUND",
+            source: "plugin-catalog",
+            message: "Plugin not found",
+            retryable: false,
+          },
+        }),
+      },
+    },
+  });
+  const error = await pluginApi.prepareEnable("example.missing", null, true)
+    .catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "NOT_FOUND",
+    source: "plugin-catalog",
+    retryable: false,
+  });
+});

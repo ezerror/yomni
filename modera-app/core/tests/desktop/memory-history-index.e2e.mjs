@@ -28,7 +28,7 @@ try {
   const state = await page.evaluate(async baseUrl => {
     const api = window.modera, projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
-    await api.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+    await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const profile = await api.models.saveProfile({ name: "history fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
     return { projectId, profileId: profile.id };
   }, `http://127.0.0.1:${server.address().port}/v1`);

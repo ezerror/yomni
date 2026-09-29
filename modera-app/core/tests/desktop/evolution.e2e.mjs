@@ -81,7 +81,7 @@ try {
   await page.evaluate(async () => {
     const project = (await window.modera.projects.list()).activeId;
     const trust = await window.modera.plugins.prepareEnable("modera.evolution", project, true);
-    await window.modera.plugins.setEnabled("modera.evolution", project, true, trust.token);
+    await window.modera.plugins.setEnabled("modera.evolution", project, true, trust.value.token);
     window.__approveFixture = setInterval(async () => {
       for (const request of await window.modera.approvals.list())
         await window.modera.approvals.resolve(request.id, true, false).catch(() => {});

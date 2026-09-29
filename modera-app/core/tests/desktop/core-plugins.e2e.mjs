@@ -112,7 +112,7 @@ try {
     ]) {
       const id = `modera.${name}`;
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
-      await window.modera.plugins.setEnabled(id, null, true, ticket.token);
+      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
     }
   });
   const plugins = await page.evaluate(() =>

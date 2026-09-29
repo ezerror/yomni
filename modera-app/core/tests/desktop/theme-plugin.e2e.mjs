@@ -10,7 +10,7 @@ try {
   page.setDefaultTimeout(12000);
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable("modera.starlight-theme", null, true);
-    await window.modera.plugins.setEnabled("modera.starlight-theme", null, true, ticket.token);
+    await window.modera.plugins.setEnabled("modera.starlight-theme", null, true, ticket.value.token);
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();

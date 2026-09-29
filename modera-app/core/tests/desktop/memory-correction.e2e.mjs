@@ -37,7 +37,7 @@ try {
     const api = window.modera;
     const projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
-    await api.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+    await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const profile = await api.models.saveProfile({ name: "correction-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
     const session = await api.conversations.create(projectId);
     const request = { id: "modera.memory.panel", sessionId: session.id, locale: "zh-CN" };

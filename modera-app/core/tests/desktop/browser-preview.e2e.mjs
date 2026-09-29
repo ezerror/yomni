@@ -52,7 +52,7 @@ try {
       "modera.browser",
       null,
       true,
-      ticket.token,
+      ticket.value.token,
     );
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();

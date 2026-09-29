@@ -35,7 +35,7 @@ try {
       "modera.browser",
       null,
       true,
-      t.token,
+      t.value.token,
     );
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();

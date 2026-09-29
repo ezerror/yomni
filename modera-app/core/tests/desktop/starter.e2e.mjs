@@ -22,7 +22,7 @@ try {
   const imported = await page.evaluate(() => window.modera.plugins.market.importPackage());
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable("example.verified", null, true);
-    await window.modera.plugins.setEnabled("example.verified", null, true, ticket.token);
+    await window.modera.plugins.setEnabled("example.verified", null, true, ticket.value.token);
   });
   const snapshot = await page.evaluate(async () => window.modera.plugins.list((await window.modera.projects.list()).activeId));
   expect(snapshot.plugins.find(plugin => plugin.manifest.id === "example.verified")?.state).toBe("active");

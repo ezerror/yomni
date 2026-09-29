@@ -31,7 +31,7 @@ try {
     const api = window.modera;
     const projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
-    await api.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+    await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const profile = await api.models.saveProfile({ name: "memory-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
     const session = await api.conversations.create(projectId);
     window.memoryEvents = [];
@@ -92,4 +92,3 @@ try {
   await writeFile(join(artifacts, "recovery.json"), JSON.stringify({ data, extractionCalls, view }, null, 2));
   console.log("Memory startup recovery passed", data);
 } finally { await app?.close(); await new Promise(resolve => server.close(resolve)); }
-

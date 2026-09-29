@@ -66,7 +66,7 @@ try {
       "modera.interaction",
       null,
       true,
-      ticket.token,
+      ticket.value.token,
     );
   });
   await page.evaluate(async (baseUrl) => {
@@ -79,7 +79,7 @@ try {
       "modera.browser",
       null,
       true,
-      browserTicket.token,
+      browserTicket.value.token,
     );
     const memoryTicket = await window.modera.plugins.prepareEnable(
       "modera.memory",
@@ -90,7 +90,7 @@ try {
       "modera.memory",
       null,
       true,
-      memoryTicket.token,
+      memoryTicket.value.token,
     );
     const config = await window.modera.plugins.config(
       "modera.memory",
@@ -111,7 +111,7 @@ try {
       "modera.luca-stage",
       null,
       true,
-      ticket.token,
+      ticket.value.token,
     );
     await window.modera.models.saveProfile({
       name: "Immersive fixture",
@@ -418,7 +418,7 @@ try {
       "modera.luca-stage",
       null,
       false,
-      ticket.token,
+      ticket.value.token,
     );
   });
   await expect(page.locator("iframe[data-plugin-stage]")).toHaveCount(0);

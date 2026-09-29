@@ -36,7 +36,7 @@ try {
     const api = window.modera;
     const projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
-    await api.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+    await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const session = await api.conversations.create(projectId);
     const profile = await api.models.saveProfile({ name: "draft-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
     window.draftEvents = [];
@@ -96,7 +96,7 @@ try {
     const api = window.modera;
     const installed = (await api.plugins.list(projectId)).plugins.find(item => item.manifest.name.startsWith("memory-"));
     const plan = await api.plugins.prepareEnable(installed.manifest.id, projectId, true);
-    await api.plugins.setEnabled(installed.manifest.id, projectId, true, plan.token);
+    await api.plugins.setEnabled(installed.manifest.id, projectId, true, plan.value.token);
     return installed.manifest.id;
   }, state.projectId);
   const loadSkill = async () => {

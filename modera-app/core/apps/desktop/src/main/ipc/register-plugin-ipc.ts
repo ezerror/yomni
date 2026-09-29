@@ -148,15 +148,17 @@ export function registerPluginIpc(
       value.enabled,
       manifest,
     ]);
-  ipcMain.handle("plugins:prepare-enable", (event, input: unknown) => {
-    const { value, item } = resolveChange(input);
-    return {
-      token: tickets.issue(
-        binding(event.sender.id, value, [item.manifest, item.package?.digest]),
-      ),
-      manifest: item.manifest,
-    };
-  });
+  ipcMain.handle("plugins:prepare-enable", (event, input: unknown) =>
+    hostIpcResult(() => {
+      const { value, item } = resolveChange(input);
+      return {
+        token: tickets.issue(
+          binding(event.sender.id, value, [item.manifest, item.package?.digest]),
+        ),
+        manifest: item.manifest,
+      };
+    }),
+  );
   ipcMain.handle("plugins:import-skill", async (_event, input: unknown) => {
     const defaultPath = z.string().min(1).max(4000).optional().parse(input);
     const result = await dialog.showOpenDialog({

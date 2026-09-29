@@ -70,7 +70,7 @@ try {
       "modera.browser",
       null,
       true,
-      ticket.token,
+      ticket.value.token,
     );
   });
   const toggle = page.getByRole("button", { name: "切换侧栏", exact: true });

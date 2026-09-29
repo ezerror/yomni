@@ -11,7 +11,7 @@ try {
   await page.evaluate(async () => {
     const project = await window.modera.projects.list();
     const ticket = await window.modera.plugins.prepareEnable("modera.genshin-theme", project.activeId, true);
-    await window.modera.plugins.setEnabled("modera.genshin-theme", project.activeId, true, ticket.token);
+    await window.modera.plugins.setEnabled("modera.genshin-theme", project.activeId, true, ticket.value.token);
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();

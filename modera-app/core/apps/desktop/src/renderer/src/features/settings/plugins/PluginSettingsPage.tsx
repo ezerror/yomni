@@ -99,7 +99,7 @@ function InstalledPluginsPage({
         item.manifest.kind !== "skill" &&
         !item.granted
       ) {
-        const confirmation = await window.modera.plugins.prepareEnable(
+        const confirmation = await pluginApi.prepareEnable(
           item.manifest.id,
           target,
           next,

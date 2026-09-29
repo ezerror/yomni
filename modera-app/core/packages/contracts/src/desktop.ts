@@ -87,7 +87,7 @@ export interface DesktopApi {
       id: string,
       projectId: string | null,
       enabled: boolean | null,
-    ): Promise<{ token: string; manifest: import("./plugins").PluginManifest }>;
+    ): Promise<HostResult<{ token: string; manifest: import("./plugins").PluginManifest }>>;
     setEnabled(
       id: string,
       projectId: string | null,

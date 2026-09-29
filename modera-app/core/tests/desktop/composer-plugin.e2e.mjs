@@ -19,7 +19,7 @@ try {
   await page.evaluate(async () => {
     await window.modera.plugins.importDirectory();
     const ticket = await window.modera.plugins.prepareEnable("modera.workspace", null, true);
-    await window.modera.plugins.setEnabled("modera.workspace", null, true, ticket.token);
+    await window.modera.plugins.setEnabled("modera.workspace", null, true, ticket.value.token);
   });
   const input = page.locator(".composer textarea");
   await input.fill("Read @composer-reference suffix");

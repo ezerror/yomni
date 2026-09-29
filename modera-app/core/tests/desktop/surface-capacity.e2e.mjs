@@ -46,7 +46,7 @@ try {
   await page.evaluate(async (url) => {
     const api = window.modera.plugins;
     const ticket = await api.prepareEnable("modera.browser", null, true);
-    await api.setEnabled("modera.browser", null, true, ticket.token);
+    await api.setEnabled("modera.browser", null, true, ticket.value.token);
     const config = await api.config("modera.browser", null);
     await api.saveConfig({
       id: "modera.browser",

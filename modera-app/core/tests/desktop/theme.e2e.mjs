@@ -84,7 +84,7 @@ try {
         null,
         true,
       );
-      await window.modera.plugins.setEnabled(id, null, true, plan.token);
+      await window.modera.plugins.setEnabled(id, null, true, plan.value.token);
     }
   });
   await enableDefaultAgent(app, page);

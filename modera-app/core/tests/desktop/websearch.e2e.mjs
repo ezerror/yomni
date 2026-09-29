@@ -97,7 +97,7 @@ try {
         null,
         true,
       );
-      await window.modera.plugins.setEnabled(id, null, true, ticket.token);
+      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
     }
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();
