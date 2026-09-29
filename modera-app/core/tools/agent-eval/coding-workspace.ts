@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { ToolRegistry } from "@modera/agent-host";
+import { frontendAssets } from "../../apps/desktop/src/main/plugins/frontend-assets";
 
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { parsePluginManifest } from "../../packages/plugin-host/src/manifest";
@@ -75,11 +76,13 @@ export async function codingWorkspace(
   runtime.add({
     manifest: workspaceManifest,
     load: async () => loadPlugin("workspace"),
+    readFrontend: frontendAssets(pluginPath("workspace"), workspaceManifest),
   });
   if (toolCombination === "workspace+search")
     runtime.add({
       manifest: searchManifest,
       load: async () => loadPlugin("search"),
+      readFrontend: frontendAssets(pluginPath("search"), searchManifest),
     });
   await runtime.reconcile(
     new Set([

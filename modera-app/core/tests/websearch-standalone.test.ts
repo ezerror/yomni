@@ -65,13 +65,13 @@ it("loads independently without Puppeteer installed and renders historical searc
     );
     expect(view).toMatchObject({
       title: "fixture",
-      badge: "bing · 1",
-      children: [
-        {
-          type: "result-list",
-          items: [{ title: "Source", url: "https://example.com" }],
-        },
-      ],
+      header: false,
+      data: {
+        kind: "search",
+        engine: "bing",
+        results: [{ title: "Source", url: "https://example.com" }],
+      },
+      children: [],
     });
   } finally {
     await module.deactivate?.();

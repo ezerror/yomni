@@ -64,7 +64,7 @@ it("persists queued input, acknowledges atomically, and checks the closing gate"
   ).rejects.toThrow();
 });
 
-it("retains pending instructions until the next user run after stopping", async () => {
+it("does not consume pending instructions through an ordinary message append", async () => {
   const { service, records } = fixture();
   const conversation = await service.create("p");
   await service.appendMessage(conversation.id, user("u", "task"), "p");
@@ -77,10 +77,11 @@ it("retains pending instructions until the next user run after stopping", async 
   await service.appendMessage(conversation.id, user("next", "continue"), "p");
   expect(records.get(conversation.id)?.messages.map((m) => m.id)).toEqual([
     "u",
-    "q",
     "next",
   ]);
-  expect(records.get(conversation.id)?.pendingInputs).toEqual([]);
+  expect(records.get(conversation.id)?.pendingInputs?.map((m) => m.id)).toEqual([
+    "q",
+  ]);
 });
 
 it("consumes a correction arriving during final text in the same run", async () => {

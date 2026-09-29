@@ -114,7 +114,7 @@ describe("plugin directory scanning", () => {
         frontends++;
       }
     }
-    // Nine shipped frontends must remain readable after the repository split.
-    expect(frontends).toBe(9);
+    // Include the two first-party theme frontends alongside the original nine.
+    expect(frontends).toBe(11);
   }, 120_000);
 });
