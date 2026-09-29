@@ -29,6 +29,13 @@ export class ModelRuntimeFactory {
   ) {}
 
   create(profile: ResolvedProfile, input: StartRunInput): ModelAdapter {
+    if (profile.connection?.kind === "agent")
+      throw new HostError(
+        "INVALID_STATE",
+        "model-runtime",
+        "外部 Agent 连接不能作为模型传输使用",
+        false,
+      );
     if (profile.connection?.kind !== "account")
       return this.createApi(profile, input);
     const accounts = this.accounts();
@@ -39,11 +46,13 @@ export class ModelRuntimeFactory {
       );
     return {
       async *stream(request) {
+        request.signal.throwIfAborted();
         const adapter = await accounts.adapter(
           accountId,
           input.selection.model,
           input.selection.reasoningEffort,
         );
+        request.signal.throwIfAborted();
         yield* adapter.stream(request);
       },
     };
