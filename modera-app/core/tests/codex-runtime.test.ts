@@ -127,6 +127,20 @@ async function collect(runtime: CodexRuntime, input = request) {
   return events;
 }
 describe("Codex external runtime", () => {
+  it("starts full-access turns without a Codex sandbox or approval prompts", async () => {
+    const rpc = new FixtureRpc();
+    await collect(new CodexRuntime({
+      connect: async () => rpc,
+      load: async () => undefined,
+      save: async () => {},
+      approve: async () => false,
+      approvalMode: () => "full",
+    }, selection));
+    expect(rpc.calls[0]?.params).toMatchObject({
+      approvalPolicy: "never",
+      sandbox: "danger-full-access",
+    });
+  });
   it("streams without nesting another agent loop, persists a resume binding and sends only new user input", async () => {
     const rpc = new FixtureRpc();
     let binding: ThreadBinding | undefined;

@@ -1,0 +1,35 @@
+import { Check, ChevronDown, Hand, ShieldAlert, ShieldCheck } from "lucide-react";
+import type { ApprovalMode } from "@modera/contracts";
+import { useTranslation } from "react-i18next";
+import { useApprovalMode } from "../settings/useApprovalMode";
+import "./approval-mode.css";
+
+export function ApprovalModeMenu() {
+  const { i18n } = useTranslation();
+  const { mode, busy, error, update } = useApprovalMode();
+  const zh = i18n.language.startsWith("zh");
+  const options: { value: ApprovalMode; title: string; description: string; icon: typeof Hand }[] = [
+    { value: "ask", title: zh ? "请求批准" : "Ask approval", description: zh ? "编辑外部文件和使用互联网时始终询问" : "Ask before file changes and internet access", icon: Hand },
+    { value: "smart", title: zh ? "帮我批准" : "Approve low-risk", description: zh ? "只对检测到的风险操作请求批准" : "Ask only for detected risky actions", icon: ShieldCheck },
+    { value: "full", title: zh ? "完全访问权限" : "Full access", description: zh ? "不逐次询问，可访问互联网和电脑上的文件" : "No per-action prompts; can access network and computer files", icon: ShieldAlert },
+  ];
+  const active = options.find(item => item.value === mode)!;
+  const ActiveIcon = active.icon;
+  return <details className="approval-mode-menu" onKeyDown={event => {
+    if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
+  }}>
+    <summary role="button" aria-label={zh ? "批准模式" : "Approval mode"} title={active.title}>
+      <ActiveIcon size={15} /><span>{active.title}</span><ChevronDown size={13} />
+    </summary>
+    <div className="approval-mode-popover">
+      <p>{zh ? "应如何批准 Modera 操作？" : "How should Modera approve actions?"}</p>
+      {options.map(item => {
+        const Icon = item.icon;
+        return <button type="button" key={item.value} disabled={busy} className={item.value === mode ? "selected" : ""} onClick={event => { void update(item.value); event.currentTarget.closest("details")!.open = false; }}>
+          <Icon size={17} /><span><strong>{item.title}</strong><small>{item.description}</small></span>{item.value === mode && <Check size={15} />}
+        </button>;
+      })}
+      {error && <small role="alert">{error}</small>}
+    </div>
+  </details>;
+}

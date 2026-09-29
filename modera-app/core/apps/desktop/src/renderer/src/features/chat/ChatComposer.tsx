@@ -4,6 +4,7 @@ import { ArrowUp, Square, Paperclip, FileText, X, Command, Puzzle, MessageSquare
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
+import { ApprovalModeMenu } from "./ApprovalModeMenu";
 import { ContextUsage } from "./ContextUsage";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
@@ -431,6 +432,7 @@ export function ChatComposer({
           </div>
         </details>
         <PromptInputActions>
+          <ApprovalModeMenu />
           {running && (input.trim() || attachments.length > 0) && (
             !external && <ChatToolbarButton
               type="button"

@@ -1,5 +1,6 @@
 import { preferenceKey } from "../../app/preference-storage";
 import { ToolApprovalSettings } from "./ToolApprovalSettings";
+import { useApprovalMode } from "./useApprovalMode";
 import { useTranslation } from "react-i18next";
 import { Select } from "@modera/ui";
 import {
@@ -12,6 +13,8 @@ import {
 
 export function GeneralSettings(): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
+  const approval = useApprovalMode();
+  const zh = i18n.language.startsWith("zh");
   const languages = [
     { value: "zh-CN", label: "简体中文" },
     { value: "en", label: "English" },
@@ -63,10 +66,21 @@ export function GeneralSettings(): React.JSX.Element {
           }
           description={
             i18n.language.startsWith("zh")
-              ? "管理已记住的工具授权。"
-              : "Manage remembered tool approvals."
+              ? "选择何时询问，并管理已记住的授权。"
+              : "Choose when to ask and manage remembered approvals."
           }
         >
+          <Form>
+            <FormItem variant="inline" label={zh ? "批准模式" : "Approval mode"} description={zh ? "适用于所有对话；切换后，新操作按此模式执行。" : "Applies to all conversations; new actions use this mode."}>
+              <Select label={zh ? "批准模式" : "Approval mode"} width="compact" value={approval.mode} disabled={approval.busy} options={[
+                { value: "ask", label: zh ? "请求批准" : "Ask approval" },
+                { value: "smart", label: zh ? "帮我批准" : "Approve low-risk" },
+                { value: "full", label: zh ? "完全访问权限" : "Full access" },
+              ]} onValueChange={value => void approval.update(value as import("@modera/contracts").ApprovalMode)} />
+            </FormItem>
+          </Form>
+          <p className="settings-description">{approval.mode === "ask" ? (zh ? "编辑文件和访问网络等操作会请求批准。" : "File changes and network access require approval.") : approval.mode === "smart" ? (zh ? "只自动批准已识别的低风险读取；不确定的操作仍会询问。" : "Only recognized low-risk reads are automatic; uncertain actions still ask.") : (zh ? "不再逐次询问。外部 Codex 新任务也可访问工作区外文件。请仅在信任当前任务时使用。" : "No per-action prompts. New external Codex runs can access files outside the workspace. Use only for trusted tasks.")}</p>
+          {approval.error && <p role="alert" className="settings-description">{approval.error}</p>}
           <ToolApprovalSettings />
         </SettingsPanel>
       </SettingsColumns>

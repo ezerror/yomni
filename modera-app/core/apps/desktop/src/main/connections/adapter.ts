@@ -14,6 +14,7 @@ export interface ThreadBinding {
   pending?: boolean;
 }
 export interface RuntimePorts {
+  approvalMode?(): import("@modera/contracts").ApprovalMode;
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
   file?(id: string): Promise<{ path: string; mimeType: string; name: string; size: number }>;
   mcpServers?(): Promise<

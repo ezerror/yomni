@@ -132,6 +132,8 @@ export interface DesktopApi {
     remove(id: string): Promise<void>;
   };
   readonly approvals: {
+    mode(): Promise<import("./mcp").ApprovalMode>;
+    setMode(mode: import("./mcp").ApprovalMode): Promise<void>;
     list(): Promise<readonly ToolApprovalRequest[]>;
     resolve(id: string, allow: boolean, remember?: boolean): Promise<void>;
     remembered(): Promise<readonly import("./mcp").RememberedToolApproval[]>;

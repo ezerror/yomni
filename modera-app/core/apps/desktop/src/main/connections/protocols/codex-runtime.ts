@@ -59,13 +59,14 @@ export class CodexRuntime implements AgentRuntime {
     try {
       request.signal.throwIfAborted();
       const binding = await this.ports.load(request.sessionId);
+      const approvalMode = this.ports.approvalMode?.() ?? "ask";
       const threadParams = {
         ...(binding ? { threadId: binding.threadId } : {}),
         model: this.selection.model,
         cwd: request.workspacePath,
-        approvalPolicy: "on-request",
+        approvalPolicy: approvalMode === "full" ? "never" : "on-request",
         approvalsReviewer: "user",
-        sandbox: "workspace-write",
+        sandbox: approvalMode === "full" ? "danger-full-access" : "workspace-write",
       };
       const thread = binding
         ? await codexWriterRequest<any>(

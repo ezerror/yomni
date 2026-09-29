@@ -55,6 +55,7 @@ import { SessionEventJournal } from "@modera/agent-host";
 import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
 import { McpService } from "./mcp/mcp-service";
 import { ApprovalService } from "./tools/approval-service";
+import { ApprovalModeStore } from "./tools/approval-mode";
 import { registerToolIpc } from "./ipc/register-tool-ipc";
 import { ToolSettingsService } from "./tools/tool-settings-service";
 import { ProjectService } from "./projects/project-service";
@@ -328,7 +329,14 @@ app.whenReady().then(async () => {
     registry,
   );
   await approvalGrants.initialize();
-  const approvals = new ApprovalService(approvalGrants);
+  const approvalMode = new ApprovalModeStore(join(dataPath, "approval-mode.json"));
+  await approvalMode.initialize();
+  const readOnlyPermissions = new Set(["workspace.read", "storage.read", "history.read"]);
+  const approvals = new ApprovalService(approvalGrants, approvalMode, (call) => {
+    const tool = registry.get(call.name);
+    return !!tool && tool.contribution.definition.requiredPermissions.length > 0 &&
+      tool.contribution.definition.requiredPermissions.every((permission) => readOnlyPermissions.has(permission));
+  });
   const connections = new ConnectionService(
     new ConnectionStore(join(app.getPath("userData"), "connections")),
     (url) => shell.openExternal(url),
@@ -339,6 +347,7 @@ app.whenReady().then(async () => {
       context,
       "CLI 操作确认",
     );
+  connections.approvalMode = () => approvals.mode();
   connections.image = cliImageResolver(attachments);
   connections.file = cliFileResolver(attachments);
   models.connections = connections;

@@ -1,4 +1,5 @@
 import type { ApprovalGrants } from "./approval-grants";
+import type { ApprovalModeStore } from "./approval-mode";
 import { randomUUID } from "node:crypto";
 import type {
   RunId,
@@ -6,11 +7,24 @@ import type {
   ToolApprovalRequest,
   ToolCall,
   ToolContext,
+  ApprovalMode,
 } from "@modera/contracts";
 
 /** The UI can only resolve existing requests; request arguments never come back from the UI. */
 export class ApprovalService {
-  constructor(private readonly grants?: ApprovalGrants) {}
+  constructor(
+    private readonly grants?: ApprovalGrants,
+    private readonly modeStore?: ApprovalModeStore,
+    private readonly lowRisk?: (call: ToolCall) => boolean,
+  ) {}
+  mode(): ApprovalMode { return this.modeStore?.get() ?? "ask"; }
+  async setMode(mode: ApprovalMode): Promise<void> {
+    if (!this.modeStore) throw new Error("Approval mode unavailable");
+    await this.modeStore.set(mode);
+    for (const item of this.pending.values())
+      if (mode === "full" || (mode === "smart" && this.lowRisk?.(item.request.call)))
+        item.finish(true);
+  }
   remembered() {
     return this.grants?.list() ?? [];
   }
@@ -56,7 +70,13 @@ export class ApprovalService {
     title = call.name,
   ): Promise<boolean> {
     if (context.signal.aborted) return Promise.resolve(false);
-    const key = this.grants?.key(call.name, context);
+    if (this.mode() === "full" || (this.mode() === "smart" && this.lowRisk?.(call)))
+      return Promise.resolve(true);
+    // Explicit "ask" always prompts, including for previously remembered grants.
+    // Keep the legacy grant behavior when no mode store is configured.
+    const key = this.modeStore && this.mode() === "ask"
+      ? undefined
+      : this.grants?.key(call.name, context);
     if (key && this.grants?.has(key)) return Promise.resolve(true);
     const id = randomUUID();
     return new Promise((resolve, reject) => {

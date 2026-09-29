@@ -165,6 +165,8 @@ const api: DesktopApi = {
     remove: (id) => ipcRenderer.invoke("mcp:remove", id),
   },
   approvals: {
+    mode: () => ipcRenderer.invoke("approvals:mode"),
+    setMode: (mode) => ipcRenderer.invoke("approvals:set-mode", mode),
     list: () => ipcRenderer.invoke("approvals:list"),
     resolve: (id, allow, remember = false) =>
       ipcRenderer.invoke("approvals:resolve", { id, allow, remember }),

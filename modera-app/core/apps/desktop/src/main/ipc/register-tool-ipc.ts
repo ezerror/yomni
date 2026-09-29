@@ -44,6 +44,9 @@ export function registerToolIpc(
     mcp.remove(idSchema.parse(id)),
   );
   ipcMain.handle("approvals:remembered", () => approvals.remembered());
+  ipcMain.handle("approvals:mode", () => approvals.mode());
+  ipcMain.handle("approvals:set-mode", (_event, input: unknown) =>
+    approvals.setMode(z.enum(["ask", "smart", "full"]).parse(input)));
   ipcMain.handle("approvals:revoke", (_event, id: unknown) =>
     approvals.revoke(idSchema.parse(id)),
   );
