@@ -1,5 +1,5 @@
 import { pluginPath } from "../tools/workspace-paths.mjs";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   mkdtemp,
   mkdir,
@@ -219,6 +219,40 @@ it("preserves settings on update, rollback and uninstall, and refuses replacemen
     (await service.config.read("example.market", null)).overrides.greeting,
   ).toBe("retained");
   expect(service.list("p").plugins[0]!.state).toBe("inactive");
+});
+it("restores the previous exact-manifest grant when a package update fails", async () => {
+  const { root, project, service, install, update } = await setup();
+  await install();
+  await service.setEnabled("example.market", null, true);
+  await service.setEnabled("example.market", null, false);
+  expect(service.list("p").plugins[0]).toMatchObject({
+    granted: true,
+    manifest: { version: "1.0.0" },
+  });
+  update(pack("1.1.0"));
+  vi.spyOn(service, "refresh")
+    .mockRejectedValueOnce(new Error("composition unavailable"));
+  await expect(install()).rejects.toThrow("composition unavailable");
+  expect(service.list("p").plugins[0]).toMatchObject({
+    granted: true,
+    manifest: { version: "1.0.0" },
+  });
+  const reopened = new PluginService(
+    join(root, "plugins.json"),
+    join(root, "storage"),
+    new ToolRegistry(),
+    [],
+    { projects: () => [{ id: "p", path: project }] },
+  );
+  try {
+    await reopened.initialize();
+    expect(reopened.list("p").plugins[0]).toMatchObject({
+      granted: true,
+      manifest: { version: "1.0.0" },
+    });
+  } finally {
+    await reopened.close();
+  }
 });
 it("rejects invalid signatures and corrupted downloads; an offline refresh keeps only the previously verified catalog", async () => {
   const fixture = await setup();

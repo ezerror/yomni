@@ -884,6 +884,9 @@ export class PluginService {
       const id = source.manifest.id;
       const previous = this.prefs.installed.find((item) => item.id === id);
       const previousSource = this.sources.get(id);
+      const previousGranted = previousSource
+        ? this.grants.isGranted(id, previousSource.manifest)
+        : false;
       if (previousSource && !previous?.package)
         throw new Error(
           "This plugin is bundled or a directory import; it cannot be replaced by a market package",
@@ -930,7 +933,11 @@ export class PluginService {
       } catch (error) {
         await this.runtime.remove(id);
         this.sources.delete(id);
-        if (previousSource) this.register(previousSource, "installed");
+        if (previousSource) {
+          this.register(previousSource, "installed");
+          if (previousGranted)
+            await this.grants.grant(id, previousSource.manifest);
+        }
         await this.refresh();
         throw error;
       }
@@ -966,6 +973,7 @@ export class PluginService {
       const previousSource = this.sources.get(id);
       if (!previousSource)
         throw new Error("Installed plugin source unavailable");
+      const previousGranted = this.grants.isGranted(id, previousSource.manifest);
       if (previous.revision.id === revision.id) return;
       // Schema/data migration is a separate capability; preserve existing config shape here.
       if (
@@ -1002,6 +1010,8 @@ export class PluginService {
         await this.runtime.remove(id);
         this.sources.delete(id);
         this.register(previousSource, "installed");
+        if (previousGranted)
+          await this.grants.grant(id, previousSource.manifest);
         await this.refresh();
         throw error;
       }
