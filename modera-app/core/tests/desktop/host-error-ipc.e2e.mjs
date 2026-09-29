@@ -12,6 +12,8 @@ try {
   });
   const page = await app.firstWindow();
   await page.waitForFunction(() => Boolean(window.modera));
+  expect(await page.evaluate(() => window.modera.plugins.backgroundFailures())).toEqual([]);
+  expect(await page.evaluate(() => window.modera.plugins.dismissBackgroundFailure("missing"))).toBeUndefined();
   expect(await page.evaluate(() => window.modera.runs.list())).toEqual({
     ok: true,
     value: [],

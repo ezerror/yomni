@@ -70,3 +70,17 @@
   max-height: 240px;
   overflow: auto;
 }
+.conversation-background.has-failures > summary {
+  background: color-mix(in srgb, var(--danger, #d45748) 12%, var(--surface));
+  color: var(--danger, #d45748);
+}
+.background-popover .background-failure { color: var(--danger, #d45748); }
+.background-popover .background-failure small { color: var(--text-secondary); }
+.background-popover .background-failure button {
+  margin-left: auto;
+  align-self: start;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

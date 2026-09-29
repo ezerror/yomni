@@ -183,9 +183,13 @@ export function ConversationList({
                 key={item.id}
                 item={item}
                 activity={activity[item.id]}
-                background={background.filter(
+                background={background.tasks.filter(
                   (task) => task.sessionId === item.id,
                 )}
+                backgroundFailures={background.failures.filter(
+                  (failure) => failure.sessionId === item.id,
+                )}
+                onDismissBackgroundFailure={background.dismiss}
                 active={activeId === item.id}
                 busy={busy}
                 selecting={selecting}

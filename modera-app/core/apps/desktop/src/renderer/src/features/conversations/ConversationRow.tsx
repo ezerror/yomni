@@ -14,11 +14,13 @@ import { useTranslation } from "react-i18next";
 import type { ConversationSummary } from "@modera/contracts";
 import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
-import type { BackgroundTask } from "@modera/contracts";
+import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 
 export type ConversationAction = "pin" | "archive" | "rename" | "delete";
 interface Props {
   readonly background?: readonly BackgroundTask[];
+  readonly backgroundFailures: readonly BackgroundTaskFailure[];
+  readonly onDismissBackgroundFailure: (id: string) => Promise<void>;
   readonly activity?: "running" | "waiting" | "failed" | undefined;
   readonly item: ConversationSummary;
   readonly active: boolean;
@@ -36,6 +38,8 @@ export function ConversationRow({
   item,
   activity,
   background = [],
+  backgroundFailures,
+  onDismissBackgroundFailure,
   active,
   busy,
   selecting,
@@ -115,7 +119,7 @@ export function ConversationRow({
           </button>
         </>
       )}
-      {!selecting && !editing && <BackgroundTasks tasks={background} />}
+      {!selecting && !editing && <BackgroundTasks tasks={background} failures={backgroundFailures} onDismiss={onDismissBackgroundFailure} />}
     </>
   );
   const className = `conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`;

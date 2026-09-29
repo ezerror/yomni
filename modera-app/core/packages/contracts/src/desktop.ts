@@ -56,6 +56,8 @@ export interface DesktopApi {
       ): Promise<import("./plugin-revisions").RevisionPreview[]>;
     };
     backgroundTasks(): Promise<readonly import("./plugins").BackgroundTask[]>;
+    backgroundFailures(): Promise<readonly import("./plugins").BackgroundTaskFailure[]>;
+    dismissBackgroundFailure(id: string): Promise<void>;
     settings(
       projectId: string | null,
     ): Promise<readonly import("./plugin-settings").PluginSettingsDescriptor[]>;

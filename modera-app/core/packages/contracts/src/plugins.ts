@@ -485,6 +485,16 @@ export interface BackgroundTask {
   readonly stopping: boolean;
 }
 
+/** Bounded, host-owned failure notice; internal exception details stay in host logs. */
+export interface BackgroundTaskFailure {
+  readonly id: string;
+  readonly owner: string;
+  readonly sessionId: string;
+  readonly projectId?: string;
+  readonly label: string;
+  readonly failedAt: number;
+}
+
 export interface PluginModule {
   activate(context: PluginContext): Promise<PluginContributions | void>;
   deactivate?(): Promise<void>;

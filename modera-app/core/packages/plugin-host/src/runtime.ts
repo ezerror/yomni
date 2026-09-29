@@ -68,6 +68,7 @@ export class PluginRuntime {
     );
   }
   private taskSequence = 0;
+  private readonly failures = new Map<string, import("@modera/contracts").BackgroundTaskFailure>();
   private readonly background = new Map<
     string,
     {
@@ -86,6 +87,15 @@ export class PluginRuntime {
           (extension) => extension.backgroundTasks?.() ?? [],
         ),
       );
+  }
+  backgroundFailures(): readonly import("@modera/contracts").BackgroundTaskFailure[] {
+    return [...this.failures.values()];
+  }
+  dismissBackgroundFailure(id: string): void {
+    const failure = this.failures.get(id);
+    if (!failure) return;
+    this.failures.delete(id);
+    this.changed({ owner: failure.owner, sessionId: failure.sessionId });
   }
   private readonly entries = new Map<string, PluginRuntimeEntry>();
   readonly translations = new TranslationRegistry();
@@ -268,6 +278,8 @@ export class PluginRuntime {
       await this.stop(entry);
       this.entries.delete(id);
       for (const extension of this.extensions) extension.remove?.(id);
+      for (const [taskId, failure] of this.failures)
+        if (failure.owner === id) this.failures.delete(taskId);
     }
   }
   async close(): Promise<void> {
@@ -492,11 +504,22 @@ export class PluginRuntime {
             void Promise.resolve()
               .then(() => task(signal))
               .catch((cause) => {
-                if (!signal.aborted)
+                if (!signal.aborted) {
                   console.error("[PluginRuntime] background task failed", {
                     pluginId: id,
                     taskId,
                   }, cause);
+                  this.failures.set(taskId, {
+                    id: taskId,
+                    owner: id,
+                    sessionId: context.sessionId,
+                    ...(context.projectId ? { projectId: context.projectId } : {}),
+                    label: (context.label || entry.source.manifest.name).slice(0, 160),
+                    failedAt: Date.now(),
+                  });
+                  while (this.failures.size > 32)
+                    this.failures.delete(this.failures.keys().next().value!);
+                }
               })
               .finally(() => {
                 this.background.delete(taskId);

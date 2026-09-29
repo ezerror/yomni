@@ -141,6 +141,12 @@ export class PluginService {
   backgroundTasks() {
     return this.runtime.backgroundTasks();
   }
+  backgroundFailures() {
+    return this.runtime.backgroundFailures();
+  }
+  dismissBackgroundFailure(id: string): void {
+    this.runtime.dismissBackgroundFailure(id);
+  }
   webPages:
     | ((
         owner: string,

@@ -108,6 +108,9 @@ export function registerPluginIpc(
     revisionService().previews(z.string().uuid().parse(input)),
   );
   ipcMain.handle("plugins:background-tasks", () => plugins.backgroundTasks());
+  ipcMain.handle("plugins:background-failures", () => plugins.backgroundFailures());
+  ipcMain.handle("plugins:dismiss-background-failure", (_event, id: unknown) =>
+    plugins.dismissBackgroundFailure(z.string().min(1).max(200).parse(id)));
   ipcMain.handle("plugins:settings", (_event, input: unknown) =>
     plugins.settingsList(input === null ? null : project(input)),
   );

@@ -71,6 +71,7 @@ it("reports live managed tasks, removes settled tasks, and cancels on disable", 
   await runtime.reconcile(new Set());
   await vi.waitFor(() => expect(runtime.backgroundTasks()).toHaveLength(0));
   expect(aborted).toBe(true);
+  expect(runtime.backgroundFailures()).toEqual([]);
   expect(changed).toHaveBeenCalled();
 });
 
@@ -100,11 +101,27 @@ it("reports unexpected background task failures without retaining completed task
       async () => { throw new Error("worker failed"); },
     );
     await vi.waitFor(() => expect(runtime.backgroundTasks()).toHaveLength(0));
+    expect(runtime.backgroundFailures()).toMatchObject([{
+      owner: "example.failed-background",
+      sessionId: "chat-a",
+      label: "Worker",
+      failedAt: expect.any(Number),
+    }]);
     expect(error).toHaveBeenCalledWith(
       "[PluginRuntime] background task failed",
       expect.objectContaining({ pluginId: "example.failed-background" }),
       expect.objectContaining({ message: "worker failed" }),
     );
+    const failureId = runtime.backgroundFailures()[0]!.id;
+    runtime.dismissBackgroundFailure(failureId);
+    expect(runtime.backgroundFailures()).toEqual([]);
+    host.runBackground!(
+      { sessionId: "chat-b", runId: "run-b" },
+      async () => { throw new Error("second failure"); },
+    );
+    await vi.waitFor(() => expect(runtime.backgroundFailures()).toHaveLength(1));
+    await runtime.remove("example.failed-background");
+    expect(runtime.backgroundFailures()).toEqual([]);
     await runtime.close();
   } finally {
     error.mockRestore();

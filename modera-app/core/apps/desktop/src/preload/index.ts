@@ -101,6 +101,8 @@ const api: DesktopApi = {
         ipcRenderer.invoke("plugins:revisions:previews", revisionId),
     },
     backgroundTasks: () => ipcRenderer.invoke("plugins:background-tasks"),
+    backgroundFailures: () => ipcRenderer.invoke("plugins:background-failures"),
+    dismissBackgroundFailure: (id) => ipcRenderer.invoke("plugins:dismiss-background-failure", id),
     settings: (projectId) => ipcRenderer.invoke("plugins:settings", projectId),
     config: (id, projectId) =>
       ipcRenderer.invoke("plugins:config", { id, projectId }),
