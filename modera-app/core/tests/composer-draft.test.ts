@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { moveNewComposerDraft, removeComposerDraft, restoreFailedDraft, persistQueueDraft } from "../apps/desktop/src/renderer/src/features/chat/useComposerDraft";
+import { moveNewComposerDraft, removeComposerDraft, restoreFailedDraft, persistQueueDraft } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
 
 it("moves follow-up input to the accepted conversation and removes it on deletion", () => {
   const values = new Map<string, string>();

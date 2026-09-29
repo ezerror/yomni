@@ -1,0 +1,105 @@
+import type { Attachment, ChatMessage, ComposerContextReference } from "@modera/contracts";
+
+export type ComposerDraft = { input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[] };
+const cache = new Map<string, ComposerDraft>();
+const deleted = new Set<string>();
+const removedProjectPrefixes = new Set<string>();
+export const composerDraftKey = (projectId: string, sessionId?: string) =>
+  `modera.composer.draft.v1:${encodeURIComponent(projectId)}:${sessionId ?? "new"}`;
+const empty = (): ComposerDraft => ({ input: "", attachments: [] });
+
+function discardKey(key: string): void {
+  deleted.add(key);
+  cache.delete(key);
+  try { localStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
+}
+
+export function removeComposerDraft(projectId: string, sessionId: string): void {
+  discardKey(composerDraftKey(projectId, sessionId));
+}
+
+/** Called only after the host confirms project removal. */
+export function discardProjectComposerDrafts(projectId: string): void {
+  const prefix = `modera.composer.draft.v1:${encodeURIComponent(projectId)}:`;
+  removedProjectPrefixes.add(prefix);
+  const keys = new Set<string>([composerDraftKey(projectId)]);
+  for (const key of cache.keys()) if (key.startsWith(prefix)) keys.add(key);
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(prefix)) keys.add(key);
+    }
+  } catch { /* In-memory drafts are still discarded. */ }
+  for (const key of keys) discardKey(key);
+}
+
+const belongsToRemovedProject = (key: string): boolean => {
+  const separator = key.indexOf(":", "modera.composer.draft.v1:".length);
+  return separator >= 0 && removedProjectPrefixes.has(key.slice(0, separator + 1));
+};
+
+export function restoreFailedDraft(current: ComposerDraft, failed: ComposerDraft): ComposerDraft {
+  return {
+    ...((current.references || failed.references) ? { references: [...new Map([...(failed.references ?? []), ...(current.references ?? [])].map(item => [JSON.stringify([item.providerId, item.resourceId]), item])).values()] } : {}),
+    input: current.input ? `${failed.input}${failed.input ? "\n\n" : ""}${current.input}` : failed.input,
+    attachments: [...new Map([...failed.attachments, ...current.attachments].map(item => [item.id, item])).values()],
+  };
+}
+
+export function readComposerDraft(key: string): ComposerDraft {
+  if (belongsToRemovedProject(key)) return empty();
+  const cached = cache.get(key);
+  if (cached) return cached;
+  let draft = empty();
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (value && typeof value.input === "string" && Array.isArray(value.attachments)) {
+      draft = {
+        references: Array.isArray(value.references) ? value.references.filter((item: ComposerContextReference) => item && typeof item.providerId === "string" && typeof item.resourceId === "string" && typeof item.title === "string" && (item.revision === undefined || typeof item.revision === "string")).slice(0, 16) : [],
+        input: value.input,
+        attachments: value.attachments.filter((item: Attachment) => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.mimeType === "string" && Number.isFinite(item.size) && item.size >= 0).slice(0, 8),
+      };
+    }
+  } catch { /* A corrupt or inaccessible draft must not prevent composing. */ }
+  cache.set(key, draft);
+  return draft;
+}
+
+export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>): boolean {
+  if (deleted.has(key) || belongsToRemovedProject(key)) return false;
+  const next = { ...readComposerDraft(key), ...patch };
+  cache.set(key, next);
+  try {
+    if (!next.input && !next.attachments.length && !next.references?.length) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(next));
+  } catch { /* Retain the in-memory draft when disk storage is unavailable. */ }
+  return true;
+}
+
+/** Persist before removing queued originals. Failure leaves cache and queue untouched. */
+export function persistQueueDraft(projectId: string, sessionId: string, messages: readonly ChatMessage[]): void {
+  const key = composerDraftKey(projectId, sessionId);
+  if (deleted.has(key) || belongsToRemovedProject(key)) throw new Error("Conversation unavailable");
+  const next = restoreFailedDraft(readComposerDraft(key), {
+    input: messages.map(message => message.content).filter(Boolean).join("\n\n"),
+    attachments: messages.flatMap(message => message.attachments ?? []),
+  });
+  if (next.attachments.length > 8 || next.input.length > 1000000)
+    throw new Error("Queue exceeds draft limits; move fewer messages");
+  localStorage.setItem(key, JSON.stringify(next));
+  cache.set(key, next);
+}
+
+export function moveNewComposerDraft(projectId: string, sessionId: string): void {
+  const source = composerDraftKey(projectId);
+  const target = composerDraftKey(projectId, sessionId);
+  const value = readComposerDraft(source);
+  if (deleted.has(target) || belongsToRemovedProject(source)) return;
+  cache.set(target, value);
+  cache.set(source, empty());
+  try {
+    if (value.input || value.attachments.length || value.references?.length)
+      localStorage.setItem(target, JSON.stringify(value));
+    localStorage.removeItem(source);
+  } catch { /* The in-memory migration still preserves unsent input. */ }
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { moveNewComposerDraft, removeComposerDraft } from "./useComposerDraft";
+import { moveNewComposerDraft, removeComposerDraft } from "../../app/composer-draft-store";
 import { runApi } from "../../app/run-api";
 import type {
   Conversation,
