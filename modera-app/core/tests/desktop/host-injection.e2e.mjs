@@ -73,10 +73,17 @@ try {
   await expect
     .poll(() =>
       page
-        .locator(".workspace")
+        .locator(".mu-chat-app-sidebar")
         .evaluate((element) => getComputedStyle(element).backgroundColor),
     )
-    .not.toBe("rgba(0, 0, 0, 0)");
+    .toContain("0.38");
+  await expect
+    .poll(() =>
+      page.locator(".desktop-appearance").evaluate((element) =>
+        getComputedStyle(element, "::before").backgroundImage,
+      ),
+    )
+    .toContain("radial-gradient");
   await page.screenshot({ path: join(data, "glass-chat-light.png") });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();

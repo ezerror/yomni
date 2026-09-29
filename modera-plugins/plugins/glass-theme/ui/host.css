@@ -1,46 +1,117 @@
 :root[data-modera-glass="on"] {
-  --glass-field: #e5eef7;
-  --glass-tint: rgb(255 255 255 / 61%);
-  --glass-tint-strong: rgb(255 255 255 / 76%);
-  --glass-line: rgb(255 255 255 / 72%);
-  --glass-shadow: 0 14px 36px rgb(45 75 115 / 13%), inset 0 1px rgb(255 255 255 / 72%);
-  --glass-blur: blur(18px) saturate(150%);
+  --glass-base: #eceaf4;
+  --glass-surface: rgb(255 255 255 / 38%);
+  --glass-raised: rgb(255 255 255 / 54%);
+  --glass-control: rgb(255 255 255 / 32%);
+  --glass-edge: rgb(255 255 255 / 78%);
+  --glass-shadow: 0 18px 45px rgb(48 37 85 / 14%), inset 0 1px 0 rgb(255 255 255 / 82%);
+  --glass-small-shadow: 0 8px 24px rgb(48 37 85 / 11%), inset 0 1px 0 rgb(255 255 255 / 72%);
 }
 :root[data-theme="dark"][data-modera-glass="on"] {
-  --glass-field: #101a2a;
-  --glass-tint: rgb(30 43 63 / 62%);
-  --glass-tint-strong: rgb(36 50 73 / 76%);
-  --glass-line: rgb(190 216 255 / 17%);
-  --glass-shadow: 0 16px 40px rgb(0 6 22 / 36%), inset 0 1px rgb(255 255 255 / 10%);
+  --glass-base: #14131f;
+  --glass-surface: rgb(31 32 51 / 42%);
+  --glass-raised: rgb(44 43 66 / 58%);
+  --glass-control: rgb(68 65 91 / 32%);
+  --glass-edge: rgb(255 255 255 / 20%);
+  --glass-shadow: 0 20px 48px rgb(3 3 14 / 34%), inset 0 1px 0 rgb(255 255 255 / 17%);
+  --glass-small-shadow: 0 9px 26px rgb(3 3 14 / 25%), inset 0 1px 0 rgb(255 255 255 / 13%);
 }
-:root[data-modera-glass="on"] body,
-:root[data-modera-glass="on"] .desktop-appearance,
-:root[data-modera-glass="on"] .shell {
-  background: radial-gradient(circle at var(--glass-pointer-x, 72%) var(--glass-pointer-y, 20%), rgb(138 199 255 / 25%), transparent 44%),
-    radial-gradient(circle at 15% 85%, rgb(189 169 255 / 22%), transparent 48%),
-    var(--glass-field) !important;
+
+/* Frosted panes need distinct colors behind them. Keep the backdrop static. */
+:root[data-modera-glass="on"] body { background: var(--glass-base) !important; }
+:root[data-modera-glass="on"] .desktop-appearance {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-base) !important;
 }
-:root[data-modera-glass="on"] :is(.window-titlebar, .sidebar, .mu-chat-app-sidebar, .workspace, .topbar, .panel-region, .panel-pane, .desktop-settings-ui, .settings-nav, .settings-content, .mu-settings-panel) {
-  background: var(--glass-tint) !important;
-  border-color: var(--glass-line) !important;
-  backdrop-filter: var(--glass-blur);
+:root[data-modera-glass="on"] .desktop-appearance::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 31% 47% at 12% 22%, rgb(126 121 244 / 65%), transparent 75%),
+    radial-gradient(ellipse 35% 42% at 79% 17%, rgb(245 150 182 / 66%), transparent 76%),
+    radial-gradient(ellipse 38% 52% at 73% 84%, rgb(93 205 214 / 62%), transparent 76%),
+    radial-gradient(ellipse 25% 36% at 30% 83%, rgb(250 192 129 / 45%), transparent 76%),
+    linear-gradient(135deg, #e9e7f6, #e5edf4 62%, #f3e9ed);
 }
-:root[data-modera-glass="on"] .workspace { backdrop-filter: none; }
-:root[data-modera-glass="on"] :is(.composer, .mu-prompt-input, .message-row.user .message-content, .thinking-toggle, .thinking-content, .tool-node-detail, .panel-dock, .panel-content, .mu-card, .mu-popover, .mu-dialog, .mu-menu-panel, .project-picker, .conversation.active, .project-row.active) {
-  background: var(--glass-tint-strong) !important;
-  border: 1px solid var(--glass-line) !important;
-  border-radius: 18px !important;
+:root[data-theme="dark"][data-modera-glass="on"] .desktop-appearance::before {
+  background:
+    radial-gradient(ellipse 34% 48% at 13% 19%, rgb(100 76 206 / 68%), transparent 76%),
+    radial-gradient(ellipse 34% 44% at 83% 18%, rgb(176 73 139 / 55%), transparent 76%),
+    radial-gradient(ellipse 40% 51% at 71% 86%, rgb(34 130 154 / 60%), transparent 76%),
+    radial-gradient(ellipse 26% 35% at 30% 85%, rgb(133 92 137 / 46%), transparent 76%),
+    #171525;
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(.shell, .mu-chat-app-main) {
+  background: transparent !important;
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(
+  .window-titlebar, .sidebar, .mu-chat-app-sidebar, .workspace,
+  .mu-chat-topbar, .panel-region, .panel-pane, .desktop-settings-ui,
+  .mu-settings-workspace, .settings-workspace, .settings-nav, .settings-content
+) {
+  background: var(--glass-surface) !important;
+  background-image: none !important;
+  border-color: var(--glass-edge) !important;
   box-shadow: var(--glass-shadow) !important;
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
 }
-:root[data-modera-glass="on"] :is(button, input, textarea, select, [role="button"], [role="tab"], .mu-control) {
+:root[data-modera-glass="on"] .desktop-appearance :is(.messages, .content-slot, .mu-chat-app-main .workspace) {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(
+  .composer, .mu-prompt-input, .message-row.user .message-content,
+  .thinking-toggle, .thinking-content, .tool-node-detail,
+  .panel-dock, .panel-content, .mu-card, .mu-popover, .mu-dialog,
+  .mu-menu-panel, .project-picker, .conversation.active, .project-row.active,
+  .mu-settings-panel, .settings-content .mu-card
+) {
+  background: var(--glass-raised) !important;
+  background-image: none !important;
+  border: 1px solid var(--glass-edge) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--glass-small-shadow) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(
+  input, textarea, select, .mu-control, .composer-mentions,
+  .composer-utility-popover, [role="menu"], [role="dialog"]
+) {
+  background: var(--glass-control) !important;
+  border-color: var(--glass-edge) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(button, input, textarea, select, [role="button"], [role="tab"], .mu-control) {
   border-radius: 12px;
-  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-:root[data-modera-glass="on"] :is(button, [role="button"]):hover:not(:disabled) { transform: translateY(-1px); }
-:root[data-modera-glass="on"] :is(input, textarea, select, .mu-control) { background: var(--glass-tint) !important; border-color: var(--glass-line) !important; }
-:root[data-modera-glass="on"] :is(.panel-region, .settings-nav, .sidebar, .mu-chat-app-sidebar) { box-shadow: var(--glass-shadow); }
-:root[data-modera-glass="on"] :is(.mu-dialog, [role="dialog"], [role="menu"]) { background: var(--glass-tint-strong) !important; backdrop-filter: blur(24px) saturate(155%); box-shadow: var(--glass-shadow); }
+:root[data-modera-glass="on"] .desktop-appearance :is(button, [role="button"]):hover:not(:disabled) {
+  box-shadow: var(--glass-small-shadow);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-modera-glass="on"] {
+    --glass-surface: rgb(247 247 251 / 94%);
+    --glass-raised: rgb(255 255 255 / 96%);
+    --glass-control: rgb(255 255 255 / 92%);
+  }
+  :root[data-theme="dark"][data-modera-glass="on"] {
+    --glass-surface: rgb(30 29 44 / 95%);
+    --glass-raised: rgb(43 42 60 / 97%);
+    --glass-control: rgb(52 50 70 / 94%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  :root[data-modera-glass="on"] :is(button, input, textarea, select, [role="button"], [role="tab"]) { transition: none !important; transform: none !important; }
+  :root[data-modera-glass="on"] .desktop-appearance :is(button, input, textarea, select, [role="button"], [role="tab"]) {
+    transition: none !important;
+  }
 }

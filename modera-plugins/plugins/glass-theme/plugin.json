@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "id": "modera.glass-theme",
   "name": "Glass Theme",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A host-injected frosted glass treatment for Modera's main interface.",
   "author": "Modera",
   "category": "appearance",
@@ -10,8 +10,8 @@
   "main": "dist/index.cjs",
   "permissions": ["host.inject"],
   "theme": {
-    "light": { "accent": "#5387B5", "page": "#E5EEF7", "card": "#F5FAFF", "control": "#E8F3FC", "ink": "#20354B", "muted": "#62778E", "line": "#BDD4E8", "soft": "#D8EAF7", "sidebar": "#E0ECF6", "sidebarActive": "#F4FAFF", "project": "#EAF4FC", "chatTint": "#DCEBF8", "thinking": "#ECF5FC", "tool": "#EAF3FB", "settings": "#E5F0F9" },
-    "dark": { "accent": "#8FC4F0", "page": "#101A2A", "card": "#24364D", "control": "#2E425E", "ink": "#EDF7FF", "muted": "#A3BAD2", "line": "#4A6480", "soft": "#344B64", "sidebar": "#15243A", "sidebarActive": "#304D6C", "project": "#253B56", "chatTint": "#152B45", "thinking": "#2A405D", "tool": "#2C4562", "settings": "#1B304B" },
+    "light": { "accent": "#735FBA", "page": "#ECEAF4", "card": "#F8F7FB", "control": "#EEEAF5", "ink": "#27253A", "muted": "#676579", "line": "#CFC9DB", "soft": "#E3DDEA", "sidebar": "#EDE8F1", "sidebarActive": "#F8F5FA", "project": "#F1EAF3", "chatTint": "#EAE8F3", "thinking": "#F3F0F8", "tool": "#F1EDF6", "settings": "#EDEAF3" },
+    "dark": { "accent": "#B9A5F4", "page": "#171525", "card": "#29273B", "control": "#343148", "ink": "#F5F1FB", "muted": "#B8B0C9", "line": "#514B67", "soft": "#3D3852", "sidebar": "#211F32", "sidebarActive": "#37324E", "project": "#302A43", "chatTint": "#242237", "thinking": "#353048", "tool": "#37334C", "settings": "#252337" },
     "components": { "radius": 18, "borderWidth": 1, "surface": "glass" }
   },
   "frontends": { "assets": { "root": "dist/ui", "entry": "index.html" } },
