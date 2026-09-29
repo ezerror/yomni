@@ -5,6 +5,7 @@ import type {
   RunId,
   SessionId,
 } from "./session";
+import type { HostResult } from "./host-result";
 import type {
   DiscoverModelsInput,
   ModelProfile,
@@ -192,10 +193,10 @@ export interface DesktopApi {
     discoverModels(input: DiscoverModelsInput): Promise<readonly string[]>;
   };
   readonly runs: {
-    interruptWithQueued(input: Omit<StartRunInput, "content" | "attachmentIds"> & { messageId: string }): Promise<StartedRun>;
-    retryQueued(input: Omit<StartRunInput, "content" | "attachmentIds">): Promise<StartedRun>;
-    steerQueued(input: { runId: RunId; sessionId: SessionId; projectId: string; messageId: string }): Promise<void>;
-    list(): Promise<readonly RunSnapshot[]>;
+    interruptWithQueued(input: Omit<StartRunInput, "content" | "attachmentIds"> & { messageId: string }): Promise<HostResult<StartedRun>>;
+    retryQueued(input: Omit<StartRunInput, "content" | "attachmentIds">): Promise<HostResult<StartedRun>>;
+    steerQueued(input: { runId: RunId; sessionId: SessionId; projectId: string; messageId: string }): Promise<HostResult<void>>;
+    list(): Promise<HostResult<readonly RunSnapshot[]>>;
     enqueue(input: {
       runId: RunId;
       sessionId: SessionId;
@@ -203,9 +204,9 @@ export interface DesktopApi {
       content: string;
       attachmentIds?: readonly string[];
       timing?: "after-turn" | "steer";
-    }): Promise<void>;
-    start(input: StartRunInput): Promise<StartedRun>;
-    cancel(runId: RunId): Promise<boolean>;
+    }): Promise<HostResult<void>>;
+    start(input: StartRunInput): Promise<HostResult<StartedRun>>;
+    cancel(runId: RunId): Promise<HostResult<boolean>>;
     onEvent(listener: (event: RunEvent) => void): () => void;
   };
 }

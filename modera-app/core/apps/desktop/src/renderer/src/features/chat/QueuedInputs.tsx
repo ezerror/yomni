@@ -5,6 +5,7 @@ import { CornerDownRight, FileText, Trash2 } from "lucide-react";
 import type { ChatMessage, Conversation, DesktopApi, ModelSelection, RunId } from "@modera/contracts";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
+import { runApi } from "../../app/run-api";
 
 type Change = Parameters<DesktopApi["conversations"]["changeQueuedInput"]>[3];
 
@@ -36,7 +37,7 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
     setInterrupting(true);
     setError("");
     try {
-      await window.modera.runs.interruptWithQueued({ sessionId: conversation.id, projectId: conversation.projectId, selection, messageId });
+      await runApi.interruptWithQueued({ sessionId: conversation.id, projectId: conversation.projectId, selection, messageId });
       await onRefresh();
     } catch (cause) {
       setError(String(cause));
@@ -49,7 +50,7 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
     setBusy(true);
     setError("");
     try {
-      await window.modera.runs.steerQueued({ runId, sessionId: conversation.id, projectId: conversation.projectId, messageId });
+      await runApi.steerQueued({ runId, sessionId: conversation.id, projectId: conversation.projectId, messageId });
       await onRefresh();
     } catch (cause) {
       setError(String(cause));
@@ -99,7 +100,7 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
     setBusy(true);
     setError("");
     try {
-      await window.modera.runs.retryQueued({ projectId: conversation.projectId, sessionId: conversation.id, selection });
+      await runApi.retryQueued({ projectId: conversation.projectId, sessionId: conversation.id, selection });
       await onRefresh();
     } catch (cause) { setError(String(cause)); await onRefresh().catch(() => undefined); }
     finally { busyRef.current = false; setBusy(false); }

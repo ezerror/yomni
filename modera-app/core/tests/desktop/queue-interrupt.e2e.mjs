@@ -162,7 +162,7 @@ try {
   await page.getByRole("textbox", { name: "编辑并重发", exact: true }).fill("Edited first question");
   await page.locator(".message-inline-edit").getByRole("button", { name: "发送", exact: true }).click();
   await expect.poll(() => requests.length).toBe(3);
-  await expect.poll(() => page.evaluate(async () => (await window.modera.runs.list()).filter(run => run.status === "completed").length)).toBe(1);
+  await expect.poll(() => page.evaluate(async () => { const result = await window.modera.runs.list(); return result.ok ? result.value.filter(run => run.status === "completed").length : -1; })).toBe(1);
   expect(JSON.stringify(requests[2].messages)).toContain("Edited first question");
   expect(JSON.stringify(requests[2].messages)).not.toContain("Use this correction instead");
   expect(JSON.stringify(requests[2].messages)).not.toContain("Replacement finished");
@@ -176,7 +176,7 @@ try {
   console.log("PASS: edit-and-resend branches without old answers or later user turns", data);
   await (await menuAction(page.locator(".message-row.assistant").last(), "在新分支重新生成")).click();
   await expect.poll(() => requests.length).toBe(4);
-  await expect.poll(() => page.evaluate(async () => (await window.modera.runs.list()).filter(run => run.status === "completed").length)).toBe(2);
+  await expect.poll(() => page.evaluate(async () => { const result = await window.modera.runs.list(); return result.ok ? result.value.filter(run => run.status === "completed").length : -1; })).toBe(2);
   expect(JSON.stringify(requests[3].messages)).toContain("Edited first question");
   expect(JSON.stringify(requests[3].messages)).not.toContain("Replacement finished");
   expect((await page.evaluate(id => window.modera.conversations.get(id), editedBranch.id)).messages).toEqual(editedBranch.messages);

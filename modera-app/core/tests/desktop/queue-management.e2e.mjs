@@ -71,8 +71,8 @@ try {
   await expect(page.getByRole("button", { name: "执行下一条排队消息", exact: true })).toBeVisible();
   const retryFailure = await page.evaluate(async ({ id, profileId }) => {
     try {
-      await window.modera.runs.retryQueued({ sessionId: id, projectId: "default", selection: { profileId, model: "missing-model", reasoningEffort: "none" } });
-      return false;
+      const result = await window.modera.runs.retryQueued({ sessionId: id, projectId: "default", selection: { profileId, model: "missing-model", reasoningEffort: "none" } });
+      return !result.ok;
     } catch { return true; }
   }, { id, profileId: randomUUID() });
   expect(retryFailure).toBe(true);

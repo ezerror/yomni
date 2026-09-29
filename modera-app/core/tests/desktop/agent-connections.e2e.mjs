@@ -133,18 +133,20 @@ try {
           }
         });
         try {
-          const started = await window.modera.runs.start({
+          const startedResult = await window.modera.runs.start({
             sessionId: conversation.id,
             projectId: "default",
             selection,
             content: "Reply with only FIRST. Do not use tools, read files, or modify anything.",
           });
-          await window.modera.runs.enqueue({
-            runId: started.runId,
+          if (!startedResult.ok) throw new Error(startedResult.error.message);
+          const queuedResult = await window.modera.runs.enqueue({
+            runId: startedResult.value.runId,
             sessionId: conversation.id,
             projectId: "default",
             content: "Reply with only SECOND. Do not use tools, read files, or modify anything.",
           });
+          if (!queuedResult.ok) throw new Error(queuedResult.error.message);
         } catch (error) {
           clearTimeout(timer);
           off();

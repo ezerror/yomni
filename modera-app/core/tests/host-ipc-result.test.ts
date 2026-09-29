@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { HostError } from "../apps/desktop/src/main/infrastructure/host-error";
 import { hostIpcResult } from "../apps/desktop/src/main/ipc/host-ipc-result";
-import {
-  RemoteHostError,
-  unwrapHostIpcResult,
-} from "../apps/desktop/src/preload/host-ipc-result";
+import { RemoteHostError, unwrapHostResult } from "@modera/contracts";
 
 describe("host IPC result", () => {
   it("preserves successful values across the run boundary", async () => {
     const result = await hostIpcResult(() => ({ runId: "run-1" }));
-    expect(unwrapHostIpcResult(result)).toEqual({ runId: "run-1" });
+    expect(unwrapHostResult(result)).toEqual({ runId: "run-1" });
   });
 
   it("transports typed failures as data and restores a renderer error", async () => {
@@ -31,7 +28,7 @@ describe("host IPC result", () => {
       },
     });
     try {
-      unwrapHostIpcResult(result);
+      unwrapHostResult(result);
       throw new Error("Expected a remote error");
     } catch (error) {
       expect(error).toBeInstanceOf(RemoteHostError);

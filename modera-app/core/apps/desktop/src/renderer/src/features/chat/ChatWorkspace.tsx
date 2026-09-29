@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
 } from "react";
 import { AppMark } from "../../app/AppMark";
+import { runApi } from "../../app/run-api";
 import {
   ChatComposerDock,
   ChatEmptyState,
@@ -268,7 +269,7 @@ export function ChatWorkspace({
         resolvedContent += `\n\n[Context: ${reference.title}]\n${result.text}`;
       }
       if (running && stream.runId && conversation) {
-        await window.modera.runs.enqueue({
+        await runApi.enqueue({
           runId: stream.runId,
           sessionId: conversation.id,
           projectId: conversation.projectId,
@@ -611,7 +612,7 @@ export function ChatWorkspace({
                 type="button"
                 onClick={() => {
                   if (stream.runId)
-                    void window.modera.runs
+                    void runApi
                       .cancel(stream.runId)
                       .catch((cause) => setError(String(cause)));
                 }}
@@ -661,7 +662,7 @@ export function ChatWorkspace({
           onSteer={() => void send(undefined, "steer")}
           onCancel={() => {
             if (stream.runId)
-              void window.modera.runs
+              void runApi
                 .cancel(stream.runId)
                 .catch((cause: unknown) => setError(String(cause)));
           }}

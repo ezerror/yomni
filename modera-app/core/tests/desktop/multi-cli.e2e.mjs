@@ -117,7 +117,7 @@ try {
           }
         });
       });
-      await window.modera.runs.start({
+      const started = await window.modera.runs.start({
         sessionId: chat.id,
         projectId: "default",
         content: "fixture prompt",
@@ -129,6 +129,7 @@ try {
           cliReasoning: "deep-mode",
         },
       });
+      if (!started.ok) throw new Error(started.error.message);
       return completion;
     };
     const first = await run().catch((error) => { throw new Error(`first turn: ${error}`); });
@@ -153,10 +154,12 @@ try {
         reasoningEffort: "none", cliReasoning: "deep-mode",
       },
     });
-    await window.modera.runs.enqueue({
-      runId: queuedStart.runId, sessionId: queuedChat.id,
+    if (!queuedStart.ok) throw new Error(queuedStart.error.message);
+    const queued = await window.modera.runs.enqueue({
+      runId: queuedStart.value.runId, sessionId: queuedChat.id,
       projectId: "default", content: "queue-second", attachmentIds: [image.id],
     });
+    if (!queued.ok) throw new Error(queued.error.message);
     const queuedAnswers = await queuedCompletions;
     const queuedSaved = await window.modera.conversations.get(queuedChat.id);
     const saved = await window.modera.conversations.get(chat.id);

@@ -1,12 +1,5 @@
-export type HostErrorCode =
-  | "NOT_FOUND"
-  | "CONNECTION_FAILED"
-  | "STORAGE_FAILED"
-  | "INVALID_STATE"
-  | "MODEL_UNAVAILABLE"
-  | "ATTACHMENT_UNAVAILABLE"
-  | "UNSUPPORTED_ATTACHMENT"
-  | "VISION_UNAVAILABLE";
+import type { HostErrorCode } from "@modera/contracts";
+export type { HostErrorCode } from "@modera/contracts";
 
 /** Internal error contract; IPC and plugin-facing interfaces remain Promise-based. */
 export class HostError extends Error {

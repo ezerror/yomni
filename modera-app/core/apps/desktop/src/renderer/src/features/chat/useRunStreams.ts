@@ -1,4 +1,5 @@
 import { subscribeRuns } from "./run-subscription";
+import { runApi } from "../../app/run-api";
 import { useEffect, useState } from "react";
 import type {
   RunId,
@@ -160,7 +161,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
       }
     };
     const off = subscribeRuns(
-      window.modera.runs,
+      runApi,
       (snapshots) => {
         if (!alive) return;
         setStreams((previous) => {

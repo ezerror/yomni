@@ -1,21 +1,10 @@
-import { HostError, type HostErrorCode } from "../infrastructure/host-error";
-
-export type HostIpcResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | {
-      readonly ok: false;
-      readonly error: {
-        readonly code: HostErrorCode;
-        readonly source: string;
-        readonly message: string;
-        readonly retryable: boolean;
-      };
-    };
+import type { HostResult } from "@modera/contracts";
+import { HostError } from "../infrastructure/host-error";
 
 /** Electron discards custom Error properties on rejected invoke calls. */
 export async function hostIpcResult<T>(
   action: () => T | Promise<T>,
-): Promise<HostIpcResult<T>> {
+): Promise<HostResult<T>> {
   try {
     return { ok: true, value: await action() };
   } catch (error) {

@@ -1,4 +1,5 @@
 export * from "./desktop";
+export * from "./host-result";
 export * from "./plugin-market";
 export * from "./plugin-config";
 export * from "./plugin-settings";

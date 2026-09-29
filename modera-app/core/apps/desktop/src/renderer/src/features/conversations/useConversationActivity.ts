@@ -1,4 +1,5 @@
 import { subscribeRuns } from "../chat/run-subscription";
+import { runApi } from "../../app/run-api";
 import { useEffect, useRef, useState } from "react";
 export function useConversationActivity() {
   const [states, setStates] = useState<
@@ -39,7 +40,7 @@ export function useConversationActivity() {
     const offPlugins = window.modera.plugins.onUiChanged((e) => {
       if (!e.sessionId) void definitions().catch(() => {});
     });
-    const off = subscribeRuns(window.modera.runs, restore, (event) => {
+    const off = subscribeRuns(runApi, restore, (event) => {
       if (
         ![
           "run.started",

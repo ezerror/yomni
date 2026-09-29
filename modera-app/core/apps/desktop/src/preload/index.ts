@@ -1,6 +1,4 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { HostIpcResult } from "../main/ipc/host-ipc-result";
-import { unwrapHostIpcResult } from "./host-ipc-result";
 import type {
   DesktopApi,
   DiscoverModelsInput,
@@ -11,11 +9,6 @@ import type {
   StartRunInput,
   VendorLoginEvent,
 } from "@modera/contracts";
-
-const invokeRun = async <T>(channel: string, ...args: unknown[]): Promise<T> =>
-  unwrapHostIpcResult(
-    (await ipcRenderer.invoke(channel, ...args)) as HostIpcResult<T>,
-  );
 
 const api: DesktopApi = {
   composer: {
@@ -287,13 +280,13 @@ const api: DesktopApi = {
   },
   runs: {
     interruptWithQueued: (input) =>
-      invokeRun("runs:interrupt-with-queued", input),
-    retryQueued: (input) => invokeRun("runs:retry-queued", input),
-    steerQueued: (input) => invokeRun("runs:steer-queued", input),
-    list: () => invokeRun("runs:list"),
-    enqueue: (input) => invokeRun("runs:enqueue", input),
-    start: (input: StartRunInput) => invokeRun("runs:start", input),
-    cancel: (runId: RunId) => invokeRun("runs:cancel", runId),
+      ipcRenderer.invoke("runs:interrupt-with-queued", input),
+    retryQueued: (input) => ipcRenderer.invoke("runs:retry-queued", input),
+    steerQueued: (input) => ipcRenderer.invoke("runs:steer-queued", input),
+    list: () => ipcRenderer.invoke("runs:list"),
+    enqueue: (input) => ipcRenderer.invoke("runs:enqueue", input),
+    start: (input: StartRunInput) => ipcRenderer.invoke("runs:start", input),
+    cancel: (runId: RunId) => ipcRenderer.invoke("runs:cancel", runId),
     onEvent: (listener: (event: RunEvent) => void) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

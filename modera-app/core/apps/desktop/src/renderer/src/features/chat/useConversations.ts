@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moveNewComposerDraft, removeComposerDraft } from "./useComposerDraft";
+import { runApi } from "../../app/run-api";
 import type {
   Conversation,
   ConversationPatch,
@@ -139,7 +140,7 @@ export function useConversations(projectId: string) {
     const target =
       activeRef.current ??
       (await window.modera.conversations.create(projectId));
-    await window.modera.runs.start({
+    await runApi.start({
       projectId,
       sessionId: target.id,
       content,
@@ -179,7 +180,7 @@ export function useConversations(projectId: string) {
       await refresh();
       if (version === selectionVersion.current) await select(branch.id);
       if (editContent !== undefined && selection) {
-        try { await window.modera.runs.retryQueued({ sessionId: branch.id, projectId, selection }); }
+        try { await runApi.retryQueued({ sessionId: branch.id, projectId, selection }); }
         finally { await refresh(); }
       }
     },

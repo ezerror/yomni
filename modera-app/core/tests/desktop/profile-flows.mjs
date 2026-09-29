@@ -68,7 +68,7 @@ export async function exerciseApiManagement(page, screenshotPath) {
     const [profile] = await window.modera.models.listProfiles();
     const draft = await window.modera.conversations.create("default");
     try {
-      await window.modera.runs.start({
+      const started = await window.modera.runs.start({
         projectId: "default",
         sessionId: draft.id,
         content: "must not run",
@@ -78,7 +78,7 @@ export async function exerciseApiManagement(page, screenshotPath) {
           reasoningEffort: "none",
         },
       });
-      return "unexpected success";
+      return started.ok ? "unexpected success" : started.error.message;
     } catch (error) {
       return String(error);
     }
