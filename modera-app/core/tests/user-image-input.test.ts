@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ModelAdapter, ModelRequest } from "@modera/contracts";
+import type { ModelAdapter, ModelProfile, ModelRequest } from "@modera/contracts";
 import { openAiMessages, anthropicMessages } from "../apps/desktop/src/main/model/tool-wire";
 import { withUserImages } from "../apps/desktop/src/main/model/user-image-adapter";
 import { ModelProfileService } from "../apps/desktop/src/main/services/model-profile-service";
@@ -58,7 +58,19 @@ describe("direct image input", () => {
   it("uses exact catalog capability unless an explicit per-model override exists", async () => {
     const catalog = { list: async () => ({ models: [{ providerId: "vendor", id: "vision", input: ["text", "image"] }] }) };
     const service = new ModelProfileService({} as never, catalog as never);
-    const profile = { providerId: "vendor", modelConfigurations: {} } as never;
+    const profile: ModelProfile = {
+      id: "profile",
+      name: "Vision test",
+      enabled: true,
+      protocol: "openai-chat",
+      baseUrl: "http://localhost",
+      defaultModel: "vision",
+      models: ["vision", "unknown"],
+      hasApiKey: false,
+      updatedAt: new Date(0).toISOString(),
+      providerId: "vendor",
+      modelConfigurations: {},
+    };
     expect(await service.supportsImages(profile, "vision")).toBe(true);
     expect(await service.supportsImages(profile, "unknown")).toBe(false);
     expect(await service.supportsImages({ ...profile, modelConfigurations: { vision: { supportsImages: false }, unknown: { supportsImages: true } } }, "vision")).toBe(false);
