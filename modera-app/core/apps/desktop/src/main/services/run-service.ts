@@ -25,6 +25,7 @@ import type { ModelProfileService } from "./model-profile-service";
 import { RunMetricsTracker } from "./run-metrics";
 import { RunLiveState } from "./run-live-state";
 import { withUserImages } from "../model/user-image-adapter";
+import { RunInputService } from "./run-input-service";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -66,6 +67,7 @@ class TerminalPersistenceError extends Error {
 }
 
 export class RunService {
+  private readonly runInputs: RunInputService;
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
     runId?: string,
@@ -548,7 +550,9 @@ export class RunService {
         "AGENT_UNAVAILABLE: configure an enabled Agent runtime provider",
       );
     },
-  ) {}
+  ) {
+    this.runInputs = new RunInputService(models, attachments);
+  }
 
   async list(): Promise<readonly RunSnapshot[]> {
     return this.live.merge(await this.conversations.listRuns());
@@ -600,7 +604,6 @@ export class RunService {
     const workspacePath = this.workspacePath(input.projectId);
     if (!content && !input.attachmentIds?.length)
       throw new Error("消息不能为空");
-    const attachments = await this.resolveAttachments(input.attachmentIds);
     if (
       [...this.active.values()].some((run) => run.sessionId === input.sessionId)
     ) {
@@ -608,34 +611,7 @@ export class RunService {
     }
     await this.reconcileStart(input.sessionId, input.projectId);
     await this.reconcileTerminal(input.sessionId, input.projectId);
-    const profile = await this.models.resolve(input.selection.profileId);
-    if (profile.connection?.kind !== "agent" && attachments.some(file => file.mimeType.startsWith("image/"))) {
-      if (attachments.some(file => file.mimeType.startsWith("image/") && !["image/png", "image/jpeg"].includes(file.mimeType)))
-        throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
-      if (!await this.models.supportsImages(profile, input.selection.model))
-        throw new Error("当前模型未开启视觉输入；请在模型设置中确认支持视觉，或选择支持图片的模型");
-      if (!this.attachments) throw new Error("图片存储不可用");
-    }
-    if (
-      profile.connection?.kind === "agent" &&
-      attachments.some((file) => {
-        const config = profile.modelConfigurations?.[input.selection.model];
-        return ["image/png", "image/jpeg"].includes(file.mimeType)
-          ? !config?.cliImages
-          : !config?.cliFiles ||
-              ![
-                "application/pdf",
-                "text/plain",
-                "text/markdown",
-                "application/json",
-              ].includes(file.mimeType);
-      })
-    )
-      throw new Error("当前 CLI 不支持该附件格式");
-    if (!profile.models.includes(input.selection.model))
-      throw new Error("所选模型未启用");
-    if (!profile.enabled)
-      throw new Error("该 API 配置已禁用，请选择已启用的配置");
+    const { profile, attachments } = await this.runInputs.prepare(input);
     await this.conversations.recoverToolExecution(
       input.sessionId,
       input.projectId,
@@ -759,33 +735,13 @@ export class RunService {
       content.length > 100_000
     )
       throw new Error("无效的追加指令");
-    const attachments = await this.resolveAttachments(input.attachmentIds);
+    const attachments = await this.runInputs.prepareQueued(
+      active.profileId,
+      active.model,
+      input.attachmentIds,
+    );
     if (input.timing === "steer" && active.external)
       throw new Error("当前 Agent 连接不支持运行中调整方向，可使用排队");
-    if (active.external && attachments.length) {
-      const profile = await this.models.resolve(active.profileId);
-      const config = profile.modelConfigurations?.[active.model];
-      if (
-        attachments.some((file) =>
-          ["image/png", "image/jpeg"].includes(file.mimeType)
-            ? !config?.cliImages
-            : !config?.cliFiles ||
-              ![
-                "application/pdf",
-                "text/plain",
-                "text/markdown",
-                "application/json",
-              ].includes(file.mimeType),
-        )
-      )
-        throw new Error("当前 CLI 不支持该附件格式");
-    } else if (!active.external && attachments.some(file => file.mimeType.startsWith("image/"))) {
-      const profile = await this.models.resolve(active.profileId);
-      if (attachments.some(file => file.mimeType.startsWith("image/") && !["image/png", "image/jpeg"].includes(file.mimeType)))
-        throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
-      if (!await this.models.supportsImages(profile, active.model))
-        throw new Error("当前模型未开启视觉输入；请在模型设置中确认支持视觉，或选择支持图片的模型");
-    }
     await this.conversations.queueInput(
       input.sessionId,
       input.projectId,
@@ -854,12 +810,6 @@ export class RunService {
       const conversation = await this.conversations.get(input.sessionId);
       if (conversation?.run) this.emit({ type: "run.queue.changed", sessionId: input.sessionId, runId: conversation.run.runId });
     } catch (failure) { console.warn("[Queue failure checkpoint]", failure); }
-  }
-
-  private async resolveAttachments(ids?: readonly string[]) {
-    if (!ids?.length) return [];
-    if (!this.attachments) throw new Error("Attachments unavailable");
-    return this.attachments.resolve(ids);
   }
 
   cancelAll(): void {
