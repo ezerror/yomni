@@ -45,6 +45,57 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("retries deferred config cleanup and blocks reinstall until it finishes", async () => {
+    const { root, directory, manifest, service, projects } = await setup();
+    await writeFile(
+      join(directory, "plugin.json"),
+      JSON.stringify({
+        ...manifest,
+        config: {
+          greeting: { type: "string", title: "Greeting", default: "hello" },
+        },
+      }),
+    );
+    await service.importDirectory(directory);
+    await service.updateConfig({
+      id: "example.local",
+      projectId: null,
+      revision: 0,
+      overrides: { greeting: "custom" },
+    });
+    const failed = new Error("config store unavailable");
+    vi.spyOn(service.config, "forget")
+      .mockRejectedValueOnce(failed)
+      .mockRejectedValueOnce(failed);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await service.uninstall("example.local");
+      expect(service.list("one").plugins).toEqual([]);
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .pendingConfigCleanup).toEqual(["example.local"]);
+      await expect(service.importDirectory(directory)).rejects.toThrow(
+        "config store unavailable",
+      );
+      const reopened = new PluginService(
+        join(root, "prefs.json"),
+        join(root, "storage"),
+        new ToolRegistry(),
+        [],
+        { projects: () => projects },
+      );
+      try {
+        await reopened.initialize();
+        expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+          .pendingConfigCleanup).toEqual([]);
+        expect(JSON.parse(await readFile(join(root, "prefs.json.config.json"), "utf8")))
+          .toEqual({});
+      } finally {
+        await reopened.close();
+      }
+    } finally {
+      logged.mockRestore();
+    }
+  });
   it("does not persist or retain a plugin when import refresh fails", async () => {
     const { root, directory, service } = await setup();
     vi.spyOn(service, "refresh")

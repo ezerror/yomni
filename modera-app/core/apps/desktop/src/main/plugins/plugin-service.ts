@@ -56,6 +56,7 @@ interface ImportRecord {
 interface Preferences {
   removedBundled?: string[];
   legacyAdopted?: string[];
+  pendingConfigCleanup?: string[];
   installed: ImportRecord[];
   global?: Record<string, boolean>;
   projects?: Record<string, Record<string, boolean>>;
@@ -400,6 +401,13 @@ export class PluginService {
     await this.config.initialize();
     await this.grants.initialize();
     this.prefs = await readJson(this.file, { installed: [] });
+    for (const id of this.prefs.pendingConfigCleanup ?? []) {
+      try {
+        await this.settleConfigCleanup(id);
+      } catch (cause) {
+        console.error("[PluginService] deferred config cleanup failed", id, cause);
+      }
+    }
     for (const source of this.supplied) this.register(source, "installed");
     const scanned = await scanPluginDirectories(
       this.options.pluginDirectories ?? [],
@@ -601,6 +609,18 @@ export class PluginService {
     this.runtime.add(source);
     this.sources.set(source.manifest.id, source);
     this.origins.set(source.manifest.id, origin);
+  }
+  private async settleConfigCleanup(id: string): Promise<void> {
+    if (!this.prefs.pendingConfigCleanup?.includes(id)) return;
+    await this.config.forget({ pluginId: id });
+    const next: Preferences = {
+      ...this.prefs,
+      pendingConfigCleanup: this.prefs.pendingConfigCleanup.filter(
+        (pending) => pending !== id,
+      ),
+    };
+    await writeJson(this.file, next);
+    this.prefs = next;
   }
   async hostRenderer(
     owner: string,
@@ -812,6 +832,7 @@ export class PluginService {
         ? localSkillSource(root)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
+      await this.settleConfigCleanup(id);
       if (
         this.sources.has(id) ||
         this.prefs.installed.some((item) => item.id === id)
@@ -882,6 +903,7 @@ export class PluginService {
         record.treeDigest,
       );
       const id = source.manifest.id;
+      await this.settleConfigCleanup(id);
       const previous = this.prefs.installed.find((item) => item.id === id);
       const previousSource = this.sources.get(id);
       const previousGranted = previousSource
@@ -1089,18 +1111,31 @@ export class PluginService {
             }
           : {}),
         installed: this.prefs.installed.filter((item) => item.id !== id),
+        ...(!packaged && !shipped
+          ? {
+              pendingConfigCleanup: [
+                ...new Set([...(this.prefs.pendingConfigCleanup ?? []), id]),
+              ],
+            }
+          : {}),
       };
       await writeJson(this.file, next);
       this.prefs = next;
       await this.grants.revoke(id);
       await this.runtime.remove(id);
-      // Package uninstall preserves configuration and plugin storage for a later reinstall.
-      if (!packaged && !shipped) await this.config.forget({ pluginId: id });
       this.sources.delete(id);
       this.origins.delete(id);
       this.discoveryErrors.delete(id);
       await this.refresh();
       await this.reconcile();
+      // Package uninstall preserves configuration and plugin storage for a later reinstall.
+      if (!packaged && !shipped) {
+        try {
+          await this.settleConfigCleanup(id);
+        } catch (cause) {
+          console.error("[PluginService] deferred config cleanup failed", id, cause);
+        }
+      }
     });
   }
   close(): Promise<void> {
