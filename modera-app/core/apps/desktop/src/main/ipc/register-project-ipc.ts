@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
 import type { PluginService } from "../plugins/plugin-service";
+import { HostError } from "../infrastructure/host-error";
+import { hostIpcResult } from "./host-ipc-result";
 
 const idSchema = z.string().min(1).max(80);
 export function registerProjectIpc(
@@ -29,9 +31,7 @@ export function registerProjectIpc(
     const project = projects.get(id);
     // The directory always comes from the host's own project record. The renderer
     // only names an opener; it never supplies a path or a command.
-    if (
-      !(await plugins.openProjectWith(opener, project.path, project.id))
-    )
+    if (!(await plugins.openProjectWith(opener, project.path, project.id)))
       throw new Error("Editor unavailable");
   });
   ipcMain.handle("projects:reveal", async (_event, input: unknown) => {
@@ -56,22 +56,28 @@ export function registerProjectIpc(
       await projects.createDirectory(result.filePaths[0], name);
   });
   ipcMain.handle("projects:select", (_event, input: unknown) =>
-    projects.select(idSchema.parse(input)),
+    hostIpcResult(() => projects.select(idSchema.parse(input))),
   );
   ipcMain.handle("projects:rename", (_event, input: unknown) => {
     const { id, name } = z
       .object({ id: idSchema, name: z.string().trim().min(1).max(80) })
       .strict()
       .parse(input);
-    return projects.rename(id, name);
+    return hostIpcResult(() => projects.rename(id, name));
   });
-  ipcMain.handle("projects:remove", async (_event, input: unknown) => {
-    const id = idSchema.parse(input);
-    if ((await conversations.list(id)).length)
-      throw new Error(
-        "请先删除该项目的会话（包括归档会话），再移除项目。磁盘文件不会删除。",
-      );
-    await projects.remove(id);
-    await onRemoved(id);
-  });
+  ipcMain.handle("projects:remove", (_event, input: unknown) =>
+    hostIpcResult(async () => {
+      const id = idSchema.parse(input);
+      projects.get(id);
+      if ((await conversations.list(id)).length)
+        throw new HostError(
+          "INVALID_STATE",
+          "project-lifecycle",
+          "请先删除该项目的会话（包括归档会话），再移除项目。磁盘文件不会删除。",
+          false,
+        );
+      await projects.remove(id);
+      await onRemoved(id);
+    }),
+  );
 }

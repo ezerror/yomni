@@ -36,10 +36,7 @@ try {
   await expect(page.locator(".project-select")).toHaveCount(2);
   const sample = page.locator(".project-row").filter({ hasText: "Sample" });
   await sample.click({ button: "right" });
-  await page
-    .locator(".project-menu")
-    .getByRole("button", { name: "重命名" })
-    .click();
+  await page.getByRole("menuitem", { name: "重命名" }).click();
   await page
     .getByRole("textbox", { name: "项目名称", exact: true })
     .fill("Renamed");
@@ -51,35 +48,26 @@ try {
   ).toBeVisible();
   await page.getByRole("button", { name: "设置", exact: true }).click();
   const widths = [];
-  for (const [label, selector] of [
-    ["通用设置", ".general-settings"],
-    ["模型", ".api-settings"],
-    ["插件", ".extension-manager"],
-  ]) {
+  for (const label of ["通用设置", "模型", "插件"]) {
     await page
       .locator(".settings-nav")
       .getByRole("button", { name: label, exact: true })
       .click();
-    widths.push((await page.locator(selector).boundingBox()).width);
+    widths.push((await page.locator(".settings-content").boundingBox()).width);
   }
   assert.ok(
     Math.max(...widths) - Math.min(...widths) < 1,
     JSON.stringify(widths),
   );
-  await expect(page.locator(".settings-workspace .topbar")).not.toContainText(
-    "返回对话",
-  );
+  await expect(page.getByRole("button", { name: "返回对话" })).toBeVisible();
   await page.screenshot({ path: join(artifacts, "settings.png") });
-  await page.locator(".settings-close").click();
+  await page.getByRole("button", { name: "返回对话" }).click();
   await page
     .locator(".project-row")
     .filter({ hasText: "Renamed" })
     .click({ button: "right" });
   await page.screenshot({ path: join(artifacts, "project-menu.png") });
-  await page
-    .locator(".project-menu")
-    .getByRole("button", { name: /移除/ })
-    .click();
+  await page.getByRole("menuitem", { name: /移除/ }).click();
   const dialog = page.locator(".project-remove-dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: /移除/ }).click();

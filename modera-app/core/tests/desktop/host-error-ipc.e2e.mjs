@@ -1,5 +1,5 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -33,6 +33,48 @@ try {
       retryable: false,
     },
   });
+  expect(await page.evaluate(() => window.modera.projects.select("default"))).toEqual({
+    ok: true,
+    value: undefined,
+  });
+  expect(await page.evaluate(() => window.modera.projects.select("missing"))).toEqual({
+    ok: false,
+    error: {
+      code: "NOT_FOUND",
+      source: "project-catalog",
+      message: "项目不存在",
+      retryable: false,
+    },
+  });
+  expect(await page.evaluate(() => window.modera.projects.remove("default"))).toEqual({
+    ok: false,
+    error: {
+      code: "INVALID_STATE",
+      source: "project-catalog",
+      message: "默认项目不能移除",
+      retryable: false,
+    },
+  });
+  const directory = join(data, "sample-project");
+  await mkdir(directory);
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+  }, directory);
+  await page.evaluate(() => window.modera.projects.importDirectory());
+  const project = await page.evaluate(async () =>
+    (await window.modera.projects.list()).items.find(item => item.name === "sample-project"),
+  );
+  expect(project).toBeTruthy();
+  expect(await page.evaluate(id => window.modera.projects.rename(id, "Renamed"), project.id)).toEqual({
+    ok: true, value: undefined,
+  });
+  expect(await page.evaluate(id => window.modera.projects.select(id), project.id)).toEqual({
+    ok: true, value: undefined,
+  });
+  expect(await page.evaluate(id => window.modera.projects.remove(id), project.id)).toEqual({
+    ok: true, value: undefined,
+  });
+  expect((await page.evaluate(() => window.modera.projects.list())).activeId).toBe("default");
   console.log("PASS: typed host errors survive Electron IPC and contextBridge");
 } finally {
   await app?.close();

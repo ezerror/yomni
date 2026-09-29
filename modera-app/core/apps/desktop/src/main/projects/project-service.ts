@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Project, ProjectSnapshot } from "@modera/contracts";
+import { HostError } from "../infrastructure/host-error";
 
 export interface ProjectRepository {
   load(initial: ProjectSnapshot): Promise<ProjectSnapshot>;
@@ -46,7 +47,8 @@ export class ProjectService {
   }
   get(id: string): Project {
     const project = this.state.items.find((item) => item.id === id);
-    if (!project) throw new Error("项目不存在");
+    if (!project)
+      throw new HostError("NOT_FOUND", "project-catalog", "项目不存在", false);
     return { ...project };
   }
 
@@ -102,7 +104,12 @@ export class ProjectService {
   remove(id: string): Promise<void> {
     return this.update((state) => {
       if (this.get(id).source === "builtin")
-        throw new Error("默认项目不能移除");
+        throw new HostError(
+          "INVALID_STATE",
+          "project-catalog",
+          "默认项目不能移除",
+          false,
+        );
       return {
         activeId: state.activeId === id ? "default" : state.activeId,
         items: state.items.filter((item) => item.id !== id),
@@ -111,7 +118,13 @@ export class ProjectService {
   }
   private name(value: string): string {
     const name = value.trim();
-    if (!name || name.length > 80) throw new Error("项目名称应为 1–80 个字符");
+    if (!name || name.length > 80)
+      throw new HostError(
+        "INVALID_STATE",
+        "project-catalog",
+        "项目名称应为 1–80 个字符",
+        false,
+      );
     return name;
   }
   private update(

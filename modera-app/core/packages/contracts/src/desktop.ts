@@ -108,9 +108,9 @@ export interface DesktopApi {
     list(): Promise<import("./projects").ProjectSnapshot>;
     importDirectory(): Promise<void>;
     createDirectory(name: string): Promise<void>;
-    select(id: string): Promise<void>;
-    rename(id: string, name: string): Promise<void>;
-    remove(id: string): Promise<void>;
+    select(id: string): Promise<HostResult<void>>;
+    rename(id: string, name: string): Promise<HostResult<void>>;
+    remove(id: string): Promise<HostResult<void>>;
   };
   readonly tools: {
     settings(): Promise<import("./tool-settings").ToolSettingsSnapshot>;

@@ -9,6 +9,7 @@ import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
+import { projectApi } from "../../app/project-api";
 
 export function ProjectRow({
   project,
@@ -65,7 +66,7 @@ export function ProjectRow({
               event.preventDefault();
               if (name.trim()) {
                 void perform(() =>
-                  window.modera.projects.rename(project.id, name.trim()),
+                  projectApi.rename(project.id, name.trim()),
                 );
                 setEditing(false);
               }
@@ -100,7 +101,7 @@ export function ProjectRow({
             aria-current={active ? "true" : undefined}
             disabled={busy}
             onClick={() =>
-              void perform(() => window.modera.projects.select(project.id))
+              void perform(() => projectApi.select(project.id))
             }
           >
             {active ? <FolderOpen size={15} /> : <Folder size={15} />}
@@ -114,7 +115,7 @@ export function ProjectRow({
           close={() => setRemoving(false)}
           confirm={() => {
             setRemoving(false);
-            void perform(() => window.modera.projects.remove(project.id));
+            void perform(() => projectApi.remove(project.id));
           }}
         />
       )}
