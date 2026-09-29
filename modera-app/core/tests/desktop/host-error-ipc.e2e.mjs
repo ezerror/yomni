@@ -64,6 +64,16 @@ try {
       retryable: false,
     },
   });
+  expect(await page.evaluate(() => window.modera.plugins.market.install("example.missing", "a".repeat(64))))
+    .toMatchObject({
+      ok: false,
+      error: { code: "CONFLICT", source: "plugin-market", retryable: true },
+    });
+  expect(await page.evaluate(() => window.modera.plugins.market.rollback("example.missing", "a".repeat(64))))
+    .toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND", source: "plugin-market", retryable: false },
+    });
   expect(await page.evaluate(() => window.modera.plugins.setEnabled("example.missing", null, true))).toEqual({
     ok: false,
     error: {

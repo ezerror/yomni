@@ -192,6 +192,15 @@ it("downloads signed binary packages, never executes on install, and detects ass
   ).rejects.toThrow("content changed");
   expect(await market.versions("example.market")).toHaveLength(1);
 });
+it("classifies stale market selections and missing rollback versions", async () => {
+  const { market } = await setup();
+  await expect(market.install("example.market", "a".repeat(64))).rejects.toMatchObject({
+    code: "CONFLICT", source: "plugin-market", retryable: true,
+  });
+  await expect(market.rollback("example.market", "a".repeat(64))).rejects.toMatchObject({
+    code: "NOT_FOUND", source: "plugin-market", retryable: false,
+  });
+});
 it("preserves settings on update, rollback and uninstall, and refuses replacement while active", async () => {
   const { service, market, install, update } = await setup();
   await install();

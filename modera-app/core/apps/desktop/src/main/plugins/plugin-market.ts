@@ -20,6 +20,7 @@ import { parsePluginManifest } from "@modera/plugin-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import type { PluginService } from "./plugin-service";
 import { decodePackage, digest, PACKAGE_LIMIT } from "./plugin-package";
+import { HostError } from "../infrastructure/host-error";
 
 const semver = z
   .string()
@@ -260,7 +261,8 @@ export class PluginMarket {
     };
   }
   private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
-    if (this.pending) throw new Error("Market operation in progress");
+    if (this.pending)
+      throw new HostError("CONFLICT", "plugin-market", "Market operation in progress", true);
     this.pending = true;
     try {
       return await operation();
@@ -274,7 +276,7 @@ export class PluginMarket {
         (item) => item.manifest.id === id && item.sha256 === expected,
       );
       if (!entry)
-        throw new Error("Market selection changed; refresh and retry");
+        throw new HostError("CONFLICT", "plugin-market", "Market selection changed; refresh and retry", true);
       if (
         !compatible(
           entry,
@@ -282,8 +284,9 @@ export class PluginMarket {
           `${process.platform}-${process.arch}`,
         )
       )
-        throw new Error(
-          "Plugin is incompatible with this application version or platform",
+        throw new HostError(
+          "INVALID_STATE", "plugin-market",
+          "Plugin is incompatible with this application version or platform", false,
         );
       const bytes = await download(
         entry.url,
@@ -396,7 +399,8 @@ export class PluginMarket {
             >;
           })
         | undefined;
-      if (!record) throw new Error("Installed version unavailable");
+      if (!record)
+        throw new HostError("NOT_FOUND", "plugin-market", "Installed version unavailable", false);
       if (
         record.compatibility &&
         !compatible(
@@ -405,7 +409,7 @@ export class PluginMarket {
           `${process.platform}-${process.arch}`,
         )
       )
-        throw new Error("Previous version incompatible");
+        throw new HostError("INVALID_STATE", "plugin-market", "Previous version incompatible", false);
       await this.plugins.installPackage(
         join(this.root, "packages", id, sha),
         record,

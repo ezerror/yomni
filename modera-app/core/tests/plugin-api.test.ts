@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RemoteHostError } from "@modera/contracts";
-import { pluginApi } from "../apps/desktop/src/renderer/src/app/plugin-api";
+import { pluginApi, pluginMarketApi } from "../apps/desktop/src/renderer/src/app/plugin-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -158,5 +158,33 @@ it("restores a missing plugin configuration error in the renderer realm", async 
     code: "NOT_FOUND",
     source: "plugin-config",
     retryable: false,
+  });
+});
+
+it("restores a stale market selection error in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        market: {
+          install: async () => ({
+            ok: false,
+            error: {
+              code: "CONFLICT",
+              source: "plugin-market",
+              message: "Market selection changed; refresh and retry",
+              retryable: true,
+            },
+          }),
+        },
+      },
+    },
+  });
+  const error = await pluginMarketApi.install("example.market", "a".repeat(64))
+    .catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "CONFLICT",
+    source: "plugin-market",
+    retryable: true,
   });
 });

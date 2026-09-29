@@ -18,7 +18,7 @@ import {
   type PluginPackageRecord,
 } from "@modera/contracts";
 import { usePluginSettings } from "./usePluginSettings";
-import { pluginApi } from "../../../app/plugin-api";
+import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import {
@@ -152,7 +152,7 @@ export function PluginMarketPage({
     setInstallingId(entry.manifest.id);
     void perform(async () => {
       setNotice("");
-      await window.modera.plugins.market.install(
+      await pluginMarketApi.install(
         entry.manifest.id,
         entry.sha256,
       );
@@ -307,7 +307,7 @@ export function PluginMarketPage({
             disabled={busy || loading}
             onClick={() =>
               void perform(async () => {
-                await window.modera.plugins.market.configure({
+                await pluginMarketApi.configure({
                   url: sourceUrl.trim(),
                   publicKey: publicKey.trim(),
                 });
@@ -375,7 +375,7 @@ export function PluginMarketPage({
                     }
                     onClick={() =>
                       void perform(async () => {
-                        await window.modera.plugins.market.rollback(
+                        await pluginMarketApi.rollback(
                           selected.manifest.id,
                           item.digest,
                         );

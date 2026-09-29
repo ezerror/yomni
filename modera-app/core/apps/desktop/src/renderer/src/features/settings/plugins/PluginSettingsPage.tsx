@@ -20,7 +20,7 @@ import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { SettingsPage } from "@modera/ui/settings";
-import { pluginApi } from "../../../app/plugin-api";
+import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
 
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
@@ -240,7 +240,7 @@ function InstalledPluginsPage({
           onRemove={() => remove(detail.manifest.id)}
           onRestorePackage={(digest) => {
             void perform(() =>
-              window.modera.plugins.market.rollback(detail.manifest.id, digest),
+              pluginMarketApi.rollback(detail.manifest.id, digest),
             );
           }}
           onReplaceRevision={(id) => {

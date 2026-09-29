@@ -5,6 +5,7 @@ import {
 } from "@modera/contracts";
 
 type Plugins = DesktopApi["plugins"];
+type Market = Plugins["market"];
 const unwrap = async <T>(promise: Promise<HostResult<T>>): Promise<T> =>
   unwrapHostResult(await promise);
 
@@ -21,4 +22,14 @@ export const pluginApi = {
     unwrap(window.modera.plugins.setEnabled(...args)),
   remove: (...args: Parameters<Plugins["remove"]>) =>
     unwrap(window.modera.plugins.remove(...args)),
+};
+
+/** Market mutations use the same typed error transport as plugin lifecycle. */
+export const pluginMarketApi = {
+  configure: (...args: Parameters<Market["configure"]>) =>
+    unwrap(window.modera.plugins.market.configure(...args)),
+  install: (...args: Parameters<Market["install"]>) =>
+    unwrap(window.modera.plugins.market.install(...args)),
+  rollback: (...args: Parameters<Market["rollback"]>) =>
+    unwrap(window.modera.plugins.market.rollback(...args)),
 };

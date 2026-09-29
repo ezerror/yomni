@@ -32,19 +32,23 @@ export function registerPluginIpc(
     marketService().snapshot(z.boolean().optional().parse(value)),
   );
   ipcMain.handle("plugins:market:configure", (_event, value: unknown) =>
-    marketService().configure(marketSourceSchema.parse(value)),
+    hostIpcResult(() => marketService().configure(marketSourceSchema.parse(value))),
   );
   const selection = z
     .object({ id: idSchema, digest: z.string().regex(/^[a-f0-9]{64}$/) })
     .strict();
-  ipcMain.handle("plugins:market:install", (_event, input: unknown) => {
-    const value = selection.parse(input);
-    return marketService().install(value.id, value.digest);
-  });
-  ipcMain.handle("plugins:market:rollback", (_event, input: unknown) => {
-    const value = selection.parse(input);
-    return marketService().rollback(value.id, value.digest);
-  });
+  ipcMain.handle("plugins:market:install", (_event, input: unknown) =>
+    hostIpcResult(() => {
+      const value = selection.parse(input);
+      return marketService().install(value.id, value.digest);
+    }),
+  );
+  ipcMain.handle("plugins:market:rollback", (_event, input: unknown) =>
+    hostIpcResult(() => {
+      const value = selection.parse(input);
+      return marketService().rollback(value.id, value.digest);
+    }),
+  );
   ipcMain.handle("plugins:market:versions", (_event, input: unknown) =>
     marketService().versions(idSchema.parse(input)),
   );
