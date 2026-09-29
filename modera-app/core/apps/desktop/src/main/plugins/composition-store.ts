@@ -84,6 +84,7 @@ export async function setLayerEnabled(
     // Only a missing user layer may be created. An unreadable existing layer
     // must not be silently replaced with a fresh document.
     if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
+    if (enabled === null) return;
   }
   const document = parseDocument(text);
   if (document.errors.length)

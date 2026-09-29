@@ -654,6 +654,15 @@ export class PluginService {
   private async settleCompositionDisable(id: string): Promise<void> {
     if (!this.prefs.pendingCompositionDisable?.includes(id)) return;
     await this.writeLayer(this.globalCompositionPath, id, false);
+    // A project-level `true` outranks the global `false`. Clear every known
+    // override before considering the uninstall cleanup complete. The pending
+    // marker remains durable if any layer fails and replay is idempotent.
+    for (const project of this.options.projects?.() ?? [])
+      await this.writeLayer(
+        join(project.path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
+        id,
+        null,
+      );
     const next: Preferences = {
       ...this.prefs,
       pendingCompositionDisable: this.prefs.pendingCompositionDisable.filter(

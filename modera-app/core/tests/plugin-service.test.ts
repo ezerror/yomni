@@ -45,6 +45,79 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("clears project enablement during uninstall so reinstall cannot revive it", async () => {
+    const { root, directory, service, projects } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", "one", true);
+    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
+    await service.uninstall("example.local");
+    const layer = await readFile(join(projects[0]!.path, ".modera", "config.yml"), "utf8");
+    expect(layer).not.toContain("example.local");
+    await expect(stat(join(projects[1]!.path, ".modera", "config.yml")))
+      .rejects.toMatchObject({ code: "ENOENT" });
+    await service.importDirectory(directory);
+    expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+    await service.close();
+    const reopened = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      new ToolRegistry(),
+      [],
+      { projects: () => projects },
+    );
+    try {
+      await reopened.initialize();
+      expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+    } finally {
+      await reopened.close();
+    }
+  });
+  it("replays project-layer cleanup after a failed uninstall write", async () => {
+    const { root, directory, service, projects, registry } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", "one", true);
+    const projectLayer = join(projects[0]!.path, ".modera", "config.yml");
+    const original = service["writeLayer"].bind(service);
+    const failed = new Error("project layer unavailable");
+    const write = vi.spyOn(service as unknown as {
+      writeLayer: typeof original;
+    }, "writeLayer").mockImplementation((path, id, enabled) =>
+      path === projectLayer ? Promise.reject(failed) : original(path, id, enabled),
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await service.uninstall("example.local");
+      expect(registry.entries()).toHaveLength(0);
+      expect(service.list("one").plugins).toEqual([]);
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .pendingCompositionDisable).toEqual(["example.local"]);
+      await expect(service.importDirectory(directory)).rejects.toThrow(
+        "project layer unavailable",
+      );
+      write.mockRestore();
+      await service.close();
+      const reopened = new PluginService(
+        join(root, "prefs.json"),
+        join(root, "storage"),
+        new ToolRegistry(),
+        [],
+        { projects: () => projects },
+      );
+      try {
+        await reopened.initialize();
+        expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+          .pendingCompositionDisable).toEqual([]);
+        expect(await readFile(projectLayer, "utf8")).not.toContain("example.local");
+        await reopened.importDirectory(directory);
+        expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+      } finally {
+        await reopened.close();
+      }
+    } finally {
+      write.mockRestore();
+      logged.mockRestore();
+    }
+  });
   it("keeps a discovered plugin inactive while uninstall cleanup is pending", async () => {
     const { root, directory, service, projects } = await setup();
     await service.importDirectory(directory);
