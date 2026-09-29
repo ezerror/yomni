@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moveNewComposerDraft, removeComposerDraft } from "../../app/composer-draft-store";
 import { runApi } from "../../app/run-api";
+import { conversationApi } from "../../app/conversation-api";
 import type {
   Conversation,
   ConversationPatch,
@@ -77,7 +78,7 @@ export function useConversations(projectId: string) {
     id: SessionId,
     patch: ConversationPatch,
   ): Promise<void> {
-    await window.modera.conversations.update(id, patch);
+    await conversationApi.update(id, patch);
     if (patch.archived !== undefined && activeRef.current?.id === id) {
       selectionVersion.current += 1;
       activeRef.current = null;

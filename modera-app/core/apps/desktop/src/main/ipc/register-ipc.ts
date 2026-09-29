@@ -20,6 +20,7 @@ import type { ModelProfileService } from "../services/model-profile-service";
 import type { RunService } from "../services/run-service";
 import { conversationUpdateSchema, idSchema, startRunSchema } from "./schemas";
 import { hostIpcResult } from "./host-ipc-result";
+import { HostError } from "../infrastructure/host-error";
 
 export function registerIpc(
   conversations: ConversationService,
@@ -189,8 +190,13 @@ export function registerIpc(
     conversations.list(projectId(input)),
   );
   ipcMain.handle("conversations:update", (_event, input: unknown) => {
-    const { id, patch } = conversationUpdateSchema.parse(input);
-    return conversations.update(id as SessionId, patch as ConversationPatch);
+    return hostIpcResult(() => {
+      const parsed = conversationUpdateSchema.safeParse(input);
+      if (!parsed.success)
+        throw new HostError("INVALID_STATE", "session-update", "无效的对话更新内容", false);
+      const { id, patch } = parsed.data;
+      return conversations.update(id as SessionId, patch as ConversationPatch);
+    });
   });
   ipcMain.handle("conversations:delete", async (_event, input: unknown) => {
     const request = z

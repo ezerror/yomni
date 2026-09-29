@@ -501,10 +501,10 @@ export class ConversationService {
   update(id: SessionId, patch: ConversationPatch): Promise<Conversation> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      if (!current) throw new Error("对话不存在");
+      if (!current) throw new HostError("NOT_FOUND", "session-update", "对话不存在", false);
       const title = patch.title?.trim();
       if (title !== undefined && (!title || title.length > 120))
-        throw new Error("对话名称应为 1–120 个字符");
+        throw new HostError("INVALID_STATE", "session-update", "对话名称应为 1–120 个字符", false);
       const value = { ...current, ...patch, title: title ?? current.title };
       await this.repository.save(value);
       return value;

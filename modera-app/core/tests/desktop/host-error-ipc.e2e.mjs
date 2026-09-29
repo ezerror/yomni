@@ -57,6 +57,14 @@ try {
       retryable: false,
     },
   });
+  expect(await page.evaluate(() => window.modera.conversations.update("33333333-3333-4333-8333-333333333333", { title: "missing" }))).toMatchObject({
+    ok: false,
+    error: { code: "NOT_FOUND", source: "session-update", retryable: false },
+  });
+  expect(await page.evaluate(() => window.modera.conversations.update("33333333-3333-4333-8333-333333333333", { title: " " }))).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_STATE", source: "session-update", retryable: false },
+  });
   expect(await page.evaluate(() => window.modera.plugins.remove("example.missing"))).toEqual({
     ok: false,
     error: {
@@ -184,7 +192,7 @@ try {
   });
   const session = await page.evaluate(async (id) => {
     const draft = await window.modera.conversations.create(id);
-    return window.modera.conversations.update(draft.id, { title: "Keep project" });
+    return (await window.modera.conversations.update(draft.id, { title: "Keep project" })).value;
   }, project.id);
   expect(await page.evaluate(id => window.modera.projects.remove(id), project.id)).toMatchObject({
     ok: false,

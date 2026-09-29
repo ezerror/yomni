@@ -144,7 +144,8 @@ try {
   const copiedFile = branch.messages.flatMap(message => message.attachments ?? [])[0];
   expect(originalFile.id).not.toBe(copiedFile.id);
   await page.evaluate(async ({ branchId, sourceId }) => {
-    await window.modera.conversations.update(branchId, { title: "Independent branch" });
+    const renamed = await window.modera.conversations.update(branchId, { title: "Independent branch" });
+    if (!renamed.ok) throw new Error(renamed.error.message);
     await window.modera.conversations.delete(sourceId);
   }, { branchId: branch.id, sourceId: saved.id });
   await expect.poll(async () => {

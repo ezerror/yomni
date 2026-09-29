@@ -152,7 +152,7 @@ export interface DesktopApi {
     /** Allocates an unsaved draft; the first user message commits it. */
     create(projectId: string): Promise<Conversation>;
     get(id: SessionId): Promise<Conversation | null>;
-    update(id: SessionId, patch: ConversationPatch): Promise<Conversation>;
+    update(id: SessionId, patch: ConversationPatch): Promise<HostResult<Conversation>>;
     delete(id: SessionId, forgetDerivedData?: boolean): Promise<void>;
   };
   readonly connections: import("./connections").ConnectionsApi;
