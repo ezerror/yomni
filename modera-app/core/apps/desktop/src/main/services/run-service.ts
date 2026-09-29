@@ -20,7 +20,7 @@ import type {
 import { SessionEventJournal, type ToolExecutor } from "@modera/agent-host";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
-import { RunMetricsTracker } from "./run-metrics";
+import { RunStreamProjector } from "./run-stream-projector";
 import { RunLiveState } from "./run-live-state";
 import { withUserImages } from "../model/user-image-adapter";
 import { RunInputService } from "./run-input-service";
@@ -391,29 +391,16 @@ export class RunService {
       },
       (event) => this.publish(event),
     );
-    let content = "";
-    let thinking = "";
-    let messagePhase: ChatMessage["phase"];
-    let finalReasoning: ChatMessage["reasoning"];
-    const metrics = new RunMetricsTracker(
+    const projection = new RunStreamProjector(
+      input.sessionId,
+      runId,
       input.selection.model,
-      messages.map((message) => message.content).join("\n"),
+      messages,
+      profile.connection?.kind === "agent",
+      this.conversations,
+      event => this.publish(event),
+      event => cliTools.accept(event),
     );
-    let lastMetricsAt = 0;
-    const publishMetrics = async (): Promise<void> => {
-      lastMetricsAt = performance.now();
-      await this.conversations.updateRunDraft(input.sessionId, runId, {
-        content,
-        thinking,
-        metrics: metrics.snapshot(),
-      });
-      await this.publish({
-        type: "run.metrics",
-        sessionId: input.sessionId,
-        runId,
-        metrics: metrics.snapshot(),
-      });
-    };
     try {
       await this.conversations.updateRun(input.sessionId, runId, {
         status: "running",
@@ -460,121 +447,7 @@ export class RunService {
         ...(workspacePath ? { workspacePath } : {}),
         signal: controller.signal,
       })) {
-        if (event.type === "external-tool") {
-          if (profile.connection?.kind !== "agent")
-            throw new Error("External tool events require a CLI connection");
-          await cliTools.accept(event);
-        } else if (event.type === "context-usage") {
-          metrics.setContext(
-            {
-              inputTokens: event.inputTokens,
-              inputBudget: event.inputBudget,
-              ...(event.usage ? { usage: event.usage } : {}),
-            },
-            event.phase === "start",
-          );
-          if (event.phase === "start") metrics.resetThinking();
-          await publishMetrics();
-        } else if (event.type === "tool-round-prepared") {
-          messagePhase = undefined;
-          content = "";
-          thinking = "";
-          await this.conversations.saveToolExecution(input.sessionId, runId, {
-            type: "prepared",
-            assistant: event.assistant,
-          });
-        } else if (event.type === "context-compacting") {
-          await this.publish({
-            type: "run.compaction",
-            state: "running",
-            sessionId: input.sessionId,
-            runId,
-          });
-        } else if (event.type === "context-compacted") {
-          await this.conversations.saveContextCheckpoint(
-            input.sessionId,
-            event.checkpoint,
-          );
-          await this.publish({
-            type: "run.compaction",
-            state: "completed",
-            sessionId: input.sessionId,
-            runId,
-          });
-          console.info("[AgentLoop]", {
-            runId,
-            phase: "context-compacted",
-            throughMessageId: event.checkpoint.throughMessageId,
-          });
-        } else if (event.type === "messages") {
-          messagePhase = undefined;
-          await this.conversations.appendToolTurn(
-            input.sessionId,
-            event.messages,
-          );
-          content = "";
-          thinking = "";
-          await this.publish({
-            type: "run.step.saved",
-            messages: event.messages,
-            sessionId: input.sessionId,
-            runId,
-          });
-        } else if (event.type === "tool-finished") {
-          await this.conversations.saveToolExecution(input.sessionId, runId, {
-            type: "result",
-            message: event.message,
-          });
-          await this.publish({
-            type: "tool.finished",
-            message: event.message,
-            sessionId: input.sessionId,
-            runId,
-          });
-        } else if (event.type === "tool-started") {
-          await this.conversations.saveToolExecution(input.sessionId, runId, {
-            type: "dispatched",
-            callId: event.call.id,
-          });
-          await this.publish({
-            type: "tool.started",
-            sessionId: input.sessionId,
-            runId,
-            name: event.call.name,
-            call: event.call,
-          });
-        } else if (event.type === "message-phase") {
-          messagePhase = event.phase;
-          await this.publish({
-            type: "model.message.phase",
-            phase: event.phase,
-            sessionId: input.sessionId,
-            runId,
-          });
-        } else if (event.type === "text-delta") {
-          content += event.text;
-          metrics.addText(event.text);
-          await this.publish({
-            type: "model.text.delta",
-            sessionId: input.sessionId,
-            runId,
-            delta: event.text,
-          });
-        } else if (event.type === "thinking-delta") {
-          thinking += event.text;
-          metrics.addThinking(event.text);
-          await this.publish({
-            type: "model.thinking.delta",
-            sessionId: input.sessionId,
-            runId,
-            delta: event.text,
-          });
-        } else if (event.type === "completed") {
-          finalReasoning = event.reasoning;
-          metrics.setUsage(event.usage);
-          break;
-        }
-        if (performance.now() - lastMetricsAt >= 250) await publishMetrics();
+        if (await projection.accept(event)) break;
       }
       await cliTools.finish();
       if (controller.signal.aborted)
@@ -582,13 +455,13 @@ export class RunService {
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
         role: "assistant",
-        content,
+        content: projection.content,
         createdAt: new Date().toISOString(),
-        thinking,
-        ...(finalReasoning ? { reasoning: finalReasoning } : {}),
-        metrics: metrics.snapshot(),
+        thinking: projection.thinking,
+        ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
+        metrics: projection.metrics.snapshot(),
         outcome: "completed",
-        ...(messagePhase ? { phase: messagePhase } : {}),
+        ...(projection.phase ? { phase: projection.phase } : {}),
       };
       const startMessage = [...messages]
         .reverse()
@@ -653,18 +526,18 @@ export class RunService {
           : error instanceof ModelLimitError
             ? error.recovery?.usage
             : undefined;
-      if (failureUsage) metrics.setUsage(failureUsage);
+      if (failureUsage) projection.metrics.setUsage(failureUsage);
       const partial =
-        content || thinking
+        projection.content || projection.thinking
           ? ({
               id: randomUUID(),
               role: "assistant",
-              content,
-              thinking,
+              content: projection.content,
+              thinking: projection.thinking,
               createdAt: new Date().toISOString(),
-              metrics: metrics.snapshot(),
+              metrics: projection.metrics.snapshot(),
               outcome: cancelled ? "cancelled" : "failed",
-              ...(messagePhase ? { phase: messagePhase } : {}),
+              ...(projection.phase ? { phase: projection.phase } : {}),
             } satisfies ChatMessage)
           : undefined;
       const status = cancelled ? "cancelled" : "failed";
