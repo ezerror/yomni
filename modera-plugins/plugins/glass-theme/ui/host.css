@@ -1,17 +1,17 @@
 :root[data-modera-glass="on"] {
-  --glass-base: #eceaf4;
-  --glass-surface: rgb(255 255 255 / 38%);
-  --glass-raised: rgb(255 255 255 / 54%);
-  --glass-control: rgb(255 255 255 / 32%);
-  --glass-edge: rgb(255 255 255 / 78%);
-  --glass-shadow: 0 18px 45px rgb(48 37 85 / 14%), inset 0 1px 0 rgb(255 255 255 / 82%);
-  --glass-small-shadow: 0 8px 24px rgb(48 37 85 / 11%), inset 0 1px 0 rgb(255 255 255 / 72%);
+  --glass-base: #d8dbe5;
+  --glass-surface: rgb(255 255 255 / 53%);
+  --glass-raised: rgb(255 255 255 / 42%);
+  --glass-control: rgb(255 255 255 / 18%);
+  --glass-edge: rgb(255 255 255 / 72%);
+  --glass-shadow: 0 22px 54px rgb(40 39 67 / 17%), inset 0 1px 0 rgb(255 255 255 / 88%);
+  --glass-small-shadow: 0 8px 22px rgb(40 39 67 / 10%), inset 0 1px 0 rgb(255 255 255 / 72%);
 }
 :root[data-theme="dark"][data-modera-glass="on"] {
   --glass-base: #14131f;
-  --glass-surface: rgb(31 32 51 / 42%);
-  --glass-raised: rgb(44 43 66 / 58%);
-  --glass-control: rgb(68 65 91 / 32%);
+  --glass-surface: rgb(27 29 44 / 57%);
+  --glass-raised: rgb(52 53 74 / 41%);
+  --glass-control: rgb(77 75 100 / 20%);
   --glass-edge: rgb(255 255 255 / 20%);
   --glass-shadow: 0 20px 48px rgb(3 3 14 / 34%), inset 0 1px 0 rgb(255 255 255 / 17%);
   --glass-small-shadow: 0 9px 26px rgb(3 3 14 / 25%), inset 0 1px 0 rgb(255 255 255 / 13%);
@@ -31,25 +31,27 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 31% 47% at 12% 22%, rgb(126 121 244 / 65%), transparent 75%),
-    radial-gradient(ellipse 35% 42% at 79% 17%, rgb(245 150 182 / 66%), transparent 76%),
-    radial-gradient(ellipse 38% 52% at 73% 84%, rgb(93 205 214 / 62%), transparent 76%),
-    radial-gradient(ellipse 25% 36% at 30% 83%, rgb(250 192 129 / 45%), transparent 76%),
-    linear-gradient(135deg, #e9e7f6, #e5edf4 62%, #f3e9ed);
+    radial-gradient(circle 200px at 9% 17%, #8e87d5 0 65%, transparent 72%),
+    radial-gradient(circle 255px at 83% 23%, #df9ba9 0 65%, transparent 72%),
+    radial-gradient(circle 310px at 73% 91%, #80bac2 0 65%, transparent 72%),
+    linear-gradient(145deg, #c9cedd, #e5dce3 55%, #bfcfd9);
 }
 :root[data-theme="dark"][data-modera-glass="on"] .desktop-appearance::before {
   background:
-    radial-gradient(ellipse 34% 48% at 13% 19%, rgb(100 76 206 / 68%), transparent 76%),
-    radial-gradient(ellipse 34% 44% at 83% 18%, rgb(176 73 139 / 55%), transparent 76%),
-    radial-gradient(ellipse 40% 51% at 71% 86%, rgb(34 130 154 / 60%), transparent 76%),
-    radial-gradient(ellipse 26% 35% at 30% 85%, rgb(133 92 137 / 46%), transparent 76%),
-    #171525;
+    radial-gradient(circle 230px at 9% 17%, #594c98 0 65%, transparent 72%),
+    radial-gradient(circle 280px at 83% 23%, #844969 0 65%, transparent 72%),
+    radial-gradient(circle 335px at 73% 91%, #296e81 0 65%, transparent 72%),
+    linear-gradient(145deg, #232339, #332637 55%, #1b3440);
 }
-:root[data-modera-glass="on"] .desktop-appearance :is(.shell, .mu-chat-app-main) {
+:root[data-modera-glass="on"] .desktop-appearance .shell {
   background: transparent !important;
 }
+:root[data-modera-glass="on"] .desktop-appearance .shell.mu-chat-app {
+  gap: 10px;
+  padding: 8px;
+}
 :root[data-modera-glass="on"] .desktop-appearance :is(
-  .window-titlebar, .sidebar, .mu-chat-app-sidebar, .workspace,
+  .window-titlebar, .sidebar, .mu-chat-app-sidebar, .mu-chat-app-main, .workspace,
   .mu-chat-topbar, .panel-region, .panel-pane, .desktop-settings-ui,
   .mu-settings-workspace, .settings-workspace, .settings-nav, .settings-content
 ) {
@@ -57,8 +59,12 @@
   background-image: none !important;
   border-color: var(--glass-edge) !important;
   box-shadow: var(--glass-shadow) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(.mu-chat-app-sidebar, .mu-chat-app-main) {
+  border: 1px solid var(--glass-edge) !important;
+  border-radius: 18px !important;
 }
 :root[data-modera-glass="on"] .desktop-appearance :is(.messages, .content-slot, .mu-chat-app-main .workspace) {
   background: transparent !important;
@@ -66,6 +72,15 @@
   box-shadow: none !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+:root[data-modera-glass="on"] .desktop-appearance .mu-chat-app-main .mu-chat-topbar {
+  background: rgb(255 255 255 / 14%) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-theme="dark"][data-modera-glass="on"] .desktop-appearance .mu-chat-app-main .mu-chat-topbar {
+  background: rgb(255 255 255 / 5%) !important;
 }
 :root[data-modera-glass="on"] .desktop-appearance :is(
   .composer, .mu-prompt-input, .message-row.user .message-content,
@@ -79,8 +94,12 @@
   border: 1px solid var(--glass-edge) !important;
   border-radius: 18px !important;
   box-shadow: var(--glass-small-shadow) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(.mu-popover, .mu-dialog, .mu-menu-panel, .panel-dock) {
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
 }
 :root[data-modera-glass="on"] .desktop-appearance :is(
   input, textarea, select, .mu-control, .composer-mentions,
@@ -88,8 +107,14 @@
 ) {
   background: var(--glass-control) !important;
   border-color: var(--glass-edge) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+:root[data-modera-glass="on"] .desktop-appearance :is(.composer textarea, .mu-prompt-input textarea) {
+  background: transparent !important;
+  border-color: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 :root[data-modera-glass="on"] .desktop-appearance :is(button, input, textarea, select, [role="button"], [role="tab"], .mu-control) {
   border-radius: 12px;

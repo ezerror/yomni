@@ -73,10 +73,10 @@ try {
   await expect
     .poll(() =>
       page
-        .locator(".mu-chat-app-sidebar")
+        .locator(".mu-chat-app-main")
         .evaluate((element) => getComputedStyle(element).backgroundColor),
     )
-    .toContain("0.38");
+    .toContain("0.53");
   await expect
     .poll(() =>
       page.locator(".desktop-appearance").evaluate((element) =>
