@@ -124,6 +124,45 @@ it("requires one owner for each plugin contribution key", () => {
     async () => "storage",
   )).toThrow("Plugin contribution ownership collision: services");
 });
+it("does not let UI context adapters replace host fields or one another", async () => {
+  const render = vi.fn(async () => ({ title: "Safe", children: [] }));
+  const runtime = new HostPluginRuntime(
+    [{ contextData: () => ({ signal: new AbortController().signal }) }],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.ui-context", {
+    activate: async () => ({ ui: [{
+      id: "example.ui-context.card",
+      slot: "conversation.header",
+      requiredPermissions: [],
+      render,
+    }] }),
+  }));
+  await runtime.reconcile(new Set(["example.ui-context"]));
+  await expect(runtime.ui.request({ id: "example.ui-context.card", sessionId: "s", locale: "en" }, context))
+    .rejects.toThrow("Plugin UI context capability collision: signal");
+  expect(render).not.toHaveBeenCalled();
+  await runtime.close();
+
+  const overlapping = new HostPluginRuntime(
+    [{ contextData: () => ({ toolVersions: {} }) }, { contextData: () => ({ toolVersions: {} }) }],
+    () => true,
+    async () => "storage",
+  );
+  overlapping.add(source("example.ui-overlap", {
+    activate: async () => ({ ui: [{
+      id: "example.ui-overlap.card",
+      slot: "conversation.header",
+      requiredPermissions: [],
+      render,
+    }] }),
+  }));
+  await overlapping.reconcile(new Set(["example.ui-overlap"]));
+  await expect(overlapping.ui.request({ id: "example.ui-overlap.card", sessionId: "s", locale: "en" }, context))
+    .rejects.toThrow("Plugin UI context capability collision: toolVersions");
+  await overlapping.close();
+});
 it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
   let enabled = true;
   let scopeSignal: NonNullable<import("@modera/contracts").PluginContext["scopeSignal"]>;

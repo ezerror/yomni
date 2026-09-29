@@ -62,6 +62,10 @@ const hostContextKeys = new Set([
 const hostContributionKeys = new Set([
   "services", "settings", "openers", "composer", "translations", "ui",
 ]);
+const hostUiContextKeys = new Set([
+  "userMessage", "toolCallId", "projectId", "workspacePath",
+  "sessionId", "runId", "signal",
+]);
 
 /** No Electron, disk discovery or UI state. All mutations are serialized by the host. */
 export class PluginRuntime {
@@ -71,6 +75,17 @@ export class PluginRuntime {
       for (const [key, value] of Object.entries(extension.context?.(entry) ?? {})) {
         if (hostContextKeys.has(key) || Object.hasOwn(merged, key))
           throw new Error(`Plugin context capability collision: ${key}`);
+        merged[key] = value;
+      }
+    }
+    return merged;
+  }
+  private uiContextData(context: ToolContext): Partial<ToolContext> {
+    const merged: Record<string, unknown> = Object.create(null);
+    for (const extension of this.extensions) {
+      for (const [key, value] of Object.entries(extension.contextData?.(context.projectId) ?? {})) {
+        if (hostUiContextKeys.has(key) || Object.hasOwn(context, key) || Object.hasOwn(merged, key))
+          throw new Error(`Plugin UI context capability collision: ${key}`);
         merged[key] = value;
       }
     }
@@ -686,12 +701,7 @@ export class PluginRuntime {
               render: (request, context) =>
                 ui.render(request, {
                   ...context,
-                  ...Object.assign(
-                    {},
-                    ...this.extensions.map((extension) =>
-                      extension.contextData?.(context.projectId),
-                    ),
-                  ),
+                  ...this.uiContextData(context),
                 }),
               ...(ui.act
                 ? {
@@ -700,12 +710,7 @@ export class PluginRuntime {
                         action,
                         {
                           ...context,
-                          ...Object.assign(
-                            {},
-                            ...this.extensions.map((extension) =>
-                              extension.contextData?.(context.projectId),
-                            ),
-                          ),
+                          ...this.uiContextData(context),
                         },
                         request,
                       ),
