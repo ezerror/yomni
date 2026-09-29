@@ -62,7 +62,7 @@ export interface DesktopApi {
     config(
       id: string,
       projectId: string | null,
-    ): Promise<import("./plugin-config").PluginConfigSnapshot>;
+    ): Promise<HostResult<import("./plugin-config").PluginConfigSnapshot>>;
     saveConfig(
       input: import("./plugin-config").PluginConfigUpdate,
     ): Promise<HostResult<void>>;

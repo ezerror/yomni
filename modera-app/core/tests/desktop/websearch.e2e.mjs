@@ -76,7 +76,7 @@ try {
     await window.modera.plugins.saveConfig({
       id: "modera.websearch",
       projectId: null,
-      revision: config.revision,
+      revision: config.value.revision,
       overrides: failure
         ? { browserPath: "D:/missing-fixture-browser/chrome.exe" }
         : {},

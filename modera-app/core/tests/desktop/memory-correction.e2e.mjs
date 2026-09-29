@@ -51,7 +51,7 @@ try {
   await page.evaluate(async ({ projectId }) => {
     const api = window.modera;
     const config = await api.plugins.config("modera.memory", projectId);
-    await api.plugins.saveConfig({ id: "modera.memory", projectId, revision: config.revision, overrides: { ...config.overrides, automaticLearning: true } });
+    await api.plugins.saveConfig({ id: "modera.memory", projectId, revision: config.value.revision, overrides: { ...config.value.overrides, automaticLearning: true } });
   }, state);
   await app.close();
   app = await launch();

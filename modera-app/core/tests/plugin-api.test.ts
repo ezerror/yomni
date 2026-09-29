@@ -135,3 +135,28 @@ it("restores a missing plugin confirmation error in the renderer realm", async (
     retryable: false,
   });
 });
+
+it("restores a missing plugin configuration error in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        config: async () => ({
+          ok: false,
+          error: {
+            code: "NOT_FOUND",
+            source: "plugin-config",
+            message: "Plugin not found",
+            retryable: false,
+          },
+        }),
+      },
+    },
+  });
+  const error = await pluginApi.config("example.missing", null).catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "NOT_FOUND",
+    source: "plugin-config",
+    retryable: false,
+  });
+});

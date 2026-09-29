@@ -42,7 +42,7 @@ try {
   await page.waitForFunction(() => window.memoryEvents.some(event => event.type === "run.completed"));
   await page.evaluate(async ({ projectId }) => {
     const config = await window.modera.plugins.config("modera.memory", projectId);
-    await window.modera.plugins.saveConfig({ id: "modera.memory", projectId, revision: config.revision, overrides: { ...config.overrides, automaticLearning: true } });
+    await window.modera.plugins.saveConfig({ id: "modera.memory", projectId, revision: config.value.revision, overrides: { ...config.value.overrides, automaticLearning: true } });
   }, state);
   assert.equal(extractionCalls, 0, "Extraction must start only after restart in this recovery test");
   const pending = await page.evaluate(async ({ sessionId }) => (await window.modera.conversations.get(sessionId)).pendingObservations, state);

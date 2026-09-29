@@ -185,7 +185,7 @@ try {
     await window.modera.plugins.saveConfig({
       id: "example.market",
       projectId: null,
-      revision: config.revision,
+      revision: config.value.revision,
       overrides: { note: "保留配置" },
     });
   });
@@ -250,7 +250,7 @@ try {
     await page.evaluate(
       async () =>
         (await window.modera.plugins.config("example.market", null))
-          .overrides.note,
+          .value.overrides.note,
     ),
     "保留配置",
   );

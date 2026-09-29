@@ -95,8 +95,8 @@ try {
     await api.plugins.saveConfig({
       id: "modera.memory",
       projectId,
-      revision: config.revision,
-      overrides: { ...config.overrides, automaticLearning: false },
+      revision: config.value.revision,
+      overrides: { ...config.value.overrides, automaticLearning: false },
     });
     const profile = await api.models.saveProfile({
       name: "Theme fixture",

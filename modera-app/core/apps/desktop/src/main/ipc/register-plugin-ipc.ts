@@ -97,11 +97,13 @@ export function registerPluginIpc(
   const configScope = z
     .object({ id: idSchema, projectId: z.string().min(1).max(80).nullable() })
     .strict();
-  ipcMain.handle("plugins:config", (_event, input: unknown) => {
-    const value = configScope.parse(input);
-    if (value.projectId !== null) project(value.projectId);
-    return plugins.config.read(value.id, value.projectId);
-  });
+  ipcMain.handle("plugins:config", (_event, input: unknown) =>
+    hostIpcResult(() => {
+      const value = configScope.parse(input);
+      if (value.projectId !== null) project(value.projectId);
+      return plugins.config.read(value.id, value.projectId);
+    }),
+  );
   ipcMain.handle("plugins:save-config", (_event, input: unknown) => {
     return hostIpcResult(async () => {
       const value = configScope

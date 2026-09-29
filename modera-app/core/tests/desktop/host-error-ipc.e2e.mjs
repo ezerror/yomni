@@ -122,16 +122,22 @@ try {
   const config = await page.evaluate(() =>
     window.modera.plugins.config("example.typed", null),
   );
+  expect(config).toMatchObject({ ok: true, value: { revision: expect.any(Number) } });
+  expect(await page.evaluate(() => window.modera.plugins.config("example.missing", null)))
+    .toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND", source: "plugin-config", retryable: false },
+    });
   expect(await page.evaluate((revision) =>
     window.modera.plugins.saveConfig({
       id: "example.typed", projectId: null, revision,
       overrides: { label: "updated" },
-    }), config.revision)).toEqual({ ok: true, value: undefined });
+    }), config.value.revision)).toEqual({ ok: true, value: undefined });
   expect(await page.evaluate((revision) =>
     window.modera.plugins.saveConfig({
       id: "example.typed", projectId: null, revision,
       overrides: { label: "stale" },
-    }), config.revision)).toMatchObject({
+    }), config.value.revision)).toMatchObject({
     ok: false,
     error: { code: "CONFLICT", source: "plugin-config", retryable: true },
   });
