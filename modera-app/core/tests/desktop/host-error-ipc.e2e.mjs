@@ -1,5 +1,5 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp, mkdir } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -73,6 +73,47 @@ try {
       retryable: false,
     },
   });
+  const pluginDirectory = join(data, "typed-plugin");
+  await mkdir(pluginDirectory);
+  await writeFile(join(pluginDirectory, "plugin.json"), JSON.stringify({
+    apiVersion: 1,
+    id: "example.typed",
+    name: "Typed IPC fixture",
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: [],
+  }));
+  await writeFile(join(pluginDirectory, "index.cjs"), "exports.activate = async () => ({});\n");
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+  }, pluginDirectory);
+  await page.evaluate(() => window.modera.plugins.importDirectory());
+  expect(await page.evaluate(() => window.modera.plugins.setEnabled("example.typed", null, true))).toEqual({
+    ok: false,
+    error: {
+      code: "INVALID_STATE",
+      source: "plugin-authorization",
+      message: "Plugin confirmation expired or changed; reopen the confirmation",
+      retryable: true,
+    },
+  });
+  const ticket = await page.evaluate(() => window.modera.plugins.prepareEnable("example.typed", null, true));
+  expect(await page.evaluate((token) => window.modera.plugins.setEnabled("example.typed", null, true, token), ticket.token)).toEqual({
+    ok: true, value: undefined,
+  });
+  expect(await page.evaluate(async () =>
+    (await window.modera.plugins.list("default")).plugins.find(
+      (item) => item.manifest.id === "example.typed",
+    )?.effectiveEnabled,
+  )).toBe(true);
+  expect(await page.evaluate(() => window.modera.plugins.remove("example.typed"))).toEqual({
+    ok: true, value: undefined,
+  });
+  expect(await page.evaluate(async () =>
+    (await window.modera.plugins.list("default")).plugins.some(
+      (item) => item.manifest.id === "example.typed",
+    ),
+  )).toBe(false);
   const directory = join(data, "sample-project");
   await mkdir(directory);
   await app.evaluate(({ dialog }, path) => {
