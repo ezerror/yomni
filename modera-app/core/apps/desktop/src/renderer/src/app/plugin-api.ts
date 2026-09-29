@@ -10,6 +10,7 @@ const unwrap = async <T>(promise: Promise<HostResult<T>>): Promise<T> =>
 
 /** Keep plugin lifecycle error codes intact after Electron IPC. */
 export const pluginApi = {
+  importDirectory: () => unwrap(window.modera.plugins.importDirectory()),
   saveConfig: (...args: Parameters<Plugins["saveConfig"]>) =>
     unwrap(window.modera.plugins.saveConfig(...args)),
   setEnabled: (...args: Parameters<Plugins["setEnabled"]>) =>

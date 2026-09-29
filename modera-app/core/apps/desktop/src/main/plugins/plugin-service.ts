@@ -896,7 +896,12 @@ export class PluginService {
         this.sources.has(id) ||
         this.prefs.installed.some((item) => item.id === id)
       )
-        throw new Error("Plugin already installed: " + id);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-catalog",
+          "Plugin already installed: " + id,
+          false,
+        );
       const next: Preferences = {
         ...this.prefs,
         installed: [

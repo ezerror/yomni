@@ -84,3 +84,28 @@ it("restores a typed plugin configuration conflict in the renderer realm", async
     retryable: true,
   });
 });
+
+it("restores a duplicate plugin import error in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        importDirectory: async () => ({
+          ok: false,
+          error: {
+            code: "INVALID_STATE",
+            source: "plugin-catalog",
+            message: "Plugin already installed",
+            retryable: false,
+          },
+        }),
+      },
+    },
+  });
+  const error = await pluginApi.importDirectory().catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "INVALID_STATE",
+    source: "plugin-catalog",
+    retryable: false,
+  });
+});

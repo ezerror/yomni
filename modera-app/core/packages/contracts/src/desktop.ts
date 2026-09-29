@@ -82,7 +82,7 @@ export interface DesktopApi {
       errors: readonly { id: string; message: string }[];
     }>;
     themeBackground(id: string, projectId: string): Promise<string | null>;
-    importDirectory(): Promise<void>;
+    importDirectory(): Promise<HostResult<void>>;
     prepareEnable(
       id: string,
       projectId: string | null,

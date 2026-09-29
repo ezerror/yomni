@@ -88,7 +88,13 @@ try {
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
   }, pluginDirectory);
-  await page.evaluate(() => window.modera.plugins.importDirectory());
+  expect(await page.evaluate(() => window.modera.plugins.importDirectory())).toEqual({
+    ok: true, value: undefined,
+  });
+  expect(await page.evaluate(() => window.modera.plugins.importDirectory())).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_STATE", source: "plugin-catalog", retryable: false },
+  });
   expect(await page.evaluate(() => window.modera.plugins.setEnabled("example.typed", null, true))).toEqual({
     ok: false,
     error: {

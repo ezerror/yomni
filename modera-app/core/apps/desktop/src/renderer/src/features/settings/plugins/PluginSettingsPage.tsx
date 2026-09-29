@@ -172,7 +172,7 @@ function InstalledPluginsPage({
           <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.market.importPackage()); }}>
             {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
           </Button>
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.importDirectory()); }}>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginApi.importDirectory()); }}>
             {t("plugins.import")}
           </Button>
           <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.importSkill()); }}>

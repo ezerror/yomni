@@ -193,13 +193,15 @@ export function registerPluginIpc(
   ipcMain.handle("plugins:translations", (_event, input: unknown) =>
     plugins.translations(project(input)),
   );
-  ipcMain.handle("plugins:import", async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ["openDirectory"],
-    });
-    if (!result.canceled && result.filePaths[0])
-      await plugins.importDirectory(result.filePaths[0]);
-  });
+  ipcMain.handle("plugins:import", () =>
+    hostIpcResult(async () => {
+      const result = await dialog.showOpenDialog({
+        properties: ["openDirectory"],
+      });
+      if (!result.canceled && result.filePaths[0])
+        await plugins.importDirectory(result.filePaths[0]);
+    }),
+  );
   ipcMain.handle("plugins:set-enabled", (event, input: unknown) =>
     hostIpcResult(async () => {
       const { value, item } = resolveChange(input);
