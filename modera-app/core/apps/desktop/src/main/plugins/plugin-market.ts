@@ -302,7 +302,7 @@ export class PluginMarket {
   async importFile(path: string) {
     return this.exclusive(async () => {
       if ((await stat(path)).size > PACKAGE_LIMIT)
-        throw new Error("Plugin package exceeds 64 MiB");
+        throw new HostError("INVALID_STATE", "plugin-market", "Plugin package exceeds 64 MiB", false);
       await this.admit(await readFile(path), "local");
     });
   }
@@ -320,7 +320,7 @@ export class PluginMarket {
         `${process.platform}-${process.arch}`,
       )
     )
-      throw new Error("Plugin package is incompatible with this application");
+      throw new HostError("INVALID_STATE", "plugin-market", "Plugin package is incompatible with this application", false);
     if (
       entry &&
       JSON.stringify(value.compatibility) !==

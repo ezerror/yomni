@@ -33,7 +33,7 @@ export interface PluginMarketApi {
   snapshot(refresh?: boolean): Promise<PluginMarketSnapshot>;
   configure(source: PluginMarketSource): Promise<HostResult<void>>;
   install(id: string, digest: string): Promise<HostResult<void>>;
-  importPackage(): Promise<void>;
+  importPackage(): Promise<HostResult<void>>;
   rollback(id: string, digest: string): Promise<HostResult<void>>;
   versions(id: string): Promise<HostResult<PluginPackageRecord[]>>;
 }

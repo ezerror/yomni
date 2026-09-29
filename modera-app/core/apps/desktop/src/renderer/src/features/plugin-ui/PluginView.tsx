@@ -19,6 +19,7 @@ import { PluginDiff } from "./PluginDiff";
 import { PluginChoiceForm } from "./PluginChoiceForm";
 import "./console.css";
 import { usePanels } from "../panels/PanelProvider";
+import { pluginApi } from "../../app/plugin-api";
 
 interface Props {
   nodes: readonly PluginUiNode[];
@@ -361,7 +362,7 @@ function SkillImport({ label, path }: { label: string; path: string }): React.JS
   const [error, setError] = useState("");
   return <div><button className="plugin-action" disabled={busy} onClick={() => {
     setBusy(true); setError("");
-    void window.modera.plugins.importSkill(path).catch(cause => setError(String(cause))).finally(() => setBusy(false));
+    void pluginApi.importSkill(path).catch(cause => setError(String(cause))).finally(() => setBusy(false));
   }}>{label}</button>{error && <small role="alert">{error}</small>}</div>;
 }
 

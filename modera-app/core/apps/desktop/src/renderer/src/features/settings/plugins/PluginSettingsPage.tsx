@@ -169,13 +169,13 @@ function InstalledPluginsPage({
           {t("extensions.add")}<ChevronDown size={14} />
         </Button>
         {adding && <div className="extension-add-menu">
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.market.importPackage()); }}>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginMarketApi.importPackage()); }}>
             {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
           </Button>
           <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginApi.importDirectory()); }}>
             {t("plugins.import")}
           </Button>
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.importSkill()); }}>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginApi.importSkill()); }}>
             {t("extensions.importSkill")}
           </Button>
           <Button variant="quiet" onClick={() => { setAdding(false); setSelected({ kind: "mcp", id: "new" }); }}>

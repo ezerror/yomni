@@ -58,14 +58,16 @@ export function registerPluginIpc(
       return marketService().versions(id.data);
     }),
   );
-  ipcMain.handle("plugins:market:import", async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ["openFile"],
-      filters: [{ name: "Modera plugin", extensions: ["moderax"] }],
-    });
-    if (!result.canceled && result.filePaths[0])
-      await marketService().importFile(result.filePaths[0]);
-  });
+  ipcMain.handle("plugins:market:import", () =>
+    hostIpcResult(async () => {
+      const result = await dialog.showOpenDialog({
+        properties: ["openFile"],
+        filters: [{ name: "Modera plugin", extensions: ["moderax"] }],
+      });
+      if (!result.canceled && result.filePaths[0])
+        await marketService().importFile(result.filePaths[0]);
+    }),
+  );
   const revisionService = () => {
     if (!revisions) throw new Error("Revision service unavailable");
     return revisions;
@@ -196,30 +198,34 @@ export function registerPluginIpc(
       };
     }),
   );
-  ipcMain.handle("plugins:import-skill", async (_event, input: unknown) => {
-    const defaultPath = z.string().min(1).max(4000).optional().parse(input);
-    const result = await dialog.showOpenDialog({
-      ...(defaultPath ? { defaultPath } : {}),
-      properties: ["openFile"],
-      filters: [{ name: "Skill Markdown / ZIP", extensions: ["md", "zip"] }],
-    });
-    if (!result.canceled && result.filePaths[0]) {
-      if (!installer)
-        return plugins.importDirectory(result.filePaths[0], "skill");
-      const signal = AbortSignal.timeout(180_000);
-      const resolved = await installer.resolve(
-        { source: result.filePaths[0] },
-        signal,
-      );
-      for (const plan of resolved.plans ?? [])
-        await installer.install(
-          plan.id,
-          projects.snapshot().activeId,
+  ipcMain.handle("plugins:import-skill", (_event, input: unknown) =>
+    hostIpcResult(async () => {
+      const parsed = z.string().min(1).max(4000).optional().safeParse(input);
+      if (!parsed.success)
+        throw new HostError("INVALID_STATE", "skill-import", "Invalid skill source path", false);
+      const result = await dialog.showOpenDialog({
+        ...(parsed.data ? { defaultPath: parsed.data } : {}),
+        properties: ["openFile"],
+        filters: [{ name: "Skill Markdown / ZIP", extensions: ["md", "zip"] }],
+      });
+      if (!result.canceled && result.filePaths[0]) {
+        if (!installer)
+          return plugins.importDirectory(result.filePaths[0], "skill");
+        const signal = AbortSignal.timeout(180_000);
+        const resolved = await installer.resolve(
+          { source: result.filePaths[0] },
           signal,
-          "disabled",
         );
-    }
-  });
+        for (const plan of resolved.plans ?? [])
+          await installer.install(
+            plan.id,
+            projects.snapshot().activeId,
+            signal,
+            "disabled",
+          );
+      }
+    }),
+  );
   const project = (input: unknown) =>
     projects.get(z.string().min(1).max(80).parse(input)).id;
   ipcMain.handle("plugins:list", (_event, input: unknown) =>

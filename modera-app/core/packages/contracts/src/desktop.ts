@@ -78,7 +78,7 @@ export interface DesktopApi {
     onUiChanged(
       listener: (event: import("./plugin-ui").PluginUiChange) => void,
     ): () => void;
-    importSkill(defaultPath?: string): Promise<void>;
+    importSkill(defaultPath?: string): Promise<HostResult<void>>;
     list(projectId: string): Promise<{
       plugins: readonly import("./plugins").PluginStatus[];
       errors: readonly { id: string; message: string }[];

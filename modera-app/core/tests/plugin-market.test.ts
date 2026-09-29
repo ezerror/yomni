@@ -324,7 +324,9 @@ it("enforces local package compatibility and bounded file counts", async () => {
       }),
     ),
   );
-  await expect(market.importFile(path)).rejects.toThrow("incompatible");
+  await expect(market.importFile(path)).rejects.toMatchObject({
+    code: "INVALID_STATE", source: "plugin-market", retryable: false,
+  });
   for (let i = 0; i < 4096; i++)
     (files as Record<string, string>)[`files/${i}`] = "";
   expect(() =>

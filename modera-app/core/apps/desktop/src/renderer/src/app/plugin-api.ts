@@ -12,6 +12,8 @@ const unwrap = async <T>(promise: Promise<HostResult<T>>): Promise<T> =>
 
 /** Keep plugin lifecycle error codes intact after Electron IPC. */
 export const pluginApi = {
+  importSkill: (...args: Parameters<Plugins["importSkill"]>) =>
+    unwrap(window.modera.plugins.importSkill(...args)),
   config: (...args: Parameters<Plugins["config"]>) =>
     unwrap(window.modera.plugins.config(...args)),
   prepareEnable: (...args: Parameters<Plugins["prepareEnable"]>) =>
@@ -27,6 +29,7 @@ export const pluginApi = {
 
 /** Market mutations use the same typed error transport as plugin lifecycle. */
 export const pluginMarketApi = {
+  importPackage: () => unwrap(window.modera.plugins.market.importPackage()),
   versions: (...args: Parameters<Market["versions"]>) =>
     unwrap(window.modera.plugins.market.versions(...args)),
   configure: (...args: Parameters<Market["configure"]>) =>

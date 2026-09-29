@@ -1,5 +1,5 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -97,6 +97,26 @@ try {
     .toMatchObject({
       ok: false,
       error: { code: "INVALID_STATE", source: "plugin-market", retryable: false },
+    });
+  const oversizedPackage = join(data, "oversized.moderax");
+  await writeFile(oversizedPackage, "");
+  await truncate(oversizedPackage, 64 * 1024 * 1024 + 1);
+  await app.evaluate(({ dialog }, path) => {
+    const original = dialog.showOpenDialog;
+    dialog.showOpenDialog = async () => {
+      dialog.showOpenDialog = original;
+      return { canceled: false, filePaths: [path] };
+    };
+  }, oversizedPackage);
+  expect(await page.evaluate(() => window.modera.plugins.market.importPackage()))
+    .toMatchObject({
+      ok: false,
+      error: { code: "INVALID_STATE", source: "plugin-market", retryable: false },
+    });
+  expect(await page.evaluate(() => window.modera.plugins.importSkill("x".repeat(4001))))
+    .toMatchObject({
+      ok: false,
+      error: { code: "INVALID_STATE", source: "skill-import", retryable: false },
     });
   expect(await page.evaluate(() => window.modera.plugins.revisions.install("11111111-1111-4111-8111-111111111111")))
     .toMatchObject({
