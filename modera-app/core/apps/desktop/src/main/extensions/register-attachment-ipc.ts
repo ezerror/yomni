@@ -28,9 +28,7 @@ export function registerAttachmentIpc(service: AttachmentService) {
     });
     if (result.canceled) return [];
     if (result.filePaths.length > 8) throw new Error("Choose at most 8 files");
-    return Promise.all(
-      result.filePaths.map((path) => service.importFile(path)),
-    );
+    return service.importFiles(result.filePaths);
   });
   ipcMain.handle("attachments:upload", async (_event, input: unknown) => {
     const files = z
@@ -47,8 +45,6 @@ export function registerAttachmentIpc(service: AttachmentService) {
       )
       .max(8)
       .parse(input);
-    return Promise.all(
-      files.map((file) => service.upload(file.name, file.bytes, file.previewText)),
-    );
+    return service.uploadMany(files);
   });
 }

@@ -20,6 +20,29 @@ const types: Record<string, string> = {
 };
 export class AttachmentService {
   constructor(private readonly root: string) {}
+  async uploadMany(files: readonly { name: string; bytes: Uint8Array; previewText?: string | undefined }[]): Promise<Attachment[]> {
+    return this.collectBatch(files, (file) => this.upload(file.name, file.bytes, file.previewText));
+  }
+
+  async importFiles(paths: readonly string[]): Promise<Attachment[]> {
+    return this.collectBatch(paths, (path) => this.importFile(path));
+  }
+
+  private async collectBatch<T>(items: readonly T[], create: (item: T) => Promise<Attachment>): Promise<Attachment[]> {
+    if (items.length > 8) throw new Error("Choose at most 8 files");
+    const uploaded: Attachment[] = [];
+    try {
+      for (const item of items) uploaded.push(await create(item));
+      return uploaded;
+    } catch (error) {
+      try {
+        await this.remove(uploaded.map((item) => item.id));
+      } catch (cleanupError) {
+        console.warn("[Attachment batch rollback]", cleanupError);
+      }
+      throw error;
+    }
+  }
   async remove(ids: readonly string[]): Promise<void> {
     for (const id of ids) {
       if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");
