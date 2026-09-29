@@ -7,6 +7,7 @@ import {
   useCallback,
 } from "react";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { keysToClose } from "./panel-tab-operations";
 
 export interface PanelTab {
   stageId?: string;
@@ -27,6 +28,7 @@ const Context = createContext({
   showLauncher: () => {},
   select: (_key: string) => {},
   close: (_key: string) => {},
+  closeSide: (_key: string, _side: "left" | "right") => {},
   open: (_id: string, _title: string, _resource?: string) => {},
   openWeb: (_url: string, _title: string): boolean => false,
   openFile: (_path: string, _title: string): boolean => false,
@@ -64,6 +66,15 @@ export function PanelProvider({
     [],
   );
   const available = tabs;
+  const closeKeys = (keys: Set<string>) => {
+    if (keys.size === 0) return;
+    const remaining = tabs.filter((item) => !keys.has(item.key));
+    setTabs(remaining);
+    if (keys.has(active)) {
+      const previousIndex = tabs.findIndex((item) => item.key === active);
+      select(remaining[Math.min(previousIndex, remaining.length - 1)]?.key ?? "");
+    }
+  };
   const open = (id: string, title: string, resource?: string) => {
     const descriptor = descriptors.find(
       (item) => item.id === id && item.slot === "panel",
@@ -168,8 +179,10 @@ export function PanelProvider({
         active: available.some((tab) => tab.key === active) ? active : "",
         select,
         open,
-        close: (key) =>
-          setTabs((current) => current.filter((tab) => tab.key !== key)),
+        close: (key) => closeKeys(new Set([key])),
+        closeSide: (key, side) => {
+          closeKeys(keysToClose(tabs.map((tab) => tab.key), key, side));
+        },
         openWeb: (url, title) => {
           const provider = descriptors.find(
             (item) => item.slot === "panel" && item.accepts === "web",

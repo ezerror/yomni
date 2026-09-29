@@ -10,6 +10,7 @@ import {
   Box,
   Maximize2,
   Minimize2,
+  X,
 } from "lucide-react";
 import { usePanels, type PanelTab } from "./PanelProvider";
 import { PanelBoundary } from "./PanelBoundary";
@@ -84,7 +85,8 @@ export function PanelDock({
 }: {
   children: React.ReactNode;
 }): React.JSX.Element {
-  const { tabs, active, select, close, visible, toggle, open } = usePanels();
+  const { tabs, active, select, close, closeSide, visible, toggle, open } =
+    usePanels();
   const { descriptors } = usePluginUi();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -92,6 +94,11 @@ export function PanelDock({
   const [expanded, setExpanded] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [newPanelOpen, setNewPanelOpen] = useState(false);
+  const [tabMenu, setTabMenu] = useState<{
+    key: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const newPanelButton = useRef<HTMLButtonElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
   const dockRef = useRef<HTMLElement>(null);
@@ -269,8 +276,14 @@ export function PanelDock({
                   </PopoverMorph>
                 </div>
                 {tabs.map((item) => (
-                  <PanelDockTab
+                  <div
                     key={item.key}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setTabMenu({ key: item.key, x: event.clientX, y: event.clientY });
+                    }}
+                  >
+                    <PanelDockTab
                     active={item.key === active}
                     onSelect={() => select(item.key)}
                     onClose={() => close(item.key)}
@@ -295,7 +308,8 @@ export function PanelDock({
                     </>}
                   >
                     {item.title}
-                  </PanelDockTab>
+                    </PanelDockTab>
+                  </div>
                 ))}
                 <PanelDockToolbar>
                 <PanelDockAction
@@ -385,6 +399,13 @@ export function PanelDock({
                 </PanelDockContent>
               ))}
             </PanelDockSurface>
+            <PopoverMorph open={!!tabMenu} onOpenChange={() => setTabMenu(null)} anchor={tabMenu ? { x: tabMenu.x, y: tabMenu.y } : null}>
+              <MenuPanel label={zh ? "标签操作" : "Tab actions"}>
+                <MenuAction icon={<X size={15} />} onSelect={() => { if (tabMenu) close(tabMenu.key); setTabMenu(null); }}>{zh ? "关闭标签" : "Close tab"}</MenuAction>
+                <MenuAction disabled={!tabMenu || tabs.findIndex(item => item.key === tabMenu.key) === 0} onSelect={() => { if (tabMenu) closeSide(tabMenu.key, "left"); setTabMenu(null); }}>{zh ? "关闭左侧标签" : "Close tabs to the left"}</MenuAction>
+                <MenuAction disabled={!tabMenu || tabs.findIndex(item => item.key === tabMenu.key) === tabs.length - 1} onSelect={() => { if (tabMenu) closeSide(tabMenu.key, "right"); setTabMenu(null); }}>{zh ? "关闭右侧标签" : "Close tabs to the right"}</MenuAction>
+              </MenuPanel>
+            </PopoverMorph>
           </>
         }
       </div>
