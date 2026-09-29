@@ -17,6 +17,7 @@ const shipped = [
   "evolution",
   "file-manager",
   "genshin-theme",
+  "glass-theme",
   "git",
   "instructions",
   "interaction",

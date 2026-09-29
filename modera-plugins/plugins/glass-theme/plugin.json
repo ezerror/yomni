@@ -1,0 +1,20 @@
+{
+  "apiVersion": 1,
+  "id": "modera.glass-theme",
+  "name": "Glass Theme",
+  "version": "0.1.0",
+  "description": "A host-injected frosted glass treatment for Modera's main interface.",
+  "author": "Modera",
+  "category": "appearance",
+  "icon": "sparkles",
+  "main": "dist/index.cjs",
+  "permissions": ["host.inject"],
+  "theme": {
+    "light": { "accent": "#5387B5", "page": "#E5EEF7", "card": "#F5FAFF", "control": "#E8F3FC", "ink": "#20354B", "muted": "#62778E", "line": "#BDD4E8", "soft": "#D8EAF7", "sidebar": "#E0ECF6", "sidebarActive": "#F4FAFF", "project": "#EAF4FC", "chatTint": "#DCEBF8", "thinking": "#ECF5FC", "tool": "#EAF3FB", "settings": "#E5F0F9" },
+    "dark": { "accent": "#8FC4F0", "page": "#101A2A", "card": "#24364D", "control": "#2E425E", "ink": "#EDF7FF", "muted": "#A3BAD2", "line": "#4A6480", "soft": "#344B64", "sidebar": "#15243A", "sidebarActive": "#304D6C", "project": "#253B56", "chatTint": "#152B45", "thinking": "#2A405D", "tool": "#2C4562", "settings": "#1B304B" },
+    "components": { "radius": 18, "borderWidth": 1, "surface": "glass" }
+  },
+  "frontends": { "assets": { "root": "dist/ui", "entry": "index.html" } },
+  "hostInjection": { "frontend": "assets", "script": "host.js", "stylesheet": "host.css" },
+  "locales": { "zh-CN": { "name": "拟态玻璃", "description": "使用高权限宿主注入改造主界面、侧栏、对话区、面板和设置控件。" } }
+}

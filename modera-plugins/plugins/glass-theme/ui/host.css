@@ -1,0 +1,46 @@
+:root[data-modera-glass="on"] {
+  --glass-field: #e5eef7;
+  --glass-tint: rgb(255 255 255 / 61%);
+  --glass-tint-strong: rgb(255 255 255 / 76%);
+  --glass-line: rgb(255 255 255 / 72%);
+  --glass-shadow: 0 14px 36px rgb(45 75 115 / 13%), inset 0 1px rgb(255 255 255 / 72%);
+  --glass-blur: blur(18px) saturate(150%);
+}
+:root[data-theme="dark"][data-modera-glass="on"] {
+  --glass-field: #101a2a;
+  --glass-tint: rgb(30 43 63 / 62%);
+  --glass-tint-strong: rgb(36 50 73 / 76%);
+  --glass-line: rgb(190 216 255 / 17%);
+  --glass-shadow: 0 16px 40px rgb(0 6 22 / 36%), inset 0 1px rgb(255 255 255 / 10%);
+}
+:root[data-modera-glass="on"] body,
+:root[data-modera-glass="on"] .desktop-appearance,
+:root[data-modera-glass="on"] .shell {
+  background: radial-gradient(circle at var(--glass-pointer-x, 72%) var(--glass-pointer-y, 20%), rgb(138 199 255 / 25%), transparent 44%),
+    radial-gradient(circle at 15% 85%, rgb(189 169 255 / 22%), transparent 48%),
+    var(--glass-field) !important;
+}
+:root[data-modera-glass="on"] :is(.window-titlebar, .sidebar, .mu-chat-app-sidebar, .workspace, .topbar, .panel-region, .panel-pane, .desktop-settings-ui, .settings-nav, .settings-content, .mu-settings-panel) {
+  background: var(--glass-tint) !important;
+  border-color: var(--glass-line) !important;
+  backdrop-filter: var(--glass-blur);
+}
+:root[data-modera-glass="on"] .workspace { backdrop-filter: none; }
+:root[data-modera-glass="on"] :is(.composer, .mu-prompt-input, .message-row.user .message-content, .thinking-toggle, .thinking-content, .tool-node-detail, .panel-dock, .panel-content, .mu-card, .mu-popover, .mu-dialog, .mu-menu-panel, .project-picker, .conversation.active, .project-row.active) {
+  background: var(--glass-tint-strong) !important;
+  border: 1px solid var(--glass-line) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--glass-shadow) !important;
+  backdrop-filter: var(--glass-blur);
+}
+:root[data-modera-glass="on"] :is(button, input, textarea, select, [role="button"], [role="tab"], .mu-control) {
+  border-radius: 12px;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+:root[data-modera-glass="on"] :is(button, [role="button"]):hover:not(:disabled) { transform: translateY(-1px); }
+:root[data-modera-glass="on"] :is(input, textarea, select, .mu-control) { background: var(--glass-tint) !important; border-color: var(--glass-line) !important; }
+:root[data-modera-glass="on"] :is(.panel-region, .settings-nav, .sidebar, .mu-chat-app-sidebar) { box-shadow: var(--glass-shadow); }
+:root[data-modera-glass="on"] :is(.mu-dialog, [role="dialog"], [role="menu"]) { background: var(--glass-tint-strong) !important; backdrop-filter: blur(24px) saturate(155%); box-shadow: var(--glass-shadow); }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-modera-glass="on"] :is(button, input, textarea, select, [role="button"], [role="tab"]) { transition: none !important; transform: none !important; }
+}
