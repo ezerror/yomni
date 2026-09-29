@@ -168,7 +168,23 @@ export class PluginRuntime {
       state: "inactive",
     };
     this.entries.set(source.manifest.id, entry);
-    for (const extension of this.extensions) extension.add?.(entry);
+    const attempted: PluginRuntimeExtension[] = [];
+    try {
+      for (const extension of this.extensions) {
+        attempted.push(extension);
+        extension.add?.(entry);
+      }
+    } catch (cause) {
+      for (const extension of attempted.reverse()) {
+        try {
+          extension.remove?.(source.manifest.id);
+        } catch {
+          // Preserve the registration failure while releasing other adapters.
+        }
+      }
+      this.entries.delete(source.manifest.id);
+      throw cause;
+    }
   }
   list() {
     return [...this.entries.values()].map((entry) => ({
@@ -475,7 +491,13 @@ export class PluginRuntime {
             this.changed({ owner: id, sessionId: context.sessionId });
             void Promise.resolve()
               .then(() => task(signal))
-              .catch(() => {})
+              .catch((cause) => {
+                if (!signal.aborted)
+                  console.error("[PluginRuntime] background task failed", {
+                    pluginId: id,
+                    taskId,
+                  }, cause);
+              })
               .finally(() => {
                 this.background.delete(taskId);
                 entry.calls.delete(call);

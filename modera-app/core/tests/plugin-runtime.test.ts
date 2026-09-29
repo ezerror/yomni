@@ -62,6 +62,26 @@ it("continues plugin cleanup when one extension disposer fails", async () => {
     error: "Error: cleanup failed",
   });
 });
+it("rolls back extension registrations when adding a plugin fails", () => {
+  const registered = new Set<string>();
+  const removed: string[] = [];
+  const runtime = new HostPluginRuntime(
+    [
+      {
+        add(entry) { registered.add(entry.source.manifest.id); },
+        remove(id) { registered.delete(id); removed.push(id); },
+      },
+      { add() { throw new Error("adapter unavailable"); } },
+    ],
+    () => true,
+    async () => "storage",
+  );
+  const candidate = source("example.add-rollback", { activate: async () => ({}) });
+  expect(() => runtime.add(candidate)).toThrow("adapter unavailable");
+  expect(runtime.list()).toEqual([]);
+  expect(registered.size).toBe(0);
+  expect(removed).toEqual(["example.add-rollback"]);
+});
 it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
   let enabled = true;
   let scopeSignal: NonNullable<import("@modera/contracts").PluginContext["scopeSignal"]>;
