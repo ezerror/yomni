@@ -1,9 +1,18 @@
 import { RemoteHostError } from "@modera/contracts";
 
-/** Typed host conflicts survive IPC; retain legacy text mapping for other deletion failures. */
+/** Expected deletion failures cross IPC by code/source, independent of message text. */
 export function messageDeletionErrorKey(cause: unknown): string {
-  if (cause instanceof RemoteHostError && cause.code === "CONFLICT" && cause.source === "run")
-    return "conversation.deleteRunUnresolved";
+  if (cause instanceof RemoteHostError) {
+    if (cause.code === "CONFLICT" && ["run", "message-deletion-run"].includes(cause.source))
+      return "conversation.deleteRunUnresolved";
+    if (cause.code === "CONFLICT" && cause.source === "message-deletion-revision")
+      return "conversation.deleteHistoryChanged";
+    if (cause.code === "INVALID_STATE" && cause.source === "message-deletion-tools")
+      return "conversation.deleteToolBoundary";
+    if (cause.code === "NOT_FOUND" && cause.source === "message-deletion")
+      return "conversation.deleteUnavailable";
+    return "conversation.deleteFailed";
+  }
   const error = String(cause);
   if (error.includes("History changed")) return "conversation.deleteHistoryChanged";
   if (error.includes("current run") || error.includes("current task")) return "conversation.deleteRunUnresolved";

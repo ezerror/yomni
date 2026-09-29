@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { deletionHistory, messageHistoryRevision, planMessageDeletion } from "./message-deletion";
 import { conversationTombstone } from "./conversation-tombstone";
 import { archiveInterruptedOutput } from "./interrupted-output";
+import { HostError } from "../infrastructure/host-error";
 import {
   commitToolExecution,
   recoverToolExecution,
@@ -42,7 +43,7 @@ export class ConversationService {
   claimQueuedInput(id: SessionId, projectId: string, messageId: string): Promise<ChatMessage> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "message-deletion", "Conversation unavailable", false);
       const message = current.pendingInputs?.find(item => item.id === messageId);
       if (!message) throw new Error("Queued input already consumed");
       const claims = this.claimedInputs.get(id) ?? new Set<string>();
@@ -118,10 +119,10 @@ export class ConversationService {
   deleteMessageTurn(id: SessionId, projectId: string, messageId: string, revision: string): Promise<void> {
     return this.serialize(id, async () => {
       const stored = await this.get(id);
-      if (!stored || stored.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!stored || stored.projectId !== projectId) throw new HostError("NOT_FOUND", "message-deletion", "Conversation unavailable", false);
       if ((stored.run && !["completed", "cancelled", "failed", "interrupted"].includes(stored.run.status)) || (stored.toolExecution && !stored.run) || this.claimedInputs.get(id)?.size)
-        throw new Error("Finish or resolve the current run before deleting messages");
-      if (messageHistoryRevision(stored) !== revision) throw new Error("History changed; review the deletion again");
+        throw new HostError("CONFLICT", "message-deletion-run", "Finish or resolve the current run before deleting messages", true);
+      if (messageHistoryRevision(stored) !== revision) throw new HostError("CONFLICT", "message-deletion-revision", "History changed; review the deletion again", true);
       const current = deletionHistory(stored);
       const plan = planMessageDeletion(current, messageId);
       const removed = new Set(plan.messageIds);

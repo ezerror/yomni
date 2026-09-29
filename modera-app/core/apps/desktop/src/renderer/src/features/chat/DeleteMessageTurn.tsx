@@ -24,7 +24,7 @@ export function DeleteMessageTurn({ messageId, context }: { messageId: string; c
       if (commit && preview) {
         try { unwrapHostResult(await window.modera.conversations.deleteMessageTurn(context.sessionId, context.projectId, messageId, preview.revision)); }
         finally { setPreview(null); await context.refresh(); }
-      } else setPreview(await window.modera.conversations.previewMessageDeletion(context.sessionId, context.projectId, messageId));
+      } else setPreview(unwrapHostResult(await window.modera.conversations.previewMessageDeletion(context.sessionId, context.projectId, messageId)));
     } catch (cause) { setError(messageDeletionErrorKey(cause)); }
     finally { busyRef.current = false; setBusy(false); }
   };

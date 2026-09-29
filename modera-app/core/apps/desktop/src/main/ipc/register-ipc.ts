@@ -83,11 +83,11 @@ export function registerIpc(
       )
         throw new Error("Host window required");
       const input = messageDeletionSchema.parse(raw);
-      return conversations.previewMessageDeletion(
+      return hostIpcResult(() => conversations.previewMessageDeletion(
         input.id as SessionId,
         projectId(input.projectId),
         input.messageId,
-      );
+      ));
     },
   );
   ipcMain.handle("conversations:delete-message-turn", (event, raw: unknown) => {

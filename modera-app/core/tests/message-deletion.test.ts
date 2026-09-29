@@ -16,6 +16,9 @@ it("previews the containing user turn from any message without mutating history"
 });
 
 it("rejects missing targets, system preambles and split or incomplete tools", () => {
+  expect(() => planMessageDeletion(conversation([]), "missing")).toThrowError(expect.objectContaining({ code: "NOT_FOUND", source: "message-deletion" }));
+  expect(() => planMessageDeletion(conversation([message("u", "user"), message("c", "assistant", { toolCalls: [{ id: "x", name: "read", input: {} }] })]), "u"))
+    .toThrowError(expect.objectContaining({ code: "INVALID_STATE", source: "message-deletion-tools" }));
   expect(() => planMessageDeletion(conversation([message("s", "system")]), "s")).toThrow("no user turn");
   expect(() => planMessageDeletion(conversation([]), "missing")).toThrow("unavailable");
   const call = message("c", "assistant", { toolCalls: [{ id: "tool", name: "read", input: {} }] });
@@ -41,6 +44,7 @@ it("commits only a reviewed history and invalidates derived context and bookmark
   const original = stored;
   stored = { ...stored, messages: [...stored.messages, message("new", "assistant")] };
   await expect(service.deleteMessageTurn(stored.id, "p", "a", preview.revision)).rejects.toThrow("History changed");
+  await expect(service.deleteMessageTurn(stored.id, "p", "a", preview.revision)).rejects.toMatchObject({ code: "CONFLICT", source: "message-deletion-revision" });
   stored = original;
   await service.deleteMessageTurn(stored.id, "p", "a", preview.revision);
   expect(stored.messages.map(item => item.id)).toEqual(["v"]);
@@ -55,6 +59,7 @@ it("rejects deletion during unresolved runs without changing the stored history"
   const service = new ConversationService({ list: async () => [stored], get: async () => stored, save: async () => { writes++; } });
   const preview = await service.previewMessageDeletion(stored.id, "p", "u");
   await expect(service.deleteMessageTurn(stored.id, "p", "u", preview.revision)).rejects.toThrow("current run");
+  await expect(service.deleteMessageTurn(stored.id, "p", "u", preview.revision)).rejects.toMatchObject({ code: "CONFLICT", source: "message-deletion-run" });
   expect(writes).toBe(0);
 });
 
