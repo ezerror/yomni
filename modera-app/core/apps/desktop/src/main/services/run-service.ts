@@ -26,6 +26,7 @@ import { withUserImages } from "../model/user-image-adapter";
 import { RunInputService } from "./run-input-service";
 import { SessionCleanupService, type SessionCleanupDelivery } from "./session-cleanup-service";
 import { RunObservationService } from "./run-observation-service";
+import { RunCheckpointService, TerminalPersistenceError } from "./run-checkpoint-service";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -45,31 +46,11 @@ interface ActiveRun {
   readonly controller: AbortController;
 }
 
-interface PendingTerminal {
-  readonly observation?: import("@modera/contracts").PendingRunObservation;
-  readonly projectId: string;
-  readonly runId: RunId;
-  readonly status: "completed" | "cancelled" | "failed";
-  readonly message?: ChatMessage;
-  readonly error?: string;
-}
-
-interface PendingStart {
-  readonly projectId: string;
-  readonly runId: RunId;
-}
-
-class TerminalPersistenceError extends Error {
-  constructor(cause: unknown) {
-    super("Run terminal state could not be confirmed", { cause });
-    this.name = "TerminalPersistenceError";
-  }
-}
-
 export class RunService {
   private readonly runInputs: RunInputService;
   private readonly cleanup: SessionCleanupService;
   private readonly observations: RunObservationService;
+  private readonly checkpoints: RunCheckpointService;
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
     runId?: string,
@@ -169,7 +150,7 @@ export class RunService {
   private readonly executions = new Map<RunId, Promise<void>>();
 
   async deleteMessageTurn(sessionId: SessionId, projectId: string, messageId: string, revision: string): Promise<void> {
-    if (this.starting.has(sessionId) || this.pendingStarts.has(sessionId) || this.pendingTerminals.has(sessionId) ||
+    if (this.starting.has(sessionId) || this.checkpoints.hasPending(sessionId) ||
       [...this.active.values()].some(run => run.sessionId === sessionId))
       throw new Error("Wait for the current task to finish before deleting messages");
     const token = Symbol("delete message turn");
@@ -214,14 +195,6 @@ export class RunService {
       if (this.starting.get(input.sessionId) === token) this.starting.delete(input.sessionId);
     }
   }
-  private readonly pendingTerminals = new Map<
-    StartRunInput["sessionId"],
-    PendingTerminal
-  >();
-  private readonly pendingStarts = new Map<
-    StartRunInput["sessionId"],
-    PendingStart
-  >();
   private readonly live = new RunLiveState();
 
   constructor(
@@ -252,6 +225,7 @@ export class RunService {
   ) {
     this.runInputs = new RunInputService(models, attachments);
     this.cleanup = new SessionCleanupService(conversations, sessionCleanup, id => this.cancelSession(id));
+    this.checkpoints = new RunCheckpointService(conversations);
     this.observations = new RunObservationService(
       conversations, models, this.createAdapter,
       id => [...this.active.values()].some(run => run.sessionId === id), observeRun,
@@ -313,8 +287,8 @@ export class RunService {
     ) {
       throw new Error("当前对话已有任务仍在执行");
     }
-    await this.reconcileStart(input.sessionId, input.projectId);
-    await this.reconcileTerminal(input.sessionId, input.projectId);
+    await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
+    await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
     const { profile, attachments } = await this.runInputs.prepare(input);
     await this.conversations.recoverToolExecution(
       input.sessionId,
@@ -323,8 +297,7 @@ export class RunService {
     const runId = randomUUID() as RunId;
     const controller = new AbortController();
     const now = new Date().toISOString();
-    const pendingStart = { projectId: input.projectId, runId };
-    this.pendingStarts.set(input.sessionId, pendingStart);
+    this.checkpoints.markStart(input.sessionId, input.projectId, runId);
     let conversation;
     try {
       conversation = await this.conversations.beginRun(
@@ -350,13 +323,12 @@ export class RunService {
     } catch (error) {
       // Keep the attempt if verification is temporarily unreadable. A later
       // explicit start must confirm this exact run before proceeding.
-      await this.reconcileStart(input.sessionId, input.projectId).catch(
+      await this.checkpoints.reconcileStart(input.sessionId, input.projectId).catch(
         () => undefined,
       );
       throw error;
     }
-    if (this.pendingStarts.get(input.sessionId) === pendingStart)
-      this.pendingStarts.delete(input.sessionId);
+    this.checkpoints.clearStart(input.sessionId, runId);
     this.active.set(runId, {
       selection: { ...input.selection },
       external: profile.connection?.kind === "agent",
@@ -758,7 +730,7 @@ export class RunService {
             })
             .catch((error) => console.warn("[Observation enqueue]", error));
       }
-      await this.persistTerminal(input.sessionId, {
+      await this.checkpoints.persistTerminal(input.sessionId, {
         projectId: input.projectId,
         runId,
         status: "completed",
@@ -826,7 +798,7 @@ export class RunService {
         : error instanceof Error
           ? error.message
           : String(error);
-      await this.persistTerminal(input.sessionId, {
+      await this.checkpoints.persistTerminal(input.sessionId, {
         projectId: input.projectId,
         runId,
         status,
@@ -864,62 +836,6 @@ export class RunService {
       payload: event,
     });
     this.emit(this.live.apply(event));
-  }
-
-  private async persistTerminal(
-    sessionId: StartRunInput["sessionId"],
-    terminal: PendingTerminal,
-  ): Promise<void> {
-    this.pendingTerminals.set(sessionId, terminal);
-    try {
-      await this.conversations.finishRun(
-        sessionId,
-        terminal.projectId,
-        terminal.runId,
-        terminal.status,
-        terminal.message,
-        terminal.error,
-        terminal.observation,
-      );
-    } catch (error) {
-      throw new TerminalPersistenceError(error);
-    }
-    if (this.pendingTerminals.get(sessionId) === terminal)
-      this.pendingTerminals.delete(sessionId);
-  }
-
-  private async reconcileTerminal(
-    sessionId: StartRunInput["sessionId"],
-    projectId: string,
-  ): Promise<void> {
-    const terminal = this.pendingTerminals.get(sessionId);
-    if (!terminal) return;
-    if (terminal.projectId !== projectId) throw new Error("对话不属于该项目");
-    try {
-      await this.persistTerminal(sessionId, terminal);
-    } catch {
-      throw new Error("上次任务终态仍无法保存；请检查存储后重试");
-    }
-  }
-
-  private async reconcileStart(
-    sessionId: StartRunInput["sessionId"],
-    projectId: string,
-  ): Promise<void> {
-    const pending = this.pendingStarts.get(sessionId);
-    if (!pending) return;
-    if (pending.projectId !== projectId) throw new Error("对话不属于该项目");
-    try {
-      await this.conversations.reconcileUnstartedRun(
-        sessionId,
-        projectId,
-        pending.runId,
-      );
-      if (this.pendingStarts.get(sessionId) === pending)
-        this.pendingStarts.delete(sessionId);
-    } catch {
-      throw new Error("上次任务启动状态仍无法确认；请检查存储后重试");
-    }
   }
 
   private async publishCommitted(
