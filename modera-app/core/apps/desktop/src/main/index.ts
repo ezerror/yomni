@@ -58,6 +58,7 @@ import { ApprovalService } from "./tools/approval-service";
 import { registerToolIpc } from "./ipc/register-tool-ipc";
 import { ToolSettingsService } from "./tools/tool-settings-service";
 import { ProjectService } from "./projects/project-service";
+import { ProjectRemovalService } from "./services/project-removal-service";
 import { registerProjectIpc } from "./ipc/register-project-ipc";
 import { PluginService } from "./plugins/plugin-service";
 import { registerPluginIpc } from "./ipc/register-plugin-ipc";
@@ -501,8 +502,16 @@ app.whenReady().then(async () => {
     .catch((error) => {
       console.warn("[Observation replay initialization]", error);
     });
-  registerProjectIpc(projects, conversations, plugins, (id) =>
-    plugins.forgetProject(id),
+  registerProjectIpc(
+    projects,
+    plugins,
+    new ProjectRemovalService(
+      projects,
+      {
+        hasPersistedSessions: async (id) => (await conversations.list(id)).length > 0,
+      },
+      plugins,
+    ),
   );
   createWindow();
 

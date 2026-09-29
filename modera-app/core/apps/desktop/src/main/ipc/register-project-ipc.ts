@@ -1,17 +1,15 @@
 import { dialog, ipcMain, shell } from "electron";
 import { z } from "zod";
 import type { ProjectService } from "../projects/project-service";
-import type { ConversationService } from "../services/conversation-service";
 import type { PluginService } from "../plugins/plugin-service";
-import { HostError } from "../infrastructure/host-error";
+import type { ProjectRemovalService } from "../services/project-removal-service";
 import { hostIpcResult } from "./host-ipc-result";
 
 const idSchema = z.string().min(1).max(80);
 export function registerProjectIpc(
   projects: ProjectService,
-  conversations: ConversationService,
   plugins: PluginService,
-  onRemoved: (id: string) => Promise<void> = async () => {},
+  removal: ProjectRemovalService,
 ): void {
   ipcMain.handle("projects:list", () => projects.snapshot());
   ipcMain.handle("projects:openers", (_event, input: unknown) => {
@@ -66,18 +64,6 @@ export function registerProjectIpc(
     return hostIpcResult(() => projects.rename(id, name));
   });
   ipcMain.handle("projects:remove", (_event, input: unknown) =>
-    hostIpcResult(async () => {
-      const id = idSchema.parse(input);
-      projects.get(id);
-      if ((await conversations.list(id)).length)
-        throw new HostError(
-          "INVALID_STATE",
-          "project-lifecycle",
-          "请先删除该项目的会话（包括归档会话），再移除项目。磁盘文件不会删除。",
-          false,
-        );
-      await projects.remove(id);
-      await onRemoved(id);
-    }),
+    hostIpcResult(() => removal.remove(idSchema.parse(input))),
   );
 }

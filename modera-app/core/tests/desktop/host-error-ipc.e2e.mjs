@@ -180,6 +180,16 @@ try {
   expect(await page.evaluate(id => window.modera.projects.select(id), project.id)).toEqual({
     ok: true, value: undefined,
   });
+  const session = await page.evaluate(async (id) => {
+    const draft = await window.modera.conversations.create(id);
+    return window.modera.conversations.update(draft.id, { title: "Keep project" });
+  }, project.id);
+  expect(await page.evaluate(id => window.modera.projects.remove(id), project.id)).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_STATE", source: "project-lifecycle", retryable: false },
+  });
+  expect((await page.evaluate(() => window.modera.projects.list())).activeId).toBe(project.id);
+  await page.evaluate(id => window.modera.conversations.delete(id), session.id);
   expect(await page.evaluate(id => window.modera.projects.remove(id), project.id)).toEqual({
     ok: true, value: undefined,
   });
