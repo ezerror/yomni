@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { HostIpcResult } from "../main/ipc/host-ipc-result";
+import { unwrapHostIpcResult } from "./host-ipc-result";
 import type {
   DesktopApi,
   DiscoverModelsInput,
@@ -9,6 +11,11 @@ import type {
   StartRunInput,
   VendorLoginEvent,
 } from "@modera/contracts";
+
+const invokeRun = async <T>(channel: string, ...args: unknown[]): Promise<T> =>
+  unwrapHostIpcResult(
+    (await ipcRenderer.invoke(channel, ...args)) as HostIpcResult<T>,
+  );
 
 const api: DesktopApi = {
   composer: {
@@ -121,7 +128,8 @@ const api: DesktopApi = {
     importSkill: (defaultPath) =>
       ipcRenderer.invoke("plugins:import-skill", defaultPath),
     list: (projectId) => ipcRenderer.invoke("plugins:list", projectId),
-    themeBackground: (id, projectId) => ipcRenderer.invoke("plugins:theme-background", { id, projectId }),
+    themeBackground: (id, projectId) =>
+      ipcRenderer.invoke("plugins:theme-background", { id, projectId }),
     importDirectory: () => ipcRenderer.invoke("plugins:import"),
     prepareEnable: (id, projectId, enabled) =>
       ipcRenderer.invoke("plugins:prepare-enable", { id, projectId, enabled }),
@@ -173,13 +181,47 @@ const api: DesktopApi = {
     setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),
   },
   conversations: {
-    setBookmark: (id, projectId, messageId, bookmarked) => ipcRenderer.invoke("conversations:set-bookmark", { id, projectId, messageId, bookmarked }),
-    previewMessageDeletion: (id, projectId, messageId) => ipcRenderer.invoke("conversations:preview-message-deletion", { id, projectId, messageId }),
-    deleteMessageTurn: (id, projectId, messageId, revision) => ipcRenderer.invoke("conversations:delete-message-turn", { id, projectId, messageId, revision }),
-    fork: (id, projectId, messageId, editContent) => ipcRenderer.invoke("conversations:fork", { id, projectId, messageId, ...(editContent !== undefined ? { editContent } : {}) }),
-    clearQueuedInputs: (id, projectId, expectedIds, expectedContents) => ipcRenderer.invoke("conversations:clear-queue", { id, projectId, expectedIds, ...(expectedContents ? { expectedContents } : {}) }),
+    setBookmark: (id, projectId, messageId, bookmarked) =>
+      ipcRenderer.invoke("conversations:set-bookmark", {
+        id,
+        projectId,
+        messageId,
+        bookmarked,
+      }),
+    previewMessageDeletion: (id, projectId, messageId) =>
+      ipcRenderer.invoke("conversations:preview-message-deletion", {
+        id,
+        projectId,
+        messageId,
+      }),
+    deleteMessageTurn: (id, projectId, messageId, revision) =>
+      ipcRenderer.invoke("conversations:delete-message-turn", {
+        id,
+        projectId,
+        messageId,
+        revision,
+      }),
+    fork: (id, projectId, messageId, editContent) =>
+      ipcRenderer.invoke("conversations:fork", {
+        id,
+        projectId,
+        messageId,
+        ...(editContent !== undefined ? { editContent } : {}),
+      }),
+    clearQueuedInputs: (id, projectId, expectedIds, expectedContents) =>
+      ipcRenderer.invoke("conversations:clear-queue", {
+        id,
+        projectId,
+        expectedIds,
+        ...(expectedContents ? { expectedContents } : {}),
+      }),
     changeQueuedInput: (id, projectId, messageId, change) =>
-      ipcRenderer.invoke("conversations:change-queued-input", { id, projectId, messageId, change }),
+      ipcRenderer.invoke("conversations:change-queued-input", {
+        id,
+        projectId,
+        messageId,
+        change,
+      }),
     update: (id, patch) =>
       ipcRenderer.invoke("conversations:update", { id, patch }),
     delete: (id, forgetDerivedData = false) =>
@@ -244,13 +286,14 @@ const api: DesktopApi = {
       ipcRenderer.invoke("models:discover", input),
   },
   runs: {
-    interruptWithQueued: (input) => ipcRenderer.invoke("runs:interrupt-with-queued", input),
-    retryQueued: (input) => ipcRenderer.invoke("runs:retry-queued", input),
-    steerQueued: (input) => ipcRenderer.invoke("runs:steer-queued", input),
-    list: () => ipcRenderer.invoke("runs:list"),
-    enqueue: (input) => ipcRenderer.invoke("runs:enqueue", input),
-    start: (input: StartRunInput) => ipcRenderer.invoke("runs:start", input),
-    cancel: (runId: RunId) => ipcRenderer.invoke("runs:cancel", runId),
+    interruptWithQueued: (input) =>
+      invokeRun("runs:interrupt-with-queued", input),
+    retryQueued: (input) => invokeRun("runs:retry-queued", input),
+    steerQueued: (input) => invokeRun("runs:steer-queued", input),
+    list: () => invokeRun("runs:list"),
+    enqueue: (input) => invokeRun("runs:enqueue", input),
+    start: (input: StartRunInput) => invokeRun("runs:start", input),
+    cancel: (runId: RunId) => invokeRun("runs:cancel", runId),
     onEvent: (listener: (event: RunEvent) => void) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
