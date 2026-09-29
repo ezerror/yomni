@@ -2,6 +2,7 @@ import type { ChatMessage, StartRunInput, StartedRun } from "@modera/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
 import type { SessionInputQueue } from "./session-input-queue";
+import { HostError } from "../infrastructure/host-error";
 
 type QueuedStartInput = Omit<StartRunInput, "content" | "attachmentIds">;
 
@@ -45,7 +46,7 @@ export class RunQueueContinuation {
   ): Promise<StartedRun | undefined> {
     const busy = "当前对话已有任务正在运行或启动";
     if (this.registry.hasActiveSession(input.sessionId)) {
-      if (required) throw new Error(busy);
+      if (required) throw new HostError("CONFLICT", "run", busy, true);
       return undefined;
     }
     const token = this.registry.reserve(
@@ -53,7 +54,7 @@ export class RunQueueContinuation {
       required ? "retry queued input" : "queued turn",
     );
     if (!token) {
-      if (required) throw new Error(busy);
+      if (required) throw new HostError("CONFLICT", "run", busy, true);
       return undefined;
     }
     let claimedId: string | undefined;
@@ -84,9 +85,11 @@ export class RunQueueContinuation {
     } finally {
       try {
         if (claimedId)
-          await this.queue.release(input.sessionId, claimedId).catch((error) => {
-            console.warn("[Queued input] claim cleanup unavailable", error);
-          });
+          await this.queue
+            .release(input.sessionId, claimedId)
+            .catch((error) => {
+              console.warn("[Queued input] claim cleanup unavailable", error);
+            });
       } finally {
         this.registry.release(input.sessionId, token);
       }

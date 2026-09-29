@@ -2,6 +2,7 @@ import type { ChatMessage, StartRunInput, StartedRun } from "@modera/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
 import type { SessionInputQueue } from "./session-input-queue";
+import { HostError } from "../infrastructure/host-error";
 
 type InterruptInput = Omit<StartRunInput, "content" | "attachmentIds"> & {
   readonly messageId: string;
@@ -31,7 +32,8 @@ export class RunQueuedInterruption {
       input.sessionId,
       "interrupt with queued message",
     );
-    if (!token) throw new Error("当前对话已有任务正在启动");
+    if (!token)
+      throw new HostError("CONFLICT", "run", "当前对话已有任务正在启动", true);
     let claimed = false;
     try {
       const conversation = await this.conversations.get(input.sessionId);
@@ -77,7 +79,10 @@ export class RunQueuedInterruption {
           await this.queue
             .release(input.sessionId, input.messageId)
             .catch((error) => {
-              console.warn("[Queued interruption] claim cleanup unavailable", error);
+              console.warn(
+                "[Queued interruption] claim cleanup unavailable",
+                error,
+              );
             });
       } finally {
         this.registry.release(input.sessionId, token);

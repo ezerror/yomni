@@ -29,6 +29,7 @@ import { RunExecutionService } from "./run-execution-service";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
+import { HostError } from "../infrastructure/host-error";
 import {
   RunAgentResolver,
   type ModelAdapterFactory,
@@ -113,13 +114,19 @@ export class RunService {
       this.checkpoints.hasPending(sessionId) ||
       this.registry.hasActiveSession(sessionId)
     )
-      throw new Error(
+      throw new HostError(
+        "CONFLICT",
+        "run",
         "Wait for the current task to finish before deleting messages",
+        true,
       );
     const token = this.registry.reserve(sessionId, "delete message turn");
     if (!token)
-      throw new Error(
+      throw new HostError(
+        "CONFLICT",
+        "run",
         "Wait for the current task to finish before deleting messages",
+        true,
       );
     try {
       await this.conversations.deleteMessageTurn(
@@ -245,7 +252,8 @@ export class RunService {
     // Reserve before profile/storage awaits: a competing start must never
     // reconcile the checkpoint belonging to a live execution.
     const token = this.registry.reserve(input.sessionId, "starting run");
-    if (!token) throw new Error("当前对话已有任务正在启动");
+    if (!token)
+      throw new HostError("CONFLICT", "run", "当前对话已有任务正在启动", true);
     try {
       return await this.startReserved(input, undefined, token);
     } finally {
@@ -268,28 +276,23 @@ export class RunService {
       await this.starter.prepare(input, queued);
     try {
       if (token) this.registry.release(input.sessionId, token);
-      const execution = this.execution.execute(
-        input,
-        runId,
-        messages,
-        profile,
-        controller,
-        workspacePath,
-      ).catch(() => {
-        // Storage can also fail while recording the failure. Preserve the checkpoint
-        // and notify every projection without relying on the unavailable journal.
-        try {
-          this.events.notify({
-            type: "run.failed",
-            sessionId: input.sessionId,
-            runId,
-            message:
-              "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。",
-          });
-        } catch {
-          /* The window may already be closed. */
-        }
-      });
+      const execution = this.execution
+        .execute(input, runId, messages, profile, controller, workspacePath)
+        .catch(() => {
+          // Storage can also fail while recording the failure. Preserve the checkpoint
+          // and notify every projection without relying on the unavailable journal.
+          try {
+            this.events.notify({
+              type: "run.failed",
+              sessionId: input.sessionId,
+              runId,
+              message:
+                "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。",
+            });
+          } catch {
+            /* The window may already be closed. */
+          }
+        });
       this.registry.trackExecution(runId, execution);
       return { runId };
     } catch (error) {
