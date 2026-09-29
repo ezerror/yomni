@@ -506,6 +506,7 @@ app.whenReady().then(async () => {
     projects,
     {
       hasPersistedSessions: async (id) => (await conversations.list(id)).length > 0,
+      discardDrafts: (id) => conversations.discardDrafts(id),
     },
     plugins,
   );

@@ -3,6 +3,7 @@ import { HostError } from "../infrastructure/host-error";
 
 export interface ProjectSessionLookup {
   hasPersistedSessions(projectId: string): Promise<boolean>;
+  discardDrafts(projectId: string): void;
 }
 
 export interface ProjectPluginCleanup {
@@ -27,6 +28,7 @@ export class ProjectRemovalService {
         false,
       );
     await this.projects.removeForPluginCleanup(id);
+    this.sessions.discardDrafts(id);
     await this.replayOne(id);
   }
 

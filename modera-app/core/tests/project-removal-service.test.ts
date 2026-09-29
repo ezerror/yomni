@@ -22,7 +22,10 @@ async function fixture() {
   await projects.initialize();
   await projects.importDirectory("D:/work");
   const id = projects.snapshot().activeId;
-  const sessions = { hasPersistedSessions: vi.fn(async (_projectId: string) => false) };
+  const sessions = {
+    hasPersistedSessions: vi.fn(async (_projectId: string) => false),
+    discardDrafts: vi.fn((_projectId: string) => {}),
+  };
   const plugins = { forgetProject: vi.fn(async (_projectId: string) => {}) };
   return { projects, id, sessions, plugins, removal: new ProjectRemovalService(projects, sessions, plugins) };
 }
@@ -35,12 +38,14 @@ it("rejects removing a project with persisted sessions before changing its catal
   });
   expect(projects.get(id).id).toBe(id);
   expect(plugins.forgetProject).not.toHaveBeenCalled();
+  expect(sessions.discardDrafts).not.toHaveBeenCalled();
 });
 
 it("removes only the project record and then forgets plugin project state", async () => {
   const { projects, id, sessions, plugins, removal } = await fixture();
   await removal.remove(id);
   expect(sessions.hasPersistedSessions).toHaveBeenCalledWith(id);
+  expect(sessions.discardDrafts).toHaveBeenCalledWith(id);
   expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
   expect(projects.snapshot().activeId).toBe("default");
   expect(plugins.forgetProject).toHaveBeenCalledWith(id);

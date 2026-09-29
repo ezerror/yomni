@@ -6,6 +6,20 @@ import {
 } from "../apps/desktop/src/main/services/conversation-service";
 
 describe("conversation draft lifecycle", () => {
+  it("discards only unsaved drafts for the removed project", async () => {
+    const records = new Map<SessionId, Conversation>();
+    const service = new ConversationService({
+      list: async () => [...records.values()],
+      get: async id => records.get(id) ?? null,
+      save: async value => { records.set(value.id, value); },
+    });
+    const removed = await service.create("removed");
+    const retained = await service.create("retained");
+    service.discardDrafts("removed");
+    expect(await service.get(removed.id)).toBeNull();
+    expect(await service.get(retained.id)).toMatchObject({ projectId: "retained" });
+    expect(records.size).toBe(0);
+  });
   it("atomically clears observation intents on deletion and does not revive them on a late acknowledgement", async () => {
     const id = "deleted-source" as SessionId;
     const runId = "observed-run" as RunId;

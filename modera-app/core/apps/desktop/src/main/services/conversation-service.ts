@@ -3,6 +3,7 @@ import { deletionHistory, messageHistoryRevision, planMessageDeletion } from "./
 import { conversationTombstone } from "./conversation-tombstone";
 import { archiveInterruptedOutput } from "./interrupted-output";
 import { HostError } from "../infrastructure/host-error";
+import { SessionQueueClaims } from "./session-queue-claims";
 import {
   commitToolExecution,
   recoverToolExecution,
@@ -38,7 +39,7 @@ export type UnstartedRunReconciliation =
   "absent" | "reconciled" | "terminal" | "deleted" | "conflict";
 
 export class ConversationService {
-  private readonly claimedInputs = new Map<SessionId, Set<string>>();
+  private readonly claimedInputs = new SessionQueueClaims();
 
   claimQueuedInput(id: SessionId, projectId: string, messageId: string): Promise<ChatMessage> {
     return this.serialize(id, async () => {
@@ -46,10 +47,7 @@ export class ConversationService {
       if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
       const message = current.pendingInputs?.find(item => item.id === messageId);
       if (!message) throw new Error("Queued input already consumed");
-      const claims = this.claimedInputs.get(id) ?? new Set<string>();
-      if (claims.has(messageId)) throw new Error("Queued input is being processed");
-      claims.add(messageId);
-      this.claimedInputs.set(id, claims);
+      if (!this.claimedInputs.claim(id, messageId)) throw new Error("Queued input is being processed");
       return message;
     });
   }
@@ -75,7 +73,7 @@ export class ConversationService {
         throw new HostError("CONFLICT", "session-queue", "Queue changed; review it before clearing", true);
       if (expectedContents && (expectedContents.length !== inputs.length || inputs.some((item, index) => item.content !== expectedContents[index])))
         throw new HostError("CONFLICT", "session-queue", "Queue changed; review it before clearing", true);
-      if (inputs.some(item => this.claimedInputs.get(id)?.has(item.id)))
+      if (inputs.some(item => this.claimedInputs.has(id, item.id)))
         throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
       await this.repository.save({ ...current, pendingInputs: [] });
     });
@@ -88,13 +86,13 @@ export class ConversationService {
       const inputs = [...(current.pendingInputs ?? [])];
       const index = inputs.findIndex(item => item.id === messageId);
       if (index < 0) throw new HostError("NOT_FOUND", "session-queue", "Queued input already consumed", false);
-      if (this.claimedInputs.get(id)?.has(messageId)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
+      if (this.claimedInputs.has(id, messageId)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
       if (change.steer) inputs[index] = { ...inputs[index]!, queueTiming: "steer" };
       else if (change.remove) inputs.splice(index, 1);
       else if (change.move) {
         const target = index + (change.move === "up" ? -1 : 1);
         if (target < 0 || target >= inputs.length) return;
-        if (this.claimedInputs.get(id)?.has(inputs[target]!.id)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
+        if (this.claimedInputs.has(id, inputs[target]!.id)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
         [inputs[index], inputs[target]] = [inputs[target]!, inputs[index]!];
       } else if (change.content !== undefined) {
         if (change.content.length > 100000 || (!change.content.trim() && !inputs[index]!.attachments?.length)) throw new HostError("INVALID_STATE", "session-queue", "Invalid queued content", false);
@@ -120,7 +118,7 @@ export class ConversationService {
     return this.serialize(id, async () => {
       const stored = await this.get(id);
       if (!stored || stored.projectId !== projectId) throw new HostError("NOT_FOUND", "message-deletion", "Conversation unavailable", false);
-      if ((stored.run && !["completed", "cancelled", "failed", "interrupted"].includes(stored.run.status)) || (stored.toolExecution && !stored.run) || this.claimedInputs.get(id)?.size)
+      if ((stored.run && !["completed", "cancelled", "failed", "interrupted"].includes(stored.run.status)) || (stored.toolExecution && !stored.run) || this.claimedInputs.hasAny(id))
         throw new HostError("CONFLICT", "message-deletion-run", "Finish or resolve the current run before deleting messages", true);
       if (messageHistoryRevision(stored) !== revision) throw new HostError("CONFLICT", "message-deletion-revision", "History changed; review the deletion again", true);
       const current = deletionHistory(stored);
@@ -310,7 +308,7 @@ export class ConversationService {
           : current.pendingInputs ?? [],
       };
       await this.repository.save(value);
-      this.claimedInputs.delete(id);
+      this.claimedInputs.clear(id);
       this.drafts.delete(id);
       return value;
     });
@@ -449,7 +447,7 @@ export class ConversationService {
         },
         updatedAt: now,
       });
-      this.claimedInputs.delete(id);
+      this.claimedInputs.clear(id);
     });
   }
 
@@ -539,7 +537,7 @@ export class ConversationService {
               : {}),
         }),
       );
-      this.claimedInputs.delete(id);
+      this.claimedInputs.clear(id);
       this.drafts.delete(id);
     });
   }
@@ -599,6 +597,12 @@ export class ConversationService {
     if (this.drafts.size > 100)
       this.drafts.delete(this.drafts.keys().next().value!);
     return conversation;
+  }
+
+  /** Discard only unsaved new conversations after their project has been removed. */
+  discardDrafts(projectId: string): void {
+    for (const [id, draft] of this.drafts)
+      if (draft.projectId === projectId) this.drafts.delete(id);
   }
 
   appendMessage(
@@ -667,9 +671,7 @@ export class ConversationService {
             }
           : {}),
       });
-      const claims = this.claimedInputs.get(id);
-      for (const message of messages) claims?.delete(message.id);
-      if (!claims?.size) this.claimedInputs.delete(id);
+      this.claimedInputs.releaseMany(id, messages.map(message => message.id));
     });
   }
 
@@ -739,7 +741,7 @@ export class ConversationService {
       const current = await this.get(id);
       const pending = current?.pendingInputs ?? [];
       const inputs = (mode === "steer" ? pending.filter(item => item.queueTiming === "steer") : pending).slice(0, limit);
-      if (claim && inputs.length) this.claimedInputs.set(id, new Set([...(this.claimedInputs.get(id) ?? []), ...inputs.map(item => item.id)]));
+      if (claim && inputs.length) this.claimedInputs.claimMany(id, inputs.map(item => item.id));
       if (!inputs.length) closeIfEmpty();
       return inputs; // Acknowledge only when appendToolTurn atomically persists them.
     });
@@ -747,9 +749,7 @@ export class ConversationService {
 
   releaseQueuedInput(id: SessionId, messageId: string): Promise<void> {
     return this.serialize(id, async () => {
-      const claims = this.claimedInputs.get(id);
-      claims?.delete(messageId);
-      if (!claims?.size) this.claimedInputs.delete(id);
+      this.claimedInputs.release(id, messageId);
     });
   }
 
