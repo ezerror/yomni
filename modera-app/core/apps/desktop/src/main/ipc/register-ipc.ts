@@ -99,12 +99,12 @@ export function registerIpc(
     const input = messageDeletionSchema
       .extend({ revision: z.string().regex(/^[a-f0-9]{64}$/) })
       .parse(raw);
-    return runs.deleteMessageTurn(
+    return hostIpcResult(() => runs.deleteMessageTurn(
       input.id as SessionId,
       projectId(input.projectId),
       input.messageId,
       input.revision,
-    );
+    ));
   });
   ipcMain.handle("conversations:fork", (event, raw: unknown) => {
     if (

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Trash2 } from "lucide-react";
-import type { SessionId } from "@modera/contracts";
+import { unwrapHostResult, type SessionId } from "@modera/contracts";
 import { messageDeletionErrorKey } from "./message-deletion-error";
 
 export interface MessageDeletionContext {
@@ -22,7 +22,7 @@ export function DeleteMessageTurn({ messageId, context }: { messageId: string; c
     busyRef.current = true; setBusy(true); setError("");
     try {
       if (commit && preview) {
-        try { await window.modera.conversations.deleteMessageTurn(context.sessionId, context.projectId, messageId, preview.revision); }
+        try { unwrapHostResult(await window.modera.conversations.deleteMessageTurn(context.sessionId, context.projectId, messageId, preview.revision)); }
         finally { setPreview(null); await context.refresh(); }
       } else setPreview(await window.modera.conversations.previewMessageDeletion(context.sessionId, context.projectId, messageId));
     } catch (cause) { setError(messageDeletionErrorKey(cause)); }

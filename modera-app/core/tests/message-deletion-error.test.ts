@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
 import { messageDeletionErrorKey } from "../apps/desktop/src/renderer/src/features/chat/message-deletion-error";
+import { RemoteHostError } from "@modera/contracts";
+
+it("maps typed run conflicts without parsing their message", () => {
+  expect(messageDeletionErrorKey(new RemoteHostError("CONFLICT", "run", "busy", true)))
+    .toBe("conversation.deleteRunUnresolved");
+});
 
 it.each([
   ["History changed; review the deletion again", "deleteHistoryChanged"],

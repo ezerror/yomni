@@ -142,7 +142,7 @@ export interface DesktopApi {
   readonly conversations: {
     setBookmark(id: SessionId, projectId: string, messageId: string, bookmarked: boolean): Promise<void>;
     previewMessageDeletion(id: SessionId, projectId: string, messageId: string): Promise<{ messageIds: string[]; attachmentIds: string[]; revision: string; includesRecovery: boolean }>;
-    deleteMessageTurn(id: SessionId, projectId: string, messageId: string, revision: string): Promise<void>;
+    deleteMessageTurn(id: SessionId, projectId: string, messageId: string, revision: string): Promise<HostResult<void>>;
     fork(id: SessionId, projectId: string, messageId: string, editContent?: string): Promise<Conversation>;
     clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<void>;
     changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content: string } | { remove: true } | { move: "up" | "down" }): Promise<void>;
