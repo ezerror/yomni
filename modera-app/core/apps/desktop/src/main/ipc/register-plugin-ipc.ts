@@ -33,7 +33,9 @@ export function registerPluginIpc(
     marketService().snapshot(z.boolean().optional().parse(value)),
   );
   ipcMain.handle("plugins:market:configure", (_event, value: unknown) =>
-    hostIpcResult(() => marketService().configure(marketSourceSchema.parse(value))),
+    hostIpcResult(() =>
+      marketService().configure(marketSourceSchema.parse(value)),
+    ),
   );
   const selection = z
     .object({ id: idSchema, digest: z.string().regex(/^[a-f0-9]{64}$/) })
@@ -54,7 +56,12 @@ export function registerPluginIpc(
     hostIpcResult(() => {
       const id = idSchema.safeParse(input);
       if (!id.success)
-        throw new HostError("INVALID_STATE", "plugin-market", "Invalid plugin id", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-market",
+          "Invalid plugin id",
+          false,
+        );
       return marketService().versions(id.data);
     }),
   );
@@ -78,7 +85,13 @@ export function registerPluginIpc(
         return await operation();
       } catch (error) {
         if (error instanceof RevisionError)
-          throw new HostError(error.code, "plugin-revision", error.message, error.retryable, error);
+          throw new HostError(
+            error.code,
+            "plugin-revision",
+            error.message,
+            error.retryable,
+            error,
+          );
         throw error;
       }
     });
@@ -103,31 +116,50 @@ export function registerPluginIpc(
     revisionResult(() => {
       const id = idSchema.safeParse(input);
       if (!id.success)
-        throw new HostError("INVALID_STATE", "plugin-revision", "Invalid plugin id", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-revision",
+          "Invalid plugin id",
+          false,
+        );
       return revisionService().list(id.data);
     }),
   );
   ipcMain.handle("plugins:revisions:install", (_event, input: unknown) =>
-    revisionResult(() => revisionService().install(z.string().uuid().parse(input))),
+    revisionResult(() =>
+      revisionService().install(z.string().uuid().parse(input)),
+    ),
   );
   ipcMain.handle("plugins:revisions:replace", (_event, input: unknown) =>
-    revisionResult(() => revisionService().replace(z.string().uuid().parse(input))),
+    revisionResult(() =>
+      revisionService().replace(z.string().uuid().parse(input)),
+    ),
   );
   ipcMain.handle("plugins:revisions:preview", (_event, input: unknown) =>
-    revisionResult(() => revisionService().preview(z.string().uuid().parse(input))),
+    revisionResult(() =>
+      revisionService().preview(z.string().uuid().parse(input)),
+    ),
   );
   ipcMain.handle("plugins:revisions:previews", (_event, input: unknown) =>
     revisionResult(() => {
       const id = z.string().uuid().safeParse(input);
       if (!id.success)
-        throw new HostError("INVALID_STATE", "plugin-revision", "Invalid revision id", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-revision",
+          "Invalid revision id",
+          false,
+        );
       return revisionService().previews(id.data);
     }),
   );
   ipcMain.handle("plugins:background-tasks", () => plugins.backgroundTasks());
-  ipcMain.handle("plugins:background-failures", () => plugins.backgroundFailures());
+  ipcMain.handle("plugins:background-failures", () =>
+    plugins.backgroundFailures(),
+  );
   ipcMain.handle("plugins:dismiss-background-failure", (_event, id: unknown) =>
-    plugins.dismissBackgroundFailure(z.string().min(1).max(200).parse(id)));
+    plugins.dismissBackgroundFailure(z.string().min(1).max(200).parse(id)),
+  );
   ipcMain.handle("plugins:settings", (_event, input: unknown) =>
     plugins.settingsList(input === null ? null : project(input)),
   );
@@ -172,7 +204,12 @@ export function registerPluginIpc(
       .list(value.projectId ?? projects.snapshot().activeId)
       .plugins.find((entry) => entry.manifest.id === value.id);
     if (!item)
-      throw new HostError("NOT_FOUND", "plugin-catalog", "Plugin not found", false);
+      throw new HostError(
+        "NOT_FOUND",
+        "plugin-catalog",
+        "Plugin not found",
+        false,
+      );
     return { value, item };
   };
   const binding = (
@@ -192,7 +229,10 @@ export function registerPluginIpc(
       const { value, item } = resolveChange(input);
       return {
         token: tickets.issue(
-          binding(event.sender.id, value, [item.manifest, item.package?.digest]),
+          binding(event.sender.id, value, [
+            item.manifest,
+            item.package?.digest,
+          ]),
         ),
         manifest: item.manifest,
       };
@@ -202,7 +242,12 @@ export function registerPluginIpc(
     hostIpcResult(async () => {
       const parsed = z.string().min(1).max(4000).optional().safeParse(input);
       if (!parsed.success)
-        throw new HostError("INVALID_STATE", "skill-import", "Invalid skill source path", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "skill-import",
+          "Invalid skill source path",
+          false,
+        );
       const result = await dialog.showOpenDialog({
         ...(parsed.data ? { defaultPath: parsed.data } : {}),
         properties: ["openFile"],
@@ -232,8 +277,24 @@ export function registerPluginIpc(
     plugins.list(project(input)),
   );
   ipcMain.handle("plugins:theme-background", (_event, input: unknown) => {
-    const request = z.object({ id: idSchema, projectId: z.string().min(1).max(80) }).strict().parse(input);
-    return plugins.themeBackground(request.id, projects.get(request.projectId).id);
+    const request = z
+      .object({ id: idSchema, projectId: z.string().min(1).max(80) })
+      .strict()
+      .parse(input);
+    return plugins.themeBackground(
+      request.id,
+      projects.get(request.projectId).id,
+    );
+  });
+  ipcMain.handle("plugins:host-injection", (_event, input: unknown) => {
+    const request = z
+      .object({ id: idSchema, projectId: z.string().min(1).max(80) })
+      .strict()
+      .parse(input);
+    return plugins.hostInjection(
+      request.id,
+      projects.get(request.projectId).id,
+    );
   });
   ipcMain.handle("plugins:translations", (_event, input: unknown) =>
     plugins.translations(project(input)),
@@ -257,7 +318,10 @@ export function registerPluginIpc(
       )
         tickets.consume(
           value.token,
-          binding(event.sender.id, value, [item.manifest, item.package?.digest]),
+          binding(event.sender.id, value, [
+            item.manifest,
+            item.package?.digest,
+          ]),
         );
       await plugins.setEnabled(value.id, value.projectId, value.enabled);
     }),

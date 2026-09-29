@@ -1,0 +1,130 @@
+import { useEffect } from "react";
+import {
+  readThemePreferences,
+  themePluginIdFor,
+  THEME_CHANGE_EVENT,
+} from "./theme";
+
+type InjectionModule = {
+  default?: (context: {
+    pluginId: string;
+    signal: AbortSignal;
+  }) => void | (() => void) | Promise<void | (() => void)>;
+};
+
+/** Opt-in, unisolated customization. Never used for ordinary plugin frontends. */
+export function HostInjections({ projectId }: { projectId: string }): null {
+  useEffect(() => {
+    let generation = 0;
+    let disposed = false;
+    const active = new Map<
+      string,
+      { signature: string; cleanup: () => void }
+    >();
+    const refresh = async () => {
+      const current = ++generation;
+      const snapshot = await window.modera.plugins
+        .list(projectId)
+        .catch(() => null);
+      if (disposed || current !== generation || !snapshot) return;
+      const wanted = snapshot.plugins.filter(
+        (item) =>
+          item.effectiveEnabled &&
+          item.granted &&
+          item.manifest.hostInjection &&
+          item.manifest.permissions.includes("host.inject") &&
+          (!item.manifest.theme ||
+            themePluginIdFor(readThemePreferences()) === item.manifest.id),
+      );
+      const wantedIds = new Set(wanted.map((item) => item.manifest.id));
+      for (const [id, entry] of active) {
+        if (!wantedIds.has(id)) {
+          entry.cleanup();
+          active.delete(id);
+        }
+      }
+      for (const item of wanted) {
+        if (disposed || current !== generation) return;
+        const signature = JSON.stringify([
+          item.manifest,
+          item.package?.digest,
+          item.revisionId,
+        ]);
+        const previous = active.get(item.manifest.id);
+        if (previous?.signature === signature) continue;
+        if (previous) {
+          previous.cleanup();
+          active.delete(item.manifest.id);
+        }
+        const controller = new AbortController();
+        let style: HTMLStyleElement | undefined;
+        let dispose: (() => void) | undefined;
+        const cleanup = () => {
+          controller.abort();
+          try {
+            dispose?.();
+          } catch (error) {
+            console.error(
+              "Host injection cleanup failed",
+              item.manifest.id,
+              error,
+            );
+          }
+          style?.remove();
+        };
+        try {
+          const assets = await window.modera.plugins.hostInjection(
+            item.manifest.id,
+            projectId,
+          );
+          if (disposed || current !== generation) return;
+          if (assets.stylesheet) {
+            style = document.createElement("style");
+            style.dataset.hostInjection = item.manifest.id;
+            style.textContent = assets.stylesheet;
+            document.head.append(style);
+          }
+          if (assets.script) {
+            const url = URL.createObjectURL(
+              new Blob([assets.script], { type: "text/javascript" }),
+            );
+            try {
+              const module = (await import(
+                /* @vite-ignore */ url
+              )) as InjectionModule;
+              if (disposed || current !== generation) {
+                cleanup();
+                return;
+              }
+              dispose =
+                (await module.default?.({
+                  pluginId: item.manifest.id,
+                  signal: controller.signal,
+                })) ?? undefined;
+            } finally {
+              URL.revokeObjectURL(url);
+            }
+          }
+          if (disposed || current !== generation) cleanup();
+          else active.set(item.manifest.id, { signature, cleanup });
+        } catch (error) {
+          cleanup();
+          console.error("Host injection failed", item.manifest.id, error);
+        }
+      }
+    };
+    const unsubscribe = window.modera.plugins.onUiChanged(() => void refresh());
+    const onThemeChange = () => void refresh();
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+    void refresh();
+    return () => {
+      disposed = true;
+      generation++;
+      unsubscribe();
+      window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
+      for (const entry of active.values()) entry.cleanup();
+      active.clear();
+    };
+  }, [projectId]);
+  return null;
+}

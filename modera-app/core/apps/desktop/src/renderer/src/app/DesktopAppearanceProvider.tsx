@@ -42,7 +42,7 @@ export function DesktopAppearanceProvider({ children }: { children: ReactNode })
     "--mu-page": theme.colors.page, "--mu-card": theme.colors.card, "--mu-control": theme.colors.control,
     "--mu-ink": theme.colors.ink, "--mu-muted": theme.colors.muted, "--mu-line": theme.colors.line, "--mu-soft": theme.colors.soft,
     "--mu-theme-radius": `${theme.components!.radius}px`, "--mu-control-radius": `${theme.components!.radius}px`, "--mu-theme-border-width": `${theme.components!.borderWidth}px`,
-    "--mu-theme-shadow": theme.components!.surface === "raised" ? "0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)" : "none",
+    "--mu-theme-shadow": theme.components!.surface !== "flat" ? "0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)" : "none",
     "--mu-theme-sidebar": theme.colors.sidebar,
     "--mu-theme-sidebar-active": theme.colors.sidebarActive,
     "--mu-theme-project": theme.colors.project,

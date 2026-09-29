@@ -29,7 +29,7 @@ export const stageStateSchema = z
 export const boundsSchema = z
   .object({
     themePluginId: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/).optional(),
-    components: z.object({ radius: z.number().min(0).max(24), borderWidth: z.number().min(0).max(3), surface: z.enum(["flat", "raised"]) }).strict().optional(),
+    components: z.object({ radius: z.number().min(0).max(24), borderWidth: z.number().min(0).max(3), surface: z.enum(["flat", "raised", "glass"]) }).strict().optional(),
     mode: z.enum(["light", "dark"]).optional(),
     accent: z
       .string()

@@ -142,6 +142,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "trust.confirm": "Trust and enable",
   "trust.process.spawn": "Run local commands and programs",
   "trust.workspace.read": "Read project files",
+  "trust.host.inject": "Run privileged JavaScript and CSS in Modera's main interface",
   "trust.workspace.write": "Modify project files",
   "trust.network.fetch": "Access the network",
   "trust.storage.read": "Read plugin storage",

@@ -495,11 +495,15 @@ export class SurfaceService {
             if (theme.components) {
               declarations.push('--mu-theme-radius:' + theme.components.radius + 'px!important');
               declarations.push('--mu-theme-border-width:' + theme.components.borderWidth + 'px!important');
-              declarations.push('--mu-theme-shadow:' + (theme.components.surface === 'raised' ? '0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)' : 'none') + '!important');
+              declarations.push('--mu-theme-shadow:' + (theme.components.surface !== 'flat' ? '0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)' : 'none') + '!important');
             }
             let style = document.getElementById('__modera-host-theme');
             if (!style) { style = document.createElement('style'); style.id = '__modera-host-theme'; document.head.append(style); }
-            style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}';
+            const glass = theme.components?.surface === 'glass'
+              ? ' :root,body{background-image:linear-gradient(135deg,color-mix(in srgb,' + theme.colors.page + ' 80%,transparent),color-mix(in srgb,' + theme.colors.soft + ' 70%,transparent))!important}' +
+                ' :is(.mu-card,.df-card,.df-list-row,.df-stat,.mu-panel-dock-surface,.mu-settings-panel,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 78%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:0 8px 24px color-mix(in srgb,' + theme.colors.ink + ' 12%,transparent),inset 0 1px color-mix(in srgb,' + theme.colors.card + ' 70%,white)!important;backdrop-filter:blur(16px) saturate(140%)}'
+              : '';
+            style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}' + glass;
           })()`,
         )
         .then(() => {

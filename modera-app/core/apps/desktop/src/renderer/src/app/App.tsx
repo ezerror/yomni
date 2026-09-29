@@ -10,6 +10,7 @@ import { useProjects } from "../features/projects/useProjects";
 import { ProjectPicker } from "../features/projects/ProjectPicker";
 import { Sidebar } from "./Sidebar";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
+import { HostInjections } from "./HostInjections";
 import { useConversations } from "../features/chat/useConversations";
 import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "../features/settings/models/useModelProfiles";
@@ -86,27 +87,33 @@ function ProjectApp({
     };
   }, [conversations.newDraft]);
   return (
-    <ChatApp className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`} sidebar={<Sidebar
-        projects={picker}
-        items={conversations.items}
-        activeId={conversations.active?.id}
-        settingsOpen={settings !== null}
-        archived={conversations.archived}
-        onArchiveView={conversations.setArchived}
-        onUpdate={conversations.update}
-        onDelete={conversations.remove}
-        onNew={() => {
-          setSourceTarget(undefined);
-          conversations.newDraft();
-          setSettings(null);
-        }}
-        onSelect={(id) => {
-          setSourceTarget(undefined);
-          void conversations.select(id);
-          setSettings(null);
-        }}
-        onSettings={() => setSettings("general")}
-      />}>
+    <ChatApp
+      className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
+      sidebar={
+        <Sidebar
+          projects={picker}
+          items={conversations.items}
+          activeId={conversations.active?.id}
+          settingsOpen={settings !== null}
+          archived={conversations.archived}
+          onArchiveView={conversations.setArchived}
+          onUpdate={conversations.update}
+          onDelete={conversations.remove}
+          onNew={() => {
+            setSourceTarget(undefined);
+            conversations.newDraft();
+            setSettings(null);
+          }}
+          onSelect={(id) => {
+            setSourceTarget(undefined);
+            void conversations.select(id);
+            setSettings(null);
+          }}
+          onSettings={() => setSettings("general")}
+        />
+      }
+    >
+      <HostInjections projectId={projectId} />
       <div className="content-slot">
         <PluginUiProvider
           projectId={projectId}
@@ -137,15 +144,32 @@ function ProjectApp({
               {settings === null ? (
                 <ChatWorkspace
                   onRefresh={conversations.refresh}
-                  onBranch={(id, content) => conversations.fork(id, content, selection)}
-                  onOpenBranchSource={async origin => {
+                  onBranch={(id, content) =>
+                    conversations.fork(id, content, selection)
+                  }
+                  onOpenBranchSource={async (origin) => {
                     const source = await conversationApi.get(origin.sessionId);
-                    if (!source || source.projectId !== projectId || !source.messages.some(message => message.id === origin.messageId))
-                      throw new Error(t("conversation.branchSourceUnavailable"));
+                    if (
+                      !source ||
+                      source.projectId !== projectId ||
+                      !source.messages.some(
+                        (message) => message.id === origin.messageId,
+                      )
+                    )
+                      throw new Error(
+                        t("conversation.branchSourceUnavailable"),
+                      );
                     await conversations.select(source.id);
-                    setSourceTarget({ sessionId: source.id, messageId: origin.messageId, key: Date.now() });
+                    setSourceTarget({
+                      sessionId: source.id,
+                      messageId: origin.messageId,
+                      key: Date.now(),
+                    });
                   }}
-                  onPlugins={() => { setSettingsPage(""); setSettings("plugins"); }}
+                  onPlugins={() => {
+                    setSettingsPage("");
+                    setSettings("plugins");
+                  }}
                   onNewConversation={conversations.newDraft}
                   projectId={projectId}
                   sourceTarget={sourceTarget}

@@ -137,6 +137,7 @@ export const zhCN = {
   "trust.confirm": "信任并启用",
   "trust.process.spawn": "运行本机命令和程序",
   "trust.workspace.read": "读取项目文件",
+  "trust.host.inject": "在 Modera 主界面运行高权限 JavaScript 和 CSS",
   "trust.workspace.write": "修改项目文件",
   "trust.network.fetch": "访问网络",
   "trust.storage.read": "读取插件存储",

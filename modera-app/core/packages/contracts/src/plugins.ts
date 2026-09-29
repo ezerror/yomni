@@ -5,6 +5,7 @@ import type {
 export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
+  | "host.inject"
   | "plugins.manage"
   | "history.read"
   | "runs.observe"
@@ -26,6 +27,12 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Explicitly trusted code and styles running in the host renderer, not an isolated plugin surface. */
+  readonly hostInjection?: {
+    readonly frontend: string;
+    readonly script?: string;
+    readonly stylesheet?: string;
+  };
   /** Declarative theme package. No selectors, CSS text or executable code. */
   readonly theme?: PluginThemeDefinition;
   /** Concise model-facing domain guidance; never grants capabilities or permissions. */
@@ -88,11 +95,14 @@ export interface PluginThemeDefinition {
   readonly light?: PluginThemePalette;
   readonly dark?: PluginThemePalette;
   /** Image served from an already declared frontend root, never an external URL. */
-  readonly chatBackground?: { readonly frontend: string; readonly asset: string };
+  readonly chatBackground?: {
+    readonly frontend: string;
+    readonly asset: string;
+  };
   readonly components: {
     readonly radius: number;
     readonly borderWidth: number;
-    readonly surface: "flat" | "raised";
+    readonly surface: "flat" | "raised" | "glass";
   };
 }
 

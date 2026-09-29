@@ -102,7 +102,8 @@ const api: DesktopApi = {
     },
     backgroundTasks: () => ipcRenderer.invoke("plugins:background-tasks"),
     backgroundFailures: () => ipcRenderer.invoke("plugins:background-failures"),
-    dismissBackgroundFailure: (id) => ipcRenderer.invoke("plugins:dismiss-background-failure", id),
+    dismissBackgroundFailure: (id) =>
+      ipcRenderer.invoke("plugins:dismiss-background-failure", id),
     settings: (projectId) => ipcRenderer.invoke("plugins:settings", projectId),
     config: (id, projectId) =>
       ipcRenderer.invoke("plugins:config", { id, projectId }),
@@ -125,6 +126,8 @@ const api: DesktopApi = {
     list: (projectId) => ipcRenderer.invoke("plugins:list", projectId),
     themeBackground: (id, projectId) =>
       ipcRenderer.invoke("plugins:theme-background", { id, projectId }),
+    hostInjection: (id, projectId) =>
+      ipcRenderer.invoke("plugins:host-injection", { id, projectId }),
     importDirectory: () => ipcRenderer.invoke("plugins:import"),
     prepareEnable: (id, projectId, enabled) =>
       ipcRenderer.invoke("plugins:prepare-enable", { id, projectId, enabled }),
