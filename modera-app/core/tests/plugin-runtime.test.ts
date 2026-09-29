@@ -82,6 +82,48 @@ it("rolls back extension registrations when adding a plugin fails", () => {
   expect(registered.size).toBe(0);
   expect(removed).toEqual(["example.add-rollback"]);
 });
+
+it("rejects overlapping plugin context capabilities instead of silently overriding them", async () => {
+  const activate = vi.fn(async () => ({}));
+  const runtime = new HostPluginRuntime(
+    [
+      { context: () => ({ notifications: { show: async () => ({ supported: true }) } }) },
+      { context: () => ({ notifications: { show: async () => ({ supported: false }) } }) },
+    ],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.context-collision", { activate }));
+  await runtime.reconcile(new Set(["example.context-collision"]));
+  expect(activate).not.toHaveBeenCalled();
+  expect(runtime.list()[0]).toMatchObject({ state: "error", error: expect.stringContaining("capability collision: notifications") });
+});
+
+it("rejects extensions that try to supply host-owned context fields", async () => {
+  const activate = vi.fn(async () => ({}));
+  const runtime = new HostPluginRuntime(
+    [{ context: () => ({ signal: new AbortController().signal }) }],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.reserved-context", { activate }));
+  await runtime.reconcile(new Set(["example.reserved-context"]));
+  expect(activate).not.toHaveBeenCalled();
+  expect(runtime.list()[0]).toMatchObject({ state: "error", error: expect.stringContaining("capability collision: signal") });
+});
+
+it("requires one owner for each plugin contribution key", () => {
+  expect(() => new HostPluginRuntime(
+    [{ contributionKeys: ["custom"] }, { contributionKeys: ["custom"] }],
+    () => true,
+    async () => "storage",
+  )).toThrow("Plugin contribution ownership collision: custom");
+  expect(() => new HostPluginRuntime(
+    [{ contributionKeys: ["services"] }],
+    () => true,
+    async () => "storage",
+  )).toThrow("Plugin contribution ownership collision: services");
+});
 it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
   let enabled = true;
   let scopeSignal: NonNullable<import("@modera/contracts").PluginContext["scopeSignal"]>;

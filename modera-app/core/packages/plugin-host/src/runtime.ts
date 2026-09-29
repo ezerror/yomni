@@ -54,8 +54,28 @@ export interface PluginRuntimeExtension {
   backgroundTasks?(): readonly import("@modera/contracts").BackgroundTask[];
 }
 
+const hostContextKeys = new Set([
+  "pluginId", "scopeSignal", "revisions", "resourcePath", "services",
+  "localData", "config", "storagePath", "webPages", "panels",
+  "grantedPermissions", "signal", "invalidateUi", "runBackground",
+]);
+const hostContributionKeys = new Set([
+  "services", "settings", "openers", "composer", "translations", "ui",
+]);
+
 /** No Electron, disk discovery or UI state. All mutations are serialized by the host. */
 export class PluginRuntime {
+  private extensionContext(entry: PluginRuntimeEntry): Partial<import("@modera/contracts").PluginContext> {
+    const merged: Record<string, unknown> = Object.create(null);
+    for (const extension of this.extensions) {
+      for (const [key, value] of Object.entries(extension.context?.(entry) ?? {})) {
+        if (hostContextKeys.has(key) || Object.hasOwn(merged, key))
+          throw new Error(`Plugin context capability collision: ${key}`);
+        merged[key] = value;
+      }
+    }
+    return merged;
+  }
   private readonly scopeControllers = new Map<string, Map<string | undefined, AbortController>>();
   private bindings: import("@modera/contracts").ServiceBindings = {};
   private serviceDependencies(entry: PluginRuntimeEntry): string[] {
@@ -148,6 +168,13 @@ export class PluginRuntime {
       id: string,
     ) => import("@modera/contracts").PluginPanelsApi,
   ) {
+    const owned = new Set(hostContributionKeys);
+    for (const extension of extensions) {
+      for (const key of extension.contributionKeys ?? []) {
+        if (owned.has(key)) throw new Error(`Plugin contribution ownership collision: ${key}`);
+        owned.add(key);
+      }
+    }
     this.ui = new UiRegistry((id, project) => this.available(id, project));
     this.openers = new OpenerRegistry((id, project) =>
       this.available(id, project),
@@ -444,10 +471,7 @@ export class PluginRuntime {
                 },
               }
             : {}),
-          ...Object.assign(
-            {},
-            ...this.extensions.map((extension) => extension.context?.(entry)),
-          ),
+          ...this.extensionContext(entry),
           ...(entry.source.resourcePath
             ? { resourcePath: entry.source.resourcePath }
             : {}),
