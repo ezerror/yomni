@@ -85,7 +85,7 @@ function verifyNativeDependencies(directory, includeElectron) {
 }
 
 // Development-only examples are discoverable but never part of the shipped composition.
-const developmentPlugins = ["starlight-theme", "genshin-theme"];
+const developmentPlugins = ["starlight-theme", "genshin-theme", "glass-theme"];
 
 async function prepareCorePlugins(parent, includeExamples = false) {
   const core = await corePluginDirectories(config, pluginDir);
