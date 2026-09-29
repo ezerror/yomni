@@ -678,15 +678,25 @@ export class PluginRuntime {
     for (const scope of this.scopeControllers.get(id)?.values() ?? []) scope.abort(new Error("PLUGIN_DEACTIVATED"));
     this.scopeControllers.delete(id);
     entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
-    for (const dispose of entry.disposers.splice(0).reverse()) dispose();
+    let cleanupError: unknown;
+    for (const dispose of entry.disposers.splice(0).reverse()) {
+      try {
+        dispose();
+      } catch (cause) {
+        cleanupError ??= cause;
+      }
+    }
     const module = entry.module;
     delete entry.module;
     delete entry.controller;
     try {
       if (module?.deactivate) await lifecycle(module.deactivate());
     } catch (cause) {
+      cleanupError ??= cause;
+    }
+    if (cleanupError !== undefined) {
       entry.state = "error";
-      entry.error = String(cause);
+      entry.error = String(cleanupError);
     }
   }
 }

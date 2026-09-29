@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { type PluginSource } from "@modera/plugin-host";
+import { PluginRuntime as HostPluginRuntime, type PluginSource } from "@modera/plugin-host";
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import type {
@@ -37,6 +37,31 @@ const context = {
   runId: "r",
   signal: new AbortController().signal,
 };
+it("continues plugin cleanup when one extension disposer fails", async () => {
+  const cleanup: string[] = [];
+  const runtime = new HostPluginRuntime(
+    [{
+      activate(entry) {
+        entry.disposers.push(() => cleanup.push("first"));
+        entry.disposers.push(() => { throw new Error("cleanup failed"); });
+        entry.disposers.push(() => cleanup.push("last"));
+      },
+    }],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.cleanup", {
+    activate: async () => ({}),
+    deactivate: async () => { cleanup.push("deactivate"); },
+  }));
+  await runtime.reconcile(new Set(["example.cleanup"]));
+  await runtime.reconcile(new Set());
+  expect(cleanup).toEqual(["last", "first", "deactivate"]);
+  expect(runtime.list()[0]).toMatchObject({
+    state: "error",
+    error: "Error: cleanup failed",
+  });
+});
 it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
   let enabled = true;
   let scopeSignal: NonNullable<import("@modera/contracts").PluginContext["scopeSignal"]>;
