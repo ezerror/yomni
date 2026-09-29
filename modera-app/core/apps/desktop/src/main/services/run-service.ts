@@ -5,8 +5,6 @@ import {
 } from "@modera/contracts";
 import type { AgentRuntimeFactory } from "@modera/contracts";
 import type { AttachmentService } from "../extensions/attachment-service";
-import { buildRunObservation } from "./run-observation";
-import { ObservationReplay } from "./observation-replay";
 import { randomUUID } from "node:crypto";
 import { resolveModelBudget } from "@modera/model-catalog";
 import type {
@@ -26,8 +24,8 @@ import { RunMetricsTracker } from "./run-metrics";
 import { RunLiveState } from "./run-live-state";
 import { withUserImages } from "../model/user-image-adapter";
 import { RunInputService } from "./run-input-service";
-import { observationGenerator } from "./observation-generation";
 import { SessionCleanupService, type SessionCleanupDelivery } from "./session-cleanup-service";
+import { RunObservationService } from "./run-observation-service";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -71,6 +69,7 @@ class TerminalPersistenceError extends Error {
 export class RunService {
   private readonly runInputs: RunInputService;
   private readonly cleanup: SessionCleanupService;
+  private readonly observations: RunObservationService;
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
     runId?: string,
@@ -142,12 +141,6 @@ export class RunService {
   processSessionCleanups(): Promise<void> {
     return this.cleanup.process();
   }
-  private readonly observationControllers = new Map<
-    string,
-    { sessionId: string; controller: AbortController }
-  >();
-  private replay: ObservationReplay | undefined;
-  private manualObservations = new Set<string>();
   async requestObservation(
     owner: string,
     context: import("@modera/contracts").ToolContext,
@@ -158,170 +151,18 @@ export class RunService {
       signal: AbortSignal,
     ) => Promise<"done" | "retry">,
   ): Promise<void> {
-    context.signal.throwIfAborted();
-    const key = JSON.stringify([owner, context.sessionId]);
-    if (this.manualObservations.has(key))
-      throw new Error("Extraction already running");
-    if (
-      [...this.active.values()].some(
-        (run) => run.sessionId === context.sessionId,
-      )
-    )
-      throw new Error("Wait for the current reply to finish");
-    this.manualObservations.add(key);
-    const controller = new AbortController();
-    const runId = randomUUID() as import("@modera/contracts").RunId;
-    this.observationControllers.set(runId, {
-      sessionId: context.sessionId,
-      controller,
-    });
-    const signal = AbortSignal.any([
-      context.signal,
-      controller.signal,
-      AbortSignal.timeout(90_000),
-    ]);
-    try {
-      const conversation = await this.conversations.get(
-        context.sessionId as import("@modera/contracts").SessionId,
-      );
-      if (
-        !conversation ||
-        conversation.deletedAt ||
-        conversation.projectId !== context.projectId
-      )
-        throw new Error("Conversation unavailable");
-      const messages = conversation.messages.slice(-12);
-      const first = messages.find((message) => message.role === "user");
-      if (!first) throw new Error("No conversation content to extract");
-      const event = buildRunObservation(
-        {
-          projectId: conversation.projectId,
-          sessionId: conversation.id,
-          runId: `manual:${messages.at(-1)!.id}`,
-          profileId: selection.profileId,
-          reasoningEffort: selection.reasoningEffort,
-        },
-        messages,
-        first.id,
-      );
-      if (!event) throw new Error("No conversation content to extract");
-      const profile = await this.models.resolve(selection.profileId);
-      const input: StartRunInput = {
-        projectId: conversation.projectId,
-        sessionId: conversation.id,
-        selection,
-        content: "",
-      };
-      signal.throwIfAborted();
-      const outcome = await deliver(
-        { ...event, profileName: profile.name, trigger: "manual" },
-        observationGenerator(this.createAdapter(profile, input), {
-          sessionId: conversation.id,
-          runId,
-          projectId: conversation.projectId,
-        }, signal),
-        signal,
-      );
-      if (outcome !== "done")
-        throw new Error("Extraction incomplete; try again later");
-    } finally {
-      controller.abort();
-      this.observationControllers.delete(runId);
-      this.manualObservations.delete(key);
-    }
+    return this.observations.request(owner, context, selection, deliver);
   }
-  observationSchedule?: (
+  set observationSchedule(callback: (
     items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
-  ) => void;
+  ) => void) {
+    this.observations.schedule = callback;
+  }
   async initializeObservationReplay(path: string): Promise<void> {
-    if (!this.observeRun) return;
-    this.replay = new ObservationReplay(
-      path,
-      async (ticket, shutdown) => {
-        const controller = new AbortController();
-        this.observationControllers.set(ticket.runId, {
-          sessionId: ticket.sessionId,
-          controller,
-        });
-        const sourceSignal = AbortSignal.any([controller.signal, shutdown]);
-        try {
-          const discard = async () => {
-            await this.conversations.acknowledgeObservation(
-              ticket.sessionId,
-              ticket.projectId,
-              ticket.runId,
-            );
-            return "drop" as const;
-          };
-          const conversation = await this.conversations.get(ticket.sessionId);
-          if (!conversation || conversation.projectId !== ticket.projectId)
-            return discard();
-          if (
-            [...this.active.values()].some(
-              (run) => run.sessionId === ticket.sessionId,
-            )
-          )
-            return "retry";
-          const end = conversation.messages.findIndex(
-            (message) => message.id === ticket.endMessageId,
-          );
-          if (end < 0) return discard();
-          const observation = buildRunObservation(
-            {
-              ...ticket,
-              profileId: ticket.selection.profileId,
-              reasoningEffort: ticket.selection.reasoningEffort,
-            },
-            conversation.messages.slice(0, end + 1),
-            ticket.startMessageId,
-          );
-          if (!observation) return discard();
-          const profile = await this.models.resolve(ticket.selection.profileId);
-          const input: StartRunInput = {
-            projectId: ticket.projectId,
-            sessionId: ticket.sessionId,
-            selection: ticket.selection,
-            content: "",
-          };
-          const outcome =
-            (await this.observeRun!(
-              { ...observation, profileName: profile.name },
-              observationGenerator(this.createAdapter(profile, input), {
-                sessionId: ticket.sessionId,
-                runId: ticket.runId,
-                projectId: ticket.projectId,
-              }, sourceSignal),
-              sourceSignal,
-            )) ?? "done";
-          if (outcome === "done")
-            await this.conversations.acknowledgeObservation(
-              ticket.sessionId,
-              ticket.projectId,
-              ticket.runId,
-            );
-          return outcome;
-        } finally {
-          this.observationControllers.delete(ticket.runId);
-        }
-      },
-      undefined,
-      async () => {
-        for (const intent of await this.conversations.pendingObservationIntents())
-          await this.replay!.enqueue(intent);
-      },
-      (items) => this.observationSchedule?.(items),
-    );
-    try {
-      await this.replay.initialize();
-      this.replay.start();
-    } catch (error) {
-      await this.replay.close();
-      this.replay = undefined;
-      throw error;
-    }
+    return this.observations.initializeReplay(path);
   }
   async closeObservationReplay(): Promise<void> {
-    await Promise.all([this.replay?.close(), this.cleanup.close()]);
+    await Promise.all([this.observations.close(), this.cleanup.close()]);
   }
   private readonly active = new Map<RunId, ActiveRun>();
   private readonly starting = new Map<StartRunInput["sessionId"], symbol>();
@@ -411,6 +252,10 @@ export class RunService {
   ) {
     this.runInputs = new RunInputService(models, attachments);
     this.cleanup = new SessionCleanupService(conversations, sessionCleanup, id => this.cancelSession(id));
+    this.observations = new RunObservationService(
+      conversations, models, this.createAdapter,
+      id => [...this.active.values()].some(run => run.sessionId === id), observeRun,
+    );
   }
 
   async list(): Promise<readonly RunSnapshot[]> {
@@ -676,9 +521,7 @@ export class RunService {
   }
 
   cancelSession(sessionId: StartRunInput["sessionId"]): void {
-    for (const observation of this.observationControllers.values()) {
-      if (observation.sessionId === sessionId) observation.controller.abort();
-    }
+    this.observations.cancelSession(sessionId);
     for (const run of this.active.values()) {
       if (run.sessionId === sessionId) run.controller.abort();
     }
@@ -902,9 +745,9 @@ export class RunService {
       const startMessage = [...messages]
         .reverse()
         .find((message) => message.role === "user");
-      if (this.replay && profile.connection?.kind !== "agent") {
+      if (this.observations.enabled && profile.connection?.kind !== "agent") {
         if (startMessage)
-          await this.replay
+          await this.observations
             .enqueue({
               projectId: input.projectId,
               sessionId: input.sessionId,
