@@ -9,7 +9,7 @@ export async function openApiSettings(page, screenshotPath) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   if (screenshotPath) await page.screenshot({ path: screenshotPath });
   await page
-    .getByRole("navigation", { name: "设置分类" })
+    .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
     .click();
 }

@@ -4,6 +4,8 @@ import { createServer } from "node:http";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { enableDefaultAgent } from "./agent-runtime.mjs";
+import { pluginPath } from "../../tools/workspace-paths.mjs";
 
 const data = await mkdtemp(join(tmpdir(), "df-memory-draft-"));
 const artifacts = resolve("artifacts/desktop", `memory-draft-${Date.now()}`);
@@ -32,6 +34,7 @@ try {
   app = await launch();
   let page = await app.firstWindow();
   page.setDefaultTimeout(10000);
+  await enableDefaultAgent(app, page);
   const state = await page.evaluate(async baseUrl => {
     const api = window.modera;
     const projectId = (await api.projects.list()).activeId;
@@ -47,7 +50,7 @@ try {
   await page.waitForFunction(() => window.draftEvents.some(event => event.type === "run.completed"));
   await app.close();
   // Seed reviewed fixture data through the production DB worker; this test measures UI, not extraction quality.
-  const worker = new Worker(resolve("out/main/plugins/memory/database.worker.cjs"), { workerData: { databasePath: join(data, "plugin-storage/modera.memory/memory.sqlite") } });
+  const worker = new Worker(pluginPath("memory", "dist", "database.worker.cjs"), { workerData: { databasePath: join(data, "plugin-storage/modera.memory/memory.sqlite") } });
   const call = (method, args) => new Promise((resolve, reject) => {
     worker.once("message", response => response.error ? reject(new Error(response.error)) : resolve(response.result));
     worker.once("error", reject);
@@ -65,8 +68,11 @@ try {
   page = await app.firstWindow();
   page.setDefaultTimeout(10000);
   await page.locator("button.conversation").first().click();
-  await page.getByRole("button", { name: "记忆", exact: true }).click();
-  const panel = page.getByRole("dialog", { name: "记忆", exact: true });
+  await expect.poll(() => page.evaluate(async id => (await window.modera.plugins.uiList(id)).find(item => item.id === "modera.memory.panel")?.launcher?.title, state.projectId), { timeout: 10000 }).toBe("Memory");
+  await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
+  await page.screenshot({ path: join(artifacts, "panel-launcher.png") });
+  await page.locator(".panel-launcher .mu-action-tile").filter({ hasText: "记忆" }).click();
+  const panel = page.locator(".panel-dock");
   await panel.getByRole("button", { name: "编辑与详情", exact: true }).click();
   await panel.getByRole("button", { name: "生成 Skill 草稿", exact: true }).click();
   const draft = panel.locator(".plugin-document").filter({ hasText: "Skill 草稿（未安装、未启用）" });
@@ -128,6 +134,7 @@ try {
   await writeFile(join(artifacts, "source-validation.json"), JSON.stringify({ data, skillId, loadedResults }, null, 2));
   console.log("Memory draft desktop UI passed", data);
 } catch (error) {
-  if (app) console.error("Draft fixture failure", data, await (await app.firstWindow()).evaluate(() => window.draftEvents));
+  const window = app?.windows()[0];
+  if (window) console.error("Draft fixture failure", data, await window.evaluate(() => window.draftEvents).catch(() => undefined));
   throw error;
 } finally { await app?.close(); await new Promise(resolve => server.close(resolve)); }
