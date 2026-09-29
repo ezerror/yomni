@@ -45,6 +45,46 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("defers a failed composition disable without leaving the plugin running", async () => {
+    const { root, directory, service, projects, registry } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", null, true);
+    expect(registry.entries()).toHaveLength(1);
+    const failed = new Error("composition store unavailable");
+    vi.spyOn(service as unknown as { writeLayer: (...args: unknown[]) => Promise<void> }, "writeLayer")
+      .mockRejectedValueOnce(failed)
+      .mockRejectedValueOnce(failed);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await service.uninstall("example.local");
+      expect(registry.entries()).toHaveLength(0);
+      expect(service.list("one").plugins).toEqual([]);
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .pendingCompositionDisable).toEqual(["example.local"]);
+      await expect(service.importDirectory(directory)).rejects.toThrow(
+        "composition store unavailable",
+      );
+      const reopened = new PluginService(
+        join(root, "prefs.json"),
+        join(root, "storage"),
+        new ToolRegistry(),
+        [],
+        { projects: () => projects },
+      );
+      try {
+        await reopened.initialize();
+        expect(reopened.list("one").plugins).toEqual([]);
+        expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+          .pendingCompositionDisable).toEqual([]);
+        expect(await readFile(join(root, "config.yml"), "utf8"))
+          .toContain("enabled: false");
+      } finally {
+        await reopened.close();
+      }
+    } finally {
+      logged.mockRestore();
+    }
+  });
   it("defers failed grant revocation and blocks reuse of the old grant", async () => {
     const { root, directory, service, projects } = await setup();
     await service.importDirectory(directory);

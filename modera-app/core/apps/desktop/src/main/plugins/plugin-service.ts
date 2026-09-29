@@ -58,6 +58,7 @@ interface Preferences {
   legacyAdopted?: string[];
   pendingConfigCleanup?: string[];
   pendingGrantRevocation?: string[];
+  pendingCompositionDisable?: string[];
   installed: ImportRecord[];
   global?: Record<string, boolean>;
   projects?: Record<string, Record<string, boolean>>;
@@ -402,6 +403,13 @@ export class PluginService {
     await this.config.initialize();
     await this.grants.initialize();
     this.prefs = await readJson(this.file, { installed: [] });
+    for (const id of this.prefs.pendingCompositionDisable ?? []) {
+      try {
+        await this.settleCompositionDisable(id);
+      } catch (cause) {
+        console.error("[PluginService] deferred composition disable failed", id, cause);
+      }
+    }
     for (const id of this.prefs.pendingGrantRevocation ?? []) {
       try {
         await this.settleGrantRevocation(id);
@@ -642,6 +650,18 @@ export class PluginService {
     await writeJson(this.file, next);
     this.prefs = next;
   }
+  private async settleCompositionDisable(id: string): Promise<void> {
+    if (!this.prefs.pendingCompositionDisable?.includes(id)) return;
+    await this.writeLayer(this.globalCompositionPath, id, false);
+    const next: Preferences = {
+      ...this.prefs,
+      pendingCompositionDisable: this.prefs.pendingCompositionDisable.filter(
+        (pending) => pending !== id,
+      ),
+    };
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
   async hostRenderer(
     owner: string,
     projectId: string,
@@ -852,6 +872,7 @@ export class PluginService {
         ? localSkillSource(root)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
+      await this.settleCompositionDisable(id);
       await this.settleGrantRevocation(id);
       await this.settleConfigCleanup(id);
       if (
@@ -924,6 +945,7 @@ export class PluginService {
         record.treeDigest,
       );
       const id = source.manifest.id;
+      await this.settleCompositionDisable(id);
       await this.settleGrantRevocation(id);
       await this.settleConfigCleanup(id);
       const previous = this.prefs.installed.find((item) => item.id === id);
@@ -1122,7 +1144,6 @@ export class PluginService {
         );
       const packaged = !!this.prefs.installed.find((item) => item.id === id)
         ?.package;
-      await this.writeLayer(this.globalCompositionPath, id, false);
       const next: Preferences = {
         ...this.prefs,
         ...(shipped
@@ -1133,6 +1154,9 @@ export class PluginService {
             }
           : {}),
         installed: this.prefs.installed.filter((item) => item.id !== id),
+        pendingCompositionDisable: [
+          ...new Set([...(this.prefs.pendingCompositionDisable ?? []), id]),
+        ],
         pendingGrantRevocation: [
           ...new Set([...(this.prefs.pendingGrantRevocation ?? []), id]),
         ],
@@ -1146,15 +1170,20 @@ export class PluginService {
       };
       await writeJson(this.file, next);
       this.prefs = next;
+      await this.runtime.remove(id);
+      this.sources.delete(id);
+      this.origins.delete(id);
+      this.discoveryErrors.delete(id);
+      try {
+        await this.settleCompositionDisable(id);
+      } catch (cause) {
+        console.error("[PluginService] deferred composition disable failed", id, cause);
+      }
       try {
         await this.settleGrantRevocation(id);
       } catch (cause) {
         console.error("[PluginService] deferred grant revocation failed", id, cause);
       }
-      await this.runtime.remove(id);
-      this.sources.delete(id);
-      this.origins.delete(id);
-      this.discoveryErrors.delete(id);
       await this.refresh();
       await this.reconcile();
       // Package uninstall preserves configuration and plugin storage for a later reinstall.
