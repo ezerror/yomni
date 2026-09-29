@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RunId, SessionId } from "@modera/contracts";
+import { HostError } from "../apps/desktop/src/main/infrastructure/host-error";
 import {
   SessionInputQueue,
   type QueueRun,
@@ -8,13 +9,13 @@ import {
 const runId = "run" as RunId;
 const sessionId = "session" as SessionId;
 
-function harness() {
+function harness(external = false) {
   const active: QueueRun = {
     sessionId,
     projectId: "project",
     profileId: "profile",
     model: "model",
-    external: false,
+    external,
     acceptingInput: true,
     controller: new AbortController(),
   };
@@ -81,5 +82,37 @@ describe("SessionInputQueue", () => {
       }),
     ).rejects.toThrow("任务已结束");
     expect(stored).toEqual([]);
+  });
+
+  it("classifies invalid queue input and unsupported Steer without changing their messages", async () => {
+    const { queue, conversations } = harness();
+    const invalid = await queue
+      .enqueue({ runId, sessionId, projectId: "other", content: "hello" })
+      .catch((error) => error);
+    expect(invalid).toBeInstanceOf(HostError);
+    expect(invalid).toMatchObject({
+      code: "INVALID_STATE",
+      source: "session-input-queue",
+      retryable: false,
+      message: "无效的追加指令",
+    });
+    const externalQueue = harness(true);
+    const unsupported = await externalQueue.queue
+      .enqueue({
+        runId,
+        sessionId,
+        projectId: "project",
+        content: "hello",
+        timing: "steer",
+      })
+      .catch((error) => error);
+    expect(unsupported).toMatchObject({
+      code: "INVALID_STATE",
+      source: "session-input-queue",
+      retryable: false,
+      message: "当前 Agent 连接不支持运行中调整方向，可使用排队",
+    });
+    expect(conversations.queueInput).not.toHaveBeenCalled();
+    expect(externalQueue.conversations.queueInput).not.toHaveBeenCalled();
   });
 });

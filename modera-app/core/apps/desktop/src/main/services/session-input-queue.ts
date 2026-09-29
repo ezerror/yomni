@@ -7,6 +7,7 @@ import type {
 } from "@modera/contracts";
 import type { ConversationService } from "./conversation-service";
 import type { RunInputService } from "./run-input-service";
+import { HostError } from "../infrastructure/host-error";
 
 export interface QueueRun {
   readonly sessionId: SessionId;
@@ -47,14 +48,24 @@ export class SessionInputQueue {
       (!content && !input.attachmentIds?.length) ||
       content.length > 100_000
     )
-      throw new Error("无效的追加指令");
+      throw new HostError(
+        "INVALID_STATE",
+        "session-input-queue",
+        "无效的追加指令",
+        false,
+      );
     const attachments = await this.inputs.prepareQueued(
       active.profileId,
       active.model,
       input.attachmentIds,
     );
     if (input.timing === "steer" && active.external)
-      throw new Error("当前 Agent 连接不支持运行中调整方向，可使用排队");
+      throw new HostError(
+        "INVALID_STATE",
+        "session-input-queue",
+        "当前 Agent 连接不支持运行中调整方向，可使用排队",
+        false,
+      );
     await this.conversations.queueInput(
       input.sessionId,
       input.projectId,
@@ -91,9 +102,19 @@ export class SessionInputQueue {
       !active.acceptingInput ||
       active.controller.signal.aborted
     )
-      throw new Error("当前任务已结束，无法调整方向");
+      throw new HostError(
+        "INVALID_STATE",
+        "session-input-queue",
+        "当前任务已结束，无法调整方向",
+        false,
+      );
     if (active.external)
-      throw new Error("当前 Agent 连接不支持运行中调整方向，可使用排队");
+      throw new HostError(
+        "INVALID_STATE",
+        "session-input-queue",
+        "当前 Agent 连接不支持运行中调整方向，可使用排队",
+        false,
+      );
     await this.conversations.changeQueuedInput(
       input.sessionId,
       input.projectId,
