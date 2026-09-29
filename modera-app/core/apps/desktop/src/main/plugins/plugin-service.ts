@@ -57,6 +57,7 @@ interface Preferences {
   removedBundled?: string[];
   legacyAdopted?: string[];
   pendingConfigCleanup?: string[];
+  pendingGrantRevocation?: string[];
   installed: ImportRecord[];
   global?: Record<string, boolean>;
   projects?: Record<string, Record<string, boolean>>;
@@ -401,6 +402,13 @@ export class PluginService {
     await this.config.initialize();
     await this.grants.initialize();
     this.prefs = await readJson(this.file, { installed: [] });
+    for (const id of this.prefs.pendingGrantRevocation ?? []) {
+      try {
+        await this.settleGrantRevocation(id);
+      } catch (cause) {
+        console.error("[PluginService] deferred grant revocation failed", id, cause);
+      }
+    }
     for (const id of this.prefs.pendingConfigCleanup ?? []) {
       try {
         await this.settleConfigCleanup(id);
@@ -622,6 +630,18 @@ export class PluginService {
     await writeJson(this.file, next);
     this.prefs = next;
   }
+  private async settleGrantRevocation(id: string): Promise<void> {
+    if (!this.prefs.pendingGrantRevocation?.includes(id)) return;
+    await this.grants.revoke(id);
+    const next: Preferences = {
+      ...this.prefs,
+      pendingGrantRevocation: this.prefs.pendingGrantRevocation.filter(
+        (pending) => pending !== id,
+      ),
+    };
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
   async hostRenderer(
     owner: string,
     projectId: string,
@@ -832,6 +852,7 @@ export class PluginService {
         ? localSkillSource(root)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
+      await this.settleGrantRevocation(id);
       await this.settleConfigCleanup(id);
       if (
         this.sources.has(id) ||
@@ -903,6 +924,7 @@ export class PluginService {
         record.treeDigest,
       );
       const id = source.manifest.id;
+      await this.settleGrantRevocation(id);
       await this.settleConfigCleanup(id);
       const previous = this.prefs.installed.find((item) => item.id === id);
       const previousSource = this.sources.get(id);
@@ -1111,6 +1133,9 @@ export class PluginService {
             }
           : {}),
         installed: this.prefs.installed.filter((item) => item.id !== id),
+        pendingGrantRevocation: [
+          ...new Set([...(this.prefs.pendingGrantRevocation ?? []), id]),
+        ],
         ...(!packaged && !shipped
           ? {
               pendingConfigCleanup: [
@@ -1121,7 +1146,11 @@ export class PluginService {
       };
       await writeJson(this.file, next);
       this.prefs = next;
-      await this.grants.revoke(id);
+      try {
+        await this.settleGrantRevocation(id);
+      } catch (cause) {
+        console.error("[PluginService] deferred grant revocation failed", id, cause);
+      }
       await this.runtime.remove(id);
       this.sources.delete(id);
       this.origins.delete(id);

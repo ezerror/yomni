@@ -45,6 +45,44 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("defers failed grant revocation and blocks reuse of the old grant", async () => {
+    const { root, directory, service, projects } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", null, true);
+    await service.setEnabled("example.local", null, false);
+    const failed = new Error("grant store unavailable");
+    vi.spyOn(service["grants"], "revoke")
+      .mockRejectedValueOnce(failed)
+      .mockRejectedValueOnce(failed);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await service.uninstall("example.local");
+      expect(service.list("one").plugins).toEqual([]);
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .pendingGrantRevocation).toEqual(["example.local"]);
+      await expect(service.importDirectory(directory)).rejects.toThrow(
+        "grant store unavailable",
+      );
+      const reopened = new PluginService(
+        join(root, "prefs.json"),
+        join(root, "storage"),
+        new ToolRegistry(),
+        [],
+        { projects: () => projects },
+      );
+      try {
+        await reopened.initialize();
+        expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+          .pendingGrantRevocation).toEqual([]);
+        expect(JSON.parse(await readFile(join(root, "prefs.json.grants.json"), "utf8"))
+          .granted).toEqual({});
+      } finally {
+        await reopened.close();
+      }
+    } finally {
+      logged.mockRestore();
+    }
+  });
   it("retries deferred config cleanup and blocks reinstall until it finishes", async () => {
     const { root, directory, manifest, service, projects } = await setup();
     await writeFile(
