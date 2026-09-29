@@ -112,6 +112,20 @@ describe("RunInputService", () => {
     });
   });
 
+  it("rejects a disabled reasoning level before selecting an account transport", async () => {
+    const { service, profile } = harness("text/plain");
+    Object.assign(profile, {
+      connection: { kind: "account", accountId: "vendor-1" },
+      modelConfigurations: { model: { reasoningEfforts: ["low"] } },
+    });
+    await expect(service.prepare(input)).rejects.toMatchObject({
+      code: "MODEL_UNAVAILABLE",
+      source: "run-input",
+      retryable: false,
+      message: "所选推理级别未对该模型启用",
+    });
+  });
+
   it("classifies unavailable attachment storage as retryable", async () => {
     const { models } = harness("text/plain");
     const service = new RunInputService(models as never, undefined);

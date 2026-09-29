@@ -76,4 +76,16 @@ describe("ModelRuntimeFactory", () => {
     ).toThrow("厂商账户服务不可用");
     expect(createApi).not.toHaveBeenCalled();
   });
+
+  it("classifies an unavailable account service without selecting an API fallback", () => {
+    const createApi = vi.fn();
+    const factory = new ModelRuntimeFactory(() => undefined, createApi);
+    expect(() => factory.create(
+      { ...profile, connection: { kind: "account", accountId: "missing" } },
+      input,
+    )).toThrowError(expect.objectContaining({
+      code: "CONNECTION_FAILED", source: "model-runtime", retryable: false,
+    }));
+    expect(createApi).not.toHaveBeenCalled();
+  });
 });

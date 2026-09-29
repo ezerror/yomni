@@ -2,6 +2,7 @@ import type { Attachment, StartRunInput } from "@modera/contracts";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
+import { modelEfforts } from "@modera/model-catalog";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 const directImageTypes = new Set(["image/png", "image/jpeg"]);
@@ -40,6 +41,13 @@ export class RunInputService {
         "MODEL_UNAVAILABLE",
         "run-input",
         "该 API 配置已禁用，请选择已启用的配置",
+        false,
+      );
+    if (!modelEfforts(profile, input.selection.model).includes(input.selection.reasoningEffort))
+      throw new HostError(
+        "MODEL_UNAVAILABLE",
+        "run-input",
+        "所选推理级别未对该模型启用",
         false,
       );
     await this.checkAttachments(profile, input.selection.model, attachments);

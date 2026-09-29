@@ -5,6 +5,7 @@ import type {
   StartRunInput,
 } from "@modera/contracts";
 import { createModelAdapter } from "./create-model-adapter";
+import { HostError } from "../infrastructure/host-error";
 
 type ResolvedProfile = ModelProfile & { readonly apiKey: string };
 export type ApiModelFactory = (
@@ -32,7 +33,10 @@ export class ModelRuntimeFactory {
       return this.createApi(profile, input);
     const accounts = this.accounts();
     const accountId = profile.connection.accountId;
-    if (!accounts) throw new Error("厂商账户服务不可用");
+    if (!accounts)
+      throw new HostError(
+        "CONNECTION_FAILED", "model-runtime", "厂商账户服务不可用", false,
+      );
     return {
       async *stream(request) {
         const adapter = await accounts.adapter(
