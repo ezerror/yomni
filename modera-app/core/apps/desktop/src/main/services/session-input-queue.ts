@@ -144,13 +144,6 @@ export class SessionInputQueue {
     );
   }
 
-  async hasPending(sessionId: SessionId): Promise<boolean> {
-    return (
-      (await this.conversations.readPendingInputs(sessionId, () => {}, false))
-        .length > 0
-    );
-  }
-
   claim(
     sessionId: SessionId,
     projectId: string,

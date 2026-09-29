@@ -21,14 +21,24 @@ import type { ModelProfileService } from "./model-profile-service";
 import { RunStreamProjector } from "./run-stream-projector";
 import { RunLiveState } from "./run-live-state";
 import { RunInputService } from "./run-input-service";
-import { SessionCleanupService, type SessionCleanupDelivery } from "./session-cleanup-service";
+import {
+  SessionCleanupService,
+  type SessionCleanupDelivery,
+} from "./session-cleanup-service";
 import { RunObservationService } from "./run-observation-service";
-import { RunCheckpointService, TerminalPersistenceError } from "./run-checkpoint-service";
+import {
+  RunCheckpointService,
+  TerminalPersistenceError,
+} from "./run-checkpoint-service";
 import { RunTerminalCommitter } from "./run-terminal-committer";
+import { RunQueueContinuation } from "./run-queue-continuation";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
-import { RunAgentResolver, type ModelAdapterFactory } from "./run-agent-resolver";
+import {
+  RunAgentResolver,
+  type ModelAdapterFactory,
+} from "./run-agent-resolver";
 export type { ModelAdapterFactory } from "./run-agent-resolver";
 
 export type RunEventSink = (event: RunEvent) => void;
@@ -40,6 +50,7 @@ export class RunService {
   private readonly checkpoints: RunCheckpointService;
   private readonly terminal: RunTerminalCommitter;
   private readonly queue: SessionInputQueue;
+  private readonly continuation: RunQueueContinuation;
   private readonly scheduling: SessionSchedulingService;
   private readonly agentResolver: RunAgentResolver;
   private readonly registry = new RunRegistry();
@@ -78,9 +89,15 @@ export class RunService {
   ): Promise<void> {
     return this.observations.request(owner, context, selection, deliver);
   }
-  set observationSchedule(callback: (
-    items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
-  ) => void) {
+  set observationSchedule(
+    callback: (
+      items: readonly {
+        projectId: string;
+        queuedAt: number;
+        checkAt?: number;
+      }[],
+    ) => void,
+  ) {
     this.observations.schedule = callback;
   }
   async initializeObservationReplay(path: string): Promise<void> {
@@ -89,44 +106,100 @@ export class RunService {
   async closeObservationReplay(): Promise<void> {
     await Promise.all([this.observations.close(), this.cleanup.close()]);
   }
-  async deleteMessageTurn(sessionId: SessionId, projectId: string, messageId: string, revision: string): Promise<void> {
-    if (this.checkpoints.hasPending(sessionId) || this.registry.hasActiveSession(sessionId))
-      throw new Error("Wait for the current task to finish before deleting messages");
+  async deleteMessageTurn(
+    sessionId: SessionId,
+    projectId: string,
+    messageId: string,
+    revision: string,
+  ): Promise<void> {
+    if (
+      this.checkpoints.hasPending(sessionId) ||
+      this.registry.hasActiveSession(sessionId)
+    )
+      throw new Error(
+        "Wait for the current task to finish before deleting messages",
+      );
     const token = this.registry.reserve(sessionId, "delete message turn");
-    if (!token) throw new Error("Wait for the current task to finish before deleting messages");
+    if (!token)
+      throw new Error(
+        "Wait for the current task to finish before deleting messages",
+      );
     try {
-      await this.conversations.deleteMessageTurn(sessionId, projectId, messageId, revision);
+      await this.conversations.deleteMessageTurn(
+        sessionId,
+        projectId,
+        messageId,
+        revision,
+      );
     } finally {
       this.registry.release(sessionId, token);
     }
   }
 
-  async interruptWithQueued(input: Omit<StartRunInput, "content" | "attachmentIds"> & { messageId: string }): Promise<StartedRun> {
-    const token = this.registry.reserve(input.sessionId, "interrupt with queued message");
+  async interruptWithQueued(
+    input: Omit<StartRunInput, "content" | "attachmentIds"> & {
+      messageId: string;
+    },
+  ): Promise<StartedRun> {
+    const token = this.registry.reserve(
+      input.sessionId,
+      "interrupt with queued message",
+    );
     if (!token) throw new Error("当前对话已有任务正在启动");
     let claimed = false;
     try {
       const conversation = await this.conversations.get(input.sessionId);
-      if (!conversation || conversation.projectId !== input.projectId || !conversation.pendingInputs?.some(item => item.id === input.messageId))
+      if (
+        !conversation ||
+        conversation.projectId !== input.projectId ||
+        !conversation.pendingInputs?.some((item) => item.id === input.messageId)
+      )
         throw new Error("Queued input unavailable");
       const active = this.registry.getForSession(input.sessionId);
       if (active) {
         const execution = this.registry.execution(active[0]);
-        if (!execution) throw new Error("Task is still starting; retry shortly");
+        if (!execution)
+          throw new Error("Task is still starting; retry shortly");
         active[1].acceptingInput = false;
         active[1].controller.abort();
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
-          await Promise.race([execution, new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error("Current task has not stopped; queued message preserved")), 30000);
-          })]);
-        } finally { if (timer) clearTimeout(timer); }
+          await Promise.race([
+            execution,
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () =>
+                  reject(
+                    new Error(
+                      "Current task has not stopped; queued message preserved",
+                    ),
+                  ),
+                30000,
+              );
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
       }
-      const queued = await this.queue.claim(input.sessionId, input.projectId, input.messageId);
+      const queued = await this.queue.claim(
+        input.sessionId,
+        input.projectId,
+        input.messageId,
+      );
       claimed = true;
-      return await this.startReserved({ ...input, content: queued.content, attachmentIds: queued.attachments?.map(file => file.id) ?? [] }, queued, token);
+      return await this.startReserved(
+        {
+          ...input,
+          content: queued.content,
+          attachmentIds: queued.attachments?.map((file) => file.id) ?? [],
+        },
+        queued,
+        token,
+      );
     } catch (error) {
-      if (claimed) await this.queue.recordFailure(input, input.messageId, error);
+      if (claimed)
+        await this.queue.recordFailure(input, input.messageId, error);
       throw error;
     } finally {
       if (claimed) await this.queue.release(input.sessionId, input.messageId);
@@ -162,21 +235,50 @@ export class RunService {
     },
   ) {
     this.runInputs = new RunInputService(models, attachments);
-    this.agentResolver = new RunAgentResolver(models.connections, this.createAgent, this.createAdapter, attachments, this.collectContext, this.collectPromptSections, this.executor);
-    this.scheduling = new SessionSchedulingService(conversations, this.registry);
+    this.agentResolver = new RunAgentResolver(
+      models.connections,
+      this.createAgent,
+      this.createAdapter,
+      attachments,
+      this.collectContext,
+      this.collectPromptSections,
+      this.executor,
+    );
+    this.scheduling = new SessionSchedulingService(
+      conversations,
+      this.registry,
+    );
     this.queue = new SessionInputQueue(
       conversations,
       this.runInputs,
-      runId => this.registry.get(runId),
-      event => this.publish(event),
+      (runId) => this.registry.get(runId),
+      (event) => this.publish(event),
       emit,
     );
-    this.cleanup = new SessionCleanupService(conversations, sessionCleanup, id => this.cancelSession(id));
+    this.continuation = new RunQueueContinuation(
+      conversations,
+      this.queue,
+      this.registry,
+      (input, queued, token) => this.startReserved(input, queued, token),
+    );
+    this.cleanup = new SessionCleanupService(
+      conversations,
+      sessionCleanup,
+      (id) => this.cancelSession(id),
+    );
     this.checkpoints = new RunCheckpointService(conversations);
-    this.terminal = new RunTerminalCommitter(this.checkpoints, journal, this.live, emit);
+    this.terminal = new RunTerminalCommitter(
+      this.checkpoints,
+      journal,
+      this.live,
+      emit,
+    );
     this.observations = new RunObservationService(
-      conversations, models, this.createAdapter,
-      id => this.registry.hasActiveSession(id as SessionId), observeRun,
+      conversations,
+      models,
+      this.createAdapter,
+      (id) => this.registry.hasActiveSession(id as SessionId),
+      observeRun,
     );
   }
 
@@ -196,26 +298,10 @@ export class RunService {
     }
   }
 
-  async retryQueued(input: Omit<StartRunInput, "content" | "attachmentIds">): Promise<StartedRun> {
-    if (this.registry.hasActiveSession(input.sessionId))
-      throw new Error("当前对话已有任务正在运行或启动");
-    const token = this.registry.reserve(input.sessionId, "retry queued input");
-    if (!token) throw new Error("当前对话已有任务正在运行或启动");
-    let claimedId: string | undefined;
-    try {
-      const conversation = await this.conversations.get(input.sessionId);
-      if (!conversation || conversation.projectId !== input.projectId) throw new Error("Conversation unavailable");
-      const queued = await this.queue.next(input.sessionId);
-      if (!queued) throw new Error("No queued input remaining");
-      claimedId = queued.id;
-      return await this.startReserved({ ...input, content: queued.content, attachmentIds: queued.attachments?.map(file => file.id) ?? [] }, queued, token);
-    } catch (error) {
-      if (claimedId) await this.queue.recordFailure(input, claimedId, error);
-      throw error;
-    } finally {
-      if (claimedId) await this.queue.release(input.sessionId, claimedId);
-      this.registry.release(input.sessionId, token);
-    }
+  async retryQueued(
+    input: Omit<StartRunInput, "content" | "attachmentIds">,
+  ): Promise<StartedRun> {
+    return this.continuation.retry(input);
   }
 
   private async startReserved(
@@ -266,9 +352,9 @@ export class RunService {
     } catch (error) {
       // Keep the attempt if verification is temporarily unreadable. A later
       // explicit start must confirm this exact run before proceeding.
-      await this.checkpoints.reconcileStart(input.sessionId, input.projectId).catch(
-        () => undefined,
-      );
+      await this.checkpoints
+        .reconcileStart(input.sessionId, input.projectId)
+        .catch(() => undefined);
       throw error;
     }
     this.checkpoints.clearStart(input.sessionId, runId);
@@ -335,34 +421,13 @@ export class RunService {
     return this.queue.enqueue(input);
   }
 
-  async steerQueued(input: { runId: RunId; sessionId: StartRunInput["sessionId"]; projectId: string; messageId: string }): Promise<void> {
+  async steerQueued(input: {
+    runId: RunId;
+    sessionId: StartRunInput["sessionId"];
+    projectId: string;
+    messageId: string;
+  }): Promise<void> {
     return this.queue.steer(input);
-  }
-
-  private async continueQueued(input: StartRunInput) {
-    const token = this.registry.reserve(input.sessionId, "queued turn");
-    if (!token) return;
-    let claimedId: string | undefined;
-    try {
-      const queued = await this.queue.next(input.sessionId);
-      if (!queued) return;
-      claimedId = queued.id;
-      await this.startReserved(
-        {
-          ...input,
-          content: queued.content,
-          attachmentIds: queued.attachments?.map((file) => file.id) ?? [],
-        },
-        queued,
-        token,
-      );
-    } catch (error) {
-      if (claimedId) await this.queue.recordFailure(input, claimedId, error);
-      console.warn("[Queued input]", error);
-    } finally {
-      if (claimedId) await this.queue.release(input.sessionId, claimedId);
-      this.registry.release(input.sessionId, token);
-    }
   }
 
   cancelAll(): void {
@@ -397,8 +462,8 @@ export class RunService {
       messages,
       profile.connection?.kind === "agent",
       this.conversations,
-      event => this.publish(event),
-      event => cliTools.accept(event),
+      (event) => this.publish(event),
+      (event) => cliTools.accept(event),
     );
     try {
       await this.conversations.updateRun(input.sessionId, runId, {
@@ -410,12 +475,18 @@ export class RunService {
         sessionId: input.sessionId,
         runId,
       });
-      const loop = await this.agentResolver.resolve(profile, input, runId, async finishing => {
-        const active = this.registry.get(runId);
-        const steers = await this.queue.steers(input.sessionId);
-        if (finishing && active && !steers.length) active.acceptingInput = false;
-        return steers;
-      });
+      const loop = await this.agentResolver.resolve(
+        profile,
+        input,
+        runId,
+        async (finishing) => {
+          const active = this.registry.get(runId);
+          const steers = await this.queue.steers(input.sessionId);
+          if (finishing && active && !steers.length)
+            active.acceptingInput = false;
+          return steers;
+        },
+      );
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
       for await (const event of loop.run({
@@ -460,32 +531,34 @@ export class RunService {
             })
             .catch((error) => console.warn("[Observation enqueue]", error));
       }
-      await this.terminal.complete({
-        sessionId: input.sessionId,
-        projectId: input.projectId,
-        runId,
-        message: assistantMessage,
-        ...(this.observeRun &&
-        startMessage &&
-        profile.connection?.kind !== "agent"
-          ? {
-              observation: {
-                runId,
-                startMessageId: startMessage.id,
-                endMessageId: assistantMessage.id,
-                selection: input.selection,
-              },
-            }
-          : {}),
-      }, async () => {
-        const active = this.registry.get(runId);
-        if (active) active.acceptingInput = false;
-        const hasQueuedInput = await this.queue.hasPending(input.sessionId);
-        return () => {
-          this.registry.deactivate(runId);
-          if (hasQueuedInput) void this.continueQueued(input);
-        };
-      });
+      await this.terminal.complete(
+        {
+          sessionId: input.sessionId,
+          projectId: input.projectId,
+          runId,
+          message: assistantMessage,
+          ...(this.observeRun &&
+          startMessage &&
+          profile.connection?.kind !== "agent"
+            ? {
+                observation: {
+                  runId,
+                  startMessageId: startMessage.id,
+                  endMessageId: assistantMessage.id,
+                  selection: input.selection,
+                },
+              }
+            : {}),
+        },
+        async () => {
+          const active = this.registry.get(runId);
+          if (active) active.acceptingInput = false;
+          return () => {
+            this.registry.deactivate(runId);
+            void this.continuation.continue(input);
+          };
+        },
+      );
     } catch (error) {
       // The original terminal identity stays pending until storage can confirm it.
       // Never reinterpret an ambiguous commit as a new model failure.
@@ -543,5 +616,4 @@ export class RunService {
     });
     this.emit(this.live.apply(event));
   }
-
 }
