@@ -114,7 +114,7 @@ try {
     await window.modera.conversations.changeQueuedInput(id, "default", messageId, { remove: true });
   }, { id, messageId: saved.pendingInputs[0].id });
   await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.locator(".queued-inputs [role=alert]")).toContainText("already consumed");
+  await expect(page.locator(".queued-inputs [role=alert]")).toContainText("排队消息已不可用");
   await expect(editor).toHaveValue("Keep my unsaved correction");
   expect(JSON.parse(await readFile(path, "utf8")).pendingInputs.map(item => item.content)).toEqual(["Third queued"]);
   await page.locator(".composer textarea").fill("Existing draft");
@@ -146,7 +146,7 @@ try {
     await window.modera.conversations.changeQueuedInput(id, "default", messageId, { move: "up" });
   }, { id: clearId, messageId: clearFixture.pendingInputs[1].id });
   await page.getByRole("button", { name: "确认清空", exact: true }).click();
-  await expect(page.locator(".queued-inputs [role=alert]")).toContainText("Queue changed");
+  await expect(page.locator(".queued-inputs [role=alert]")).toContainText("队列已变化");
   expect(JSON.parse(await readFile(clearPath, "utf8")).pendingInputs).toHaveLength(3);
   // A stale confirmation refreshes automatically before retrying.
   await expect(page.locator(".queued-inputs ol > li").first()).toContainText("Second queued");

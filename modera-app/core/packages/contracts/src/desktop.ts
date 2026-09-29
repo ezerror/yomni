@@ -146,8 +146,8 @@ export interface DesktopApi {
     previewMessageDeletion(id: SessionId, projectId: string, messageId: string): Promise<HostResult<{ messageIds: string[]; attachmentIds: string[]; revision: string; includesRecovery: boolean }>>;
     deleteMessageTurn(id: SessionId, projectId: string, messageId: string, revision: string): Promise<HostResult<void>>;
     fork(id: SessionId, projectId: string, messageId: string, editContent?: string): Promise<Conversation>;
-    clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<void>;
-    changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content: string } | { remove: true } | { move: "up" | "down" }): Promise<void>;
+    clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<HostResult<void>>;
+    changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content: string } | { remove: true } | { move: "up" | "down" }): Promise<HostResult<void>>;
     list(projectId: string): Promise<readonly ConversationSummary[]>;
     /** Allocates an unsaved draft; the first user message commits it. */
     create(projectId: string): Promise<Conversation>;

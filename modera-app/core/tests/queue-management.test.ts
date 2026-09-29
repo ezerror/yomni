@@ -6,9 +6,9 @@ const user = (id: string, content = id): ChatMessage => ({ id, content, role: "u
 
 it("clears only the confirmed idle queue and refuses changed or claimed items", async () => {
   const { service, id } = await fixture();
-  await expect(service.clearQueuedInputs(id, "other", ["a", "b", "c"])).rejects.toThrow();
+  await expect(service.clearQueuedInputs(id, "other", ["a", "b", "c"])).rejects.toMatchObject({ code: "NOT_FOUND", source: "session-queue" });
   await service.queueInput(id, "p", user("new"), () => true);
-  await expect(service.clearQueuedInputs(id, "p", ["a", "b", "c"])).rejects.toThrow("Queue changed");
+  await expect(service.clearQueuedInputs(id, "p", ["a", "b", "c"])).rejects.toMatchObject({ code: "CONFLICT", source: "session-queue", retryable: true });
   await service.readPendingInputs(id, () => {}, true, 1);
   await expect(service.clearQueuedInputs(id, "p", ["a", "b", "c", "new"])).rejects.toThrow("being processed");
   expect((await service.get(id))?.pendingInputs).toHaveLength(4);
@@ -59,8 +59,8 @@ it("serializes claim versus edit and does not claim a status-only read", async (
 
 it("rejects cross-project and invalid edits", async () => {
   const { service, id } = await fixture();
-  await expect(service.changeQueuedInput(id, "other", "a", { remove: true })).rejects.toThrow();
-  await expect(service.changeQueuedInput(id, "p", "a", { content: " " })).rejects.toThrow();
+  await expect(service.changeQueuedInput(id, "other", "a", { remove: true })).rejects.toMatchObject({ code: "NOT_FOUND", source: "session-queue" });
+  await expect(service.changeQueuedInput(id, "p", "a", { content: " " })).rejects.toMatchObject({ code: "INVALID_STATE", source: "session-queue" });
   await expect(service.changeQueuedInput(id, "p", "a", { content: "x".repeat(100001) })).rejects.toThrow();
   expect((await service.get(id))?.pendingInputs).toHaveLength(3);
 });

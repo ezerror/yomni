@@ -149,12 +149,12 @@ export function registerIpc(
       })
       .strict()
       .parse(raw);
-    return conversations.clearQueuedInputs(
+    return hostIpcResult(() => conversations.clearQueuedInputs(
       input.id as SessionId,
       projectId(input.projectId),
       input.expectedIds,
       input.expectedContents,
-    );
+    ));
   });
   ipcMain.handle(
     "conversations:change-queued-input",
@@ -177,12 +177,12 @@ export function registerIpc(
         })
         .strict()
         .parse(input);
-      return conversations.changeQueuedInput(
+      return hostIpcResult(() => conversations.changeQueuedInput(
         value.id as SessionId,
         projectId(value.projectId),
         value.messageId,
         value.change,
-      );
+      ));
     },
   );
   ipcMain.handle("conversations:list", (_event, input: unknown) =>

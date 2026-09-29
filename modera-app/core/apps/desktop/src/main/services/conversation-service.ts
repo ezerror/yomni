@@ -67,16 +67,16 @@ export class ConversationService {
   clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<void> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "session-queue", "Conversation unavailable", false);
       if (current.run && ["starting", "running", "pause-requested", "paused"].includes(current.run.status))
-        throw new Error("Stop the current run before clearing the queue");
+        throw new HostError("INVALID_STATE", "session-queue", "Stop the current run before clearing the queue", false);
       const inputs = current.pendingInputs ?? [];
       if (inputs.length !== expectedIds.length || inputs.some((item, index) => item.id !== expectedIds[index]))
-        throw new Error("Queue changed; review it before clearing");
+        throw new HostError("CONFLICT", "session-queue", "Queue changed; review it before clearing", true);
       if (expectedContents && (expectedContents.length !== inputs.length || inputs.some((item, index) => item.content !== expectedContents[index])))
-        throw new Error("Queue changed; review it before clearing");
+        throw new HostError("CONFLICT", "session-queue", "Queue changed; review it before clearing", true);
       if (inputs.some(item => this.claimedInputs.get(id)?.has(item.id)))
-        throw new Error("Queued input is being processed");
+        throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
       await this.repository.save({ ...current, pendingInputs: [] });
     });
   }
@@ -84,20 +84,20 @@ export class ConversationService {
   changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content?: string; remove?: boolean; move?: "up" | "down"; steer?: true }): Promise<void> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "session-queue", "Conversation unavailable", false);
       const inputs = [...(current.pendingInputs ?? [])];
       const index = inputs.findIndex(item => item.id === messageId);
-      if (index < 0) throw new Error("Queued input already consumed");
-      if (this.claimedInputs.get(id)?.has(messageId)) throw new Error("Queued input is being processed");
+      if (index < 0) throw new HostError("NOT_FOUND", "session-queue", "Queued input already consumed", false);
+      if (this.claimedInputs.get(id)?.has(messageId)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
       if (change.steer) inputs[index] = { ...inputs[index]!, queueTiming: "steer" };
       else if (change.remove) inputs.splice(index, 1);
       else if (change.move) {
         const target = index + (change.move === "up" ? -1 : 1);
         if (target < 0 || target >= inputs.length) return;
-        if (this.claimedInputs.get(id)?.has(inputs[target]!.id)) throw new Error("Queued input is being processed");
+        if (this.claimedInputs.get(id)?.has(inputs[target]!.id)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
         [inputs[index], inputs[target]] = [inputs[target]!, inputs[index]!];
       } else if (change.content !== undefined) {
-        if (change.content.length > 100000 || (!change.content.trim() && !inputs[index]!.attachments?.length)) throw new Error("Invalid queued content");
+        if (change.content.length > 100000 || (!change.content.trim() && !inputs[index]!.attachments?.length)) throw new HostError("INVALID_STATE", "session-queue", "Invalid queued content", false);
         inputs[index] = { ...inputs[index]!, content: change.content };
       }
       await this.repository.save({ ...current, pendingInputs: inputs });

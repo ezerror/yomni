@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Menu } from "@modera/ui";
 import { CornerDownRight, FileText, Trash2 } from "lucide-react";
-import type { ChatMessage, Conversation, DesktopApi, ModelSelection, RunId } from "@modera/contracts";
+import { unwrapHostResult, type ChatMessage, type Conversation, type DesktopApi, type ModelSelection, type RunId } from "@modera/contracts";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { runApi } from "../../app/run-api";
+import { queueManagementErrorKey } from "./queue-management-error";
 
 type Change = Parameters<DesktopApi["conversations"]["changeQueuedInput"]>[3];
 
@@ -20,6 +21,10 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
   onRestore: (message: ChatMessage) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
+  const queueError = (cause: unknown) => {
+    const key = queueManagementErrorKey(cause);
+    return key ? t(key) : String(cause);
+  };
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,10 +75,10 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
       if (!messages.length) { await onRefresh(); return; }
       onRestoreQueue(messages);
       copied = true;
-      await window.modera.conversations.clearQueuedInputs(conversation.id, conversation.projectId, messages.map(item => item.id), messages.map(item => item.content));
+      unwrapHostResult(await window.modera.conversations.clearQueuedInputs(conversation.id, conversation.projectId, messages.map(item => item.id), messages.map(item => item.content)));
       await onRefresh();
     } catch (cause) {
-      setError(`${copied ? t("queue.copiedButNotCleared") + " " : ""}${String(cause)}`);
+      setError(`${copied ? t("queue.copiedButNotCleared") + " " : ""}${queueError(cause)}`);
       await onRefresh().catch(() => undefined);
     } finally { busyRef.current = false; setBusy(false); }
   }
@@ -83,11 +88,11 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
     setBusy(true);
     setError("");
     try {
-      await window.modera.conversations.clearQueuedInputs(conversation.id, conversation.projectId, clearing);
+      unwrapHostResult(await window.modera.conversations.clearQueuedInputs(conversation.id, conversation.projectId, clearing));
       setClearing(null);
       await onRefresh();
     } catch (cause) {
-      setError(String(cause));
+      setError(queueError(cause));
       setClearing(null);
       // A stale confirmation must reload the queue before the user can retry.
       await onRefresh().catch(() => undefined);
@@ -111,11 +116,11 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
     setBusy(true);
     setError("");
     try {
-      await window.modera.conversations.changeQueuedInput(conversation.id, conversation.projectId, id, value);
+      unwrapHostResult(await window.modera.conversations.changeQueuedInput(conversation.id, conversation.projectId, id, value));
       setEditing(null);
       await onRefresh();
     } catch (cause) {
-      setError(String(cause));
+      setError(queueError(cause));
     } finally {
       busyRef.current = false;
       setBusy(false);
