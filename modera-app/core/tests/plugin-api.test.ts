@@ -1,0 +1,56 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { RemoteHostError } from "@modera/contracts";
+import { pluginApi } from "../apps/desktop/src/renderer/src/app/plugin-api";
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("restores a typed plugin lifecycle error in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        remove: async () => ({
+          ok: false,
+          error: {
+            code: "INVALID_STATE",
+            source: "plugin-lifecycle",
+            message: "Core plugins cannot be uninstalled",
+            retryable: false,
+          },
+        }),
+      },
+    },
+  });
+  const error = await pluginApi.remove("example.core").catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "INVALID_STATE",
+    source: "plugin-lifecycle",
+    retryable: false,
+  });
+});
+
+it("restores a typed plugin authorization error in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        setEnabled: async () => ({
+          ok: false,
+          error: {
+            code: "INVALID_STATE",
+            source: "plugin-authorization",
+            message: "Plugin confirmation expired or changed",
+            retryable: true,
+          },
+        }),
+      },
+    },
+  });
+  const error = await pluginApi.setEnabled("example.plugin", null, true)
+    .catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "INVALID_STATE",
+    source: "plugin-authorization",
+    retryable: true,
+  });
+});

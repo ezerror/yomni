@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ProjectService } from "../projects/project-service";
 import { EnableTickets } from "../plugins/enable-tickets";
+import { HostError } from "../infrastructure/host-error";
+import { hostIpcResult } from "./host-ipc-result";
 import type { PluginRevisionService } from "../plugins/plugin-revision-service";
 import {
   marketSourceSchema,
@@ -128,7 +130,8 @@ export function registerPluginIpc(
     const item = plugins
       .list(value.projectId ?? projects.snapshot().activeId)
       .plugins.find((entry) => entry.manifest.id === value.id);
-    if (!item) throw new Error("Plugin not found");
+    if (!item)
+      throw new HostError("NOT_FOUND", "plugin-catalog", "Plugin not found", false);
     return { value, item };
   };
   const binding = (
@@ -195,20 +198,22 @@ export function registerPluginIpc(
     if (!result.canceled && result.filePaths[0])
       await plugins.importDirectory(result.filePaths[0]);
   });
-  ipcMain.handle("plugins:set-enabled", async (event, input: unknown) => {
-    const { value, item } = resolveChange(input);
-    if (
-      (value.enabled ?? item.globalEnabled) &&
-      item.manifest.kind !== "skill" &&
-      !item.granted
-    )
-      tickets.consume(
-        value.token,
-        binding(event.sender.id, value, [item.manifest, item.package?.digest]),
-      );
-    await plugins.setEnabled(value.id, value.projectId, value.enabled);
-  });
+  ipcMain.handle("plugins:set-enabled", (event, input: unknown) =>
+    hostIpcResult(async () => {
+      const { value, item } = resolveChange(input);
+      if (
+        (value.enabled ?? item.globalEnabled) &&
+        item.manifest.kind !== "skill" &&
+        !item.granted
+      )
+        tickets.consume(
+          value.token,
+          binding(event.sender.id, value, [item.manifest, item.package?.digest]),
+        );
+      await plugins.setEnabled(value.id, value.projectId, value.enabled);
+    }),
+  );
   ipcMain.handle("plugins:remove", (_event, input: unknown) =>
-    plugins.uninstall(idSchema.parse(input)),
+    hostIpcResult(() => plugins.uninstall(idSchema.parse(input))),
   );
 }

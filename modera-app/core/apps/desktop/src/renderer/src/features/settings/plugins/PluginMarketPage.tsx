@@ -18,6 +18,7 @@ import {
   type PluginPackageRecord,
 } from "@modera/contracts";
 import { usePluginSettings } from "./usePluginSettings";
+import { pluginApi } from "../../../app/plugin-api";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import {
@@ -254,7 +255,7 @@ export function PluginMarketPage({
             onCancel={() => setUninstallId(undefined)}
             onConfirm={() =>
               void perform(async () => {
-                await window.modera.plugins.remove(item.manifest.id);
+                await pluginApi.remove(item.manifest.id);
                 setUninstallId(undefined);
                 setNotice(zh ? "插件已卸载。" : "Plugin uninstalled.");
               })

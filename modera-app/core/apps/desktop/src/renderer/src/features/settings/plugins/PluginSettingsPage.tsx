@@ -20,6 +20,7 @@ import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { SettingsPage } from "@modera/ui/settings";
+import { pluginApi } from "../../../app/plugin-api";
 
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
@@ -105,7 +106,7 @@ function InstalledPluginsPage({
         );
         setTrust({ ...confirmation, projectId: target, enabled: next });
       } else
-        await window.modera.plugins.setEnabled(item.manifest.id, target, next);
+        await pluginApi.setEnabled(item.manifest.id, target, next);
     });
   const [selected, setSelected] = useState<{
     kind: "plugin" | "mcp";
@@ -124,7 +125,7 @@ function InstalledPluginsPage({
     }
     if (window.confirm(t("plugins.removeConfirm")))
       void perform(async () => {
-        await window.modera.plugins.remove(id);
+        await pluginApi.remove(id);
         setSelected(null);
       });
   };
@@ -194,7 +195,7 @@ function InstalledPluginsPage({
             onCancel={() => setUninstallId(undefined)}
             onConfirm={() =>
               void perform(async () => {
-                await window.modera.plugins.remove(item.manifest.id);
+                await pluginApi.remove(item.manifest.id);
                 setUninstallId(undefined);
                 setSelected(null);
               })
@@ -211,7 +212,7 @@ function InstalledPluginsPage({
             void perform(async () => {
               const pending = trust;
               setTrust(null);
-              await window.modera.plugins.setEnabled(
+              await pluginApi.setEnabled(
                 pending.manifest.id,
                 pending.projectId,
                 pending.enabled,

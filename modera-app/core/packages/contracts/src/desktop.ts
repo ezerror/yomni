@@ -93,8 +93,8 @@ export interface DesktopApi {
       projectId: string | null,
       enabled: boolean | null,
       token?: string,
-    ): Promise<void>;
-    remove(id: string): Promise<void>;
+    ): Promise<HostResult<void>>;
+    remove(id: string): Promise<HostResult<void>>;
     translations(
       projectId: string,
     ): Promise<readonly import("./plugins").TranslationContribution[]>;

@@ -25,6 +25,7 @@ import {
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import type { ToolRegistry } from "@modera/agent-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { HostError } from "../infrastructure/host-error";
 import { localPluginSource } from "./local-plugin-source";
 import { scanPluginDirectories } from "./plugin-directory";
 import { localSkillSource } from "./local-skill-source";
@@ -1113,7 +1114,8 @@ export class PluginService {
       )
         throw new Error("Installed revision changed; retry confirmation");
       const source = this.sources.get(id);
-      if (!source) throw new Error("Plugin not found");
+      if (!source)
+        throw new HostError("NOT_FOUND", "plugin-catalog", "Plugin not found", false);
       if (enabled === true) {
         await this.settleCompositionDisable(id);
         await this.settleGrantRevocation(id);
@@ -1142,7 +1144,8 @@ export class PluginService {
    */
   uninstall(id: string): Promise<void> {
     return this.serialize(async () => {
-      if (!this.sources.has(id)) throw new Error("Plugin not found");
+      if (!this.sources.has(id))
+        throw new HostError("NOT_FOUND", "plugin-catalog", "Plugin not found", false);
       const shipped = this.origins.get(id) === "bundled";
       const directory = this.sources.get(id)?.resourcePath;
       if (
@@ -1150,8 +1153,11 @@ export class PluginService {
         (!directory ||
           !this.options.removableDirectories?.includes(basename(directory)))
       )
-        throw new Error(
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-lifecycle",
           "Core plugins cannot be uninstalled; disable them instead",
+          false,
         );
       const packaged = !!this.prefs.installed.find((item) => item.id === id)
         ?.package;

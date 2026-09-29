@@ -25,8 +25,8 @@ try {
   const page = await app.firstWindow();
   assert.equal(await page.evaluate(async () => {
     const project = (await window.modera.projects.list()).activeId;
-    try { await window.modera.plugins.setEnabled("modera.terminal", project, true); return false; }
-    catch { return true; }
+    const result = await window.modera.plugins.setEnabled("modera.terminal", project, true);
+    return result.ok === false && result.error.code === "INVALID_STATE";
   }), true);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

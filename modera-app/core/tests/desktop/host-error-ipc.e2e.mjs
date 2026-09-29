@@ -55,6 +55,24 @@ try {
       retryable: false,
     },
   });
+  expect(await page.evaluate(() => window.modera.plugins.remove("example.missing"))).toEqual({
+    ok: false,
+    error: {
+      code: "NOT_FOUND",
+      source: "plugin-catalog",
+      message: "Plugin not found",
+      retryable: false,
+    },
+  });
+  expect(await page.evaluate(() => window.modera.plugins.setEnabled("example.missing", null, true))).toEqual({
+    ok: false,
+    error: {
+      code: "NOT_FOUND",
+      source: "plugin-catalog",
+      message: "Plugin not found",
+      retryable: false,
+    },
+  });
   const directory = join(data, "sample-project");
   await mkdir(directory);
   await app.evaluate(({ dialog }, path) => {
