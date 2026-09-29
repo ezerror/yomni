@@ -39,7 +39,7 @@ try {
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
     await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const profile = await api.models.saveProfile({ name: "correction-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     const request = { id: "modera.memory.panel", sessionId: session.id, locale: "zh-CN" };
     await api.plugins.uiRequest({ ...request, action: { id: "addProject", value: "项目构建使用 pnpm" } });
     window.correctionEvents = [];
@@ -71,7 +71,7 @@ try {
   const view = await page.evaluate(request => window.modera.plugins.uiRequest(request), state.request);
   await page.evaluate(async ({ projectId, selection }) => {
     const api = window.modera;
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     window.correctionRecallEvents = [];
     api.runs.onEvent(event => window.correctionRecallEvents.push(event));
     await api.runs.start({ projectId, sessionId: session.id, content: "项目构建方式是什么？", selection });

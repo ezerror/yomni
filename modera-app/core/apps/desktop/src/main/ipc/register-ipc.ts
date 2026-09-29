@@ -44,8 +44,12 @@ export function registerIpc(
       height: 38,
     });
   });
-  const projectId = (input: unknown): string =>
-    projects.get(z.string().min(1).max(80).parse(input)).id;
+  const projectId = (input: unknown): string => {
+    const parsed = z.string().min(1).max(80).safeParse(input);
+    if (!parsed.success)
+      throw new HostError("INVALID_STATE", "project-catalog", "无效的项目标识", false);
+    return projects.get(parsed.data).id;
+  };
   ipcMain.handle("conversations:set-bookmark", (event, raw: unknown) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
@@ -187,7 +191,7 @@ export function registerIpc(
     },
   );
   ipcMain.handle("conversations:list", (_event, input: unknown) =>
-    conversations.list(projectId(input)),
+    hostIpcResult(() => conversations.list(projectId(input))),
   );
   ipcMain.handle("conversations:update", (_event, input: unknown) => {
     return hostIpcResult(() => {
@@ -215,10 +219,15 @@ export function registerIpc(
     }),
   );
   ipcMain.handle("conversations:create", (_event, input: unknown) =>
-    conversations.create(projectId(input)),
+    hostIpcResult(() => conversations.create(projectId(input))),
   );
-  ipcMain.handle("conversations:get", (_event, id: SessionId) =>
-    conversations.get(idSchema.parse(id) as SessionId),
+  ipcMain.handle("conversations:get", (_event, input: unknown) =>
+    hostIpcResult(() => {
+      const id = idSchema.safeParse(input);
+      if (!id.success)
+        throw new HostError("INVALID_STATE", "session-read", "无效的对话标识", false);
+      return conversations.get(id.data as SessionId);
+    }),
   );
   registerModelIpc(models);
   const handleRun = (

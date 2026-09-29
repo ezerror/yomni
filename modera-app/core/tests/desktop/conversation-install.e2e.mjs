@@ -177,8 +177,8 @@ try {
     const projects = await window.modera.projects.list();
     const conversations = await window.modera.conversations.list(
       projects.activeId,
-    );
-    return window.modera.conversations.get(conversations[0].id);
+    ).then((result) => result.value);
+    return window.modera.conversations.get(conversations[0].id).then((result) => result.value);
   });
   assert.equal(saved.messages[0].attachments[0].name, "demo.zip");
   await application.close();

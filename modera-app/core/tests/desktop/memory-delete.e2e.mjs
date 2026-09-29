@@ -31,7 +31,7 @@ try {
   for (const name of ["retain", "forget", "survivor"]) {
     sessions[name] = await page.evaluate(async ({ state, name }) => {
       const api = window.modera;
-      const session = await api.conversations.create(state.projectId);
+      const session = await api.conversations.create(state.projectId).then((result) => result.value);
       window.deleteEvents = [];
       api.runs.onEvent(event => window.deleteEvents.push(event));
       await api.runs.start({ projectId: state.projectId, sessionId: session.id, content: `Delete fixture ${name}`, attachmentIds: [state.attachments[name]], selection: { profileId: state.profileId, model: "fixture", reasoningEffort: "none" } });

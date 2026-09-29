@@ -40,7 +40,7 @@ try {
   await expect(confirmation).toContainText("不会重跑工具");
   await confirmation.getByRole("button", { name: "确认删除这些消息", exact: true }).click();
   await expect(old).toHaveCount(0);
-  const saved = await page.evaluate(id => window.modera.conversations.get(id), id);
+  const saved = await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), id);
   expect(saved.toolExecution).toBeUndefined();
   expect(saved.messages.map(item => item.role)).toEqual(["user", "assistant", "tool", "tool"]);
   expect(saved.messages[2].content).toContain("EXECUTION_UNKNOWN");
@@ -50,7 +50,7 @@ try {
   await expect(confirmation).toContainText("4 条消息");
   await confirmation.getByRole("button", { name: "确认删除这些消息", exact: true }).click();
   await expect(page.locator(".message-row")).toHaveCount(0);
-  expect((await page.evaluate(id => window.modera.conversations.get(id), id)).messages).toEqual([]);
+  expect((await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), id)).messages).toEqual([]);
   console.log("PASS: interrupted tool deletion preserves other turns' recovery records without execution", data);
 } catch (error) {
   console.error(data, await (await app?.firstWindow())?.locator("body").innerText());

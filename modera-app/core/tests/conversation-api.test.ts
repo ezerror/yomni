@@ -24,3 +24,18 @@ it("restores a typed session deletion failure in the renderer", async () => {
     source: "session-delete",
   });
 });
+
+it("unwraps session reads and preserves expected project errors", async () => {
+  vi.stubGlobal("window", { modera: { conversations: {
+    list: async () => ({ ok: false, error: {
+      code: "NOT_FOUND", source: "project-catalog", message: "项目不存在", retryable: false,
+    } }),
+    create: async () => ({ ok: true, value: { id: "draft" } }),
+    get: async () => ({ ok: true, value: null }),
+  } } });
+  await expect(conversationApi.list("missing")).rejects.toMatchObject({
+    code: "NOT_FOUND", source: "project-catalog",
+  });
+  await expect(conversationApi.create("default")).resolves.toMatchObject({ id: "draft" });
+  await expect(conversationApi.get("missing" as never)).resolves.toBeNull();
+});

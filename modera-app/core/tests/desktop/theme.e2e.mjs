@@ -105,7 +105,7 @@ try {
       defaultModel: "fixture",
       models: ["fixture"],
     });
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     window.themeRunDone = false;
     const unsub = api.runs.onEvent((event) => {
       if (event.type === "run.completed" || event.type === "run.failed") {

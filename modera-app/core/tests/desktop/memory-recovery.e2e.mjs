@@ -33,7 +33,7 @@ try {
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
     await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const profile = await api.models.saveProfile({ name: "memory-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     window.memoryEvents = [];
     api.runs.onEvent(event => window.memoryEvents.push(event));
     await api.runs.start({ projectId, sessionId: session.id, content: "项目构建使用 pnpm", selection: { profileId: profile.id, model: "fixture", reasoningEffort: "none" } });
@@ -45,7 +45,7 @@ try {
     await window.modera.plugins.saveConfig({ id: "modera.memory", projectId, revision: config.value.revision, overrides: { ...config.value.overrides, automaticLearning: true } });
   }, state);
   assert.equal(extractionCalls, 0, "Extraction must start only after restart in this recovery test");
-  const pending = await page.evaluate(async ({ sessionId }) => (await window.modera.conversations.get(sessionId)).pendingObservations, state);
+  const pending = await page.evaluate(async ({ sessionId }) => (await window.modera.conversations.get(sessionId).then((result) => result.value)).pendingObservations, state);
   assert.equal(pending.length, 1, "Completed message must retain a durable observation intent");
   await app.close();
   await rename(join(data, "plugin-observations.json"), join(data, "plugin-observations.before-loss.json"));
@@ -56,7 +56,7 @@ try {
   await expect.poll(async () => JSON.stringify(await page.evaluate(request => window.modera.plugins.uiRequest(request), request)), { timeout: 10000 }).toContain("已提取 1 条候选");
   const view = await page.evaluate(request => window.modera.plugins.uiRequest(request), request);
   assert.match(JSON.stringify(view), /输入 100 \/ 输出 20/);
-  await expect.poll(async () => page.evaluate(async ({ sessionId }) => (await window.modera.conversations.get(sessionId)).pendingObservations?.length ?? 0, state)).toBe(0);
+  await expect.poll(async () => page.evaluate(async ({ sessionId }) => (await window.modera.conversations.get(sessionId).then((result) => result.value)).pendingObservations?.length ?? 0, state)).toBe(0);
   await page.locator("button.conversation").first().click();
   await page.getByRole("button", { name: "记忆", exact: true }).click();
   await page.getByRole("button", { name: "编辑与详情", exact: true }).click();

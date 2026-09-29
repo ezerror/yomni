@@ -50,8 +50,8 @@ export function useConversations(projectId: string) {
     const id = activeRef.current?.id;
     const version = selectionVersion.current;
     const [list, conversation] = await Promise.all([
-      window.modera.conversations.list(projectId),
-      id ? window.modera.conversations.get(id) : Promise.resolve(null),
+      conversationApi.list(projectId),
+      id ? conversationApi.get(id) : Promise.resolve(null),
     ]);
     if (request !== refreshVersion.current || projectRef.current !== projectId)
       return;
@@ -111,7 +111,7 @@ export function useConversations(projectId: string) {
       setActive(cached);
     }
     try {
-      const conversation = await window.modera.conversations.get(id);
+      const conversation = await conversationApi.get(id);
       if (version !== selectionVersion.current) return;
       if (!conversation) {
         cache.current.delete(id);
@@ -140,7 +140,7 @@ export function useConversations(projectId: string) {
     const newSession = !activeRef.current;
     const target =
       activeRef.current ??
-      (await window.modera.conversations.create(projectId));
+      (await conversationApi.create(projectId));
     await runApi.start({
       projectId,
       sessionId: target.id,
@@ -162,7 +162,7 @@ export function useConversations(projectId: string) {
   async function ensureSession(): Promise<void> {
     if (activeRef.current) return;
     const version = selectionVersion.current;
-    const draft = await window.modera.conversations.create(projectId);
+    const draft = await conversationApi.create(projectId);
     if (
       version !== selectionVersion.current ||
       projectRef.current !== projectId

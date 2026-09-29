@@ -37,7 +37,7 @@ try {
     const projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
     await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     const profile = await api.models.saveProfile({ name: "draft-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
     window.draftEvents = [];
     api.runs.onEvent(event => window.draftEvents.push(event));
@@ -102,7 +102,7 @@ try {
   const loadSkill = async () => {
     const id = await page.evaluate(async state => {
       const api = window.modera;
-      const session = await api.conversations.create(state.projectId);
+      const session = await api.conversations.create(state.projectId).then((result) => result.value);
       window.draftEvents = [];
       api.runs.onEvent(event => window.draftEvents.push(event));
       await api.runs.start({ projectId: state.projectId, sessionId: session.id, content: "Load the installed recovery skill", selection: { profileId: state.profileId, model: "fixture", reasoningEffort: "none" } });

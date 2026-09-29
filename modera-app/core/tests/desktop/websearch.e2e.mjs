@@ -129,7 +129,7 @@ try {
     );
     const states = await page.evaluate(async (projectId) => {
       const session = (
-        await window.modera.conversations.list(projectId)
+        await window.modera.conversations.list(projectId).then((result) => result.value)
       )[0];
       const request = {
         id: "modera.websearch.search-result",

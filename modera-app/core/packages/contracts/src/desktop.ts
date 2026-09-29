@@ -148,10 +148,10 @@ export interface DesktopApi {
     fork(id: SessionId, projectId: string, messageId: string, editContent?: string): Promise<Conversation>;
     clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<HostResult<void>>;
     changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content: string } | { remove: true } | { move: "up" | "down" }): Promise<HostResult<void>>;
-    list(projectId: string): Promise<readonly ConversationSummary[]>;
+    list(projectId: string): Promise<HostResult<readonly ConversationSummary[]>>;
     /** Allocates an unsaved draft; the first user message commits it. */
-    create(projectId: string): Promise<Conversation>;
-    get(id: SessionId): Promise<Conversation | null>;
+    create(projectId: string): Promise<HostResult<Conversation>>;
+    get(id: SessionId): Promise<HostResult<Conversation | null>>;
     update(id: SessionId, patch: ConversationPatch): Promise<HostResult<Conversation>>;
     delete(id: SessionId, forgetDerivedData?: boolean): Promise<HostResult<void>>;
   };

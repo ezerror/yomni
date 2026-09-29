@@ -62,8 +62,8 @@ try {
   await expect(page.getByText("Replacement finished", { exact: true })).toBeVisible();
   await expect(page.locator(".queued-inputs")).toHaveCount(0);
   const saved = await page.evaluate(async () => {
-    const sessions = await window.modera.conversations.list("default");
-    return window.modera.conversations.get(sessions[0].id);
+    const sessions = await window.modera.conversations.list("default").then((result) => result.value);
+    return window.modera.conversations.get(sessions[0].id).then((result) => result.value);
   });
   expect(saved.messages.filter(message => message.content === "Use this correction instead")).toHaveLength(1);
   expect(saved.run.status).toBe("completed");
@@ -85,7 +85,7 @@ try {
   await page.screenshot({ path: join(data, "chat-actions-open.png") });
   await (await menuAction(resultMessage, "收藏消息")).click();
   await expect(await menuAction(resultMessage, "取消收藏")).toHaveAttribute("aria-pressed", "true");
-  const bookmarked = await page.evaluate(id => window.modera.conversations.get(id), saved.id);
+  const bookmarked = await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), saved.id);
   expect(bookmarked.bookmarkedMessageIds).toEqual([saved.messages.find(message => message.content === answer).id]);
   expect(bookmarked.messages).toEqual(saved.messages);
   await page.reload();
@@ -124,16 +124,16 @@ try {
   await expect(input).toBeFocused();
   expect(requests[1].messages.some(message => message.content === "Use this correction instead")).toBe(true);
   await (await menuAction(resultMessage, "从此处分支")).click();
-  await expect.poll(() => page.evaluate(async () => (await window.modera.conversations.list("default")).length)).toBe(2);
+  await expect.poll(() => page.evaluate(async () => (await window.modera.conversations.list("default").then((result) => result.value)).length)).toBe(2);
   await expect(input).toHaveValue("");
   const branch = await page.evaluate(async sourceId => {
-    const list = await window.modera.conversations.list("default");
-    return window.modera.conversations.get(list.find(item => item.id !== sourceId).id);
+    const list = await window.modera.conversations.list("default").then((result) => result.value);
+    return window.modera.conversations.get(list.find(item => item.id !== sourceId).id).then((result) => result.value);
   }, saved.id);
   expect(branch.branchedFrom.sessionId).toBe(saved.id);
   expect(branch.messages.map(message => message.content)).toEqual(saved.messages.map(message => message.content));
   expect(branch.run).toBeUndefined();
-  const source = await page.evaluate(id => window.modera.conversations.get(id), saved.id);
+  const source = await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), saved.id);
   expect(source.messages).toEqual(saved.messages);
   expect(await page.evaluate(id => JSON.parse(localStorage.getItem(`modera.composer.draft.v1:default:${id}`)).input, saved.id)).toBe(answer + "\n\nExisting editable draft");
   await page.getByRole("button", { name: "查看分支来源", exact: true }).click();
@@ -156,7 +156,7 @@ try {
   await page.getByText("Independent branch", { exact: true }).click();
   await page.getByRole("button", { name: "查看分支来源", exact: true }).click();
   await expect(page.getByText(/来源对话或消息已不可用/)).toBeVisible();
-  expect(await page.evaluate(id => window.modera.conversations.get(id), branch.id)).not.toBeNull();
+  expect(await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), branch.id)).not.toBeNull();
   console.log("PASS: source deletion preserves branch attachment and unavailable-source feedback", data);
   await page.locator(".message-row.user").first().getByRole("button", { name: "编辑并重发" }).click();
   await page.screenshot({ path: join(data, "message-inline-edit.png") });
@@ -168,23 +168,23 @@ try {
   expect(JSON.stringify(requests[2].messages)).not.toContain("Use this correction instead");
   expect(JSON.stringify(requests[2].messages)).not.toContain("Replacement finished");
   const editedBranch = await page.evaluate(async parentId => {
-    const sessions = await window.modera.conversations.list("default");
-    const values = await Promise.all(sessions.map(item => window.modera.conversations.get(item.id)));
+    const sessions = await window.modera.conversations.list("default").then((result) => result.value);
+    const values = await Promise.all(sessions.map(item => window.modera.conversations.get(item.id).then((result) => result.value)));
     return values.find(item => item.branchedFrom?.sessionId === parentId);
   }, branch.id);
   expect(editedBranch.messages.filter(message => message.role === "user").map(message => message.content)).toEqual(["Edited first question"]);
-  expect((await page.evaluate(id => window.modera.conversations.get(id), branch.id)).messages).toEqual(branch.messages);
+  expect((await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), branch.id)).messages).toEqual(branch.messages);
   console.log("PASS: edit-and-resend branches without old answers or later user turns", data);
   await (await menuAction(page.locator(".message-row.assistant").last(), "在新分支重新生成")).click();
   await expect.poll(() => requests.length).toBe(4);
   await expect.poll(() => page.evaluate(async () => { const result = await window.modera.runs.list(); return result.ok ? result.value.filter(run => run.status === "completed").length : -1; })).toBe(2);
   expect(JSON.stringify(requests[3].messages)).toContain("Edited first question");
   expect(JSON.stringify(requests[3].messages)).not.toContain("Replacement finished");
-  expect((await page.evaluate(id => window.modera.conversations.get(id), editedBranch.id)).messages).toEqual(editedBranch.messages);
+  expect((await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), editedBranch.id)).messages).toEqual(editedBranch.messages);
   console.log("PASS: regenerate reuses the original question in an independent branch", data);
   const regenerated = await page.evaluate(async sourceId => {
-    const sessions = await window.modera.conversations.list("default");
-    const values = await Promise.all(sessions.map(item => window.modera.conversations.get(item.id)));
+    const sessions = await window.modera.conversations.list("default").then((result) => result.value);
+    const values = await Promise.all(sessions.map(item => window.modera.conversations.get(item.id).then((result) => result.value)));
     return values.find(item => item.branchedFrom?.sessionId === sourceId);
   }, editedBranch.id);
   const deleteRow = page.locator(".message-row.assistant");
@@ -193,22 +193,22 @@ try {
   const confirmation = page.getByRole("group", { name: "确认删除轮次", exact: true });
   await expect(confirmation).toContainText("2 条消息");
   await confirmation.getByRole("button", { name: "取消", exact: true }).click();
-  expect((await page.evaluate(id => window.modera.conversations.get(id), regenerated.id)).messages).toEqual(regenerated.messages);
+  expect((await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), regenerated.id)).messages).toEqual(regenerated.messages);
   await deleteButton.click();
   await confirmation.getByRole("button", { name: "确认删除这些消息", exact: true }).click();
   await expect(page.locator(".message-row")).toHaveCount(0);
-  expect((await page.evaluate(id => window.modera.conversations.get(id), regenerated.id)).messages).toEqual([]);
-  expect((await page.evaluate(id => window.modera.conversations.get(id), editedBranch.id)).messages).toEqual(editedBranch.messages);
+  expect((await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), regenerated.id)).messages).toEqual([]);
+  expect((await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), editedBranch.id)).messages).toEqual(editedBranch.messages);
   console.log("PASS: delete-turn confirmation, cancellation and independent history removal", data);
   await input.fill("Cancel this run then delete");
   await input.press("Enter");
   await expect.poll(() => requests.length).toBe(5);
   await page.getByRole("button", { name: "停止", exact: true }).click();
-  await expect.poll(async () => (await page.evaluate(id => window.modera.conversations.get(id), regenerated.id)).run?.status).toBe("cancelled");
+  await expect.poll(async () => (await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), regenerated.id)).run?.status).toBe("cancelled");
   await (await menuAction(page.locator(".message-row.user"), "删除所在轮次")).click();
   await page.getByRole("group", { name: "确认删除轮次", exact: true }).getByRole("button", { name: "确认删除这些消息", exact: true }).click();
   await expect(page.locator(".message-row")).toHaveCount(0);
-  expect((await page.evaluate(id => window.modera.conversations.get(id), regenerated.id)).messages).toEqual([]);
+  expect((await page.evaluate(id => window.modera.conversations.get(id).then((result) => result.value), regenerated.id)).messages).toEqual([]);
   console.log("PASS: cancellation settles before deleting the cancelled turn", data);
 } catch (error) {
   console.error("Queue interrupt fixture", data, await (await app?.firstWindow())?.locator("body").innerText());

@@ -74,6 +74,20 @@ try {
       retryable: false,
     },
   });
+  expect(await page.evaluate(() => window.modera.conversations.create("missing"))).toMatchObject({
+    ok: false, error: { code: "NOT_FOUND", source: "project-catalog", retryable: false },
+  });
+  expect(await page.evaluate(() => window.modera.conversations.list("missing"))).toMatchObject({
+    ok: false, error: { code: "NOT_FOUND", source: "project-catalog", retryable: false },
+  });
+  expect(await page.evaluate(() => window.modera.conversations.list(""))).toMatchObject({
+    ok: false, error: { code: "INVALID_STATE", source: "project-catalog", retryable: false },
+  });
+  expect(await page.evaluate(() => window.modera.conversations.get("invalid"))).toMatchObject({
+    ok: false, error: { code: "INVALID_STATE", source: "session-read", retryable: false },
+  });
+  expect(await page.evaluate(() => window.modera.conversations.get("33333333-3333-4333-8333-333333333333")))
+    .toEqual({ ok: true, value: null });
   expect(await page.evaluate(() => window.modera.plugins.remove("example.missing"))).toEqual({
     ok: false,
     error: {
@@ -247,7 +261,7 @@ try {
     ok: true, value: undefined,
   });
   const session = await page.evaluate(async (id) => {
-    const draft = await window.modera.conversations.create(id);
+    const draft = (await window.modera.conversations.create(id)).value;
     return (await window.modera.conversations.update(draft.id, { title: "Keep project" })).value;
   }, project.id);
   expect(await page.evaluate(id => window.modera.projects.remove(id), project.id)).toMatchObject({

@@ -105,7 +105,7 @@ try {
   );
   assert.equal(JSON.parse(result.content).error.code, "EXECUTION_UNKNOWN");
   const saved = await page.evaluate(
-    (id) => window.modera.conversations.get(id),
+    (id) => window.modera.conversations.get(id).then((result) => result.value),
     id,
   );
   assert.equal(saved.toolExecution, undefined);

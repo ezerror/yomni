@@ -6,6 +6,7 @@ import { unwrapHostResult, type ChatMessage, type Conversation, type DesktopApi,
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { runApi } from "../../app/run-api";
+import { conversationApi } from "../../app/conversation-api";
 import { queueManagementErrorKey } from "./queue-management-error";
 
 type Change = Parameters<DesktopApi["conversations"]["changeQueuedInput"]>[3];
@@ -69,7 +70,7 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
     setError("");
     let copied = false;
     try {
-      const latest = await window.modera.conversations.get(conversation.id);
+      const latest = await conversationApi.get(conversation.id);
       if (!latest || latest.projectId !== conversation.projectId) throw new Error("Conversation unavailable");
       const messages = latest.pendingInputs ?? [];
       if (!messages.length) { await onRefresh(); return; }

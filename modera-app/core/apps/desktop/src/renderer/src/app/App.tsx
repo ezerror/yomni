@@ -11,6 +11,7 @@ import { ProjectPicker } from "../features/projects/ProjectPicker";
 import { Sidebar } from "./Sidebar";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { useConversations } from "../features/chat/useConversations";
+import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "../features/settings/models/useModelProfiles";
 import {
   SettingsPage,
@@ -111,7 +112,7 @@ function ProjectApp({
           projectId={projectId}
           sessionId={conversations.active?.id ?? ""}
           openConversation={async (id, messageId) => {
-            const source = await window.modera.conversations
+            const source = await conversationApi
               .get(id as import("@modera/contracts").SessionId)
               .catch(() => null);
             if (!source || source.projectId !== projectId || source.deletedAt)
@@ -138,7 +139,7 @@ function ProjectApp({
                   onRefresh={conversations.refresh}
                   onBranch={(id, content) => conversations.fork(id, content, selection)}
                   onOpenBranchSource={async origin => {
-                    const source = await window.modera.conversations.get(origin.sessionId);
+                    const source = await conversationApi.get(origin.sessionId);
                     if (!source || source.projectId !== projectId || !source.messages.some(message => message.id === origin.messageId))
                       throw new Error(t("conversation.branchSourceUnavailable"));
                     await conversations.select(source.id);

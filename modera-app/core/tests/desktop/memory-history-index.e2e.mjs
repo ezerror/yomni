@@ -41,7 +41,7 @@ try {
   app = await launch(); page = await app.firstWindow();
   async function search() {
     const sessionId = await page.evaluate(async state => {
-      const api = window.modera, session = await api.conversations.create(state.projectId);
+      const api = window.modera, session = await api.conversations.create(state.projectId).then((result) => result.value);
       window.historyEvents = []; api.runs.onEvent(event => window.historyEvents.push(event));
       await api.runs.start({ projectId: state.projectId, sessionId: session.id, content: "Check older project history", selection: { profileId: state.profileId, model: "fixture", reasoningEffort: "none" } });
       return session.id;

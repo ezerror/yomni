@@ -43,7 +43,7 @@ try {
     const initialConfig = await api.plugins.config("modera.memory", projectId);
     await api.plugins.saveConfig({ id: "modera.memory", projectId, revision: initialConfig.value.revision, overrides: { ...initialConfig.value.overrides, automaticLearning: false } });
     const profile = await api.models.saveProfile({ name: "correction-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     const request = { id: "modera.memory.panel", sessionId: session.id, locale: "zh-CN" };
     await api.plugins.uiRequest({ ...request, action: { id: "addProject", value: "项目构建使用 pnpm" } });
     window.correctionEvents = [];

@@ -92,7 +92,7 @@ try {
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toHaveValue("");
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default")))
+    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
       .length,
     0,
   );
@@ -150,7 +150,7 @@ try {
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toHaveValue("保留草稿");
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default")))
+    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
       .length,
     0,
   );
@@ -173,7 +173,7 @@ try {
   ).toBeVisible();
   await expect(page.locator(".message-row.assistant")).toHaveCount(1);
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default")))
+    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
       .length,
     1,
   );
@@ -192,8 +192,8 @@ try {
   // Cache usage is now an inline statistic, not a separate inspector dialog.
   await expect(page.getByLabel("缓存命中 Token", { exact: true })).toContainText("64");
   assert.ok(await page.evaluate(async () => {
-    const [summary] = await window.modera.conversations.list("default");
-    const conversation = await window.modera.conversations.get(summary.id);
+    const [summary] = await window.modera.conversations.list("default").then((result) => result.value);
+    const conversation = await window.modera.conversations.get(summary.id).then((result) => result.value);
     return conversation.messages.some(message => message.metrics?.usageSource === "provider" && message.metrics.usage.inputTokens === 120 && message.metrics.usage.outputTokens === 24);
   }));
   await page.screenshot({ path: join(artifacts, "usage.png") });
@@ -273,7 +273,7 @@ try {
   assert.equal(
     (
       await reopened.evaluate(() =>
-        window.modera.conversations.list("default"),
+        window.modera.conversations.list("default").then((result) => result.value),
       )
     ).length,
     1,

@@ -63,7 +63,7 @@ try {
   if (process.env.MODERA_CODEX_LIVE === "1") {
     const result = await page.evaluate(async () => {
       const [profile] = await window.modera.models.listProfiles();
-      const conversation = await window.modera.conversations.create("default");
+      const conversation = await window.modera.conversations.create("default").then((result) => result.value);
       const selection = {
         profileId: profile.id,
         model: profile.models[0],
@@ -163,7 +163,7 @@ try {
         "Use the terminal tool to run pwd once, then reply with the working directory. Do not modify files.",
       );
       offProcess();
-      const saved = await window.modera.conversations.get(conversation.id);
+      const saved = await window.modera.conversations.get(conversation.id).then((result) => result.value);
       return {
         first,
         second,

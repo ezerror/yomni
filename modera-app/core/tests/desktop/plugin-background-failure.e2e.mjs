@@ -17,7 +17,7 @@ try {
   const page = await app.firstWindow();
   await page.waitForFunction(() => Boolean(window.modera));
   const session = await page.evaluate(async (name) => {
-    const draft = await window.modera.conversations.create("default");
+    const draft = await window.modera.conversations.create("default").then((result) => result.value);
     return (await window.modera.conversations.update(draft.id, { title: name })).value;
   }, title);
   await page.reload();

@@ -180,7 +180,7 @@ try {
   assert.equal(
     (
       await page.evaluate(
-        (id) => window.modera.conversations.list(id),
+        (id) => window.modera.conversations.list(id).then((result) => result.value),
         projectId,
       )
     ).length,

@@ -66,7 +66,7 @@ export async function exerciseApiManagement(page, screenshotPath) {
   );
   const result = await page.evaluate(async () => {
     const [profile] = await window.modera.models.listProfiles();
-    const draft = await window.modera.conversations.create("default");
+    const draft = await window.modera.conversations.create("default").then((result) => result.value);
     try {
       const started = await window.modera.runs.start({
         projectId: "default",
@@ -85,7 +85,7 @@ export async function exerciseApiManagement(page, screenshotPath) {
   });
   assert.match(result, /已禁用/);
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default")))
+    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
       .length,
     0,
   );
