@@ -3,6 +3,7 @@ import { mkdir, writeFile, readFile, stat, open, rm } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import type { Attachment, ToolImage } from "@modera/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { readExactFile } from "../infrastructure/read-exact-file";
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 const types: Record<string, string> = {
@@ -63,11 +64,12 @@ export class AttachmentService {
       const info = await file.stat();
       if (!info.isFile() || info.size > MAX_ATTACHMENT_BYTES)
         throw new Error("Choose a file of at most 25 MB");
-      const buffer = Buffer.alloc(info.size + 1);
-      const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
-      if (bytesRead > info.size)
-        throw new Error("Attachment changed while reading");
-      return this.upload(basename(path), buffer.subarray(0, bytesRead));
+      const buffer = await readExactFile(
+        file,
+        info.size,
+        "Attachment changed while reading",
+      );
+      return this.upload(basename(path), buffer);
     } finally {
       await file.close();
     }
@@ -76,23 +78,14 @@ export class AttachmentService {
     const original = await this.get(id);
     const file = await open(original.path, "r");
     try {
-      const buffer = Buffer.alloc(original.size + 1);
-      let offset = 0;
-      while (offset < buffer.length) {
-        const { bytesRead } = await file.read(
-          buffer,
-          offset,
-          buffer.length - offset,
-          offset,
-        );
-        if (!bytesRead) break;
-        offset += bytesRead;
-      }
-      if (offset !== original.size)
-        throw new Error("Attachment changed while cloning");
+      const buffer = await readExactFile(
+        file,
+        original.size,
+        "Attachment changed while cloning",
+      );
       return this.upload(
         original.name,
-        buffer.subarray(0, offset),
+        buffer,
         original.previewText,
       );
     } finally {
