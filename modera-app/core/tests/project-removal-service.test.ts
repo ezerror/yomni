@@ -5,10 +5,14 @@ import { ProjectRemovalService } from "../apps/desktop/src/main/services/project
 
 async function fixture() {
   let saved: ProjectSnapshot | undefined;
+  let failSave = false;
   const projects = new ProjectService(
     {
       load: async (initial) => saved ?? initial,
-      save: async (snapshot) => { saved = structuredClone(snapshot); },
+      save: async (snapshot) => {
+        if (failSave) throw new Error("catalog unavailable");
+        saved = structuredClone(snapshot);
+      },
     },
     "D:/default",
     {
@@ -27,8 +31,17 @@ async function fixture() {
     discardDrafts: vi.fn((_projectId: string) => {}),
   };
   const plugins = { forgetProject: vi.fn(async (_projectId: string) => {}) };
-  return { projects, id, sessions, plugins, removal: new ProjectRemovalService(projects, sessions, plugins) };
+  return { projects, id, sessions, plugins, removal: new ProjectRemovalService(projects, sessions, plugins), failCatalogSave: () => { failSave = true; } };
 }
+
+it("preserves drafts if project removal cannot be persisted", async () => {
+  const { projects, id, sessions, plugins, removal, failCatalogSave } = await fixture();
+  failCatalogSave();
+  await expect(removal.remove(id)).rejects.toThrow("catalog unavailable");
+  expect(projects.get(id).id).toBe(id);
+  expect(sessions.discardDrafts).not.toHaveBeenCalled();
+  expect(plugins.forgetProject).not.toHaveBeenCalled();
+});
 
 it("rejects removing a project with persisted sessions before changing its catalog or plugins", async () => {
   const { projects, id, sessions, plugins, removal } = await fixture();

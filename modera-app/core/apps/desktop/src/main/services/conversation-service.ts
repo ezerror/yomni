@@ -4,6 +4,7 @@ import { conversationTombstone } from "./conversation-tombstone";
 import { archiveInterruptedOutput } from "./interrupted-output";
 import { HostError } from "../infrastructure/host-error";
 import { SessionQueueClaims } from "./session-queue-claims";
+import { SessionDraftStore } from "./session-draft-store";
 import {
   commitToolExecution,
   recoverToolExecution,
@@ -101,7 +102,7 @@ export class ConversationService {
       await this.repository.save({ ...current, pendingInputs: inputs });
     });
   }
-  private readonly drafts = new Map<SessionId, Conversation>();
+  private readonly drafts = new SessionDraftStore();
   private readonly queues = new Map<SessionId, Promise<void>>();
 
   constructor(private readonly repository: ConversationRepository) {}
@@ -309,7 +310,7 @@ export class ConversationService {
       };
       await this.repository.save(value);
       this.claimedInputs.clear(id);
-      this.drafts.delete(id);
+      this.drafts.remove(id);
       return value;
     });
   }
@@ -538,7 +539,7 @@ export class ConversationService {
         }),
       );
       this.claimedInputs.clear(id);
-      this.drafts.delete(id);
+      this.drafts.remove(id);
     });
   }
 
@@ -593,16 +594,13 @@ export class ConversationService {
       messages: [],
     };
     // A new conversation is only a draft. Its first user message is the commit point.
-    this.drafts.set(conversation.id, conversation);
-    if (this.drafts.size > 100)
-      this.drafts.delete(this.drafts.keys().next().value!);
+    this.drafts.add(conversation);
     return conversation;
   }
 
   /** Discard only unsaved new conversations after their project has been removed. */
   discardDrafts(projectId: string): void {
-    for (const [id, draft] of this.drafts)
-      if (draft.projectId === projectId) this.drafts.delete(id);
+    this.drafts.discardProject(projectId);
   }
 
   appendMessage(
@@ -640,7 +638,7 @@ export class ConversationService {
         messages: [...current.messages, message],
       };
       await this.repository.save(conversation);
-      this.drafts.delete(id);
+      this.drafts.remove(id);
       return conversation;
     });
   }
