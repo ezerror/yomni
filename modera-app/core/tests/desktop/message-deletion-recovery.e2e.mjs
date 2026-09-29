@@ -24,6 +24,9 @@ try {
   const missing = await page.evaluate(id =>
     window.modera.conversations.previewMessageDeletion(id, "default", "missing"), id);
   expect(missing).toMatchObject({ ok: false, error: { code: "NOT_FOUND", source: "message-deletion" } });
+  const missingConversation = await page.evaluate(missingId =>
+    window.modera.conversations.previewMessageDeletion(missingId, "default", "old"), randomUUID());
+  expect(missingConversation).toMatchObject({ ok: false, error: { code: "NOT_FOUND", source: "message-deletion" } });
   const reviewed = await page.evaluate(id =>
     window.modera.conversations.previewMessageDeletion(id, "default", "old"), id);
   expect(reviewed).toMatchObject({ ok: true, value: { revision: expect.any(String) } });

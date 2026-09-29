@@ -43,7 +43,7 @@ export class ConversationService {
   claimQueuedInput(id: SessionId, projectId: string, messageId: string): Promise<ChatMessage> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "message-deletion", "Conversation unavailable", false);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
       const message = current.pendingInputs?.find(item => item.id === messageId);
       if (!message) throw new Error("Queued input already consumed");
       const claims = this.claimedInputs.get(id) ?? new Set<string>();
@@ -111,7 +111,7 @@ export class ConversationService {
   previewMessageDeletion(id: SessionId, projectId: string, messageId: string) {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "message-deletion", "Conversation unavailable", false);
       return { ...planMessageDeletion(deletionHistory(current), messageId), revision: messageHistoryRevision(current), includesRecovery: !!current.toolExecution };
     });
   }

@@ -39,6 +39,8 @@ it("commits only a reviewed history and invalidates derived context and bookmark
   let stored = { ...conversation([message("u", "user"), message("a", "assistant"), message("v", "user")]),
     bookmarkedMessageIds: ["a", "v"], contextCheckpoint: { version: 1 as const, throughMessageId: "a", summary: "old", createdAt: "now" } } as Conversation;
   const service = new ConversationService({ list: async () => [stored], get: async () => stored, save: async value => { stored = value; } });
+  await expect(service.previewMessageDeletion(stored.id, "wrong", "a"))
+    .rejects.toMatchObject({ code: "NOT_FOUND", source: "message-deletion" });
   const preview = await service.previewMessageDeletion(stored.id, "p", "a");
   await expect(service.deleteMessageTurn(stored.id, "wrong", "a", preview.revision)).rejects.toThrow("unavailable");
   const original = stored;
