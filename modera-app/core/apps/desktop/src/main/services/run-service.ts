@@ -28,6 +28,7 @@ import { SessionCleanupService, type SessionCleanupDelivery } from "./session-cl
 import { RunObservationService } from "./run-observation-service";
 import { RunCheckpointService, TerminalPersistenceError } from "./run-checkpoint-service";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
+import { SessionSchedulingService } from "./session-scheduling-service";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -53,64 +54,17 @@ export class RunService {
   private readonly observations: RunObservationService;
   private readonly checkpoints: RunCheckpointService;
   private readonly queue: SessionInputQueue;
+  private readonly scheduling: SessionSchedulingService;
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
     runId?: string,
   ): ReturnType<import("@modera/contracts").PluginSchedulingApi["inspect"]> {
-    const conversation = await this.conversations.get(
-      target.sessionId as SessionId,
-    );
-    if (
-      !conversation ||
-      conversation.deletedAt ||
-      conversation.archived ||
-      conversation.projectId !== target.projectId
-    )
-      throw new Error("Scheduled conversation is unavailable");
-    const busy =
-      this.starting.has(target.sessionId as SessionId) ||
-      [...this.active.values()].some(
-        (active) => active.sessionId === target.sessionId,
-      );
-    if (runId && this.active.has(runId as RunId)) {
-      const active = this.active.get(runId as RunId)!;
-      if (
-        active.sessionId !== target.sessionId ||
-        active.projectId !== target.projectId
-      )
-        throw new Error("Run scope mismatch");
-      return { busy, outcome: "running" };
-    }
-    if (runId && conversation.run?.runId === runId) {
-      const status = conversation.run.status;
-      return {
-        busy,
-        outcome:
-          status === "completed" ||
-          status === "cancelled" ||
-          status === "failed"
-            ? status
-            : "interrupted",
-      };
-    }
-    return { busy, outcome: "unknown" };
+    return this.scheduling.inspect(target, runId);
   }
   captureScheduledTarget(
     context: import("@modera/contracts").ToolContext,
   ): import("@modera/contracts").ScheduledRunTarget {
-    context.signal.throwIfAborted();
-    const active = this.active.get(context.runId as RunId);
-    if (
-      !active ||
-      active.projectId !== context.projectId ||
-      active.sessionId !== context.sessionId
-    )
-      throw new Error("Scheduling requires the current live conversation");
-    return {
-      projectId: active.projectId,
-      sessionId: active.sessionId,
-      selection: { ...active.selection },
-    };
+    return this.scheduling.capture(context);
   }
   startSessionCleanupReplay(): Promise<void> {
     return this.cleanup.startReplay();
@@ -226,6 +180,7 @@ export class RunService {
     },
   ) {
     this.runInputs = new RunInputService(models, attachments);
+    this.scheduling = new SessionSchedulingService(conversations, this.active, this.starting);
     this.queue = new SessionInputQueue(
       conversations,
       this.runInputs,
