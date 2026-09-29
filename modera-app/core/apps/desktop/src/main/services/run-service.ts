@@ -6,9 +6,7 @@ import {
 import type { AgentRuntimeFactory } from "@modera/contracts";
 import type { AttachmentService } from "../extensions/attachment-service";
 import { randomUUID } from "node:crypto";
-import { resolveModelBudget } from "@modera/model-catalog";
 import type {
-  ModelAdapter,
   SessionId,
   ChatMessage,
   RunEvent,
@@ -22,7 +20,6 @@ import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import { RunStreamProjector } from "./run-stream-projector";
 import { RunLiveState } from "./run-live-state";
-import { withUserImages } from "../model/user-image-adapter";
 import { RunInputService } from "./run-input-service";
 import { SessionCleanupService, type SessionCleanupDelivery } from "./session-cleanup-service";
 import { RunObservationService } from "./run-observation-service";
@@ -30,14 +27,11 @@ import { RunCheckpointService, TerminalPersistenceError } from "./run-checkpoint
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
+import { RunAgentResolver, type ModelAdapterFactory } from "./run-agent-resolver";
+export type { ModelAdapterFactory } from "./run-agent-resolver";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
-export type ModelAdapterFactory = (
-  profile: ResolvedProfile,
-  input: StartRunInput,
-) => ModelAdapter;
-
 export class RunService {
   private readonly runInputs: RunInputService;
   private readonly cleanup: SessionCleanupService;
@@ -45,6 +39,7 @@ export class RunService {
   private readonly checkpoints: RunCheckpointService;
   private readonly queue: SessionInputQueue;
   private readonly scheduling: SessionSchedulingService;
+  private readonly agentResolver: RunAgentResolver;
   private readonly registry = new RunRegistry();
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
@@ -165,6 +160,7 @@ export class RunService {
     },
   ) {
     this.runInputs = new RunInputService(models, attachments);
+    this.agentResolver = new RunAgentResolver(models.connections, this.createAgent, this.createAdapter, attachments, this.collectContext, this.collectPromptSections, this.executor);
     this.scheduling = new SessionSchedulingService(conversations, this.registry);
     this.queue = new SessionInputQueue(
       conversations,
@@ -411,30 +407,12 @@ export class RunService {
         sessionId: input.sessionId,
         runId,
       });
-      const loop =
-        profile.connection?.kind === "agent" && this.models.connections
-          ? await this.models.connections.runtime(profile.id, input)
-          : this.createAgent({
-              ...(this.collectContext
-                ? { collectContext: this.collectContext }
-                : {}),
-              ...(this.collectPromptSections
-                ? { collectPromptSections: this.collectPromptSections }
-                : {}),
-              takeInput: async (finishing) => {
-                const active = this.registry.get(runId);
-                const steers = await this.queue.steers(input.sessionId);
-                if (finishing && active && !steers.length) active.acceptingInput = false;
-                return steers;
-              },
-              context: resolveModelBudget(profile, input.selection.model),
-              model: this.attachments
-                ? withUserImages(this.createAdapter(profile, input), this.attachments)
-                : this.createAdapter(profile, input),
-              diagnostics: (event) =>
-                console.info("[AgentLoop]", { runId, ...event }),
-              ...(this.executor ? { executor: this.executor } : {}),
-            });
+      const loop = await this.agentResolver.resolve(profile, input, runId, async finishing => {
+        const active = this.registry.get(runId);
+        const steers = await this.queue.steers(input.sessionId);
+        if (finishing && active && !steers.length) active.acceptingInput = false;
+        return steers;
+      });
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
       for await (const event of loop.run({
