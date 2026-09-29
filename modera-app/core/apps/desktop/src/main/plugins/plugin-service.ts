@@ -634,6 +634,12 @@ export class PluginService {
     this.sources.set(source.manifest.id, source);
     this.origins.set(source.manifest.id, origin);
   }
+  private uninstallAwaitingRuntimeRemoval(id: string): boolean {
+    return this.sources.has(id) &&
+      !this.prefs.installed.some((item) => item.id === id) &&
+      !!(this.prefs.pendingCompositionDisable?.includes(id) ||
+        this.prefs.pendingGrantRevocation?.includes(id));
+  }
   private async settleConfigCleanup(id: string): Promise<void> {
     if (!this.prefs.pendingConfigCleanup?.includes(id)) return;
     await this.config.forget({ pluginId: id });
@@ -895,9 +901,6 @@ export class PluginService {
         ? localSkillSource(root)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
-      await this.settleCompositionDisable(id);
-      await this.settleGrantRevocation(id);
-      await this.settleConfigCleanup(id);
       if (
         this.sources.has(id) ||
         this.prefs.installed.some((item) => item.id === id)
@@ -908,6 +911,9 @@ export class PluginService {
           "Plugin already installed: " + id,
           false,
         );
+      await this.settleCompositionDisable(id);
+      await this.settleGrantRevocation(id);
+      await this.settleConfigCleanup(id);
       const next: Preferences = {
         ...this.prefs,
         installed: [
@@ -973,6 +979,8 @@ export class PluginService {
         record.treeDigest,
       );
       const id = source.manifest.id;
+      if (this.uninstallAwaitingRuntimeRemoval(id))
+        throw new HostError("INVALID_STATE", "plugin-lifecycle", "Plugin uninstall must be retried before reinstall", false);
       await this.settleCompositionDisable(id);
       await this.settleGrantRevocation(id);
       await this.settleConfigCleanup(id);
@@ -1137,6 +1145,8 @@ export class PluginService {
       const source = this.sources.get(id);
       if (!source)
         throw new HostError("NOT_FOUND", "plugin-catalog", "Plugin not found", false);
+      if (this.uninstallAwaitingRuntimeRemoval(id))
+        throw new HostError("INVALID_STATE", "plugin-lifecycle", "Plugin uninstall must be retried before enabling", false);
       if (enabled === true) {
         await this.settleCompositionDisable(id);
         await this.settleGrantRevocation(id);
@@ -1170,11 +1180,7 @@ export class PluginService {
       // A previous attempt may have committed the uninstall intent while an
       // adapter's in-memory removal failed. Retry that removal without
       // rewriting the intent or changing the original config-retention rule.
-      if (
-        !this.prefs.installed.some((item) => item.id === id) &&
-        (this.prefs.pendingCompositionDisable?.includes(id) ||
-          this.prefs.pendingGrantRevocation?.includes(id))
-      ) {
+      if (this.uninstallAwaitingRuntimeRemoval(id)) {
         await this.finishUninstall(id);
         return;
       }

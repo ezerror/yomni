@@ -84,6 +84,11 @@ describe("local plugin service", () => {
       expect(registry.entries()).toHaveLength(0);
       expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
         .pendingCompositionDisable).toEqual(["example.local"]);
+      await expect(service.importDirectory(directory)).rejects.toThrow("Plugin already installed");
+      await expect(service.setEnabled("example.local", null, true))
+        .rejects.toThrow("Plugin uninstall must be retried");
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .pendingCompositionDisable).toEqual(["example.local"]);
       await service.uninstall("example.local");
       expect(service.list("one").plugins).toEqual([]);
       expect(registry.entries()).toHaveLength(0);
