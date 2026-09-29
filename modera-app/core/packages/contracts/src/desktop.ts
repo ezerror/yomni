@@ -45,7 +45,7 @@ export interface DesktopApi {
       }): Promise<HostResult<import("./plugin-revisions").PluginRevision>>;
       list(
         pluginId: string,
-      ): Promise<import("./plugin-revisions").PluginRevision[]>;
+      ): Promise<HostResult<import("./plugin-revisions").PluginRevision[]>>;
       install(revisionId: string): Promise<HostResult<void>>;
       replace(revisionId: string): Promise<HostResult<void>>;
       preview(
@@ -53,7 +53,7 @@ export interface DesktopApi {
       ): Promise<HostResult<import("./plugin-revisions").RevisionPreview | null>>;
       previews(
         revisionId: string,
-      ): Promise<import("./plugin-revisions").RevisionPreview[]>;
+      ): Promise<HostResult<import("./plugin-revisions").RevisionPreview[]>>;
     };
     backgroundTasks(): Promise<readonly import("./plugins").BackgroundTask[]>;
     backgroundFailures(): Promise<readonly import("./plugins").BackgroundTaskFailure[]>;

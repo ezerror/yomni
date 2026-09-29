@@ -120,7 +120,7 @@ export function PluginMarketPage({
   useEffect(() => {
     setHistory([]);
     if (selected)
-      void window.modera.plugins.market
+      void pluginMarketApi
         .versions(selected.manifest.id)
         .then(setHistory)
         .catch((cause) => setFailure(String(cause)));
@@ -157,7 +157,7 @@ export function PluginMarketPage({
         entry.sha256,
       );
       setHistory(
-        await window.modera.plugins.market.versions(entry.manifest.id),
+        await pluginMarketApi.versions(entry.manifest.id),
       );
       setNotice(
         zh

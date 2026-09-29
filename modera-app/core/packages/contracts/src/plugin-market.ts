@@ -35,5 +35,5 @@ export interface PluginMarketApi {
   install(id: string, digest: string): Promise<HostResult<void>>;
   importPackage(): Promise<void>;
   rollback(id: string, digest: string): Promise<HostResult<void>>;
-  versions(id: string): Promise<PluginPackageRecord[]>;
+  versions(id: string): Promise<HostResult<PluginPackageRecord[]>>;
 }

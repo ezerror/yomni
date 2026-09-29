@@ -57,6 +57,12 @@ afterEach(async () => {
 });
 
 describe("production revision API", () => {
+  it("distinguishes a missing revision from an empty preview history", async () => {
+    await expect(revisions.previews("11111111-1111-4111-8111-111111111111"))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+    const first = await revisions.prepare({ sources });
+    await expect(revisions.previews(first.id)).resolves.toEqual([]);
+  });
   it("restores the previous grant when a stopped revision switch fails", async () => {
     const first = await revisions.prepare({ sources });
     await revisions.install(first.id);

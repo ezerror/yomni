@@ -146,6 +146,8 @@ export class PluginRevisionStore {
   }
 
   async previews(id: string): Promise<import("@modera/contracts").RevisionPreview[]> {
+    // An absent candidate is not an empty preview history.
+    await this.get(id);
     const root = join(this.directory(id), "previews");
     let names: string[];
     try { names = await readdir(root); }

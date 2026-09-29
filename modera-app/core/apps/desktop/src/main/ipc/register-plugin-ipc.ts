@@ -51,7 +51,12 @@ export function registerPluginIpc(
     }),
   );
   ipcMain.handle("plugins:market:versions", (_event, input: unknown) =>
-    marketService().versions(idSchema.parse(input)),
+    hostIpcResult(() => {
+      const id = idSchema.safeParse(input);
+      if (!id.success)
+        throw new HostError("INVALID_STATE", "plugin-market", "Invalid plugin id", false);
+      return marketService().versions(id.data);
+    }),
   );
   ipcMain.handle("plugins:market:import", async () => {
     const result = await dialog.showOpenDialog({
@@ -93,7 +98,12 @@ export function registerPluginIpc(
     }),
   );
   ipcMain.handle("plugins:revisions:list", (_event, input: unknown) =>
-    revisionService().list(idSchema.parse(input)),
+    revisionResult(() => {
+      const id = idSchema.safeParse(input);
+      if (!id.success)
+        throw new HostError("INVALID_STATE", "plugin-revision", "Invalid plugin id", false);
+      return revisionService().list(id.data);
+    }),
   );
   ipcMain.handle("plugins:revisions:install", (_event, input: unknown) =>
     revisionResult(() => revisionService().install(z.string().uuid().parse(input))),
@@ -105,7 +115,12 @@ export function registerPluginIpc(
     revisionResult(() => revisionService().preview(z.string().uuid().parse(input))),
   );
   ipcMain.handle("plugins:revisions:previews", (_event, input: unknown) =>
-    revisionService().previews(z.string().uuid().parse(input)),
+    revisionResult(() => {
+      const id = z.string().uuid().safeParse(input);
+      if (!id.success)
+        throw new HostError("INVALID_STATE", "plugin-revision", "Invalid revision id", false);
+      return revisionService().previews(id.data);
+    }),
   );
   ipcMain.handle("plugins:background-tasks", () => plugins.backgroundTasks());
   ipcMain.handle("plugins:background-failures", () => plugins.backgroundFailures());
