@@ -45,6 +45,46 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("keeps a discovered plugin inactive while uninstall cleanup is pending", async () => {
+    const { root, directory, service, projects } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", null, true);
+    await service.close();
+    const prefsPath = join(root, "prefs.json");
+    const prefs = JSON.parse(await readFile(prefsPath, "utf8"));
+    await writeFile(prefsPath, JSON.stringify({
+      ...prefs,
+      pendingGrantRevocation: ["example.local"],
+    }));
+    const registry = new ToolRegistry();
+    const reopened = new PluginService(
+      prefsPath,
+      join(root, "storage"),
+      registry,
+      [],
+      { projects: () => projects },
+    );
+    const revoke = vi.spyOn(reopened["grants"], "revoke")
+      .mockRejectedValue(new Error("grant store unavailable"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await reopened.initialize();
+      expect(reopened.list("one").plugins[0]).toMatchObject({
+        granted: false,
+        effectiveEnabled: false,
+      });
+      expect(registry.entries()).toHaveLength(0);
+      await expect(reopened.setEnabled("example.local", null, true))
+        .rejects.toThrow("grant store unavailable");
+      expect(registry.entries()).toHaveLength(0);
+      revoke.mockRestore();
+      await reopened.setEnabled("example.local", null, true);
+      expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(true);
+    } finally {
+      logged.mockRestore();
+      await reopened.close();
+    }
+  });
   it("defers a failed composition disable without leaving the plugin running", async () => {
     const { root, directory, service, projects, registry } = await setup();
     await service.importDirectory(directory);

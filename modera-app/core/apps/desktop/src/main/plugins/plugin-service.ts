@@ -683,6 +683,12 @@ export class PluginService {
     return new TextDecoder().decode(asset.body);
   }
   private isGranted(id: string, source: PluginSource): boolean {
+    if (
+      this.prefs.pendingCompositionDisable?.includes(id) ||
+      this.prefs.pendingGrantRevocation?.includes(id) ||
+      this.prefs.pendingConfigCleanup?.includes(id)
+    )
+      return false;
     return (
       (this.trustedBundled.has(id) && this.origins.get(id) === "bundled") ||
       this.grants.isGranted(id, source.manifest)
@@ -1108,6 +1114,11 @@ export class PluginService {
         throw new Error("Installed revision changed; retry confirmation");
       const source = this.sources.get(id);
       if (!source) throw new Error("Plugin not found");
+      if (enabled === true) {
+        await this.settleCompositionDisable(id);
+        await this.settleGrantRevocation(id);
+        await this.settleConfigCleanup(id);
+      }
       if (projectId === null)
         await this.writeLayer(this.globalCompositionPath, id, enabled);
       else {
