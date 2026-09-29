@@ -24,6 +24,7 @@ import { RunInputService } from "./run-input-service";
 import { SessionCleanupService, type SessionCleanupDelivery } from "./session-cleanup-service";
 import { RunObservationService } from "./run-observation-service";
 import { RunCheckpointService, TerminalPersistenceError } from "./run-checkpoint-service";
+import { RunTerminalCommitter } from "./run-terminal-committer";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
@@ -37,6 +38,7 @@ export class RunService {
   private readonly cleanup: SessionCleanupService;
   private readonly observations: RunObservationService;
   private readonly checkpoints: RunCheckpointService;
+  private readonly terminal: RunTerminalCommitter;
   private readonly queue: SessionInputQueue;
   private readonly scheduling: SessionSchedulingService;
   private readonly agentResolver: RunAgentResolver;
@@ -171,6 +173,7 @@ export class RunService {
     );
     this.cleanup = new SessionCleanupService(conversations, sessionCleanup, id => this.cancelSession(id));
     this.checkpoints = new RunCheckpointService(conversations);
+    this.terminal = new RunTerminalCommitter(this.checkpoints, journal, this.live, emit);
     this.observations = new RunObservationService(
       conversations, models, this.createAdapter,
       id => this.registry.hasActiveSession(id as SessionId), observeRun,
@@ -457,10 +460,10 @@ export class RunService {
             })
             .catch((error) => console.warn("[Observation enqueue]", error));
       }
-      await this.checkpoints.persistTerminal(input.sessionId, {
+      await this.terminal.complete({
+        sessionId: input.sessionId,
         projectId: input.projectId,
         runId,
-        status: "completed",
         message: assistantMessage,
         ...(this.observeRun &&
         startMessage &&
@@ -474,22 +477,15 @@ export class RunService {
               },
             }
           : {}),
-      });
-      const active = this.registry.get(runId);
-      if (active) active.acceptingInput = false;
-      const hasQueuedInput = await this.queue.hasPending(input.sessionId);
-      await this.publishCommitted(
-        {
-          type: "run.completed",
-          sessionId: input.sessionId,
-          runId,
-          message: assistantMessage,
-        },
-        () => {
+      }, async () => {
+        const active = this.registry.get(runId);
+        if (active) active.acceptingInput = false;
+        const hasQueuedInput = await this.queue.hasPending(input.sessionId);
+        return () => {
           this.registry.deactivate(runId);
           if (hasQueuedInput) void this.continueQueued(input);
-        },
-      );
+        };
+      });
     } catch (error) {
       // The original terminal identity stays pending until storage can confirm it.
       // Never reinterpret an ambiguous commit as a new model failure.
@@ -524,30 +520,14 @@ export class RunService {
         : error instanceof Error
           ? error.message
           : String(error);
-      await this.checkpoints.persistTerminal(input.sessionId, {
+      await this.terminal.stop({
+        sessionId: input.sessionId,
         projectId: input.projectId,
         runId,
         status,
         ...(partial ? { message: partial } : {}),
         ...(terminalError ? { error: terminalError } : {}),
       });
-      if (
-        controller.signal.aborted ||
-        (error instanceof Error && error.name === "AbortError")
-      ) {
-        await this.publishCommitted({
-          type: "run.cancelled",
-          sessionId: input.sessionId,
-          runId,
-        });
-      } else {
-        await this.publishCommitted({
-          type: "run.failed",
-          sessionId: input.sessionId,
-          runId,
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
     } finally {
       this.registry.deactivate(runId);
     }
@@ -564,26 +544,4 @@ export class RunService {
     this.emit(this.live.apply(event));
   }
 
-  private async publishCommitted(
-    event: RunEvent,
-    beforeEmit?: () => void,
-  ): Promise<void> {
-    try {
-      await this.journal.append({
-        sessionId: event.sessionId,
-        runId: event.runId,
-        source: "kernel",
-        type: event.type,
-        payload: event,
-      });
-    } catch (error) {
-      console.warn("[RunService] terminal event journal unavailable", error);
-    }
-    beforeEmit?.();
-    try {
-      this.emit(this.live.apply(event));
-    } catch {
-      // The terminal state is already durable; a closed window must not roll it back.
-    }
-  }
 }
