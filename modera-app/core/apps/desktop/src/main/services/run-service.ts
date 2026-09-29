@@ -93,10 +93,10 @@ export class RunService {
     await Promise.all([this.observations.close(), this.cleanup.close()]);
   }
   async deleteMessageTurn(sessionId: SessionId, projectId: string, messageId: string, revision: string): Promise<void> {
-    if (this.registry.isStarting(sessionId) || this.checkpoints.hasPending(sessionId) ||
-      this.registry.hasActiveSession(sessionId))
+    if (this.checkpoints.hasPending(sessionId) || this.registry.hasActiveSession(sessionId))
       throw new Error("Wait for the current task to finish before deleting messages");
-    const token = this.registry.reserve(sessionId, "delete message turn")!;
+    const token = this.registry.reserve(sessionId, "delete message turn");
+    if (!token) throw new Error("Wait for the current task to finish before deleting messages");
     try {
       await this.conversations.deleteMessageTurn(sessionId, projectId, messageId, revision);
     } finally {
@@ -105,8 +105,8 @@ export class RunService {
   }
 
   async interruptWithQueued(input: Omit<StartRunInput, "content" | "attachmentIds"> & { messageId: string }): Promise<StartedRun> {
-    if (this.registry.isStarting(input.sessionId)) throw new Error("当前对话已有任务正在启动");
-    const token = this.registry.reserve(input.sessionId, "interrupt with queued message")!;
+    const token = this.registry.reserve(input.sessionId, "interrupt with queued message");
+    if (!token) throw new Error("当前对话已有任务正在启动");
     let claimed = false;
     try {
       const conversation = await this.conversations.get(input.sessionId);
@@ -188,9 +188,8 @@ export class RunService {
   async start(input: StartRunInput): Promise<StartedRun> {
     // Reserve before profile/storage awaits: a competing start must never
     // reconcile the checkpoint belonging to a live execution.
-    if (this.registry.isStarting(input.sessionId))
-      throw new Error("当前对话已有任务正在启动");
-    const token = this.registry.reserve(input.sessionId, "starting run")!;
+    const token = this.registry.reserve(input.sessionId, "starting run");
+    if (!token) throw new Error("当前对话已有任务正在启动");
     try {
       return await this.startReserved(input, undefined, token);
     } finally {
@@ -199,9 +198,10 @@ export class RunService {
   }
 
   async retryQueued(input: Omit<StartRunInput, "content" | "attachmentIds">): Promise<StartedRun> {
-    if (this.registry.isStarting(input.sessionId) || this.registry.hasActiveSession(input.sessionId))
+    if (this.registry.hasActiveSession(input.sessionId))
       throw new Error("当前对话已有任务正在运行或启动");
-    const token = this.registry.reserve(input.sessionId, "retry queued input")!;
+    const token = this.registry.reserve(input.sessionId, "retry queued input");
+    if (!token) throw new Error("当前对话已有任务正在运行或启动");
     let claimedId: string | undefined;
     try {
       const conversation = await this.conversations.get(input.sessionId);
@@ -341,8 +341,8 @@ export class RunService {
   }
 
   private async continueQueued(input: StartRunInput) {
-    if (this.registry.isStarting(input.sessionId)) return;
-    const token = this.registry.reserve(input.sessionId, "queued turn")!;
+    const token = this.registry.reserve(input.sessionId, "queued turn");
+    if (!token) return;
     let claimedId: string | undefined;
     try {
       const queued = await this.queue.next(input.sessionId);

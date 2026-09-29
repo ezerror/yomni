@@ -37,9 +37,17 @@ describe("RunRegistry", () => {
     const execution = Promise.resolve();
     registry.trackExecution(runId, execution);
     expect(registry.getForSession(sessionId)?.[0]).toBe(runId);
+    expect(() =>
+      registry.activate("second" as RunId, {
+        ...registry.get(runId)!,
+        controller: new AbortController(),
+      }),
+    ).toThrow("当前对话已有任务仍在执行");
+    expect(registry.getForSession(sessionId)?.[0]).toBe(runId);
     expect(registry.execution(runId)).toBe(execution);
-    expect(registry.cancel(runId)).toBe(true);
+    registry.cancelSession(sessionId);
     expect(controller.signal.aborted).toBe(true);
+    expect(registry.cancel(runId)).toBe(true);
     await execution;
     await Promise.resolve();
     expect(registry.execution(runId)).toBeUndefined();

@@ -14,6 +14,7 @@ export interface ActiveRun {
 /** Owns ephemeral run identity, session reservations and execution handles. */
 export class RunRegistry {
   private readonly active = new Map<RunId, ActiveRun>();
+  private readonly sessionRuns = new Map<SessionId, RunId>();
   private readonly starting = new Map<SessionId, symbol>();
   private readonly executions = new Map<RunId, Promise<void>>();
 
@@ -41,20 +42,31 @@ export class RunRegistry {
   }
 
   getForSession(sessionId: SessionId): [RunId, ActiveRun] | undefined {
-    return [...this.active.entries()].find(
-      ([, run]) => run.sessionId === sessionId,
-    );
+    const runId = this.sessionRuns.get(sessionId);
+    if (!runId) return undefined;
+    const run = this.active.get(runId);
+    return run ? [runId, run] : undefined;
   }
 
   hasActiveSession(sessionId: SessionId): boolean {
-    return this.getForSession(sessionId) !== undefined;
+    return this.sessionRuns.has(sessionId);
   }
 
   activate(runId: RunId, run: ActiveRun): void {
+    const existing = this.sessionRuns.get(run.sessionId);
+    if (existing && existing !== runId)
+      throw new Error("当前对话已有任务仍在执行");
+    const previous = this.active.get(runId);
+    if (previous && previous.sessionId !== run.sessionId)
+      throw new Error("Run identity already belongs to another session");
     this.active.set(runId, run);
+    this.sessionRuns.set(run.sessionId, runId);
   }
 
   deactivate(runId: RunId): void {
+    const run = this.active.get(runId);
+    if (run && this.sessionRuns.get(run.sessionId) === runId)
+      this.sessionRuns.delete(run.sessionId);
     this.active.delete(runId);
     this.executions.delete(runId);
   }
@@ -79,8 +91,8 @@ export class RunRegistry {
   }
 
   cancelSession(sessionId: SessionId): void {
-    for (const run of this.active.values())
-      if (run.sessionId === sessionId) run.controller.abort();
+    const run = this.getForSession(sessionId)?.[1];
+    run?.controller.abort();
   }
 
   cancelAll(): void {
