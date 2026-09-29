@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile, stat, open, rm } from "node:fs/promises";
+import { mkdir, writeFile, readFile, stat, open, rm } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
-import type { Attachment } from "@modera/contracts";
+import type { Attachment, ToolImage } from "@modera/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
@@ -23,11 +23,16 @@ export class AttachmentService {
     for (const id of ids) {
       if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");
       const directory = resolve(this.root, id);
-      if (relative(resolve(this.root), directory) !== id) throw new Error("Invalid attachment path");
+      if (relative(resolve(this.root), directory) !== id)
+        throw new Error("Invalid attachment path");
       await rm(directory, { recursive: true, force: true });
     }
   }
-  async upload(name: string, bytes: Uint8Array, previewText?: string): Promise<Attachment> {
+  async upload(
+    name: string,
+    bytes: Uint8Array,
+    previewText?: string,
+  ): Promise<Attachment> {
     if (!name || name.length > 255 || /[\\/\x00-\x1f]/.test(name))
       throw new Error("Invalid attachment filename");
     if (bytes.byteLength > MAX_ATTACHMENT_BYTES)
@@ -74,13 +79,25 @@ export class AttachmentService {
       const buffer = Buffer.alloc(original.size + 1);
       let offset = 0;
       while (offset < buffer.length) {
-        const { bytesRead } = await file.read(buffer, offset, buffer.length - offset, offset);
+        const { bytesRead } = await file.read(
+          buffer,
+          offset,
+          buffer.length - offset,
+          offset,
+        );
         if (!bytesRead) break;
         offset += bytesRead;
       }
-      if (offset !== original.size) throw new Error("Attachment changed while cloning");
-    return this.upload(original.name, buffer.subarray(0, offset), original.previewText);
-    } finally { await file.close(); }
+      if (offset !== original.size)
+        throw new Error("Attachment changed while cloning");
+      return this.upload(
+        original.name,
+        buffer.subarray(0, offset),
+        original.previewText,
+      );
+    } finally {
+      await file.close();
+    }
   }
   async get(id: string): Promise<Attachment & { path: string }> {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Invalid attachment ID");
@@ -111,10 +128,21 @@ export class AttachmentService {
       }),
     );
   }
+  async image(id: string): Promise<ToolImage> {
+    const file = await this.get(id);
+    if (file.mimeType !== "image/png" && file.mimeType !== "image/jpeg")
+      throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
+    return {
+      mimeType: file.mimeType,
+      data: (await readFile(file.path)).toString("base64"),
+    };
+  }
   async read(id: string, offset = 0): Promise<unknown> {
     const item = await this.get(id);
     if (item.mimeType.startsWith("image/"))
-      throw new Error("图片不能作为文本附件读取；请直接查看消息中提供的图像内容");
+      throw new Error(
+        "图片不能作为文本附件读取；请直接查看消息中提供的图像内容",
+      );
     const file = await open(item.path, "r");
     try {
       const buffer = Buffer.alloc(16_000);

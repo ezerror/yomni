@@ -4,7 +4,7 @@ import {
   ModelStreamInterruptedError,
 } from "@modera/contracts";
 import type { AgentRuntimeFactory } from "@modera/contracts";
-import type { AttachmentService } from "../extensions/attachment-service";
+import type { RunAttachmentPort } from "./run-attachment-port";
 import { randomUUID } from "node:crypto";
 import type {
   SessionId,
@@ -162,7 +162,7 @@ export class RunService {
     private readonly workspacePath: (
       projectId: string,
     ) => string | undefined = () => undefined,
-    private readonly attachments?: AttachmentService,
+    private readonly attachments?: RunAttachmentPort,
     private readonly collectContext?: import("@modera/contracts").AgentRuntimeDependencies["collectContext"],
     private readonly collectPromptSections?: import("@modera/contracts").AgentRuntimeDependencies["collectPromptSections"],
     private readonly observeRun?: (

@@ -1,5 +1,5 @@
 import type { Attachment, StartRunInput } from "@modera/contracts";
-import type { AttachmentService } from "../extensions/attachment-service";
+import type { RunAttachmentPort } from "./run-attachment-port";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
 
@@ -22,7 +22,7 @@ export interface PreparedRunInput {
 export class RunInputService {
   constructor(
     private readonly models: ModelProfileService,
-    private readonly attachments: AttachmentService | undefined,
+    private readonly attachments: Pick<RunAttachmentPort, "resolve"> | undefined,
   ) {}
 
   async prepare(input: StartRunInput): Promise<PreparedRunInput> {

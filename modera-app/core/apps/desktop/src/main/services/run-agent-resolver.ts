@@ -8,7 +8,7 @@ import type {
 } from "@modera/contracts";
 import type { ToolExecutor } from "@modera/agent-host";
 import { resolveModelBudget } from "@modera/model-catalog";
-import type { AttachmentService } from "../extensions/attachment-service";
+import type { RunAttachmentPort } from "./run-attachment-port";
 import { withUserImages } from "../model/user-image-adapter";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
@@ -25,7 +25,7 @@ export class RunAgentResolver {
     private readonly connections: ModelProfileService["connections"],
     private readonly createAgent: AgentRuntimeFactory,
     private readonly createAdapter: ModelAdapterFactory,
-    private readonly attachments?: AttachmentService,
+    private readonly attachments?: Pick<RunAttachmentPort, "image">,
     private readonly collectContext?: AgentRuntimeDependencies["collectContext"],
     private readonly collectPromptSections?: AgentRuntimeDependencies["collectPromptSections"],
     private readonly executor?: ToolExecutor,
