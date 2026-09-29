@@ -2,11 +2,12 @@ import { Check, ChevronDown, Hand, ShieldAlert, ShieldCheck } from "lucide-react
 import type { ApprovalMode } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { useApprovalMode } from "../settings/useApprovalMode";
+import { FullAccessConfirmation } from "../settings/FullAccessConfirmation";
 import "./approval-mode.css";
 
 export function ApprovalModeMenu() {
   const { i18n } = useTranslation();
-  const { mode, busy, error, update } = useApprovalMode();
+  const { mode, busy, error, update, confirmFull, cancelFull, approveFull } = useApprovalMode();
   const zh = i18n.language.startsWith("zh");
   const options: { value: ApprovalMode; title: string; description: string; icon: typeof Hand }[] = [
     { value: "ask", title: zh ? "请求批准" : "Ask approval", description: zh ? "编辑外部文件和使用互联网时始终询问" : "Ask before file changes and internet access", icon: Hand },
@@ -15,7 +16,7 @@ export function ApprovalModeMenu() {
   ];
   const active = options.find(item => item.value === mode)!;
   const ActiveIcon = active.icon;
-  return <details className="approval-mode-menu" onKeyDown={event => {
+  return <><details className="approval-mode-menu" onKeyDown={event => {
     if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
   }}>
     <summary role="button" aria-label={zh ? "批准模式" : "Approval mode"} title={active.title}>
@@ -31,5 +32,5 @@ export function ApprovalModeMenu() {
       })}
       {error && <small role="alert">{error}</small>}
     </div>
-  </details>;
+  </details><FullAccessConfirmation open={confirmFull} busy={busy} error={error} onCancel={cancelFull} onConfirm={() => void approveFull()} /></>;
 }
