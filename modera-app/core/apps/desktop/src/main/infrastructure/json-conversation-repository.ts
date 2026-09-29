@@ -198,6 +198,10 @@ export class JsonConversationRepository implements ConversationRepository {
   private async purgeUnreferencedAttachments(conversation: Conversation): Promise<void> {
     if (!this.attachmentStorage || !conversation.pendingAttachmentCleanup?.length) return;
     const unreferenced = new Set(conversation.pendingAttachmentCleanup);
+    // A failed cleanup may be retried after this same conversation has attached
+    // one of the IDs again. Its current references are authoritative too.
+    if (!conversation.deletedAt)
+      conversationAttachmentIds(conversation).forEach(id => unreferenced.delete(id));
     // All conversation commits and deletion reconciliation use the same write queue.
     // Read authoritative files, since the shared index may have been interrupted.
     for (const file of await readdir(join(this.rootPath, "conversations"))) {

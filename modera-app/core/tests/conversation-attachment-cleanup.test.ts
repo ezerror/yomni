@@ -46,6 +46,40 @@ it("deleting a turn cleans only unreferenced files and retries failed cleanup af
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+it("does not purge a pending attachment when the same conversation references it again", async () => {
+  const root = await mkdtemp(join(tmpdir(), "attachment-reattach-"));
+  try {
+    const attachments = new AttachmentService(join(root, "attachments"));
+    const item = await attachments.upload("reuse.txt", Buffer.from("reused"));
+    let failCleanup = true;
+    const repository = new JsonConversationRepository(join(root, "sessions"), undefined, {
+      ...storage(attachments),
+      remove: async (ids) => {
+        if (failCleanup) throw new Error("file locked");
+        await attachments.remove(ids);
+      },
+    });
+    const original = conversation([item]);
+    await repository.save({
+      ...original,
+      messages: [...original.messages, { id: "keep", role: "user", content: "keep", createdAt: "now" }],
+    });
+    const service = new ConversationService(repository);
+    const preview = await service.previewMessageDeletion(original.id, "p", "u");
+    await expect(service.deleteMessageTurn(original.id, "p", "u", preview.revision))
+      .rejects.toThrow("file locked");
+    expect((await repository.get(original.id))!.pendingAttachmentCleanup).toEqual([item.id]);
+    failCleanup = false;
+    const saved = (await repository.get(original.id))!;
+    await repository.save({
+      ...saved,
+      messages: [...saved.messages, { id: "reuse", role: "user", content: "", attachments: [item], createdAt: "now" }],
+    });
+    expect(await attachments.get(item.id)).toMatchObject(item);
+    expect((await repository.get(original.id))!.pendingAttachmentCleanup).toEqual([]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 it("retains shared attachments until the last conversation is deleted and preserves originals and unsent uploads", async () => {
   const root = await mkdtemp(join(tmpdir(), "attachment-cleanup-"));
   try {

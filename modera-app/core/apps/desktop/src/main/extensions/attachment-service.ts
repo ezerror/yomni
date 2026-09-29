@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile, readFile, stat, open, rm } from "node:fs/promises";
+import { mkdir, writeFile, stat, open, rm } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import type { Attachment, ToolImage } from "@modera/contracts";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
@@ -125,10 +125,16 @@ export class AttachmentService {
     const file = await this.get(id);
     if (file.mimeType !== "image/png" && file.mimeType !== "image/jpeg")
       throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
-    return {
-      mimeType: file.mimeType,
-      data: (await readFile(file.path)).toString("base64"),
-    };
+    const handle = await open(file.path, "r");
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size !== file.size || info.size > MAX_ATTACHMENT_BYTES)
+        throw new Error("Attachment data changed");
+      const bytes = await readExactFile(handle, file.size, "Attachment changed while reading image");
+      return { mimeType: file.mimeType, data: bytes.toString("base64") };
+    } finally {
+      await handle.close();
+    }
   }
   async read(id: string, offset = 0): Promise<unknown> {
     const item = await this.get(id);
