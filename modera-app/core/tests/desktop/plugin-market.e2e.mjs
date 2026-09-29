@@ -236,6 +236,21 @@ try {
   await page
     .getByRole("button", { name: "卸载 市场验收插件", exact: true })
     .click();
+  const compositionPath = join(data, "config.yml");
+  const composition = await readFile(compositionPath, "utf8");
+  await writeFile(compositionPath, "profiles: [\n");
+  await page.getByRole("button", { name: "确认卸载", exact: true }).click();
+  await expect(page.locator(".plugin-uninstall-ui-dialog")).toContainText(
+    "Plugin uninstall is incomplete",
+  );
+  await expect(page.getByRole("button", { name: "确认卸载", exact: true })).toBeEnabled();
+  expect(await page.evaluate(
+    (digest) => window.modera.plugins.market.rollback("example.market", digest),
+    original.package.digest,
+  )).toMatchObject({
+    ok: false,
+  });
+  await writeFile(compositionPath, composition);
   await page.getByRole("button", { name: "确认卸载", exact: true }).click();
   await expect(page.locator(".plugin-uninstall-ui-dialog")).toHaveCount(0);
   await expect(
@@ -256,7 +271,7 @@ try {
     "保留配置",
   );
   checks.push(
-    "UI update and rollback; uninstall/reinstall retain settings and require renewed trust",
+    "UI update and rollback; incomplete uninstall remains retryable and blocks same-ID reinstall; successful reinstall retains settings and requires renewed trust",
   );
   broken = true;
   await page.getByRole("button", { name: "刷新目录", exact: true }).click();
