@@ -26,6 +26,7 @@ import { RunMetricsTracker } from "./run-metrics";
 import { RunLiveState } from "./run-live-state";
 import { withUserImages } from "../model/user-image-adapter";
 import { RunInputService } from "./run-input-service";
+import { observationGenerator } from "./observation-generation";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -294,34 +295,11 @@ export class RunService {
       signal.throwIfAborted();
       const outcome = await deliver(
         { ...event, profileName: profile.name, trigger: "manual" },
-        async (instructions, taskSignal, onUsage) => {
-          const combined = AbortSignal.any([signal, taskSignal]);
-          let output = "";
-          for await (const item of this.createAdapter(profile, input).stream({
-            sessionId: conversation.id,
-            runId,
-            projectId: conversation.projectId,
-            signal: combined,
-            tools: [],
-            messages: [
-              {
-                id: randomUUID(),
-                role: "user",
-                content: instructions,
-                createdAt: new Date().toISOString(),
-              },
-            ],
-          })) {
-            combined.throwIfAborted();
-            if (item.type === "tool-call")
-              throw new Error("Background generation cannot execute tools");
-            if (item.type === "text-delta") output += item.text;
-            if (item.type === "completed" && item.usage) onUsage?.(item.usage);
-            if (output.length > 12000)
-              throw new Error("Background output budget exceeded");
-          }
-          return output;
-        },
+        observationGenerator(this.createAdapter(profile, input), {
+          sessionId: conversation.id,
+          runId,
+          projectId: conversation.projectId,
+        }, signal),
         signal,
       );
       if (outcome !== "done")
@@ -388,40 +366,11 @@ export class RunService {
           const outcome =
             (await this.observeRun!(
               { ...observation, profileName: profile.name },
-              async (instructions, signal, onUsage) => {
-                const combined = AbortSignal.any([signal, sourceSignal]);
-                let output = "";
-                for await (const event of this.createAdapter(
-                  profile,
-                  input,
-                ).stream({
-                  sessionId: ticket.sessionId,
-                  runId: ticket.runId,
-                  projectId: ticket.projectId,
-                  signal: combined,
-                  tools: [],
-                  messages: [
-                    {
-                      id: randomUUID(),
-                      role: "user",
-                      content: instructions,
-                      createdAt: new Date().toISOString(),
-                    },
-                  ],
-                })) {
-                  combined.throwIfAborted();
-                  if (event.type === "tool-call")
-                    throw new Error(
-                      "Background generation cannot execute tools",
-                    );
-                  if (event.type === "text-delta") output += event.text;
-                  if (event.type === "completed" && event.usage)
-                    onUsage?.(event.usage);
-                  if (output.length > 12000)
-                    throw new Error("Background output budget exceeded");
-                }
-                return output;
-              },
+              observationGenerator(this.createAdapter(profile, input), {
+                sessionId: ticket.sessionId,
+                runId: ticket.runId,
+                projectId: ticket.projectId,
+              }, sourceSignal),
               sourceSignal,
             )) ?? "done";
           if (outcome === "done")
