@@ -21,6 +21,15 @@ try {
   app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" } });
   const page = await app.firstWindow();
   await page.locator('button.conversation[title="删除恢复测试"]').click();
+  const missing = await page.evaluate(id =>
+    window.modera.conversations.previewMessageDeletion(id, "default", "missing"), id);
+  expect(missing).toMatchObject({ ok: false, error: { code: "NOT_FOUND", source: "message-deletion" } });
+  const reviewed = await page.evaluate(id =>
+    window.modera.conversations.previewMessageDeletion(id, "default", "old"), id);
+  expect(reviewed).toMatchObject({ ok: true, value: { revision: expect.any(String) } });
+  const stale = await page.evaluate(id =>
+    window.modera.conversations.deleteMessageTurn(id, "default", "old", "0".repeat(64)), id);
+  expect(stale).toMatchObject({ ok: false, error: { code: "CONFLICT", source: "message-deletion-revision" } });
   const old = page.locator(".message-row.user").filter({ hasText: "旧问题" });
   await old.locator(".message-actions-more summary").click();
   await page.locator(".message-actions-menu").getByRole("button", { name: "删除所在轮次", exact: true }).click();
