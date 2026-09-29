@@ -9,16 +9,23 @@ const input = {
   selection: { profileId: "profile", model: "model", reasoningEffort: "none" },
 } as StartRunInput;
 
-function harness(mimeType: string, options?: { vision?: boolean; cli?: boolean; cliImages?: boolean }) {
+function harness(
+  mimeType: string,
+  options?: { vision?: boolean; cli?: boolean; cliImages?: boolean },
+) {
   const file = { id: "attachment", mimeType };
   const profile = {
     id: "profile",
     enabled: true,
     models: ["model"],
-    ...(options?.cli ? {
-      connection: { kind: "agent" },
-      modelConfigurations: { model: { cliImages: options.cliImages, cliFiles: false } },
-    } : {}),
+    ...(options?.cli
+      ? {
+          connection: { kind: "agent" },
+          modelConfigurations: {
+            model: { cliImages: options.cliImages, cliFiles: false },
+          },
+        }
+      : {}),
   };
   const models = {
     resolve: vi.fn(async () => profile),
@@ -32,27 +39,59 @@ function harness(mimeType: string, options?: { vision?: boolean; cli?: boolean; 
 describe("RunInputService", () => {
   it("resolves the same image for a new run and a queued input", async () => {
     const { service, file, models } = harness("image/png");
-    expect((await service.prepare({ ...input, attachmentIds: [file.id] })).attachments).toEqual([file]);
-    expect(await service.prepareQueued("profile", "model", [file.id])).toEqual([file]);
+    expect(
+      (await service.prepare({ ...input, attachmentIds: [file.id] }))
+        .attachments,
+    ).toEqual([file]);
+    expect(await service.prepareQueued("profile", "model", [file.id])).toEqual([
+      file,
+    ]);
     expect(models.supportsImages).toHaveBeenCalledTimes(2);
   });
 
   it("rejects unsupported images on both paths", async () => {
     const { service } = harness("image/gif");
-    await expect(service.prepare({ ...input, attachmentIds: ["attachment"] })).rejects.toThrow("PNG/JPEG");
-    await expect(service.prepareQueued("profile", "model", ["attachment"])).rejects.toThrow("PNG/JPEG");
+    await expect(
+      service.prepare({ ...input, attachmentIds: ["attachment"] }),
+    ).rejects.toMatchObject({
+      code: "UNSUPPORTED_ATTACHMENT",
+      retryable: false,
+    });
+    await expect(
+      service.prepareQueued("profile", "model", ["attachment"]),
+    ).rejects.toMatchObject({
+      code: "UNSUPPORTED_ATTACHMENT",
+      retryable: false,
+    });
   });
 
   it("rejects images when the selected API model has no vision capability", async () => {
     const { service } = harness("image/jpeg", { vision: false });
-    await expect(service.prepare({ ...input, attachmentIds: ["attachment"] })).rejects.toThrow("视觉输入");
-    await expect(service.prepareQueued("profile", "model", ["attachment"])).rejects.toThrow("视觉输入");
+    await expect(
+      service.prepare({ ...input, attachmentIds: ["attachment"] }),
+    ).rejects.toMatchObject({ code: "VISION_UNAVAILABLE", retryable: false });
+    await expect(
+      service.prepareQueued("profile", "model", ["attachment"]),
+    ).rejects.toMatchObject({ code: "VISION_UNAVAILABLE", retryable: false });
   });
 
   it("uses CLI attachment capabilities instead of API vision capability", async () => {
-    const { service, models } = harness("image/png", { cli: true, cliImages: false });
-    await expect(service.prepare({ ...input, attachmentIds: ["attachment"] })).rejects.toThrow("CLI 不支持");
-    await expect(service.prepareQueued("profile", "model", ["attachment"])).rejects.toThrow("CLI 不支持");
+    const { service, models } = harness("image/png", {
+      cli: true,
+      cliImages: false,
+    });
+    await expect(
+      service.prepare({ ...input, attachmentIds: ["attachment"] }),
+    ).rejects.toMatchObject({
+      code: "UNSUPPORTED_ATTACHMENT",
+      retryable: false,
+    });
+    await expect(
+      service.prepareQueued("profile", "model", ["attachment"]),
+    ).rejects.toMatchObject({
+      code: "UNSUPPORTED_ATTACHMENT",
+      retryable: false,
+    });
     expect(models.supportsImages).not.toHaveBeenCalled();
   });
 
@@ -61,5 +100,26 @@ describe("RunInputService", () => {
     expect(await service.prepareQueued("profile", "model")).toEqual([]);
     expect(models.resolve).not.toHaveBeenCalled();
     expect(attachments.resolve).not.toHaveBeenCalled();
+  });
+
+  it("classifies a disabled model without changing its user-facing message", async () => {
+    const { service, profile } = harness("text/plain");
+    profile.models.splice(0);
+    await expect(service.prepare(input)).rejects.toMatchObject({
+      code: "MODEL_UNAVAILABLE",
+      retryable: false,
+      message: "所选模型未启用",
+    });
+  });
+
+  it("classifies unavailable attachment storage as retryable", async () => {
+    const { models } = harness("text/plain");
+    const service = new RunInputService(models as never, undefined);
+    await expect(
+      service.prepare({ ...input, attachmentIds: ["attachment"] }),
+    ).rejects.toMatchObject({
+      code: "ATTACHMENT_UNAVAILABLE",
+      retryable: true,
+    });
   });
 });

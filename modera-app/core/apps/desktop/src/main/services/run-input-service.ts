@@ -1,6 +1,7 @@
 import type { Attachment, StartRunInput } from "@modera/contracts";
 import type { AttachmentService } from "../extensions/attachment-service";
 import type { ModelProfileService } from "./model-profile-service";
+import { HostError } from "../infrastructure/host-error";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 const directImageTypes = new Set(["image/png", "image/jpeg"]);
@@ -28,14 +29,28 @@ export class RunInputService {
     const attachments = await this.resolveAttachments(input.attachmentIds);
     const profile = await this.models.resolve(input.selection.profileId);
     if (!profile.models.includes(input.selection.model))
-      throw new Error("所选模型未启用");
+      throw new HostError(
+        "MODEL_UNAVAILABLE",
+        "run-input",
+        "所选模型未启用",
+        false,
+      );
     if (!profile.enabled)
-      throw new Error("该 API 配置已禁用，请选择已启用的配置");
+      throw new HostError(
+        "MODEL_UNAVAILABLE",
+        "run-input",
+        "该 API 配置已禁用，请选择已启用的配置",
+        false,
+      );
     await this.checkAttachments(profile, input.selection.model, attachments);
     return { profile, attachments };
   }
 
-  async prepareQueued(profileId: string, model: string, ids?: readonly string[]): Promise<readonly Attachment[]> {
+  async prepareQueued(
+    profileId: string,
+    model: string,
+    ids?: readonly string[],
+  ): Promise<readonly Attachment[]> {
     const attachments = await this.resolveAttachments(ids);
     if (!attachments.length) return attachments;
     const profile = await this.models.resolve(profileId);
@@ -43,27 +58,58 @@ export class RunInputService {
     return attachments;
   }
 
-  private async resolveAttachments(ids?: readonly string[]): Promise<readonly Attachment[]> {
+  private async resolveAttachments(
+    ids?: readonly string[],
+  ): Promise<readonly Attachment[]> {
     if (!ids?.length) return [];
-    if (!this.attachments) throw new Error("Attachments unavailable");
+    if (!this.attachments)
+      throw new HostError(
+        "ATTACHMENT_UNAVAILABLE",
+        "run-input",
+        "Attachments unavailable",
+        true,
+      );
     return this.attachments.resolve(ids);
   }
 
-  private async checkAttachments(profile: ResolvedProfile, model: string, attachments: readonly Attachment[]): Promise<void> {
+  private async checkAttachments(
+    profile: ResolvedProfile,
+    model: string,
+    attachments: readonly Attachment[],
+  ): Promise<void> {
     if (profile.connection?.kind === "agent") {
       const config = profile.modelConfigurations?.[model];
-      const unsupported = attachments.some(file => directImageTypes.has(file.mimeType)
-        ? !config?.cliImages
-        : !config?.cliFiles || !cliFileTypes.has(file.mimeType));
+      const unsupported = attachments.some((file) =>
+        directImageTypes.has(file.mimeType)
+          ? !config?.cliImages
+          : !config?.cliFiles || !cliFileTypes.has(file.mimeType),
+      );
       if (unsupported)
-        throw new Error("当前 CLI 不支持该附件格式");
+        throw new HostError(
+          "UNSUPPORTED_ATTACHMENT",
+          "run-input",
+          "当前 CLI 不支持该附件格式",
+          false,
+        );
       return;
     }
-    const images = attachments.filter(file => file.mimeType.startsWith("image/"));
+    const images = attachments.filter((file) =>
+      file.mimeType.startsWith("image/"),
+    );
     if (!images.length) return;
-    if (images.some(file => !directImageTypes.has(file.mimeType)))
-      throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
-    if (!await this.models.supportsImages(profile, model))
-      throw new Error("当前模型未开启视觉输入；请在模型设置中确认支持视觉，或选择支持图片的模型");
+    if (images.some((file) => !directImageTypes.has(file.mimeType)))
+      throw new HostError(
+        "UNSUPPORTED_ATTACHMENT",
+        "run-input",
+        "仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试",
+        false,
+      );
+    if (!(await this.models.supportsImages(profile, model)))
+      throw new HostError(
+        "VISION_UNAVAILABLE",
+        "run-input",
+        "当前模型未开启视觉输入；请在模型设置中确认支持视觉，或选择支持图片的模型",
+        false,
+      );
   }
 }
