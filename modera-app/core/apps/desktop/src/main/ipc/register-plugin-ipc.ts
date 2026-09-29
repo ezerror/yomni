@@ -181,6 +181,10 @@ export function registerPluginIpc(
   ipcMain.handle("plugins:list", (_event, input: unknown) =>
     plugins.list(project(input)),
   );
+  ipcMain.handle("plugins:theme-background", (_event, input: unknown) => {
+    const request = z.object({ id: idSchema, projectId: z.string().min(1).max(80) }).strict().parse(input);
+    return plugins.themeBackground(request.id, projects.get(request.projectId).id);
+  });
   ipcMain.handle("plugins:translations", (_event, input: unknown) =>
     plugins.translations(project(input)),
   );

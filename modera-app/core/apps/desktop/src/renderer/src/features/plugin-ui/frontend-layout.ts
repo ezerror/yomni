@@ -54,6 +54,8 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme):
     return top === element || !!(top && element.contains(top));
   });
   return {
+    ...(theme.pluginId ? { themePluginId: theme.pluginId } : {}),
+    ...(theme.components ? { components: theme.components } : {}),
     mode: theme.mode,
     accent: theme.accent,
     colors: theme.colors,

@@ -28,6 +28,8 @@ export const stageStateSchema = z
   .strict();
 export const boundsSchema = z
   .object({
+    themePluginId: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/).optional(),
+    components: z.object({ radius: z.number().min(0).max(24), borderWidth: z.number().min(0).max(3), surface: z.enum(["flat", "raised"]) }).strict().optional(),
     mode: z.enum(["light", "dark"]).optional(),
     accent: z
       .string()
@@ -36,6 +38,8 @@ export const boundsSchema = z
     colors: z.object({
       page: z.string().max(64).optional(), card: z.string().max(64).optional(), control: z.string().max(64).optional(),
       ink: z.string().max(64).optional(), muted: z.string().max(64).optional(), line: z.string().max(64).optional(), soft: z.string().max(64).optional(),
+      sidebar: z.string().max(64).optional(), sidebarActive: z.string().max(64).optional(), project: z.string().max(64).optional(),
+      chatTint: z.string().max(64).optional(), thinking: z.string().max(64).optional(), tool: z.string().max(64).optional(), settings: z.string().max(64).optional(),
     }).strict().optional(),
     x: z.number().int().min(0),
     y: z.number().int().min(0),

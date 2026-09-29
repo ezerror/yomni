@@ -121,6 +121,7 @@ const api: DesktopApi = {
     importSkill: (defaultPath) =>
       ipcRenderer.invoke("plugins:import-skill", defaultPath),
     list: (projectId) => ipcRenderer.invoke("plugins:list", projectId),
+    themeBackground: (id, projectId) => ipcRenderer.invoke("plugins:theme-background", { id, projectId }),
     importDirectory: () => ipcRenderer.invoke("plugins:import"),
     prepareEnable: (id, projectId, enabled) =>
       ipcRenderer.invoke("plugins:prepare-enable", { id, projectId, enabled }),

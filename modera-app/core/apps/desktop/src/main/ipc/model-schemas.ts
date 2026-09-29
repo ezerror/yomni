@@ -12,6 +12,7 @@ export const saveModelProfileSchema = z.object({
       z
         .object({
           alias: z.string().trim().max(100).optional(),
+          supportsImages: z.boolean().optional(),
           reasoningEfforts: z.array(efforts).min(1).max(6).optional(),
           defaultReasoningEffort: efforts.optional(),
         })

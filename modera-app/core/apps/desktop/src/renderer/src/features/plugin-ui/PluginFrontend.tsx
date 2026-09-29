@@ -3,7 +3,7 @@ import type { PluginUiRequest } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import "./frontend.css";
 import { frontendBounds } from "./frontend-layout";
-import { THEME_CHANGE_EVENT, pluginThemeSnapshot } from "../../app/theme";
+import { THEME_CHANGE_EVENT, THEME_PACK_CHANGE_EVENT, pluginThemeSnapshot } from "../../app/theme";
 
 /** The placeholder owns layout; a plugin never sends geometry or styles to the application. */
 export function PluginFrontend({
@@ -40,6 +40,7 @@ export function PluginFrontend({
     setError("");
     const updateOnce = async () => {
       if (!alive || mounting) return;
+      theme = pluginThemeSnapshot();
       const bounds = frontendBounds(element, theme);
       const { visible } = bounds;
       if (!id && !visible && !prewarm) return;
@@ -162,6 +163,7 @@ export function PluginFrontend({
       void update();
     };
     window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+    window.addEventListener(THEME_PACK_CHANGE_EVENT, onThemeChange);
     void update();
     return () => {
       alive = false;
@@ -174,6 +176,7 @@ export function PluginFrontend({
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
       window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
+      window.removeEventListener(THEME_PACK_CHANGE_EVENT, onThemeChange);
       document.removeEventListener("scroll", onScroll, true);
       if (id) void window.modera.surfaces.close(id).catch(() => {});
     };

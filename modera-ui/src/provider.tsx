@@ -12,7 +12,7 @@ export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "compact";
 export type MotionPreference = "system" | "reduced";
 export type Locale = "zh-CN" | "en";
-const Context = createContext<{ portal: HTMLElement | null; locale: Locale; density: Density; motion: MotionPreference; appearance: Appearance; theme: Theme; accent: string; onThemeConfigurationChange?: (configuration: ThemeConfiguration) => void; onAppearanceChange?: (appearance: Appearance) => void }>({
+const defaultContext: { portal: HTMLElement | null; locale: Locale; density: Density; motion: MotionPreference; appearance: Appearance; theme: Theme; accent: string; onThemeConfigurationChange?: (configuration: ThemeConfiguration) => void; onAppearanceChange?: (appearance: Appearance) => void } = {
   portal: null,
   theme: "system",
   accent: "#3978f6",
@@ -20,7 +20,8 @@ const Context = createContext<{ portal: HTMLElement | null; locale: Locale; dens
   density: "comfortable",
   motion: "system",
   appearance: resolveAppearance(),
-});
+};
+const Context = createContext(defaultContext);
 export function useUi() {
   return useContext(Context);
 }
@@ -61,6 +62,10 @@ export function UiProvider({
   const effectiveDensity = density ?? configuration?.density ?? parent.density;
   const effectiveMotion = motion ?? configuration?.motion ?? parent.motion;
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+  const variables = appearanceVariables(appearance);
+  const scopedVariables = configuration || parent === defaultContext
+    ? variables
+    : Object.fromEntries([...Object.keys(variables), "--mu-muted", "--mu-success", "--mu-danger"].map(key => [key, "inherit"]));
   return (
     <Context.Provider value={{ portal, theme, accent, onThemeConfigurationChange: changeTheme, locale, density: effectiveDensity, motion: effectiveMotion, appearance, onAppearanceChange: changeAppearance }}>
       <div
@@ -73,7 +78,7 @@ export function UiProvider({
         data-execution-style={appearance.execution}
         data-message-style={appearance.messageStyle}
         lang={locale}
-        style={{ ...appearanceVariables(appearance), "--mu-accent": accent, ...style } as CSSProperties}
+        style={{ ...scopedVariables, "--mu-accent": accent, ...style } as unknown as CSSProperties}
       >
         {children}
       </div>

@@ -84,12 +84,16 @@ function verifyNativeDependencies(directory, includeElectron) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-async function prepareCorePlugins(parent) {
+// Development-only examples are discoverable but never part of the shipped composition.
+const developmentPlugins = ["starlight-theme", "genshin-theme"];
+
+async function prepareCorePlugins(parent, includeExamples = false) {
   const core = await corePluginDirectories(config, pluginDir);
-  run(host, "run", "build:plugins", "--", ...core.map((name) => join(pluginDir, name)));
+  const selected = includeExamples ? [...new Set([...core, ...developmentPlugins])] : core;
+  run(host, "run", "build:plugins", "--", ...selected.map((name) => join(pluginDir, name)));
   const destination = join(parent, "plugins");
   mkdirSync(destination, { recursive: true });
-  for (const name of core) {
+  for (const name of selected) {
     cpSync(join(pluginDir, name), join(destination, name), {
       recursive: true,
       filter: (path) => !["src", "tests"].includes(path.split(/[\\/]/).at(-1)),
@@ -124,7 +128,7 @@ switch (command) {
     }
     const profiles = join(host, "artifacts", "dev-plugins");
     mkdirSync(profiles, { recursive: true });
-    const corePlugins = await prepareCorePlugins(mkdtempSync(join(profiles, "core-")));
+    const corePlugins = await prepareCorePlugins(mkdtempSync(join(profiles, "core-")), true);
     process.stdout.write(`Modera plugins: ${corePlugins}\n`);
     runWithEnv(
       host,
@@ -143,7 +147,7 @@ switch (command) {
     const profiles = join(host, "artifacts", "test-profiles");
     mkdirSync(profiles, { recursive: true });
     const dataDir = mkdtempSync(join(profiles, "profile-"));
-    const freshPlugins = await prepareCorePlugins(dataDir);
+    const freshPlugins = await prepareCorePlugins(dataDir, true);
     process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
     process.stdout.write(`Fresh Modera plugins: ${freshPlugins}\n`);
     runWithEnv(

@@ -113,6 +113,8 @@ export class AttachmentService {
   }
   async read(id: string, offset = 0): Promise<unknown> {
     const item = await this.get(id);
+    if (item.mimeType.startsWith("image/"))
+      throw new Error("图片不能作为文本附件读取；请直接查看消息中提供的图像内容");
     const file = await open(item.path, "r");
     try {
       const buffer = Buffer.alloc(16_000);

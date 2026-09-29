@@ -7,7 +7,7 @@ import { ColorPicker } from "./color-picker.js";
 import { Form, FormItem, SettingsDisclosure, SettingsPanel } from "./settings.js";
 
 /** Composition of ordinary settings controls; persistence belongs to the host. */
-export function AppearanceSettings() {
+export function AppearanceSettings({ showPresets = true }: { showPresets?: boolean } = {}) {
   const { appearance, onAppearanceChange, theme, accent, onThemeConfigurationChange } = useUi();
   const t = useLabel();
   const file = useRef<HTMLInputElement>(null);
@@ -28,7 +28,7 @@ export function AppearanceSettings() {
     else onAppearanceChange?.(next);
   };
   return <SettingsPanel title={t("主题方案与界面", "Theme and interface")} description={t("预设同时调整色彩、布局和执行过程；展开分组可继续微调。", "Presets coordinate color, layout and activity style. Expand a section to fine-tune it.")}>
-    <div className="mu-theme-presets">{(Object.keys(appearancePresets) as AppearancePreset[]).map(key => <button key={key} type="button" className="mu-theme-preset" aria-pressed={preset === key} onClick={() => applyPreset(key)}><span className="mu-theme-preset-swatches">{swatches[key].map(color => <i key={color} style={{ background: color }} />)}</span><span>{presetLabels[key]}</span></button>)}</div>
+    {showPresets && <div className="mu-theme-presets">{(Object.keys(appearancePresets) as AppearancePreset[]).map(key => <button key={key} type="button" className="mu-theme-preset" aria-pressed={preset === key} onClick={() => applyPreset(key)}><span className="mu-theme-preset-swatches">{swatches[key].map(color => <i key={color} style={{ background: color }} />)}</span><span>{presetLabels[key]}</span></button>)}</div>}
     <Form columns={2}>
     <FormItem label={t("面板布局", "Panel layout")}><Select label={t("面板布局", "Panel layout")} value={appearance.layout} onValueChange={value => update({ layout: value as Appearance["layout"] })} options={[{ value: "separated", label: t("分离", "Separated") }, { value: "connected", label: t("连接", "Connected") }]} /></FormItem>
     <FormItem label={t("执行过程", "Execution style")}><Select label={t("执行过程", "Execution style")} value={appearance.execution} onValueChange={value => update({ execution: value as Appearance["execution"] })} options={[{ value: "cards", label: t("卡片", "Cards") }, { value: "timeline", label: t("活动流", "Activity stream") }, { value: "compact", label: t("紧凑摘要", "Compact summary") }]} /></FormItem>

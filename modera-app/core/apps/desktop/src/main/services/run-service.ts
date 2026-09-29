@@ -24,6 +24,7 @@ import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import { RunMetricsTracker } from "./run-metrics";
 import { RunLiveState } from "./run-live-state";
+import { withUserImages } from "../model/user-image-adapter";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -608,6 +609,13 @@ export class RunService {
     await this.reconcileStart(input.sessionId, input.projectId);
     await this.reconcileTerminal(input.sessionId, input.projectId);
     const profile = await this.models.resolve(input.selection.profileId);
+    if (profile.connection?.kind !== "agent" && attachments.some(file => file.mimeType.startsWith("image/"))) {
+      if (attachments.some(file => file.mimeType.startsWith("image/") && !["image/png", "image/jpeg"].includes(file.mimeType)))
+        throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
+      if (!await this.models.supportsImages(profile, input.selection.model))
+        throw new Error("当前模型未开启视觉输入；请在模型设置中确认支持视觉，或选择支持图片的模型");
+      if (!this.attachments) throw new Error("图片存储不可用");
+    }
     if (
       profile.connection?.kind === "agent" &&
       attachments.some((file) => {
@@ -771,6 +779,12 @@ export class RunService {
         )
       )
         throw new Error("当前 CLI 不支持该附件格式");
+    } else if (!active.external && attachments.some(file => file.mimeType.startsWith("image/"))) {
+      const profile = await this.models.resolve(active.profileId);
+      if (attachments.some(file => file.mimeType.startsWith("image/") && !["image/png", "image/jpeg"].includes(file.mimeType)))
+        throw new Error("仅支持直接发送 PNG/JPEG 图片；请转换图片格式后重试");
+      if (!await this.models.supportsImages(profile, active.model))
+        throw new Error("当前模型未开启视觉输入；请在模型设置中确认支持视觉，或选择支持图片的模型");
     }
     await this.conversations.queueInput(
       input.sessionId,
@@ -927,7 +941,9 @@ export class RunService {
                 return steers;
               },
               context: resolveModelBudget(profile, input.selection.model),
-              model: this.createAdapter(profile, input),
+              model: this.attachments
+                ? withUserImages(this.createAdapter(profile, input), this.attachments)
+                : this.createAdapter(profile, input),
               diagnostics: (event) =>
                 console.info("[AgentLoop]", { runId, ...event }),
               ...(this.executor ? { executor: this.executor } : {}),

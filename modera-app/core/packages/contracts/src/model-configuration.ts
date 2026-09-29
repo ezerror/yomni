@@ -23,6 +23,8 @@ export interface ModelCatalogSnapshot {
 
 /** Sparse overrides; absence follows catalog/adapter defaults. */
 export interface ModelConfiguration {
+  /** Undefined follows the exact provider/model catalog entry. */
+  readonly supportsImages?: boolean;
   readonly cliImages?: boolean;
   readonly cliFiles?: boolean;
   readonly cliReasoningOptions?: readonly import("./connections").CliReasoningOption[];

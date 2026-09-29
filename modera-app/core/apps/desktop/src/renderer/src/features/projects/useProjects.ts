@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ProjectSnapshot } from "@modera/contracts";
+import { PROJECT_CHANGE_EVENT } from "../../app/project-events";
 export function useProjects() {
   const [snapshot, setSnapshot] = useState<ProjectSnapshot | null>(null);
   const [error, setError] = useState("");
@@ -15,7 +16,10 @@ export function useProjects() {
     setError("");
     try {
       await action();
-      setSnapshot(await window.modera.projects.list());
+      const next = await window.modera.projects.list();
+      if (snapshot?.activeId !== next.activeId)
+        window.dispatchEvent(new Event(PROJECT_CHANGE_EVENT));
+      setSnapshot(next);
     } catch (cause) {
       setError(String(cause));
     } finally {

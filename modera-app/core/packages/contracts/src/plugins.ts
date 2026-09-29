@@ -26,6 +26,8 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Declarative theme package. No selectors, CSS text or executable code. */
+  readonly theme?: PluginThemeDefinition;
   /** Concise model-facing domain guidance; never grants capabilities or permissions. */
   readonly agentGuidance?: string;
   /** Display metadata only; actual contributions are registered during activation. */
@@ -80,6 +82,36 @@ export interface PluginManifest {
   readonly consumes?: Readonly<Record<string, PluginServiceRequirement>>;
   /** Contract-based services advertised before loading plugin code. */
   readonly provides?: Readonly<Record<string, ServiceContract>>;
+}
+
+export interface PluginThemeDefinition {
+  readonly light?: PluginThemePalette;
+  readonly dark?: PluginThemePalette;
+  /** Image served from an already declared frontend root, never an external URL. */
+  readonly chatBackground?: { readonly frontend: string; readonly asset: string };
+  readonly components: {
+    readonly radius: number;
+    readonly borderWidth: number;
+    readonly surface: "flat" | "raised";
+  };
+}
+
+export interface PluginThemePalette {
+  readonly accent: string;
+  readonly page: string;
+  readonly card: string;
+  readonly control: string;
+  readonly ink: string;
+  readonly muted: string;
+  readonly line: string;
+  readonly soft: string;
+  readonly sidebar?: string;
+  readonly sidebarActive?: string;
+  readonly project?: string;
+  readonly chatTint?: string;
+  readonly thinking?: string;
+  readonly tool?: string;
+  readonly settings?: string;
 }
 
 /** Declarative presentation hints. They never change tool execution or permissions. */

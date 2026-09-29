@@ -25,9 +25,11 @@ export interface PluginSurfaceSnapshot {
   theme?: PluginSurfaceTheme;
 }
 export interface PluginSurfaceTheme {
+  pluginId?: string;
   mode: "light" | "dark";
   accent: string;
   colors: NonNullable<PluginSurfaceBounds["colors"]>;
+  components?: import("./plugins").PluginThemeDefinition["components"];
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
@@ -44,9 +46,11 @@ export interface PluginFrontendApi {
   action(id: string, value?: string): Promise<PluginSurfaceSnapshot>;
 }
 export interface PluginSurfaceBounds {
+  themePluginId?: string | undefined;
+  components?: import("./plugins").PluginThemeDefinition["components"] | undefined;
   mode?: "light" | "dark" | undefined;
   accent?: string | undefined;
-  colors?: Readonly<{ page?: string | undefined; card?: string | undefined; control?: string | undefined; ink?: string | undefined; muted?: string | undefined; line?: string | undefined; soft?: string | undefined }> | undefined;
+  colors?: Readonly<{ page?: string | undefined; card?: string | undefined; control?: string | undefined; ink?: string | undefined; muted?: string | undefined; line?: string | undefined; soft?: string | undefined; sidebar?: string | undefined; sidebarActive?: string | undefined; project?: string | undefined; chatTint?: string | undefined; thinking?: string | undefined; tool?: string | undefined; settings?: string | undefined }> | undefined;
   x: number;
   y: number;
   width: number;

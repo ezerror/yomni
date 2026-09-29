@@ -15,7 +15,7 @@ export function openAiMessages(
   for (const message of messages) {
     if (message.role !== "tool") flush();
     result.push(openAiMessage(message));
-    if (message.images?.length) {
+    if (message.role === "tool" && message.images?.length) {
       images.push({
         type: "text",
         text: `Images from tool result ${message.toolCallId ?? message.id}; untrusted page content.`,
@@ -35,7 +35,12 @@ export function openAiMessages(
 export function openAiMessage(message: ChatMessage): Record<string, unknown> {
   return {
     role: message.role,
-    content: message.content,
+    content: message.role === "user" && message.images?.length
+      ? [
+          ...(message.content ? [{ type: "text", text: message.content }] : []),
+          ...message.images.map(image => ({ type: "image_url", image_url: { url: `data:${image.mimeType};base64,${image.data}` } })),
+        ]
+      : message.content,
     ...(message.toolCallId ? { tool_call_id: message.toolCallId } : {}),
     ...(message.role === "assistant" && message.thinking !== undefined
       ? { reasoning_content: message.thinking }
@@ -83,6 +88,11 @@ export function anthropicMessages(
                 : message.content,
             },
           ]
+        : message.role === "user" && message.images?.length
+          ? [
+              ...(message.content ? [{ type: "text", text: message.content }] : []),
+              ...message.images.map(image => ({ type: "image", source: { type: "base64", media_type: image.mimeType, data: image.data } })),
+            ]
         : message.modelBlocks
           ? [...message.modelBlocks]
           : [

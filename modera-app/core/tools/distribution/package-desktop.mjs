@@ -34,9 +34,12 @@ const electronVersion = JSON.parse(
 ).version;
 const dependencies = {};
 for (const name of Object.keys(pkg.dependencies))
-  dependencies[name] = JSON.parse(
-    await readFile(join(root, "node_modules", name, "package.json"), "utf8"),
-  ).version;
+  // The renderer bundles this workspace package; it is not a host runtime dependency.
+  // Resolving it from npm would fail because the UI package is local-only.
+  if (name !== "@modera/ui")
+    dependencies[name] = JSON.parse(
+      await readFile(join(root, "node_modules", name, "package.json"), "utf8"),
+    ).version;
 await writeFile(
   join(appDir, "package.json"),
   JSON.stringify(

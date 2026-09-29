@@ -173,6 +173,7 @@ function validateProfile(profile: StoredModelProfile): void {
   validateModelHeaders(profile.headers);
   for (const [model, config] of Object.entries(profile.modelConfigurations ?? {})) {
     if (!profile.models.includes(model)) throw new Error("Model configuration must belong to a selected model");
+    if (config.supportsImages !== undefined && typeof config.supportsImages !== "boolean") throw new Error("Invalid image capability override");
     if (config.reasoningEfforts && (!config.reasoningEfforts.length || config.reasoningEfforts.some(e => !REASONING_EFFORTS.includes(e)))) throw new Error("Invalid reasoning levels");
     if (config.defaultReasoningEffort && !(config.reasoningEfforts ?? REASONING_EFFORTS).includes(config.defaultReasoningEffort)) throw new Error("Default reasoning must be an enabled level");
   }

@@ -470,7 +470,7 @@ export class SurfaceService {
           this.layout(entry.parent, entry.id, entry.pendingBounds);
       }, 100);
     }
-    const themeSignature = JSON.stringify({ mode: bounds.mode, accent: bounds.accent, colors: bounds.colors });
+    const themeSignature = JSON.stringify({ mode: bounds.mode, accent: bounds.accent, colors: bounds.colors, themePluginId: bounds.themePluginId, components: bounds.components });
     if (
       bounds.accent &&
       (entry.themeSignature !== themeSignature || entry.themeReady !== true) &&
@@ -487,10 +487,16 @@ export class SurfaceService {
             const revision = ${revision};
             if ((globalThis.__moderaThemeRevision ?? 0) > revision) return;
             globalThis.__moderaThemeRevision = revision;
-            const theme = ${JSON.stringify({ mode: bounds.mode ?? "light", accent: bounds.accent, colors: bounds.colors ?? {} })};
+            const theme = ${JSON.stringify({ mode: bounds.mode ?? "light", accent: bounds.accent, colors: bounds.colors ?? {}, themePluginId: bounds.themePluginId, components: bounds.components })};
             const map = { page: ['--mu-page','--bg'], card: ['--mu-card','--surface'], control: ['--mu-control','--surface2'], ink: ['--mu-ink','--text'], muted: ['--mu-muted','--text-secondary','--text-muted','--muted'], line: ['--mu-line','--border','--border-strong'], soft: ['--mu-soft','--surface-hover','--hover','--selected'] };
+            Object.assign(map, { sidebar: ['--mu-theme-sidebar'], sidebarActive: ['--mu-theme-sidebar-active'], project: ['--mu-theme-project'], chatTint: ['--mu-theme-chat-tint'], thinking: ['--mu-theme-thinking'], tool: ['--mu-theme-tool'], settings: ['--mu-theme-settings'] });
             const declarations = ['color-scheme:' + theme.mode + '!important', ...['--accent','--mu-accent','--settings-primary','--settings-focus'].map(name => name + ':' + theme.accent + '!important')];
             for (const [token, names] of Object.entries(map)) if (theme.colors[token]) for (const name of names) declarations.push(name + ':' + theme.colors[token] + '!important');
+            if (theme.components) {
+              declarations.push('--mu-theme-radius:' + theme.components.radius + 'px!important');
+              declarations.push('--mu-theme-border-width:' + theme.components.borderWidth + 'px!important');
+              declarations.push('--mu-theme-shadow:' + (theme.components.surface === 'raised' ? '0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)' : 'none') + '!important');
+            }
             let style = document.getElementById('__modera-host-theme');
             if (!style) { style = document.createElement('style'); style.id = '__modera-host-theme'; document.head.append(style); }
             style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}';
@@ -500,7 +506,7 @@ export class SurfaceService {
           if (entry.themeSignature !== themeSignature || this.entries.get(entry.id) !== entry) return;
           entry.themeReady = true;
           entry.themeRetryCount = 0;
-          entry.view.webContents.send("frontend:theme-changed", { mode: bounds.mode ?? "light", accent: bounds.accent!, colors: bounds.colors ?? {} });
+          entry.view.webContents.send("frontend:theme-changed", { mode: bounds.mode ?? "light", accent: bounds.accent!, colors: bounds.colors ?? {}, ...(bounds.themePluginId ? { pluginId: bounds.themePluginId } : {}), ...(bounds.components ? { components: bounds.components } : {}) });
           if (entry.pendingBounds && this.entries.get(entry.id) === entry)
             this.layout(entry.parent, entry.id, entry.pendingBounds);
         })
@@ -611,7 +617,7 @@ export class SurfaceService {
         locale: entry.request.locale,
         slot: entry.slot,
         view,
-        ...(entry.pendingBounds ? { theme: { mode: entry.pendingBounds.mode ?? "light", accent: entry.pendingBounds.accent ?? "#3978f6", colors: entry.pendingBounds.colors ?? {} } } : {}),
+        ...(entry.pendingBounds ? { theme: { mode: entry.pendingBounds.mode ?? "light", accent: entry.pendingBounds.accent ?? "#3978f6", colors: entry.pendingBounds.colors ?? {}, ...(entry.pendingBounds.themePluginId ? { pluginId: entry.pendingBounds.themePluginId } : {}), ...(entry.pendingBounds.components ? { components: entry.pendingBounds.components } : {}) } } : {}),
         ...(entry.stage ? { stage: entry.stage } : {}),
         ...(entry.visible === undefined ? {} : { visible: entry.visible }),
       };

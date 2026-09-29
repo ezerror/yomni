@@ -311,3 +311,11 @@
 .mu-agent-terminal-input{display:flex;align-items:end;gap:8px;padding-top:10px;border-top:1px solid var(--mu-line)}
 .mu-agent-terminal-input>:first-child{flex:1;min-width:0}
 .mu-agent-terminal-input>button{flex:none}
+
+/* Declarative theme plugins may alter component material without selectors or CSS injection. */
+.mu-scope .mu-button,.mu-scope .mu-input,.mu-scope .mu-select-trigger,.mu-scope .mu-select-content,.mu-scope .mu-menu-content{border-radius:var(--mu-theme-radius,9px);border-width:var(--mu-theme-border-width,1px)}
+.mu-scope .mu-card,.mu-scope .mu-settings-panel,.mu-scope .mu-prompt-input,.mu-scope .mu-chat-app-sidebar,.mu-scope .mu-chat-app-main{border-radius:var(--mu-theme-radius,16px);border-width:var(--mu-theme-border-width,1px);box-shadow:var(--mu-theme-shadow,var(--mu-elevation))}
+.mu-scope .mu-chat-app-sidebar{background:var(--mu-theme-sidebar,var(--mu-card));border-color:var(--mu-line)}
+.mu-scope .mu-settings-workspace,.mu-scope .mu-settings-workspace-content{background:var(--mu-theme-settings,var(--mu-page))}
+.mu-scope .mu-settings-panel,.mu-scope .mu-card{background:var(--mu-card);border-color:var(--mu-line)}
+.mu-scope .mu-select-trigger,.mu-scope .mu-select-content,.mu-scope .mu-menu-content,.mu-scope .mu-input{background-color:var(--mu-control);border-color:var(--mu-line);color:var(--mu-ink)}

@@ -29,7 +29,23 @@ const locales = z.record(
     })
     .strict(),
 );
+const themeColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const themePalette = z.object({
+  accent: themeColor, page: themeColor, card: themeColor, control: themeColor,
+  ink: themeColor, muted: themeColor, line: themeColor, soft: themeColor,
+  sidebar: themeColor.optional(), sidebarActive: themeColor.optional(), project: themeColor.optional(),
+  chatTint: themeColor.optional(), thinking: themeColor.optional(), tool: themeColor.optional(), settings: themeColor.optional(),
+}).strict();
 const manifestSchema = z.object({
+  theme: z.object({
+    light: themePalette.optional(),
+    dark: themePalette.optional(),
+    chatBackground: z.object({
+      frontend: z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      asset: z.string().regex(/^[a-zA-Z0-9._/-]+\.(?:png|jpg|jpeg|webp)$/).refine(value => !value.includes("..") && !value.startsWith("/")),
+    }).strict().optional(),
+    components: z.object({ radius: z.number().min(0).max(24), borderWidth: z.number().min(0).max(3), surface: z.enum(["flat", "raised"]) }).strict(),
+  }).strict().refine(value => !!(value.light || value.dark), "A theme must provide a light or dark palette").optional(),
   agentGuidance: z.string().trim().min(1).max(2000).optional(),
   extensions: z
     .array(
@@ -267,6 +283,9 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     !Object.hasOwn(parsed.frontends ?? {}, parsed.settings.frontend)
   )
     throw new Error("Settings frontend must be declared");
+  if (parsed.theme?.chatBackground &&
+      !Object.hasOwn(parsed.frontends ?? {}, parsed.theme.chatBackground.frontend))
+    throw new Error("Theme background frontend must be declared");
   // Service names are `<owner>.<name>`, and a plugin id may itself contain dots,
   // so the owner is resolved with the same longest-match rule the registry uses
   // at call time — never the text before the first dot.

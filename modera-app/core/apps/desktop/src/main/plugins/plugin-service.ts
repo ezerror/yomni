@@ -193,6 +193,14 @@ export class PluginService {
       },
     };
   }
+  async themeBackground(owner: string, projectId: string): Promise<string | null> {
+    const background = this.sources.get(owner)?.manifest.theme?.chatBackground;
+    if (!background) return null;
+    const asset = await this.frontend(owner, projectId, background.frontend).read(background.asset);
+    if (!/^image\/(?:png|jpeg|webp)$/.test(asset.mime))
+      throw new Error("Theme background must be an image");
+    return `data:${asset.mime};base64,${Buffer.from(asset.body).toString("base64")}`;
+  }
   private listeners = new Set<
     (event: import("@modera/contracts").PluginUiChange) => void
   >();

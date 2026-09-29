@@ -100,6 +100,12 @@ export class ModelProfileService {
     ]);
     return withCatalogBudgets(profile, catalog.models);
   }
+  async supportsImages(profile: ModelProfile, model: string): Promise<boolean> {
+    const override = profile.modelConfigurations?.[model]?.supportsImages;
+    if (typeof override === "boolean") return override;
+    const catalog = await this.catalog.list();
+    return catalog.models.some(item => item.providerId === profile.providerId && item.id === model && item.input.includes("image"));
+  }
   createAdapter(
     profile: Awaited<ReturnType<ModelProfileService["resolve"]>>,
     input: StartRunInput,

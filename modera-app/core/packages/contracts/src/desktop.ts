@@ -80,6 +80,7 @@ export interface DesktopApi {
       plugins: readonly import("./plugins").PluginStatus[];
       errors: readonly { id: string; message: string }[];
     }>;
+    themeBackground(id: string, projectId: string): Promise<string | null>;
     importDirectory(): Promise<void>;
     prepareEnable(
       id: string,
