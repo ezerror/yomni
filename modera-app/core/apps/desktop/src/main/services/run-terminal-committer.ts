@@ -1,13 +1,11 @@
 import type {
   ChatMessage,
   PendingRunObservation,
-  RunEvent,
   RunId,
   SessionId,
 } from "@modera/contracts";
-import type { SessionEventJournal } from "@modera/agent-host";
 import type { RunCheckpointService } from "./run-checkpoint-service";
-import type { RunLiveState } from "./run-live-state";
+import type { RunEventPublisher } from "./run-event-publisher";
 
 interface TerminalIdentity {
   readonly sessionId: SessionId;
@@ -19,9 +17,7 @@ interface TerminalIdentity {
 export class RunTerminalCommitter {
   constructor(
     private readonly checkpoints: Pick<RunCheckpointService, "persistTerminal">,
-    private readonly journal: Pick<SessionEventJournal, "append">,
-    private readonly live: Pick<RunLiveState, "apply">,
-    private readonly emit: (event: RunEvent) => void,
+    private readonly events: Pick<RunEventPublisher, "publishCommitted">,
   ) {}
 
   async complete(
@@ -47,14 +43,14 @@ export class RunTerminalCommitter {
         error,
       );
     }
-    await this.publish(
+    await this.events.publishCommitted(
       {
         type: "run.completed",
         sessionId: input.sessionId,
         runId: input.runId,
         message: input.message,
       },
-      beforeEmit,
+      beforeEmit || undefined,
     );
   }
 
@@ -72,7 +68,7 @@ export class RunTerminalCommitter {
       ...(input.message ? { message: input.message } : {}),
       ...(input.error ? { error: input.error } : {}),
     });
-    await this.publish(
+    await this.events.publishCommitted(
       input.status === "cancelled"
         ? {
             type: "run.cancelled",
@@ -86,38 +82,5 @@ export class RunTerminalCommitter {
             message: input.error ?? "Run failed",
           },
     );
-  }
-
-  private async publish(
-    event: RunEvent,
-    beforeEmit?: (() => void) | void,
-  ): Promise<void> {
-    try {
-      await this.journal.append({
-        sessionId: event.sessionId,
-        runId: event.runId,
-        source: "kernel",
-        type: event.type,
-        payload: event,
-      });
-    } catch (error) {
-      console.warn(
-        "[RunTerminalCommitter] terminal event journal unavailable",
-        error,
-      );
-    }
-    try {
-      beforeEmit?.();
-    } catch (error) {
-      console.warn(
-        "[RunTerminalCommitter] post-commit handoff unavailable",
-        error,
-      );
-    }
-    try {
-      this.emit(this.live.apply(event));
-    } catch {
-      // A closed window cannot roll back the durable terminal state.
-    }
   }
 }

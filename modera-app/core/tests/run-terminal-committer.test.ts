@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChatMessage, RunId, SessionId } from "@modera/contracts";
 import { RunTerminalCommitter } from "../apps/desktop/src/main/services/run-terminal-committer";
+import { RunEventPublisher } from "../apps/desktop/src/main/services/run-event-publisher";
 import { TerminalPersistenceError } from "../apps/desktop/src/main/services/run-checkpoint-service";
 
 const sessionId = "session" as SessionId;
@@ -29,12 +30,8 @@ function harness() {
   const emit = vi.fn(() => {
     order.push("emit");
   });
-  const committer = new RunTerminalCommitter(
-    checkpoints as never,
-    journal as never,
-    live as never,
-    emit,
-  );
+  const events = new RunEventPublisher(journal as never, live as never, emit);
+  const committer = new RunTerminalCommitter(checkpoints as never, events);
   return { committer, checkpoints, journal, live, emit, order };
 }
 

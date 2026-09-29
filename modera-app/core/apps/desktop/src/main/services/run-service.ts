@@ -31,6 +31,7 @@ import {
   TerminalPersistenceError,
 } from "./run-checkpoint-service";
 import { RunTerminalCommitter } from "./run-terminal-committer";
+import { RunEventPublisher } from "./run-event-publisher";
 import { RunQueueContinuation } from "./run-queue-continuation";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
@@ -49,6 +50,7 @@ export class RunService {
   private readonly observations: RunObservationService;
   private readonly checkpoints: RunCheckpointService;
   private readonly terminal: RunTerminalCommitter;
+  private readonly events: RunEventPublisher;
   private readonly queue: SessionInputQueue;
   private readonly continuation: RunQueueContinuation;
   private readonly scheduling: SessionSchedulingService;
@@ -211,8 +213,8 @@ export class RunService {
   constructor(
     private readonly conversations: ConversationService,
     private readonly models: ModelProfileService,
-    private readonly journal: SessionEventJournal,
-    private readonly emit: RunEventSink,
+    journal: SessionEventJournal,
+    emit: RunEventSink,
     private readonly createAdapter: ModelAdapterFactory = (profile, input) =>
       models.createAdapter(profile, input),
     private readonly executor?: ToolExecutor,
@@ -235,6 +237,7 @@ export class RunService {
     },
   ) {
     this.runInputs = new RunInputService(models, attachments);
+    this.events = new RunEventPublisher(journal, this.live, emit);
     this.agentResolver = new RunAgentResolver(
       models.connections,
       this.createAgent,
@@ -252,8 +255,8 @@ export class RunService {
       conversations,
       this.runInputs,
       (runId) => this.registry.get(runId),
-      (event) => this.publish(event),
-      emit,
+      (event) => this.events.publish(event),
+      (event) => this.events.notify(event),
     );
     this.continuation = new RunQueueContinuation(
       conversations,
@@ -267,12 +270,7 @@ export class RunService {
       (id) => this.cancelSession(id),
     );
     this.checkpoints = new RunCheckpointService(conversations);
-    this.terminal = new RunTerminalCommitter(
-      this.checkpoints,
-      journal,
-      this.live,
-      emit,
-    );
+    this.terminal = new RunTerminalCommitter(this.checkpoints, this.events);
     this.observations = new RunObservationService(
       conversations,
       models,
@@ -392,15 +390,13 @@ export class RunService {
         // Storage can also fail while recording the failure. Preserve the checkpoint
         // and notify every projection without relying on the unavailable journal.
         try {
-          this.emit(
-            this.live.apply({
-              type: "run.failed",
-              sessionId: input.sessionId,
-              runId,
-              message:
-                "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。",
-            }),
-          );
+          this.events.notify({
+            type: "run.failed",
+            sessionId: input.sessionId,
+            runId,
+            message:
+              "任务状态保存失败；已停止执行。请检查存储，重新打开对话后确认恢复状态。",
+          });
         } catch {
           /* The window may already be closed. */
         }
@@ -453,7 +449,7 @@ export class RunService {
       async (messages) => {
         await this.conversations.appendToolTurn(input.sessionId, messages);
       },
-      (event) => this.publish(event),
+      (event) => this.events.publish(event),
     );
     const projection = new RunStreamProjector(
       input.sessionId,
@@ -462,7 +458,7 @@ export class RunService {
       messages,
       profile.connection?.kind === "agent",
       this.conversations,
-      (event) => this.publish(event),
+      (event) => this.events.publish(event),
       (event) => cliTools.accept(event),
     );
     try {
@@ -470,7 +466,7 @@ export class RunService {
         status: "running",
         updatedAt: new Date().toISOString(),
       });
-      await this.publish({
+      await this.events.publish({
         type: "run.started",
         sessionId: input.sessionId,
         runId,
@@ -606,14 +602,4 @@ export class RunService {
     }
   }
 
-  private async publish(event: RunEvent): Promise<void> {
-    await this.journal.append({
-      sessionId: event.sessionId,
-      runId: event.runId,
-      source: event.type.startsWith("model.") ? "model" : "kernel",
-      type: event.type,
-      payload: event,
-    });
-    this.emit(this.live.apply(event));
-  }
 }
