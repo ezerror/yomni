@@ -92,7 +92,8 @@ export async function setLayerEnabled(
   if (!document.has("version")) document.set("version", 1);
   const keys = ["profiles", profile, "plugins", id, "enabled"];
   if (enabled === null) {
-    document.deleteIn(keys);
+    // Removing the whole override is enough. Deleting its child first can
+    // leave a null scalar at `id`, making a later cleanup non-idempotent.
     document.deleteIn(["profiles", profile, "plugins", id]);
   } else {
     document.setIn(keys, enabled);

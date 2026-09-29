@@ -116,3 +116,15 @@ it("does not rewrite a malformed composition layer", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+it("can remove the same plugin override repeatedly without leaving a scalar", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-layer-remove-repeat-"));
+  try {
+    const path = join(root, "config.yml");
+    await setLayerEnabled(path, "default", "example.plugin", true);
+    await setLayerEnabled(path, "default", "example.plugin", null);
+    await setLayerEnabled(path, "default", "example.plugin", null);
+    expect(await readFile(path, "utf8")).not.toContain("example.plugin");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

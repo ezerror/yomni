@@ -635,6 +635,10 @@ export class PluginService {
     this.sources.set(source.manifest.id, source);
     this.origins.set(source.manifest.id, origin);
   }
+  private async savePreferences(next: Preferences): Promise<void> {
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
   private uninstallAwaitingRuntimeRemoval(id: string): boolean {
     return this.sources.has(id) &&
       !this.prefs.installed.some((item) => item.id === id) &&
@@ -1181,7 +1185,7 @@ export class PluginService {
   uninstall(id: string): Promise<void> {
     return this.serialize(async () => {
       if (this.pendingUninstallRefresh.has(id)) {
-        await this.finishUninstall(id);
+        await this.finishUninstallWithFeedback(id);
         return;
       }
       if (!this.sources.has(id))
@@ -1190,7 +1194,7 @@ export class PluginService {
       // adapter's in-memory removal failed. Retry that removal without
       // rewriting the intent or changing the original config-retention rule.
       if (this.uninstallAwaitingRuntimeRemoval(id)) {
-        await this.finishUninstall(id);
+        await this.finishUninstallWithFeedback(id);
         return;
       }
       const shipped = this.origins.get(id) === "bundled";
@@ -1232,10 +1236,23 @@ export class PluginService {
             }
           : {}),
       };
-      await writeJson(this.file, next);
-      this.prefs = next;
-      await this.finishUninstall(id);
+      await this.savePreferences(next);
+      await this.finishUninstallWithFeedback(id);
     });
+  }
+  private async finishUninstallWithFeedback(id: string): Promise<void> {
+    try {
+      await this.finishUninstall(id);
+    } catch (cause) {
+      console.error("[PluginService] uninstall cleanup incomplete", id, cause);
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-lifecycle",
+        "Plugin uninstall is incomplete. Retry uninstall; if it keeps failing, restart the app.",
+        true,
+        cause,
+      );
+    }
   }
   private async finishUninstall(id: string): Promise<void> {
     try {
@@ -1277,6 +1294,12 @@ export class PluginService {
         console.error("[PluginService] deferred config cleanup failed", id, cause);
       }
     }
+    if (
+      this.prefs.pendingCompositionDisable?.includes(id) ||
+      this.prefs.pendingGrantRevocation?.includes(id) ||
+      this.prefs.pendingConfigCleanup?.includes(id)
+    )
+      throw new Error("Plugin uninstall cleanup remains pending");
     this.pendingUninstallRefresh.delete(id);
   }
   close(): Promise<void> {

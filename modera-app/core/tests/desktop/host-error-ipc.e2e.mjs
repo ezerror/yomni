@@ -1,5 +1,5 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -166,6 +166,18 @@ try {
     ok: false,
     error: { code: "CONFLICT", source: "plugin-config", retryable: true },
   });
+  const compositionPath = join(data, "config.yml");
+  const composition = await readFile(compositionPath, "utf8");
+  await writeFile(compositionPath, "profiles: [\n");
+  try {
+    expect(await page.evaluate(() => window.modera.plugins.remove("example.typed")))
+      .toMatchObject({
+        ok: false,
+        error: { code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true },
+      });
+  } finally {
+    await writeFile(compositionPath, composition);
+  }
   expect(await page.evaluate(() => window.modera.plugins.remove("example.typed"))).toEqual({
     ok: true, value: undefined,
   });

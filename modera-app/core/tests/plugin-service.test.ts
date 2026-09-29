@@ -45,6 +45,28 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("does not stop a plugin when persisting uninstall intent fails", async () => {
+    const { root, directory, service, registry } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", null, true);
+    expect(registry.entries()).toHaveLength(1);
+    const previous = await readFile(join(root, "prefs.json"), "utf8");
+    const save = vi.spyOn(service as unknown as {
+      savePreferences: (next: unknown) => Promise<void>;
+    }, "savePreferences").mockRejectedValueOnce(new Error("preferences unavailable"));
+    try {
+      await expect(service.uninstall("example.local"))
+        .rejects.toThrow("preferences unavailable");
+      expect(await readFile(join(root, "prefs.json"), "utf8")).toBe(previous);
+      expect(registry.entries()).toHaveLength(1);
+      expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
+      await service.uninstall("example.local");
+      expect(registry.entries()).toHaveLength(0);
+    } finally {
+      save.mockRestore();
+      await service.close();
+    }
+  });
   it("clears project enablement during uninstall so reinstall cannot revive it", async () => {
     const { root, directory, service, projects } = await setup();
     await service.importDirectory(directory);
@@ -78,9 +100,10 @@ describe("local plugin service", () => {
     await service.setEnabled("example.local", null, true);
     const remove = vi.spyOn(service["runtime"], "remove");
     remove.mockRejectedValueOnce(new Error("adapter cleanup unavailable"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await expect(service.uninstall("example.local"))
-        .rejects.toThrow("adapter cleanup unavailable");
+        .rejects.toMatchObject({ code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true, cause: expect.any(Error) });
       expect(registry.entries()).toHaveLength(0);
       expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
         .pendingCompositionDisable).toEqual(["example.local"]);
@@ -96,6 +119,7 @@ describe("local plugin service", () => {
         .pendingCompositionDisable).toEqual([]);
     } finally {
       remove.mockRestore();
+      logged.mockRestore();
       await service.close();
     }
   });
@@ -105,9 +129,10 @@ describe("local plugin service", () => {
     await service.setEnabled("example.local", null, true);
     const refresh = vi.spyOn(service, "refresh");
     refresh.mockRejectedValueOnce(new Error("composition read unavailable"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await expect(service.uninstall("example.local"))
-        .rejects.toThrow("composition read unavailable");
+        .rejects.toMatchObject({ code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true, cause: expect.any(Error) });
       expect(registry.entries()).toHaveLength(0);
       await expect(service.importDirectory(directory))
         .rejects.toThrow("Plugin uninstall refresh must be retried");
@@ -118,6 +143,7 @@ describe("local plugin service", () => {
       expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
     } finally {
       refresh.mockRestore();
+      logged.mockRestore();
       await service.close();
     }
   });
@@ -127,8 +153,10 @@ describe("local plugin service", () => {
     await service.setEnabled("example.local", "one", true);
     vi.spyOn(service, "refresh")
       .mockRejectedValueOnce(new Error("composition read unavailable"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(service.uninstall("example.local"))
-      .rejects.toThrow("composition read unavailable");
+      .rejects.toMatchObject({ code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true });
+    logged.mockRestore();
     await service.close();
     const reopened = new PluginService(
       join(root, "prefs.json"),
@@ -160,13 +188,14 @@ describe("local plugin service", () => {
     );
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await service.uninstall("example.local");
+      await expect(service.uninstall("example.local"))
+        .rejects.toMatchObject({ code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true });
       expect(registry.entries()).toHaveLength(0);
       expect(service.list("one").plugins).toEqual([]);
       expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
         .pendingCompositionDisable).toEqual(["example.local"]);
       await expect(service.importDirectory(directory)).rejects.toThrow(
-        "project layer unavailable",
+        "Plugin uninstall refresh must be retried",
       );
       write.mockRestore();
       await service.close();
@@ -243,13 +272,14 @@ describe("local plugin service", () => {
       .mockRejectedValueOnce(failed);
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await service.uninstall("example.local");
+      await expect(service.uninstall("example.local"))
+        .rejects.toMatchObject({ code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true });
       expect(registry.entries()).toHaveLength(0);
       expect(service.list("one").plugins).toEqual([]);
       expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
         .pendingCompositionDisable).toEqual(["example.local"]);
       await expect(service.importDirectory(directory)).rejects.toThrow(
-        "composition store unavailable",
+        "Plugin uninstall refresh must be retried",
       );
       const reopened = new PluginService(
         join(root, "prefs.json"),
@@ -283,12 +313,13 @@ describe("local plugin service", () => {
       .mockRejectedValueOnce(failed);
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await service.uninstall("example.local");
+      await expect(service.uninstall("example.local"))
+        .rejects.toMatchObject({ code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true });
       expect(service.list("one").plugins).toEqual([]);
       expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
         .pendingGrantRevocation).toEqual(["example.local"]);
       await expect(service.importDirectory(directory)).rejects.toThrow(
-        "grant store unavailable",
+        "Plugin uninstall refresh must be retried",
       );
       const reopened = new PluginService(
         join(root, "prefs.json"),
@@ -334,12 +365,13 @@ describe("local plugin service", () => {
       .mockRejectedValueOnce(failed);
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await service.uninstall("example.local");
+      await expect(service.uninstall("example.local"))
+        .rejects.toMatchObject({ code: "INVALID_STATE", source: "plugin-lifecycle", retryable: true });
       expect(service.list("one").plugins).toEqual([]);
       expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
         .pendingConfigCleanup).toEqual(["example.local"]);
       await expect(service.importDirectory(directory)).rejects.toThrow(
-        "config store unavailable",
+        "Plugin uninstall refresh must be retried",
       );
       const reopened = new PluginService(
         join(root, "prefs.json"),
@@ -469,6 +501,8 @@ describe("local plugin service", () => {
     expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
     await service.uninstall("example.local");
     expect(registry.entries()).toHaveLength(0);
+    expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+      .pendingCompositionDisable).toEqual([]);
     expect((await localPluginSource(directory)).manifest.id).toBe(
       "example.local",
     );
