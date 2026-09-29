@@ -54,3 +54,33 @@ it("restores a typed plugin authorization error in the renderer realm", async ()
     retryable: true,
   });
 });
+
+it("restores a typed plugin configuration conflict in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        saveConfig: async () => ({
+          ok: false,
+          error: {
+            code: "CONFLICT",
+            source: "plugin-config",
+            message: "Configuration changed",
+            retryable: true,
+          },
+        }),
+      },
+    },
+  });
+  const error = await pluginApi.saveConfig({
+    id: "example.plugin",
+    projectId: null,
+    revision: 0,
+    overrides: {},
+  }).catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "CONFLICT",
+    source: "plugin-config",
+    retryable: true,
+  });
+});

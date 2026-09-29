@@ -103,18 +103,20 @@ export function registerPluginIpc(
     return plugins.config.read(value.id, value.projectId);
   });
   ipcMain.handle("plugins:save-config", (_event, input: unknown) => {
-    const value = configScope
-      .extend({
-        revision: z.number().int().nonnegative(),
-        overrides: z
-          .record(
-            z.union([z.string().max(4000), z.boolean(), z.number().finite()]),
-          )
-          .refine((v) => Object.keys(v).length <= 40),
-      })
-      .parse(input);
-    if (value.projectId !== null) project(value.projectId);
-    return plugins.updateConfig(value);
+    return hostIpcResult(async () => {
+      const value = configScope
+        .extend({
+          revision: z.number().int().nonnegative(),
+          overrides: z
+            .record(
+              z.union([z.string().max(4000), z.boolean(), z.number().finite()]),
+            )
+            .refine((v) => Object.keys(v).length <= 40),
+        })
+        .parse(input);
+      if (value.projectId !== null) project(value.projectId);
+      await plugins.updateConfig(value);
+    });
   });
   const changeSchema = z
     .object({

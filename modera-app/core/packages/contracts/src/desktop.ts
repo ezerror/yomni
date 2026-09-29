@@ -65,7 +65,7 @@ export interface DesktopApi {
     ): Promise<import("./plugin-config").PluginConfigSnapshot>;
     saveConfig(
       input: import("./plugin-config").PluginConfigUpdate,
-    ): Promise<void>;
+    ): Promise<HostResult<void>>;
     uiList(
       projectId: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;

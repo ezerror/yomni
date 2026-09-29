@@ -90,7 +90,11 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
       revision: 1,
       overrides: {},
     }),
-  ).rejects.toThrow("CONFIG_CONFLICT");
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    source: "plugin-config",
+    retryable: true,
+  });
   await store.update({
     id: manifest.id,
     projectId: "p",

@@ -7,6 +7,7 @@ import {
   type PluginConfigValues,
 } from "@modera/contracts";
 import { Button, DialogNotice, Input, Select, Switch } from "@modera/ui";
+import { pluginApi } from "../../../app/plugin-api";
 
 export function PluginConfigForm({
   manifest,
@@ -91,7 +92,7 @@ function ConfigEditor({
     setError("");
     setSaved(false);
     try {
-      await window.modera.plugins.saveConfig({
+      await pluginApi.saveConfig({
         id: manifest.id,
         projectId: scope,
         revision: snapshot.revision,
@@ -114,7 +115,7 @@ function ConfigEditor({
         setError("");
         setSaved(false);
         try {
-          await window.modera.plugins.saveConfig({
+          await pluginApi.saveConfig({
             id: manifest.id,
             projectId: scope,
             revision: snapshot.revision,

@@ -82,6 +82,7 @@ try {
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
+    config: { label: { type: "string", title: "Label", default: "initial" } },
   }));
   await writeFile(join(pluginDirectory, "index.cjs"), "exports.activate = async () => ({});\n");
   await app.evaluate(({ dialog }, path) => {
@@ -106,6 +107,22 @@ try {
       (item) => item.manifest.id === "example.typed",
     )?.effectiveEnabled,
   )).toBe(true);
+  const config = await page.evaluate(() =>
+    window.modera.plugins.config("example.typed", null),
+  );
+  expect(await page.evaluate((revision) =>
+    window.modera.plugins.saveConfig({
+      id: "example.typed", projectId: null, revision,
+      overrides: { label: "updated" },
+    }), config.revision)).toEqual({ ok: true, value: undefined });
+  expect(await page.evaluate((revision) =>
+    window.modera.plugins.saveConfig({
+      id: "example.typed", projectId: null, revision,
+      overrides: { label: "stale" },
+    }), config.revision)).toMatchObject({
+    ok: false,
+    error: { code: "CONFLICT", source: "plugin-config", retryable: true },
+  });
   expect(await page.evaluate(() => window.modera.plugins.remove("example.typed"))).toEqual({
     ok: true, value: undefined,
   });

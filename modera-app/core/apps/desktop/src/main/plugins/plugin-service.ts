@@ -315,7 +315,8 @@ export class PluginService {
     this.grants = new GrantLedger(options.grantsFile ?? `${file}.grants.json`);
     this.config = new PluginConfigStore(file + ".config.json", (id) => {
       const source = this.sources.get(id);
-      if (!source) throw new Error("Plugin not found");
+      if (!source)
+        throw new HostError("NOT_FOUND", "plugin-config", "Plugin not found", false);
       return source.manifest;
     });
     this.runtime = new PluginRuntime(
