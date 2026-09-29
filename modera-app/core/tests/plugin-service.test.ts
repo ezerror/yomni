@@ -1,7 +1,7 @@
-import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ToolRegistry } from "@modera/agent-host";
 import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
 import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin-source";
@@ -45,6 +45,20 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("does not persist or retain a plugin when import refresh fails", async () => {
+    const { root, directory, service } = await setup();
+    vi.spyOn(service, "refresh")
+      .mockRejectedValueOnce(new Error("composition unavailable"));
+    await expect(service.importDirectory(directory)).rejects.toThrow(
+      "composition unavailable",
+    );
+    await expect(stat(join(root, "prefs.json"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    expect(service.list("one").plugins).toEqual([]);
+    await service.importDirectory(directory);
+    expect(service.list("one").plugins).toHaveLength(1);
+  });
   it("starts the exact app-shipped core source with declared permissions", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-core-trust-"));
     roots.push(root);

@@ -835,10 +835,36 @@ export class PluginService {
         await this.grants.revoke(id);
         await this.writeLayer(this.globalCompositionPath, id, false);
       }
-      await writeJson(this.file, next);
-      this.prefs = next;
-      this.register(source, "installed");
-      await this.refresh();
+      let registered = false;
+      try {
+        this.register(source, "installed");
+        registered = true;
+        await this.refresh();
+        await writeJson(this.file, next);
+        this.prefs = next;
+      } catch (cause) {
+        if (registered) {
+          const rollbackErrors: unknown[] = [];
+          try {
+            await this.runtime.remove(id);
+          } catch (error) {
+            rollbackErrors.push(error);
+          }
+          this.sources.delete(id);
+          this.origins.delete(id);
+          try {
+            await this.refresh();
+          } catch (error) {
+            rollbackErrors.push(error);
+          }
+          if (rollbackErrors.length)
+            throw new AggregateError(
+              [cause, ...rollbackErrors],
+              "Plugin import and rollback failed",
+            );
+        }
+        throw cause;
+      }
     });
   }
   /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
