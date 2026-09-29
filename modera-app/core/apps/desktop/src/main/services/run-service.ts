@@ -1,11 +1,5 @@
-import { CliToolProjection } from "../connections/tool-projection";
-import {
-  ModelLimitError,
-  ModelStreamInterruptedError,
-} from "@modera/contracts";
 import type { AgentRuntimeFactory } from "@modera/contracts";
 import type { RunAttachmentPort } from "./run-attachment-port";
-import { randomUUID } from "node:crypto";
 import type {
   SessionId,
   ChatMessage,
@@ -18,7 +12,6 @@ import type {
 import { SessionEventJournal, type ToolExecutor } from "@modera/agent-host";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
-import { RunStreamProjector } from "./run-stream-projector";
 import { RunLiveState } from "./run-live-state";
 import { RunInputService } from "./run-input-service";
 import {
@@ -26,15 +19,13 @@ import {
   type SessionCleanupDelivery,
 } from "./session-cleanup-service";
 import { RunObservationService } from "./run-observation-service";
-import {
-  RunCheckpointService,
-  TerminalPersistenceError,
-} from "./run-checkpoint-service";
+import { RunCheckpointService } from "./run-checkpoint-service";
 import { RunTerminalCommitter } from "./run-terminal-committer";
 import { RunEventPublisher } from "./run-event-publisher";
 import { RunQueueContinuation } from "./run-queue-continuation";
 import { RunQueuedInterruption } from "./run-queued-interruption";
 import { RunStartService } from "./run-start-service";
+import { RunExecutionService } from "./run-execution-service";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
@@ -45,7 +36,6 @@ import {
 export type { ModelAdapterFactory } from "./run-agent-resolver";
 
 export type RunEventSink = (event: RunEvent) => void;
-type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 export class RunService {
   private readonly runInputs: RunInputService;
   private readonly cleanup: SessionCleanupService;
@@ -57,6 +47,7 @@ export class RunService {
   private readonly continuation: RunQueueContinuation;
   private readonly interruption: RunQueuedInterruption;
   private readonly starter: RunStartService;
+  private readonly execution: RunExecutionService;
   private readonly scheduling: SessionSchedulingService;
   private readonly agentResolver: RunAgentResolver;
   private readonly registry = new RunRegistry();
@@ -233,6 +224,17 @@ export class RunService {
       (id) => this.registry.hasActiveSession(id as SessionId),
       observeRun,
     );
+    this.execution = new RunExecutionService(
+      conversations,
+      this.events,
+      this.agentResolver,
+      this.queue,
+      this.observations,
+      this.terminal,
+      this.registry,
+      (input) => this.continuation.continue(input),
+      Boolean(observeRun),
+    );
   }
 
   async list(): Promise<readonly RunSnapshot[]> {
@@ -266,7 +268,7 @@ export class RunService {
       await this.starter.prepare(input, queued);
     try {
       if (token) this.registry.release(input.sessionId, token);
-      const execution = this.execute(
+      const execution = this.execution.execute(
         input,
         runId,
         messages,
@@ -321,172 +323,4 @@ export class RunService {
     this.observations.cancelSession(sessionId);
     this.registry.cancelSession(sessionId);
   }
-
-  private async execute(
-    input: StartRunInput,
-    runId: RunId,
-    messages: readonly ChatMessage[],
-    profile: ResolvedProfile,
-    controller: AbortController,
-    workspacePath?: string,
-  ): Promise<void> {
-    const cliTools = new CliToolProjection(
-      input.sessionId,
-      runId,
-      async (messages) => {
-        await this.conversations.appendToolTurn(input.sessionId, messages);
-      },
-      (event) => this.events.publish(event),
-    );
-    const projection = new RunStreamProjector(
-      input.sessionId,
-      runId,
-      input.selection.model,
-      messages,
-      profile.connection?.kind === "agent",
-      this.conversations,
-      (event) => this.events.publish(event),
-      (event) => cliTools.accept(event),
-    );
-    try {
-      await this.conversations.updateRun(input.sessionId, runId, {
-        status: "running",
-        updatedAt: new Date().toISOString(),
-      });
-      await this.events.publish({
-        type: "run.started",
-        sessionId: input.sessionId,
-        runId,
-      });
-      const loop = await this.agentResolver.resolve(
-        profile,
-        input,
-        runId,
-        async (finishing) => {
-          const active = this.registry.get(runId);
-          const steers = await this.queue.steers(input.sessionId);
-          if (finishing && active && !steers.length)
-            active.acceptingInput = false;
-          return steers;
-        },
-      );
-      const checkpoint = (await this.conversations.get(input.sessionId))
-        ?.contextCheckpoint;
-      for await (const event of loop.run({
-        ...(checkpoint ? { contextCheckpoint: checkpoint } : {}),
-        projectId: input.projectId,
-        sessionId: input.sessionId,
-        runId,
-        messages,
-        tools: [],
-        ...(workspacePath ? { workspacePath } : {}),
-        signal: controller.signal,
-      })) {
-        if (await projection.accept(event)) break;
-      }
-      await cliTools.finish();
-      if (controller.signal.aborted)
-        throw new DOMException("Aborted", "AbortError");
-      const assistantMessage: ChatMessage = {
-        id: randomUUID(),
-        role: "assistant",
-        content: projection.content,
-        createdAt: new Date().toISOString(),
-        thinking: projection.thinking,
-        ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
-        metrics: projection.metrics.snapshot(),
-        outcome: "completed",
-        ...(projection.phase ? { phase: projection.phase } : {}),
-      };
-      const startMessage = [...messages]
-        .reverse()
-        .find((message) => message.role === "user");
-      if (this.observations.enabled && profile.connection?.kind !== "agent") {
-        if (startMessage)
-          await this.observations
-            .enqueue({
-              projectId: input.projectId,
-              sessionId: input.sessionId,
-              runId,
-              startMessageId: startMessage.id,
-              endMessageId: assistantMessage.id,
-              selection: input.selection,
-            })
-            .catch((error) => console.warn("[Observation enqueue]", error));
-      }
-      await this.terminal.complete(
-        {
-          sessionId: input.sessionId,
-          projectId: input.projectId,
-          runId,
-          message: assistantMessage,
-          ...(this.observeRun &&
-          startMessage &&
-          profile.connection?.kind !== "agent"
-            ? {
-                observation: {
-                  runId,
-                  startMessageId: startMessage.id,
-                  endMessageId: assistantMessage.id,
-                  selection: input.selection,
-                },
-              }
-            : {}),
-        },
-        async () => {
-          const active = this.registry.get(runId);
-          if (active) active.acceptingInput = false;
-          return () => {
-            this.registry.deactivate(runId);
-            void this.continuation.continue(input);
-          };
-        },
-      );
-    } catch (error) {
-      // The original terminal identity stays pending until storage can confirm it.
-      // Never reinterpret an ambiguous commit as a new model failure.
-      if (error instanceof TerminalPersistenceError) throw error;
-      await cliTools.finish();
-      const cancelled =
-        controller.signal.aborted ||
-        (error instanceof Error && error.name === "AbortError");
-      const failureUsage =
-        error instanceof ModelStreamInterruptedError
-          ? error.usage
-          : error instanceof ModelLimitError
-            ? error.recovery?.usage
-            : undefined;
-      if (failureUsage) projection.metrics.setUsage(failureUsage);
-      const partial =
-        projection.content || projection.thinking
-          ? ({
-              id: randomUUID(),
-              role: "assistant",
-              content: projection.content,
-              thinking: projection.thinking,
-              createdAt: new Date().toISOString(),
-              metrics: projection.metrics.snapshot(),
-              outcome: cancelled ? "cancelled" : "failed",
-              ...(projection.phase ? { phase: projection.phase } : {}),
-            } satisfies ChatMessage)
-          : undefined;
-      const status = cancelled ? "cancelled" : "failed";
-      const terminalError = cancelled
-        ? undefined
-        : error instanceof Error
-          ? error.message
-          : String(error);
-      await this.terminal.stop({
-        sessionId: input.sessionId,
-        projectId: input.projectId,
-        runId,
-        status,
-        ...(partial ? { message: partial } : {}),
-        ...(terminalError ? { error: terminalError } : {}),
-      });
-    } finally {
-      this.registry.deactivate(runId);
-    }
-  }
-
 }
