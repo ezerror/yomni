@@ -37,15 +37,25 @@ export class RunAgentResolver {
     runId: RunId,
     takeInput: NonNullable<AgentRuntimeDependencies["takeInput"]>,
   ): Promise<AgentRuntime> {
-    if (profile.connection?.kind === "agent") {
-      if (!this.connections)
-        throw new HostError(
-          "CONNECTION_FAILED",
-          "run-agent",
-          "Agent 连接服务不可用",
-          false,
-        );
-      return this.connections.runtime(profile.id, input);
+    switch (profile.connection?.kind) {
+      case "agent":
+        if (!this.connections)
+          throw new HostError(
+            "CONNECTION_FAILED",
+            "run-agent",
+            "Agent 连接服务不可用",
+            false,
+          );
+        return this.connections.runtime(profile.id, input);
+      case undefined:
+      case "api":
+      case "account":
+        break;
+      default: {
+        const unhandled: never = profile.connection;
+        void unhandled;
+        throw new HostError("INVALID_STATE", "run-agent", "不支持的 Agent 连接", false);
+      }
     }
     const model = this.createAdapter(profile, input);
     return this.createAgent({

@@ -79,4 +79,16 @@ describe("RunAgentResolver", () => {
     expect(createAgent).not.toHaveBeenCalled();
     expect(createAdapter).not.toHaveBeenCalled();
   });
+
+  it("fails closed for an unrecognized connection kind", async () => {
+    const createAgent = vi.fn(() => runtime);
+    const createAdapter = vi.fn();
+    const resolver = new RunAgentResolver(undefined, createAgent, createAdapter as never);
+    await expect(resolver.resolve(
+      { id: "profile", connection: { kind: "future" } } as never,
+      input, runId, async () => [],
+    )).rejects.toMatchObject({ code: "INVALID_STATE", source: "run-agent" });
+    expect(createAgent).not.toHaveBeenCalled();
+    expect(createAdapter).not.toHaveBeenCalled();
+  });
 });

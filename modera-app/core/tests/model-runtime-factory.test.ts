@@ -101,6 +101,18 @@ describe("ModelRuntimeFactory", () => {
     expect(createApi).not.toHaveBeenCalled();
   });
 
+  it("fails closed for an unrecognized persisted connection kind", () => {
+    const createApi = vi.fn();
+    const factory = new ModelRuntimeFactory(() => undefined, createApi);
+    expect(() => factory.create({
+      ...profile,
+      connection: { kind: "future" },
+    } as unknown as typeof profile, input)).toThrowError(expect.objectContaining({
+      code: "INVALID_STATE", source: "model-runtime",
+    }));
+    expect(createApi).not.toHaveBeenCalled();
+  });
+
   it("does not start an account stream after cancellation during adapter acquisition", async () => {
     let release!: (adapter: ModelAdapter) => void;
     const adapterReady = new Promise<ModelAdapter>((resolve) => { release = resolve; });
