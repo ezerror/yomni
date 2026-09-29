@@ -80,10 +80,14 @@ export async function setLayerEnabled(
   let text = "";
   try {
     text = await readFile(path, "utf8");
-  } catch {
-    /* A user layer does not exist until the first change. */
+  } catch (cause) {
+    // Only a missing user layer may be created. An unreadable existing layer
+    // must not be silently replaced with a fresh document.
+    if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
   }
   const document = parseDocument(text);
+  if (document.errors.length)
+    throw new Error("Invalid composition layer: " + document.errors[0]!.message);
   if (!document.has("version")) document.set("version", 1);
   const keys = ["profiles", profile, "plugins", id, "enabled"];
   if (enabled === null) {
