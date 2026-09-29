@@ -1,6 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile } from "node:fs/promises";
 import { parse, parseDocument } from "yaml";
+import { writeAtomicText } from "../infrastructure/atomic-file";
 import {
   parseCompositionDocument,
   type CompositionLayer,
@@ -93,6 +93,5 @@ export async function setLayerEnabled(
     document.setIn(keys, enabled);
   }
   // A project layer lives in a directory that may not exist yet.
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, document.toString(), "utf8");
+  await writeAtomicText(path, document.toString());
 }

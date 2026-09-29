@@ -10,6 +10,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { writeJson } from "../apps/desktop/src/main/infrastructure/atomic-json";
+import { setLayerEnabled } from "../apps/desktop/src/main/plugins/composition-store";
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
   return { ...actual, rename: vi.fn(actual.rename) };
@@ -51,6 +52,29 @@ it("permanent replacement failure preserves the original and cleans its own temp
     await expect(writeJson(path, { next: true })).rejects.toThrow("denied");
     expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ old: true });
     expect(await readdir(root)).toEqual(["state.json"]);
+  } finally {
+    vi.mocked(rename).mockReset();
+    const actual =
+      await vi.importActual<typeof import("node:fs/promises")>(
+        "node:fs/promises",
+      );
+    vi.mocked(rename).mockImplementation(actual.rename);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("preserves the previous composition layer when replacement fails", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-layer-fail-"));
+  try {
+    const path = join(root, "config.yml");
+    const original = "# user comment\nversion: 1\nprofiles:\n  default:\n    plugins:\n      example.plugin:\n        enabled: true\n";
+    await writeFile(path, original);
+    vi.mocked(rename).mockRejectedValue(
+      Object.assign(new Error("denied"), { code: "EACCES" }),
+    );
+    await expect(setLayerEnabled(path, "default", "example.plugin", false))
+      .rejects.toThrow("denied");
+    expect(await readFile(path, "utf8")).toBe(original);
+    expect(await readdir(root)).toEqual(["config.yml"]);
   } finally {
     vi.mocked(rename).mockReset();
     const actual =
