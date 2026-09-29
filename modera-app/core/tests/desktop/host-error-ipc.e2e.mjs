@@ -65,6 +65,15 @@ try {
     ok: false,
     error: { code: "INVALID_STATE", source: "session-update", retryable: false },
   });
+  expect(await page.evaluate(() => window.modera.conversations.delete("invalid"))).toEqual({
+    ok: false,
+    error: {
+      code: "INVALID_STATE",
+      source: "session-delete",
+      message: "无效的对话删除请求",
+      retryable: false,
+    },
+  });
   expect(await page.evaluate(() => window.modera.plugins.remove("example.missing"))).toEqual({
     ok: false,
     error: {

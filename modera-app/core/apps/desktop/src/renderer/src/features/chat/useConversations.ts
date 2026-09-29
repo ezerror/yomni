@@ -91,8 +91,8 @@ export function useConversations(projectId: string) {
     id: SessionId,
     forgetDerivedData = false,
   ): Promise<void> {
+    await conversationApi.delete(id, forgetDerivedData);
     cache.current.delete(id);
-    await window.modera.conversations.delete(id, forgetDerivedData);
     removeComposerDraft(projectId, id);
     if (activeRef.current?.id === id) {
       selectionVersion.current += 1;

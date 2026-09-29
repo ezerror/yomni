@@ -12,3 +12,15 @@ it("restores a typed session update failure in the renderer", async () => {
   } } });
   await expect(conversationApi.update("missing" as never, { title: "New title" })).rejects.toBeInstanceOf(RemoteHostError);
 });
+
+it("restores a typed session deletion failure in the renderer", async () => {
+  vi.stubGlobal("window", { modera: { conversations: {
+    delete: async () => ({ ok: false, error: {
+      code: "INVALID_STATE", source: "session-delete", message: "无效的对话删除请求", retryable: false,
+    } }),
+  } } });
+  await expect(conversationApi.delete("missing" as never)).rejects.toMatchObject({
+    code: "INVALID_STATE",
+    source: "session-delete",
+  });
+});

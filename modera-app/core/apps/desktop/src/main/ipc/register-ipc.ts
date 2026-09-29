@@ -198,18 +198,22 @@ export function registerIpc(
       return conversations.update(id as SessionId, patch as ConversationPatch);
     });
   });
-  ipcMain.handle("conversations:delete", async (_event, input: unknown) => {
-    const request = z
-      .union([
-        idSchema.transform((id) => ({ id, forgetDerivedData: false })),
-        z.object({ id: idSchema, forgetDerivedData: z.boolean() }).strict(),
-      ])
-      .parse(input);
-    await runs.deleteSession(
-      request.id as SessionId,
-      request.forgetDerivedData,
-    );
-  });
+  ipcMain.handle("conversations:delete", (_event, input: unknown) =>
+    hostIpcResult(async () => {
+      const request = z
+        .union([
+          idSchema.transform((id) => ({ id, forgetDerivedData: false })),
+          z.object({ id: idSchema, forgetDerivedData: z.boolean() }).strict(),
+        ])
+        .safeParse(input);
+      if (!request.success)
+        throw new HostError("INVALID_STATE", "session-delete", "无效的对话删除请求", false);
+      await runs.deleteSession(
+        request.data.id as SessionId,
+        request.data.forgetDerivedData,
+      );
+    }),
+  );
   ipcMain.handle("conversations:create", (_event, input: unknown) =>
     conversations.create(projectId(input)),
   );

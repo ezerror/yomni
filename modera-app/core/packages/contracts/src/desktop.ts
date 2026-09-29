@@ -153,7 +153,7 @@ export interface DesktopApi {
     create(projectId: string): Promise<Conversation>;
     get(id: SessionId): Promise<Conversation | null>;
     update(id: SessionId, patch: ConversationPatch): Promise<HostResult<Conversation>>;
-    delete(id: SessionId, forgetDerivedData?: boolean): Promise<void>;
+    delete(id: SessionId, forgetDerivedData?: boolean): Promise<HostResult<void>>;
   };
   readonly connections: import("./connections").ConnectionsApi;
   readonly vendorAccounts: {
