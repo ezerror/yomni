@@ -74,6 +74,11 @@ try {
       ok: false,
       error: { code: "NOT_FOUND", source: "plugin-market", retryable: false },
     });
+  expect(await page.evaluate(() => window.modera.plugins.revisions.install("11111111-1111-4111-8111-111111111111")))
+    .toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND", source: "plugin-revision", retryable: false },
+    });
   expect(await page.evaluate(() => window.modera.plugins.setEnabled("example.missing", null, true))).toEqual({
     ok: false,
     error: {

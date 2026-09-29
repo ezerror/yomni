@@ -20,7 +20,7 @@ import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { SettingsPage } from "@modera/ui/settings";
-import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
+import { pluginApi, pluginMarketApi, pluginRevisionApi } from "../../../app/plugin-api";
 
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
@@ -244,7 +244,7 @@ function InstalledPluginsPage({
             );
           }}
           onReplaceRevision={(id) => {
-            void perform(() => window.modera.plugins.revisions.replace(id));
+            void perform(() => pluginRevisionApi.replace(id));
           }}
         />
       ) : selected?.kind === "mcp" ? (

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RevisionPreview } from "@modera/contracts";
 import { Button, DialogNotice } from "@modera/ui";
+import { pluginRevisionApi } from "../../../app/plugin-api";
 
 export function PluginRevisionPreview({ id }: { id: string }) {
   const { t } = useTranslation("core");
@@ -26,7 +27,7 @@ export function PluginRevisionPreview({ id }: { id: string }) {
     setBusy(true);
     setError("");
     try {
-      await window.modera.plugins.revisions.preview(id);
+      await pluginRevisionApi.preview(id);
       setResults(await window.modera.plugins.revisions.previews(id));
     } catch (cause) {
       setError(String(cause));

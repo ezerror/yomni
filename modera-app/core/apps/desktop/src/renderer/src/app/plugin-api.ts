@@ -6,6 +6,7 @@ import {
 
 type Plugins = DesktopApi["plugins"];
 type Market = Plugins["market"];
+type Revisions = Plugins["revisions"];
 const unwrap = async <T>(promise: Promise<HostResult<T>>): Promise<T> =>
   unwrapHostResult(await promise);
 
@@ -32,4 +33,15 @@ export const pluginMarketApi = {
     unwrap(window.modera.plugins.market.install(...args)),
   rollback: (...args: Parameters<Market["rollback"]>) =>
     unwrap(window.modera.plugins.market.rollback(...args)),
+};
+
+export const pluginRevisionApi = {
+  prepare: (...args: Parameters<Revisions["prepare"]>) =>
+    unwrap(window.modera.plugins.revisions.prepare(...args)),
+  install: (...args: Parameters<Revisions["install"]>) =>
+    unwrap(window.modera.plugins.revisions.install(...args)),
+  replace: (...args: Parameters<Revisions["replace"]>) =>
+    unwrap(window.modera.plugins.revisions.replace(...args)),
+  preview: (...args: Parameters<Revisions["preview"]>) =>
+    unwrap(window.modera.plugins.revisions.preview(...args)),
 };

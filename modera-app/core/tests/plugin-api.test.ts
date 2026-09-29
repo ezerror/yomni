@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RemoteHostError } from "@modera/contracts";
-import { pluginApi, pluginMarketApi } from "../apps/desktop/src/renderer/src/app/plugin-api";
+import { pluginApi, pluginMarketApi, pluginRevisionApi } from "../apps/desktop/src/renderer/src/app/plugin-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -186,5 +186,33 @@ it("restores a stale market selection error in the renderer realm", async () => 
     code: "CONFLICT",
     source: "plugin-market",
     retryable: true,
+  });
+});
+
+it("restores a revision validation error in the renderer realm", async () => {
+  vi.stubGlobal("window", {
+    modera: {
+      plugins: {
+        revisions: {
+          replace: async () => ({
+            ok: false,
+            error: {
+              code: "INVALID_STATE",
+              source: "plugin-revision",
+              message: "Candidate is not validated",
+              retryable: false,
+            },
+          }),
+        },
+      },
+    },
+  });
+  const error = await pluginRevisionApi.replace("11111111-1111-4111-8111-111111111111")
+    .catch((cause) => cause);
+  expect(error).toBeInstanceOf(RemoteHostError);
+  expect(error).toMatchObject({
+    code: "INVALID_STATE",
+    source: "plugin-revision",
+    retryable: false,
   });
 });

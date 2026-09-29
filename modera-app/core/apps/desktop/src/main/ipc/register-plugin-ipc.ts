@@ -7,6 +7,7 @@ import { EnableTickets } from "../plugins/enable-tickets";
 import { HostError } from "../infrastructure/host-error";
 import { hostIpcResult } from "./host-ipc-result";
 import type { PluginRevisionService } from "../plugins/plugin-revision-service";
+import { RevisionError } from "../plugins/plugin-revisions";
 import {
   marketSourceSchema,
   type PluginMarket,
@@ -64,32 +65,44 @@ export function registerPluginIpc(
     if (!revisions) throw new Error("Revision service unavailable");
     return revisions;
   };
-  ipcMain.handle("plugins:revisions:prepare", (_event, input: unknown) => {
-    const value = z
-      .object({
-        sources: z
-          .record(z.string().max(8 * 1024 * 1024))
-          .refine((files) => Object.keys(files).length <= 512),
-        parent: z.string().uuid().optional(),
-      })
-      .strict()
-      .parse(input);
-    return revisionService().prepare({
-      sources: value.sources,
-      ...(value.parent ? { parent: value.parent } : {}),
+  const revisionResult = <T>(operation: () => Promise<T>) =>
+    hostIpcResult(async () => {
+      try {
+        return await operation();
+      } catch (error) {
+        if (error instanceof RevisionError)
+          throw new HostError(error.code, "plugin-revision", error.message, error.retryable, error);
+        throw error;
+      }
     });
-  });
+  ipcMain.handle("plugins:revisions:prepare", (_event, input: unknown) =>
+    revisionResult(() => {
+      const value = z
+        .object({
+          sources: z
+            .record(z.string().max(8 * 1024 * 1024))
+            .refine((files) => Object.keys(files).length <= 512),
+          parent: z.string().uuid().optional(),
+        })
+        .strict()
+        .parse(input);
+      return revisionService().prepare({
+        sources: value.sources,
+        ...(value.parent ? { parent: value.parent } : {}),
+      });
+    }),
+  );
   ipcMain.handle("plugins:revisions:list", (_event, input: unknown) =>
     revisionService().list(idSchema.parse(input)),
   );
   ipcMain.handle("plugins:revisions:install", (_event, input: unknown) =>
-    revisionService().install(z.string().uuid().parse(input)),
+    revisionResult(() => revisionService().install(z.string().uuid().parse(input))),
   );
   ipcMain.handle("plugins:revisions:replace", (_event, input: unknown) =>
-    revisionService().replace(z.string().uuid().parse(input)),
+    revisionResult(() => revisionService().replace(z.string().uuid().parse(input))),
   );
   ipcMain.handle("plugins:revisions:preview", (_event, input: unknown) =>
-    revisionService().preview(z.string().uuid().parse(input)),
+    revisionResult(() => revisionService().preview(z.string().uuid().parse(input))),
   );
   ipcMain.handle("plugins:revisions:previews", (_event, input: unknown) =>
     revisionService().previews(z.string().uuid().parse(input)),

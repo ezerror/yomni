@@ -8,6 +8,18 @@ import { writeJson } from "../infrastructure/atomic-json";
 import type { PluginRevision, RevisionFiles } from "@modera/contracts";
 export type { PluginRevision, RevisionFiles } from "@modera/contracts";
 
+/** Expected revision-state failures, independent of Electron transport. */
+export class RevisionError extends Error {
+  constructor(
+    readonly code: "NOT_FOUND" | "INVALID_STATE" | "CONFLICT",
+    message: string,
+    readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = "RevisionError";
+  }
+}
+
 /** Supplied by the host, never by the candidate. Must not evaluate candidate code. */
 export type RevisionBuilder = (
   sources: RevisionFiles,
@@ -157,9 +169,15 @@ export class PluginRevisionStore {
   }
 
   async get(id: string): Promise<PluginRevision> {
-    const record = JSON.parse(
-      await readFile(join(this.directory(id), "revision.json"), "utf8"),
-    ) as PluginRevision;
+    let contents: string;
+    try {
+      contents = await readFile(join(this.directory(id), "revision.json"), "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT")
+        throw new RevisionError("NOT_FOUND", "Revision not found", false);
+      throw error;
+    }
+    const record = JSON.parse(contents) as PluginRevision;
     if (record.id !== id || record.schemaVersion !== 1)
       throw new Error("Invalid revision record");
     return record;
@@ -181,7 +199,7 @@ export class PluginRevisionStore {
         if (record.pluginId === pluginId) records.push(record);
       } catch (error) {
         // A process may exit after allocating a directory but before its first record.
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        if (!(error instanceof RevisionError && error.code === "NOT_FOUND")) throw error;
       }
     }
     return records.sort(
@@ -201,7 +219,7 @@ export class PluginRevisionStore {
     if (manifest.kind === "skill")
       throw new Error("Executable plugin candidate required");
     if (input.parent && (await this.get(input.parent)).pluginId !== manifest.id)
-      throw new Error("Parent revision belongs to another plugin");
+      throw new RevisionError("INVALID_STATE", "Parent revision belongs to another plugin", false);
     const id = randomUUID();
     const directory = this.directory(id);
     await mkdir(this.root, { recursive: true });
@@ -259,7 +277,7 @@ export class PluginRevisionStore {
   async verifiedArtifact(id: string): Promise<string> {
     const record = await this.get(id);
     if (record.status !== "validated" || !record.artifactDigest)
-      throw new Error("Candidate is not validated");
+      throw new RevisionError("INVALID_STATE", "Candidate is not validated", false);
     const directory = this.directory(id);
     if (
       revisionDigest(await readRevisionFiles(join(directory, "source"))) !==
@@ -267,7 +285,7 @@ export class PluginRevisionStore {
       revisionDigest(await readRevisionFiles(join(directory, "artifact"))) !==
         record.artifactDigest
     )
-      throw new Error("Revision content changed after validation");
+      throw new RevisionError("CONFLICT", "Revision content changed after validation", false);
     return join(directory, "artifact");
   }
 }

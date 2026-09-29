@@ -42,15 +42,15 @@ export interface DesktopApi {
       prepare(input: {
         sources: import("./plugin-revisions").RevisionFiles;
         parent?: string;
-      }): Promise<import("./plugin-revisions").PluginRevision>;
+      }): Promise<HostResult<import("./plugin-revisions").PluginRevision>>;
       list(
         pluginId: string,
       ): Promise<import("./plugin-revisions").PluginRevision[]>;
-      install(revisionId: string): Promise<void>;
-      replace(revisionId: string): Promise<void>;
+      install(revisionId: string): Promise<HostResult<void>>;
+      replace(revisionId: string): Promise<HostResult<void>>;
       preview(
         revisionId: string,
-      ): Promise<import("./plugin-revisions").RevisionPreview | null>;
+      ): Promise<HostResult<import("./plugin-revisions").RevisionPreview | null>>;
       previews(
         revisionId: string,
       ): Promise<import("./plugin-revisions").RevisionPreview[]>;

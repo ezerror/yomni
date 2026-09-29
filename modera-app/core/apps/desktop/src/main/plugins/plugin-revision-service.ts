@@ -1,5 +1,5 @@
 import type { RevisionFiles } from "@modera/contracts";
-import { PluginRevisionStore, type RevisionBuilder } from "./plugin-revisions";
+import { PluginRevisionStore, RevisionError, type RevisionBuilder } from "./plugin-revisions";
 import type { PluginService } from "./plugin-service";
 import type { RevisionPreviewRunner } from "./revision-preview";
 
@@ -38,13 +38,14 @@ export class PluginRevisionService {
     return this.store.previews(id);
   }
   async preview(id: string, signal?: AbortSignal) {
-    if (!this.previewOptions) throw new Error("Preview unavailable");
+    if (!this.previewOptions)
+      throw new RevisionError("INVALID_STATE", "Preview unavailable", false);
     await this.store.verifiedArtifact(id);
     const record = await this.store.get(id);
     if (!(await this.previewOptions.confirm(record, "preview"))) return null;
     signal?.throwIfAborted();
     if ((await this.store.get(id)).artifactDigest !== record.artifactDigest)
-      throw new Error("Candidate changed after confirmation");
+      throw new RevisionError("CONFLICT", "Candidate changed after confirmation", true);
     return this.previewOptions.runner.run(id, record.artifactDigest!, signal);
   }
   async execute(
