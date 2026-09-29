@@ -27,6 +27,7 @@ import { RunLiveState } from "./run-live-state";
 import { withUserImages } from "../model/user-image-adapter";
 import { RunInputService } from "./run-input-service";
 import { observationGenerator } from "./observation-generation";
+import { SessionCleanupService, type SessionCleanupDelivery } from "./session-cleanup-service";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -69,6 +70,7 @@ class TerminalPersistenceError extends Error {
 
 export class RunService {
   private readonly runInputs: RunInputService;
+  private readonly cleanup: SessionCleanupService;
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
     runId?: string,
@@ -128,99 +130,17 @@ export class RunService {
       selection: { ...active.selection },
     };
   }
-  private readonly cleanupShutdown = new AbortController();
-  private cleanupRunning: Promise<void> | undefined;
-  private cleanupTimer: ReturnType<typeof setInterval> | undefined;
   startSessionCleanupReplay(): Promise<void> {
-    if (this.cleanupShutdown.signal.aborted) return Promise.resolve();
-    if (!this.cleanupTimer) {
-      this.cleanupTimer = setInterval(() => {
-        void this.processSessionCleanups().catch((error) =>
-          console.warn("[Session cleanup replay]", error),
-        );
-      }, 60_000);
-      this.cleanupTimer.unref();
-    }
-    return this.processSessionCleanups();
+    return this.cleanup.startReplay();
   }
-  private cleanupRevision = 0;
-  private readonly pendingCleanupOwners = new Set<string>();
   async deleteSession(
     sessionId: SessionId,
     forgetDerivedData = false,
   ): Promise<void> {
-    const owners = this.sessionCleanup?.owners() ?? [];
-    let cleanupFailure: { error: unknown } | undefined;
-    try {
-      await this.conversations.delete(sessionId, { owners, forgetDerivedData });
-    } catch (error) {
-      // A tombstone may already be durable when a later file unlink fails.
-      // Revoke execution and derived recall even though the caller must retry cleanup.
-      if (await this.conversations.get(sessionId)) throw error;
-      cleanupFailure = { error };
-    }
-    this.cleanupRevision++;
-    owners.forEach((owner) => this.pendingCleanupOwners.add(owner));
-    this.sessionCleanup?.setPending?.([...this.pendingCleanupOwners]);
-    this.cancelSession(sessionId);
-    // Deletion remains durable even when a plugin is disabled or cleanup fails.
-    void this.processSessionCleanups().catch((error) =>
-      console.warn("[Session cleanup]", error),
-    );
-    if (cleanupFailure) throw cleanupFailure.error;
+    return this.cleanup.deleteSession(sessionId, forgetDerivedData);
   }
   processSessionCleanups(): Promise<void> {
-    if (this.cleanupRunning) return this.cleanupRunning;
-    const startedRevision = this.cleanupRevision;
-    this.cleanupRunning = (async () => {
-      if (!this.sessionCleanup || this.cleanupShutdown.signal.aborted) return;
-      const events = await this.conversations.pendingPluginCleanups();
-      events.forEach((event) =>
-        event.owners.forEach((owner) => this.pendingCleanupOwners.add(owner)),
-      );
-      this.sessionCleanup.setPending?.([...this.pendingCleanupOwners]);
-      for (const event of events) {
-        for (const owner of event.owners) {
-          if (this.cleanupShutdown.signal.aborted) return;
-          try {
-            if (
-              await this.sessionCleanup.deliver(
-                owner,
-                event,
-                this.cleanupShutdown.signal,
-              )
-            )
-              await this.conversations.acknowledgePluginCleanup(
-                event.sessionId as SessionId,
-                owner,
-              );
-          } catch (error) {
-            console.warn("[Session cleanup delivery]", owner, error);
-          }
-        }
-      }
-      const revision = this.cleanupRevision;
-      const remaining = await this.conversations.pendingPluginCleanups();
-      if (revision === this.cleanupRevision) {
-        this.pendingCleanupOwners.clear();
-        remaining.forEach((event) =>
-          event.owners.forEach((owner) => this.pendingCleanupOwners.add(owner)),
-        );
-        this.sessionCleanup.setPending?.([...this.pendingCleanupOwners]);
-      }
-    })().finally(() => {
-      this.cleanupRunning = undefined;
-      // A second deletion may arrive after this pass captured its queue snapshot.
-      // Drain that new work promptly, without spinning on unchanged disabled owners.
-      if (
-        this.cleanupRevision !== startedRevision &&
-        !this.cleanupShutdown.signal.aborted
-      )
-        void this.processSessionCleanups().catch((error) =>
-          console.warn("[Session cleanup follow-up]", error),
-        );
-    });
-    return this.cleanupRunning;
+    return this.cleanup.process();
   }
   private readonly observationControllers = new Map<
     string,
@@ -401,10 +321,7 @@ export class RunService {
     }
   }
   async closeObservationReplay(): Promise<void> {
-    this.cleanupShutdown.abort();
-    if (this.cleanupTimer) clearInterval(this.cleanupTimer);
-    this.cleanupTimer = undefined;
-    await Promise.all([this.replay?.close(), this.cleanupRunning]);
+    await Promise.all([this.replay?.close(), this.cleanup.close()]);
   }
   private readonly active = new Map<RunId, ActiveRun>();
   private readonly starting = new Map<StartRunInput["sessionId"], symbol>();
@@ -485,15 +402,7 @@ export class RunService {
       generate: import("@modera/contracts").ObservationGenerator,
       signal?: AbortSignal,
     ) => Promise<void | "done" | "retry">,
-    private readonly sessionCleanup?: {
-      owners(): string[];
-      setPending?(owners: readonly string[]): void;
-      deliver(
-        owner: string,
-        event: import("@modera/contracts").SessionDeletedEvent,
-        signal: AbortSignal,
-      ): Promise<boolean>;
-    },
+    sessionCleanup?: SessionCleanupDelivery,
     private readonly createAgent: AgentRuntimeFactory = () => {
       throw new Error(
         "AGENT_UNAVAILABLE: configure an enabled Agent runtime provider",
@@ -501,6 +410,7 @@ export class RunService {
     },
   ) {
     this.runInputs = new RunInputService(models, attachments);
+    this.cleanup = new SessionCleanupService(conversations, sessionCleanup, id => this.cancelSession(id));
   }
 
   async list(): Promise<readonly RunSnapshot[]> {
