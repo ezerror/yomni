@@ -86,6 +86,7 @@ export interface PluginServiceOptions {
 }
 
 export class PluginService {
+  private readonly pendingUninstallRefresh = new Set<string>();
   scheduling: import("@modera/contracts").PluginSchedulingApi | undefined;
   revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
   requestObservation?: (
@@ -901,6 +902,8 @@ export class PluginService {
         ? localSkillSource(root)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
+      if (this.pendingUninstallRefresh.has(id))
+        throw new HostError("INVALID_STATE", "plugin-lifecycle", "Plugin uninstall refresh must be retried before reinstall", false);
       if (
         this.sources.has(id) ||
         this.prefs.installed.some((item) => item.id === id)
@@ -979,6 +982,8 @@ export class PluginService {
         record.treeDigest,
       );
       const id = source.manifest.id;
+      if (this.pendingUninstallRefresh.has(id))
+        throw new HostError("INVALID_STATE", "plugin-lifecycle", "Plugin uninstall refresh must be retried before reinstall", false);
       if (this.uninstallAwaitingRuntimeRemoval(id))
         throw new HostError("INVALID_STATE", "plugin-lifecycle", "Plugin uninstall must be retried before reinstall", false);
       await this.settleCompositionDisable(id);
@@ -1175,6 +1180,10 @@ export class PluginService {
    */
   uninstall(id: string): Promise<void> {
     return this.serialize(async () => {
+      if (this.pendingUninstallRefresh.has(id)) {
+        await this.finishUninstall(id);
+        return;
+      }
       if (!this.sources.has(id))
         throw new HostError("NOT_FOUND", "plugin-catalog", "Plugin not found", false);
       // A previous attempt may have committed the uninstall intent while an
@@ -1247,6 +1256,7 @@ export class PluginService {
     this.sources.delete(id);
     this.origins.delete(id);
     this.discoveryErrors.delete(id);
+    this.pendingUninstallRefresh.add(id);
     try {
       await this.settleCompositionDisable(id);
     } catch (cause) {
@@ -1267,6 +1277,7 @@ export class PluginService {
         console.error("[PluginService] deferred config cleanup failed", id, cause);
       }
     }
+    this.pendingUninstallRefresh.delete(id);
   }
   close(): Promise<void> {
     return this.serialize(() => this.runtime.close());

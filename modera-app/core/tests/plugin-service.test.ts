@@ -99,6 +99,53 @@ describe("local plugin service", () => {
       await service.close();
     }
   });
+  it("retries post-removal refresh without treating the plugin as missing", async () => {
+    const { root, directory, service, registry } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", null, true);
+    const refresh = vi.spyOn(service, "refresh");
+    refresh.mockRejectedValueOnce(new Error("composition read unavailable"));
+    try {
+      await expect(service.uninstall("example.local"))
+        .rejects.toThrow("composition read unavailable");
+      expect(registry.entries()).toHaveLength(0);
+      await expect(service.importDirectory(directory))
+        .rejects.toThrow("Plugin uninstall refresh must be retried");
+      expect(JSON.parse(await readFile(join(root, "prefs.json"), "utf8"))
+        .installed).toEqual([]);
+      await service.uninstall("example.local");
+      await service.importDirectory(directory);
+      expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+    } finally {
+      refresh.mockRestore();
+      await service.close();
+    }
+  });
+  it("recovers an interrupted post-removal refresh on restart", async () => {
+    const { root, directory, service, projects } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", "one", true);
+    vi.spyOn(service, "refresh")
+      .mockRejectedValueOnce(new Error("composition read unavailable"));
+    await expect(service.uninstall("example.local"))
+      .rejects.toThrow("composition read unavailable");
+    await service.close();
+    const reopened = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      new ToolRegistry(),
+      [],
+      { projects: () => projects },
+    );
+    try {
+      await reopened.initialize();
+      expect(reopened.list("one").plugins).toEqual([]);
+      await reopened.importDirectory(directory);
+      expect(reopened.list("one").plugins[0]?.effectiveEnabled).toBe(false);
+    } finally {
+      await reopened.close();
+    }
+  });
   it("replays project-layer cleanup after a failed uninstall write", async () => {
     const { root, directory, service, projects, registry } = await setup();
     await service.importDirectory(directory);
