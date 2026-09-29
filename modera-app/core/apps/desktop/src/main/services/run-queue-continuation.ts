@@ -82,8 +82,14 @@ export class RunQueueContinuation {
       if (claimedId) await this.queue.recordFailure(input, claimedId, error);
       throw error;
     } finally {
-      if (claimedId) await this.queue.release(input.sessionId, claimedId);
-      this.registry.release(input.sessionId, token);
+      try {
+        if (claimedId)
+          await this.queue.release(input.sessionId, claimedId).catch((error) => {
+            console.warn("[Queued input] claim cleanup unavailable", error);
+          });
+      } finally {
+        this.registry.release(input.sessionId, token);
+      }
     }
   }
 }

@@ -85,4 +85,11 @@ describe("RunQueueContinuation", () => {
     );
     expect(registry.isStarting(sessionId)).toBe(false);
   });
+
+  it("releases the session reservation when queue claim cleanup fails", async () => {
+    const { continuation, registry, queue } = harness();
+    queue.release.mockRejectedValueOnce(new Error("queue cleanup unavailable"));
+    await expect(continuation.retry(input)).resolves.toEqual({ runId: "new-run" });
+    expect(registry.isStarting(sessionId)).toBe(false);
+  });
 });

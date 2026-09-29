@@ -72,8 +72,16 @@ export class RunQueuedInterruption {
         await this.queue.recordFailure(input, input.messageId, error);
       throw error;
     } finally {
-      if (claimed) await this.queue.release(input.sessionId, input.messageId);
-      this.registry.release(input.sessionId, token);
+      try {
+        if (claimed)
+          await this.queue
+            .release(input.sessionId, input.messageId)
+            .catch((error) => {
+              console.warn("[Queued interruption] claim cleanup unavailable", error);
+            });
+      } finally {
+        this.registry.release(input.sessionId, token);
+      }
     }
   }
 

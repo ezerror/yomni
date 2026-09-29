@@ -118,4 +118,13 @@ describe("RunQueuedInterruption", () => {
     expect(queue.release).toHaveBeenCalledWith(sessionId, queued.id);
     expect(registry.isStarting(sessionId)).toBe(false);
   });
+
+  it("releases the session reservation when queue claim cleanup fails", async () => {
+    const { service, registry, queue } = harness();
+    queue.release.mockRejectedValueOnce(new Error("queue cleanup unavailable"));
+    await expect(service.execute(input)).resolves.toEqual({
+      runId: "replacement-run",
+    });
+    expect(registry.isStarting(sessionId)).toBe(false);
+  });
 });
