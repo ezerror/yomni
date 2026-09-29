@@ -34,6 +34,7 @@ import { RunTerminalCommitter } from "./run-terminal-committer";
 import { RunEventPublisher } from "./run-event-publisher";
 import { RunQueueContinuation } from "./run-queue-continuation";
 import { RunQueuedInterruption } from "./run-queued-interruption";
+import { RunStartService } from "./run-start-service";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
@@ -55,6 +56,7 @@ export class RunService {
   private readonly queue: SessionInputQueue;
   private readonly continuation: RunQueueContinuation;
   private readonly interruption: RunQueuedInterruption;
+  private readonly starter: RunStartService;
   private readonly scheduling: SessionSchedulingService;
   private readonly agentResolver: RunAgentResolver;
   private readonly registry = new RunRegistry();
@@ -215,6 +217,14 @@ export class RunService {
       (id) => this.cancelSession(id),
     );
     this.checkpoints = new RunCheckpointService(conversations);
+    this.starter = new RunStartService(
+      conversations,
+      this.runInputs,
+      this.checkpoints,
+      this.registry,
+      this.live,
+      this.workspacePath,
+    );
     this.terminal = new RunTerminalCommitter(this.checkpoints, this.events);
     this.observations = new RunObservationService(
       conversations,
@@ -252,82 +262,14 @@ export class RunService {
     queued?: ChatMessage,
     token?: symbol,
   ): Promise<StartedRun> {
-    const content = input.content.trim();
-    const workspacePath = this.workspacePath(input.projectId);
-    if (!content && !input.attachmentIds?.length)
-      throw new Error("消息不能为空");
-    if (this.registry.hasActiveSession(input.sessionId)) {
-      throw new Error("当前对话已有任务仍在执行");
-    }
-    await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
-    await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
-    const { profile, attachments } = await this.runInputs.prepare(input);
-    await this.conversations.recoverToolExecution(
-      input.sessionId,
-      input.projectId,
-    );
-    const runId = randomUUID() as RunId;
-    const controller = new AbortController();
-    const now = new Date().toISOString();
-    this.checkpoints.markStart(input.sessionId, input.projectId, runId);
-    let conversation;
+    const { runId, controller, messages, profile, workspacePath } =
+      await this.starter.prepare(input, queued);
     try {
-      conversation = await this.conversations.beginRun(
-        input.sessionId,
-        input.projectId,
-        queued ?? {
-          id: randomUUID(),
-          role: "user",
-          content,
-          createdAt: now,
-          ...(attachments.length ? { attachments } : {}),
-        },
-        {
-          version: 1,
-          runId,
-          status: "starting",
-          phase: "model",
-          startedAt: now,
-          updatedAt: now,
-        },
-        queued?.id,
-      );
-    } catch (error) {
-      // Keep the attempt if verification is temporarily unreadable. A later
-      // explicit start must confirm this exact run before proceeding.
-      await this.checkpoints
-        .reconcileStart(input.sessionId, input.projectId)
-        .catch(() => undefined);
-      throw error;
-    }
-    this.checkpoints.clearStart(input.sessionId, runId);
-    this.registry.activate(runId, {
-      selection: { ...input.selection },
-      external: profile.connection?.kind === "agent",
-      profileId: input.selection.profileId,
-      model: input.selection.model,
-      sessionId: input.sessionId,
-      projectId: input.projectId,
-      acceptingInput: true,
-      controller,
-    });
-    this.live.begin({
-      ...conversation.run!,
-      projectId: input.projectId,
-      sessionId: input.sessionId,
-    });
-    try {
-      controller.signal.throwIfAborted();
-      // Deletion may have completed while the first message was being persisted.
-      if (!(await this.conversations.get(input.sessionId))) {
-        this.registry.deactivate(runId);
-        throw new Error("对话已删除");
-      }
       if (token) this.registry.release(input.sessionId, token);
       const execution = this.execute(
         input,
         runId,
-        conversation.messages,
+        messages,
         profile,
         controller,
         workspacePath,
