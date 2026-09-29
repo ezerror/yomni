@@ -83,9 +83,9 @@ describe("RunStartService", () => {
       "recover-tools",
       "mark-start",
       "begin-run",
-      "clear-start",
-      "live-begin",
       "confirm-session",
+      "live-begin",
+      "clear-start",
     ]);
     expect(registry.get(result.runId)).toBeDefined();
     expect(result.messages).toHaveLength(1);
@@ -122,5 +122,40 @@ describe("RunStartService", () => {
     expect(checkpoints.reconcileStart).toHaveBeenCalledTimes(2);
     expect(checkpoints.clearStart).not.toHaveBeenCalled();
     expect(registry.hasActiveSession(sessionId)).toBe(false);
+  });
+
+  it("reconciles a saved start when the session disappears before execution", async () => {
+    const { service, conversations, checkpoints, registry, live } = harness();
+    conversations.get.mockResolvedValueOnce(null as never);
+    await expect(service.prepare(input)).rejects.toThrow("对话已删除");
+    expect(checkpoints.reconcileStart).toHaveBeenCalledTimes(2);
+    expect(checkpoints.clearStart).not.toHaveBeenCalled();
+    expect(registry.hasActiveSession(sessionId)).toBe(false);
+    expect(live.begin).not.toHaveBeenCalled();
+  });
+
+  it("does not start a run cancelled during session confirmation", async () => {
+    const { service, conversations, checkpoints, registry, live } = harness();
+    conversations.get.mockImplementationOnce(async () => {
+      registry.cancelSession(sessionId);
+      return { projectId: "project" };
+    });
+    await expect(service.prepare(input)).rejects.toMatchObject({ name: "AbortError" });
+    expect(checkpoints.reconcileStart).toHaveBeenCalledTimes(2);
+    expect(checkpoints.clearStart).not.toHaveBeenCalled();
+    expect(registry.hasActiveSession(sessionId)).toBe(false);
+    expect(live.begin).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a saved start when activation loses a race", async () => {
+    const { service, checkpoints, registry, live } = harness();
+    vi.spyOn(registry, "activate").mockImplementationOnce(() => {
+      throw new Error("session became busy");
+    });
+    await expect(service.prepare(input)).rejects.toThrow("session became busy");
+    expect(checkpoints.reconcileStart).toHaveBeenCalledTimes(2);
+    expect(checkpoints.clearStart).not.toHaveBeenCalled();
+    expect(registry.hasActiveSession(sessionId)).toBe(false);
+    expect(live.begin).not.toHaveBeenCalled();
   });
 });

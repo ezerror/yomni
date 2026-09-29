@@ -88,27 +88,30 @@ export class RunStartService {
         .catch(() => undefined);
       throw error;
     }
-    this.checkpoints.clearStart(input.sessionId, runId);
-    this.registry.activate(runId, {
-      selection: { ...input.selection },
-      external: profile.connection?.kind === "agent",
-      profileId: input.selection.profileId,
-      model: input.selection.model,
-      sessionId: input.sessionId,
-      projectId: input.projectId,
-      acceptingInput: true,
-      controller,
-    });
+    let activated = false;
     try {
+      this.registry.activate(runId, {
+        selection: { ...input.selection },
+        external: profile.connection?.kind === "agent",
+        profileId: input.selection.profileId,
+        model: input.selection.model,
+        sessionId: input.sessionId,
+        projectId: input.projectId,
+        acceptingInput: true,
+        controller,
+      });
+      activated = true;
+      controller.signal.throwIfAborted();
+      // Deletion may have completed while the first message was being persisted.
+      if (!(await this.conversations.get(input.sessionId)))
+        throw new Error("对话已删除");
+      controller.signal.throwIfAborted();
       this.live.begin({
         ...conversation.run!,
         projectId: input.projectId,
         sessionId: input.sessionId,
       });
-      controller.signal.throwIfAborted();
-      // Deletion may have completed while the first message was being persisted.
-      if (!(await this.conversations.get(input.sessionId)))
-        throw new Error("对话已删除");
+      this.checkpoints.clearStart(input.sessionId, runId);
       return {
         runId,
         messages: conversation.messages,
@@ -117,7 +120,12 @@ export class RunStartService {
         ...(workspacePath ? { workspacePath } : {}),
       };
     } catch (error) {
-      this.registry.deactivate(runId);
+      if (activated) this.registry.deactivate(runId);
+      // beginRun is durable but execution never started. Keep the exact run
+      // identity pending if storage cannot confirm its reconciliation.
+      await this.checkpoints
+        .reconcileStart(input.sessionId, input.projectId)
+        .catch(() => undefined);
       throw error;
     }
   }
