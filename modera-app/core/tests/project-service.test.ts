@@ -73,6 +73,25 @@ describe("project catalog", () => {
     ]);
     expect(JSON.parse(await readFile(file, "utf8")).items).toHaveLength(3);
   });
+  it("persists project-removal cleanup intent atomically and hides it from renderer snapshots", async () => {
+    const { root, file, service } = await setup();
+    const directory = join(root, "code");
+    await mkdir(directory);
+    await service.importDirectory(directory);
+    const id = service.snapshot().activeId;
+    await service.removeForPluginCleanup(id);
+    expect(service.snapshot()).not.toHaveProperty("pendingPluginCleanupIds");
+    const reopened = new ProjectService(
+      new JsonProjectRepository(file),
+      join(root, "workspace"),
+      new NodeWorkspaceDirectory(),
+    );
+    await reopened.initialize();
+    expect(reopened.snapshot().items.map((item) => item.id)).toEqual(["default"]);
+    expect(reopened.pendingPluginCleanupIds()).toEqual([id]);
+    await reopened.markPluginCleanupDone(id);
+    expect(JSON.parse(await readFile(file, "utf8")).pendingPluginCleanupIds).toEqual([]);
+  });
   it("does not publish an in-memory selection when the repository rejects the write", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-project-port-test-"));
     roots.push(root);

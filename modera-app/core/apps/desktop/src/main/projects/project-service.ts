@@ -3,8 +3,13 @@ import type { Project, ProjectSnapshot } from "@modera/contracts";
 import { HostError } from "../infrastructure/host-error";
 
 export interface ProjectRepository {
-  load(initial: ProjectSnapshot): Promise<ProjectSnapshot>;
-  save(snapshot: ProjectSnapshot): Promise<void>;
+  load(initial: ProjectCatalogState): Promise<ProjectCatalogState>;
+  save(snapshot: ProjectCatalogState): Promise<void>;
+}
+
+/** Private persisted metadata; never exposed in the renderer's project snapshot. */
+export interface ProjectCatalogState extends ProjectSnapshot {
+  readonly pendingPluginCleanupIds?: readonly string[];
 }
 
 export interface WorkspaceDirectoryPort {
@@ -17,7 +22,7 @@ export interface WorkspaceDirectoryPort {
 
 /** Owns the project catalog only. Removing a record never removes user files. */
 export class ProjectService {
-  private state: ProjectSnapshot = { activeId: "default", items: [] };
+  private state: ProjectCatalogState = { activeId: "default", items: [] };
   private queue = Promise.resolve();
   constructor(
     private readonly repository: ProjectRepository,
@@ -27,7 +32,7 @@ export class ProjectService {
 
   async initialize(): Promise<void> {
     const workspacePath = await this.directories.ensure(this.defaultPath);
-    const initial: ProjectSnapshot = {
+    const initial: ProjectCatalogState = {
       activeId: "default",
       items: [
         {
@@ -38,12 +43,23 @@ export class ProjectService {
         },
       ],
     };
-    this.state = await this.repository.load(initial);
+    const loaded = await this.repository.load(initial);
+    this.state = {
+      ...loaded,
+      pendingPluginCleanupIds: Array.isArray(loaded.pendingPluginCleanupIds)
+        ? loaded.pendingPluginCleanupIds.filter(
+            (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 80,
+          )
+        : [],
+    };
     await this.repository.save(this.state);
   }
 
   snapshot(): ProjectSnapshot {
-    return structuredClone(this.state);
+    return structuredClone({ activeId: this.state.activeId, items: this.state.items });
+  }
+  pendingPluginCleanupIds(): readonly string[] {
+    return [...(this.state.pendingPluginCleanupIds ?? [])];
   }
   get(id: string): Project {
     const project = this.state.items.find((item) => item.id === id);
@@ -102,6 +118,18 @@ export class ProjectService {
     });
   }
   remove(id: string): Promise<void> {
+    return this.removeProject(id, false);
+  }
+  removeForPluginCleanup(id: string): Promise<void> {
+    return this.removeProject(id, true);
+  }
+  markPluginCleanupDone(id: string): Promise<void> {
+    return this.update((state) => ({
+      ...state,
+      pendingPluginCleanupIds: (state.pendingPluginCleanupIds ?? []).filter((item) => item !== id),
+    }));
+  }
+  private removeProject(id: string, queueCleanup: boolean): Promise<void> {
     return this.update((state) => {
       if (this.get(id).source === "builtin")
         throw new HostError(
@@ -111,8 +139,12 @@ export class ProjectService {
           false,
         );
       return {
+        ...state,
         activeId: state.activeId === id ? "default" : state.activeId,
         items: state.items.filter((item) => item.id !== id),
+        ...(queueCleanup
+          ? { pendingPluginCleanupIds: [...new Set([...(state.pendingPluginCleanupIds ?? []), id])] }
+          : {}),
       };
     });
   }
@@ -128,7 +160,7 @@ export class ProjectService {
     return name;
   }
   private update(
-    change: (state: ProjectSnapshot) => ProjectSnapshot,
+    change: (state: ProjectCatalogState) => ProjectCatalogState,
   ): Promise<void> {
     const result = this.queue.then(async () => {
       const next = change(this.state);

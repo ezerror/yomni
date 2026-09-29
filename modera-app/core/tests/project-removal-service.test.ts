@@ -44,6 +44,23 @@ it("removes only the project record and then forgets plugin project state", asyn
   expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
   expect(projects.snapshot().activeId).toBe("default");
   expect(plugins.forgetProject).toHaveBeenCalledWith(id);
+  expect(projects.pendingPluginCleanupIds()).toEqual([]);
+});
+
+it("keeps failed plugin cleanup pending and replays it without restoring the project", async () => {
+  const { projects, id, plugins, removal } = await fixture();
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  plugins.forgetProject.mockRejectedValueOnce(new Error("storage unavailable"));
+  try {
+    await removal.remove(id);
+    expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
+    expect(projects.pendingPluginCleanupIds()).toEqual([id]);
+    await removal.replayPending();
+    expect(plugins.forgetProject).toHaveBeenCalledTimes(2);
+    expect(projects.pendingPluginCleanupIds()).toEqual([]);
+  } finally {
+    warning.mockRestore();
+  }
 });
 
 it("preserves the builtin project protection", async () => {

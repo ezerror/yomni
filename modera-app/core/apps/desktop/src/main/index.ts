@@ -502,17 +502,15 @@ app.whenReady().then(async () => {
     .catch((error) => {
       console.warn("[Observation replay initialization]", error);
     });
-  registerProjectIpc(
+  const projectRemoval = new ProjectRemovalService(
     projects,
+    {
+      hasPersistedSessions: async (id) => (await conversations.list(id)).length > 0,
+    },
     plugins,
-    new ProjectRemovalService(
-      projects,
-      {
-        hasPersistedSessions: async (id) => (await conversations.list(id)).length > 0,
-      },
-      plugins,
-    ),
   );
+  await projectRemoval.replayPending();
+  registerProjectIpc(projects, plugins, projectRemoval);
   createWindow();
 
   app.on("activate", () => {

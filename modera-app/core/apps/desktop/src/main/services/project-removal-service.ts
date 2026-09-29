@@ -26,7 +26,23 @@ export class ProjectRemovalService {
         "请先删除该项目的会话（包括归档会话），再移除项目。磁盘文件不会删除。",
         false,
       );
-    await this.projects.remove(id);
-    await this.plugins.forgetProject(id);
+    await this.projects.removeForPluginCleanup(id);
+    await this.replayOne(id);
+  }
+
+  /** Safe to call after every startup; cleanup is idempotent and the pending IDs are durable. */
+  async replayPending(): Promise<void> {
+    for (const id of this.projects.pendingPluginCleanupIds())
+      await this.replayOne(id);
+  }
+
+  private async replayOne(id: string): Promise<void> {
+    try {
+      await this.plugins.forgetProject(id);
+      await this.projects.markPluginCleanupDone(id);
+    } catch (error) {
+      // The project record is already gone. Keep the durable pending ID for retry.
+      console.warn(`[Project cleanup pending: ${id}]`, error);
+    }
   }
 }
