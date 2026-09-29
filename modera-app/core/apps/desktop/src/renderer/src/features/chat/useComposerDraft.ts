@@ -2,6 +2,7 @@ import { useReducer } from "react";
 import type { Attachment, ChatMessage, ComposerContextReference } from "@modera/contracts";
 import {
   composerDraftKey,
+  composerDraftRevision,
   persistQueueDraft,
   readComposerDraft,
   restoreFailedDraft,
@@ -12,10 +13,11 @@ import {
 /** Callbacks retain their original key so late uploads cannot overwrite another chat. */
 export function useComposerDraft(projectId: string, sessionId?: string) {
   const key = composerDraftKey(projectId, sessionId);
+  const revision = composerDraftRevision(key);
   const [, render] = useReducer((value: number) => value + 1, 0);
   const draft = readComposerDraft(key);
   const update = (patch: Partial<ComposerDraft>) => {
-    if (updateComposerDraft(key, patch)) render();
+    if (updateComposerDraft(key, patch, revision)) render();
   };
   return {
     ...draft,

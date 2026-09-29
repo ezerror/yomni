@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { moveNewComposerDraft, removeComposerDraft } from "../../app/composer-draft-store";
+import { moveNewComposerDraft, removeComposerDraft, resetNewComposerDraft } from "../../app/composer-draft-store";
 import { runApi } from "../../app/run-api";
 import { conversationApi } from "../../app/conversation-api";
 import type {
@@ -67,6 +67,7 @@ export function useConversations(projectId: string) {
   }, [refresh]);
 
   function newDraft(): void {
+    resetNewComposerDraft(projectId);
     setArchived(false);
     selectionVersion.current += 1;
     activeRef.current = null;

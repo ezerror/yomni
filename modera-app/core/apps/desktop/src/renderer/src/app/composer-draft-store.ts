@@ -2,6 +2,7 @@ import type { Attachment, ChatMessage, ComposerContextReference } from "@modera/
 
 export type ComposerDraft = { input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[] };
 const cache = new Map<string, ComposerDraft>();
+const revisions = new Map<string, number>();
 const deleted = new Set<string>();
 const removedProjectPrefixes = new Set<string>();
 export const composerDraftKey = (projectId: string, sessionId?: string) =>
@@ -17,6 +18,16 @@ function discardKey(key: string): void {
 export function removeComposerDraft(projectId: string, sessionId: string): void {
   discardKey(composerDraftKey(projectId, sessionId));
 }
+
+/** A new conversation starts blank; callbacks from its previous composer cannot restore old text. */
+export function resetNewComposerDraft(projectId: string): void {
+  const key = composerDraftKey(projectId);
+  revisions.set(key, (revisions.get(key) ?? 0) + 1);
+  cache.set(key, empty());
+  try { localStorage.removeItem(key); } catch { /* Keep the in-memory reset. */ }
+}
+
+export const composerDraftRevision = (key: string): number => revisions.get(key) ?? 0;
 
 /** Called only after the host confirms project removal. */
 export function discardProjectComposerDrafts(projectId: string): void {
@@ -65,8 +76,8 @@ export function readComposerDraft(key: string): ComposerDraft {
   return draft;
 }
 
-export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>): boolean {
-  if (deleted.has(key) || belongsToRemovedProject(key)) return false;
+export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>, expectedRevision = composerDraftRevision(key)): boolean {
+  if (deleted.has(key) || belongsToRemovedProject(key) || expectedRevision !== composerDraftRevision(key)) return false;
   const next = { ...readComposerDraft(key), ...patch };
   cache.set(key, next);
   try {
