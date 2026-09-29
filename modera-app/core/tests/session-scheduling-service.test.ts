@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RunId, SessionId, ToolContext } from "@modera/contracts";
 import { HostError } from "../apps/desktop/src/main/infrastructure/host-error";
 import { SessionSchedulingService } from "../apps/desktop/src/main/services/session-scheduling-service";
+import { RunRegistry } from "../apps/desktop/src/main/services/run-registry";
 
 const sessionId = "session" as SessionId;
 const runId = "run" as RunId;
@@ -18,22 +19,26 @@ function harness() {
     run: { runId, status: "completed" },
   };
   const conversations = { get: vi.fn(async () => conversation) };
-  const active = new Map<
-    RunId,
-    { projectId: string; sessionId: SessionId; selection: typeof selection }
-  >();
-  const starting = new Map<SessionId, symbol>();
+  const registry = new RunRegistry();
   const service = new SessionSchedulingService(
     conversations as never,
-    active,
-    starting,
+    registry,
   );
-  return { service, conversation, conversations, active, starting };
+  const activate = () =>
+    registry.activate(runId, {
+      ...target,
+      external: false,
+      profileId: selection.profileId,
+      model: selection.model,
+      acceptingInput: true,
+      controller: new AbortController(),
+    });
+  return { service, conversation, conversations, registry, activate };
 }
 
 describe("SessionSchedulingService", () => {
   it("separates active, terminal and unknown run outcomes from session busy state", async () => {
-    const { service, active, starting } = harness();
+    const { service, registry, activate } = harness();
     expect(await service.inspect(target, runId)).toEqual({
       busy: false,
       outcome: "completed",
@@ -42,13 +47,13 @@ describe("SessionSchedulingService", () => {
       busy: false,
       outcome: "unknown",
     });
-    starting.set(sessionId, Symbol());
+    const token = registry.reserve(sessionId, "test")!;
     expect(await service.inspect(target)).toEqual({
       busy: true,
       outcome: "unknown",
     });
-    starting.clear();
-    active.set(runId, target);
+    registry.release(sessionId, token);
+    activate();
     expect(await service.inspect(target, runId)).toEqual({
       busy: true,
       outcome: "running",
@@ -56,8 +61,8 @@ describe("SessionSchedulingService", () => {
   });
 
   it("captures only the current live scope and classifies a mismatch", async () => {
-    const { service, active } = harness();
-    active.set(runId, target);
+    const { service, activate } = harness();
+    activate();
     const context = {
       projectId: "project",
       sessionId,

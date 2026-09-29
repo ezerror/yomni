@@ -1,5 +1,4 @@
 import type {
-  ModelSelection,
   PluginSchedulingApi,
   RunId,
   ScheduledRunTarget,
@@ -8,19 +7,16 @@ import type {
 } from "@modera/contracts";
 import { HostError } from "../infrastructure/host-error";
 import type { ConversationService } from "./conversation-service";
-
-export interface SchedulingRunState {
-  readonly projectId: string;
-  readonly sessionId: SessionId;
-  readonly selection: ModelSelection;
-}
+import type { RunRegistry } from "./run-registry";
 
 /** Read-only scheduling view of a conversation and its live run scope. */
 export class SessionSchedulingService {
   constructor(
     private readonly conversations: Pick<ConversationService, "get">,
-    private readonly active: ReadonlyMap<RunId, SchedulingRunState>,
-    private readonly starting: ReadonlyMap<SessionId, symbol>,
+    private readonly runs: Pick<
+      RunRegistry,
+      "get" | "hasActiveSession" | "isStarting"
+    >,
   ) {}
 
   async inspect(
@@ -43,11 +39,9 @@ export class SessionSchedulingService {
         false,
       );
     const busy =
-      this.starting.has(target.sessionId as SessionId) ||
-      [...this.active.values()].some(
-        (active) => active.sessionId === target.sessionId,
-      );
-    const active = runId ? this.active.get(runId as RunId) : undefined;
+      this.runs.isStarting(target.sessionId as SessionId) ||
+      this.runs.hasActiveSession(target.sessionId as SessionId);
+    const active = runId ? this.runs.get(runId as RunId) : undefined;
     if (active) {
       if (
         active.sessionId !== target.sessionId ||
@@ -78,7 +72,7 @@ export class SessionSchedulingService {
 
   capture(context: ToolContext): ScheduledRunTarget {
     context.signal.throwIfAborted();
-    const active = this.active.get(context.runId as RunId);
+    const active = this.runs.get(context.runId as RunId);
     if (
       !active ||
       active.projectId !== context.projectId ||

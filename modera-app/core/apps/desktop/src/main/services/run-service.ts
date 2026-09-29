@@ -29,6 +29,7 @@ import { RunObservationService } from "./run-observation-service";
 import { RunCheckpointService, TerminalPersistenceError } from "./run-checkpoint-service";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
+import { RunRegistry } from "./run-registry";
 
 export type RunEventSink = (event: RunEvent) => void;
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
@@ -37,17 +38,6 @@ export type ModelAdapterFactory = (
   input: StartRunInput,
 ) => ModelAdapter;
 
-interface ActiveRun {
-  readonly selection: import("@modera/contracts").ModelSelection;
-  readonly external: boolean;
-  readonly profileId: string;
-  readonly model: string;
-  readonly projectId: string;
-  acceptingInput: boolean;
-  readonly sessionId: StartRunInput["sessionId"];
-  readonly controller: AbortController;
-}
-
 export class RunService {
   private readonly runInputs: RunInputService;
   private readonly cleanup: SessionCleanupService;
@@ -55,6 +45,7 @@ export class RunService {
   private readonly checkpoints: RunCheckpointService;
   private readonly queue: SessionInputQueue;
   private readonly scheduling: SessionSchedulingService;
+  private readonly registry = new RunRegistry();
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
     runId?: string,
@@ -101,35 +92,29 @@ export class RunService {
   async closeObservationReplay(): Promise<void> {
     await Promise.all([this.observations.close(), this.cleanup.close()]);
   }
-  private readonly active = new Map<RunId, ActiveRun>();
-  private readonly starting = new Map<StartRunInput["sessionId"], symbol>();
-  private readonly executions = new Map<RunId, Promise<void>>();
-
   async deleteMessageTurn(sessionId: SessionId, projectId: string, messageId: string, revision: string): Promise<void> {
-    if (this.starting.has(sessionId) || this.checkpoints.hasPending(sessionId) ||
-      [...this.active.values()].some(run => run.sessionId === sessionId))
+    if (this.registry.isStarting(sessionId) || this.checkpoints.hasPending(sessionId) ||
+      this.registry.hasActiveSession(sessionId))
       throw new Error("Wait for the current task to finish before deleting messages");
-    const token = Symbol("delete message turn");
-    this.starting.set(sessionId, token);
+    const token = this.registry.reserve(sessionId, "delete message turn")!;
     try {
       await this.conversations.deleteMessageTurn(sessionId, projectId, messageId, revision);
     } finally {
-      if (this.starting.get(sessionId) === token) this.starting.delete(sessionId);
+      this.registry.release(sessionId, token);
     }
   }
 
   async interruptWithQueued(input: Omit<StartRunInput, "content" | "attachmentIds"> & { messageId: string }): Promise<StartedRun> {
-    if (this.starting.has(input.sessionId)) throw new Error("当前对话已有任务正在启动");
-    const token = Symbol("interrupt with queued message");
-    this.starting.set(input.sessionId, token);
+    if (this.registry.isStarting(input.sessionId)) throw new Error("当前对话已有任务正在启动");
+    const token = this.registry.reserve(input.sessionId, "interrupt with queued message")!;
     let claimed = false;
     try {
       const conversation = await this.conversations.get(input.sessionId);
       if (!conversation || conversation.projectId !== input.projectId || !conversation.pendingInputs?.some(item => item.id === input.messageId))
         throw new Error("Queued input unavailable");
-      const active = [...this.active.entries()].find(([, run]) => run.sessionId === input.sessionId);
+      const active = this.registry.getForSession(input.sessionId);
       if (active) {
-        const execution = this.executions.get(active[0]);
+        const execution = this.registry.execution(active[0]);
         if (!execution) throw new Error("Task is still starting; retry shortly");
         active[1].acceptingInput = false;
         active[1].controller.abort();
@@ -148,7 +133,7 @@ export class RunService {
       throw error;
     } finally {
       if (claimed) await this.queue.release(input.sessionId, input.messageId);
-      if (this.starting.get(input.sessionId) === token) this.starting.delete(input.sessionId);
+      this.registry.release(input.sessionId, token);
     }
   }
   private readonly live = new RunLiveState();
@@ -180,11 +165,11 @@ export class RunService {
     },
   ) {
     this.runInputs = new RunInputService(models, attachments);
-    this.scheduling = new SessionSchedulingService(conversations, this.active, this.starting);
+    this.scheduling = new SessionSchedulingService(conversations, this.registry);
     this.queue = new SessionInputQueue(
       conversations,
       this.runInputs,
-      runId => this.active.get(runId),
+      runId => this.registry.get(runId),
       event => this.publish(event),
       emit,
     );
@@ -192,7 +177,7 @@ export class RunService {
     this.checkpoints = new RunCheckpointService(conversations);
     this.observations = new RunObservationService(
       conversations, models, this.createAdapter,
-      id => [...this.active.values()].some(run => run.sessionId === id), observeRun,
+      id => this.registry.hasActiveSession(id as SessionId), observeRun,
     );
   }
 
@@ -203,23 +188,20 @@ export class RunService {
   async start(input: StartRunInput): Promise<StartedRun> {
     // Reserve before profile/storage awaits: a competing start must never
     // reconcile the checkpoint belonging to a live execution.
-    if (this.starting.has(input.sessionId))
+    if (this.registry.isStarting(input.sessionId))
       throw new Error("当前对话已有任务正在启动");
-    const token = Symbol("starting run");
-    this.starting.set(input.sessionId, token);
+    const token = this.registry.reserve(input.sessionId, "starting run")!;
     try {
       return await this.startReserved(input, undefined, token);
     } finally {
-      if (this.starting.get(input.sessionId) === token)
-        this.starting.delete(input.sessionId);
+      this.registry.release(input.sessionId, token);
     }
   }
 
   async retryQueued(input: Omit<StartRunInput, "content" | "attachmentIds">): Promise<StartedRun> {
-    if (this.starting.has(input.sessionId) || [...this.active.values()].some(run => run.sessionId === input.sessionId))
+    if (this.registry.isStarting(input.sessionId) || this.registry.hasActiveSession(input.sessionId))
       throw new Error("当前对话已有任务正在运行或启动");
-    const token = Symbol("retry queued input");
-    this.starting.set(input.sessionId, token);
+    const token = this.registry.reserve(input.sessionId, "retry queued input")!;
     let claimedId: string | undefined;
     try {
       const conversation = await this.conversations.get(input.sessionId);
@@ -233,7 +215,7 @@ export class RunService {
       throw error;
     } finally {
       if (claimedId) await this.queue.release(input.sessionId, claimedId);
-      if (this.starting.get(input.sessionId) === token) this.starting.delete(input.sessionId);
+      this.registry.release(input.sessionId, token);
     }
   }
 
@@ -246,9 +228,7 @@ export class RunService {
     const workspacePath = this.workspacePath(input.projectId);
     if (!content && !input.attachmentIds?.length)
       throw new Error("消息不能为空");
-    if (
-      [...this.active.values()].some((run) => run.sessionId === input.sessionId)
-    ) {
+    if (this.registry.hasActiveSession(input.sessionId)) {
       throw new Error("当前对话已有任务仍在执行");
     }
     await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
@@ -293,7 +273,7 @@ export class RunService {
       throw error;
     }
     this.checkpoints.clearStart(input.sessionId, runId);
-    this.active.set(runId, {
+    this.registry.activate(runId, {
       selection: { ...input.selection },
       external: profile.connection?.kind === "agent",
       profileId: input.selection.profileId,
@@ -312,11 +292,10 @@ export class RunService {
       controller.signal.throwIfAborted();
       // Deletion may have completed while the first message was being persisted.
       if (!(await this.conversations.get(input.sessionId))) {
-        this.active.delete(runId);
+        this.registry.deactivate(runId);
         throw new Error("对话已删除");
       }
-      if (token && this.starting.get(input.sessionId) === token)
-        this.starting.delete(input.sessionId);
+      if (token) this.registry.release(input.sessionId, token);
       const execution = this.execute(
         input,
         runId,
@@ -341,20 +320,16 @@ export class RunService {
           /* The window may already be closed. */
         }
       });
-      this.executions.set(runId, execution);
-      void execution.finally(() => this.executions.delete(runId));
+      this.registry.trackExecution(runId, execution);
       return { runId };
     } catch (error) {
-      this.active.delete(runId);
+      this.registry.deactivate(runId);
       throw error;
     }
   }
 
   cancel(runId: RunId): boolean {
-    const active = this.active.get(runId);
-    if (!active) return false;
-    active.controller.abort();
-    return true;
+    return this.registry.cancel(runId);
   }
 
   async enqueue(input: EnqueueInput): Promise<void> {
@@ -366,9 +341,8 @@ export class RunService {
   }
 
   private async continueQueued(input: StartRunInput) {
-    if (this.starting.has(input.sessionId)) return;
-    const token = Symbol("queued turn");
-    this.starting.set(input.sessionId, token);
+    if (this.registry.isStarting(input.sessionId)) return;
+    const token = this.registry.reserve(input.sessionId, "queued turn")!;
     let claimedId: string | undefined;
     try {
       const queued = await this.queue.next(input.sessionId);
@@ -388,20 +362,17 @@ export class RunService {
       console.warn("[Queued input]", error);
     } finally {
       if (claimedId) await this.queue.release(input.sessionId, claimedId);
-      if (this.starting.get(input.sessionId) === token)
-        this.starting.delete(input.sessionId);
+      this.registry.release(input.sessionId, token);
     }
   }
 
   cancelAll(): void {
-    for (const active of this.active.values()) active.controller.abort();
+    this.registry.cancelAll();
   }
 
   cancelSession(sessionId: StartRunInput["sessionId"]): void {
     this.observations.cancelSession(sessionId);
-    for (const run of this.active.values()) {
-      if (run.sessionId === sessionId) run.controller.abort();
-    }
+    this.registry.cancelSession(sessionId);
   }
 
   private async execute(
@@ -464,7 +435,7 @@ export class RunService {
                 ? { collectPromptSections: this.collectPromptSections }
                 : {}),
               takeInput: async (finishing) => {
-                const active = this.active.get(runId);
+                const active = this.registry.get(runId);
                 const steers = await this.queue.steers(input.sessionId);
                 if (finishing && active && !steers.length) active.acceptingInput = false;
                 return steers;
@@ -653,7 +624,7 @@ export class RunService {
             }
           : {}),
       });
-      const active = this.active.get(runId);
+      const active = this.registry.get(runId);
       if (active) active.acceptingInput = false;
       const hasQueuedInput = await this.queue.hasPending(input.sessionId);
       await this.publishCommitted(
@@ -664,7 +635,7 @@ export class RunService {
           message: assistantMessage,
         },
         () => {
-          this.active.delete(runId);
+          this.registry.deactivate(runId);
           if (hasQueuedInput) void this.continueQueued(input);
         },
       );
@@ -727,7 +698,7 @@ export class RunService {
         });
       }
     } finally {
-      this.active.delete(runId);
+      this.registry.deactivate(runId);
     }
   }
 
