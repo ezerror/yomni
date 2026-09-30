@@ -158,7 +158,7 @@ try {
         'document.querySelectorAll(".cm-mergeView .cm-editor").length',
       ),
     )
-    .toBe(2);
+      .toBe(4);
   await evaluateGuest(
     'Array.from(document.querySelectorAll("button")).find(b => b.title === "文件导航").click()',
   );
@@ -172,7 +172,7 @@ try {
   );
   await expect
     .poll(() =>
-      evaluateGuest('document.querySelector(".review-diff")?.innerText ?? ""'),
+      evaluateGuest('document.querySelector("[data-file=\\"new.md\\"] .review-diff")?.innerText ?? ""'),
     )
     .toContain("New file");
   await evaluateGuest(
