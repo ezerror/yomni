@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
 import { Tooltip as Primitive } from "radix-ui";
-import "./tooltip.css";
 
 /** Shared hover/focus label. Portalled, collision-aware, and dismissed on Escape. */
 export function Tooltip({
