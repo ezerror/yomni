@@ -286,7 +286,8 @@
 .composer-mentions > section pre { margin: 8px 0; font-size: 11px; }
 .composer-mentions > button { justify-self: start; border: 0; border-radius: 6px; padding: 5px 8px; background: transparent; color: var(--mu-muted); cursor: pointer; font-size: 11px; }
 .composer-mentions > button:hover { background: var(--mu-soft); color: var(--mu-ink); }
-.composer-utility-menu { position: relative; flex: none; margin-right: auto; color: var(--mu-muted); }
+.composer-utility-menu { position: relative; flex: none; color: var(--mu-muted); }
+.composer .mu-prompt-input-options { margin-left: auto; }
 .composer-utility-menu > summary { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; list-style: none; cursor: pointer; }
 .composer-utility-menu > summary::-webkit-details-marker { display: none; }
 .composer-utility-menu > summary:hover, .composer-utility-menu[open] > summary { background: var(--mu-soft); color: var(--mu-ink); }

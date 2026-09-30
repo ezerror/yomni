@@ -47,6 +47,7 @@ export interface NotificationRecord extends NotificationInput {
   projectLabel?: string | undefined;
   createdAt: string;
   read: boolean;
+  resolvedAt?: string | undefined;
   pending: boolean;
   level: "info" | "success" | "warning" | "error";
 }

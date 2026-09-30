@@ -12,7 +12,7 @@ import {
   ChatComposerDock,
   ChatEmptyState,
   ChatMessageList,
-  ChatStage,
+  MessageScroller,
   ChatTopbar,
   ChatToolbarButton,
 } from "@modera/ui";
@@ -438,34 +438,40 @@ export function ChatWorkspace({
           )}
         </aside>
       )}
-      <ChatStage
-        className={
+      <MessageScroller
+        key={conversation?.id ?? "draft"}
+        className="conversation-scroller"
+        navigation={!stageActive && !immersive ? "rail" : undefined}
+        followOutput={false}
+        busy={running}
+        onFollowChange={following => { readingHistory.current = !following; stickToBottom.current = following; }}
+        viewportClassName={
           immersive || (stageActive && !embedded)
             ? "messages stage-mode"
             : "messages"
         }
-        ref={messagesRef}
-        onClickCapture={(event) => {
+        viewportRef={messagesRef}
+        viewportProps={{ onClickCapture: (event) => {
           if (
             (event.target as Element).closest(
               "summary, .mu-agent-reasoning > button, .mu-agent-activity-toggle, .process-group-toggle, .mu-tool-execution-summary",
             )
           )
             readingHistory.current = true;
-        }}
-        onWheel={(event) => {
+        },
+        onWheel: (event) => {
           const el = messagesRef.current;
           if (event.deltaY < 0) readingHistory.current = true;
           else if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 80)
             readingHistory.current = false;
-        }}
-        onScroll={() => {
+        },
+        onScroll: () => {
           const element = messagesRef.current;
           if (element)
             stickToBottom.current =
               element.scrollHeight - element.scrollTop - element.clientHeight <
               80;
-        }}
+        } }}
       >
         {stageActive && !embedded && stageDescriptor?.stage ? (
           <ConversationStage
@@ -583,7 +589,7 @@ export function ChatWorkspace({
             onPendingChange={scrollToPending}
           />
         )}
-      </ChatStage>
+      </MessageScroller>
       {conversation?.toolExecution && !running && (
         <div className="execution-recovery" role="status">
           <strong>{t("conversation.recoveryTitle")}</strong>

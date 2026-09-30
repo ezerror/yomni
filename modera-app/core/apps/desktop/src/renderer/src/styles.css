@@ -195,10 +195,10 @@ select:focus-visible {
   font-size: 13px;
   font-weight: 600;
 }
-.workspace.new-conversation { display: flex; flex-direction: column; }
+.workspace.new-conversation { display: flex; flex-direction: column; overflow: auto; }
 .workspace.new-conversation > .topbar { flex: 0 0 52px; }
 .workspace.new-conversation > .messages { display: none; }
-.workspace.new-conversation > .composer-with-accessory { flex: none; margin-block: auto; max-height: calc(100% - 68px); overflow-y: auto; padding-block: 16px; }
+.workspace.new-conversation > .composer-with-accessory { flex: none; margin-block: auto; overflow: visible; padding-block: 16px; }
 .workspace.new-conversation .empty-state { min-height: 0; margin: 0 0 28px; }
 .run-error,
 .form-status.error {

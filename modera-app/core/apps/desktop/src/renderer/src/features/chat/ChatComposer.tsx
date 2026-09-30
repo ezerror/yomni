@@ -160,11 +160,15 @@ export function ChatComposer({
     };
   }, []);
   useEffect(() => {
-    const closeOutside = (event: PointerEvent) => {
+    const closeOutside = (event: Event) => {
       if (utilityMenu.current?.open && !utilityMenu.current.contains(event.target as Node)) utilityMenu.current.open = false;
     };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
+    document.addEventListener("pointerdown", closeOutside, true);
+    document.addEventListener("focusin", closeOutside, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      document.removeEventListener("focusin", closeOutside, true);
+    };
   }, []);
   const uploadPending = useRef(false);
   const [uploading, setUploading] = useState(false);
@@ -296,7 +300,6 @@ export function ChatComposer({
           {pasteNotice}
         </p>
       )}
-      {uploading && <div role="status" className="composer-notice">{t("attachments.uploading")}</div>}
       <PromptInputTextarea
         onSelect={event => setCaret(event.currentTarget.selectionStart)}
         aria-controls={commands.open ? "composer-command-list" : undefined}
@@ -432,8 +435,8 @@ export function ChatComposer({
             }}><CornerDownLeft size={15} /><span>{value === "enter" ? "Enter" : "Ctrl/⌘+Enter"}</span>{sendKey === value && <Check size={14} className="composer-utility-check" />}</button>)}
           </div>
         </details>
+        <ApprovalModeMenu />
         <PromptInputActions>
-          <ApprovalModeMenu />
           {running && (input.trim() || attachments.length > 0) && (
             !external && <ChatToolbarButton
               type="button"

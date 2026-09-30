@@ -575,7 +575,7 @@
   }
 }
 
-.dialog:not([open]) {
+dialog.dialog:not([open]) {
   display: none !important;
 }
 

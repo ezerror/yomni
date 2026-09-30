@@ -110,6 +110,8 @@ export const MessageView = memo(function MessageView({
     <ChatMessageSurface
       role={message.role === "user" ? "user" : "assistant"}
       data-message-id={message.id}
+      data-message-role={message.role}
+      data-message-phase={message.phase}
       tabIndex={-1}
       className={`message-row ${message.role}${message.toolCalls?.length ? " tool-turn" : ""}${editing ? " is-editing" : ""}`}
     >

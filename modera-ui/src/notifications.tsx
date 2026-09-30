@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, CircleCheck, CircleAlert, Info, X } from "lucide-react";
+import { Bell, CircleCheck, CircleAlert, Info, X, Check, Eye } from "lucide-react";
 import { Tooltip } from "./tooltip.js";
 
 export interface NotificationCardProps {
@@ -20,6 +20,8 @@ export interface NotificationCardProps {
   unread?: boolean;
   pending?: boolean;
   pendingLabel?: string;
+  status?: "read" | "processed" | undefined;
+  statusLabel?: string;
   actions?: ReactNode;
   children?: ReactNode;
   onClose?: (() => void) | undefined;
@@ -33,6 +35,8 @@ export function NotificationCard({
   unread,
   pending,
   pendingLabel = "待处理",
+  status,
+  statusLabel = status === "processed" ? "已处理" : "已阅",
   actions,
   children,
   onClose,
@@ -49,6 +53,7 @@ export function NotificationCard({
       className="mu-notification-card"
       data-level={level}
       data-unread={unread || undefined}
+      data-state={status}
     >
       <span className="mu-notification-status">
         <Icon size={19} />
@@ -81,6 +86,10 @@ export function NotificationCard({
           </button>
         </Tooltip>
       )}
+      {status && !pending && <span className="mu-notification-state-badge" data-state={status} aria-label={statusLabel}>
+        {status === "processed" ? <Check size={23} strokeWidth={2.5} /> : <Eye size={23} />}
+        <span>{statusLabel}</span>
+      </span>}
     </article>
   );
 }

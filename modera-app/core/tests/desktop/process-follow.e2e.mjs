@@ -92,5 +92,30 @@ try {
   await mkdir(screenshotDirectory, { recursive: true });
   await page.locator('.messages').evaluate(node => { node.scrollTop = 0; });
   await page.screenshot({ path: join(screenshotDirectory, 'standard.png') });
+  const rail = page.getByRole('navigation', { name: '消息导航', exact: true });
+  await expect(rail).toHaveCount(0);
+  await page.locator('.mu-message-scroller-content').evaluate(node => {
+    for (let index = 0; index < 5; index++) {
+      for (const role of ['user', 'assistant']) {
+        const row = document.createElement('article');
+        row.dataset.messageId = `navigation-${role}-${index}`;
+        row.dataset.messageRole = role;
+        row.textContent = `${role} navigation fixture ${index}`;
+        node.append(row);
+      }
+    }
+  });
+  await expect(rail).toBeVisible();
+  const ticks = rail.getByRole('button');
+  await expect(ticks).toHaveCount(6);
+  await ticks.first().hover();
+  await expect(page.locator('.mu-message-scroller-preview')).toContainText('Test process display');
+  await expect(page.locator('.mu-message-scroller-preview')).toContainText('Long reply');
+  await ticks.first().click();
+  await expect.poll(() => page.locator('.messages').evaluate(node => node.scrollTop)).toBeLessThan(100);
+  await page.locator('.mu-agent-activity-toggle').click();
+  await expect(rail).toBeVisible();
+  await expect(ticks).toHaveCount(6);
+  await page.screenshot({ path: join(screenshotDirectory, 'message-scroller.png') });
   console.log('PASS: latest reasoning/tool follows, manual review survives final response/completion, bottom follows and upward scroll is preserved');
 } finally { await app.close(); }

@@ -126,6 +126,5 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
 
 function NewsTool(props: Omit<ComponentProps<typeof WebResult>, "open" | "onOpenChange">) {
   const [open, setOpen] = useState<boolean>();
-  const { appearance } = useUi();
-  return <WebResult {...props} open={open ?? (props.state === "running" || appearance.execution === "cards")} onOpenChange={setOpen} />;
+  return <WebResult {...props} open={open ?? (props.state === "running")} onOpenChange={setOpen} />;
 }

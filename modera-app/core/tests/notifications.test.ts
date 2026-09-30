@@ -72,6 +72,7 @@ test("reading never resolves a decision; updates require the original owner and 
     }),
   );
   expect(service.snapshot().items[0]?.pending).toBe(true);
+  expect(service.snapshot().items[0]?.resolvedAt).toBeUndefined();
   await expect(
     service.update("two", item.id, { pending: false }, "project"),
   ).rejects.toThrow("unavailable");
@@ -79,12 +80,15 @@ test("reading never resolves a decision; updates require the original owner and 
     service.update("one", item.id, { pending: false }, "other"),
   ).rejects.toThrow("unavailable");
   await service.update("one", item.id, { pending: false }, "project");
+  expect(service.snapshot().items[0]?.resolvedAt).toEqual(expect.any(String));
   item.title = "Plugin mutation must not change stored data";
   expect(service.snapshot().items[0]?.title).toBe("Question");
   expect(service.snapshot().items[0]).toMatchObject({
     pending: false,
     read: true,
   });
+  await service.update("one", item.id, { pending: true }, "project");
+  expect(service.snapshot().items[0]?.resolvedAt).toBeUndefined();
 });
 test("a request already visible in the current conversation stays actionable without an unread badge", async () => {
   const { service } = await fixture();

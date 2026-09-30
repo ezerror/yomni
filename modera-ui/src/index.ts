@@ -35,4 +35,5 @@ export * from "./agent-terminal.js";
 export * from "./agent-file-change.js";
 export * from "./line-diff.js";
 export * from "./tooltip.js";
+export * from "./message-scroller.js";
 export { NotificationCard, NotificationStack, NotificationBanner, NotificationActions, NotificationActionButton, NotificationOptions, NotificationInputField, NotificationProgress, NotificationForm, type NotificationCardProps, type NotificationActionButtonProps, type NotificationFormProps } from "./notifications.js";

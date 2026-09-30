@@ -1,4 +1,5 @@
 import { Check, ChevronDown, Hand, ShieldAlert, ShieldCheck } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { ApprovalMode } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { useApprovalMode } from "../settings/useApprovalMode";
@@ -6,6 +7,18 @@ import { FullAccessConfirmation } from "../settings/FullAccessConfirmation";
 import "./approval-mode.css";
 
 export function ApprovalModeMenu() {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOutside = (event: Event) => {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside, true);
+    document.addEventListener("focusin", closeOutside, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      document.removeEventListener("focusin", closeOutside, true);
+    };
+  }, []);
   const { i18n } = useTranslation();
   const { mode, busy, error, update, confirmFull, cancelFull, approveFull } = useApprovalMode();
   const zh = i18n.language.startsWith("zh");
@@ -16,7 +29,7 @@ export function ApprovalModeMenu() {
   ];
   const active = options.find(item => item.value === mode)!;
   const ActiveIcon = active.icon;
-  return <><details className="approval-mode-menu" onKeyDown={event => {
+  return <><details ref={menu} className="approval-mode-menu" onKeyDown={event => {
     if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
   }}>
     <summary role="button" aria-label={zh ? "批准模式" : "Approval mode"} >

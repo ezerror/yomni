@@ -180,6 +180,7 @@ try {
   );
   await page.locator(".notification-entry").click();
   await expect(overlay.locator(".notification-center")).toBeVisible();
+  await expect(overlay.getByRole("button", { name: "待处理", exact: true })).toHaveAttribute("aria-pressed", "true");
   await overlay.getByRole("button", { name: "全部已读", exact: true }).click();
   await expect
     .poll(() =>
@@ -190,6 +191,9 @@ try {
       ),
     )
     .toBe(true);
+  await expect(overlay.locator(".notification-center-list > .mu-notification-card")).toHaveCount(0);
+  await overlay.getByRole("button", { name: "全部", exact: true }).click();
+  await expect(overlay.getByLabel("已阅", { exact: true })).toBeVisible();
   await overlay.getByRole("button", { name: "消息设置", exact: true }).click();
   await expect(
     page.getByText("所有项目共用。提醒关闭后，消息仍会保存在消息中心。"),
@@ -423,6 +427,7 @@ try {
     )
     .toBe(true);
   await page.evaluate(() => window.modera.notifications.center(true));
+  await overlay.getByRole("button", { name: "全部", exact: true }).click();
   await expect(
     overlay.locator(".notification-center-list > .mu-notification-card"),
   ).toHaveCount(6);
@@ -439,6 +444,14 @@ try {
     "overlay must not inherit the host body minimum width",
   );
   await screenshot("center-light.png");
+  const stamp = overlay.locator('.mu-notification-state-badge[data-state="processed"]').first();
+  await stamp.scrollIntoViewIfNeeded();
+  const stampsInside = await overlay.locator('.mu-notification-state-badge').evaluateAll(stamps => stamps.every(stamp => {
+    const badge = stamp.getBoundingClientRect(), card = stamp.closest('.mu-notification-card').getBoundingClientRect();
+    return badge.left >= card.left && badge.right <= card.right && badge.top >= card.top && badge.bottom <= card.bottom && getComputedStyle(stamp).transform !== 'none';
+  }));
+  assert.ok(stampsInside, 'Tilted status stamps must stay entirely inside their cards');
+  await screenshot("status-stamp-light.png");
   await page.evaluate(() => {
     const preferences = JSON.parse(
       localStorage.getItem("modera.theme") || "{}",
@@ -453,6 +466,7 @@ try {
     "dark",
   );
   await screenshot("center-dark.png");
+  await screenshot("status-stamp-dark.png");
   await overlay.getByRole("button", { name: "关闭", exact: true }).click();
   await page.evaluate(async () => {
     const snapshot = await window.modera.notifications.snapshot();
@@ -504,8 +518,14 @@ try {
     overlay.locator(".notification-preview .mu-notification-stack"),
   ).toHaveAttribute("data-expanded", "true");
   await screenshot("preview-dark.png");
-  await overlay.getByRole("button", { name: /查看全部/ }).click();
+  await expect(overlay.locator('.notification-preview')).not.toContainText('Background export complete');
+  await overlay.getByRole("button", { name: /查看待处理/ }).click();
   await expect(overlay.locator(".notification-center")).toBeVisible();
+  await expect(overlay.getByRole("button", { name: "待处理", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const attentionCount = await page.evaluate(async () => (await window.modera.notifications.snapshot()).items.filter(item => item.pending || (!item.read && !item.resolvedAt)).length);
+  await expect(overlay.locator(".notification-center-list > .mu-notification-card")).toHaveCount(attentionCount);
+  await overlay.getByRole("button", { name: "全部", exact: true }).click();
+  await expect(overlay.getByLabel("已处理", { exact: true }).first()).toBeVisible();
   await expect(
     overlay.locator(".notification-center-list > .mu-notification-card"),
   ).toHaveCount(8);

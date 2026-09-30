@@ -25,7 +25,7 @@ import "./notifications.css";
 export function NotificationOverlay() {
   const [state, setState] =
     useState<Awaited<ReturnType<NotificationsDesktopApi["overlay"]>>>();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState("pending");
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState("");
   const [theme, setTheme] = useState(() =>
@@ -55,6 +55,7 @@ export function NotificationOverlay() {
   };
   useEffect(() => {
     setExpanded(false);
+    if (state?.mode === "center") setFilter("pending");
   }, [state?.mode]);
   useEffect(() => {
     document.documentElement.classList.add("notification-overlay-document");
@@ -113,6 +114,8 @@ export function NotificationOverlay() {
       level={item.level}
       unread={!item.read}
       pending={item.pending}
+      status={item.pending ? undefined : item.resolvedAt ? "processed" : item.read ? "read" : undefined}
+      statusLabel={!item.pending && item.resolvedAt ? text("已处理", "Handled") : text("已阅", "Read")}
       pendingLabel={text("待处理", "Pending")}
       meta={`${item.sourceLabel}${item.projectId ? ` · ${item.projectLabel ?? item.projectId.slice(0, 8)}` : ""} · ${new Date(item.createdAt).toLocaleString(i18n.language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`}
       actions={
@@ -173,9 +176,11 @@ export function NotificationOverlay() {
       Number(b.pending) - Number(a.pending) ||
       b.createdAt.localeCompare(a.createdAt),
   );
+  const needsAttention = (item: NotificationRecord) => item.pending || (!item.read && !item.resolvedAt);
+  const attention = sorted.filter(needsAttention);
   const items = sorted.filter((item) =>
     filter === "pending"
-      ? item.pending
+      ? needsAttention(item)
       : filter === "unread"
         ? !item.read
         : true,
@@ -212,20 +217,20 @@ export function NotificationOverlay() {
             void window.modera.notifications.preview(false);
           }}
         >
-          {sorted.length ? (
+          {attention.length ? (
             <NotificationStack
-              count={sorted.length}
+              count={attention.length}
               expanded={expanded}
               onExpandedChange={setExpanded}
               hoverExpand
               onViewAll={() => {
-                setFilter("all");
+                setFilter("pending");
                 perform(() => window.modera.notifications.center(true));
               }}
               expandLabel={text("消息", "Notifications")}
-              collapseLabel={text("查看全部", "View all")}
+              collapseLabel={text("查看待处理", "View pending")}
             >
-              {sorted.slice(0, 3).map((item) => (
+              {attention.slice(0, 3).map((item) => (
                 <NotificationCard
                   key={item.id}
                   title={item.title}

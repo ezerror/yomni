@@ -1,4 +1,5 @@
 .mu-notification-card {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 11px;
@@ -11,6 +12,10 @@
   min-width: 0;
   text-align: left;
 }
+.mu-notification-card[data-state] { padding-bottom: 78px; background: color-mix(in srgb, var(--mu-card) 94%, var(--mu-soft)); }
+.mu-notification-card[data-state] .mu-notification-title strong { color: color-mix(in srgb, var(--mu-ink) 75%, var(--mu-muted)); }
+.mu-notification-state-badge { position: absolute; right: 20px; bottom: 19px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1.5px solid color-mix(in srgb, currentColor 42%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--mu-muted) 5%, transparent); color: var(--mu-muted); box-shadow: none; transform: rotate(-12deg); pointer-events: none; font-size: 14px; line-height: 1.2; letter-spacing: .06em; font-weight: 700; }
+.mu-notification-state-badge[data-state="processed"] { background: color-mix(in srgb, var(--mu-success) 6%, transparent); color: color-mix(in srgb, var(--mu-success) 65%, var(--mu-muted)); }
 .mu-notification-status {
   display: flex;
   flex: none;

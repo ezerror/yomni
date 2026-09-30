@@ -27,6 +27,11 @@ export class NotificationStore {
     const task = this.queue.then(async () => {
       const next = this.snapshot();
       operation(next);
+      for (const item of next.items) {
+        const previous = this.state.items.find(old => old.id === item.id);
+        if (previous?.pending && !item.pending) item.resolvedAt = new Date().toISOString();
+        if (item.pending) delete item.resolvedAt;
+      }
       next.revision++;
       // Never evict actionable notices to make room for transient history.
       const pending = next.items.filter((item) => item.pending);
