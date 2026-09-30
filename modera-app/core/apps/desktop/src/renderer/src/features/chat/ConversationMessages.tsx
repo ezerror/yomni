@@ -9,6 +9,7 @@ import { ProcessToolGroup } from "./ProcessToolGroup";
 import { projectProcess } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
+import { TurnChanges } from "./TurnChanges";
 export function groupTurns(messages: readonly ChatMessage[]) {
   const turns: { id: string; user?: ChatMessage; steps: ChatMessage[] }[] = [];
   for (const message of messages) {
@@ -191,6 +192,7 @@ const ProcessTurn = memo(function ProcessTurn({
       {live?.content && liveFinalAnswer && (
           <MessageView message={{ ...live, thinking: "" }} live={running} />
         )}
+      {steps.flatMap(message => message.changes ?? []).map(summary => <TurnChanges key={`${summary.owner}:${summary.runId}`} summary={summary} />)}
     </>
   );
 });
