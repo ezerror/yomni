@@ -1,3 +1,4 @@
+import { Tooltip } from "@modera/ui";
 import { ChatAttachments, ChatToolbarButton, PromptInputSurface, PromptInputTextarea, PromptInputToolbar, PromptInputActions, PromptInputSubmit } from "@modera/ui";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Square, Paperclip, FileText, X, Command, Puzzle, MessageSquarePlus, Brain, Gauge, Settings, Plus, Check, CornerDownLeft } from "lucide-react";
@@ -270,7 +271,7 @@ export function ChatComposer({
             const image = file.mimeType.startsWith("image/");
             return <span className={`attachment-chip${image ? " attachment-chip-image" : ""}${pasted ? " attachment-chip-pasted-text" : ""}`} key={file.id}>
               {pasted ? <span className="attachment-pasted-icon"><FileText size={20} aria-hidden="true" /></span> : image ? <button type="button" className="attachment-image-open" aria-label={t("attachments.openImage", { name: file.name })} onClick={() => setPreviewImage(file)}><AttachmentThumbnail file={file} /></button> : <FileText size={20} aria-hidden="true" />}
-              <span className="attachment-chip-label" title={pasted ? file.previewText : file.name}>{pasted ? (file.previewText || t("attachments.pastedText")) : file.name}<small>{pasted ? t("attachments.pastedText") : `${Math.ceil(file.size / 1024)} KB`}</small></span>
+              <Tooltip content={pasted ? file.previewText : file.name}><span className="attachment-chip-label" >{pasted ? (file.previewText || t("attachments.pastedText")) : file.name}<small>{pasted ? t("attachments.pastedText") : `${Math.ceil(file.size / 1024)} KB`}</small></span></Tooltip>
               <button
                 type="button"
                 className="attachment-remove"
@@ -417,7 +418,7 @@ export function ChatComposer({
       </div>}
       <PromptInputToolbar>
         <details ref={utilityMenu} className="composer-utility-menu" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
-          <summary role="button" aria-label={t("conversation.composerOptions")} title={t("conversation.composerOptions")}><Plus size={18} /></summary>
+          <Tooltip content={t("conversation.composerOptions")}><summary role="button" aria-label={t("conversation.composerOptions")} ><Plus size={18} /></summary></Tooltip>
           <div className="composer-utility-popover">
             <button type="button" disabled={attachmentsDisabled || pending || uploading || commandBusy} onClick={event => { event.currentTarget.closest("details")!.open = false; void attach(); }}>
               <Paperclip size={15} /><span>{t("attachments.add")}</span>

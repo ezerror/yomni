@@ -1,3 +1,4 @@
+import { Tooltip } from "@modera/ui";
 import { ChatAttachments, ChatMessageSurface, AgentReasoning } from "@modera/ui";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { messagePlainText } from "./message-plain-text";
@@ -111,7 +112,7 @@ export const MessageView = memo(function MessageView({
       className={`message-row ${message.role}${message.toolCalls?.length ? " tool-turn" : ""}${editing ? " is-editing" : ""}`}
     >
       <ChatAttachments items={(message.attachments ?? []).filter(file => !file.mimeType.startsWith("image/"))} />
-      {(message.attachments ?? []).some(file => file.mimeType.startsWith("image/")) && <div className="message-attachment-images">{message.attachments!.filter(file => file.mimeType.startsWith("image/")).map(file => <button type="button" key={file.id} aria-label={t("attachments.openImage", { name: file.name })} title={file.name} onClick={() => setPreviewImage(file)}><AttachmentThumbnail file={file} /></button>)}</div>}
+      {(message.attachments ?? []).some(file => file.mimeType.startsWith("image/")) && <div className="message-attachment-images">{message.attachments!.filter(file => file.mimeType.startsWith("image/")).map(file => <Tooltip key={file.id} content={file.name}><button type="button"  aria-label={t("attachments.openImage", { name: file.name })}  onClick={() => setPreviewImage(file)}><AttachmentThumbnail file={file} /></button></Tooltip>)}</div>}
       <AttachmentImagePreview file={previewImage} onClose={() => setPreviewImage(null)} />
       {message.thinking && <AgentReasoning
         title={thinkingActive ? t("conversation.thinking") : i18n.language.startsWith("zh") ? "思考完毕" : "Thought"}
@@ -162,18 +163,18 @@ export const MessageView = memo(function MessageView({
         (message.content || !!message.attachments?.length) &&
         !message.toolCalls?.length && (
           <div className="message-actions">
-            <button
+            <Tooltip content={t("conversation.copyMarkdown")}><button
               type="button"
-              title={t("conversation.copyMarkdown")}
+
               disabled={!message.content}
               aria-label={t("conversation.copyMarkdown")}
               onClick={() => void copy()}
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
-            </button>
-            {message.role === "user" && onQuote && <button type="button" title={t("conversation.editResend")} aria-label={t("conversation.editResend")} disabled={editBusy} onClick={() => { setEditText(message.content); setEditing(true); setEditError(""); }}><Pencil size={14} /></button>}
+            </button></Tooltip>
+            {message.role === "user" && onQuote && <Tooltip content={t("conversation.editResend")}><button type="button"  aria-label={t("conversation.editResend")} disabled={editBusy} onClick={() => { setEditText(message.content); setEditing(true); setEditError(""); }}><Pencil size={14} /></button></Tooltip>}
             <details ref={moreActions} className="message-actions-more" onToggle={event => setMenuOpen(event.currentTarget.open)}>
-              <summary aria-label={t("conversation.moreActions")} title={t("conversation.moreActions")}><Ellipsis size={18} /></summary>
+              <Tooltip content={t("conversation.moreActions")}><summary aria-label={t("conversation.moreActions")} ><Ellipsis size={18} /></summary></Tooltip>
               {menuOpen && createPortal(<div ref={actionsMenu} className="message-actions-menu" style={menuPosition} onClick={event => {
                 if ((event.target as Element).closest("button") && !(event.target as Element).closest(".message-delete")) {
                   moreActions.current!.open = false;

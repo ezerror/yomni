@@ -1,3 +1,4 @@
+import { Tooltip } from "./tooltip.js";
 import { useState } from "react";
 import {
   ChevronDown,
@@ -125,11 +126,11 @@ export function FileNavigationTree({
         aria-expanded={directory ? open : undefined}
         aria-selected={!directory ? selected === branch.path : undefined}
       >
-        <button
+        <Tooltip content={branch.path}><button
           type="button"
           className={`mu-file-nav-row${selected === branch.path ? " active" : ""}`}
           style={{ paddingLeft: 8 + depth * 13 }}
-          title={branch.path}
+
           onClick={() => {
             if (!directory) onSelect(branch.path);
             else
@@ -163,7 +164,7 @@ export function FileNavigationTree({
               <span className="removed">−{branch.item.removed ?? 0}</span>
             </span>
           )}
-        </button>
+        </button></Tooltip>
         {directory && open && (
           <div role="group">
             {[...branch.children.values()].map((child) =>

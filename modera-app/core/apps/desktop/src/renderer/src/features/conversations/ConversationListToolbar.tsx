@@ -1,3 +1,4 @@
+import { Tooltip } from "@modera/ui";
 import {
   Archive,
   ArchiveRestore,
@@ -39,14 +40,14 @@ export function ConversationListToolbar({
         <span>
           {t(archived ? "conversations.archived" : "navigation.conversations")}
         </span>
-        <button
-          type="button"
-          disabled={busy}
-          title={t(
+        <Tooltip content={t(
             selecting
               ? "conversations.exitSelection"
               : "conversations.multiSelect",
-          )}
+          )}><button
+          type="button"
+          disabled={busy}
+
           aria-label={t(
             selecting
               ? "conversations.exitSelection"
@@ -56,13 +57,13 @@ export function ConversationListToolbar({
           onClick={onSelectMode}
         >
           {selecting ? <X size={14} /> : <ListChecks size={14} />}
-        </button>
-        <button
+        </button></Tooltip>
+        <Tooltip content={t(
+            archived ? "conversations.showActive" : "conversations.showArchive",
+          )}><button
           type="button"
           disabled={busy}
-          title={t(
-            archived ? "conversations.showActive" : "conversations.showArchive",
-          )}
+
           aria-label={t(
             archived ? "conversations.showActive" : "conversations.showArchive",
           )}
@@ -70,7 +71,7 @@ export function ConversationListToolbar({
           onClick={onArchiveView}
         >
           <ArchiveIcon size={14} />
-        </button>
+        </button></Tooltip>
       </div>
       {selecting && (
         <div className="conversation-batch-toolbar">
@@ -92,16 +93,16 @@ export function ConversationListToolbar({
               ["delete", Trash2, "delete"],
             ] as const
           ).map(([action, Icon, label]) => (
-            <button
-              key={action}
+            <Tooltip key={action} content={t(`conversations.${label}`)}><button
+
               type="button"
               disabled={busy || !count}
-              title={t(`conversations.${label}`)}
+
               aria-label={t(`conversations.${label}`)}
               onClick={() => onAction(action)}
             >
               <Icon size={14} />
-            </button>
+            </button></Tooltip>
           ))}
         </div>
       )}

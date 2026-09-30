@@ -1,3 +1,4 @@
+import { Tooltip } from "./tooltip.js";
 "use client";
 import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 import { X } from "lucide-react";
@@ -23,7 +24,7 @@ export function PanelDockTab({ active, icon, children, title, closeLabel = "Clos
   className?: string;
 }) {
   return <div className={cx("mu-panel-dock-tab", active && "is-active", className)}>
-    <button type="button" role="tab" aria-selected={active} title={title} onClick={onSelect}>{icon}<span>{children}</span></button>
+    <Tooltip content={title}><button type="button" role="tab" aria-selected={active}  onClick={onSelect}>{icon}<span>{children}</span></button></Tooltip>
     {onClose && <button type="button" className="mu-panel-dock-tab-close" aria-label={closeLabel} onClick={onClose}><X size={13} /></button>}
   </div>;
 }

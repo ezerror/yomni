@@ -1,3 +1,4 @@
+import { Tooltip } from "@modera/ui";
 import { useState } from "react";
 import {
   Check,
@@ -63,11 +64,11 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                   ) : (
                     <FileText size={13} />
                   )}
-                  <a
+                  <Tooltip content={node.url}><a
                     href={node.url}
                     target="_blank"
                     rel="noreferrer"
-                    title={node.url}
+
                     onClick={(event) => {
                       if (
                         !event.ctrlKey &&
@@ -78,16 +79,16 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     }}
                   >
                     {node.label}
-                  </a>
-                  <a
+                  </a></Tooltip>
+                  <Tooltip content={node.url}><a
                     className="plugin-link-external"
                     href={node.url}
                     target="_blank"
                     rel="noreferrer"
-                    title={node.url}
+
                   >
                     <ExternalLink size={11} />
-                  </a>
+                  </a></Tooltip>
                 </div>
                 <div className="plugin-link-url">
                   <Globe2 size={10} />
@@ -206,17 +207,17 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                 }[node.icon]
               : undefined;
             return (
-              <button
-                key={index}
+              <Tooltip key={index} content={node.label}><button
+
                 type="button"
                 className={node.quiet ? "plugin-icon-action" : "plugin-action"}
                 aria-label={node.label}
-                title={node.label}
+
                 disabled={busy}
                 onClick={() => void act(node.action, node.value)}
               >
                 {Icon ? <Icon size={15} /> : node.label}
-              </button>
+              </button></Tooltip>
             );
           }
         }
@@ -267,11 +268,11 @@ function PluginResultList({
                   />
                 )}
               </span>
-              <a
+              <Tooltip content={item.url}><a
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-                title={item.url}
+
                 onClick={(event) => {
                   if (
                     !event.ctrlKey &&
@@ -282,16 +283,16 @@ function PluginResultList({
                 }}
               >
                 {item.title}
-              </a>
-              <a
+              </a></Tooltip>
+              <Tooltip content={item.url}><a
                 className="plugin-result-open"
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-                title={item.url}
+
               >
                 <ExternalLink size={12} />
-              </a>
+              </a></Tooltip>
               <small>
                 <Globe2 size={11} />
                 {host}
@@ -323,10 +324,10 @@ function PluginDocument({
         </span>
         <span className="plugin-document-actions">
           {node.meta && <small>{node.meta}</small>}
-          <button
+          <Tooltip content="Copy"><button
             type="button"
             aria-label="Copy"
-            title="Copy"
+
             onClick={() =>
               void navigator.clipboard.writeText(node.text).then(() => {
                 setCopied(true);
@@ -335,7 +336,7 @@ function PluginDocument({
             }
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button>
+          </button></Tooltip>
         </span>
       </header>
       <div className="plugin-document-body">
@@ -395,13 +396,13 @@ function PluginForm({
         onChange={(event) => setValue(event.target.value)}
         disabled={busy}
       />
-      <button
+      <Tooltip content={node.label}><button
         aria-label={node.label}
-        title={node.label}
+
         disabled={busy || !value.trim()}
       >
         {node.submitIcon === "send" ? <Send size={14} /> : node.label}
-      </button>
+      </button></Tooltip>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { Tooltip } from "@modera/ui";
 import { useState } from "react";
 import { ChevronDown, ChevronUp, FileDiff } from "lucide-react";
 import type { RunChangesSummary } from "@modera/contracts";
@@ -47,29 +48,29 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
             <span className="removed">−{summary.removed}</span>
           </span>
         </div>
-        <button
-          className="turn-changes-review"
-          disabled={!available}
-          title={
+        <Tooltip content={
             !available
               ? zh
                 ? "请启用变更记录插件后查看"
                 : "Enable the changes plugin to review"
               : undefined
-          }
+          }><button
+          className="turn-changes-review"
+          disabled={!available}
+
           onClick={() => open()}
         >
           {zh ? "查看变更" : "Review changes"}
-        </button>
+        </button></Tooltip>
       </header>
       {expanded && (
         <div className="turn-changes-files">
           {(all ? summary.files : summary.files.slice(0, 6)).map((file) => (
-            <button
-              key={file.path}
+            <Tooltip key={file.path} content={file.path}><button
+
               disabled={!available}
               onClick={() => open(file.resource ?? summary.resource)}
-              title={file.path}
+
             >
               <FileTypeIcon path={file.path} />
               <span>{file.path}</span>
@@ -85,18 +86,18 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
                     : ""}
               </small>
               {file.unavailable ? (
-                <small
-                  title={zh ? "文本行数不可用" : "Line counts unavailable"}
+                <Tooltip content={zh ? "文本行数不可用" : "Line counts unavailable"}><small
+
                 >
                   —
-                </small>
+                </small></Tooltip>
               ) : (
                 <small className="turn-changes-counts">
                   <span className="added">+{file.added}</span>
                   <span className="removed">−{file.removed}</span>
                 </small>
               )}
-            </button>
+            </button></Tooltip>
           ))}
         </div>
       )}

@@ -25,6 +25,7 @@ export function Tooltip({
           <Primitive.Content
             className="mu-tooltip"
             data-theme={theme ?? context.theme}
+            style={{zIndex:9999,maxWidth:"min(320px, calc(100vw - 16px))",padding:"8px 12px",borderRadius:12,background:(theme ?? context.theme)==="dark" ? "#f4f4f4" : (theme ?? context.theme)==="light" ? "#181818" : "light-dark(#181818, #f4f4f4)",color:(theme ?? context.theme)==="dark" ? "#181818" : (theme ?? context.theme)==="light" ? "#fff" : "light-dark(#fff, #181818)",boxShadow:"0 6px 18px #0003",font:"500 12px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",pointerEvents:"none",overflowWrap:"anywhere"}}
             side={side}
             sideOffset={8}
             collisionPadding={8}

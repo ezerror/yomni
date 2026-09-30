@@ -1,3 +1,4 @@
+import { Tooltip } from "@modera/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Menu } from "@modera/ui";
@@ -149,7 +150,7 @@ export function QueuedInputs({ conversation, onRefresh, onRestore, onRestoreQueu
         {message.queueTiming === "steer" && <span className="queued-input-steer" role="status">{t("queue.steering")}</span>}
         <div className="queued-input-actions">
           {running && steerAvailable && message.queueTiming !== "steer" && <Button size="sm" variant="quiet" disabled={busy || editing !== null} onClick={() => void steer(message.id)}>{t("conversation.steerInput")}</Button>}
-          <button className="queued-input-icon" type="button" aria-label={t("queue.remove")} title={t("queue.remove")} disabled={busy || editing !== null} onClick={() => void change(message.id, { remove: true })}><Trash2 size={15} /></button>
+          <Tooltip content={t("queue.remove")}><button className="queued-input-icon" type="button" aria-label={t("queue.remove")}  disabled={busy || editing !== null} onClick={() => void change(message.id, { remove: true })}><Trash2 size={15} /></button></Tooltip>
           <Menu label={t("conversation.moreActions")} items={[
             ...(running ? [{ label: t("queue.interruptNow"), disabled: busy || editing !== null, onSelect: () => void interrupt(message.id) }] : []),
             { label: t("queue.edit"), disabled: busy || editing !== null, onSelect: () => { setEditing(message); setText(message.content); setError(""); } },
