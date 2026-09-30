@@ -1,20 +1,27 @@
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, access } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
+const ordinary = process.env.MODERA_REVIEW_PLAIN === "1";
 const data = await mkdtemp(join(tmpdir(), "modera-review-"));
 const workspace = join(data, "workspace"),
-  artifacts = resolve("artifacts/desktop/git-review");
+  artifacts = resolve(
+    ordinary
+      ? "artifacts/desktop/change-review-plain"
+      : "artifacts/desktop/git-review",
+  );
 await mkdir(workspace);
 await mkdir(artifacts, { recursive: true });
 const git = (...args) => execFileSync("git", args, { cwd: workspace });
-git("init");
-git("config", "user.name", "Fixture");
-git("config", "user.email", "fixture@example.test");
+if (!ordinary) {
+  git("init");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.test");
+}
 await writeFile(
   join(workspace, "example.ts"),
   Array.from({ length: 30 }, (_, i) => `export const value${i} = ${i};`).join(
@@ -22,8 +29,10 @@ await writeFile(
   ) + "\n",
 );
 await writeFile(join(workspace, "prior.txt"), "original\n");
-git("add", ".");
-git("commit", "-m", "baseline");
+if (!ordinary) {
+  git("add", ".");
+  git("commit", "-m", "baseline");
+}
 await writeFile(join(workspace, "prior.txt"), "prior user edit\n");
 const server = createServer(async (request, response) => {
   for await (const _ of request) {
@@ -229,6 +238,11 @@ try {
     "PASS: production summary, historical diff, theme update and file-manager navigation",
     artifacts,
   );
+  if (ordinary)
+    await assert.rejects(
+      access(join(workspace, ".git")),
+      "Ordinary review must never initialize Git",
+    );
 } catch (error) {
   if (app) {
     console.log(
