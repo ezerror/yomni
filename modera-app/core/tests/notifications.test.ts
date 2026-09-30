@@ -86,6 +86,22 @@ test("reading never resolves a decision; updates require the original owner and 
     read: true,
   });
 });
+test("a request already visible in the current conversation stays actionable without an unread badge", async () => {
+  const { service } = await fixture();
+  service.isViewed = () => true;
+  const item = await service.publish(
+    "one",
+    "One",
+    { title: "Question", body: "", pending: true },
+    "project",
+  );
+  expect(item).toMatchObject({ read: true, pending: true });
+  await service.update("one", item.id, { pending: false }, "project");
+  expect(service.snapshot().items[0]).toMatchObject({
+    read: true,
+    pending: false,
+  });
+});
 test("rejects malformed text/targets and supports settings while preserving history", async () => {
   const { service } = await fixture();
   await expect(
@@ -146,4 +162,59 @@ test("current conversation is quiet, background uses OS only, DND and muted sour
     ),
   ).toBe("none");
   expect(service.snapshot().items).toHaveLength(1);
+});
+
+test("interactive actions are owner/project bound, validate values, reject duplicate execution and expire", async () => {
+  const { service } = await fixture();
+  const input = {
+    title: "Choose",
+    body: "",
+    pending: true,
+    interaction: {
+      options: [{ id: "one", label: "One" }],
+      input: { label: "Extra", maxLength: 20 },
+      actions: [{ id: "answer", label: "Answer" }],
+    },
+  };
+  const notice = await service.publish("one", "One", input, "project");
+  let count = 0;
+  let finish!: () => void;
+  const release = service.onAction(
+    "one",
+    "answer",
+    async (values) => {
+      count++;
+      expect(values.selected).toEqual(["one"]);
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      await service.update("one", notice.id, { pending: false }, "project");
+    },
+    "project",
+  );
+  const other = await service.publish("two", "Two", input, "project");
+  await expect(
+    service.action(other.id, "answer", { selected: ["one"], text: "" }),
+  ).rejects.toThrow("来源插件");
+  await expect(
+    service.action(notice.id, "answer", { selected: ["missing"], text: "" }),
+  ).rejects.toThrow("Invalid");
+  const first = service.action(notice.id, "answer", {
+    selected: ["one"],
+    text: "",
+  });
+  await expect(
+    service.action(notice.id, "answer", { selected: ["one"], text: "" }),
+  ).rejects.toThrow("正在处理");
+  finish();
+  await first;
+  expect(count).toBe(1);
+  await expect(
+    service.action(notice.id, "answer", { selected: ["one"], text: "" }),
+  ).rejects.toThrow("已结束");
+  release();
+  const fresh = await service.publish("one", "One", input, "project");
+  await expect(
+    service.action(fresh.id, "answer", { selected: ["one"], text: "" }),
+  ).rejects.toThrow("来源插件");
 });

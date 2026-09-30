@@ -1,5 +1,13 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+  type ReactNode,
+} from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Bell, CircleCheck, CircleAlert, Info, X } from "lucide-react";
 import { Tooltip } from "./tooltip.js";
@@ -13,6 +21,7 @@ export interface NotificationCardProps {
   pending?: boolean;
   pendingLabel?: string;
   actions?: ReactNode;
+  children?: ReactNode;
   onClose?: (() => void) | undefined;
   closeLabel?: string;
 }
@@ -25,6 +34,7 @@ export function NotificationCard({
   pending,
   pendingLabel = "待处理",
   actions,
+  children,
   onClose,
   closeLabel = "关闭提醒",
 }: NotificationCardProps) {
@@ -57,7 +67,8 @@ export function NotificationCard({
             )}
           </div>
         )}
-        {actions && <div className="mu-notification-actions">{actions}</div>}
+        {children && <div className="mu-notification-body">{children}</div>}
+        {actions && <NotificationActions>{actions}</NotificationActions>}
       </div>
       {onClose && (
         <Tooltip content={closeLabel}>
@@ -73,13 +84,228 @@ export function NotificationCard({
     </article>
   );
 }
+
+/** Composable primitives shared by host overlays and plugin frontends. */
+export function NotificationActions({ children }: { children: ReactNode }) {
+  return <div className="mu-notification-actions">{children}</div>;
+}
+export interface NotificationActionButtonProps {
+  children: ReactNode;
+  variant?: "primary" | "secondary" | "danger";
+  disabled?: boolean;
+  onClick?: () => void;
+}
+export function NotificationActionButton({
+  children,
+  variant = "secondary",
+  disabled,
+  onClick,
+}: NotificationActionButtonProps) {
+  return (
+    <button
+      type="button"
+      data-variant={variant}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+export function NotificationOptions({
+  options,
+  selected,
+  multiple = false,
+  disabled,
+  onChange,
+  label,
+}: {
+  options: { id: string; label: string }[];
+  selected: string[];
+  multiple?: boolean;
+  disabled?: boolean;
+  onChange: Dispatch<SetStateAction<string[]>>;
+  label: string;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="mu-notification-options" disabled={disabled}>
+      <legend className="mu-notification-sr-only">{label}</legend>
+      {options.map((option) => (
+        <label key={option.id} data-selected={selected.includes(option.id)}>
+          <input
+            type={multiple ? "checkbox" : "radio"}
+            name={name}
+            value={option.id}
+            checked={selected.includes(option.id)}
+            onChange={(event) => {
+              const checked = event.currentTarget.checked;
+              onChange((current) =>
+                multiple
+                  ? checked
+                    ? current.includes(option.id)
+                      ? current
+                      : [...current, option.id]
+                    : current.filter((id) => id !== option.id)
+                  : [option.id],
+              );
+            }}
+          />
+          <span>{option.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+export function NotificationInputField({
+  label,
+  placeholder,
+  maxLength = 4000,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  placeholder?: string;
+  maxLength?: number;
+  value: string;
+  disabled?: boolean;
+  onChange: (text: string) => void;
+}) {
+  return (
+    <label className="mu-notification-input">
+      <span>{label}</span>
+      <textarea
+        rows={2}
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+export function NotificationProgress({
+  value,
+  label,
+}: {
+  value?: number;
+  label: string;
+}) {
+  return (
+    <label className="mu-notification-progress">
+      <span>{label}</span>
+      <progress
+        max={100}
+        value={
+          value === undefined ? undefined : Math.min(100, Math.max(0, value))
+        }
+      />
+    </label>
+  );
+}
+export interface NotificationFormProps {
+  options?: { id: string; label: string }[] | undefined;
+  multiple?: boolean | undefined;
+  input?:
+    | {
+        label: string;
+        placeholder?: string | undefined;
+        maxLength?: number | undefined;
+      }
+    | undefined;
+  actions: {
+    id: string;
+    label: string;
+    variant?: "primary" | "secondary" | "danger" | undefined;
+  }[];
+  optionsLabel?: string;
+  busyLabel?: string;
+  onAction: (
+    id: string,
+    values: { selected: string[]; text: string },
+  ) => Promise<void>;
+}
+export function NotificationForm({
+  options,
+  multiple,
+  input,
+  actions,
+  optionsLabel = "选项",
+  busyLabel = "处理中…",
+  onAction,
+}: NotificationFormProps) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState("");
+  return (
+    <div className="mu-notification-form" aria-busy={!!busy}>
+      {options?.length ? (
+        <NotificationOptions
+          options={options}
+          selected={selected}
+          multiple={multiple}
+          disabled={!!busy}
+          onChange={(value) => {
+            setSelected(value);
+            setError("");
+          }}
+          label={optionsLabel}
+        />
+      ) : null}
+      {input && (
+        <NotificationInputField
+          {...input}
+          value={text}
+          disabled={!!busy}
+          onChange={(value) => {
+            setText(value);
+            setError("");
+          }}
+        />
+      )}
+      {error && (
+        <div className="mu-notification-error" role="alert">
+          {error}
+        </div>
+      )}
+      <NotificationActions>
+        {actions.map((action) => (
+          <NotificationActionButton
+            key={action.id}
+            variant={action.variant}
+            disabled={!!busy}
+            onClick={() => {
+              if (busy) return;
+              setBusy(action.id);
+              setError("");
+              void onAction(action.id, { selected, text })
+                .catch((error) =>
+                  setError(
+                    error instanceof Error ? error.message : String(error),
+                  ),
+                )
+                .finally(() => setBusy(undefined));
+            }}
+          >
+            {busy === action.id ? busyLabel : action.label}
+          </NotificationActionButton>
+        ))}
+      </NotificationActions>
+    </div>
+  );
+}
 export function NotificationStack({
   children,
-  expanded = true,
+  expanded = false,
   count,
   onExpandedChange,
   expandLabel = "展开消息",
   collapseLabel = "收起消息",
+  hoverExpand = false,
+  onViewAll,
 }: {
   children: ReactNode[];
   expanded?: boolean;
@@ -87,10 +313,29 @@ export function NotificationStack({
   onExpandedChange?: (expanded: boolean) => void;
   expandLabel?: string;
   collapseLabel?: string;
+  hoverExpand?: boolean;
+  onViewAll?: () => void;
 }) {
   const reduced = useReducedMotion();
   return (
-    <div className="mu-notification-stack" data-expanded={expanded}>
+    <div
+      className="mu-notification-stack"
+      data-expanded={expanded}
+      onPointerEnter={(event) => {
+        if (hoverExpand && event.pointerType === "mouse")
+          onExpandedChange?.(true);
+      }}
+      onPointerLeave={() => {
+        if (hoverExpand) onExpandedChange?.(false);
+      }}
+      onFocusCapture={() => {
+        if (hoverExpand) onExpandedChange?.(true);
+      }}
+      onBlurCapture={(event) => {
+        if (hoverExpand && !event.currentTarget.contains(event.relatedTarget))
+          onExpandedChange?.(false);
+      }}
+    >
       {children.map((child, index) => (
         <motion.div
           key={index}
@@ -119,7 +364,9 @@ export function NotificationStack({
       {onExpandedChange && (
         <button
           className="mu-notification-stack-footer"
-          onClick={() => onExpandedChange(!expanded)}
+          onClick={() =>
+            onViewAll ? onViewAll() : onExpandedChange(!expanded)
+          }
         >
           <Bell size={14} />
           <span>{count}</span>
@@ -141,12 +388,14 @@ export function NotificationBanner({
   duration?: number;
 }) {
   const [paused, setPaused] = useState(false);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
   const reduced = useReducedMotion();
   useEffect(() => {
     if (persistent || paused) return;
-    const timer = setTimeout(onDismiss, duration);
+    const timer = setTimeout(() => dismissRef.current(), duration);
     return () => clearTimeout(timer);
-  }, [persistent, paused, duration, onDismiss]);
+  }, [persistent, paused, duration]);
   return (
     <motion.div
       className="mu-notification-banner"

@@ -12,6 +12,7 @@ import type {
 
 const api: DesktopApi = {
   notifications: {
+    action: (id, actionId, values) => ipcRenderer.invoke("notifications:action", id, actionId, values),
     snapshot: () => ipcRenderer.invoke("notifications:snapshot"),
     change: (id, operation) => ipcRenderer.invoke("notifications:change", id, operation),
     readAll: () => ipcRenderer.invoke("notifications:read-all"),
@@ -19,9 +20,10 @@ const api: DesktopApi = {
     preferences: value => ipcRenderer.invoke("notifications:preferences", value),
     context: value => ipcRenderer.invoke("notifications:context", value),
     center: open => ipcRenderer.invoke("notifications:center", open),
+    preview: open => ipcRenderer.invoke("notifications:preview", open),
     settings: () => ipcRenderer.invoke("notifications:settings"),
     fitBanner: height => ipcRenderer.invoke("notifications:fit-banner", height),
-    dismiss: () => ipcRenderer.invoke("notifications:dismiss"),
+    dismiss: id => ipcRenderer.invoke("notifications:dismiss", id),
     overlay: () => ipcRenderer.invoke("notifications:overlay"),
     onChanged: listener => {
       const handler = (_event: Electron.IpcRendererEvent, value: import("@modera/contracts").NotificationSnapshot) => listener(value);

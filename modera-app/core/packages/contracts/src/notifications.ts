@@ -9,6 +9,27 @@ export type NotificationTarget =
     }
   | { type: "settings"; section: "general" | "notifications" | "plugins" };
 
+/** Serializable content; callbacks and executable HTML never enter persisted messages. */
+export interface NotificationInteraction {
+  options?: { id: string; label: string }[] | undefined;
+  multiple?: boolean | undefined;
+  input?:
+    | {
+        label: string;
+        placeholder?: string | undefined;
+        maxLength?: number | undefined;
+      }
+    | undefined;
+  actions: {
+    id: string;
+    label: string;
+    variant?: "primary" | "secondary" | "danger" | undefined;
+  }[];
+}
+export interface NotificationActionValues {
+  selected: string[];
+  text: string;
+}
 export interface NotificationInput {
   title: string;
   body: string;
@@ -16,6 +37,7 @@ export interface NotificationInput {
   level?: "info" | "success" | "warning" | "error" | undefined;
   pending?: boolean | undefined;
   target?: NotificationTarget | undefined;
+  interaction?: NotificationInteraction | undefined;
 }
 export interface NotificationRecord extends NotificationInput {
   id: string;
@@ -40,6 +62,11 @@ export interface NotificationSnapshot {
   preferences: NotificationPreferences;
 }
 export interface NotificationsDesktopApi {
+  action(
+    id: string,
+    actionId: string,
+    values: NotificationActionValues,
+  ): Promise<void>;
   snapshot(): Promise<NotificationSnapshot>;
   change(id: string, operation: "read" | "remove" | "open"): Promise<void>;
   readAll(): Promise<void>;
@@ -47,12 +74,14 @@ export interface NotificationsDesktopApi {
   preferences(value: NotificationPreferences): Promise<void>;
   context(value: { projectId?: string; sessionId?: string }): Promise<void>;
   center(open: boolean): Promise<void>;
+  preview(open: boolean): Promise<void>;
   settings(): Promise<void>;
   fitBanner(height: number): Promise<void>;
-  dismiss(): Promise<void>;
+  dismiss(id?: string): Promise<void>;
   overlay(): Promise<{
-    mode: "center" | "banner";
+    mode: "center" | "preview" | "banner";
     item?: NotificationRecord;
+    banners: NotificationRecord[];
     queued: number;
     snapshot: NotificationSnapshot;
   }>;

@@ -101,7 +101,7 @@ test("built plugins activate via the host and their management panels pass host 
     [
       notificationExtension(
         () => true,
-        () => ({ publish: async () => ({} as import("@modera/contracts").NotificationRecord), update: async () => {} }),
+        () => ({ publish: async () => ({} as import("@modera/contracts").NotificationRecord), update: async () => {}, onAction: () => () => {} }),
       ),
       schedulingExtension(
         () => true,

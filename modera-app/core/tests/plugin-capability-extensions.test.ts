@@ -11,8 +11,17 @@ function entry(permissions: string[]) {
 }
 test("notifications are permission-gated and recheck project enablement and cancellation", async () => {
   let enabled = true;
-  const deliver = vi.fn(async () => ({} as import("@modera/contracts").NotificationRecord));
-  const extension = notificationExtension(() => enabled, () => ({ publish: deliver, update: vi.fn() }));
+  const deliver = vi.fn(
+    async () => ({}) as import("@modera/contracts").NotificationRecord,
+  );
+  const extension = notificationExtension(
+    () => enabled,
+    () => ({
+      publish: deliver,
+      update: vi.fn(),
+      onAction: vi.fn(() => () => {}),
+    }),
+  );
   expect(extension.context!(entry([]))).toEqual({});
   const instance = entry(["notifications.show"]);
   const api = extension.context!(instance).notifications!;
@@ -55,4 +64,39 @@ test("scheduling is permission-gated and revokes retained handles", async () => 
     api.start(target, "Check", new AbortController().signal),
   ).toThrow("unavailable");
   expect(backend.start).toHaveBeenCalledTimes(1);
+});
+
+test("notification action callbacks recheck enablement and release on scope cancellation", async () => {
+  let enabled = true;
+  const release = vi.fn();
+  let callback!: (
+    values: import("@modera/contracts").NotificationActionValues,
+  ) => void | Promise<void>;
+  const service = {
+    publish: vi.fn(),
+    update: vi.fn(),
+    onAction: vi.fn((_owner, _id, handler) => {
+      callback = handler;
+      return release;
+    }),
+  };
+  const instance = entry(["notifications.show"]);
+  const scope = { projectId: "p", signal: new AbortController().signal };
+  const controller = new AbortController();
+  scope.signal = controller.signal;
+  const api = notificationExtension(
+    () => enabled,
+    () => service,
+  ).context!(instance).notifications!;
+  const handler = vi.fn();
+  const dispose = api.onAction("answer", handler, scope);
+  enabled = false;
+  await expect(callback({ selected: [], text: "" })).rejects.toThrow(
+    "unavailable",
+  );
+  expect(handler).not.toHaveBeenCalled();
+  controller.abort();
+  expect(release).toHaveBeenCalledTimes(1);
+  dispose();
+  expect(release).toHaveBeenCalledTimes(1);
 });

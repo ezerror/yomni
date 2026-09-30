@@ -17,7 +17,7 @@ export class NotificationHost {
     BrowserWindow,
     {
       view: WebContentsView;
-      mode: "center" | "banner";
+      mode: "center" | "preview" | "banner";
       item?: NotificationRecord | undefined;
       bannerHeight?: number;
     }
@@ -32,6 +32,10 @@ export class NotificationHost {
   >();
   private queue = new Map<BrowserWindow, NotificationRecord[]>();
   private lastReminder = new Map<string, number>();
+  private previewTimers = new Map<
+    BrowserWindow,
+    ReturnType<typeof setTimeout>
+  >();
   constructor(
     private readonly service: NotificationService,
     private readonly navigate: (
@@ -123,9 +127,49 @@ export class NotificationHost {
     if (overlay?.view.getVisible())
       window.contentView.addChildView(overlay.view);
   }
-  private hide(window: BrowserWindow, next = false) {
+  isViewingConversation(projectId: string, sessionId: string) {
+    return BrowserWindow.getAllWindows().some((window) => {
+      const context = this.contexts.get(window.webContents.id);
+      return (
+        !window.isDestroyed() &&
+        window.isFocused() &&
+        context?.projectId === projectId &&
+        context.sessionId === sessionId
+      );
+    });
+  }
+  private cancelPreviewTimer(window: BrowserWindow) {
+    clearTimeout(this.previewTimers.get(window));
+    this.previewTimers.delete(window);
+  }
+  private dismissBanner(window: BrowserWindow, id: string) {
     const overlay = this.overlays.get(window);
+    if (overlay?.mode !== "banner") return;
+    this.queue.set(
+      window,
+      (this.queue.get(window) ?? []).filter((item) => item.id !== id),
+    );
+    if (overlay.item?.id === id) {
+      const next = this.queue.get(window)?.shift();
+      if (!next) {
+        this.hide(window);
+        return;
+      }
+      overlay.item = next;
+    }
+    overlay.view.webContents.send("notifications:overlay-changed");
+  }
+  private hide(window: BrowserWindow, next = false) {
+    this.cancelPreviewTimer(window);
+    const overlay = this.overlays.get(window);
+    const restoreFocus = overlay?.view.webContents.isFocused();
     overlay?.view.setVisible(false);
+    const hasNext =
+      next &&
+      overlay?.mode === "banner" &&
+      (this.queue.get(window)?.length ?? 0) > 0;
+    if (restoreFocus && !hasNext && !window.isDestroyed())
+      window.webContents.focus();
     if (!next) this.queue.delete(window);
     if (next && overlay?.mode === "banner") {
       const item = this.queue.get(window)?.shift();
@@ -142,17 +186,18 @@ export class NotificationHost {
         ? Math.min(570, height - 100)
         : Math.min(overlay.bannerHeight ?? 190, height - 100);
     overlay.view.setBounds({
-      x: overlay.mode === "center" ? 16 : width - panelWidth - 16,
-      y: height - panelHeight - (overlay.mode === "center" ? 70 : 16),
+      x: overlay.mode !== "banner" ? 16 : width - panelWidth - 16,
+      y: height - panelHeight - (overlay.mode !== "banner" ? 70 : 16),
       width: panelWidth,
       height: panelHeight,
     });
   }
   private show(
     window: BrowserWindow,
-    mode: "center" | "banner",
+    mode: "center" | "preview" | "banner",
     item?: NotificationRecord,
   ) {
+    this.cancelPreviewTimer(window);
     let overlay = this.overlays.get(window);
     if (!overlay) {
       const view = new WebContentsView({
@@ -186,11 +231,12 @@ export class NotificationHost {
         this.overlays.delete(window);
         this.contexts.delete(hostId);
         this.queue.delete(window);
+        this.cancelPreviewTimer(window);
       });
     }
     // Reading history must never be interrupted by a fresh toast.
     if (
-      overlay.mode === "center" &&
+      overlay.mode !== "banner" &&
       overlay.view.getVisible() &&
       mode === "banner"
     )
@@ -211,6 +257,7 @@ export class NotificationHost {
     }
     overlay.mode = mode;
     overlay.item = item;
+    if (mode !== "banner") this.queue.delete(window);
     this.layout(window);
     this.raise(window);
     overlay.view.setVisible(true);
@@ -245,6 +292,12 @@ export class NotificationHost {
     ipcMain.handle("notifications:snapshot", (event) => {
       guard(event);
       return this.service.snapshot();
+    });
+    ipcMain.handle("notifications:action", (event, id, actionId, values) => {
+      guard(event);
+      z.string().uuid().parse(id);
+      z.string().min(1).max(200).parse(actionId);
+      return this.service.action(id, actionId, values);
     });
     ipcMain.handle("notifications:change", async (event, id, operation) => {
       const window = guard(event);
@@ -307,6 +360,25 @@ export class NotificationHost {
       if (z.boolean().parse(open)) this.show(window, "center");
       else this.hide(window);
     });
+    ipcMain.handle("notifications:preview", (event, raw) => {
+      const window = guard(event);
+      const open = z.boolean().parse(raw);
+      this.cancelPreviewTimer(window);
+      const overlay = this.overlays.get(window);
+      if (open) {
+        if (overlay?.view.getVisible()) return;
+        this.show(window, "preview");
+      } else if (overlay?.mode === "preview") {
+        // Bridge the gap between the main renderer's bell and the native preview view.
+        this.previewTimers.set(
+          window,
+          setTimeout(() => {
+            if (this.overlays.get(window)?.mode === "preview")
+              this.hide(window);
+          }, 180),
+        );
+      }
+    });
     ipcMain.handle("notifications:settings", (event) => {
       const window = guard(event);
       this.hide(window);
@@ -319,13 +391,15 @@ export class NotificationHost {
       const overlay = this.overlays.get(window);
       if (!overlay || overlay.view.webContents !== event.sender)
         throw Error("Notification overlay required");
-      if (overlay.mode !== "banner") return;
-      overlay.bannerHeight = z.number().int().min(80).max(400).parse(raw);
+      if (overlay.mode === "center") return;
+      overlay.bannerHeight = z.number().int().min(80).max(570).parse(raw);
       this.layout(window);
     });
-    ipcMain.handle("notifications:dismiss", (event) =>
-      this.hide(guard(event), true),
-    );
+    ipcMain.handle("notifications:dismiss", (event, raw) => {
+      const window = guard(event);
+      if (raw === undefined) this.hide(window);
+      else this.dismissBanner(window, z.string().uuid().parse(raw));
+    });
     ipcMain.handle("notifications:overlay", (event) => {
       const overlay = this.overlays.get(guard(event));
       if (!overlay || event.sender !== overlay.view.webContents)
@@ -338,6 +412,13 @@ export class NotificationHost {
             .snapshot()
             .items.find((item) => item.id === overlay.item!.id),
         queued: this.queue.get(guard(event))?.length ?? 0,
+        banners: [overlay.item, ...(this.queue.get(guard(event)) ?? [])]
+          .filter((item): item is NotificationRecord => !!item)
+          .flatMap((item) =>
+            this.service
+              .snapshot()
+              .items.filter((current) => current.id === item.id),
+          ),
         snapshot: this.service.snapshot(),
       };
     });

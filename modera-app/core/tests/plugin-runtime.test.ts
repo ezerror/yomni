@@ -110,8 +110,8 @@ it("rejects overlapping plugin context capabilities instead of silently overridi
   const activate = vi.fn(async () => ({}));
   const runtime = new HostPluginRuntime(
     [
-      { context: () => ({ notifications: { publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: true }) } }) },
-      { context: () => ({ notifications: { publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: false }) } }) },
+      { context: () => ({ notifications: { onAction: vi.fn(), publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: true }) } }) },
+      { context: () => ({ notifications: { onAction: vi.fn(), publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: false }) } }) },
     ],
     () => true,
     async () => "storage",

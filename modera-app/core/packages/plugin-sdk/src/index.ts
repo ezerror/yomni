@@ -98,4 +98,4 @@ export { readTarget } from "./paths";
 export { publicAddress, webUrl, readWeb } from "./net";
 export type { WebDocument } from "./net";
 export { abortable } from "./abort";
-export type { NotificationInput, NotificationRecord, NotificationTarget } from "@modera/contracts";
+export type { NotificationInput, NotificationRecord, NotificationTarget, NotificationInteraction, NotificationActionValues } from "@modera/contracts";

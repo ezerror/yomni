@@ -441,6 +441,7 @@ app.whenReady().then(async () => {
     window.webContents.send("notifications:navigate", { projectId: notice.projectId, target });
   }, is.dev ? process.env.ELECTRON_RENDERER_URL : undefined);
   notificationHost.register();
+  notifications.isViewed = (input, projectId) => !!projectId && input.target?.type === "conversation" && notificationHost.isViewingConversation(projectId, input.target.sessionId);
   surfaces.onMounted = window => notificationHost.raise(window);
   approvals.onPending = (request, context) => {
     void notifications.publish("system", "Modera", { key: `approval:${request.id}`, title: "需要你的确认", body: request.title,
@@ -495,6 +496,7 @@ app.whenReady().then(async () => {
       if (event.type === "run.completed" || event.type === "run.failed") {
         void conversations.get(event.sessionId).then(conversation => {
           if (!conversation || conversation.deletedAt) return;
+          if (notificationHost.isViewingConversation(conversation.projectId, event.sessionId)) return;
           return notifications.publish("system", "Modera", { key: `run:${event.runId}`,
             title: event.type === "run.completed" ? "对话已完成" : "对话运行失败",
             body: conversation.title, level: event.type === "run.completed" ? "success" : "error",

@@ -22,7 +22,16 @@ await writeFile(
 );
 await writeFile(
   join(fixture, "index.cjs"),
-  `exports.activate = async function(host) { return { ui: [{ id:'test.notices.panel', slot:'panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle'], async act(action,context) { if(action.id==='publish') await host.notifications.publish(JSON.parse(action.value),context); else await host.notifications.update(action.value,{pending:false},{projectId:context.projectId}); }, async render(request,context) { return {title:'Test notices',data:{sessionId:context.sessionId},children:[]}; } }] }; }`,
+  `exports.activate = async function(host) {
+    const interaction = await require(${JSON.stringify(resolve("../modera-plugins/plugins/interaction/dist/index.cjs"))}).activate(host);
+    return { ui: [{ id:'test.notices.panel', slot:'panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
+      async act(action,context) {
+        if(action.id==='publish') await host.notifications.publish(JSON.parse(action.value),context);
+        else if(action.id==='ask') void interaction.tools[0].execute({question:'Which output would you like?',options:['Markdown','HTML'],multiple:true},{...context,toolCallId:'e2e-question',runId:'e2e-run'})
+          .then(answer => host.notifications.publish({title:'Answer received',body:JSON.stringify(answer),key:'answer-received'},context));
+        else await host.notifications.update(action.value,{pending:false},{projectId:context.projectId});
+      }, async render(request,context) { return {title:'Test notices',data:{sessionId:context.sessionId},children:[]}; } }] };
+  }`,
 );
 await writeFile(
   join(fixture, "ui", "index.html"),
@@ -45,6 +54,25 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.waitForFunction(() => !!window.modera?.notifications);
+  // A DOM-visible button can still be clipped by the sidebar's overflow.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const entry = document.querySelector(
+          ".sidebar-footer-actions .notification-entry",
+        );
+        const footer = document.querySelector(".sidebar-footer-actions");
+        if (!entry || !footer) return false;
+        const button = entry.getBoundingClientRect();
+        const container = footer.getBoundingClientRect();
+        return (
+          button.width > 0 &&
+          button.left >= container.left &&
+          button.right <= container.right + 1
+        );
+      }),
+    )
+    .toBe(true);
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
       "test.notices",
@@ -116,6 +144,13 @@ try {
     .pages()
     .find((page) => page.url().endsWith("#notification-overlay"));
   const screenshot = async (filename) => {
+    // Native capture can return the previous composited frame just after a theme update.
+    await overlay.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
     let bytes = [];
     await expect
       .poll(async () => {
@@ -235,7 +270,105 @@ try {
   );
   await page.evaluate(() => window.modera.notifications.context({}));
   // A native guest can publish using its host-derived owner/project, but cannot update another owner.
-  await page.evaluate(
+  await page.evaluate(async (scope) => {
+    await window.modera.plugins.uiRequest({
+      id: "test.notices.panel",
+      sessionId: scope.sessionId,
+      locale: "zh-CN",
+      action: { id: "ask" },
+    });
+  }, scope);
+  await expect(overlay.locator(".mu-notification-form")).toBeVisible();
+  await overlay.getByRole("button", { name: "提交回答", exact: true }).click();
+  await expect(overlay.getByRole("alert")).toContainText("required");
+  await overlay
+    .getByRole("checkbox", { name: "Markdown", exact: true })
+    .check();
+  await overlay.getByRole("checkbox", { name: "HTML", exact: true }).check();
+  await overlay
+    .getByRole("textbox", { name: "补充回答" })
+    .fill("Include a summary");
+  await expect
+    .poll(() =>
+      overlay.locator(".mu-notification-banner").evaluate((element) => {
+        const banner = element.getBoundingClientRect();
+        const title = element
+          .querySelector(".mu-notification-title")
+          .getBoundingClientRect();
+        const submit = element
+          .querySelector("button[data-variant=primary]")
+          .getBoundingClientRect();
+        return (
+          banner.height > 220 && title.top >= 0 && submit.bottom <= innerHeight
+        );
+      }),
+    )
+    .toBe(true);
+  await overlay.locator(".mu-notification-banner").evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await screenshot("interactive-light.png");
+  await page.evaluate(() =>
+    localStorage.setItem("modera.theme", JSON.stringify({ mode: "dark" })),
+  );
+  await expect(overlay.locator(".notification-overlay-ui")).toHaveAttribute(
+    "data-theme",
+    "dark",
+  );
+  await screenshot("interactive-dark.png");
+  // Dismiss only hides the card. Its actual question is still awaiting a response.
+  await overlay.getByRole("button", { name: "关闭提醒", exact: true }).click();
+  const questionId = await page.evaluate(
+    async () =>
+      (await window.modera.notifications.snapshot()).items.find(
+        (item) => item.pending,
+      )?.id,
+  );
+  assert.ok(questionId);
+  await page.evaluate(() => window.modera.notifications.center(true));
+  await expect(overlay.locator(".notification-center")).toBeVisible();
+  await expect(overlay.locator(".mu-notification-form")).toBeVisible();
+  await overlay
+    .getByRole("checkbox", { name: "Markdown", exact: true })
+    .check();
+  await overlay.getByRole("checkbox", { name: "HTML", exact: true }).check();
+  await overlay
+    .getByRole("textbox", { name: "补充回答" })
+    .fill("Include a summary");
+  await overlay.getByRole("button", { name: "提交回答", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () =>
+          (await window.modera.notifications.snapshot()).items.find(
+            (item) => item.key === "answer-received",
+          )?.body,
+      ),
+    )
+    .toContain('"selectedOptions":["Markdown","HTML"]');
+  const completed = await page.evaluate(
+    async (id) =>
+      (await window.modera.notifications.snapshot()).items.find(
+        (item) => item.id === id,
+      ),
+    questionId,
+  );
+  assert.equal(completed.pending, false);
+  await expect(
+    page.evaluate(
+      ({ id, actionId }) =>
+        window.modera.notifications.action(id, actionId, {
+          selected: ["0"],
+          text: "",
+        }),
+      { id: questionId, actionId: `answer:${scope.sessionId}:e2e-question` },
+    ),
+  ).rejects.toThrow("已结束");
+  await overlay.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.evaluate(() =>
+    localStorage.setItem("modera.theme", JSON.stringify({ mode: "light" })),
+  );
+  const mountedSurface = await page.evaluate(
     async (scope) =>
       window.modera.surfaces.mount({
         id: "test.notices.panel",
@@ -290,7 +423,10 @@ try {
     )
     .toBe(true);
   await page.evaluate(() => window.modera.notifications.center(true));
-  await overlay.getByRole("button", { name: "查看全部", exact: true }).click();
+  await expect(
+    overlay.locator(".notification-center-list > .mu-notification-card"),
+  ).toHaveCount(6);
+  await expect(overlay.locator(".mu-notification-stack-footer")).toHaveCount(0);
   await expect(
     overlay.locator(".notification-center header button"),
   ).toHaveCount(3);
@@ -302,14 +438,6 @@ try {
     true,
     "overlay must not inherit the host body minimum width",
   );
-  await expect
-    .poll(() =>
-      overlay
-        .locator(".mu-notification-stack-item")
-        .nth(1)
-        .evaluate((element) => getComputedStyle(element).opacity),
-    )
-    .toBe("1");
   await screenshot("center-light.png");
   await page.evaluate(() => {
     const preferences = JSON.parse(
@@ -325,11 +453,109 @@ try {
     "dark",
   );
   await screenshot("center-dark.png");
+  await overlay.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.evaluate(async () => {
+    const snapshot = await window.modera.notifications.snapshot();
+    await window.modera.notifications.preferences({
+      ...snapshot.preferences,
+      doNotDisturb: false,
+    });
+  });
+  await publish({
+    title: "First simultaneous notice",
+    body: "First",
+    key: "burst-one",
+  });
+  await publish({
+    title: "Second simultaneous notice",
+    body: "Second",
+    key: "burst-two",
+  });
+  await expect(
+    overlay.locator(".notification-banner-list .mu-notification-card"),
+  ).toHaveCount(2);
+  await expect(
+    overlay.getByText("First simultaneous notice", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    overlay.getByText("Second simultaneous notice", { exact: true }),
+  ).toBeVisible();
+  await screenshot("simultaneous-dark.png");
+  await overlay
+    .locator(".mu-notification-banner")
+    .filter({ hasText: "Second simultaneous notice" })
+    .getByRole("button", { name: "关闭提醒", exact: true })
+    .click();
+  await expect(
+    overlay.locator(".notification-banner-list .mu-notification-card"),
+  ).toHaveCount(1);
+  await expect(
+    overlay.getByText("First simultaneous notice", { exact: true }),
+  ).toBeVisible();
+  await page.evaluate(() => window.modera.notifications.dismiss());
+  await page.evaluate((id) => window.modera.surfaces.close(id), mountedSurface);
+  await page.mouse.move(600, 50);
+  await page.locator(".notification-entry").hover();
+  await expect(
+    overlay.locator(".notification-preview .mu-notification-stack"),
+  ).toHaveAttribute("data-expanded", "false");
+  await overlay.locator(".mu-notification-stack-footer").hover();
+  await expect(
+    overlay.locator(".notification-preview .mu-notification-stack"),
+  ).toHaveAttribute("data-expanded", "true");
+  await screenshot("preview-dark.png");
+  await overlay.getByRole("button", { name: /查看全部/ }).click();
+  await expect(overlay.locator(".notification-center")).toBeVisible();
+  await expect(
+    overlay.locator(".notification-center-list > .mu-notification-card"),
+  ).toHaveCount(8);
+  await expect(overlay.locator(".mu-notification-stack-footer")).toHaveCount(0);
   assert.deepEqual(errors, []);
+  await overlay.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.evaluate(
+    (scope) => window.modera.notifications.context(scope),
+    scope,
+  );
+  await publish({
+    title: "Already visible question",
+    body: "Shown in this conversation",
+    key: "visible-question",
+    pending: true,
+    target: { type: "conversation", sessionId: scope.sessionId },
+  });
+  const visibleRequest = await page.evaluate(async () =>
+    (await window.modera.notifications.snapshot()).items.find(
+      (item) => item.key === "visible-question",
+    ),
+  );
+  assert.equal(visibleRequest.read, true);
+  assert.equal(visibleRequest.pending, true);
+  const overlayVisible = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].contentView.children.some(
+      (view) =>
+        view.webContents?.getURL().endsWith("#notification-overlay") &&
+        view.getVisible(),
+    ),
+  );
+  assert.equal(
+    overlayVisible,
+    false,
+    "a request in the focused conversation must not open a reminder",
+  );
+  await page.evaluate(
+    async ({ id, scope }) =>
+      window.modera.plugins.uiRequest({
+        id: "test.notices.panel",
+        sessionId: scope.sessionId,
+        locale: "zh-CN",
+        action: { id: "settle", value: id },
+      }),
+    { id: visibleRequest.id, scope },
+  );
   const saved = JSON.parse(
     await readFile(join(data, "system-notifications.json"), "utf8"),
   );
-  assert.equal(saved.items.length, 4);
+  assert.equal(saved.items.length, 9);
   console.log(
     "Notification center, persistence, dedupe, pending state, navigation, frontend publish, native layering and DND passed.",
   );

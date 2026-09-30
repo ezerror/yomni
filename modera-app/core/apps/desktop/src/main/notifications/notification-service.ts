@@ -4,6 +4,7 @@ import type {
   NotificationInput,
   NotificationRecord,
   NotificationSnapshot,
+  NotificationActionValues,
 } from "@modera/contracts";
 import { NotificationStore } from "./notification-store";
 
@@ -53,16 +54,126 @@ export const notificationInputSchema = z
     level: z.enum(["info", "success", "warning", "error"]).optional(),
     pending: z.boolean().optional(),
     target: notificationTargetSchema.optional(),
+    interaction: z
+      .object({
+        options: z
+          .array(
+            z
+              .object({
+                id: z.string().min(1).max(200),
+                label: z.string().min(1).max(200),
+              })
+              .strict(),
+          )
+          .max(8)
+          .optional(),
+        multiple: z.boolean().optional(),
+        input: z
+          .object({
+            label: z.string().min(1).max(200),
+            placeholder: z.string().max(200).optional(),
+            maxLength: z.number().int().min(1).max(4000).optional(),
+          })
+          .strict()
+          .optional(),
+        actions: z
+          .array(
+            z
+              .object({
+                id: z.string().min(1).max(200),
+                label: z.string().min(1).max(100),
+                variant: z.enum(["primary", "secondary", "danger"]).optional(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(4),
+      })
+      .strict()
+      .refine(
+        (value) =>
+          new Set(value.actions.map((action) => action.id)).size ===
+            value.actions.length &&
+          new Set(value.options?.map((option) => option.id)).size ===
+            (value.options?.length ?? 0),
+        "Duplicate interaction IDs",
+      )
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) => !value.interaction || value.pending === true,
+    "Interactive notifications must be pending",
+  );
 
 /** Persistence and ownership are independent of UI and OS delivery. */
 export class NotificationService {
   projectLabel?: (projectId: string) => string;
+  /** Viewed requests stay actionable in history without creating a redundant unread badge. */
+  isViewed?: (input: NotificationInput, projectId?: string) => boolean;
   private listeners = new Set<
     (snapshot: NotificationSnapshot, notice?: NotificationRecord) => void
   >();
   private rates = new Map<string, number[]>();
+  private actions = new Map<
+    string,
+    (values: NotificationActionValues) => void | Promise<void>
+  >();
+  private executing = new Set<string>();
+  private actionKey(source: string, projectId: string | undefined, id: string) {
+    return JSON.stringify([source, projectId, id]);
+  }
+  onAction(
+    source: string,
+    id: string,
+    handler: (values: NotificationActionValues) => void | Promise<void>,
+    projectId?: string,
+  ) {
+    z.string().min(1).max(200).parse(id);
+    const key = this.actionKey(source, projectId, id);
+    if (this.actions.has(key))
+      throw Error("Notification action already registered");
+    this.actions.set(key, handler);
+    return () => {
+      if (this.actions.get(key) === handler) this.actions.delete(key);
+    };
+  }
+  async action(id: string, actionId: string, raw: NotificationActionValues) {
+    const values = z
+      .object({
+        selected: z.array(z.string().max(200)).max(8),
+        text: z.string().max(4000),
+      })
+      .strict()
+      .parse(raw);
+    const item = this.snapshot().items.find((item) => item.id === id);
+    const interaction = item?.interaction;
+    if (
+      !item?.pending ||
+      !interaction?.actions.some((action) => action.id === actionId)
+    )
+      throw Error("此操作已结束或不可用");
+    if (
+      new Set(values.selected).size !== values.selected.length ||
+      values.selected.some(
+        (id) => !interaction.options?.some((option) => option.id === id),
+      ) ||
+      (!interaction.multiple && values.selected.length > 1) ||
+      values.text.length > (interaction.input?.maxLength ?? 0)
+    )
+      throw Error("Invalid notification action values");
+    const handler = this.actions.get(
+      this.actionKey(item.source, item.projectId, actionId),
+    );
+    if (!handler) throw Error("来源插件已停止，请前往对话查看");
+    if (this.executing.has(id)) throw Error("操作正在处理中");
+    this.executing.add(id);
+    try {
+      await handler(values);
+    } finally {
+      this.executing.delete(id);
+    }
+  }
   constructor(readonly store: NotificationStore) {}
   subscribe(
     listener: (
@@ -136,7 +247,7 @@ export class NotificationService {
           ? { projectLabel: this.projectLabel(projectId) }
           : {}),
         createdAt: new Date().toISOString(),
-        read: false,
+        read: this.isViewed?.(input, projectId) ?? false,
         pending: input.pending ?? false,
         level: input.level ?? "info",
       };

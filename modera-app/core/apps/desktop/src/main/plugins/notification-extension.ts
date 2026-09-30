@@ -1,10 +1,11 @@
 import type { PluginRuntimeExtension } from "@modera/plugin-host";
 import type { NotificationService } from "../notifications/notification-service";
 
-/** Narrow, injectable OS adapter keeps the plugin substrate independent of Electron. */
+/** Owner-bound notification capability keeps the plugin runtime independent of Electron. */
 export function notificationExtension(
   available: (owner: string, projectId?: string) => boolean,
-  getService: () => Pick<NotificationService, "publish" | "update"> | undefined,
+  getService: () =>
+    Pick<NotificationService, "publish" | "update" | "onAction"> | undefined,
 ): PluginRuntimeExtension {
   return {
     context(entry) {
@@ -25,6 +26,32 @@ export function notificationExtension(
       };
       return {
         notifications: {
+          onAction(id, handler, scope) {
+            const service = authorize(scope);
+            const release = service.onAction(
+              owner,
+              id,
+              async (values) => {
+                authorize(scope);
+                await handler(values);
+              },
+              scope?.projectId,
+            );
+            const signals = [entry.controller?.signal, scope?.signal].filter(
+              (signal): signal is AbortSignal => !!signal,
+            );
+            let disposed = false;
+            const dispose = () => {
+              if (disposed) return;
+              disposed = true;
+              release();
+              for (const signal of signals)
+                signal.removeEventListener("abort", dispose);
+            };
+            for (const signal of signals)
+              signal.addEventListener("abort", dispose, { once: true });
+            return dispose;
+          },
           async publish(notification, scope) {
             return authorize(scope).publish(
               owner,
