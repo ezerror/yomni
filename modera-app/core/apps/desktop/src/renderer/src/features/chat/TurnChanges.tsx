@@ -66,7 +66,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
       {expanded && (
         <div className="turn-changes-files">
           {(all ? summary.files : summary.files.slice(0, 6)).map((file) => (
-            <Tooltip key={file.path} content={file.path}><button
+            <button key={file.path}
 
               disabled={!available}
               onClick={() => open(file.resource ?? summary.resource)}
@@ -86,18 +86,18 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
                     : ""}
               </small>
               {file.unavailable ? (
-                <Tooltip content={zh ? "文本行数不可用" : "Line counts unavailable"}><small
+                <small
 
                 >
                   —
-                </small></Tooltip>
+                </small>
               ) : (
                 <small className="turn-changes-counts">
                   <span className="added">+{file.added}</span>
                   <span className="removed">−{file.removed}</span>
                 </small>
               )}
-            </button></Tooltip>
+            </button>
           ))}
         </div>
       )}

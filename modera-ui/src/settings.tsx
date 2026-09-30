@@ -1,4 +1,3 @@
-import { Tooltip } from "./tooltip.js";
 "use client";
 import { useId, type ReactNode, type HTMLAttributes, type FormHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
@@ -15,7 +14,7 @@ export function Form({ columns = 1, children, className, onSubmit, ...props }: F
 export interface FormItemProps extends HTMLAttributes<HTMLDivElement> { label: string; description?: string; variant?: "stacked" | "inline"; labelTone?: "default" | "muted"; bordered?: boolean; span?: 1 | "full"; children: ReactNode; }
 export function FormItem({ label, description, variant = "stacked", labelTone = "default", bordered = false, span = 1, children, className, ...props }: FormItemProps) { return <div {...props} className={cx("mu-form-item", `mu-form-item-${variant}`, labelTone === "muted" && "mu-form-item-muted", bordered && "mu-form-item-bordered", span === "full" && "mu-form-item-full", className)}><div className="mu-form-item-copy"><strong>{label}</strong>{description && <small>{description}</small>}</div><div className="mu-form-item-control">{children}</div></div>; }
 export interface SettingsMetric { icon: ReactNode; value: ReactNode; label: string; title?: string; }
-export function SettingsSummary({ items }: { items: readonly SettingsMetric[] }) { return <div className="mu-settings-summary">{items.map((item) => <div className="mu-settings-metric" key={item.label}><span className="mu-settings-metric-icon">{item.icon}</span><span><Tooltip content={item.title}><strong >{item.value}</strong></Tooltip><small>{item.label}</small></span></div>)}</div>; }
+export function SettingsSummary({ items }: { items: readonly SettingsMetric[] }) { return <div className="mu-settings-summary">{items.map((item) => <div className="mu-settings-metric" key={item.label}><span className="mu-settings-metric-icon">{item.icon}</span><span><strong >{item.value}</strong><small>{item.label}</small></span></div>)}</div>; }
 export interface SettingsColumnsProps extends HTMLAttributes<HTMLDivElement> { columns?: 1 | 2; children: ReactNode; }
 export function SettingsColumns({ columns = 2, children, className, ...props }: SettingsColumnsProps) { return <div {...props} className={cx("mu-settings-columns", columns === 2 && "mu-settings-columns-two", className)}>{children}</div>; }
 export function FieldRow({ children, className }: { children: ReactNode; className?: string }) { return <div className={cx("mu-field-row", className)}>{children}</div>; }

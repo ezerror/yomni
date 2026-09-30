@@ -1,4 +1,3 @@
-import { Tooltip } from "./tooltip.js";
 "use client";
 import { useId, useState } from "react";
 
@@ -32,11 +31,11 @@ export function DonutChart({ data, centerLabel = "Total", emptyLabel = "No data"
 export function BarChart({ data, emptyLabel = "No data" }: { data: readonly ChartDatum[]; emptyLabel?: string }) {
   if (!data.length) return <div className="mu-usage-chart-empty">{emptyLabel}</div>;
   const total = data.reduce((sum, item) => sum + item.value, 0);
-  return <div className="mu-usage-share-bars">{data.map((item) => <Tooltip key={item.label} content={`${item.label} · ${compact(item.value)}`}><div  ><span>{item.label}</span><div><i style={{ width: `${total ? item.value / total * 100 : 0}%` }} /></div><b>{compact(item.value)}</b></div></Tooltip>)}</div>;
+  return <div className="mu-usage-share-bars">{data.map((item) => <div key={item.label}  ><span>{item.label}</span><div><i style={{ width: `${total ? item.value / total * 100 : 0}%` }} /></div><b>{compact(item.value)}</b></div>)}</div>;
 }
 
 export function ColumnChart({ data, emptyLabel = "No data" }: { data: readonly ChartDatum[]; emptyLabel?: string }) {
   if (!data.length) return <div className="mu-usage-chart-empty">{emptyLabel}</div>;
   const total = data.reduce((sum, item) => sum + item.value, 0);
-  return <div className="mu-usage-effort-bars">{data.map((item, index) => { const share = total ? item.value / total * 100 : 0; return <Tooltip key={item.label} content={`${item.label} · ${compact(item.value)} · ${Math.round(share)}%`}><div   style={{ height: `${Math.max(28, share)}%`, background: `color-mix(in srgb, ${palette[index % palette.length]} 72%, transparent)` }}><span>{item.label}</span><b>{Math.round(share)}%</b></div></Tooltip>; })}</div>;
+  return <div className="mu-usage-effort-bars">{data.map((item, index) => { const share = total ? item.value / total * 100 : 0; return <div key={item.label}   style={{ height: `${Math.max(28, share)}%`, background: `color-mix(in srgb, ${palette[index % palette.length]} 72%, transparent)` }}><span>{item.label}</span><b>{Math.round(share)}%</b></div>; })}</div>;
 }

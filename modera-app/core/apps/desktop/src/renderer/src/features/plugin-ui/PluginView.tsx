@@ -64,7 +64,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                   ) : (
                     <FileText size={13} />
                   )}
-                  <Tooltip content={node.url}><a
+                  <a
                     href={node.url}
                     target="_blank"
                     rel="noreferrer"
@@ -79,8 +79,8 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     }}
                   >
                     {node.label}
-                  </a></Tooltip>
-                  <Tooltip content={node.url}><a
+                  </a>
+                  <a
                     className="plugin-link-external"
                     href={node.url}
                     target="_blank"
@@ -88,7 +88,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
 
                   >
                     <ExternalLink size={11} />
-                  </a></Tooltip>
+                  </a>
                 </div>
                 <div className="plugin-link-url">
                   <Globe2 size={10} />
@@ -268,7 +268,7 @@ function PluginResultList({
                   />
                 )}
               </span>
-              <Tooltip content={item.url}><a
+              <a
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
@@ -283,8 +283,8 @@ function PluginResultList({
                 }}
               >
                 {item.title}
-              </a></Tooltip>
-              <Tooltip content={item.url}><a
+              </a>
+              <a
                 className="plugin-result-open"
                 href={item.url}
                 target="_blank"
@@ -292,7 +292,7 @@ function PluginResultList({
 
               >
                 <ExternalLink size={12} />
-              </a></Tooltip>
+              </a>
               <small>
                 <Globe2 size={11} />
                 {host}

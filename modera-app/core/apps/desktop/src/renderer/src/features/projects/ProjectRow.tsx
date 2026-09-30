@@ -1,4 +1,3 @@
-import { Tooltip } from "@modera/ui";
 import { useEffect, useState } from "react";
 import {
   Folder,
@@ -96,7 +95,7 @@ export function ProjectRow({
           label={t("project.actions")}
           onOpenChange={setMenu}
         >
-          <Tooltip content={project.path}><button
+          <button
             className="project-select"
 
             aria-current={active ? "true" : undefined}
@@ -107,7 +106,7 @@ export function ProjectRow({
           >
             {active ? <FolderOpen size={15} /> : <Folder size={15} />}
             <span>{project.name}</span>
-          </button></Tooltip>
+          </button>
         </Menu>
       )}
       {removing && (

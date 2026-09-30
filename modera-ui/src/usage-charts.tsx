@@ -1,4 +1,3 @@
-import { Tooltip } from "./tooltip.js";
 "use client";
 import { useId, useState, type ReactNode } from "react";
 import { cx } from "./provider.js";
@@ -54,10 +53,10 @@ export function UsageRankList({ data }: { data: readonly { name: string; detail:
 }
 export function UsageShareBars({ data }: { data: readonly { name: string; value: number }[] }) {
   const total = data.reduce((sum, item) => sum + item.value, 0);
-  return <div className="mu-usage-share-bars">{data.map((item) => <Tooltip key={item.name} content={`${item.name} · ${compact(item.value)}`}><div  ><span>{item.name}</span><div><i style={{ width: `${total ? item.value / total * 100 : 0}%` }} /></div><b>{compact(item.value)}</b></div></Tooltip>)}</div>;
+  return <div className="mu-usage-share-bars">{data.map((item) => <div key={item.name}  ><span>{item.name}</span><div><i style={{ width: `${total ? item.value / total * 100 : 0}%` }} /></div><b>{compact(item.value)}</b></div>)}</div>;
 }
 export function UsageEffortBars({ data }: { data: readonly { name: string; runs: number }[] }) {
   const total = data.reduce((sum, item) => sum + item.runs, 0);
   const colors = ["var(--mu-accent)", "#6b9df2", "#52b4a0", "#c394eb", "#e6a35e"];
-  return <div className="mu-usage-effort-bars">{data.map((item, index) => { const share = total ? item.runs / total * 100 : 0; return <Tooltip key={item.name} content={`${item.name} · ${item.runs} · ${Math.round(share)}%`}><div   style={{ height: `${Math.max(28, share)}%`, background: `color-mix(in srgb, ${colors[index % colors.length]} 72%, transparent)` }}><span>{item.name}</span><b>{Math.round(share)}%</b></div></Tooltip>; })}</div>;
+  return <div className="mu-usage-effort-bars">{data.map((item, index) => { const share = total ? item.runs / total * 100 : 0; return <div key={item.name}   style={{ height: `${Math.max(28, share)}%`, background: `color-mix(in srgb, ${colors[index % colors.length]} 72%, transparent)` }}><span>{item.name}</span><b>{Math.round(share)}%</b></div>; })}</div>;
 }

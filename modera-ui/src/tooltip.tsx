@@ -1,6 +1,12 @@
-import type { ReactElement, ReactNode } from "react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { Tooltip as Primitive } from "radix-ui";
 import { useUi } from "./provider.js";
+
+export function hasTextLabel(content: ReactNode): boolean {
+  return Children.toArray(content).some(node =>
+    typeof node === "string" ? !!node.trim() : typeof node === "number" ? true :
+      isValidElement<{children?: ReactNode}>(node) && hasTextLabel(node.props.children));
+}
 
 /** Shared hover/focus label. Portalled, collision-aware, and dismissed on Escape. */
 export function Tooltip({
@@ -17,7 +23,7 @@ export function Tooltip({
   theme?: "light" | "dark";
 }) {
   const context = useUi();
-  if (content == null || content === false || (typeof content === "string" && !content.trim())) return children;
+  if (!hasTextLabel(content)) return children;
   return (
     <Primitive.Provider delayDuration={delay} skipDelayDuration={300}>
       <Primitive.Root>

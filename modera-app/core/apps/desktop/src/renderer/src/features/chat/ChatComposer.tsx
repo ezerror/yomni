@@ -271,7 +271,7 @@ export function ChatComposer({
             const image = file.mimeType.startsWith("image/");
             return <span className={`attachment-chip${image ? " attachment-chip-image" : ""}${pasted ? " attachment-chip-pasted-text" : ""}`} key={file.id}>
               {pasted ? <span className="attachment-pasted-icon"><FileText size={20} aria-hidden="true" /></span> : image ? <button type="button" className="attachment-image-open" aria-label={t("attachments.openImage", { name: file.name })} onClick={() => setPreviewImage(file)}><AttachmentThumbnail file={file} /></button> : <FileText size={20} aria-hidden="true" />}
-              <Tooltip content={pasted ? file.previewText : file.name}><span className="attachment-chip-label" >{pasted ? (file.previewText || t("attachments.pastedText")) : file.name}<small>{pasted ? t("attachments.pastedText") : `${Math.ceil(file.size / 1024)} KB`}</small></span></Tooltip>
+              <span className="attachment-chip-label" >{pasted ? (file.previewText || t("attachments.pastedText")) : file.name}<small>{pasted ? t("attachments.pastedText") : `${Math.ceil(file.size / 1024)} KB`}</small></span>
               <button
                 type="button"
                 className="attachment-remove"

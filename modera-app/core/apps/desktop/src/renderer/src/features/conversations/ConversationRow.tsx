@@ -1,4 +1,3 @@
-import { Tooltip } from "@modera/ui";
 import {
   LoaderCircle,
   MessageCircleQuestion,
@@ -86,7 +85,7 @@ export function ConversationRow({
               onChange={onSelect}
             />
           )}
-          <Tooltip content={item.title}><button
+          <button
             type="button"
             className="conversation"
 
@@ -95,13 +94,7 @@ export function ConversationRow({
             disabled={busy}
           >
             {activity && (
-              <Tooltip content={
-                  activity === "running"
-                      ? "运行中 / Running"
-                      : activity === "waiting"
-                        ? "等待你的回答 / Waiting for you"
-                        : "执行失败 / Failed"
-                }><span
+              <span
                 className={`conversation-activity ${activity}`}
 
                 role="status"
@@ -113,11 +106,11 @@ export function ConversationRow({
                 ) : (
                   <AlertCircle size={15} />
                 )}
-              </span></Tooltip>
+              </span>
             )}
             {item.pinned && <Pin size={12} />}
             <span>{item.title}</span>
-          </button></Tooltip>
+          </button>
         </>
       )}
       {!selecting && !editing && <BackgroundTasks tasks={background} failures={backgroundFailures} onDismiss={onDismissBackgroundFailure} />}

@@ -1,4 +1,3 @@
-import { Tooltip } from "./tooltip.js";
 "use client";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { AlertCircle, Braces, Check, ChevronRight, Clock3, LoaderCircle, Wrench, Search, Globe2, FileText, FilePenLine, Terminal, ListTodo, MessageCircleQuestion } from "lucide-react";
@@ -53,13 +52,13 @@ export function ToolExecution({ name, kind, title, target, metric, tone = "slate
   }, [state]);
   const toggle = () => { if (awaitingInput) return; if (open === undefined) setInternalOpen(!currentOpen); onOpenChange?.(!currentOpen); };
   return <section className={cx("mu-tool-execution", className)} data-state={state} data-tone={tone} data-variant={style} data-awaiting-input={awaitingInput || undefined}>
-    <Tooltip content={name}><button type="button" className="mu-tool-execution-summary"  aria-expanded={currentOpen} aria-controls={id} onClick={toggle}>
+    <button type="button" className="mu-tool-execution-summary"  aria-expanded={currentOpen} aria-controls={id} onClick={toggle}>
       <span className="mu-tool-execution-indicator" aria-label={status}>{state === "running" ? <LoaderCircle size={12} className="mu-tool-execution-spin" /> : state === "done" ? <span className="mu-tool-execution-dot" /> : <AlertCircle size={12} />}</span>
       <span className="mu-tool-execution-badge">{icon ?? <Glyph size={13} />}{title}</span>
-      {target && <><span className="mu-tool-execution-divider">/</span><Tooltip content={target}><strong className="mu-tool-execution-target" >{target}</strong></Tooltip></>}
+      {target && <><span className="mu-tool-execution-divider">/</span><strong className="mu-tool-execution-target" >{target}</strong></>}
       <span className="mu-tool-execution-metric" data-state={state}>{state === "running" ? <><span className="mu-tool-execution-pulse"><i /><i /><i /></span>{elapsed.toFixed(1)} s</> : state === "done" ? metric || <><Check size={11} />{zh ? "完成" : "Done"}</> : status}</span>
       <ChevronRight size={13} className={currentOpen ? "mu-tool-execution-chevron open" : "mu-tool-execution-chevron"} />
-    </button></Tooltip>
+    </button>
     <AgentDisclosure open={currentOpen} id={id}><div className="mu-tool-execution-detail">
       <div className="mu-tool-execution-heading"><span className="mu-tool-execution-icon">{icon ?? <Glyph size={18} />}</span><span><strong>{title}</strong><small>{target || name}</small></span><span className="mu-tool-execution-status"><Clock3 size={12} />{status}</span></div>
       <div className="mu-tool-execution-body">{state === "running" ? children ?? <div className="mu-tool-execution-live" role="status"><LoaderCircle className="mu-tool-execution-spin" size={20} /><span>{zh ? "工具仍在工作，结果返回后会自动更新" : "Results will appear when the tool finishes"}</span><small>{elapsed.toFixed(1)} s</small></div> : state === "failed" ? <><div className="mu-tool-execution-error" role="alert"><AlertCircle size={17} />{error?.trim() || (typeof output === "object" && output && "error" in output ? String(output.error) : typeof output === "string" ? output : status)}</div>{children}</> : children ?? <ToolExecutionData value={output} />}</div>

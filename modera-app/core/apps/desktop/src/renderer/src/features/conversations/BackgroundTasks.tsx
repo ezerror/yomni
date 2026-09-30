@@ -1,4 +1,3 @@
-import { Tooltip } from "@modera/ui";
 import { useEffect, useState } from "react";
 import { Terminal, Radio, AlertCircle, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -90,7 +89,7 @@ export function BackgroundTasks({
           e.currentTarget.open = false;
       }}
     >
-      <Tooltip content={failures.length ? (zh ? "后台任务执行失败" : "Background task failed") : (zh ? "后台任务仍在运行" : "Background tasks running")}><summary
+      <summary
 
         aria-label={
           zh ? `${tasks.length} 个运行中、${failures.length} 个失败的后台任务` : `${tasks.length} running, ${failures.length} failed background tasks`
@@ -98,7 +97,7 @@ export function BackgroundTasks({
       >
         {failures.length ? <AlertCircle size={13} /> : <Radio size={13} />}
         <span>{tasks.length + failures.length}</span>
-      </summary></Tooltip>
+      </summary>
       <div className="background-popover" style={{ top }}>
         <strong>{zh ? "后台任务" : "Background tasks"}</strong>
         <p>
@@ -110,7 +109,7 @@ export function BackgroundTasks({
           <div key={task.id}>
             <Terminal size={13} />
             <div>
-              <Tooltip content={task.label}><span >{task.label}</span></Tooltip>
+              <span >{task.label}</span>
               <small>
                 {task.stopping
                   ? zh
@@ -132,7 +131,7 @@ export function BackgroundTasks({
           <div key={failure.id} className="background-failure">
             <AlertCircle size={13} />
             <div>
-              <Tooltip content={failure.label}><span >{failure.label}</span></Tooltip>
+              <span >{failure.label}</span>
               <small>{zh ? "执行失败；详情见宿主日志" : "Failed; details are in the host log"}</small>
             </div>
             <button type="button" aria-label={zh ? "清除失败提示" : "Dismiss failure"} onClick={() => void onDismiss(failure.id)}>

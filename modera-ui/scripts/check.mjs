@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { renderToString } from "react-dom/server";
 import { UiProvider, useUi, Button, Input, Select, Switch, Tooltip } from "../dist/index.js";
 assert.ok(renderToString(createElement(Tooltip, { content: "Hint" }, createElement("button", null, "Action"))).includes("Action"));
@@ -8,6 +8,11 @@ const tooltipButton = renderToString(createElement(Button,{title:"Copy"},"Action
 assert.ok(!tooltipButton.includes('title="Copy"'),"buttons must not retain native tooltips");
 assert.ok(tooltipButton.includes('aria-label="Copy"'),"tooltip migration must preserve accessible names");
 assert.ok(!renderToString(createElement(Tooltip,{content:undefined},createElement("button",null,"No hint"))).includes("data-state"),"empty tooltip content must not create a trigger");
+for (const content of ["   ", [], createElement(Fragment, null, " ")]) {
+  assert.ok(!renderToString(createElement(Tooltip,{content},createElement("button",null,"No hint"))).includes("data-state"),"empty fragments and whitespace must not create a tooltip");
+}
+assert.ok(!tooltipButton.includes("data-state"),"text buttons must not gain redundant automatic tooltips");
+assert.ok(renderToString(createElement(Button,{title:"Copy",size:"icon"},createElement("svg"))).includes("data-state"),"icon buttons must retain shared tooltips");
 import { SettingsPanel } from "../dist/settings.js";
 import { TokenActivity } from "../dist/agent.js";
 import { catalog } from "../dist/catalog.js";

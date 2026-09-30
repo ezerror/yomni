@@ -1,4 +1,3 @@
-import { Tooltip } from "@modera/ui";
 import { useEffect, useRef } from "react";
 import { Box, ListChecks } from "lucide-react";
 import type { PluginUiDescriptor } from "@modera/contracts";
@@ -50,13 +49,13 @@ function HeaderItem({
   const Icon = item.icon === "checklist" ? ListChecks : Box;
   if (!view)
     return error ? (
-      <Tooltip content={error}><span className="plugin-view-error" >
+      <span className="plugin-view-error" >
         !
-      </span></Tooltip>
+      </span>
     ) : null;
   return (
     <div className="plugin-header-item" ref={ref}>
-      <Tooltip content={`${view.title} · ${view.badge ?? ""}`}><button
+      <button
         className="plugin-header-button"
 
         aria-label={view.title}
@@ -65,7 +64,7 @@ function HeaderItem({
       >
         <Icon size={18} />
         <small>{view.badge}</small>
-      </button></Tooltip>
+      </button>
       {shown && (
         <section
           className={`plugin-popover ${view.width === "wide" ? "plugin-popover-wide" : ""}`}

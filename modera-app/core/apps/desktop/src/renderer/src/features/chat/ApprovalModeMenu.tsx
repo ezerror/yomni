@@ -1,4 +1,3 @@
-import { Tooltip } from "@modera/ui";
 import { Check, ChevronDown, Hand, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { ApprovalMode } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
@@ -20,9 +19,9 @@ export function ApprovalModeMenu() {
   return <><details className="approval-mode-menu" onKeyDown={event => {
     if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
   }}>
-    <Tooltip content={active.title}><summary role="button" aria-label={zh ? "批准模式" : "Approval mode"} >
+    <summary role="button" aria-label={zh ? "批准模式" : "Approval mode"} >
       <ActiveIcon size={15} /><span>{active.title}</span><ChevronDown size={13} />
-    </summary></Tooltip>
+    </summary>
     <div className="approval-mode-popover">
       <p>{zh ? "应如何批准 Modera 操作？" : "How should Modera approve actions?"}</p>
       {options.map(item => {
