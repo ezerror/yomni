@@ -160,6 +160,15 @@ try {
     )
       .toBe(4);
   assert.equal(await evaluateGuest('Array.from(document.querySelectorAll(".cm-changedText")).every(e => getComputedStyle(e).backgroundImage === "none" && getComputedStyle(e).textDecorationLine === "none")'), true);
+  assert.equal(await evaluateGuest('document.querySelectorAll("[data-file=\\"new.md\\"] .cm-changedText").length'), 0);
+  assert.equal(await evaluateGuest('document.querySelectorAll(".review-check").length >= 2'), true);
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "收起全部差异").click()');
+  await expect.poll(() => evaluateGuest('document.querySelectorAll(".review-diff").length')).toBe(0);
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "展开全部差异").click()');
+  await expect.poll(() => evaluateGuest('document.querySelectorAll(".review-diff").length')).toBe(2);
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "切换为单列差异").click()');
+  await expect.poll(() => evaluateGuest('document.querySelectorAll(".cm-mergeView").length')).toBe(0);
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "左右对照").click()');
   await evaluateGuest(
     'Array.from(document.querySelectorAll("button")).find(b => b.title === "文件导航").click()',
   );
