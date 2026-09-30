@@ -185,6 +185,10 @@ try {
       evaluateGuest('document.querySelector("[data-file=\\"new.md\\"] .review-diff")?.innerText ?? ""'),
     )
     .toContain("New file");
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("渲染预览")).click()');
+  await expect.poll(() => evaluateGuest('document.querySelector("[data-file=\\"new.md\\"] .review-markdown h1")?.textContent ?? ""')).toBe("New file");
+  assert.equal(await evaluateGuest('document.querySelectorAll("[data-file=\\"new.md\\"] .review-markdown").length'),2);
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("渲染预览")).click()');
   await evaluateGuest(
     'Array.from(document.querySelectorAll(".mu-file-nav-row")).find(b => b.textContent.includes("example.ts")).click()',
   );
