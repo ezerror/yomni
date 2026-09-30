@@ -241,13 +241,14 @@ export const zhCN = {
   "plugins.details": "权限、工具与依赖",
   "project.title": "项目",
   "project.import": "导入已有文件夹",
+  "project.add": "添加项目…",
   "project.create": "新建项目（选择父目录）",
   "project.rename": "重命名项目",
   "project.remove": "移除项目",
   "project.name": "项目名称",
   "project.confirm": "确定",
   "project.removeConfirm":
-    "仅移除项目记录，不删除磁盘文件。项目内还有会话时需要先删除会话。继续？",
+    "仅从项目列表移除此项目，不删除已有会话或磁盘文件。继续？",
   "mcp.title": "MCP 服务",
   "mcp.description":
     "支持无需认证的 Streamable HTTP 服务。保存后点击连接，重启后需手动重连。每次工具调用均需确认；本地 stdio 和认证尚未接入。",

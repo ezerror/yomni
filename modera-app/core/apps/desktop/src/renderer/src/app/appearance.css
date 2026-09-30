@@ -15,6 +15,7 @@
 .desktop-appearance .workspace:not(.immersive-stage)>.messages:not(.stage-mode){padding:0;scrollbar-gutter:stable both-edges}
 .desktop-appearance .workspace:not(.immersive-stage)>.messages:not(.stage-mode)>*{width:min(var(--conversation-width),calc(100% - 2 * var(--mu-conversation-padding) - var(--chat-accessory-reserve,0px)));margin-inline:auto}
 .desktop-appearance .workspace:not(.immersive-stage)>.composer-with-accessory{width:min(var(--conversation-width),calc(var(--mu-chat-stage-width,100%) - 2 * var(--mu-conversation-padding) - var(--chat-accessory-reserve,0px)));margin-inline:auto}
+.desktop-appearance .workspace.new-conversation:not(.immersive-stage)>.composer-with-accessory{width:min(var(--conversation-width),calc(100% - 2 * var(--mu-conversation-padding) - var(--chat-accessory-reserve,0px)));}
 .desktop-appearance .workspace:has(.plugin-composer-accessories iframe){--chat-accessory-reserve:160px}
 
 .desktop-appearance[data-message-style=plain] .message-row.user{align-items:flex-start}

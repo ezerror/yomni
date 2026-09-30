@@ -252,13 +252,14 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.details": "Permissions, tools and dependencies",
   "project.title": "Projects",
   "project.import": "Import existing folder",
+  "project.add": "Add project…",
   "project.create": "Create project (choose parent folder)",
   "project.rename": "Rename project",
   "project.remove": "Remove project",
   "project.name": "Project name",
   "project.confirm": "Confirm",
   "project.removeConfirm":
-    "Remove the project record, not files on disk. Delete its conversations first if any remain. Continue?",
+    "Remove this project from the project list only. Existing conversations and files on disk will not be deleted. Continue?",
   "mcp.title": "MCP servers",
   "mcp.description":
     "Supports unauthenticated Streamable HTTP. Connect after saving; reconnect manually after restart. Each call requires approval. Stdio and authentication are not yet supported.",

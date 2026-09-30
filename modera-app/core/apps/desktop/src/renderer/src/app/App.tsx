@@ -8,6 +8,7 @@ import { PanelDock } from "../features/panels/PanelDock";
 import { PluginUiProvider } from "../features/plugin-ui/PluginUiProvider";
 import { useProjects } from "../features/projects/useProjects";
 import { ProjectPicker } from "../features/projects/ProjectPicker";
+import { ComposerProjectPicker } from "../features/projects/ComposerProjectPicker";
 import { Sidebar } from "./Sidebar";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
@@ -40,6 +41,7 @@ export function App(): React.JSX.Element {
     <ProjectApp
       projectId={projects.snapshot.activeId}
       navigation={navigation}
+      projectSelector={<ComposerProjectPicker snapshot={projects.snapshot} busy={projects.busy} perform={projects.perform} />}
       picker={
         <ProjectPicker
           snapshot={projects.snapshot}
@@ -54,10 +56,12 @@ export function App(): React.JSX.Element {
 function ProjectApp({
   projectId,
   picker,
+  projectSelector,
   navigation,
 }: {
   projectId: string;
   picker: React.ReactNode;
+  projectSelector: React.ReactNode;
   navigation?: { projectId?: string; target: import("@modera/contracts").NotificationTarget; key: number } | undefined;
 }): React.JSX.Element {
   const conversations = useConversations(projectId);
@@ -196,6 +200,7 @@ function ProjectApp({
                   }}
                   onNewConversation={conversations.newDraft}
                   projectId={projectId}
+                  projectSelector={projectSelector}
                   sourceTarget={sourceTarget}
                   streams={streams}
                   conversation={conversations.active}

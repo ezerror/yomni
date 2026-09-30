@@ -573,7 +573,6 @@ app.whenReady().then(async () => {
   const projectRemoval = new ProjectRemovalService(
     projects,
     {
-      hasPersistedSessions: async (id) => (await conversations.list(id)).length > 0,
       discardDrafts: (id) => conversations.discardDrafts(id),
     },
     plugins,

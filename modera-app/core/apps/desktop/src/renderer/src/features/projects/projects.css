@@ -3,6 +3,16 @@
   margin: 8px 10px 16px;
   min-width: 0;
 }
+.composer-project-picker { margin-bottom: 8px; min-width: 0; }
+.composer-project-trigger { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--mu-muted); cursor: pointer; }
+.composer-project-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-project-trigger:hover { background: var(--mu-soft); color: var(--mu-ink); }
+.composer-project-options { width: 250px; max-height: 280px; overflow: auto; padding: 6px; }
+.composer-project-options button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: var(--mu-ink); text-align: left; cursor: pointer; }
+.composer-project-options button:hover, .composer-project-options button:focus-visible { background: var(--mu-soft); }
+.composer-project-options button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-project-options button[aria-pressed="true"] { color: var(--mu-accent); }
+.composer-project-divider { margin: 5px 8px; border: 0; border-top: 1px solid var(--mu-line); }
 .project-list {
   max-height: 240px;
   overflow-y: auto;

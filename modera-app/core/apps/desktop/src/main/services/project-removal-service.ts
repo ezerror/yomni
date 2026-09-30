@@ -1,8 +1,6 @@
 import type { ProjectService } from "../projects/project-service";
-import { HostError } from "../infrastructure/host-error";
 
 export interface ProjectSessionLookup {
-  hasPersistedSessions(projectId: string): Promise<boolean>;
   discardDrafts(projectId: string): void;
 }
 
@@ -20,13 +18,7 @@ export class ProjectRemovalService {
 
   async remove(id: string): Promise<void> {
     this.projects.get(id);
-    if (await this.sessions.hasPersistedSessions(id))
-      throw new HostError(
-        "INVALID_STATE",
-        "project-lifecycle",
-        "请先删除该项目的会话（包括归档会话），再移除项目。磁盘文件不会删除。",
-        false,
-      );
+    // Removing the catalog entry must not delete or depend on persisted sessions.
     await this.projects.removeForPluginCleanup(id);
     this.sessions.discardDrafts(id);
     await this.replayOne(id);

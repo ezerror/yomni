@@ -52,6 +52,7 @@ interface Props {
   readonly onPlugins: () => void;
   readonly onNewConversation: () => void;
   readonly projectId: string;
+  readonly projectSelector?: React.ReactNode;
   readonly sourceTarget?:
     { sessionId: string; messageId: string; key: number } | undefined;
   readonly streams: Record<string, StreamState>;
@@ -75,6 +76,7 @@ export function ChatWorkspace({
   onPlugins,
   onNewConversation,
   projectId,
+  projectSelector,
   sourceTarget,
   streams,
   selection,
@@ -322,9 +324,10 @@ export function ChatWorkspace({
           ...(liveMetrics ? { metrics: liveMetrics } : {}),
         }
       : undefined;
+  const centered = !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
   return (
     <section
-      className={`workspace${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      className={`workspace${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--stage-composer-width": `${stageDescriptor?.stage?.composerLayout?.width ?? 800}px`,
@@ -478,7 +481,7 @@ export function ChatWorkspace({
               target.scrollIntoView({ block: "center" });
               target.focus({ preventScroll: true });
             }} />}
-            {!conversation?.messages.length && !running && (
+            {!centered && !conversation?.messages.length && !running && (
               <ChatEmptyState
                 className="empty-state"
                 icon={<AppMark />}
@@ -629,6 +632,10 @@ export function ChatWorkspace({
             onRestoreQueue={restoreQueue}
             onRestore={message => restore({ input: message.content, attachments: message.attachments ?? [] })} />
         )}
+        {centered && <>
+          <ChatEmptyState className="empty-state" icon={<AppMark />} title={t("conversation.emptyTitle")} description={t("conversation.emptyDescription")} />
+          {projectSelector}
+        </>}
         <PluginComposerSlot
           selection={selection}
           disabled={running || pending}

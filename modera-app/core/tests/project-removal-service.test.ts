@@ -43,21 +43,20 @@ it("preserves drafts if project removal cannot be persisted", async () => {
   expect(plugins.forgetProject).not.toHaveBeenCalled();
 });
 
-it("rejects removing a project with persisted sessions before changing its catalog or plugins", async () => {
+it("allows removing a project with persisted sessions without inspecting or deleting them", async () => {
   const { projects, id, sessions, plugins, removal } = await fixture();
   sessions.hasPersistedSessions.mockResolvedValue(true);
-  await expect(removal.remove(id)).rejects.toMatchObject({
-    code: "INVALID_STATE", source: "project-lifecycle", retryable: false,
-  });
-  expect(projects.get(id).id).toBe(id);
-  expect(plugins.forgetProject).not.toHaveBeenCalled();
-  expect(sessions.discardDrafts).not.toHaveBeenCalled();
+  await removal.remove(id);
+  expect(projects.snapshot().items.map(item => item.id)).toEqual(["default"]);
+  expect(sessions.hasPersistedSessions).not.toHaveBeenCalled();
+  expect(plugins.forgetProject).toHaveBeenCalledWith(id);
+  expect(sessions.discardDrafts).toHaveBeenCalledWith(id);
 });
 
 it("removes only the project record and then forgets plugin project state", async () => {
   const { projects, id, sessions, plugins, removal } = await fixture();
   await removal.remove(id);
-  expect(sessions.hasPersistedSessions).toHaveBeenCalledWith(id);
+  expect(sessions.hasPersistedSessions).not.toHaveBeenCalled();
   expect(sessions.discardDrafts).toHaveBeenCalledWith(id);
   expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
   expect(projects.snapshot().activeId).toBe("default");
