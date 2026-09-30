@@ -7,6 +7,7 @@ assert.ok(renderToString(createElement(Tooltip, { content: "Hint" }, createEleme
 const tooltipButton = renderToString(createElement(Button,{title:"Copy"},"Action"));
 assert.ok(!tooltipButton.includes('title="Copy"'),"buttons must not retain native tooltips");
 assert.ok(tooltipButton.includes('aria-label="Copy"'),"tooltip migration must preserve accessible names");
+assert.ok(!renderToString(createElement(Tooltip,{content:undefined},createElement("button",null,"No hint"))).includes("data-state"),"empty tooltip content must not create a trigger");
 import { SettingsPanel } from "../dist/settings.js";
 import { TokenActivity } from "../dist/agent.js";
 import { catalog } from "../dist/catalog.js";

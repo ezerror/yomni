@@ -60,15 +60,16 @@ export interface AnimatedSidebarItemProps extends ButtonHTMLAttributes<HTMLButto
   badge?: ReactNode;
   children: ReactNode;
 }
-export function AnimatedSidebarItem({ icon, active, badge, children, className, ...props }: AnimatedSidebarItemProps) {
+export function AnimatedSidebarItem({ icon, active, badge, children, className, title, ...props }: AnimatedSidebarItemProps) {
   const { open, layoutId, reduced } = useSidebar();
   const animation = useUiMotion();
-  return <Tooltip content={!open ? String(children) : props.title}><button {...props} type="button"  aria-current={active ? "page" : undefined} className={cx("mu-animated-sidebar-item", className)}>
+  const button = <button {...props} type="button" aria-label={props["aria-label"] ?? (!open && typeof children === "string" ? children : undefined)} aria-current={active ? "page" : undefined} className={cx("mu-animated-sidebar-item", className)}>
     {active && <motion.span layoutId={layoutId} className="mu-animated-sidebar-active" transition={reduced ? { duration: 0 } : animation.spring(460, 38, 1)} />}
     <span className="mu-animated-sidebar-item-icon" aria-hidden="true">{icon}</span>
     <AnimatePresence initial={false}>{open && <motion.span className="mu-animated-sidebar-item-label" initial={reduced ? false : { opacity: 0, x: animation.offset(-8) }} animate={{ opacity: 1, x: 0 }} exit={reduced ? { opacity: 0, x: animation.offset(-8) } : { opacity: 0, x: animation.offset(-8) }} transition={{ duration: animation.duration(.16) }}>{children}</motion.span>}</AnimatePresence>
     {open && badge && <span className="mu-animated-sidebar-item-badge">{badge}</span>}
-  </button></Tooltip>;
+  </button>;
+  return open ? button : <Tooltip content={title ?? children}>{button}</Tooltip>;
 }
 export function AnimatedSidebarTrigger({ children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   const { toggle, open } = useSidebar();

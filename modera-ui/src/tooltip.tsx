@@ -17,6 +17,7 @@ export function Tooltip({
   theme?: "light" | "dark";
 }) {
   const context = useUi();
+  if (content == null || content === false || (typeof content === "string" && !content.trim())) return children;
   return (
     <Primitive.Provider delayDuration={delay} skipDelayDuration={300}>
       <Primitive.Root>
