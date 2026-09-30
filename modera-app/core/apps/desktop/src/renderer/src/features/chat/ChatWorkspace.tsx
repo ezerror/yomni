@@ -175,7 +175,7 @@ export function ChatWorkspace({
   const readingHistory = useRef(false);
   const scrollToPending = useCallback(() => {
     const element = messagesRef.current;
-    if (element && stickToBottom.current && !readingHistory.current)
+    if (element && !readingHistory.current)
       element.scrollTop = element.scrollHeight;
   }, []);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
@@ -221,9 +221,21 @@ export function ChatWorkspace({
   }, [conversation?.id, draftGeneration]);
   useEffect(() => {
     const element = messagesRef.current;
-    if (element && stickToBottom.current && !readingHistory.current)
+    if (element && !readingHistory.current)
       element.scrollTop = element.scrollHeight;
-  }, [conversation, stream.content, stream.thinking]);
+  }, [conversation, stream.content, stream.thinking, stream.toolCalls, stream.toolResults, stream.savedMessages]);
+  useEffect(() => {
+    const element = messagesRef.current;
+    const content = element?.querySelector(".standard-conversation");
+    if (!element || !content || !running) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(scrollToPending);
+    });
+    observer.observe(content);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [running, conversation?.id, scrollToPending]);
   useEffect(() => {
     if (!sourceTarget || sourceTarget.sessionId !== conversation?.id) return;
     const target = messagesRef.current?.querySelector<HTMLElement>(

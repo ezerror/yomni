@@ -39,7 +39,7 @@ export function ToolExecution({ name, kind, title, target, metric, tone = "slate
   const style = useExecutionStyle(variant);
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const [elapsed, setElapsed] = useState(0);
-  const currentOpen = awaitingInput || (open ?? internalOpen ?? (style === "cards" || state === "running"));
+  const currentOpen = awaitingInput || (open ?? internalOpen ?? (state === "running"));
   const id = useId();
   const zh = locale !== "en";
   const status = state === "running" ? (zh ? "执行中" : "Running") : state === "done" ? (zh ? "已完成" : "Completed") : state === "failed" ? (zh ? "执行失败" : "Failed") : (zh ? "已中断" : "Interrupted");

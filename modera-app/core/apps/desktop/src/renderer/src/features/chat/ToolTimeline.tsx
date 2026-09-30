@@ -18,6 +18,9 @@ export function ToolTimeline({
   definitions,
   initiallyExpanded = false,
   renderResult,
+  autoFollow = true,
+  groupOpen = true,
+  onGroupOpenChange,
 }: {
   calls: readonly ToolCall[];
   results?: ReadonlyMap<string, ChatMessage>;
@@ -25,6 +28,9 @@ export function ToolTimeline({
   definitions?: readonly ToolDefinition[];
   initiallyExpanded?: boolean;
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
+  autoFollow?: boolean;
+  groupOpen?: boolean;
+  onGroupOpenChange?: (open: boolean) => void;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const { tools, descriptors } = usePluginUi();
@@ -42,11 +48,11 @@ export function ToolTimeline({
     });
   };
   const pendingId = running
-    ? [...calls].reverse().find((call) => !results?.has(call.id))?.id
+    ? calls.at(-1)?.id
     : undefined;
   const wasRunning = useRef(false);
   useEffect(() => {
-    if (running || wasRunning.current)
+    if (autoFollow && (running || wasRunning.current))
       setExpanded(
         new Set([
           ...(pendingId && !manual.current.has(pendingId) ? [pendingId] : []),
@@ -54,11 +60,13 @@ export function ToolTimeline({
         ]),
       );
     wasRunning.current = running;
-  }, [pendingId, running]);
+  }, [pendingId, running, autoFollow]);
   if (!calls.length) return null;
   return (
-    <details className="tool-timeline" open>
-      <summary>
+    <details className="tool-timeline" open={groupOpen}>
+      <summary aria-expanded={groupOpen} onClick={event => {
+        if (onGroupOpenChange) { event.preventDefault(); onGroupOpenChange(!groupOpen); }
+      }}>
         {t("tools.count", { count: calls.length })}
         <ChevronRight size={12} />
       </summary>
@@ -105,7 +113,7 @@ export function ToolTimeline({
                     call={call}
                     onLive={() => {
                       if (
-                        !manual.current.has(call.id) &&
+                        autoFollow && !manual.current.has(call.id) && call.id === pendingId &&
                         !expanded.has(call.id)
                       )
                         setExpanded(

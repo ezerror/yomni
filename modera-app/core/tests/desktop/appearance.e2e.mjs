@@ -23,9 +23,7 @@ try {
  await expect.poll(()=>page.locator('.desktop-appearance').evaluate(node=>getComputedStyle(node).getPropertyValue('--mu-accent').trim().toLowerCase())).toBe('#10a37f');
  await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-layout','connected');
  await expect(page.locator('.shell')).toHaveCSS('gap','0px');
- await page.getByRole('combobox',{name:'执行过程',exact:true}).click();
- await page.getByRole('option',{name:'卡片',exact:true}).click();
- await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-execution-style','cards');
+ await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-execution-style','standard');
  await expect(previewAnswer).toHaveValue('关注科技');
  await page.getByRole('button',{name:'提交回答',exact:true}).click();
  await expect(previewAnswer).toBeDisabled();
@@ -35,22 +33,22 @@ try {
  await expect(previewAnswer).toBeEnabled();
  await page.reload();
  await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-layout','connected');
- await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-execution-style','cards');
+ await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-execution-style','standard');
  await expect(page.locator('.workspace')).toHaveCSS('border-radius','0px');
  await page.getByRole('button',{name:'设置',exact:true}).click();
  await page.getByRole('button',{name:'主题设置',exact:true}).click();
- await page.getByLabel('导入配置',{exact:true}).setInputFiles({name:'theme.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:2,mode:'dark',accent:'#a855f7',appearance:{layout:'separated',panelGap:18,execution:'compact'}}))});
+ await page.getByLabel('导入配置',{exact:true}).setInputFiles({name:'theme.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:2,mode:'dark',accent:'#a855f7',appearance:{layout:'separated',panelGap:18,execution:'standard'}}))});
  await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-theme','dark');
  await expect(page.locator('.desktop-settings-ui')).toHaveAttribute('data-theme','dark');
  await expect.poll(()=>page.locator('.desktop-settings-ui').evaluate(node=>getComputedStyle(node).getPropertyValue('--mu-accent').trim().toLowerCase())).toBe('#a855f7');
  await page.reload();
  await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-theme','dark');
- await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-execution-style','compact');
+ await expect(page.locator('.desktop-appearance')).toHaveAttribute('data-execution-style','standard');
  await expect(page.locator('.shell')).toHaveCSS('gap','18px');
  await expect.poll(()=>page.locator('.desktop-appearance').evaluate(node=>getComputedStyle(node).getPropertyValue('--mu-accent').trim().toLowerCase())).toBe('#a855f7');
  const screenshots = resolve('../artifacts/ui-migration-review/desktop-layouts');
  await mkdir(screenshots,{recursive:true});
- for (const [preset,appearance] of Object.entries(appearancePresets)) for (const mode of ['light','dark']) for (const execution of ['cards','timeline','compact']) {
+ for (const [preset,appearance] of Object.entries(appearancePresets)) for (const mode of ['light','dark']) for (const execution of ['standard']) {
   await page.getByRole('button',{name:'设置',exact:true}).click();
   await page.getByRole('button',{name:'主题设置',exact:true}).click();
   await page.getByLabel('导入配置',{exact:true}).setInputFiles({name:'matrix.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:2,mode,accent:'#3978f6',appearance:{...appearance,execution}}))});
@@ -75,7 +73,7 @@ try {
    await page.screenshot({path:join(screenshots,`${preset}-${mode}-${execution}-${width}.png`)});
   }
  }
- console.log('PASS: 48 desktop layout combinations keep composer alignment without horizontal overflow');
+ console.log('PASS: 16 desktop layout combinations keep composer alignment without horizontal overflow');
  assert.deepEqual(errors,[]);
  console.log('PASS: desktop presets and complete theme import persist, including nested settings colors, without renderer errors');
  console.log('data',data);

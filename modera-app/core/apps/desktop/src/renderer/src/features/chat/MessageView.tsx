@@ -25,6 +25,7 @@ export const MessageView = memo(function MessageView({
   message,
   live = false,
   intermediate = false,
+  reasoningOpen,
   onQuote,
   bookmarks,
   deletion,
@@ -32,6 +33,7 @@ export const MessageView = memo(function MessageView({
   readonly message: ChatMessage;
   readonly live?: boolean;
   readonly intermediate?: boolean;
+  readonly reasoningOpen?: boolean | undefined;
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
   readonly onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate") => void | Promise<void>) | undefined;
@@ -115,6 +117,7 @@ export const MessageView = memo(function MessageView({
       {(message.attachments ?? []).some(file => file.mimeType.startsWith("image/")) && <div className="message-attachment-images">{message.attachments!.filter(file => file.mimeType.startsWith("image/")).map(file => <Tooltip key={file.id} content={file.name}><button type="button"  aria-label={t("attachments.openImage", { name: file.name })}  onClick={() => setPreviewImage(file)}><AttachmentThumbnail file={file} /></button></Tooltip>)}</div>}
       <AttachmentImagePreview file={previewImage} onClose={() => setPreviewImage(null)} />
       {message.thinking && <AgentReasoning
+        defaultOpen={reasoningOpen}
         title={thinkingActive ? t("conversation.thinking") : i18n.language.startsWith("zh") ? "思考完毕" : "Thought"}
         running={thinkingActive}
         {...(message.reasoning || message.metrics ? {

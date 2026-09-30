@@ -1,0 +1,13 @@
+/* Shared single-mode process presentation; plugin bodies keep their own content. */
+.mu-agent-activity[data-variant=standard]{margin:16px 0}
+.mu-agent-activity[data-variant=standard] .mu-agent-activity-body{padding:8px 0 0;border:0;margin:0}
+.mu-agent-activity[data-variant=standard] .mu-agent-activity-items{gap:12px}
+.mu-agent-activity-viewport[data-overflow=expanded]{overflow:visible;overscroll-behavior:auto}
+.mu-agent-reasoning[data-variant=standard]{margin:0}
+.mu-agent-reasoning[data-variant=standard] .mu-agent-reasoning-content{margin:4px 0 0 8px;padding:8px 16px;border-left:1px solid var(--mu-line)}
+.mu-tool-execution[data-variant=standard]{margin:0}
+.mu-tool-execution[data-variant=standard] .mu-tool-execution-summary{background:transparent;min-height:30px;padding:4px 0}
+.mu-tool-execution[data-variant=standard] .mu-tool-execution-detail{border:0;border-radius:0;box-shadow:none;background:transparent;margin:4px 0 4px 8px;border-left:1px solid var(--mu-line)}
+.mu-tool-execution[data-variant=standard] .mu-tool-execution-heading{display:none}
+.mu-tool-execution[data-variant=standard] .mu-tool-execution-body{padding:8px 16px}
+.mu-tool-execution[data-variant=standard] .mu-tool-execution-raw{background:transparent;border:0;margin-left:8px;padding:6px}

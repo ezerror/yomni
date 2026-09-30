@@ -60,7 +60,7 @@ test('message style changes independently and persists into chat', async ({ page
   await page.goto('/#/sample/theme');
   await page.getByRole('combobox', { name: '用户消息', exact: true }).click();
   await page.getByRole('option', { name: '纯文本', exact: true }).click();
-  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'cards');
+  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
   await page.goto('/#/sample/chat');
   await page.getByRole('button', { name: '4+4', exact: true }).click();
   await expect(page.locator('.mu-chat-message[data-role="user"]')).toHaveAttribute('data-variant', 'plain');
@@ -221,10 +221,10 @@ test('theme execution preview preserves input across styles and resets explicitl
 
 test('complete theme imports, persists and exports mode and accent', async ({ page }) => {
   await page.goto('/#/sample/theme');
-  await page.getByLabel('导入配置', { exact: true }).setInputFiles({ name: 'theme.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 2, mode: 'dark', accent: '#a855f7', appearance: { layout: 'connected', execution: 'compact' } })) });
+  await page.getByLabel('导入配置', { exact: true }).setInputFiles({ name: 'theme.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 2, mode: 'dark', accent: '#a855f7', appearance: { layout: 'connected', execution: 'standard' } })) });
   await page.reload();
   await expect(page.locator('.site-root')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'compact');
+  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
   expect(await page.locator('.site-root').evaluate(node => getComputedStyle(node).getPropertyValue('--mu-accent').trim())).toBe('#a855f7');
   await page.locator('summary').filter({ hasText: '导入、导出与重置' }).click();
   const downloading = page.waitForEvent('download');
@@ -232,7 +232,7 @@ test('complete theme imports, persists and exports mode and accent', async ({ pa
   const stream = await (await downloading).createReadStream();
   const chunks = [];
   for await (const chunk of stream!) chunks.push(chunk);
-  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ version: 2, mode: 'dark', accent: '#a855f7', appearance: { layout: 'connected', execution: 'compact' } });
+  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ version: 2, mode: 'dark', accent: '#a855f7', appearance: { layout: 'connected', execution: 'standard' } });
 });
 
 test('appearance preset, overrides and import survive reload', async ({ page }) => {
@@ -244,10 +244,10 @@ test('appearance preset, overrides and import survive reload', async ({ page }) 
   await page.getByRole('option', { name: '卡片', exact: true }).click();
   await page.reload();
   await expect(page.locator('.site-root')).toHaveAttribute('data-layout', 'connected');
-  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'cards');
-  await page.getByLabel('导入配置', { exact: true }).setInputFiles({ name: 'appearance.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, appearance: { layout: 'separated', panelGap: 22, execution: 'compact' } })) });
+  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
+  await page.getByLabel('导入配置', { exact: true }).setInputFiles({ name: 'appearance.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, appearance: { layout: 'separated', panelGap: 22, execution: 'standard' } })) });
   await expect(page.locator('.site-root')).toHaveAttribute('data-layout', 'separated');
-  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'compact');
+  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
   await page.locator('summary').filter({ hasText: '尺寸与形状' }).click();
   await expect(page.getByRole('spinbutton', { name: '两栏间距', exact: true })).toHaveValue('22');
 });

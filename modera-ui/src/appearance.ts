@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-export type ExecutionStyle = "cards" | "timeline" | "compact";
+export type ExecutionStyle = "standard";
 
 export interface ThemeConfiguration {
   mode: "system" | "light" | "dark";
@@ -44,6 +44,7 @@ export interface Appearance {
   palette: "modera" | "codex" | "graphite" | "warm";
   layout: "separated" | "connected";
   execution: ExecutionStyle;
+  executionOverflow: "expanded" | "scroll";
   messageStyle: "bubble" | "plain";
   outerSpacing: number;
   panelGap: number;
@@ -61,12 +62,12 @@ export interface Appearance {
   typography: Typography;
 }
 export type AppearancePreset = "modera" | "codex" | "compact" | "soft";
-const base = { palette: "modera", motionSpeed: 1, motionIntensity: 1, messageStyle: "bubble", controlRadius: 10, shadow: "soft", density: "comfortable", motion: "system", colors: {}, typography: defaultTypography } as const;
+const base = { executionOverflow: "expanded", palette: "modera", motionSpeed: 1, motionIntensity: 1, messageStyle: "bubble", controlRadius: 10, shadow: "soft", density: "comfortable", motion: "system", colors: {}, typography: defaultTypography } as const;
 export const appearancePresets: Record<AppearancePreset, Readonly<Appearance>> = {
-  modera: { ...base, layout: "separated", execution: "cards", outerSpacing: 8, panelGap: 12, panelRadius: 18, sidebarWidth: 256, conversationWidth: 800, conversationPadding: 20 },
-  codex: { ...base, palette: "codex", shadow: "none", layout: "connected", execution: "timeline", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 260, conversationWidth: 800, conversationPadding: 20 },
-  compact: { ...base, palette: "graphite", controlRadius: 6, shadow: "none", density: "compact", layout: "connected", execution: "compact", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 224, conversationWidth: 760, conversationPadding: 16 },
-  soft: { ...base, palette: "warm", controlRadius: 14, layout: "separated", execution: "cards", outerSpacing: 12, panelGap: 16, panelRadius: 24, sidebarWidth: 264, conversationWidth: 840, conversationPadding: 24 },
+  modera: { ...base, layout: "separated", execution: "standard", outerSpacing: 8, panelGap: 12, panelRadius: 18, sidebarWidth: 256, conversationWidth: 800, conversationPadding: 20 },
+  codex: { ...base, palette: "codex", shadow: "none", layout: "connected", execution: "standard", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 260, conversationWidth: 800, conversationPadding: 20 },
+  compact: { ...base, palette: "graphite", controlRadius: 6, shadow: "none", density: "compact", layout: "connected", execution: "standard", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 224, conversationWidth: 760, conversationPadding: 16 },
+  soft: { ...base, palette: "warm", controlRadius: 14, layout: "separated", execution: "standard", outerSpacing: 12, panelGap: 16, panelRadius: 24, sidebarWidth: 264, conversationWidth: 840, conversationPadding: 24 },
 };
 export const appearancePresetAccents: Record<AppearancePreset, string> = { modera: "#3978f6", codex: "#10a37f", compact: "#7c6cf2", soft: "#d16f4d" };
 /** Validate persisted or imported configuration before using it as CSS. */
@@ -92,7 +93,8 @@ export function resolveAppearance(input: unknown = {}): Appearance {
       return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? [[key, color]] : [];
     })),
     layout: value.layout === "connected" ? "connected" : "separated",
-    execution: value.execution === "timeline" || value.execution === "compact" ? value.execution : "cards",
+    execution: "standard",
+    executionOverflow: value.executionOverflow === "scroll" ? "scroll" : "expanded",
     outerSpacing: number("outerSpacing", 0, 40), panelGap: number("panelGap", 0, 40), panelRadius: number("panelRadius", 0, 40),
     sidebarWidth: number("sidebarWidth", 180, 400), conversationWidth: number("conversationWidth", 480, 1400), conversationPadding: number("conversationPadding", 0, 48),
   };

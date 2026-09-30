@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Brain, Check, ChevronDown, Clock3, LoaderCircle, ShieldAlert, ShieldCheck, Circle, Wrench, Search, MessageSquare, AlertCircle } from "lucide-react";
-import { cx, useLabel, useUiMotion } from "./provider.js";
+import { cx, useLabel, useUi, useUiMotion } from "./provider.js";
 import { animate, AnimatePresence, motion } from "motion/react";
 import type { ExecutionStyle } from "./appearance.js";
 import { ActivityInteractionContext, ExecutionStyleContext, useActivityInteraction, useExecutionStyle } from "./execution-style.js";
@@ -39,6 +39,7 @@ export interface AgentActivityProps {
 }
 export function AgentActivity({ label, status, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
   const style = useExecutionStyle(variant);
+  const bounded = useUi().appearance.executionOverflow === "scroll";
   const { reduced, duration, offset, spring, speed } = useUiMotion();
   const [manual, setManual] = useState<boolean | null>(null);
   const [interactions, setInteractions] = useState<ReadonlySet<string>>(() => new Set());
@@ -59,15 +60,15 @@ export function AgentActivity({ label, status, children, items, variant, default
   const expanded = waiting || (controlledOpen ?? manual ?? defaultOpen ?? status === "running");
   const setOpen = (value: boolean) => { setManual(value); onOpenChange?.(value); };
   useEffect(() => {
-    if (previous.current === "running" && status === "complete" && (collapseOnComplete ?? style !== "cards")) setOpen(false);
+    if (manual === null && previous.current === "running" && status === "complete" && (collapseOnComplete ?? true)) setOpen(false);
     previous.current = status;
-  }, [status, collapseOnComplete, style]);
+  }, [status, collapseOnComplete, style, manual]);
   useEffect(() => {
     const node = content.current;
     if (!node || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       const view = viewport.current;
-      setCapped(style !== "cards" && !waiting && node.offsetHeight > maxHeight);
+      setCapped(bounded && !waiting && node.offsetHeight > maxHeight);
       if (!view || !follow.current || waiting || status !== "running") return;
       scrollMotion.current?.stop();
       const target = Math.max(0, view.scrollHeight - view.clientHeight);
@@ -76,14 +77,21 @@ export function AgentActivity({ label, status, children, items, variant, default
     });
     observer.observe(node);
     return () => { observer.disconnect(); scrollMotion.current?.stop(); scrollMotion.current = null; };
-  }, [waiting, status, expanded, reduced, speed, maxHeight, style]);
+  }, [waiting, status, expanded, reduced, speed, maxHeight, style, bounded]);
   const live = status === "running";
-  return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("mu-agent-activity", className)} data-variant={style} data-status={status}>
+  return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("mu-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
+    const target = (event.target as Element).closest(".mu-agent-reasoning > button, .process-group-toggle, .mu-tool-execution-summary, summary");
+    if (!target) return;
+    setManual(true);
+    follow.current = false;
+    scrollMotion.current?.stop();
+    scrollMotion.current = null;
+  }}>
     <button type="button" className="mu-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => { if (!waiting) setOpen(!expanded); }} aria-disabled={waiting}>
       {live ? <LoaderCircle className="mu-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
       <span>{label}</span><ChevronDown size={14} className={expanded ? "" : "mu-agent-collapsed"} />
     </button>
-    <AgentDisclosure open={expanded} id={id}><div ref={viewport} className="mu-agent-activity-viewport mu-scroll-area" data-capped={capped || undefined} style={{ maxHeight: style === "cards" || waiting ? undefined : maxHeight }} onWheel={event => { if (event.deltaY < 0) { scrollMotion.current?.stop(); scrollMotion.current = null; follow.current = false; } }} onScroll={() => { const node = viewport.current; if (node && !scrollMotion.current) follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}>
+    <AgentDisclosure open={expanded} id={id}><div ref={viewport} className="mu-agent-activity-viewport mu-scroll-area" data-capped={capped || undefined} data-overflow={bounded && !waiting ? "scroll" : "expanded"} style={{ maxHeight: !bounded || waiting ? undefined : maxHeight }} onWheel={event => { if (event.deltaY < 0) { scrollMotion.current?.stop(); scrollMotion.current = null; follow.current = false; } }} onScroll={() => { const node = viewport.current; if (node && !scrollMotion.current) follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}>
       <div ref={content} className="mu-agent-activity-body">{items && <div role="list" className="mu-agent-activity-items"><AnimatePresence initial={false}>{items.map(item => <AgentActivityRow key={item.id} item={item} />)}</AnimatePresence></div>}{children}</div>
     </div></AgentDisclosure>
   </section></ActivityInteractionContext.Provider></ExecutionStyleContext.Provider>;
@@ -96,10 +104,10 @@ export function AgentActivityRow({ item }: { item: AgentActivityItem }) {
     {item.content && <div className="mu-agent-activity-row-content">{item.content}</div>}
   </motion.div>;
 }
-export function AgentReasoning({ title, content, duration, tokens, running = false, variant }: { title: string; content: ReactNode; duration?: string; tokens?: string; running?: boolean; variant?: ExecutionStyle }) {
+export function AgentReasoning({ title, content, duration, tokens, running = false, variant, defaultOpen }: { title: string; content: ReactNode; duration?: string; tokens?: string; running?: boolean; variant?: ExecutionStyle; defaultOpen?: boolean | undefined }) {
   const [manual, setManual] = useState<boolean | null>(null);
   const style = useExecutionStyle(variant);
-  const open = manual ?? running;
+  const open = manual ?? defaultOpen ?? running;
   const id = useId();
   return <section className="mu-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setManual(!open)}><Brain size={16} /><span>{title}</span>{duration && <small><Clock3 size={12} />{duration}{tokens && ` · ${tokens}`}</small>}<ChevronDown size={14} className={open ? "" : "mu-agent-collapsed"} /></button><AgentDisclosure open={open} id={id}><div className="mu-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
 }
