@@ -149,8 +149,17 @@ try {
   await expect
     .poll(() => evaluateGuest("document.body.innerText"))
     .toContain("value15 = 99");
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").focus()');
+  await expect.poll(() => evaluateGuest('document.querySelector(".mu-tooltip")?.textContent ?? ""')).toContain("左右对照");
+  await evaluateGuest('document.activeElement.blur()');
+  await evaluateGuest('document.querySelector(".review-tools .review-menu").open = true; document.querySelector(".review-main").dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))');
+  assert.equal(await evaluateGuest('document.querySelector(".review-tools .review-menu").open'),false);
+  if (!ordinary) {
+    await evaluateGuest('document.querySelector(".review-heading .review-menu").open = true; document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+    assert.equal(await evaluateGuest('document.querySelector(".review-heading .review-menu").open'),false);
+  }
   await evaluateGuest(
-    'Array.from(document.querySelectorAll("button")).find(b => b.title === "左右对照").click()',
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").click()',
   );
   await expect
     .poll(() =>
@@ -170,15 +179,15 @@ try {
   }
   assert.equal(await evaluateGuest('document.querySelectorAll("[data-file=\\"new.md\\"] .cm-changedText").length'), 0);
   assert.equal(await evaluateGuest('document.querySelectorAll(".review-check").length >= 2'), true);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "收起全部差异").click()');
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "收起全部差异").click()');
   await expect.poll(() => evaluateGuest('document.querySelectorAll(".review-diff").length')).toBe(0);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "展开全部差异").click()');
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "展开全部差异").click()');
   await expect.poll(() => evaluateGuest('document.querySelectorAll(".review-diff").length')).toBe(2);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "切换为单列差异").click()');
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "切换为单列差异").click()');
   await expect.poll(() => evaluateGuest('document.querySelectorAll(".cm-mergeView").length')).toBe(0);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "左右对照").click()');
+  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").click()');
   await evaluateGuest(
-    'Array.from(document.querySelectorAll("button")).find(b => b.title === "文件导航").click()',
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "文件导航").click()',
   );
   await expect
     .poll(() =>
@@ -244,7 +253,7 @@ try {
     Buffer.from(guestPng, "base64"),
   );
   await evaluateGuest(
-    'Array.from(document.querySelectorAll("button")).find(b => b.title === "在文件浏览器中打开")?.click()',
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "在文件浏览器中打开")?.click()',
   );
   await expect
     .poll(

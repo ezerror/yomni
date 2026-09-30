@@ -34,3 +34,4 @@ export * from "./agent-question.js";
 export * from "./agent-terminal.js";
 export * from "./agent-file-change.js";
 export * from "./line-diff.js";
+export * from "./tooltip.js";
