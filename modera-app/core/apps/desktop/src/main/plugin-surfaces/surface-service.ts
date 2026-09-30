@@ -4,6 +4,7 @@ import {
   BrowserWindow,
   WebContentsView,
   dialog,
+  clipboard,
   type WebContents,
 } from "electron";
 import type {
@@ -706,6 +707,11 @@ export class SurfaceService {
       if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
       entry.parent.webContents.send("surfaces:open-panel", { id: target.id, resource, sessionId: entry.request.sessionId, title: view.title });
     } finally { release(); }
+  }
+  copyText(sender: WebContents, text: string): void {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.parent.isDestroyed() || sender.isDestroyed()) throw Error("Unknown plugin surface");
+    clipboard.writeText(text);
   }
   disposeAll(): void {
     clearInterval(this.watchdog);

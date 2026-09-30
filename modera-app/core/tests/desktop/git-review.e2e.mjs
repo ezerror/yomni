@@ -160,6 +160,14 @@ try {
     )
       .toBe(4);
   assert.equal(await evaluateGuest('Array.from(document.querySelectorAll(".cm-changedText")).every(e => getComputedStyle(e).backgroundImage === "none" && getComputedStyle(e).textDecorationLine === "none")'), true);
+  if (!ordinary) {
+    const savedClipboard = await app.evaluate(({clipboard}) => clipboard.readText());
+    try {
+      await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("复制 git apply 命令")).click()');
+      await expect.poll(() => app.evaluate(({clipboard}) => clipboard.readText())).toContain("git apply <<");
+      assert.ok((await app.evaluate(({clipboard}) => clipboard.readText())).includes("a/example.ts"));
+    } finally {await app.evaluate(({clipboard},text) => clipboard.writeText(text),savedClipboard);}
+  }
   assert.equal(await evaluateGuest('document.querySelectorAll("[data-file=\\"new.md\\"] .cm-changedText").length'), 0);
   assert.equal(await evaluateGuest('document.querySelectorAll(".review-check").length >= 2'), true);
   await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.title === "收起全部差异").click()');

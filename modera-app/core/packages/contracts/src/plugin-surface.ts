@@ -39,6 +39,8 @@ export interface PluginFrontendApi {
   openPanel(id: string, resource?: string): Promise<void>;
   /** Route a workspace-relative file to the active file-viewing plugin. */
   openFile(path: string): Promise<void>;
+  /** Write-only host clipboard access; no clipboard read authority. */
+  copyText(text: string): Promise<void>;
   webPreview: import("./web-preview").WebPreviewApi;
   terminal: import("./terminal").TerminalApi;
   onChanged(listener: () => void): () => void;

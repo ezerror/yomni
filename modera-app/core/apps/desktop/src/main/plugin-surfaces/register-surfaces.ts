@@ -10,6 +10,10 @@ import {
   stageStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("frontend:copy-text", (event, input: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw Error("Top frame required");
+    service.copyText(event.sender, z.string().max(2 * 1024 * 1024).parse(input));
+  });
   const parent = (event: Electron.IpcMainInvokeEvent) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!window || event.senderFrame !== event.sender.mainFrame)
