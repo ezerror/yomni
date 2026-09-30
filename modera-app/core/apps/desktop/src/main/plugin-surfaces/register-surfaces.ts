@@ -143,4 +143,8 @@ export function registerSurfaces(service: SurfaceService): void {
       );
     },
   );
+  ipcMain.handle("frontend:open-file", (event, input: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    return service.openFile(event.sender, z.string().min(1).max(2000).parse(input));
+  });
 }

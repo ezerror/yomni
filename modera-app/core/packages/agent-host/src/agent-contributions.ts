@@ -12,6 +12,7 @@ import { ToolRegistry } from "./tool-registry";
 import { SkillRegistry } from "./skill-registry";
 import { ContextRegistry } from "./context-registry";
 import { PromptSectionRegistry } from "./prompt-section-registry";
+import { RunChangesRegistry } from "./run-changes-registry";
 interface Entry extends PluginRuntimeEntry {
   validateSkillSource?: NonNullable<
     import("@modera/contracts").PluginContributions["validateSkillSource"]
@@ -29,6 +30,7 @@ interface Entry extends PluginRuntimeEntry {
 
 export class AgentContributions implements PluginRuntimeExtension {
   readonly contributionKeys = [
+    "runChanges",
     "tools",
     "skills",
     "contextProviders",
@@ -50,6 +52,7 @@ export class AgentContributions implements PluginRuntimeExtension {
   readonly skills: SkillRegistry;
   readonly contextRegistry: ContextRegistry;
   readonly promptSections: PromptSectionRegistry;
+  readonly runChanges: RunChangesRegistry;
   constructor(
     private readonly tools: ToolRegistry,
     private readonly isAvailable: (id: string, projectId?: string) => boolean,
@@ -64,6 +67,7 @@ export class AgentContributions implements PluginRuntimeExtension {
       selection: import("@modera/contracts").ModelSelection,
     ) => Promise<void>,
   ) {
+    this.runChanges = new RunChangesRegistry(isAvailable);
     this.contextRegistry = new ContextRegistry(isAvailable);
     this.promptSections = new PromptSectionRegistry(isAvailable);
     this.skills = new SkillRegistry(
@@ -339,6 +343,11 @@ export class AgentContributions implements PluginRuntimeExtension {
     const entry = source as Entry;
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
+    if (contributions?.runChanges) {
+      if (!entry.source.manifest.permissions.includes("workspace.read"))
+        throw new Error("Run changes require workspace.read");
+      entry.disposers.push(this.runChanges.register(id, contributions.runChanges, controller.signal));
+    }
     for (const ui of contributions?.ui ?? []) {
       if (
         (ui.slot === "tool.result" || ui.slot === "tool.approval") &&

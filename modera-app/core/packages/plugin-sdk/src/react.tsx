@@ -58,9 +58,13 @@ export function usePluginSnapshot() {
     const unsubscribe = frontend().onChanged(() => {
       void refresh();
     });
+    const unsubscribeTheme = frontend().onThemeChanged(theme => {
+      if (alive) setSnapshot(current => current ? { ...current, theme } : current);
+    });
     return () => {
       alive = false;
       unsubscribe();
+      unsubscribeTheme();
     };
   }, []);
   return { snapshot, error };

@@ -174,6 +174,7 @@ export class RunService {
         "AGENT_UNAVAILABLE: configure an enabled Agent runtime provider",
       );
     },
+    beginChanges?: import("@modera/contracts").BeginRunChanges,
   ) {
     this.runInputs = new RunInputService(models, attachments);
     this.events = new RunEventPublisher(journal, this.live, emit);
@@ -241,6 +242,7 @@ export class RunService {
       this.registry,
       (input) => this.continuation.continue(input),
       Boolean(observeRun),
+      beginChanges,
     );
   }
 

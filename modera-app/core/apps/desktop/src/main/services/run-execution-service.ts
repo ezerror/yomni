@@ -34,6 +34,7 @@ export class RunExecutionService {
     private readonly registry: Pick<RunRegistry, "get" | "deactivate">,
     private readonly continueQueue: (input: StartRunInput) => Promise<void>,
     private readonly observeRunEnabled: boolean,
+    private readonly beginChanges?: import("@modera/contracts").BeginRunChanges,
   ) {}
 
   async execute(
@@ -62,7 +63,12 @@ export class RunExecutionService {
       (event) => this.events.publish(event),
       (event) => cliTools.accept(event),
     );
+    let changes: Awaited<ReturnType<import("@modera/contracts").BeginRunChanges>> | undefined;
     try {
+      changes = await this.beginChanges?.({
+        projectId: input.projectId, sessionId: input.sessionId, runId,
+        ...(workspacePath ? { workspacePath } : {}), signal: controller.signal,
+      });
       await this.conversations.updateRun(input.sessionId, runId, {
         status: "running",
         updatedAt: new Date().toISOString(),
@@ -110,6 +116,7 @@ export class RunExecutionService {
         ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
         metrics: projection.metrics.snapshot(),
         outcome: "completed",
+        ...(changes ? { changes: await changes.finish() } : {}),
         ...(projection.phase ? { phase: projection.phase } : {}),
       };
       const startMessage = [...messages]
@@ -170,8 +177,9 @@ export class RunExecutionService {
             ? error.recovery?.usage
             : undefined;
       if (failureUsage) projection.metrics.setUsage(failureUsage);
+      const changeSummaries = await changes?.finish();
       const partial =
-        projection.content || projection.thinking
+        projection.content || projection.thinking || changeSummaries?.length
           ? ({
               id: randomUUID(),
               role: "assistant",
@@ -180,6 +188,7 @@ export class RunExecutionService {
               createdAt: new Date().toISOString(),
               metrics: projection.metrics.snapshot(),
               outcome: cancelled ? "cancelled" : "failed",
+              ...(changeSummaries ? { changes: changeSummaries } : {}),
               ...(projection.phase ? { phase: projection.phase } : {}),
             } satisfies ChatMessage)
           : undefined;
@@ -197,6 +206,7 @@ export class RunExecutionService {
         ...(terminalError ? { error: terminalError } : {}),
       });
     } finally {
+      changes?.dispose();
       this.registry.deactivate(runId);
     }
   }

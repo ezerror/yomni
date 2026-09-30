@@ -21,6 +21,7 @@ const api: PluginFrontendApi = {
   },
   openPanel: (id, resource) =>
     ipcRenderer.invoke("frontend:open-panel", id, resource),
+  openFile: (path) => ipcRenderer.invoke("frontend:open-file", path),
   webPreview: {
     capture: () => ipcRenderer.invoke("frontend:web-capture"),
     command: (command) => ipcRenderer.invoke("frontend:web-command", command),

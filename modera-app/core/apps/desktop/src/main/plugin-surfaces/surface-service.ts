@@ -688,6 +688,25 @@ export class SurfaceService {
       release();
     }
   }
+  async openFile(sender: WebContents, path: string): Promise<void> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.slot === "tool.approval" || "kind" in entry.request)
+      throw new Error("File navigation unavailable");
+    if (/^(?:[A-Za-z]:|[\\/])/.test(path) || path.includes("\0") || path.split(/[\\/]/).some(part => part === ".." || part.toLowerCase() === ".git"))
+      throw new Error("Expected a workspace-relative file path");
+    const descriptors = this.plugins.uiList(entry.projectId);
+    if (!descriptors.some(item => item.owner === entry.owner && item.id === entry.request.id))
+      throw new Error("Source plugin unavailable");
+    const target = descriptors.find(item => item.slot === "panel" && item.accepts === "file");
+    if (!target) throw new Error("没有可用的文件浏览器 / No file viewer enabled");
+    const release = await this.beginRequest(entry);
+    try {
+      const resource = JSON.stringify({ path });
+      const view = await this.requestUi({ id: target.id, resource, sessionId: entry.request.sessionId, locale: entry.request.locale });
+      if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
+      entry.parent.webContents.send("surfaces:open-panel", { id: target.id, resource, sessionId: entry.request.sessionId, title: view.title });
+    } finally { release(); }
+  }
   disposeAll(): void {
     clearInterval(this.watchdog);
     if (this.notifyTimer) clearTimeout(this.notifyTimer);

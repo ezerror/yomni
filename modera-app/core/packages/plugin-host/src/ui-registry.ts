@@ -463,12 +463,13 @@ export class UiRegistry {
     // Bound depth before recursive schema parsing; also rejects cycles and excessive trees.
     let count = 0;
     const inspect = (value: unknown, depth: number): void => {
-      if (++count > 12000 || depth > 16) throw new Error("UI view too complex");
+      if (++count > (entry.contribution.frontend ? 30000 : 12000) || depth > 16) throw new Error("UI view too complex");
       if (value && typeof value === "object")
         for (const child of Object.values(value)) inspect(child, depth + 1);
     };
     inspect(view, 0);
-    if (JSON.stringify(view).length > 300_000)
+    // File/review frontends fetch one bounded text document, never an entire tree of contents.
+    if (JSON.stringify(view).length > (entry.contribution.frontend ? 5_000_000 : 300_000))
       throw new Error("UI view too large");
     const parsed = viewSchema.parse(view) as PluginUiView;
     if (

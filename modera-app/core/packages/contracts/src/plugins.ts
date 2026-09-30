@@ -332,6 +332,7 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  readonly runChanges?: import("./run-changes").RunChangesContribution;
   readonly composer?: readonly import("./composer").ComposerContribution[];
   /**
    * Named services offered to other plugins. Keys must start with the owning

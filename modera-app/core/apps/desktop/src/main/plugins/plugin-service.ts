@@ -123,6 +123,9 @@ export class PluginService {
   ) {
     return this.runtime.observeRun(event, generate, signal, owner);
   }
+  beginRunChanges(context: import("@modera/contracts").RunChangesContext) {
+    return this.runtime.agent.runChanges.begin(context);
+  }
   observationSchedule(
     items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
   ) {

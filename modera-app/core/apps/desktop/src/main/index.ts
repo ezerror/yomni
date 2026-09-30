@@ -463,6 +463,7 @@ app.whenReady().then(async () => {
         plugins.cleanupSession(owner, event, signal),
     },
     plugins.createAgent,
+    (context) => plugins.beginRunChanges(context),
   );
   registerIpc(conversations, models, runs, projects, attachments);
   plugins.scheduling = {
