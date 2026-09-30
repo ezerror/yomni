@@ -230,6 +230,8 @@ export class UiRegistry {
     contribution: PluginUiContribution,
     signal: AbortSignal,
   ): () => void {
+    if (contribution.bindTerminal && (typeof contribution.bindTerminal !== "function" || contribution.slot !== "panel" || !contribution.nativeCapabilities?.includes("terminal")))
+      throw new Error("Terminal binding requires a native terminal panel");
     if (
       !contribution.id.startsWith(owner + ".") ||
       this.entries.has(contribution.id)
@@ -399,6 +401,30 @@ export class UiRegistry {
     for (const call of this.calls)
       if (!this.available(call.owner, call.context.projectId))
         call.controller.abort(new Error("UI contribution disabled"));
+  }
+  bindTerminal(request: PluginUiRequest, context: ToolContext): import("@modera/contracts").PluginTerminalPort {
+    const entry = this.entries.get(request.id);
+    const check = () => {
+      context.signal.throwIfAborted();
+      entry?.signal.throwIfAborted();
+      if (!entry || request.sessionId !== context.sessionId || this.entries.get(request.id) !== entry || !this.available(entry.owner, context.projectId) || !entry.contribution.nativeCapabilities?.includes("terminal") || !entry.contribution.bindTerminal)
+        throw new Error("Terminal binding unavailable");
+    };
+    check();
+    const port = entry!.contribution.bindTerminal!(request, {...context, signal: AbortSignal.any([context.signal,entry!.signal])});
+    return {
+      snapshot: () => {check();return port.snapshot();},
+      write: data => {check();port.write(data);},
+      resize: (cols,rows) => {check();port.resize(cols,rows);},
+      subscribe: (output,exit) => {
+        check();
+        const valid = () => this.entries.get(request.id) === entry && !entry!.signal.aborted && !context.signal.aborted && this.available(entry!.owner,context.projectId);
+        const unsubscribe = port.subscribe(event => {if(valid())output(event);}, event => {if(valid())exit(event);});
+        const signal = AbortSignal.any([context.signal,entry!.signal]);
+        signal.addEventListener("abort",unsubscribe,{once:true});
+        return () => {signal.removeEventListener("abort",unsubscribe);unsubscribe();};
+      },
+    };
   }
   async request(
     request: PluginUiRequest,

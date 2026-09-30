@@ -315,6 +315,9 @@ export class PluginService {
   uiList(projectId: string) {
     return this.runtime.ui.list(projectId);
   }
+  bindTerminal(request: import("@modera/contracts").PluginUiRequest, context: import("@modera/contracts").ToolContext) {
+    return this.runtime.ui.bindTerminal(request,context);
+  }
   composerList(projectId: string) {
     return this.runtime.composer.list(projectId);
   }

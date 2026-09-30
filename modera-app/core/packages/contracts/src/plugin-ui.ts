@@ -214,6 +214,8 @@ export interface PluginUiContribution extends Omit<
 > {
   requiredPermissions: readonly PluginPermission[];
   actions?: readonly string[];
+  /** Real-time PTY binding; requires panel + terminal native capability. */
+  bindTerminal?(request: PluginUiRequest, context: ToolContext): import("./terminal").PluginTerminalPort;
   render(request: PluginUiRequest, context: ToolContext): Promise<PluginUiView>;
   act?(
     action: { id: string; value?: string },

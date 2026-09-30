@@ -1,4 +1,5 @@
 export { AGENT_RUNTIME_CONTRACT } from "@modera/contracts";
+export type { PluginTerminalPort, TerminalAttachment, TerminalOutputEvent, TerminalExitEvent } from "@modera/contracts";
 export type { RunChangedFile, RunChangesSummary, RunChangesContext, RunChangesCapture, RunChangesContribution } from "@modera/contracts";
 export type { ComposerContribution, ComposerContributionDescriptor, ComposerContextReference, ComposerRequest, ComposerSearchResult, ComposerResolvedContext, ComposerEdit } from "@modera/contracts";
 export type { PluginNotification, PluginNotificationsApi } from "@modera/contracts";

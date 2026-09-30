@@ -19,6 +19,11 @@ import type { ConversationService } from "../services/conversation-service";
 import { createFrontendView } from "./create-frontend-view";
 import { ResizeGuideService } from "./resize-guide";
 
+// Ordinary page snapshots/actions can be expensive and must have bounded queues.
+// Real-time terminal input/output uses the ownership-checked terminal port instead.
+const UI_REQUESTS_PER_SECOND = 20;
+const UI_MAX_QUEUED_REQUESTS = 64;
+
 export interface Surface {
   visible?: boolean;
   disposeVisibility?: () => void;
@@ -768,7 +773,7 @@ export class SurfaceService {
   private async beginRequest(entry: Surface): Promise<() => void> {
     // Serialize actions and reads: normal overlap is not abusive traffic.
     // Bound queued work and pace bursts instead of rejecting ordinary refreshes.
-    if ((entry.queuedRequests ?? 0) >= 64)
+    if ((entry.queuedRequests ?? 0) >= UI_MAX_QUEUED_REQUESTS)
       throw new Error("Frontend request queue full");
     entry.queuedRequests = (entry.queuedRequests ?? 0) + 1;
     const previous = entry.requestTail;
@@ -782,7 +787,7 @@ export class SurfaceService {
     };
     await previous;
     try {
-      if (entry.calls >= 20 && Date.now() - entry.lastCall < 1000)
+      if (entry.calls >= UI_REQUESTS_PER_SECOND && Date.now() - entry.lastCall < 1000)
         await new Promise((resolve) =>
           setTimeout(resolve, 1000 - (Date.now() - entry.lastCall)),
         );

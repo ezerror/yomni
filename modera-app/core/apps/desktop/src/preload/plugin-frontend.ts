@@ -39,6 +39,7 @@ const api: PluginFrontendApi = {
     },
   },
   terminal: {
+    attach: () => ipcRenderer.invoke("frontend:terminal-attach"),
     create: (options) =>
       ipcRenderer.invoke("frontend:terminal-create", options),
     write: (id, data) =>
