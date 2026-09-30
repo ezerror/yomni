@@ -2,6 +2,7 @@ import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarHeader, Animate
 import { MessageSquarePlus, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppMark } from "./AppMark";
+import { NotificationEntry } from "../features/notifications/NotificationEntry";
 import {
   ConversationList,
   type ConversationListProps,
@@ -46,9 +47,9 @@ export function Sidebar({
         onUpdate={onUpdate}
         onDelete={onDelete}
       />
-      <AnimatedSidebarFooter><AnimatedSidebarItem active={settingsOpen} icon={<Settings size={17} />} onClick={onSettings}>
+      <AnimatedSidebarFooter><div className="sidebar-footer-actions"><AnimatedSidebarItem active={settingsOpen} icon={<Settings size={17} />} onClick={onSettings}>
         {t("navigation.settings")}
-      </AnimatedSidebarItem></AnimatedSidebarFooter>
+      </AnimatedSidebarItem><NotificationEntry /></div></AnimatedSidebarFooter>
     </AnimatedSidebarContent></AnimatedSidebar>
   );
 }

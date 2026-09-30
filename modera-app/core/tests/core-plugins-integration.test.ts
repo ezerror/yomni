@@ -101,7 +101,7 @@ test("built plugins activate via the host and their management panels pass host 
     [
       notificationExtension(
         () => true,
-        async () => ({ supported: true }),
+        () => ({ publish: async () => ({} as import("@modera/contracts").NotificationRecord), update: async () => {} }),
       ),
       schedulingExtension(
         () => true,
@@ -141,7 +141,7 @@ test("built plugins activate via the host and their management panels pass host 
       workspacePath: root,
       signal: new AbortController().signal,
     };
-    for (const name of names.filter((name) => name !== "lsp")) {
+    for (const name of names.filter((name) => !["lsp", "notifications"].includes(name))) {
       const view = await runtime.ui.request(
         { id: `modera.${name}.panel`, sessionId: "s", locale: "zh-CN" },
         context,

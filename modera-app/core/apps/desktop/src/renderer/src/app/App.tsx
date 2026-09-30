@@ -11,6 +11,7 @@ import { ProjectPicker } from "../features/projects/ProjectPicker";
 import { Sidebar } from "./Sidebar";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
+import { NotificationEntry } from "../features/notifications/NotificationEntry";
 import { useConversations } from "../features/chat/useConversations";
 import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "../features/settings/models/useModelProfiles";
@@ -21,6 +22,14 @@ import {
 
 export function App(): React.JSX.Element {
   const projects = useProjects();
+  const [navigation, setNavigation] = useState<{ projectId?: string; target: import("@modera/contracts").NotificationTarget; key: number }>();
+  useEffect(() => window.modera.notifications.onNavigate(value => {
+    void (async () => {
+      if (value.projectId && value.projectId !== projects.snapshot?.activeId)
+        await projects.perform(async () => { const result = await window.modera.projects.select(value.projectId!); if (!result.ok) throw Error(result.error.message); });
+      setNavigation({ ...value, key: Date.now() });
+    })();
+  }), [projects.snapshot?.activeId]);
   if (!projects.snapshot)
     return (
       <main className="shell">
@@ -30,6 +39,7 @@ export function App(): React.JSX.Element {
   return (
     <ProjectApp
       projectId={projects.snapshot.activeId}
+      navigation={navigation}
       picker={
         <ProjectPicker
           snapshot={projects.snapshot}
@@ -44,9 +54,11 @@ export function App(): React.JSX.Element {
 function ProjectApp({
   projectId,
   picker,
+  navigation,
 }: {
   projectId: string;
   picker: React.ReactNode;
+  navigation?: { projectId?: string; target: import("@modera/contracts").NotificationTarget; key: number } | undefined;
 }): React.JSX.Element {
   const conversations = useConversations(projectId);
   const api = useModelProfiles();
@@ -69,6 +81,17 @@ function ProjectApp({
   );
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  useEffect(() => {
+    void window.modera.notifications.context({ projectId, ...(settings === null && conversations.active?.id ? { sessionId: conversations.active.id } : {}) });
+  }, [projectId, conversations.active?.id, settings]);
+  useEffect(() => {
+    if (!navigation || (navigation.projectId && navigation.projectId !== projectId)) return;
+    if (navigation.target.type === "settings") { setSettings(navigation.target.section); return; }
+    const target = navigation.target;
+    setSettings(null); setSourceTarget(undefined);
+    void conversations.select(target.sessionId as import("@modera/contracts").SessionId);
+    if (target.type === "panel") window.dispatchEvent(new CustomEvent("modera:notification-panel", { detail: target }));
+  }, [navigation, projectId]);
   useEffect(() => {
     const toggleSidebar = () => setSidebarCollapsed((value) => !value);
     const newConversation = () => {
@@ -114,6 +137,7 @@ function ProjectApp({
       }
     >
       <HostInjections projectId={projectId} />
+      {sidebarCollapsed && <div className="collapsed-notification-entry"><NotificationEntry /></div>}
       <div className="content-slot">
         <PluginUiProvider
           projectId={projectId}

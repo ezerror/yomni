@@ -35,22 +35,31 @@ db.exec(
   "CREATE TABLE items(name TEXT, value INTEGER); INSERT INTO items VALUES ('Acceptance row', 42)",
 );
 db.close();
-await mkdir(join(data, "plugin-storage/modera.notifications"), {
-  recursive: true,
-});
 await writeFile(
-  join(data, "plugin-storage/modera.notifications/inbox.json"),
-  JSON.stringify([
-    {
-      id: "notice",
-      title: "验收通知",
-      body: "数据已保存，可在此查看任务结果。",
-      createdAt: new Date().toISOString(),
-      read: false,
-      projectId: "default",
-      source: "fixture",
+  join(data, "system-notifications.json"),
+  JSON.stringify({
+    revision: 0,
+    preferences: {
+      desktop: false,
+      sound: false,
+      doNotDisturb: false,
+      mutedSources: [],
     },
-  ]),
+    items: [
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        title: "验收通知",
+        body: "数据已保存，可在此查看任务结果。",
+        createdAt: new Date().toISOString(),
+        read: false,
+        projectId: "default",
+        source: "fixture",
+        sourceLabel: "验收",
+        level: "info",
+        pending: false,
+      },
+    ],
+  }),
 );
 await mkdir(join(data, "plugin-storage/modera.scheduler"), { recursive: true });
 await writeFile(
@@ -112,7 +121,12 @@ try {
     ]) {
       const id = `modera.${name}`;
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
-      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
+      await window.modera.plugins.setEnabled(
+        id,
+        null,
+        true,
+        ticket.value.token,
+      );
     }
   });
   const plugins = await page.evaluate(() =>
@@ -148,15 +162,28 @@ try {
   await page.getByRole("button", { name: "只读查询", exact: true }).click();
   await expect(page.locator("table:visible")).toContainText("Acceptance row");
   await page.screenshot({ path: join(artifacts, "database.png") });
-  await openPanel(/通知/);
-  await expect(page.locator(".panel-content:visible")).toContainText(
+  await page.locator(".notification-entry").click();
+  await expect
+    .poll(() =>
+      application
+        .context()
+        .pages()
+        .some((page) => page.url().endsWith("#notification-overlay")),
+    )
+    .toBe(true);
+  const notices = application
+    .context()
+    .pages()
+    .find((page) => page.url().endsWith("#notification-overlay"));
+  await expect(notices.locator(".notification-center")).toContainText(
     "验收通知",
   );
-  await page.getByRole("button", { name: "标记已读", exact: true }).click();
+  await notices.getByRole("button", { name: "标为已读", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "标记已读", exact: true }),
+    notices.getByRole("button", { name: "标为已读", exact: true }),
   ).toHaveCount(0);
   await page.screenshot({ path: join(artifacts, "notifications.png") });
+  await notices.getByRole("button", { name: "关闭", exact: true }).click();
   await openPanel(/定时任务/);
   await expect(page.locator(".panel-content:visible")).toContainText(
     "每日项目检查",

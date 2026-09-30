@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { PluginFrontendApi } from "@modera/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
 const api: PluginFrontendApi = {
+  notifications: {
+    publish: input => ipcRenderer.invoke("frontend:notification", "publish", input),
+    update: (id, patch) => ipcRenderer.invoke("frontend:notification", "update", { id, patch }),
+  },
   openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
   ready: () => ipcRenderer.invoke("frontend:ready"),
   settings: {
@@ -87,3 +91,4 @@ const api: PluginFrontendApi = {
 };
 contextBridge.exposeInMainWorld("moderaPlugin", api);
 ipcRenderer.on("frontend:ping", () => ipcRenderer.send("frontend:pong"));
+window.addEventListener("pointerdown", () => ipcRenderer.send("notifications:outside"), true);

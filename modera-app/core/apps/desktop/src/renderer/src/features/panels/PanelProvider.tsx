@@ -64,7 +64,7 @@ export function PanelProvider({
 }): React.JSX.Element {
   const { descriptors, sessionId } = usePluginUi();
   const pending = useRef<
-    { id: string; title: string; resource?: string } | undefined
+    { id: string; title: string; resource?: string; sessionId?: string } | undefined
   >(undefined);
   const [launchError, setLaunchError] = useState("");
   const [tabs, setTabs] = useState<PanelTab[]>([]);
@@ -159,6 +159,7 @@ export function PanelProvider({
     if (
       sessionId &&
       pending.current &&
+      (!pending.current.sessionId || pending.current.sessionId === sessionId) &&
       descriptors.some((item) => item.id === pending.current!.id)
     ) {
       const next = pending.current;
@@ -174,6 +175,16 @@ export function PanelProvider({
       }),
     [sessionId, descriptors],
   );
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const target = (event as CustomEvent<{ id: string; resource?: string; sessionId: string }>).detail;
+      const descriptor = descriptors.find(item => item.id === target.id);
+      if (target.sessionId === sessionId && descriptor) open(target.id, descriptor.launcher?.title ?? target.id, target.resource);
+      else pending.current = { id: target.id, sessionId: target.sessionId, title: descriptor?.launcher?.title ?? target.id, ...(target.resource ? { resource: target.resource } : {}) };
+    };
+    window.addEventListener("modera:notification-panel", handler);
+    return () => window.removeEventListener("modera:notification-panel", handler);
+  }, [sessionId, descriptors]);
   useEffect(
     () =>
       window.modera.surfaces.onClosePanel((value) => {

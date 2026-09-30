@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { Switch } from "@modera/ui";
+import {
+  Form,
+  FormItem,
+  SettingsPage,
+  SettingsPanel,
+} from "@modera/ui/settings";
+import { useTranslation } from "react-i18next";
+import { useNotifications } from "./useNotifications";
+export function NotificationSettings() {
+  const { snapshot, error } = useNotifications();
+  const [saveError, setSaveError] = useState("");
+  const { i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  const text = (cn: string, en: string) => (zh ? cn : en);
+  if (!snapshot)
+    return <p role="status">{error || text("加载消息设置…", "Loading…")}</p>;
+  const preferences = snapshot.preferences;
+  const save = (next: typeof preferences) => {
+    setSaveError("");
+    void window.modera.notifications
+      .preferences(next)
+      .catch((error) => setSaveError(String(error)));
+  };
+  const sources = [
+    ...new Map(
+      snapshot.items.map((item) => [item.source, item.sourceLabel]),
+    ).entries(),
+  ];
+  return (
+    <SettingsPage
+      title={text("消息与通知", "Notifications")}
+      description={text(
+        "所有项目共用。提醒关闭后，消息仍会保存在消息中心。",
+        "Applies to every project. Muting reminders does not remove history.",
+      )}
+    >
+      {(error || saveError) && <p role="alert">{error || saveError}</p>}
+      <SettingsPanel title={text("提醒方式", "Delivery")}>
+        <Form>
+          <FormItem
+            variant="inline"
+            label={text("系统通知", "Desktop notifications")}
+            description={text(
+              "Modera 在后台时通过系统提醒。",
+              "Notify through the operating system while Modera is in the background.",
+            )}
+          >
+            <Switch
+              label={text("系统通知", "Desktop notifications")}
+              checked={preferences.desktop}
+              onCheckedChange={(desktop) => save({ ...preferences, desktop })}
+            />
+          </FormItem>
+          <FormItem variant="inline" label={text("通知声音", "Sound")}>
+            <Switch
+              label={text("通知声音", "Sound")}
+              checked={preferences.sound}
+              onCheckedChange={(sound) => save({ ...preferences, sound })}
+            />
+          </FormItem>
+          <FormItem
+            variant="inline"
+            label={text("免打扰", "Do not disturb")}
+            description={text(
+              "停止弹出提醒，不影响待处理事项和消息记录。",
+              "Suppress banners and desktop reminders; keep pending items and history.",
+            )}
+          >
+            <Switch
+              label={text("免打扰", "Do not disturb")}
+              checked={preferences.doNotDisturb}
+              onCheckedChange={(doNotDisturb) =>
+                save({ ...preferences, doNotDisturb })
+              }
+            />
+          </FormItem>
+        </Form>
+      </SettingsPanel>
+      <SettingsPanel
+        title={text("消息来源", "Sources")}
+        description={text(
+          "关闭某个来源的弹出提醒，仍可在消息中心查看。",
+          "Mute a source without losing its messages.",
+        )}
+      >
+        <Form>
+          {sources.map(([id, label]) => (
+            <FormItem key={id} variant="inline" label={label}>
+              <Switch
+                label={label}
+                checked={!preferences.mutedSources.includes(id)}
+                onCheckedChange={(enabled) =>
+                  save({
+                    ...preferences,
+                    mutedSources: enabled
+                      ? preferences.mutedSources.filter(
+                          (source) => source !== id,
+                        )
+                      : [...preferences.mutedSources, id],
+                  })
+                }
+              />
+            </FormItem>
+          ))}
+        </Form>
+      </SettingsPanel>
+    </SettingsPage>
+  );
+}

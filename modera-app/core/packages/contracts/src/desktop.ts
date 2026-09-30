@@ -22,6 +22,7 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly notifications: import("./notifications").NotificationsDesktopApi;
   readonly composer: {
     list(
       projectId: string,

@@ -33,6 +33,11 @@ export interface PluginSurfaceTheme {
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
+  /** Owner and project are derived by the host from the current surface. */
+  notifications: {
+    publish(input: import("./notifications").NotificationInput): Promise<import("./notifications").NotificationRecord>;
+    update(id: string, patch: Partial<Pick<import("./notifications").NotificationInput, "title" | "body" | "pending">>): Promise<void>;
+  };
   openSettings(page?: string): Promise<void>;
   ready(): Promise<void>;
   settings: import("./plugin-settings").PluginSettingsApi;

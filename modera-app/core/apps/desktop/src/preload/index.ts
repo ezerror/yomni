@@ -11,6 +11,33 @@ import type {
 } from "@modera/contracts";
 
 const api: DesktopApi = {
+  notifications: {
+    snapshot: () => ipcRenderer.invoke("notifications:snapshot"),
+    change: (id, operation) => ipcRenderer.invoke("notifications:change", id, operation),
+    readAll: () => ipcRenderer.invoke("notifications:read-all"),
+    clearRead: () => ipcRenderer.invoke("notifications:clear-read"),
+    preferences: value => ipcRenderer.invoke("notifications:preferences", value),
+    context: value => ipcRenderer.invoke("notifications:context", value),
+    center: open => ipcRenderer.invoke("notifications:center", open),
+    settings: () => ipcRenderer.invoke("notifications:settings"),
+    fitBanner: height => ipcRenderer.invoke("notifications:fit-banner", height),
+    dismiss: () => ipcRenderer.invoke("notifications:dismiss"),
+    overlay: () => ipcRenderer.invoke("notifications:overlay"),
+    onChanged: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, value: import("@modera/contracts").NotificationSnapshot) => listener(value);
+      ipcRenderer.on("notifications:changed", handler);
+      return () => { ipcRenderer.removeListener("notifications:changed", handler); };
+    },
+    onOverlay: listener => {
+      ipcRenderer.on("notifications:overlay-changed", listener);
+      return () => { ipcRenderer.removeListener("notifications:overlay-changed", listener); };
+    },
+    onNavigate: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, value: { projectId?: string; target: import("@modera/contracts").NotificationTarget }) => listener(value);
+      ipcRenderer.on("notifications:navigate", handler);
+      return () => { ipcRenderer.removeListener("notifications:navigate", handler); };
+    },
+  },
   composer: {
     list: (projectId) => ipcRenderer.invoke("composer:list", projectId),
     call: (input) => ipcRenderer.invoke("composer:call", input),
@@ -306,3 +333,4 @@ const api: DesktopApi = {
 };
 
 contextBridge.exposeInMainWorld("modera", api);
+window.addEventListener("pointerdown", () => ipcRenderer.send("notifications:outside"), true);

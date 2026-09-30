@@ -53,6 +53,7 @@ export interface Surface {
 }
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
+  onMounted?: (window: BrowserWindow) => void;
   readonly resizeGuide = new ResizeGuideService();
   async pageScope(
     owner: string,
@@ -430,6 +431,7 @@ export class SurfaceService {
       this.notifyVisibility(entry);
     }
     parent.contentView.addChildView(view);
+    this.onMounted?.(parent);
     const closed = () => this.dispose(entry);
     bindSurfaceParent(parent, view.webContents, closed);
     view.webContents.on("render-process-gone", closed);
@@ -717,6 +719,17 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || entry.parent.isDestroyed() || sender.isDestroyed()) throw Error("Unknown plugin surface");
     clipboard.writeText(text);
+  }
+  notification(sender: WebContents, operation: "publish" | "update", input: unknown) {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.parent.isDestroyed()) throw Error("Unknown plugin surface");
+    const status = this.plugins.list(entry.projectId).plugins.find(item => item.manifest.id === entry.owner);
+    if (!status?.effectiveEnabled || status.state !== "active" || !status.manifest.permissions.includes("notifications.show")) throw Error("Notification capability unavailable");
+    const service = this.plugins.notifications;
+    if (!service) throw Error("System notifications unavailable");
+    if (operation === "publish") return service.publish(entry.owner, status.manifest.name, input as import("@modera/contracts").NotificationInput, entry.projectId);
+    const value = input as { id: string; patch: Partial<Pick<import("@modera/contracts").NotificationInput, "title" | "body" | "pending">> };
+    return service.update(entry.owner, value.id, value.patch, entry.projectId);
   }
   disposeAll(): void {
     clearInterval(this.watchdog);

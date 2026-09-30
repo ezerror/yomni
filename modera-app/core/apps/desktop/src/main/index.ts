@@ -76,6 +76,9 @@ import {
   revisionCompilerPath,
 } from "./plugins/revision-compiler";
 import { RevisionPreviewRunner } from "./plugins/revision-preview";
+import { NotificationStore } from "./notifications/notification-store";
+import { NotificationService } from "./notifications/notification-service";
+import { NotificationHost } from "./notifications/notification-host";
 
 async function trustedShippedPlugins(root: string, configFile: string) {
   const config = parse(await readFile(configFile, "utf8"));
@@ -102,6 +105,7 @@ async function trustedShippedPlugins(root: string, configFile: string) {
 }
 
 app.setName("Modera");
+if (process.platform === "win32") app.setAppUserModelId("com.modera.desktop");
 // Use the product data directory unless an explicit isolated path is supplied.
 if (!process.env.MODERA_TEST_DATA && !process.env.MODERA_DATA_DIR)
   app.setPath("userData", join(app.getPath("appData"), "Modera"));
@@ -157,12 +161,18 @@ function createWindow(): BrowserWindow {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
+  const notificationStore = new NotificationStore(join(dataPath, "system-notifications.json"));
+  await notificationStore.initialize();
+  const notifications = new NotificationService(notificationStore);
+  // Pending decisions belong to the old process and cannot be acted on after restart.
+  await notifications.mutate(next => next.items.forEach(item => { if (item.pending) { item.pending = false; item.body = "此请求已结束，请打开原对话查看状态。"; } }));
   const projects = new ProjectService(
     new JsonProjectRepository(join(dataPath, "projects.json")),
     join(dataPath, "workspace"),
     new NodeWorkspaceDirectory(),
   );
   await projects.initialize();
+  notifications.projectLabel = id => projects.get(id).name;
   const eventStore = new JsonlSessionEventStore(join(dataPath, "events"));
   const historyIndex = new HistoryIndexClient(
     join(__dirname, "history-index.worker.cjs"),
@@ -264,7 +274,15 @@ app.whenReady().then(async () => {
           .items.map((item) => ({ id: item.id, path: item.path })),
     },
   );
+  plugins.notifications = notifications;
   await plugins.initialize();
+  plugins.onUiChanged(() => {
+    const obsolete = notifications.snapshot().items.filter(item => item.pending && item.source !== "system" &&
+      !plugins.list(item.projectId ?? "").plugins.some(plugin => plugin.manifest.id === item.source && plugin.effectiveEnabled && plugin.state === "active"));
+    if (obsolete.length) void notifications.mutate(next => {
+      for (const item of next.items) if (obsolete.some(old => old.id === item.id)) { item.pending = false; item.body = "此请求已结束或来源插件已停用。"; }
+    }).catch(error => console.warn("Notification source cleanup failed", error));
+  });
   plugins.history = new PluginHistoryService(conversations, historyIndex);
   plugins.setCleanupPending(
     (await conversations.pendingPluginCleanups()).flatMap(
@@ -403,6 +421,35 @@ app.whenReady().then(async () => {
       projects.get(id);
     },
   );
+  const notificationHost = new NotificationHost(notifications, async (window, notice) => {
+    let target = notice.target!;
+    if (notice.projectId) projects.get(notice.projectId);
+    if (target.type !== "settings") {
+      const conversation = await conversations.get(target.sessionId as import("@modera/contracts").SessionId);
+      if (!conversation || conversation.deletedAt || conversation.projectId !== notice.projectId) throw Error("原对话或项目已不可用");
+    }
+    if (target.type === "file") {
+      const descriptor = plugins.uiList(notice.projectId!).find(item => item.slot === "panel" && item.accepts === "file");
+      if (!descriptor) throw Error("没有可用的文件浏览器");
+      target = { type: "panel", id: descriptor.id, resource: JSON.stringify({ path: target.path }), sessionId: target.sessionId };
+    } else if (target.type === "panel") {
+      if (!notice.projectId) throw Error("Panel project required");
+      const panelId = target.id;
+      const descriptor = plugins.uiList(notice.projectId).find(item => item.id === panelId && item.owner === notice.source && item.slot === "panel");
+      if (!descriptor) throw Error("插件面板已不可用");
+    }
+    window.webContents.send("notifications:navigate", { projectId: notice.projectId, target });
+  }, is.dev ? process.env.ELECTRON_RENDERER_URL : undefined);
+  notificationHost.register();
+  surfaces.onMounted = window => notificationHost.raise(window);
+  approvals.onPending = (request, context) => {
+    void notifications.publish("system", "Modera", { key: `approval:${request.id}`, title: "需要你的确认", body: request.title,
+      level: "warning", pending: true, target: { type: "conversation", sessionId: context.sessionId } }, context.projectId)
+      .catch(error => console.warn("Approval notification failed", error));
+  };
+  approvals.onSettled = (id, context) => {
+    void notifications.settle("system", `approval:${id}`, context.projectId).catch(error => console.warn("Notification settlement failed", error));
+  };
   registerSurfaces(surfaces);
   const terminals = new TerminalService(
     surfaces,
@@ -445,6 +492,15 @@ app.whenReady().then(async () => {
     models,
     journal,
     (event) => {
+      if (event.type === "run.completed" || event.type === "run.failed") {
+        void conversations.get(event.sessionId).then(conversation => {
+          if (!conversation || conversation.deletedAt) return;
+          return notifications.publish("system", "Modera", { key: `run:${event.runId}`,
+            title: event.type === "run.completed" ? "对话已完成" : "对话运行失败",
+            body: conversation.title, level: event.type === "run.completed" ? "success" : "error",
+            target: { type: "conversation", sessionId: event.sessionId } }, conversation.projectId);
+        }).catch(error => console.warn("Run notification failed", error));
+      }
       for (const window of BrowserWindow.getAllWindows()) {
         if (!window.isDestroyed()) window.webContents.send("runs:event", event);
       }

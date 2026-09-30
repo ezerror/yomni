@@ -11,8 +11,8 @@ function entry(permissions: string[]) {
 }
 test("notifications are permission-gated and recheck project enablement and cancellation", async () => {
   let enabled = true;
-  const deliver = vi.fn(async () => ({ supported: true }));
-  const extension = notificationExtension(() => enabled, deliver);
+  const deliver = vi.fn(async () => ({} as import("@modera/contracts").NotificationRecord));
+  const extension = notificationExtension(() => enabled, () => ({ publish: deliver, update: vi.fn() }));
   expect(extension.context!(entry([]))).toEqual({});
   const instance = entry(["notifications.show"]);
   const api = extension.context!(instance).notifications!;

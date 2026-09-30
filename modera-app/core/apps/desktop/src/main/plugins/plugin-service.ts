@@ -2,7 +2,6 @@ import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
 import {
   notificationExtension,
-  deliverDesktopNotification,
 } from "./notification-extension";
 import { schedulingExtension } from "./scheduling-extension";
 import {
@@ -89,6 +88,7 @@ export interface PluginServiceOptions {
 }
 
 export class PluginService {
+  notifications?: import("../notifications/notification-service").NotificationService;
   private readonly pendingUninstallRefresh = new Set<string>();
   scheduling: import("@modera/contracts").PluginSchedulingApi | undefined;
   revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
@@ -460,7 +460,7 @@ export class PluginService {
       [
         notificationExtension(
           (id, projectId) => this.runtime.available(id, projectId),
-          deliverDesktopNotification,
+          () => this.notifications,
         ),
         schedulingExtension(
           (id, projectId) => this.runtime.available(id, projectId),

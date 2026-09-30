@@ -12,6 +12,8 @@ import type {
 
 /** The UI can only resolve existing requests; request arguments never come back from the UI. */
 export class ApprovalService {
+  onPending?: (request: ToolApprovalRequest, context: ToolContext) => void;
+  onSettled?: (id: string, context: ToolContext) => void;
   constructor(
     private readonly grants?: ApprovalGrants,
     private readonly modeStore?: ApprovalModeStore,
@@ -84,6 +86,7 @@ export class ApprovalService {
         clearTimeout(timer);
         context.signal.removeEventListener("abort", cancelled);
         this.pending.delete(id);
+        this.onSettled?.(id, context);
         if (error) reject(error);
         else resolve(allow);
       };
@@ -116,6 +119,8 @@ export class ApprovalService {
         finish,
       });
       context.signal.addEventListener("abort", cancelled, { once: true });
+      this.onPending?.(this.pending.get(id)!.request, context);
+      if (context.signal.aborted) cancelled();
     });
   }
 }
