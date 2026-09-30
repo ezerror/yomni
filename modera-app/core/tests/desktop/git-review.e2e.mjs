@@ -159,6 +159,7 @@ try {
       ),
     )
       .toBe(4);
+  assert.equal(await evaluateGuest('Array.from(document.querySelectorAll(".cm-changedText")).every(e => getComputedStyle(e).backgroundImage === "none" && getComputedStyle(e).textDecorationLine === "none")'), true);
   await evaluateGuest(
     'Array.from(document.querySelectorAll("button")).find(b => b.title === "文件导航").click()',
   );
