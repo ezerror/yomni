@@ -6,7 +6,7 @@ import type { ChatMessage, ToolDefinition } from "@modera/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
 import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
-import { projectProcess } from "./processProjection";
+import { isLiveFinalAnswer, projectProcess } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
 import { TurnChanges } from "./TurnChanges";
@@ -121,11 +121,7 @@ const ProcessTurn = memo(function ProcessTurn({
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  // OpenAI-compatible providers often omit phase. Their first visible text is
-  // the answer unless a commentary phase or tool call explicitly says otherwise.
-  const liveFinalAnswer = !!live && !live.toolCalls?.length &&
-    (live.phase === "final_answer" || (live.phase !== "commentary" && !!live.content));
-  const finalAnswerStarted = running && liveFinalAnswer;
+  const liveFinalAnswer = isLiveFinalAnswer(live);
   const liveProcess = live && !liveFinalAnswer ? live
     : live?.thinking ? { ...live, content: "", toolCalls: [] } : undefined;
   const { items, final, last } = useMemo(
@@ -146,7 +142,7 @@ const ProcessTurn = memo(function ProcessTurn({
   return (
     <div className="process-turn">
       {(items.length > 0 || running || stopped) && (
-        <AgentActivity label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={!finalAnswerStarted && (running || (stopped && !final?.content))}
+        <AgentActivity label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running || (stopped && !final?.content)}
           items={items.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" : "tool", title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
             content: item.kind === "message" ? <MessageView message={item.message} reasoningOpen={false} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} />,
           }))}>

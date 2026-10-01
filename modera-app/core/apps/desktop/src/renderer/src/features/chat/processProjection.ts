@@ -4,6 +4,11 @@ export type ProcessItem =
   | { kind: "message"; id: string; message: ChatMessage }
   | { kind: "tools"; id: string; calls: ToolCall[]; thoughts: ChatMessage[] };
 
+/** Unphased streaming text may still be followed by tool calls. */
+export function isLiveFinalAnswer(message?: ChatMessage): boolean {
+  return !!message && !message.toolCalls?.length && message.phase === "final_answer";
+}
+
 /** Display-only projection. Never rewrites the stored or provider-facing history. */
 export function projectProcess(
   messages: readonly ChatMessage[],

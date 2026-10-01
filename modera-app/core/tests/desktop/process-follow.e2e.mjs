@@ -21,9 +21,12 @@ try {
   await send({ type: 'model.thinking.delta', delta: 'First reasoning' });
   const thought = page.locator('.mu-agent-reasoning > button');
   await expect(thought.last()).toHaveAttribute('aria-expanded', 'false');
+  await send({ type: 'model.text.delta', delta: 'I will search the news.' });
+  await expect(page.locator('.mu-agent-activity-toggle')).toHaveAttribute('aria-expanded', 'true');
   await send({ type: 'run.step.saved', messages: [{ id: 'first', role: 'assistant', thinking: 'First reasoning', content: '', phase: 'commentary', createdAt: now }] });
   const call = { id: 'tool1', name: 'fixture_tool', input: {} };
   await send({ type: 'tool.started', call });
+  await expect(page.locator('.mu-agent-activity-toggle')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.tool-timeline > summary').last()).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.mu-tool-execution-summary').last()).toHaveAttribute('aria-expanded', 'false');
   await expect(thought.first()).toHaveAttribute('aria-expanded', 'false');

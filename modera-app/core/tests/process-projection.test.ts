@@ -1,11 +1,24 @@
 import { expect, it } from "vitest";
 import type { ChatMessage } from "@modera/contracts";
-import { projectProcess } from "../apps/desktop/src/renderer/src/features/chat/processProjection";
+import { isLiveFinalAnswer, projectProcess } from "../apps/desktop/src/renderer/src/features/chat/processProjection";
 const message = (
   id: string,
   content: string,
   extra: Partial<ChatMessage> = {},
 ): ChatMessage => ({ id, role: "assistant", content, createdAt: "", ...extra });
+
+it("keeps unphased text in the process until the round completes", () => {
+  const progress = message("live", "Searching now");
+  expect(isLiveFinalAnswer(progress)).toBe(false);
+  expect(projectProcess([progress], true).items[0]?.id).toBe("live");
+  const withTools = { ...progress, toolCalls: [{ id: "call", name: "search", input: {} }] };
+  expect(isLiveFinalAnswer(withTools)).toBe(false);
+  expect(projectProcess([withTools], true).items.map(item => item.kind)).toEqual(["message", "tools"]);
+  expect(isLiveFinalAnswer({ ...progress, phase: "commentary" })).toBe(false);
+  expect(isLiveFinalAnswer({ ...progress, phase: "final_answer" })).toBe(true);
+  expect(isLiveFinalAnswer({ ...withTools, phase: "final_answer" })).toBe(false);
+  expect(projectProcess([progress], false).final?.id).toBe("live");
+});
 
 it("keeps commentary as body text, merges consecutive tool rounds, and renders final once", () => {
   const raw = [
