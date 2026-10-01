@@ -1,23 +1,83 @@
 import { expect, it } from "vitest";
 import type { ChatMessage } from "@modera/contracts";
-import { isLiveFinalAnswer, projectProcess } from "../apps/desktop/src/renderer/src/features/chat/processProjection";
+import {
+  groupTurns,
+  isLiveFinalAnswer,
+  projectProcess,
+} from "../apps/desktop/src/renderer/src/features/chat/processProjection";
 const message = (
   id: string,
   content: string,
   extra: Partial<ChatMessage> = {},
 ): ChatMessage => ({ id, role: "assistant", content, createdAt: "", ...extra });
+it("shows one tool card while persisted and live snapshots overlap", () => {
+  const call = { id: "spawn", name: "subagent_spawn", input: {} };
+  const projected = projectProcess(
+    [
+      message("saved", "", { toolCalls: [call] }),
+      message("snapshot", "", { toolCalls: [call] }),
+    ],
+    true,
+  );
+  expect(
+    projected.items.flatMap((item) =>
+      item.kind === "tools" ? item.calls : [],
+    ),
+  ).toEqual([call]);
+  const user = message("user", "task", { role: "user" });
+  expect(
+    groupTurns([
+      user,
+      message("saved", "", { toolCalls: [call] }),
+      user,
+      message("saved", "", { toolCalls: [call] }),
+    ]),
+  ).toHaveLength(1);
+});
 
 it("keeps unphased text in the process until the round completes", () => {
   const progress = message("live", "Searching now");
   expect(isLiveFinalAnswer(progress)).toBe(false);
   expect(projectProcess([progress], true).items[0]?.id).toBe("live");
-  const withTools = { ...progress, toolCalls: [{ id: "call", name: "search", input: {} }] };
+  const withTools = {
+    ...progress,
+    toolCalls: [{ id: "call", name: "search", input: {} }],
+  };
   expect(isLiveFinalAnswer(withTools)).toBe(false);
-  expect(projectProcess([withTools], true).items.map(item => item.kind)).toEqual(["message", "tools"]);
+  expect(
+    projectProcess([withTools], true).items.map((item) => item.kind),
+  ).toEqual(["message", "tools"]);
   expect(isLiveFinalAnswer({ ...progress, phase: "commentary" })).toBe(false);
   expect(isLiveFinalAnswer({ ...progress, phase: "final_answer" })).toBe(true);
-  expect(isLiveFinalAnswer({ ...withTools, phase: "final_answer" })).toBe(false);
+  expect(isLiveFinalAnswer({ ...withTools, phase: "final_answer" })).toBe(
+    false,
+  );
   expect(projectProcess([progress], false).final?.id).toBe("live");
+});
+
+it("keeps worker reports in their original user turn", () => {
+  const report = message("report", "host envelope", {
+    role: "user",
+    delegationReport: {
+      name: "Explorer",
+      status: "completed",
+      report: "evidence",
+      sessionId: "child" as never,
+      parentRunId: "run" as never,
+    },
+  });
+  const turns = groupTurns([
+    message("user", "task", { role: "user" }),
+    message("progress", "working"),
+    report,
+    message("final", "done"),
+  ]);
+  expect(turns).toHaveLength(1);
+  expect(turns[0]?.steps.map((message) => message.id)).toEqual([
+    "progress",
+    "report",
+    "final",
+  ]);
 });
 
 it("keeps commentary as body text, merges consecutive tool rounds, and renders final once", () => {

@@ -23,18 +23,28 @@ type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 /** Owns one model/agent execution and its durable terminal transition. */
 export class RunExecutionService {
   constructor(
-    private readonly conversations: Pick<ConversationService,
-      "appendToolTurn" | "updateRun" | "get" | "updateRunDraft" |
-      "saveToolExecution" | "saveContextCheckpoint">,
+    private readonly conversations: Pick<
+      ConversationService,
+      | "appendToolTurn"
+      | "updateRun"
+      | "get"
+      | "updateRunDraft"
+      | "saveToolExecution"
+      | "saveContextCheckpoint"
+    >,
     private readonly events: Pick<RunEventPublisher, "publish">,
     private readonly agentResolver: Pick<RunAgentResolver, "resolve">,
     private readonly queue: Pick<SessionInputQueue, "steers">,
-    private readonly observations: Pick<RunObservationService, "enabled" | "enqueue">,
+    private readonly observations: Pick<
+      RunObservationService,
+      "enabled" | "enqueue"
+    >,
     private readonly terminal: Pick<RunTerminalCommitter, "complete" | "stop">,
     private readonly registry: Pick<RunRegistry, "get" | "deactivate">,
     private readonly continueQueue: (input: StartRunInput) => Promise<void>,
     private readonly observeRunEnabled: boolean,
     private readonly beginChanges?: import("@modera/contracts").BeginRunChanges,
+    private readonly delegation?: import("./delegation-service").DelegationService,
   ) {}
 
   async execute(
@@ -63,11 +73,16 @@ export class RunExecutionService {
       (event) => this.events.publish(event),
       (event) => cliTools.accept(event),
     );
-    let changes: Awaited<ReturnType<import("@modera/contracts").BeginRunChanges>> | undefined;
+    let changes:
+      | Awaited<ReturnType<import("@modera/contracts").BeginRunChanges>>
+      | undefined;
     try {
       changes = await this.beginChanges?.({
-        projectId: input.projectId, sessionId: input.sessionId, runId,
-        ...(workspacePath ? { workspacePath } : {}), signal: controller.signal,
+        projectId: input.projectId,
+        sessionId: input.sessionId,
+        runId,
+        ...(workspacePath ? { workspacePath } : {}),
+        signal: controller.signal,
       });
       await this.conversations.updateRun(input.sessionId, runId, {
         status: "running",
@@ -78,6 +93,8 @@ export class RunExecutionService {
         sessionId: input.sessionId,
         runId,
       });
+      const conversation = await this.conversations.get(input.sessionId);
+      const delegate = conversation?.delegateExecution;
       const loop = await this.agentResolver.resolve(
         profile,
         input,
@@ -85,10 +102,37 @@ export class RunExecutionService {
         async (finishing) => {
           const active = this.registry.get(runId);
           const steers = await this.queue.steers(input.sessionId);
-          if (finishing && active && !steers.length)
+          const reports =
+            (await this.delegation?.takeReports(
+              input.sessionId,
+              runId,
+              finishing && !steers.length,
+              controller.signal,
+              async (waiting) => {
+                await this.events.publish({
+                  type: "run.delegation.wait",
+                  waiting,
+                  sessionId: input.sessionId,
+                  runId,
+                });
+              },
+            )) ?? [];
+          if (finishing && active && !steers.length && !reports.length)
             active.acceptingInput = false;
-          return steers;
+          return [...steers, ...reports];
         },
+        delegate && this.delegation
+          ? {
+              execution: delegate,
+              executor: this.delegation.scopedExecutor(delegate, {
+                projectId: input.projectId,
+                sessionId: input.sessionId,
+                runId,
+                signal: controller.signal,
+                ...(workspacePath ? { workspacePath } : {}),
+              }),
+            }
+          : undefined,
       );
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
@@ -121,7 +165,9 @@ export class RunExecutionService {
       };
       const startMessage = [...messages]
         .reverse()
-        .find((message) => message.role === "user");
+        .find(
+          (message) => message.role === "user" && !message.delegationReport,
+        );
       if (this.observations.enabled && profile.connection?.kind !== "agent") {
         if (startMessage)
           await this.observations
@@ -164,12 +210,18 @@ export class RunExecutionService {
         },
       );
     } catch (error) {
+      this.delegation?.finishParent(runId);
       // Preserve an uncertain terminal identity; do not reinterpret it as a model failure.
       if (error instanceof TerminalPersistenceError) throw error;
       await cliTools.finish();
+      const abortReason = controller.signal.reason;
+      const timedOut =
+        abortReason instanceof Error &&
+        abortReason.name === "SubagentDurationLimitError";
       const cancelled =
-        controller.signal.aborted ||
-        (error instanceof Error && error.name === "AbortError");
+        !timedOut &&
+        (controller.signal.aborted ||
+          (error instanceof Error && error.name === "AbortError"));
       const failureUsage =
         error instanceof ModelStreamInterruptedError
           ? error.usage
@@ -194,9 +246,11 @@ export class RunExecutionService {
           : undefined;
       const terminalError = cancelled
         ? undefined
-        : error instanceof Error
-          ? error.message
-          : String(error);
+        : timedOut
+          ? abortReason.message
+          : error instanceof Error
+            ? error.message
+            : String(error);
       await this.terminal.stop({
         sessionId: input.sessionId,
         projectId: input.projectId,
@@ -206,6 +260,8 @@ export class RunExecutionService {
         ...(terminalError ? { error: terminalError } : {}),
       });
     } finally {
+      this.delegation?.finishParent(runId);
+      this.delegation?.settled(input.sessionId);
       changes?.dispose();
       this.registry.deactivate(runId);
     }

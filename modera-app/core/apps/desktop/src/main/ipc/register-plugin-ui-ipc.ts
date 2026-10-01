@@ -190,7 +190,7 @@ export function registerPluginUiIpc(
       {
         sessionId: conversation.id,
         projectId: project.id,
-        workspacePath: await projects.ensureWorkspace(project.id, conversation.id),
+        workspacePath: await projects.ensureWorkspace(project.id, await conversations.workspaceSession(conversation.id, project.id)),
         runId: "user-interface",
         signal: AbortSignal.timeout(5000),
       },

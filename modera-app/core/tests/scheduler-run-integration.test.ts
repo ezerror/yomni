@@ -86,6 +86,17 @@ test("scheduler captures a live model, launches through RunService and reconcile
       signal: scope.signal,
       grantedPermissions: new Set(built.source.manifest.permissions),
       scheduling: {
+        target: async (projectId, sessionId, selection) => ({
+          projectId,
+          sessionId,
+          selection,
+        }),
+        prepare: async (target) => ({
+          ...target,
+          sessionId:
+            target.sessionId ||
+            (await conversations.create(target.projectId)).id,
+        }),
         capture: async (context) => service.captureScheduledTarget(context),
         inspect: (target, runId) =>
           service.inspectScheduledTarget(target, runId),
@@ -128,7 +139,10 @@ test("scheduler captures a live model, launches through RunService and reconcile
     )) as { job: { target: ScheduledRunTarget } };
     expect(created.job.target.selection).toEqual(selection);
     expect(
-      await service.inspectScheduledTarget(created.job.target, started.runId),
+      await service.inspectScheduledTarget(
+        await service.captureScheduledTarget(context),
+        started.runId,
+      ),
     ).toEqual({ busy: true, outcome: "running" });
     release();
     await vi.waitFor(
@@ -150,7 +164,15 @@ test("scheduler captures a live model, launches through RunService and reconcile
       persisted!.messages
         .filter((message) => message.role === "user")
         .map((message) => message.content),
-    ).toEqual(["Create a schedule", "Scheduled follow-up"]);
+    ).toEqual(["Create a schedule"]);
+    const scheduled = [...values.values()].find(
+      (item) => item.id !== conversation.id,
+    );
+    expect(
+      scheduled?.messages
+        .filter((message) => message.role === "user")
+        .map((message) => message.content),
+    ).toEqual(["Scheduled follow-up"]);
     await expect(
       service.inspectScheduledTarget({
         ...created.job.target,

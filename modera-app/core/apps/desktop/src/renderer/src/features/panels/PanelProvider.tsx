@@ -24,6 +24,7 @@ import {
 } from "./dock-layout";
 
 export interface PanelTab {
+  childSessionId?: string;
   stageId?: string;
   key: string;
   id: string;
@@ -69,6 +70,22 @@ export function PanelProvider({
   const [launchError, setLaunchError] = useState("");
   const [tabs, setTabs] = useState<PanelTab[]>([]);
   const [layout, setLayout] = useState(initialDockLayout);
+  useEffect(() => {
+    let alive = true;
+    const handler = (event: Event) => {
+      const id = (event as CustomEvent<{ sessionId: string }>).detail.sessionId;
+      void window.modera.conversations.get(id as import("@modera/contracts").SessionId).then(result => {
+        if (!alive || !result.ok || !result.value?.delegationSource || result.value.deletedAt) return;
+        const child = result.value;
+        if (child.delegationSource!.parentSessionId !== sessionId) return;
+        const key = `child:${child.id}`;
+        setTabs(current => current.some(tab => tab.key === key) ? current : [...current, { key, id: "host.child-conversation", title: child.title.replace(/^(探索|审查|执行) Agent$/u, "$1智能体"), sessionId, childSessionId: child.id, frontend: false }]);
+        setLayout(current => moveTabToRegion(openTab(current, key), key, "right"));
+      }).catch(cause => { if (alive) setLaunchError(String(cause)); });
+    };
+    window.addEventListener("modera:open-child", handler);
+    return () => { alive = false; window.removeEventListener("modera:open-child", handler); };
+  }, [sessionId]);
   const [stageTargets, setStageTargets] = useState(
     new Map<string, HTMLElement>(),
   );

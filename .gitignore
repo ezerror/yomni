@@ -1,6 +1,7 @@
 /modera-docs/
 /node_modules/
 /artifacts/
+/.tmp/
 *.log
 .env
 .env.*

@@ -10,6 +10,7 @@ import type { RunRegistry } from "./run-registry";
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
 export interface PreparedRunStart {
+  readonly delegateDurationMs?: number;
   readonly runId: RunId;
   readonly messages: readonly ChatMessage[];
   readonly profile: ResolvedProfile;
@@ -40,6 +41,7 @@ export class RunStartService {
   async prepare(
     input: StartRunInput,
     queued?: ChatMessage,
+    delegate = false,
   ): Promise<PreparedRunStart> {
     const content = input.content.trim();
     const workspacePath = await this.workspacePath(input.projectId, input.sessionId);
@@ -49,6 +51,8 @@ export class RunStartService {
       throw new Error("当前对话已有任务仍在执行");
     await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
+    if (!delegate && (await this.conversations.get(input.sessionId))?.delegationSource)
+      throw new Error("子智能体会话由主智能体管理，请返回父会话继续任务");
     const { profile, attachments } = await this.inputs.prepare(input);
     await this.conversations.recoverToolExecution(
       input.sessionId,
@@ -113,6 +117,7 @@ export class RunStartService {
       });
       this.checkpoints.clearStart(input.sessionId, runId);
       return {
+        ...(conversation.delegateExecution?.limits.maxDurationMs ? { delegateDurationMs: conversation.delegateExecution.limits.maxDurationMs } : {}),
         runId,
         messages: conversation.messages,
         profile,

@@ -29,6 +29,7 @@ import { RunExecutionService } from "./run-execution-service";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
+import { DelegationService } from "./delegation-service";
 import { HostError } from "../infrastructure/host-error";
 import {
   RunAgentResolver,
@@ -38,6 +39,7 @@ export type { ModelAdapterFactory } from "./run-agent-resolver";
 
 export type RunEventSink = (event: RunEvent) => void;
 export class RunService {
+  readonly delegation: DelegationService;
   private readonly runInputs: RunInputService;
   private readonly cleanup: SessionCleanupService;
   private readonly observations: RunObservationService;
@@ -145,6 +147,7 @@ export class RunService {
       messageId: string;
     },
   ): Promise<StartedRun> {
+    await this.assertParentConversation(input.sessionId);
     return this.interruption.execute(input);
   }
   private readonly live = new RunLiveState();
@@ -176,7 +179,27 @@ export class RunService {
       );
     },
     beginChanges?: import("@modera/contracts").BeginRunChanges,
+    canDelegate: (owner: string, projectId: string) => boolean = () => false,
   ) {
+    this.delegation = new DelegationService(
+      conversations,
+      this.registry,
+      executor,
+      models,
+      async (input) => {
+        const token = this.registry.reserve(
+          input.sessionId,
+          "starting subagent",
+        );
+        if (!token) throw new Error("Subagent is already starting");
+        try {
+          return await this.startReserved(input, undefined, token, true);
+        } finally {
+          this.registry.release(input.sessionId, token);
+        }
+      },
+      canDelegate,
+    );
     this.runInputs = new RunInputService(models, attachments);
     this.events = new RunEventPublisher(journal, this.live, emit);
     this.agentResolver = new RunAgentResolver(
@@ -244,6 +267,7 @@ export class RunService {
       (input) => this.continuation.continue(input),
       Boolean(observeRun),
       beginChanges,
+      this.delegation,
     );
   }
 
@@ -267,6 +291,17 @@ export class RunService {
   async retryQueued(
     input: Omit<StartRunInput, "content" | "attachmentIds">,
   ): Promise<StartedRun> {
+    if (
+      this.registry.isStarting(input.sessionId) ||
+      this.registry.hasActiveSession(input.sessionId)
+    )
+      throw new HostError(
+        "CONFLICT",
+        "run",
+        "当前对话已有任务正在运行或启动",
+        true,
+      );
+    await this.assertParentConversation(input.sessionId);
     return this.continuation.retry(input);
   }
 
@@ -274,9 +309,27 @@ export class RunService {
     input: StartRunInput,
     queued?: ChatMessage,
     token?: symbol,
+    delegate = false,
   ): Promise<StartedRun> {
-    const { runId, controller, messages, profile, workspacePath } =
-      await this.starter.prepare(input, queued);
+    const {
+      runId,
+      controller,
+      messages,
+      profile,
+      workspacePath,
+      delegateDurationMs,
+    } = await this.starter.prepare(input, queued, delegate);
+    const deadline = delegateDurationMs
+      ? setTimeout(
+          () =>
+            controller.abort(
+              Object.assign(new Error("子智能体超过最长运行时间"), {
+                name: "SubagentDurationLimitError",
+              }),
+            ),
+          delegateDurationMs,
+        )
+      : undefined;
     try {
       if (token) this.registry.release(input.sessionId, token);
       const execution = this.execution
@@ -295,10 +348,14 @@ export class RunService {
           } catch {
             /* The window may already be closed. */
           }
+        })
+        .finally(() => {
+          if (deadline) clearTimeout(deadline);
         });
       this.registry.trackExecution(runId, execution);
       return { runId };
     } catch (error) {
+      if (deadline) clearTimeout(deadline);
       this.registry.deactivate(runId);
       throw error;
     }
@@ -309,6 +366,7 @@ export class RunService {
   }
 
   async enqueue(input: EnqueueInput): Promise<void> {
+    await this.assertParentConversation(input.sessionId);
     return this.queue.enqueue(input);
   }
 
@@ -318,11 +376,21 @@ export class RunService {
     projectId: string;
     messageId: string;
   }): Promise<void> {
+    await this.assertParentConversation(input.sessionId);
     return this.queue.steer(input);
   }
 
   cancelAll(): void {
     this.registry.cancelAll();
+  }
+  private async assertParentConversation(sessionId: SessionId): Promise<void> {
+    if ((await this.conversations.get(sessionId))?.delegationSource)
+      throw new HostError(
+        "INVALID_STATE",
+        "run",
+        "子智能体会话由主智能体管理，请返回父会话继续任务",
+        false,
+      );
   }
 
   cancelSession(sessionId: StartRunInput["sessionId"]): void {

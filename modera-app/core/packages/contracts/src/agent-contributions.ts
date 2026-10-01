@@ -33,6 +33,7 @@ export interface AgentPluginContributions {
   readonly tools?: readonly ToolContribution[];
 }
 export interface AgentPluginContext {
+  readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
   requestObservation?(
     context: ToolContext,
     selection: import("./models").ModelSelection,

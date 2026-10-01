@@ -12,6 +12,8 @@ import { localizeMetadata } from "@modera/contracts";
 import { ToolCard } from "./ToolCard";
 import { HostToolRenderer } from "../plugin-ui/HostToolRenderer";
 import { cliToolPresentation } from "./cliToolPresentation";
+import { DelegationToolCard } from "./DelegationToolCard";
+import { parsedResult } from "./toolPresentation";
 export function ToolTimeline({
   calls,
   results,
@@ -135,6 +137,10 @@ export function ToolTimeline({
               }
             />
           );
+          const output = parsedResult(message);
+          const childId = output && typeof output === "object" && "child" in output && output.child && typeof output.child === "object" && "id" in output.child && typeof output.child.id === "string" ? output.child.id : undefined;
+          if (childId && definition?.requiredPermissions.includes("runs.delegate") && !result.failed)
+            return <DelegationToolCard key={call.id} call={call} childId={childId} open={expanded.has(call.id)} onToggle={value => toggle(call.id, value)} fallback={fallback} />;
           const renderer =
             !renderResult &&
             descriptors.find(

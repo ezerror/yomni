@@ -79,6 +79,7 @@ describe("RunStartService", () => {
     expect(order).toEqual([
       "reconcile-start",
       "reconcile-terminal",
+      "confirm-session",
       "prepare-input",
       "recover-tools",
       "mark-start",
@@ -126,7 +127,7 @@ describe("RunStartService", () => {
 
   it("reconciles a saved start when the session disappears before execution", async () => {
     const { service, conversations, checkpoints, registry, live } = harness();
-    conversations.get.mockResolvedValueOnce(null as never);
+    conversations.get.mockResolvedValueOnce({ projectId: "project" }).mockResolvedValueOnce(null as never);
     await expect(service.prepare(input)).rejects.toThrow("对话已删除");
     expect(checkpoints.reconcileStart).toHaveBeenCalledTimes(2);
     expect(checkpoints.clearStart).not.toHaveBeenCalled();
@@ -136,7 +137,7 @@ describe("RunStartService", () => {
 
   it("does not start a run cancelled during session confirmation", async () => {
     const { service, conversations, checkpoints, registry, live } = harness();
-    conversations.get.mockImplementationOnce(async () => {
+    conversations.get.mockResolvedValueOnce({ projectId: "project" }).mockImplementationOnce(async () => {
       registry.cancelSession(sessionId);
       return { projectId: "project" };
     });

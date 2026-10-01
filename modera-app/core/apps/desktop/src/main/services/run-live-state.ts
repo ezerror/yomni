@@ -21,6 +21,9 @@ export class RunLiveState {
     if (!current || current.runId !== event.runId) return sequenced;
     let next: RunSnapshot = { ...current, eventSequence: this.sequence };
     switch (event.type) {
+      case "run.delegation.wait":
+        next = { ...next, awaitingChildren: event.waiting };
+        break;
       case "model.message.phase":
         next = { ...next, messagePhase: event.phase };
         break;
@@ -77,6 +80,7 @@ export class RunLiveState {
         next = {
           ...next,
           status: "completed",
+          awaitingChildren: false,
           content: "",
           thinking: "",
           toolCalls: [],
@@ -87,6 +91,7 @@ export class RunLiveState {
         next = {
           ...next,
           status: "cancelled",
+          awaitingChildren: false,
           content: "",
           thinking: "",
           toolCalls: [],
@@ -97,6 +102,7 @@ export class RunLiveState {
         next = {
           ...next,
           status: "failed",
+          awaitingChildren: false,
           error: event.message,
           content: "",
           thinking: "",

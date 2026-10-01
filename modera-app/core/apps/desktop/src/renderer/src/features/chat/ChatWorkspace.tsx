@@ -46,6 +46,7 @@ import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
 
 interface Props {
+  readonly onOpenConversation: (id: import("@modera/contracts").SessionId) => Promise<void>;
   readonly onOpenScheduledTask: (source: NonNullable<Conversation["scheduledSource"]>) => void;
   readonly onOpenBranchSource: (source: NonNullable<Conversation["branchedFrom"]>) => Promise<void>;
   readonly onBranch: (messageId: string, editContent?: string) => Promise<void>;
@@ -71,6 +72,7 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  onOpenConversation,
   onOpenScheduledTask,
   onOpenBranchSource,
   onBranch,
@@ -367,6 +369,7 @@ export function ChatWorkspace({
     >
       <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} titleAccessory={<>
         {conversation?.scheduledSource && <button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}><Clock size={12} />{t("conversation.scheduledSource")}</button>}
+        {conversation?.delegationSource && <button type="button" className="scheduled-conversation-badge" onClick={() => void onOpenConversation(conversation.delegationSource!.parentSessionId).catch(cause => setError(String(cause)))}><GitBranch size={12} />{t("conversation.parentConversation")}</button>}
         {conversation?.branchedFrom && <button type="button" className="scheduled-conversation-badge" onClick={() => {
           void onOpenBranchSource(conversation.branchedFrom!).catch(cause => setError(String(cause)));
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
@@ -519,16 +522,16 @@ export function ChatWorkspace({
               />
             )}
             <ConversationMessages
-              deletion={conversation ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
+              deletion={conversation && !conversation.delegationSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
               bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
                 await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
                 await onRefresh();
               } } : undefined}
-              onQuote={(message, mode = "quote") => {
+              onQuote={conversation?.delegationSource ? undefined : (message, mode = "quote") => {
                 if (mode === "regenerate") {
                   const history = conversation?.messages ?? [];
                   const index = history.findIndex(item => item.id === message.id);
-                  const user = index < 0 ? undefined : history.slice(0, index).reverse().find(item => item.role === "user");
+                  const user = index < 0 ? undefined : history.slice(0, index).reverse().find(item => item.role === "user" && !item.delegationReport);
                   if (!user) { setError(t("conversation.regenerateUnavailable")); return; }
                   if (pendingRef.current) return;
                   pendingRef.current = true;
@@ -620,7 +623,10 @@ export function ChatWorkspace({
           </button>
         </div>
       )}
-      <ChatComposerDock
+      {conversation?.delegationSource ? <div className="child-conversation-controls">
+        <p>{t("conversation.childManaged")}</p>
+        {running && stream.runId && <button type="button" onClick={() => void runApi.cancel(stream.runId!).catch(cause => setError(String(cause)))}>{t("conversation.stopChild")}</button>}
+      </div> : <ChatComposerDock
         className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${running && liveMetrics ? " composer-run-panel-open" : ""}`}
         ref={composerRef}
       >
@@ -677,7 +683,7 @@ export function ChatWorkspace({
           projectId={projectId}
           sessionId={conversation?.id}
           inputHistory={(conversation?.messages ?? [])
-            .filter((message) => message.role === "user" && message.content)
+            .filter((message) => message.role === "user" && !message.delegationReport && message.content)
             .map((message) => message.content)
             .reverse()}
           key={`${conversation?.id ?? "draft"}:${draftGeneration}`}
@@ -707,7 +713,7 @@ export function ChatWorkspace({
                 .catch((cause: unknown) => setError(String(cause)));
           }}
         />
-      </ChatComposerDock>
+      </ChatComposerDock>}
     </section>
   );
 }

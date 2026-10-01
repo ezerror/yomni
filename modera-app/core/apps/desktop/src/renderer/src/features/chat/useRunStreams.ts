@@ -9,6 +9,7 @@ import type {
 } from "@modera/contracts";
 
 export interface StreamState {
+  readonly awaitingChildren?: boolean;
   readonly outcome?: "completed" | "cancelled" | "failed";
   readonly savedMessages?: readonly ChatMessage[];
   readonly messagePhase?: "commentary" | "final_answer" | undefined;
@@ -49,6 +50,9 @@ export function useRunStreams(onFinished: () => Promise<void>) {
           return previous;
         let next = current;
         switch (event.type) {
+          case "run.delegation.wait":
+            next = { ...current, awaitingChildren: event.waiting };
+            break;
           case "model.message.phase":
             next = { ...current, messagePhase: event.phase };
             break;
@@ -77,10 +81,24 @@ export function useRunStreams(onFinished: () => Promise<void>) {
             break;
           case "run.step.saved":
             if (event.preserveDraft) {
-              const savedIds = new Set(event.messages.flatMap(message => message.toolCalls?.map(call => call.id) ?? []));
-              next = { ...current, savedMessages: [...(current.savedMessages ?? []), ...event.messages],
-                toolCalls: current.toolCalls.filter(call => !savedIds.has(call.id)),
-                toolResults: new Map([...current.toolResults].filter(([id]) => !savedIds.has(id))) };
+              const savedIds = new Set(
+                event.messages.flatMap(
+                  (message) => message.toolCalls?.map((call) => call.id) ?? [],
+                ),
+              );
+              next = {
+                ...current,
+                savedMessages: [
+                  ...(current.savedMessages ?? []),
+                  ...event.messages,
+                ],
+                toolCalls: current.toolCalls.filter(
+                  (call) => !savedIds.has(call.id),
+                ),
+                toolResults: new Map(
+                  [...current.toolResults].filter(([id]) => !savedIds.has(id)),
+                ),
+              };
               break;
             }
             next = {
@@ -137,7 +155,8 @@ export function useRunStreams(onFinished: () => Promise<void>) {
       });
       if (
         event.type === "run.step.saved" ||
-        event.type === "run.input.queued" || event.type === "run.queue.changed"
+        event.type === "run.input.queued" ||
+        event.type === "run.queue.changed"
       ) {
         void onFinished();
       }
@@ -146,20 +165,24 @@ export function useRunStreams(onFinished: () => Promise<void>) {
         event.type === "run.cancelled" ||
         event.type === "run.failed"
       ) {
-        void onFinished().then(() =>
-          setStreams((previous) => {
-            const current = previous[event.sessionId];
-            if (!current || current.runId) return previous;
-            return {
-              ...previous,
-              [event.sessionId]: {
-                ...emptyStream,
-                ...(current.outcome ? { outcome: current.outcome } : {}),
-                error: current.error,
-              },
-            };
-          }),
-        );
+        void onFinished()
+          .then(() =>
+            setStreams((previous) => {
+              const current = previous[event.sessionId];
+              if (!current || current.runId) return previous;
+              return {
+                ...previous,
+                [event.sessionId]: {
+                  ...emptyStream,
+                  ...(current.outcome ? { outcome: current.outcome } : {}),
+                  error: current.error,
+                },
+              };
+            }),
+          )
+          .catch(() => {
+            /* Retain committed stream evidence when history refresh fails. */
+          });
       }
     };
     const off = subscribeRuns(
@@ -179,6 +202,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
               next[snapshot.sessionId] = {
                 ...emptyStream,
                 runId: snapshot.runId,
+                awaitingChildren: snapshot.awaitingChildren ?? false,
                 toolCalls: snapshot.toolCalls ?? [],
                 toolResults: new Map(
                   (snapshot.toolResults ?? []).map((item) => [

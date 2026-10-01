@@ -112,6 +112,7 @@ export function ConversationRow({
             )}
             {item.pinned && <Pin size={12} />}
             <span>{item.title}</span>
+            {item.delegationSource && <small className="conversation-project-tag">{t("conversation.subagent")}</small>}
             {projectLabel && <small className="conversation-project-tag">{projectLabel}</small>}
           </button>
         </>

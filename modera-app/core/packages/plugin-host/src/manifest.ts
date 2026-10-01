@@ -10,6 +10,7 @@ const permissionSchema = z.enum([
   "runs.observe",
   "notifications.show",
   "runs.schedule",
+  "runs.delegate",
   "models.generate",
   "workspace.read",
   "workspace.write",

@@ -42,6 +42,7 @@ export interface Attachment {
 }
 
 export interface ChatMessage {
+  readonly delegationReport?: import("./plugin-delegation").DelegationReportSource;
   /** Host presentation metadata; never injected into model messages. */
   readonly changes?: readonly import("./run-changes").RunChangesSummary[];
   /** Scheduling hint while in pendingInputs; legacy values remain readable. */
@@ -81,6 +82,7 @@ export interface ToolCall {
 }
 
 export interface ConversationSummary {
+  readonly delegationSource?: import("./plugin-delegation").DelegationSource;
   readonly run?: RunLifecycle;
   readonly projectId: string;
   readonly pinned?: boolean;
@@ -99,6 +101,7 @@ export interface ConversationPatch {
 }
 
 export interface Conversation extends ConversationSummary {
+  readonly delegateExecution?: import("./plugin-delegation").DelegateExecution;
   /** Host-bound provenance, not part of the model's context. */
   readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string };
   /** Host-only message navigation metadata; never part of model input. */
