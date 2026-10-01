@@ -15,14 +15,16 @@ export class SessionSchedulingService {
     private readonly conversations: Pick<ConversationService, "get">,
     private readonly runs: Pick<
       RunRegistry,
-      "get" | "hasActiveSession" | "isStarting"
+      "get" | "hasActiveSession" | "isStarting" | "cancel"
     >,
   ) {}
 
   async inspect(
     target: ScheduledRunTarget,
     runId?: string,
+    owner?: string,
   ): ReturnType<PluginSchedulingApi["inspect"]> {
+    target = structuredClone(target);
     const conversation = await this.conversations.get(
       target.sessionId as SessionId,
     );
@@ -38,6 +40,7 @@ export class SessionSchedulingService {
         "Scheduled conversation is unavailable",
         false,
       );
+    if (owner && conversation.scheduledSource) this.assertSource(conversation, target, owner);
     const busy =
       this.runs.isStarting(target.sessionId as SessionId) ||
       this.runs.hasActiveSession(target.sessionId as SessionId);
@@ -68,6 +71,44 @@ export class SessionSchedulingService {
       };
     }
     return { busy, outcome: "unknown" };
+  }
+
+  private assertSource(conversation: import("@modera/contracts").Conversation, target: ScheduledRunTarget, owner: string): void {
+    const scope = target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
+    if (!conversation.scheduledSource || conversation.scheduledSource.owner !== owner || conversation.scheduledSource.projectId !== scope)
+      throw new HostError("INVALID_STATE", "session-scheduling", "Scheduled conversation is not owned by this plugin and scope", false);
+  }
+
+  async owned(target: ScheduledRunTarget, owner: string) {
+    const conversation = await this.conversations.get(target.sessionId as SessionId);
+    if (!conversation || conversation.deletedAt || conversation.projectId !== target.projectId)
+      throw new HostError("NOT_FOUND", "session-scheduling", "Scheduled conversation is unavailable", false);
+    this.assertSource(conversation, target, owner);
+    return conversation;
+  }
+
+  async stop(target: ScheduledRunTarget, runId: string, owner: string): Promise<void> {
+    target = structuredClone(target);
+    const conversation = await this.owned(target, owner);
+    const active = this.runs.get(runId as RunId);
+    if (conversation.run?.runId !== runId || (active && (active.sessionId !== target.sessionId || active.projectId !== target.projectId)))
+      throw new HostError("INVALID_STATE", "session-scheduling", "Run scope mismatch", false);
+    this.runs.cancel(runId as RunId);
+  }
+
+  async result(target: ScheduledRunTarget, runId: string, owner: string): Promise<import("@modera/contracts").ScheduledRunResult> {
+    target = structuredClone(target);
+    const conversation = await this.owned(target, owner);
+    const run = conversation.run;
+    if (!run || run.runId !== runId) return { outcome: "unknown", text: "" };
+    const active = this.runs.get(runId as RunId);
+    if (active && (active.sessionId !== target.sessionId || active.projectId !== target.projectId))
+      throw new HostError("INVALID_STATE", "session-scheduling", "Run scope mismatch", false);
+    const terminal = ["completed", "cancelled", "failed", "interrupted"].includes(run.status);
+    if (!terminal && (active || this.runs.isStarting(target.sessionId as SessionId))) return { outcome: "running", text: "" };
+    const outcome = run.status === "completed" || run.status === "cancelled" || run.status === "failed" ? run.status : "interrupted";
+    const text = conversation.messages.find(message => message.id === run.endMessageId && message.role === "assistant")?.content ?? "";
+    return { outcome, text: text.slice(0, 100000), ...(text.length > 100000 ? { truncated: true } : {}) };
   }
 
   capture(context: ToolContext): ScheduledRunTarget {

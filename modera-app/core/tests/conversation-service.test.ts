@@ -15,6 +15,11 @@ describe("conversation draft lifecycle", () => {
     expect((await service.get(conversation.id))?.scheduledSource).toEqual(source);
     await expect(service.setScheduledSource(conversation.id, { ...source, owner: "other" })).rejects.toThrow();
     await expect(service.setScheduledSource(conversation.id, { ...source, taskId: "other" })).rejects.toThrow();
+    await expect(service.setScheduledSource(conversation.id, { ...source, workbenchId: "other" })).rejects.toThrow();
+    await expect(service.setScheduledSource(conversation.id, { ...source, projectId: "other" })).rejects.toThrow();
+    const ordinary = await service.create("independent");
+    await service.appendMessage(ordinary.id, { id: "private", role: "user", content: "private history", createdAt: "now" }, "independent");
+    await expect(service.setScheduledSource(ordinary.id, source)).rejects.toThrow("fresh conversation");
   });
   it("discards only unsaved drafts for the removed project", async () => {
     const records = new Map<SessionId, Conversation>();

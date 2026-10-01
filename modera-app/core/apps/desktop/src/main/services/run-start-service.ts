@@ -42,7 +42,11 @@ export class RunStartService {
     input: StartRunInput,
     queued?: ChatMessage,
     delegate = false,
+    signal?: AbortSignal,
+    authorize?: () => void,
   ): Promise<PreparedRunStart> {
+    signal?.throwIfAborted();
+    authorize?.();
     const content = input.content.trim();
     const workspacePath = await this.workspacePath(input.projectId, input.sessionId);
     if (!content && !input.attachmentIds?.length)
@@ -51,9 +55,15 @@ export class RunStartService {
       throw new Error("当前对话已有任务仍在执行");
     await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
-    if (!delegate && (await this.conversations.get(input.sessionId))?.delegationSource)
+    const current = await this.conversations.get(input.sessionId);
+    if (!delegate && current?.delegateExecution && !current.delegationSource)
+      throw new Error("Role task conversations are managed by their workbench");
+    if (!delegate && current?.delegationSource)
       throw new Error("子智能体会话由主智能体管理，请返回父会话继续任务");
+    if (current?.delegateExecution && (input.selection.profileId !== current.delegateExecution.selection.profileId || input.selection.model !== current.delegateExecution.selection.model || input.selection.reasoningEffort !== current.delegateExecution.selection.reasoningEffort || input.selection.cliReasoning !== current.delegateExecution.selection.cliReasoning))
+      throw new Error("Role model selection differs from its persisted execution snapshot");
     const { profile, attachments } = await this.inputs.prepare(input);
+    if (current?.delegateExecution && profile.connection?.kind === "agent") throw new Error("External Agent connections cannot enforce role restrictions");
     await this.conversations.recoverToolExecution(
       input.sessionId,
       input.projectId,
@@ -62,6 +72,8 @@ export class RunStartService {
     const runId = randomUUID() as RunId;
     const controller = new AbortController();
     const now = new Date().toISOString();
+    signal?.throwIfAborted();
+    authorize?.();
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);
     let conversation;
     try {
@@ -105,10 +117,14 @@ export class RunStartService {
         controller,
       });
       activated = true;
+      signal?.throwIfAborted();
+      authorize?.();
       controller.signal.throwIfAborted();
       // Deletion may have completed while the first message was being persisted.
       if (!(await this.conversations.get(input.sessionId)))
         throw new Error("对话已删除");
+      signal?.throwIfAborted();
+      authorize?.();
       controller.signal.throwIfAborted();
       this.live.begin({
         ...conversation.run!,

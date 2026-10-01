@@ -1,4 +1,5 @@
 [
+  "core/tests/scheduled-role-run-integration.test.ts",
   "core/tests/subagent-run-integration.test.ts",
   "core/tests/queue-scheduling-integration.test.ts",
   "core/tests/core-plugins-integration.test.ts",

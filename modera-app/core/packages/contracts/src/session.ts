@@ -103,7 +103,7 @@ export interface ConversationPatch {
 export interface Conversation extends ConversationSummary {
   readonly delegateExecution?: import("./plugin-delegation").DelegateExecution;
   /** Host-bound provenance, not part of the model's context. */
-  readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string };
+  readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string; readonly workspace?: import("./plugin-scheduling").ScheduledTaskWorkspace };
   /** Host-only message navigation metadata; never part of model input. */
   readonly bookmarkedMessageIds?: readonly string[];
   readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string };
@@ -137,6 +137,8 @@ export type RunLifecycleStatus =
 
 /** Durable host projection of a run. It is status, not a replayable execution stack. */
 export interface RunLifecycle {
+  /** Exact terminal assistant identity for owner-bound scheduled result retrieval. */
+  readonly endMessageId?: string;
   /** Storage generation; rejects draft files from an earlier committed boundary. */
   readonly checkpointRevision?: string;
   readonly version: 1;

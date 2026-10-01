@@ -222,6 +222,12 @@ export class ConversationService {
     return parent.id;
   }
 
+  async scheduledWorkspace(id: string, projectId: string): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined> {
+    const conversation = await this.get(id as SessionId);
+    if (conversation && conversation.projectId !== projectId) throw new Error("Conversation belongs to another project");
+    return conversation?.scheduledSource?.workspace;
+  }
+
   async listRuns(): Promise<readonly RunSnapshot[]> {
     return (await this.repository.list()).flatMap((conversation) =>
       conversation.run && !conversation.deletedAt
@@ -305,7 +311,7 @@ export class ConversationService {
       };
       const value: Conversation = {
         ...current,
-        title: current.delegationSource ? current.title : current.messages.length
+        title: current.delegationSource || current.delegateExecution ? current.title : current.messages.length
           ? current.title
           : message.content.trim().slice(0, 32) || current.title,
         run,
@@ -445,6 +451,7 @@ export class ConversationService {
         run: {
           ...stored.run,
           status,
+          ...(message ? { endMessageId: message.id } : {}),
           updatedAt: now,
           ...(message
             ? {
@@ -524,8 +531,20 @@ export class ConversationService {
     return this.serialize(id, async () => {
       const current = await this.get(id);
       if (!current || current.deletedAt) throw new Error("Scheduled conversation unavailable");
-      if (current.scheduledSource && (current.scheduledSource.owner !== source.owner || current.scheduledSource.taskId !== source.taskId)) throw new Error("Conversation belongs to another scheduled task");
+      if (current.scheduledSource && (current.scheduledSource.owner !== source.owner || current.scheduledSource.taskId !== source.taskId || current.scheduledSource.workbenchId !== source.workbenchId || current.scheduledSource.projectId !== source.projectId || current.scheduledSource.workspace?.path !== source.workspace?.path || current.scheduledSource.workspace?.kind !== source.workspace?.kind)) throw new Error("Conversation belongs to another scheduled task");
+      if (!current.scheduledSource && (current.messages.length || current.run || current.delegationSource || current.delegateExecution)) throw new Error("Only a fresh conversation may be assigned to a scheduled task");
       await this.repository.save({ ...current, scheduledSource: source });
+    });
+  }
+
+  setScheduledRoleExecution(id: SessionId, projectId: string, owner: string, authorizationProjectId: string, execution: NonNullable<Conversation["delegateExecution"]>): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.archived || current.projectId !== projectId || current.scheduledSource?.owner !== owner || current.scheduledSource.projectId !== authorizationProjectId)
+        throw new Error("Scheduled conversation is not owned by this plugin and scope");
+      if (current.run || current.messages.length || current.pendingInputs?.length || current.delegationSource || current.delegateExecution)
+        throw new Error("Role execution requires a fresh task-owned conversation");
+      await this.repository.save({ ...current, delegateExecution: structuredClone(execution) });
     });
   }
 

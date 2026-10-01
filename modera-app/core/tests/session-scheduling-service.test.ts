@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RunId, SessionId, ToolContext } from "@modera/contracts";
+import type { Conversation, RunId, SessionId, ToolContext } from "@modera/contracts";
 import { HostError } from "../apps/desktop/src/main/infrastructure/host-error";
 import { SessionSchedulingService } from "../apps/desktop/src/main/services/session-scheduling-service";
 import { RunRegistry } from "../apps/desktop/src/main/services/run-registry";
@@ -37,6 +37,47 @@ function harness() {
 }
 
 describe("SessionSchedulingService", () => {
+  it("returns only the exact terminal message, even during early completion notification", async () => {
+    let conversation: Conversation = {
+      id: sessionId, projectId: "project", title: "Task", createdAt: "now", updatedAt: "now",
+      scheduledSource: { owner: "owner", taskId: "task", workbenchId: "board", projectId: "project" },
+      run: { version: 1, runId, status: "completed", phase: "model", startedAt: "now", updatedAt: "now", endMessageId: "final" },
+      messages: [
+        { id: "older", role: "assistant", content: "private older history", createdAt: "now" },
+        { id: "tool", role: "tool", content: "private tool output", createdAt: "now" },
+        { id: "final", role: "assistant", content: "exact terminal text", createdAt: "now" },
+        { id: "later", role: "assistant", content: "unrelated later message", createdAt: "now" },
+      ],
+    };
+    const registry = new RunRegistry();
+    const service = new SessionSchedulingService({ get: async () => conversation }, registry);
+    registry.activate(runId, { ...target, controller: new AbortController(), external: false, acceptingInput: false, profileId: selection.profileId, model: selection.model });
+    expect(await service.result(target, runId, "owner")).toEqual({ outcome: "completed", text: "exact terminal text" });
+    expect(await service.result(target, "old-run", "owner")).toEqual({ outcome: "unknown", text: "" });
+    await expect(service.result(target, runId, "forged-owner")).rejects.toThrow("owned");
+    await expect(service.stop(target, "old-run", "owner")).rejects.toThrow("scope mismatch");
+    await service.stop(target, runId, "owner");
+    expect(registry.get(runId)?.controller.signal.aborted).toBe(true);
+    registry.deactivate(runId);
+    conversation = { ...conversation, messages: [] };
+    expect(await service.result(target, runId, "owner")).toEqual({ outcome: "completed", text: "" });
+  });
+
+  it("bounds terminal text and rejects a forged independent authorization scope", async () => {
+    const conversation: Conversation = {
+      id: sessionId, projectId: "independent", title: "Task", createdAt: "now", updatedAt: "now",
+      scheduledSource: { owner: "owner", projectId: "project", taskId: "task", workbenchId: "board" },
+      run: { version: 1, runId, status: "failed", endMessageId: "final", phase: "model", startedAt: "now", updatedAt: "now" },
+      messages: [{ id: "final", role: "assistant", content: "x".repeat(100001), createdAt: "now" }],
+    };
+    const service = new SessionSchedulingService({ get: async () => conversation }, new RunRegistry());
+    const independent = { ...target, projectId: "independent", authorizationProjectId: "project" };
+    const result = await service.result(independent, runId, "owner");
+    expect(result).toEqual({ outcome: "failed", text: "x".repeat(100000), truncated: true });
+    await expect(service.result({ ...independent, authorizationProjectId: "other" }, runId, "owner")).rejects.toThrow("owned");
+    await expect(service.inspect({ ...independent, authorizationProjectId: "other" }, runId, "owner")).rejects.toThrow("owned");
+  });
+
   it("separates active, terminal and unknown run outcomes from session busy state", async () => {
     const { service, registry, activate } = harness();
     expect(await service.inspect(target, runId)).toEqual({

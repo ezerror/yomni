@@ -1,9 +1,17 @@
 import type { PluginSchedulingApi } from "@modera/contracts";
 import type { PluginRuntimeExtension } from "@modera/plugin-host";
 
+/** Owner is supplied by the extension, never by a plugin or its frontend. */
+export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "inspect"> & {
+  startRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["startRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["startRole"]>>;
+  stop?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["stop"]>>): ReturnType<NonNullable<PluginSchedulingApi["stop"]>>;
+  result?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["result"]>>): ReturnType<NonNullable<PluginSchedulingApi["result"]>>;
+  inspect(target: import("@modera/contracts").ScheduledRunTarget, runId?: string, owner?: string): ReturnType<PluginSchedulingApi["inspect"]>;
+};
+
 export function schedulingExtension(
   available: (owner: string, projectId?: string) => boolean,
-  backend: () => PluginSchedulingApi | undefined,
+  backend: () => PluginSchedulingHostApi | undefined,
 ): PluginRuntimeExtension {
   return {
     context(entry) {
@@ -21,9 +29,11 @@ export function schedulingExtension(
       // never be used to cross into another project's files or override its disablement.
       const authorizationScope = (target: import("@modera/contracts").ScheduledRunTarget) =>
         target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
+      const capabilities = backend();
       return {
         scheduling: {
           prepare: (target, title, fresh, source) => {
+            if (source?.workspace !== undefined && source.workspace !== "git-worktree") throw new Error("Plugins may request isolation but cannot supply a workspace path");
             const api = check(authorizationScope(target));
             if (!api.prepare) throw new Error("Independent schedule execution unavailable");
             return api.prepare(target, title, fresh, source ? { ...source, owner: entry.source.manifest.id } : undefined);
@@ -39,7 +49,7 @@ export function schedulingExtension(
             return api.target(projectId, sessionId, selection, projectId === "independent" ? authorizationProjectId : undefined);
           },
           inspect: (target, runId) =>
-            check(authorizationScope(target)).inspect(target, runId),
+            check(authorizationScope(target)).inspect(target, runId, entry.source.manifest.id),
           capture: (context) => check(context.projectId).capture(context),
           start: (target, prompt, signal) =>
             check(authorizationScope(target)).start(
@@ -47,6 +57,22 @@ export function schedulingExtension(
               prompt,
               AbortSignal.any([signal, entry.controller!.signal]),
             ),
+          ...(!capabilities || capabilities.startRole ? { startRole: (target: import("@modera/contracts").ScheduledRunTarget, role: import("@modera/contracts").DelegateDefinition, prompt: string, signal: AbortSignal) => {
+            const api = check(authorizationScope(target));
+            if (!api.startRole) throw new Error("Independent role execution unavailable");
+            return api.startRole(
+              entry.source.manifest.id, target, role, prompt,
+              AbortSignal.any([signal, entry.controller!.signal]),
+            ); } } : {}),
+          ...(!capabilities || capabilities.stop ? { stop: (target: import("@modera/contracts").ScheduledRunTarget, runId: string) => {
+            const api = check(authorizationScope(target));
+            if (!api.stop) throw new Error("Scheduled run stopping unavailable");
+            return api.stop(entry.source.manifest.id, target, runId); } } : {}),
+          ...(!capabilities || capabilities.result ? { result: (target: import("@modera/contracts").ScheduledRunTarget, runId: string) => {
+            const api = check(authorizationScope(target));
+            if (!api.result) throw new Error("Scheduled run results unavailable");
+            return api.result(entry.source.manifest.id, target, runId);
+          } } : {}),
         },
       };
     },

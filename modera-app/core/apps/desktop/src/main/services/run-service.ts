@@ -57,8 +57,60 @@ export class RunService {
   async inspectScheduledTarget(
     target: import("@modera/contracts").ScheduledRunTarget,
     runId?: string,
+    owner?: string,
   ): ReturnType<import("@modera/contracts").PluginSchedulingApi["inspect"]> {
-    return this.scheduling.inspect(target, runId);
+    return this.scheduling.inspect(target, runId, owner);
+  }
+  stopScheduledRun(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<void> {
+    return this.scheduling.stop(target, runId, owner);
+  }
+  scheduledRunResult(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<import("@modera/contracts").ScheduledRunResult> {
+    return this.scheduling.result(target, runId, owner);
+  }
+
+  async startScheduledRole(
+    owner: string,
+    targetInput: import("@modera/contracts").ScheduledRunTarget,
+    roleInput: import("@modera/contracts").DelegateDefinition,
+    prompt: string,
+    signal: AbortSignal,
+  ): Promise<StartedRun> {
+    const target = structuredClone(targetInput);
+    const role = structuredClone(roleInput);
+    const scope = target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
+    const sessionId = target.sessionId as SessionId;
+    const authorize = () => {
+      signal.throwIfAborted();
+      if (!this.canStartScheduledRole(owner, scope)) throw new Error("Scheduled role execution is unavailable in this scope");
+    };
+    authorize();
+    if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 100000) throw new Error("Invalid role task prompt");
+    const token = this.registry.reserve(sessionId, "starting scheduled role");
+    if (!token) throw new HostError("CONFLICT", "run", "Role task is already starting", true);
+    try {
+      const conversation = await this.scheduling.owned(target, owner);
+      if (conversation.archived || conversation.run || conversation.messages.length || conversation.delegateExecution || conversation.delegationSource)
+        throw new Error("Role execution requires a fresh task-owned conversation");
+      const workspacePath = await this.workspacePath(target.projectId, sessionId);
+      const execution = await this.delegation.resolveExecution(role, target.selection, {
+        projectId: target.projectId, sessionId, runId: "", signal,
+        ...(workspacePath ? { workspacePath } : {}),
+      });
+      const input: StartRunInput = { projectId: target.projectId, sessionId, content: prompt.trim(), selection: execution.selection };
+      await this.runInputs.prepare(input);
+      authorize();
+      await this.conversations.setScheduledRoleExecution(sessionId, target.projectId, owner, scope, execution);
+      authorize();
+      this.delegation.trackIndependent(owner, scope, sessionId);
+      try {
+        return await this.startReserved(input, undefined, token, true, signal, authorize);
+      } catch (error) {
+        this.delegation.settled(sessionId);
+        throw error;
+      }
+    } finally {
+      this.registry.release(sessionId, token);
+    }
   }
   captureScheduledTarget(
     context: import("@modera/contracts").ToolContext,
@@ -180,6 +232,7 @@ export class RunService {
     },
     beginChanges?: import("@modera/contracts").BeginRunChanges,
     canDelegate: (owner: string, projectId: string) => boolean = () => false,
+    private readonly canStartScheduledRole: (owner: string, projectId: string) => boolean = () => false,
   ) {
     this.delegation = new DelegationService(
       conversations,
@@ -310,6 +363,8 @@ export class RunService {
     queued?: ChatMessage,
     token?: symbol,
     delegate = false,
+    signal?: AbortSignal,
+    authorize?: () => void,
   ): Promise<StartedRun> {
     const {
       runId,
@@ -318,7 +373,10 @@ export class RunService {
       profile,
       workspacePath,
       delegateDurationMs,
-    } = await this.starter.prepare(input, queued, delegate);
+    } = await this.starter.prepare(input, queued, delegate, signal, authorize);
+    const abort = () => controller.abort(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
     const deadline = delegateDurationMs
       ? setTimeout(
           () =>
@@ -351,11 +409,13 @@ export class RunService {
         })
         .finally(() => {
           if (deadline) clearTimeout(deadline);
+          signal?.removeEventListener("abort", abort);
         });
       this.registry.trackExecution(runId, execution);
       return { runId };
     } catch (error) {
       if (deadline) clearTimeout(deadline);
+      signal?.removeEventListener("abort", abort);
       this.registry.deactivate(runId);
       throw error;
     }
@@ -384,7 +444,10 @@ export class RunService {
     this.registry.cancelAll();
   }
   private async assertParentConversation(sessionId: SessionId): Promise<void> {
-    if ((await this.conversations.get(sessionId))?.delegationSource)
+    const conversation = await this.conversations.get(sessionId);
+    if (conversation?.delegateExecution && !conversation.delegationSource)
+      throw new HostError("INVALID_STATE", "run", "Role task conversations are managed by their workbench", false);
+    if (conversation?.delegationSource)
       throw new HostError(
         "INVALID_STATE",
         "run",

@@ -1,5 +1,26 @@
 import type { ModelSelection, StartedRun } from "./models";
 import type { ToolContext } from "./plugins";
+import type { DelegateDefinition } from "./plugin-delegation";
+
+export interface ScheduledRunResult {
+  readonly outcome: "running" | "completed" | "cancelled" | "failed" | "interrupted" | "unknown";
+  /** Only the selected run's persisted terminal assistant text; never conversation history. */
+  readonly text: string;
+  readonly truncated?: boolean;
+}
+
+/** Allocated by the host; plugins may request isolation but cannot supply a path. */
+export interface ScheduledTaskWorkspace {
+  readonly kind: "git-worktree";
+  readonly path: string;
+}
+export interface ScheduledTaskSource {
+  readonly taskId: string;
+  readonly workbenchId: string;
+  /** Ignored by the plugin API; bound to the calling plugin by the host. */
+  readonly owner?: string;
+  readonly workspace?: "git-worktree";
+}
 
 /** Persistable target captured from a live host-bound tool call. */
 export interface ScheduledRunTarget {
@@ -12,9 +33,9 @@ export interface ScheduledRunTarget {
 }
 export interface PluginSchedulingApi {
   /** Bounded metadata for a user-created schedule; never includes message bodies or credentials. */
-  options?(projectId: string): Promise<{ projects?: readonly { id: string; name: string }[]; conversations: readonly { id: string; title: string }[]; models: readonly { profileId: string; name: string; models: readonly string[]; efforts?: Readonly<Record<string, readonly ModelSelection["reasoningEffort"][]>> }[] }>;
+  options?(projectId: string): Promise<{ isolatedWorkspaces?: boolean; projects?: readonly { id: string; name: string }[]; conversations: readonly { id: string; title: string }[]; models: readonly { profileId: string; name: string; models: readonly string[]; efforts?: Readonly<Record<string, readonly ModelSelection["reasoningEffort"][]>> }[] }>;
   /** Allocate a task-owned conversation, or validate and reuse its previous conversation. */
-  prepare?(target: ScheduledRunTarget, title: string, fresh: boolean, source?: { taskId: string; workbenchId: string; owner?: string }): Promise<ScheduledRunTarget>;
+  prepare?(target: ScheduledRunTarget, title: string, fresh: boolean, source?: ScheduledTaskSource): Promise<ScheduledRunTarget>;
   /** Validate a model/space; an empty sessionId leaves conversation allocation until execution. */
   target?(projectId: string, sessionId: string, selection: ModelSelection, authorizationProjectId?: string): Promise<ScheduledRunTarget>;
   inspect(
@@ -37,4 +58,17 @@ export interface PluginSchedulingApi {
     prompt: string,
     signal: AbortSignal,
   ): Promise<StartedRun>;
+  /** One role attempt in a fresh, prepared task-owned conversation. No live parent is required.
+   * Role selection overrides target selection; omitted tools select available read-only tools.
+   * The host snapshots the role before awaiting and retains it on the conversation. */
+  startRole?(
+    target: ScheduledRunTarget,
+    role: DelegateDefinition,
+    prompt: string,
+    signal: AbortSignal,
+  ): Promise<StartedRun>;
+  /** Cancels only this owner's exact run in a prepared task-owned conversation. */
+  stop?(target: ScheduledRunTarget, runId: string): Promise<void>;
+  /** Unknown/replaced run IDs return unknown with empty text. */
+  result?(target: ScheduledRunTarget, runId: string): Promise<ScheduledRunResult>;
 }

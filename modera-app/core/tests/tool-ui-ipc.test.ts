@@ -18,6 +18,7 @@ it("handles streamed/persisting/failed results without trusting renderer data or
     input: { query: "actual" },
   };
   let active: ToolCall | undefined;
+  let taskWorkspacePath: string | undefined;
   const messages: ChatMessage[] = [];
   const render = vi.fn(async () => ({ title: "success", children: [] }));
   const plugins = {
@@ -35,7 +36,7 @@ it("handles streamed/persisting/failed results without trusting renderer data or
       workspacePath: () => "D:/fixture",
     } as unknown as ProjectService,
     {
-      get: async () => ({ id: sessionId, projectId: "p", messages }),
+      get: async () => ({ id: sessionId, projectId: "p", messages, ...(taskWorkspacePath ? { scheduledSource: { owner: "plugin", taskId: "task", workbenchId: "plugin.board", projectId: "p", workspace: { kind: "git-worktree", path: taskWorkspacePath } } } : {}) }),
       workspaceSession: async (id: SessionId) => id,
     } as unknown as ConversationService,
     { list: () => [] } as unknown as ApprovalService,
@@ -65,12 +66,13 @@ it("handles streamed/persisting/failed results without trusting renderer data or
     "before execution",
   );
   active = call;
+  taskWorkspacePath = "D:/task-worktree";
   await request(input);
   expect(render).toHaveBeenLastCalledWith(
     expect.objectContaining({
       tool: { name: "web_search", input: { query: "actual" } },
     }),
-    expect.anything(),
+    expect.objectContaining({ workspacePath: "D:/task-worktree" }),
   );
   active = undefined;
   expect(await request(input)).toMatchObject({

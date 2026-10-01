@@ -68,12 +68,15 @@ export function registerPluginUiIpc(
     event.sender.once("destroyed", destroyed);
     try {
       const project = projects.get(value.projectId);
+      let taskWorkspacePath: string | undefined;
       if (value.sessionId) {
         const conversation = await conversations.get(value.sessionId as SessionId);
         if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
+        taskWorkspacePath = conversation.scheduledSource?.workspace?.path;
       }
+      const workspacePath = taskWorkspacePath ?? projects.workspacePath(project.id, value.sessionId);
       return await plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
-        projectId: project.id, ...(projects.workspacePath(project.id, value.sessionId) ? { workspacePath: projects.workspacePath(project.id, value.sessionId)! } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(value.request.audio ? 120000 : 10000)]),
+        projectId: project.id, ...(workspacePath ? { workspacePath } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(value.request.audio ? 120000 : 10000)]),
       });
     } finally { if (key) composerCalls.delete(key); event.sender.removeListener("destroyed", destroyed); }
   });
@@ -206,7 +209,7 @@ export function registerPluginUiIpc(
       {
         sessionId: conversation.id,
         projectId: project.id,
-        workspacePath: await projects.ensureWorkspace(project.id, await conversations.workspaceSession(conversation.id, project.id)),
+        workspacePath: conversation.scheduledSource?.workspace?.path ?? await projects.ensureWorkspace(project.id, await conversations.workspaceSession(conversation.id, project.id)),
         runId: "user-interface",
         signal: AbortSignal.timeout(5000),
       },

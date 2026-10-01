@@ -49,6 +49,9 @@ test("scheduling is permission-gated and revokes retained handles", async () => 
   );
   expect(extension.context!(entry([]))).toEqual({});
   const api = extension.context!(entry(["runs.schedule"])).scheduling!;
+  expect(api.startRole).toBeUndefined();
+  expect(api.stop).toBeUndefined();
+  expect(api.result).toBeUndefined();
   const target = {
     projectId: "p",
     sessionId: "s",

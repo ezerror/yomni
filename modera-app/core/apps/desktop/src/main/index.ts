@@ -52,6 +52,7 @@ import {
   registerAccountIpc,
 } from "./vendor-accounts/register-account-ipc";
 import { RunService } from "./services/run-service";
+import { ScheduledWorkspaceService } from "./services/scheduled-workspace-service";
 import { SessionEventJournal } from "@modera/agent-host";
 import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
 import { McpService } from "./mcp/mcp-service";
@@ -455,7 +456,7 @@ app.whenReady().then(async () => {
   const terminals = new TerminalService(
     surfaces,
     plugins,
-    async (id, sessionId) => projects.workspacePath(id, await conversations.workspaceSession(sessionId, id))!,
+    async (id, sessionId) => (await conversations.scheduledWorkspace(sessionId, id))?.path ?? projects.workspacePath(id, await conversations.workspaceSession(sessionId, id))!,
   );
   registerTerminal(terminals);
   registerDocumentProtocol(plugins);
@@ -509,7 +510,7 @@ app.whenReady().then(async () => {
     },
     undefined,
     executor,
-    async (id, sessionId) => projects.ensureWorkspace(id, await conversations.workspaceSession(sessionId, id)),
+    async (id, sessionId) => (await conversations.scheduledWorkspace(sessionId, id))?.path ?? projects.ensureWorkspace(id, await conversations.workspaceSession(sessionId, id)),
     attachments,
     (request) => plugins.collectContext(request),
     (request) => plugins.collectPromptSections(request),
@@ -523,13 +524,16 @@ app.whenReady().then(async () => {
     plugins.createAgent,
     (context) => plugins.beginRunChanges(context),
     (owner, projectId) => plugins.canDelegate(owner, projectId),
+    (owner, projectId) => plugins.canSchedule(owner, projectId) && plugins.canDelegate(owner, projectId),
   );
   plugins.delegation = runs.delegation;
   registerIpc(conversations, models, runs, projects, attachments);
+  const scheduledWorkspaces = new ScheduledWorkspaceService(conversations, () => plugins.scheduledWorkspaceAllocator);
   plugins.scheduling = {
     options: async (projectId) => {
       projects.get(projectId);
       return {
+        isolatedWorkspaces: await scheduledWorkspaces.available(projectId),
         projects: projects.snapshot().items.map(item => ({ id: item.id, name: item.name })),
         conversations: (await conversations.list(projectId)).filter(item => !item.archived).slice(0, 200).map(item => ({ id: item.id, title: item.title })),
         models: await Promise.all((await models.list()).filter(item => item.enabled).map(async item => ({ profileId: item.id, name: item.name, models: [...new Set([item.defaultModel, ...item.models])].filter(Boolean), efforts: Object.fromEntries(item.models.map(model => [model, modelEfforts(item, model)])) }))),
@@ -547,17 +551,25 @@ app.whenReady().then(async () => {
       return { projectId, sessionId: conversation?.id ?? "", selection: parsed.selection, ...(projectId === "independent" && authorizationProjectId ? { authorizationProjectId } : {}) };
     },
     prepare: async (target, title, fresh, source) => {
+      target = structuredClone(target);
+      source = source ? structuredClone(source) : undefined;
       const validated = await plugins.scheduling!.target!(target.projectId, fresh ? "" : target.sessionId, target.selection, target.authorizationProjectId);
-      if (source && (!source.owner || !source.taskId || source.taskId.length > 200 || !source.workbenchId || source.workbenchId.length > 200)) throw new Error("Invalid scheduled conversation source");
-      const markSource = async (id: import("@modera/contracts").SessionId) => { if (source?.owner) await conversations.setScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId }); };
+      if (source && (typeof source.owner !== "string" || !source.owner || typeof source.taskId !== "string" || !source.taskId || source.taskId.length > 200 || typeof source.workbenchId !== "string" || !source.workbenchId || source.workbenchId.length > 200)) throw new Error("Invalid scheduled conversation source");
+      if (source?.workspace !== undefined && source.workspace !== "git-worktree") throw new Error("Invalid task workspace request");
+      const workspace = source?.workspace ? await scheduledWorkspaces.resolve(target.projectId, source) : undefined;
+      if (workspace && workspace.path === projects.workspacePath(target.projectId)) throw new Error("Task worktree cannot be the shared project directory");
+      const markSource = async (id: import("@modera/contracts").SessionId) => { if (source?.owner) await conversations.setScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId, ...(workspace ? { workspace } : {}) }); };
       if (validated.sessionId) { await markSource(validated.sessionId as import("@modera/contracts").SessionId); return validated; }
       const conversation = await conversations.create(target.projectId);
-      await projects.ensureWorkspace(target.projectId, conversation.id);
+      if (!workspace) await projects.ensureWorkspace(target.projectId, conversation.id);
       await conversations.update(conversation.id, { title: title.trim().slice(0, 120) || "定时任务" });
       await markSource(conversation.id);
       return { ...validated, sessionId: conversation.id };
     },
-    inspect: (target, runId) => runs.inspectScheduledTarget(target, runId),
+    inspect: (target, runId, owner) => runs.inspectScheduledTarget(target, runId, owner),
+    startRole: (owner, target, role, prompt, signal) => runs.startScheduledRole(owner, target, role, prompt, signal),
+    stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),
+    result: (owner, target, runId) => runs.scheduledRunResult(owner, target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
     start: async (target, prompt, signal) => {
       signal.throwIfAborted();

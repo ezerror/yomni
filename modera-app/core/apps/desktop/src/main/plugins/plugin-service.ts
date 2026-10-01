@@ -91,7 +91,8 @@ export interface PluginServiceOptions {
 export class PluginService {
   notifications?: import("../notifications/notification-service").NotificationService;
   private readonly pendingUninstallRefresh = new Set<string>();
-  scheduling: import("@modera/contracts").PluginSchedulingApi | undefined;
+  scheduling: import("./scheduling-extension").PluginSchedulingHostApi | undefined;
+  scheduledWorkspaceAllocator: import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator | undefined;
   delegation: import("../services/delegation-service").DelegationService | undefined;
   revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
   requestObservation?: (
