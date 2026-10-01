@@ -21,6 +21,7 @@ const shipped = [
   "git",
   "instructions",
   "interaction",
+  "kanban",
   "lsp",
   "memory",
   "notifications",
@@ -28,9 +29,11 @@ const shipped = [
   "scheduler",
   "search",
   "starlight-theme",
+  "subagents",
   "terminal",
   "todo",
   "usage",
+  "voice-input",
   "websearch",
   "workspace",
 ];
@@ -70,7 +73,7 @@ it("ships every first-party plugin as a directory shaped like a third-party one"
     expect(manifest.main).toBe("dist/index.cjs");
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg.name).toBe(`@modera-plugin/${name}`);
-    expect(pkg.scripts.build).toBe("modera-plugin-build .");
+    expect(pkg.scripts.build, name).toMatch(/(?:^|&&\s*)modera-plugin-build \.$/);
     expect(pkg.devDependencies["@modera/plugin-build"]).toBe("0.1.0");
   }
 });

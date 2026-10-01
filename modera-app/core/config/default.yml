@@ -18,6 +18,7 @@ profiles:
       modera.browser: { enabled: true }
       modera.todo: { enabled: true }
       modera.subagents: { enabled: true }
+      modera.kanban: { enabled: true }
       modera.usage: { enabled: true }
       modera.websearch: { enabled: true }
       modera.git: { enabled: true }

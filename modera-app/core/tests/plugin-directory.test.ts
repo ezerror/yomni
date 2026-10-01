@@ -114,7 +114,7 @@ describe("plugin directory scanning", () => {
         frontends++;
       }
     }
-    // Include the two first-party theme frontends alongside the original nine.
-    expect(frontends).toBe(11);
+    // Includes workbenches, role configuration and first-party theme frontends.
+    expect(frontends).toBe(16);
   }, 120_000);
 });
