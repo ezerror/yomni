@@ -105,7 +105,13 @@ export type PluginUiNode =
 
 export interface PluginUiView {
   /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
-  audioInput?: { ready: boolean; preparing?: boolean; error?: string };
+  audioInput?: {
+    ready: boolean;
+    preparing?: boolean;
+    error?: string;
+    /** Current preparation stage; totals are optional for indeterminate work. */
+    progress?: { label: string; completed?: number; total?: number };
+  };
   /** Hide the inner heading when the tool summary already carries the title. */
   header?: boolean;
   /** Opt in to the host's bounded scrolling result body. */

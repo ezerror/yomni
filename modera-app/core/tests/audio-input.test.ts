@@ -30,6 +30,20 @@ it("keeps microphone UI routes owner-bound and limited to composer slots", () =>
   registry.register("example", { ...descriptor, audioInput: { contributionId: "example.transcribe" } }, context.signal);
   expect(registry.list("p")[0]?.audioInput).toEqual({ contributionId: "example.transcribe" });
 });
+
+it("preserves valid preparation progress and rejects invalid totals", async () => {
+  const registry = new UiRegistry(() => true);
+  let total = 100;
+  registry.register("example", {
+    id: "example.progress", slot: "conversation.composer", requiredPermissions: ["audio.record"],
+    audioInput: { contributionId: "example.transcribe" },
+    render: async () => ({ title: "Audio", children: [], audioInput: { ready: false, preparing: true, progress: { label: "Downloading", completed: 42, total } } }),
+  }, context.signal);
+  const request = { id: "example.progress", sessionId: "s", locale: "en" };
+  await expect(registry.request(request, context)).resolves.toMatchObject({ audioInput: { progress: { completed: 42, total: 100 } } });
+  total = -1;
+  await expect(registry.request(request, context)).rejects.toThrow();
+});
 it("encodes 48 kHz capture as mono 16 kHz PCM and clips samples", () => {
   const wave = Buffer.from(encodeWave(new Float32Array(48000).fill(2), 48000), "base64");
   expect(wave.length).toBe(32044);

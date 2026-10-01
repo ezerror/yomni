@@ -29,6 +29,42 @@ try {
   await expect(control).toHaveAttribute("aria-label", /准备|Prepare/);
   await page.locator(".composer textarea").fill("Existing draft");
   await page.screenshot({ path: join(data, "voice-install.png") });
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    globalThis.__voicePreparationState = { ready: false };
+    ipcMain.removeHandler("plugins:ui-request");
+    ipcMain.handle("plugins:ui-request", (_event, request) => {
+      if (request.action) globalThis.__voicePreparationState = { ready: false, preparing: true, progress: { label: "创建语音环境" } };
+      return { title: "Voice", children: [], live: !!globalThis.__voicePreparationState.preparing, audioInput: globalThis.__voicePreparationState };
+    });
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send("plugins:ui-changed", { owner: "modera.voice-input" });
+  });
+  const preparation = async audioInput => app.evaluate(({ BrowserWindow }, state) => {
+    globalThis.__voicePreparationState = state;
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send("plugins:ui-changed", { owner: "modera.voice-input" });
+  }, audioInput);
+  await control.click();
+  await expect(page.locator(".plugin-audio-feedback")).toContainText("创建语音环境");
+  await expect(control.locator(".plugin-audio-spinner")).toBeVisible();
+  await preparation({ ready: false, preparing: true, progress: { label: "下载语音模型", completed: 42 * 1024 * 1024, total: 100 * 1024 * 1024 } });
+  await expect(control.locator(".plugin-audio-progress")).toHaveAttribute("aria-valuenow", "42");
+  await expect(page.locator(".plugin-audio-feedback")).toContainText("42.0 MB / 100.0 MB");
+  await page.screenshot({ path: join(data, "voice-progress.png") });
+  await preparation({ ready: false, preparing: true, progress: { label: "下载语音模型", completed: 43 * 1024 * 1024 } });
+  await expect(control.locator(".plugin-audio-spinner")).toBeVisible();
+  await expect(page.locator(".plugin-audio-feedback")).toContainText("43.0 MB");
+  await preparation({ ready: false, preparing: false, error: "fetch failed (ETIMEDOUT)", progress: { label: "下载语音模型", completed: 43 * 1024 * 1024 } });
+  await expect(page.getByRole("alert")).toContainText("ETIMEDOUT");
+  await expect(page.getByRole("alert")).toContainText("下载语音模型失败");
+  await expect(control).toBeEnabled();
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.screenshot({ path: join(data, "voice-download-error.png") });
+  const feedbackBounds = await page.locator(".plugin-audio-feedback").boundingBox();
+  expect(feedbackBounds.x).toBeGreaterThanOrEqual(0);
+  expect(feedbackBounds.x + feedbackBounds.width).toBeLessThanOrEqual(900);
+  await page.getByRole("button", { name: "重试", exact: true }).click();
+  await expect(page.locator(".plugin-audio-feedback")).toContainText("创建语音环境");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.setViewportSize({ width: 1400, height: 900 });
   // Substitute the engine boundary, leaving real capture, WAV encoding and draft insertion intact.
   await app.evaluate(({ ipcMain, BrowserWindow }) => {
     ipcMain.removeHandler("plugins:ui-request");
@@ -71,5 +107,5 @@ try {
   const off = await page.evaluate(async () => window.modera.plugins.prepareEnable("modera.voice-input", null, false));
   await page.evaluate(async token => window.modera.plugins.setEnabled("modera.voice-input", null, false, token), off.value.token);
   await expect(page.locator(".plugin-audio-input")).toHaveCount(0);
-  console.log("PASS: plugin import, new-chat capture, WAV transport, draft append, cancel, late-result rejection, narrow layout and disable", data);
+  console.log("PASS: preparation stages, byte progress, unknown size, visible failure and retry, capture, draft append, cancel, narrow layout and disable", data);
 } finally { await app?.close(); }
