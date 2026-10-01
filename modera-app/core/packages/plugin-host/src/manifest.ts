@@ -10,7 +10,9 @@ const permissionSchema = z.enum([
   "runs.observe",
   "notifications.show",
   "runs.schedule",
+  "runs.delegate",
   "models.generate",
+  "audio.record",
   "workspace.read",
   "workspace.write",
   "process.spawn",
@@ -124,6 +126,7 @@ const manifestSchema = z.object({
     )
     .optional(),
   configScope: z.enum(["global", "scoped"]).optional(),
+  activationScope: z.enum(["global", "scoped"]).optional(),
   banner: z
     .string()
     .max(196608)

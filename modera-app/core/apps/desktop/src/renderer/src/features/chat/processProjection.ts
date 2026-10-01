@@ -4,6 +4,21 @@ export type ProcessItem =
   | { kind: "message"; id: string; message: ChatMessage }
   | { kind: "tools"; id: string; calls: ToolCall[]; thoughts: ChatMessage[] };
 
+export function groupTurns(messages: readonly ChatMessage[]) {
+  const turns: { id: string; user?: ChatMessage; steps: ChatMessage[] }[] = [];
+  for (const message of new Map(messages.map(message => [message.id, message])).values()) {
+    const user = message.role === "user" && !message.delegationReport;
+    if (user || !turns.length) turns.push({ id: message.id, ...(user ? { user: message } : {}), steps: [] });
+    if (!user) turns[turns.length - 1]!.steps.push(message);
+  }
+  return turns;
+}
+
+/** Unphased streaming text may still be followed by tool calls. */
+export function isLiveFinalAnswer(message?: ChatMessage): boolean {
+  return !!message && !message.toolCalls?.length && message.phase === "final_answer";
+}
+
 /** Display-only projection. Never rewrites the stored or provider-facing history. */
 export function projectProcess(
   messages: readonly ChatMessage[],
@@ -16,6 +31,7 @@ export function projectProcess(
       ? last
       : undefined;
   const items: ProcessItem[] = [];
+  const seenCallIds = new Set<string>();
   for (const message of assistants) {
     if (message.thinking)
       items.push({
@@ -30,18 +46,23 @@ export function projectProcess(
         message: { ...message, thinking: "" },
       });
     }
-    if (message.toolCalls?.length) {
+    const calls = (message.toolCalls ?? []).filter(call => {
+      if (seenCallIds.has(call.id)) return false;
+      seenCallIds.add(call.id);
+      return true;
+    });
+    if (calls.length) {
       let group = items.at(-1);
       if (group?.kind !== "tools") {
         group = {
           kind: "tools",
-          id: `${message.id}-tools`,
+          id: `${calls[0]!.id}-tools`,
           calls: [],
           thoughts: [],
         };
         items.push(group);
       }
-      group.calls.push(...message.toolCalls);
+      group.calls.push(...calls);
     }
   }
   return { items, final, last };

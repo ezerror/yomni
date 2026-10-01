@@ -4,6 +4,7 @@ export type { RunChangedFile, RunChangesSummary, RunChangesContext, RunChangesCa
 export type { ComposerContribution, ComposerContributionDescriptor, ComposerContextReference, ComposerRequest, ComposerSearchResult, ComposerResolvedContext, ComposerEdit } from "@modera/contracts";
 export type { PluginNotification, PluginNotificationsApi } from "@modera/contracts";
 export type { ScheduledRunTarget, PluginSchedulingApi } from "@modera/contracts";
+export type { DelegateDefinition, DelegationSource, DelegationSnapshot, PluginDelegationApi } from "@modera/contracts";
 export { PROJECT_DATABASE_DRIVER_CONTRACT } from "@modera/contracts";
 export type { ProjectDatabaseRequest, ProjectDatabaseResult } from "@modera/contracts";
 export type {

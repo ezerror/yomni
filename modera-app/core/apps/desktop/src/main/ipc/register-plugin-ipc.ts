@@ -210,6 +210,8 @@ export function registerPluginIpc(
         "Plugin not found",
         false,
       );
+    if (value.projectId !== null && item.manifest.activationScope === "global")
+      throw new HostError("INVALID_STATE", "plugin-scope", "This plugin can only be enabled or disabled globally", false);
     return { value, item };
   };
   const binding = (

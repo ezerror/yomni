@@ -55,7 +55,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     ]);
     if (request !== refreshVersion.current || projectRef.current !== projectId)
       return;
-    setItems(list);
+    setItems(list.filter(item => !item.delegationSource));
     if (conversation && selectionVersion.current === version) {
       remember(conversation);
       activeRef.current = conversation;

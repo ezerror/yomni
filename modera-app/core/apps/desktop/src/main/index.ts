@@ -402,6 +402,7 @@ app.whenReady().then(async () => {
       "history.read",
       "storage.write",
       "plugins.manage",
+      "runs.delegate",
     ]),
   );
   registerToolIpc(mcp, approvals, toolSettings);
@@ -454,7 +455,7 @@ app.whenReady().then(async () => {
   const terminals = new TerminalService(
     surfaces,
     plugins,
-    (id, sessionId) => projects.workspacePath(id, sessionId)!,
+    async (id, sessionId) => projects.workspacePath(id, await conversations.workspaceSession(sessionId, id))!,
   );
   registerTerminal(terminals);
   registerDocumentProtocol(plugins);
@@ -508,7 +509,7 @@ app.whenReady().then(async () => {
     },
     undefined,
     executor,
-    (id, sessionId) => projects.ensureWorkspace(id, sessionId),
+    async (id, sessionId) => projects.ensureWorkspace(id, await conversations.workspaceSession(sessionId, id)),
     attachments,
     (request) => plugins.collectContext(request),
     (request) => plugins.collectPromptSections(request),
@@ -521,7 +522,9 @@ app.whenReady().then(async () => {
     },
     plugins.createAgent,
     (context) => plugins.beginRunChanges(context),
+    (owner, projectId) => plugins.canDelegate(owner, projectId),
   );
+  plugins.delegation = runs.delegation;
   registerIpc(conversations, models, runs, projects, attachments);
   plugins.scheduling = {
     options: async (projectId) => {

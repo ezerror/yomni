@@ -15,6 +15,12 @@ it("previews the containing user turn from any message without mutating history"
   expect(value).toEqual(before);
 });
 
+it("deletes delegated reports with their originating user turn", () => {
+  const report = message("report", "user", { delegationReport: { name: "Explorer", status: "completed", report: "evidence", sessionId: "child" as SessionId, parentRunId: "run" as RunId } });
+  const value = conversation([message("u", "user"), message("progress", "assistant"), report, message("final", "assistant"), message("next", "user")]);
+  expect(planMessageDeletion(value, "final").messageIds).toEqual(["u", "progress", "report", "final"]);
+});
+
 it("rejects missing targets, system preambles and split or incomplete tools", () => {
   expect(() => planMessageDeletion(conversation([]), "missing")).toThrowError(expect.objectContaining({ code: "NOT_FOUND", source: "message-deletion" }));
   expect(() => planMessageDeletion(conversation([message("u", "user"), message("c", "assistant", { toolCalls: [{ id: "x", name: "read", input: {} }] })]), "u"))

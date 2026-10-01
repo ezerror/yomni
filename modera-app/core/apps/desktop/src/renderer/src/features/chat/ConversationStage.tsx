@@ -44,7 +44,7 @@ export function ConversationStage({
   const reading = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const lastUser = messages
-    .filter((message) => message.role === "user")
+    .filter((message) => message.role === "user" && !message.delegationReport)
     .at(-1)?.id;
   useEffect(() => {
     follow.current = true;

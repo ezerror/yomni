@@ -11,7 +11,7 @@ afterEach(async () => {
   for (const root of roots.splice(0))
     await rm(root, { recursive: true, force: true });
 });
-async function setup() {
+async function setup(activationScope?: "global" | "scoped") {
   const root = await mkdtemp(join(tmpdir(), "modera-plugin-test-"));
   roots.push(root);
   const directory = join(root, "plugin");
@@ -23,6 +23,7 @@ async function setup() {
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
+    ...(activationScope ? { activationScope } : {}),
   };
   await writeFile(join(directory, "plugin.json"), JSON.stringify(manifest));
   await writeFile(
@@ -45,6 +46,26 @@ async function setup() {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("enforces global activation across projects and rejects project writes", async () => {
+    const { directory, service, projects } = await setup("global");
+    try {
+      await service.importDirectory(directory);
+      await expect(service.setEnabled("example.local", "one", true)).rejects.toThrow("globally");
+      const legacyConfig = join(projects[0]!.path, ".modera");
+      await mkdir(legacyConfig, { recursive: true });
+      await writeFile(join(legacyConfig, "config.yml"), JSON.stringify({
+        version: 1, profiles: { default: { plugins: { "example.local": { enabled: false } } } },
+      }));
+      await service.setEnabled("example.local", null, true);
+      for (const id of ["one", "two"])
+        expect(service.list(id).plugins[0]).toMatchObject({ effectiveEnabled: true, projectOverride: null });
+      await expect(service.setEnabled("example.local", "one", false)).rejects.toThrow("globally");
+      await expect(service.setEnabled("example.local", "one", null)).rejects.toThrow("globally");
+      await service.setEnabled("example.local", null, false);
+      for (const id of ["one", "two"])
+        expect(service.list(id).plugins[0]?.effectiveEnabled).toBe(false);
+    } finally { await service.close(); }
+  });
   it("does not stop a plugin when persisting uninstall intent fails", async () => {
     const { root, directory, service, registry } = await setup();
     await service.importDirectory(directory);

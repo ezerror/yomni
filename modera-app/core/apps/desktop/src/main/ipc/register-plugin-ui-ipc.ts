@@ -42,6 +42,12 @@ export function registerPluginUiIpc(
   approvals: ApprovalService,
   executor: ToolExecutor,
 ): (input: unknown) => Promise<import("@modera/contracts").PluginUiView> {
+  const composerCalls = new Map<string, AbortController>();
+  const composerCallKey = (sender: number, requestId: string) => `${sender}:${requestId}`;
+  ipcMain.handle("composer:cancel", (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    composerCalls.get(composerCallKey(event.sender.id, z.string().uuid().parse(input)))?.abort(new Error("Composer operation cancelled"));
+  });
   ipcMain.handle("composer:list", (event, input: unknown) => {
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
     return plugins.composerList(projects.get(z.string().min(1).max(200).parse(input)).id);
@@ -50,17 +56,26 @@ export function registerPluginUiIpc(
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
     const value = z.object({
       projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional(),
+      requestId: z.string().uuid().optional(),
       id: z.string().min(1).max(200), operation: z.enum(["search", "execute", "resolve"]),
-      request: z.object({ locale: z.string().max(30), query: z.string().max(16000), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional() }).strict(),
+      request: z.object({ locale: z.string().max(30), query: z.string().max(16000), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional(), audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional() }).strict(),
     }).strict().parse(input);
-    const project = projects.get(value.projectId);
-    if (value.sessionId) {
-      const conversation = await conversations.get(value.sessionId as SessionId);
-      if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
-    }
-    return plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
-      projectId: project.id, ...(projects.workspacePath(project.id, value.sessionId) ? { workspacePath: projects.workspacePath(project.id, value.sessionId)! } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.timeout(10000),
-    });
+    const controller = new AbortController();
+    const key = value.requestId ? composerCallKey(event.sender.id, value.requestId) : undefined;
+    if (key && composerCalls.has(key)) throw new Error("Duplicate composer request");
+    if (key) composerCalls.set(key, controller);
+    const destroyed = () => controller.abort(new Error("Host renderer closed"));
+    event.sender.once("destroyed", destroyed);
+    try {
+      const project = projects.get(value.projectId);
+      if (value.sessionId) {
+        const conversation = await conversations.get(value.sessionId as SessionId);
+        if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
+      }
+      return await plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
+        projectId: project.id, ...(projects.workspacePath(project.id, value.sessionId) ? { workspacePath: projects.workspacePath(project.id, value.sessionId)! } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(value.request.audio ? 120000 : 10000)]),
+      });
+    } finally { if (key) composerCalls.delete(key); event.sender.removeListener("destroyed", destroyed); }
   });
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
     plugins.uiList(projects.get(z.string().parse(id)).id),
@@ -110,7 +125,8 @@ export function registerPluginUiIpc(
     if (request.projectId !== undefined) {
       const project = projects.get(request.projectId);
       const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
-      if (contribution?.slot !== "workbench" || request.sessionId || request.tool || request.toolCallId || request.approvalId)
+      const projectComposer = contribution?.slot === "conversation.composer" && !!contribution.audioInput;
+      if ((!projectComposer && contribution?.slot !== "workbench") || request.sessionId || request.tool || request.toolCallId || request.approvalId)
         throw new Error("Invalid project workbench request");
       return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: "", projectId: project.id, ...(projects.workspacePath(project.id) ? { workspacePath: projects.workspacePath(project.id)! } : {}), runId: "user-interface", signal: AbortSignal.timeout(5000) });
     }
@@ -190,7 +206,7 @@ export function registerPluginUiIpc(
       {
         sessionId: conversation.id,
         projectId: project.id,
-        workspacePath: await projects.ensureWorkspace(project.id, conversation.id),
+        workspacePath: await projects.ensureWorkspace(project.id, await conversations.workspaceSession(conversation.id, project.id)),
         runId: "user-interface",
         signal: AbortSignal.timeout(5000),
       },

@@ -36,7 +36,7 @@ export class TerminalService {
   constructor(
     private surfaces: SurfaceService,
     private plugins: PluginService,
-    private projectPath: (id: string, sessionId: string) => string,
+    private projectPath: (id: string, sessionId: string) => string | Promise<string>,
   ) {
     surfaces.attach({
       layout() {},
@@ -53,15 +53,19 @@ export class TerminalService {
     this.bindings.delete(surface);
     binding.dispose();
   }
-  attach(sender: WebContents) {
+  async attach(sender: WebContents) {
     const surface = this.surfaces.nativeGuest(sender,"terminal");
     if ("kind" in surface.request || surface.slot !== "panel") throw new Error("Terminal panel required");
     const existing = this.bindings.get(surface);
     if (existing) return existing.port.snapshot();
+    const workspacePath = await this.projectPath(surface.projectId, surface.request.sessionId);
+    if (this.surfaces.nativeGuest(sender, "terminal") !== surface) throw new Error("Terminal surface changed");
+    const concurrent = this.bindings.get(surface);
+    if (concurrent) return concurrent.port.snapshot();
     const controller = new AbortController();
     const port = this.plugins.bindTerminal(surface.request, {
       sessionId:surface.request.sessionId,projectId:surface.projectId,
-      workspacePath:this.projectPath(surface.projectId, surface.request.sessionId),runId:"terminal-stream",signal:controller.signal,
+      workspacePath,runId:"terminal-stream",signal:controller.signal,
     });
     const snapshot = port.snapshot();
     const stop = port.subscribe(
@@ -95,7 +99,7 @@ export class TerminalService {
     )
       throw new Error("Terminal already running");
     if ("kind" in surface.request) throw new Error("Terminal conversation required");
-    const cwd = this.projectPath(surface.projectId, surface.request.sessionId);
+    const cwd = await this.projectPath(surface.projectId, surface.request.sessionId);
     const config = this.plugins.config.read(surface.owner, null).values;
     let shell =
       typeof config.integratedShell === "string"

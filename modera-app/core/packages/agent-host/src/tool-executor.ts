@@ -62,6 +62,10 @@ export class ToolExecutor implements AgentToolExecutor {
   activeCall(sessionId: string, callId: string): ToolCall | undefined {
     return this.active.get(JSON.stringify([sessionId, callId]));
   }
+  ownsActiveCall(owner: string, context: ToolContext): boolean {
+    const call = context.toolCallId && this.activeCall(context.sessionId, context.toolCallId);
+    return !!call && this.registry.get(call.name)?.ownerPluginId === owner;
+  }
   private readonly validator = new Ajv({
     strict: false,
     allErrors: false,
@@ -234,6 +238,14 @@ export class ToolExecutor implements AgentToolExecutor {
         );
       }
       context.signal.throwIfAborted();
+      // Another concurrent approval in this group may have been declined while we waited.
+      if (this.wasDeclined(call.name, context))
+        return finish(JSON.stringify({
+          error: "PERMISSION_DENIED",
+          reason: "user_rejected",
+          retryable: false,
+          message: "The user declined this group of actions in this run. Continue without this action.",
+        }));
       if (
         this.registry.get(call.name)?.contribution !== tool ||
         (tool.isAvailable && !tool.isAvailable(context))

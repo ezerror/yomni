@@ -11,7 +11,9 @@ export type PluginPermission =
   | "runs.observe"
   | "notifications.show"
   | "runs.schedule"
+  | "runs.delegate"
   | "models.generate"
+  | "audio.record"
   | "workspace.read"
   | "workspace.write"
   | "process.spawn"
@@ -55,6 +57,8 @@ export interface PluginManifest {
   readonly banner?: string;
   /** Global configuration ignores project overrides. Default: scoped. */
   readonly configScope?: "global" | "scoped";
+  /** Global activation ignores project enablement overrides. Default: scoped. */
+  readonly activationScope?: "global" | "scoped";
   readonly settings?: import("./plugin-settings").PluginSettingsDefinition;
   readonly config?: Readonly<
     Record<string, import("./plugin-config").PluginConfigField>
@@ -169,7 +173,7 @@ export interface ToolDefinition {
   /** Opt in only for reads independent of other calls; all other tools are barriers. */
   readonly concurrency?: "independent-read";
   readonly presentation?: ToolPresentation;
-  /** Owner-scoped related operations that share a user refusal within one run. */
+  /** Owner-scoped operations sharing a refusal within a run; not an execution lock. */
   readonly approvalGroup?: string;
   /** Pure user-input tools have no capability permissions and need no preceding approval dialog. */
   readonly executionKind?: "operation" | "interaction";

@@ -1,9 +1,35 @@
 .composer-with-accessory { position: relative; width: min(var(--conversation-width), calc(100% - 80px)); margin: 0 auto 18px; }
-.composer-with-accessory:has(.plugin-composer-accessories iframe) { width: min(var(--conversation-width), calc(100% - 180px)); }
+.composer-with-accessory:has(.plugin-composer-accessories) { width: min(var(--conversation-width), calc(100% - 80px - var(--chat-accessory-reserve, 160px))); }
 .composer-with-accessory .composer { width: 100%; margin: 0; }
 .plugin-composer-accessories { position: absolute; left: calc(100% + 12px); bottom: 0; display: flex; gap: 8px; }
 .plugin-overlay-surface { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
 @media (max-width: 900px) {
-  .composer-with-accessory:has(.plugin-composer-accessories iframe) { width: calc(100% - 108px); margin-left: 20px; }
+  .composer-with-accessory:has(.plugin-composer-accessories) { width: calc(100% - 40px - var(--chat-accessory-reserve, 160px)); margin-left: 20px; }
   .plugin-composer-accessories { left: calc(100% + 6px); }
 }
+.plugin-audio-input { display: flex; align-items: center; gap: 4px; position: relative; }
+.plugin-composer-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.plugin-composer-actions .plugin-audio-input button { border: 0; background: transparent; color: var(--text-muted); }
+.plugin-composer-actions .plugin-audio-input button:hover { background: var(--surface-hover); color: var(--text); }
+.plugin-audio-input button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; cursor: pointer; }
+.plugin-audio-input button:disabled { opacity: .5; cursor: default; }
+.plugin-audio-input button:disabled:has(.plugin-audio-progress, .plugin-audio-spinner) { opacity: 1; }
+.plugin-audio-input button[aria-pressed="true"] { color: #dc2626; }
+.plugin-composer-actions .plugin-audio-input button[aria-pressed="true"] { color: #dc2626; }
+.plugin-composer-actions .plugin-audio-input button[data-failed="true"] { color: #dc2626; }
+.plugin-audio-progress { width: 28px; height: 28px; position: relative; display: grid; place-items: center; color: var(--accent); }
+.plugin-audio-progress::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(currentColor var(--audio-progress), var(--border) 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0); }
+.plugin-audio-progress > span { font-size: 9px; line-height: 1; font-variant-numeric: tabular-nums; }
+.plugin-audio-feedback { position: fixed; z-index: 1000; box-sizing: border-box; width: min(300px, calc(100vw - 24px)); padding: 12px; border: 1px solid var(--border, #d1d5db); border-radius: 8px; background: var(--surface, #fff); color: var(--text, #171717); box-shadow: 0 4px 16px #0002; font-size: 12px; line-height: 1.5; }
+.plugin-audio-feedback-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.plugin-audio-feedback-heading strong { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.plugin-audio-feedback button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.plugin-audio-feedback button:hover { background: var(--surface-hover, #f3f4f6); }
+.plugin-audio-feedback-heading button { flex: 0 0 24px; width: 24px; height: 24px; margin: -4px -4px 0 0; }
+.plugin-audio-feedback progress { display: block; width: 100%; height: 6px; margin: 10px 0 6px; accent-color: var(--accent, #2563eb); }
+.plugin-audio-feedback-detail { display: block; margin-top: 4px; color: var(--text-muted, #6b7280); font-variant-numeric: tabular-nums; }
+.plugin-audio-feedback-error { border-color: #dc2626; }
+.plugin-audio-feedback p { max-height: 120px; margin: 8px 0; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.plugin-audio-feedback .plugin-audio-retry { padding: 4px 8px; background: var(--surface-hover, #f3f4f6); }
+.plugin-audio-spinner { animation: plugin-audio-spin 1s linear infinite; }
+@keyframes plugin-audio-spin { to { transform: rotate(360deg); } }

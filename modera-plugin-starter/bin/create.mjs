@@ -21,6 +21,7 @@ if(devkit){await mkdir(join(target,'vendor'));for(const filename of tarballs){aw
 const pkg={name,version:'0.1.0',private:true,type:'module',scripts:{build:'modera-plugin-build .',check:'tsc --noEmit',pack:'modera-plugin pack .',release:'modera-plugin release .'},devDependencies:dependencies};
 const manifest={apiVersion:1,id,name,description:'An independent Modera plugin.',version:'0.1.0',main:'dist/index.cjs',permissions:[],extensions:['panel'],frontends:{main:{root:'dist/ui',entry:'index.html'}},tools:[{id:id.replace(/[.-]/g,'_')+'_hello',title:'Say hello',description:'Return a greeting when requested.',inputSchema:{type:'object',properties:{message:{type:'string',maxLength:200}},required:['message'],additionalProperties:false},requiredPermissions:[]}]};
 await writeFile(join(target,'package.json'),JSON.stringify(pkg,null,2)+'\n');
+manifest.activationScope = 'scoped';
 await writeFile(join(target,'plugin.json'),JSON.stringify(manifest,null,2)+'\n');
 await writeFile(join(target,'.gitignore'),'node_modules/\ndist/\nrelease/\n*.pem\n.env*\n');
 console.log(`Created ${target}\ncd ${args[0]}\nnpm install\nnpm run check\nnpm run build\nnpm run pack\nImport this directory in Modera Settings > Plugins.\nPrepare release: npm run release -- --repo OWNER/REPO --tag v0.1.0 --key /secure/private.pem\nAdd --publish only when ready to upload with gh. No registry or GitHub publishing has occurred.`);

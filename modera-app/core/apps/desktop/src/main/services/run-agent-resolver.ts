@@ -36,7 +36,10 @@ export class RunAgentResolver {
     input: StartRunInput,
     runId: RunId,
     takeInput: NonNullable<AgentRuntimeDependencies["takeInput"]>,
+    delegate?: { execution: import("@modera/contracts").DelegateExecution; executor: import("@modera/contracts").AgentToolExecutor },
   ): Promise<AgentRuntime> {
+    if (delegate && profile.connection?.kind === "agent")
+      throw new HostError("INVALID_STATE", "run-agent", "当前 Agent 连接不支持受控子运行", false);
     switch (profile.connection?.kind) {
       case "agent":
         if (!this.connections)
@@ -60,14 +63,17 @@ export class RunAgentResolver {
     const model = this.createAdapter(profile, input);
     return this.createAgent({
       ...(this.collectContext ? { collectContext: this.collectContext } : {}),
-      ...(this.collectPromptSections
-        ? { collectPromptSections: this.collectPromptSections }
+      ...(this.collectPromptSections || delegate
+        ? { collectPromptSections: async (request: import("@modera/contracts").PromptSectionRequest) => [
+          ...(await this.collectPromptSections?.(request) ?? []),
+          ...(delegate ? [{ id: "delegate-role", owner: "host", source: "Subagent", text: `You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools.\n\n${delegate.execution.prompt}` }] : []),
+        ] }
         : {}),
       takeInput,
       context: resolveModelBudget(profile, input.selection.model),
       model: this.attachments ? withUserImages(model, this.attachments) : model,
       diagnostics: (event) => console.info("[AgentLoop]", { runId, ...event }),
-      ...(this.executor ? { executor: this.executor } : {}),
+      ...(delegate ? { executor: delegate.executor, limits: delegate.execution.limits } : this.executor ? { executor: this.executor } : {}),
     });
   }
 }

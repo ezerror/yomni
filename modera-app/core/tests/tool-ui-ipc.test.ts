@@ -9,7 +9,7 @@ import type { ProjectService } from "../apps/desktop/src/main/projects/project-s
 import type { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import type { ApprovalService } from "../apps/desktop/src/main/tools/approval-service";
 import type { ToolExecutor } from "../packages/agent-host/src/tool-executor";
-import type { ChatMessage, ToolCall } from "@modera/contracts";
+import type { ChatMessage, ToolCall, SessionId } from "@modera/contracts";
 it("handles streamed/persisting/failed results without trusting renderer data or invoking a success renderer", async () => {
   const sessionId = "11111111-1111-4111-8111-111111111111";
   const call: ToolCall = {
@@ -36,6 +36,7 @@ it("handles streamed/persisting/failed results without trusting renderer data or
     } as unknown as ProjectService,
     {
       get: async () => ({ id: sessionId, projectId: "p", messages }),
+      workspaceSession: async (id: SessionId) => id,
     } as unknown as ConversationService,
     { list: () => [] } as unknown as ApprovalService,
     {

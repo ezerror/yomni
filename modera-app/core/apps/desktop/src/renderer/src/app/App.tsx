@@ -283,6 +283,10 @@ function ProjectApp({
               .catch(() => null);
             if (!source || source.projectId !== projectId || source.deletedAt)
               return false;
+            if (source.delegationSource) {
+              window.dispatchEvent(new CustomEvent("modera:open-child", { detail: { sessionId: source.id } }));
+              return true;
+            }
             if (
               messageId &&
               !source.messages.some((message) => message.id === messageId)
@@ -304,6 +308,7 @@ function ProjectApp({
             <PanelDock>
               <div className="workbench-chat">
                 <ChatWorkspace
+                  onOpenConversation={async id => { await conversations.select(id); }}
                   onOpenScheduledTask={source => { void (async () => {
                     const available = await window.modera.plugins.workbenches(source.projectId);
                     const descriptor = available.find(item => item.id === source.workbenchId && item.owner === source.owner);

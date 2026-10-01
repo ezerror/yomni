@@ -14,6 +14,7 @@ test("creates an independent package and never overwrites an existing target", a
     const pkg = JSON.parse(await readFile(join(target, "package.json"), "utf8"));
     const manifest = JSON.parse(await readFile(join(target, "plugin.json"), "utf8"));
     assert.equal(manifest.id, "author.example");
+    assert.equal(manifest.activationScope, "scoped");
     assert.equal(pkg.scripts.pack, "modera-plugin pack .");
     assert.ok(Object.values(pkg.devDependencies).every(value => !value.includes("../")));
     await writeFile(join(target, "keep.txt"), "original");

@@ -1,5 +1,6 @@
 {
   "apiVersion": 1,
+  "activationScope": "scoped",
   "extensions": ["panel"],
   "config": {
     "driver": {

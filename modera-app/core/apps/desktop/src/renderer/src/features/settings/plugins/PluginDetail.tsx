@@ -63,10 +63,10 @@ export function PluginDetail({
       />
       <div className="extension-scope-note">
         <span>
-          {t(scope === "global" ? "plugins.global" : "plugins.project")} ·{" "}
+          {t(item.manifest.activationScope === "global" ? "plugins.globalManaged" : scope === "global" ? "plugins.global" : "plugins.project")} ·{" "}
           {t(`plugins.${item.state}`)}
         </span>
-        {scope === "project" && (
+        {scope === "project" && item.manifest.activationScope !== "global" && (
           <Button
             variant="quiet"
             disabled={busy || item.projectOverride === null}

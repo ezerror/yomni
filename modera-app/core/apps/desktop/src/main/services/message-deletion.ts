@@ -31,10 +31,10 @@ export function planMessageDeletion(conversation: Conversation, messageId: strin
   const selected = messages.findIndex(message => message.id === messageId);
   if (selected < 0) throw new HostError("NOT_FOUND", "message-deletion", "Message unavailable", false);
   let start = selected;
-  while (start >= 0 && messages[start]!.role !== "user") start--;
+  while (start >= 0 && (messages[start]!.role !== "user" || messages[start]!.delegationReport)) start--;
   if (start < 0) throw new HostError("NOT_FOUND", "message-deletion", "Message has no user turn", false);
   let end = start + 1;
-  while (end < messages.length && messages[end]!.role !== "user") end++;
+  while (end < messages.length && (messages[end]!.role !== "user" || messages[end]!.delegationReport)) end++;
   const removed = messages.slice(start, end);
   // Do not split tool pairs, including atypical histories that span user inputs.
   const removedCalls = new Set(removed.flatMap(message => message.toolCalls?.map(call => call.id) ?? []));

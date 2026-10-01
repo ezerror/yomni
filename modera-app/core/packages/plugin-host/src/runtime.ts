@@ -264,7 +264,7 @@ export class PluginRuntime {
     )
       return false;
     const entry = this.entries.get(id);
-    if (!entry || entry.state !== "active" || !this.enabled(id, projectId))
+    if (!entry || entry.state !== "active" || !this.enabled(id, entry.source.manifest.activationScope === "global" ? undefined : projectId))
       return false;
     visited.add(id);
     return (

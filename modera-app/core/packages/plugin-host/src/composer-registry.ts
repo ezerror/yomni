@@ -26,6 +26,7 @@ const descriptor = z.object({
     .max(10)
     .optional(),
   mimeTypes: z.array(z.string().max(100)).max(20).optional(),
+  audioInput: z.object({ maxDurationSeconds: z.number().int().min(1).max(120) }).strict().optional(),
 });
 const requestSchema = z
   .object({
@@ -34,6 +35,7 @@ const requestSchema = z
     cursor: id.optional(),
     resourceId: id.optional(),
     attachmentId: id.optional(),
+    audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional(),
   })
   .strict();
 const outputs = {
@@ -100,6 +102,8 @@ export class ComposerRegistry {
     const seen = new Set<string>();
     for (const item of contributions) {
       descriptor.parse(item);
+      if (item.audioInput && (item.kind !== "action" || !item.requiredPermissions.includes("audio.record")))
+        throw new Error("Audio input requires an action and audio.record permission");
       if (
         !item.id.startsWith(owner + ".") ||
         this.entries.has(item.id) ||
@@ -155,10 +159,14 @@ export class ComposerRegistry {
     const signal = AbortSignal.any([
       entry.signal,
       context.signal,
-      AbortSignal.timeout(10000),
+      AbortSignal.timeout(request.audio ? 120000 : 10000),
     ]);
     signal.throwIfAborted();
     const parsed = requestSchema.parse(request) as ComposerRequest;
+    if (parsed.audio && (operation !== "execute" || !entry.contribution.audioInput))
+      throw new Error("Audio input unavailable for this contribution");
+    if (parsed.audio && Buffer.from(parsed.audio.base64, "base64").length > 44 + entry.contribution.audioInput!.maxDurationSeconds * 32000)
+      throw new Error("Audio recording exceeds contribution duration limit");
     const result = await cancellable(
       Promise.resolve().then<unknown>(() =>
         handler(parsed, { ...context, signal }),

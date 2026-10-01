@@ -24,7 +24,7 @@
 .tool-node > summary > svg:last-child {
   transition: transform 160ms ease;
 }
-.tool-timeline[open] > summary > svg,
+.tool-timeline > summary[aria-expanded="true"] > svg,
 .tool-node[open] > summary > svg:last-child {
   transform: rotate(90deg);
 }

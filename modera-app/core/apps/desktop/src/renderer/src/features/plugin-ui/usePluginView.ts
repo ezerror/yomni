@@ -10,9 +10,10 @@ export function usePluginView(
   resource?: string,
   sessionOverride?: string,
 ) {
-  const { sessionId: currentSessionId, revisions, descriptors } = usePluginUi();
+  const { projectId, sessionId: currentSessionId, revisions, descriptors } = usePluginUi();
   const sessionId = sessionOverride ?? currentSessionId;
   const owner = descriptors.find((item) => item.id === id)?.owner ?? "";
+  const projectComposer = !sessionId && !!descriptors.find(item => item.id === id)?.audioInput;
   const { i18n } = useTranslation();
   const [view, setView] = useState<PluginUiView | null>(null);
   const [error, setError] = useState("");
@@ -36,7 +37,7 @@ export function usePluginView(
   useEffect(() => {
     const current = ++generation.current;
     setError("");
-    if (!sessionId) {
+    if (!sessionId && !projectComposer) {
       setView(null);
       return;
     }
@@ -44,6 +45,7 @@ export function usePluginView(
       .uiRequest({
         id,
         sessionId,
+        ...(projectComposer ? { projectId } : {}),
         locale: i18n.language,
         ...(resource ? { resource } : {}),
         ...(toolCallId ? { toolCallId } : {}),
@@ -63,6 +65,8 @@ export function usePluginView(
     };
   }, [
     id,
+    projectId,
+    projectComposer,
     sessionId,
     i18n.language,
     refreshVersion,
@@ -81,6 +85,7 @@ export function usePluginView(
       const nextView = await window.modera.plugins.uiRequest({
         id,
         sessionId,
+        ...(projectComposer ? { projectId } : {}),
         locale: i18n.language,
         ...(resource ? { resource } : {}),
         ...(toolCallId ? { toolCallId } : {}),

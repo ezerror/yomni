@@ -37,6 +37,20 @@ const context = {
   runId: "r",
   signal: new AbortController().signal,
 };
+it("uses machine enablement for global plugins and revokes them globally", async () => {
+  let enabled = true;
+  const runtime = new HostPluginRuntime([], (_id, projectId) => enabled && !projectId, async () => "storage");
+  const plugin = source("example.global", { activate: async () => ({}) });
+  runtime.add({ ...plugin, manifest: { ...plugin.manifest, activationScope: "global" } });
+  try {
+    await runtime.reconcile(new Set(["example.global"]));
+    expect(runtime.available("example.global", "one")).toBe(true);
+    expect(runtime.available("example.global", "two")).toBe(true);
+    enabled = false;
+    await runtime.reconcile(new Set());
+    expect(runtime.available("example.global", "one")).toBe(false);
+  } finally { await runtime.close(); }
+});
 it("continues plugin cleanup when one extension disposer fails", async () => {
   const cleanup: string[] = [];
   const runtime = new HostPluginRuntime(

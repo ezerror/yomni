@@ -17,6 +17,7 @@ profiles:
       modera.search: { enabled: true }
       modera.browser: { enabled: true }
       modera.todo: { enabled: true }
+      modera.subagents: { enabled: true }
       modera.usage: { enabled: true }
       modera.websearch: { enabled: true }
       modera.git: { enabled: true }

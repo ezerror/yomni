@@ -212,6 +212,15 @@ export class ConversationService {
     const value = (await this.repository.get(id)) ?? this.drafts.get(id);
     return value?.deletedAt ? null : (value ?? null);
   }
+  /** Children share the parent's session-owned workspace as well as its project scope. */
+  async workspaceSession(id: string, projectId: string): Promise<string> {
+    const conversation = await this.get(id as SessionId);
+    if (conversation && conversation.projectId !== projectId) throw new Error("Conversation belongs to another project");
+    if (!conversation?.delegationSource) return id;
+    const parent = await this.get(conversation.delegationSource.parentSessionId);
+    if (!parent || parent.projectId !== projectId) throw new Error("Parent workspace is unavailable");
+    return parent.id;
+  }
 
   async listRuns(): Promise<readonly RunSnapshot[]> {
     return (await this.repository.list()).flatMap((conversation) =>
@@ -296,7 +305,7 @@ export class ConversationService {
       };
       const value: Conversation = {
         ...current,
-        title: current.messages.length
+        title: current.delegationSource ? current.title : current.messages.length
           ? current.title
           : message.content.trim().slice(0, 32) || current.title,
         run,
@@ -605,6 +614,17 @@ export class ConversationService {
     // A new conversation is only a draft. Its first user message is the commit point.
     this.drafts.add(conversation);
     return conversation;
+  }
+
+  /** Commit child identity before starting its first run; no parent history is copied. */
+  async createDelegate(projectId: string, source: NonNullable<Conversation["delegationSource"]>, execution: NonNullable<Conversation["delegateExecution"]>): Promise<Conversation> {
+    const now = new Date().toISOString();
+    const child: Conversation = {
+      id: randomUUID() as SessionId, projectId, title: source.agentName.slice(0, 120),
+      createdAt: now, updatedAt: now, messages: [], delegationSource: source, delegateExecution: execution,
+    };
+    await this.repository.save(child);
+    return child;
   }
 
   /** Discard only unsaved new conversations after their project has been removed. */

@@ -91,6 +91,7 @@ export interface StartedRun {
 }
 
 export interface RunSnapshot extends RunLifecycle {
+  readonly awaitingChildren?: boolean;
   readonly messagePhase?: "commentary" | "final_answer" | undefined;
   readonly compaction?: "running" | "completed";
   readonly eventSequence?: number;
@@ -102,6 +103,7 @@ export interface RunSnapshot extends RunLifecycle {
 
 export type RunEvent = RunEventPayload & { readonly eventSequence?: number };
 type RunEventPayload =
+  | { readonly type: "run.delegation.wait"; readonly waiting: boolean; readonly sessionId: SessionId; readonly runId: RunId }
   | {
       readonly type: "model.message.phase";
       readonly phase: "commentary" | "final_answer";

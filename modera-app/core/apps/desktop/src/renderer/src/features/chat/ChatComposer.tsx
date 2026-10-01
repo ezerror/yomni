@@ -7,6 +7,7 @@ import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
 import { ApprovalModeMenu } from "./ApprovalModeMenu";
 import { ContextUsage } from "./ContextUsage";
+import { PluginComposerActionsSlot } from "../plugin-ui/PluginComposerSlot";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { useComposerCommands } from "./useComposerCommands";
@@ -476,6 +477,7 @@ export function ChatComposer({
             onSettings={onSettings}
           />
           <ContextUsage context={context} compacting={compacting} />
+          <PluginComposerActionsSlot disabled={pending || uploading || commandBusy} />
           <PromptInputSubmit
             className="send-button"
             type="button"

@@ -153,6 +153,7 @@ export function resolveComposition(input: {
   granted?: ReadonlySet<string>;
   /** Config field definitions per plugin, used to validate resolved values. */
   fields?: Readonly<Record<string, Readonly<Record<string, PluginConfigField>>>>;
+  activationScopes?: Readonly<Record<string, "global" | "scoped" | undefined>>;
 }): ResolvedComposition {
   const granted = input.granted ?? new Set<string>();
   const warnings: ResolvedComposition["warnings"][number][] = [];
@@ -179,7 +180,9 @@ export function resolveComposition(input: {
       named.add(id);
       const entry = declared[id];
       if (entry?.enabled !== undefined) {
-        if (entry.enabled === null) {
+        if (layer.level === "project" && input.activationScopes?.[id] === "global") {
+          warnings.push({ level: layer.level, message: `"${id}" is globally managed; project enablement is ignored` });
+        } else if (entry.enabled === null) {
           revoke(enabledStacks.get(id) ?? [], layer.level);
         } else if (
           entry.enabled === true &&

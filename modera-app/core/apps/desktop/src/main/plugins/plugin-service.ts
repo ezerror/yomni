@@ -4,6 +4,7 @@ import {
   notificationExtension,
 } from "./notification-extension";
 import { schedulingExtension } from "./scheduling-extension";
+import { delegationExtension } from "./delegation-extension";
 import {
   mkdir,
   realpath,
@@ -91,6 +92,7 @@ export class PluginService {
   notifications?: import("../notifications/notification-service").NotificationService;
   private readonly pendingUninstallRefresh = new Set<string>();
   scheduling: import("@modera/contracts").PluginSchedulingApi | undefined;
+  delegation: import("../services/delegation-service").DelegationService | undefined;
   revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
   requestObservation?: (
     owner: string,
@@ -310,6 +312,7 @@ export class PluginService {
     };
   }
   private notify(event: import("@modera/contracts").PluginUiChange = {}): void {
+    this.delegation?.stopUnavailable();
     for (const listener of this.listeners) listener(event);
   }
   uiList(projectId: string) {
@@ -317,6 +320,9 @@ export class PluginService {
   }
   canSchedule(owner: string, projectId: string): boolean {
     return !!this.sources.get(owner)?.manifest.permissions.includes("runs.schedule") && this.runtime.available(owner, projectId);
+  }
+  canDelegate(owner: string, projectId: string): boolean {
+    return !!this.sources.get(owner)?.manifest.permissions.includes("runs.delegate") && this.runtime.available(owner, projectId);
   }
   bindTerminal(request: import("@modera/contracts").PluginUiRequest, context: import("@modera/contracts").ToolContext) {
     return this.runtime.ui.bindTerminal(request,context);
@@ -461,6 +467,7 @@ export class PluginService {
         },
       }),
       [
+        delegationExtension(() => this.delegation),
         notificationExtension(
           (id, projectId) => this.runtime.available(id, projectId),
           () => this.notifications,
@@ -870,6 +877,7 @@ export class PluginService {
       profile: this.profile,
       layers: withConfig,
       known: [...this.sources.keys()],
+      activationScopes: Object.fromEntries([...this.sources].map(([id, source]) => [id, source.manifest.activationScope])),
       granted,
       fields,
     });
@@ -1264,6 +1272,8 @@ export class PluginService {
           "Plugin uninstall must be retried before enabling",
           false,
         );
+      if (projectId !== null && source.manifest.activationScope === "global")
+        throw new HostError("INVALID_STATE", "plugin-scope", "This plugin can only be enabled or disabled globally", false);
       if (enabled === true) {
         await this.settleCompositionDisable(id);
         await this.settleGrantRevocation(id);

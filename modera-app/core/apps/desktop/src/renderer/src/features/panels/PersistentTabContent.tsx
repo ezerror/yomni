@@ -6,6 +6,7 @@ import { PanelBoundary } from "./PanelBoundary";
 import { usePluginView } from "../plugin-ui/usePluginView";
 import { PluginView } from "../plugin-ui/PluginView";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
+import { ChildConversationPanel } from "../chat/ChildConversationPanel";
 
 function StagePanelTarget({ id }: { id: string }) {
   const { setStageTarget } = usePanels();
@@ -86,7 +87,7 @@ export function PersistentTabContent({
           : "Panel unavailable. Your conversation is unaffected."
       }
     >
-      {tab.stageId ? (
+      {tab.childSessionId ? <ChildConversationPanel sessionId={tab.childSessionId} /> : tab.stageId ? (
         <StagePanelTarget id={tab.stageId} />
       ) : (
         <PluginPanelContent tab={tab} />

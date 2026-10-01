@@ -15,6 +15,7 @@ import { formatTokens } from "./RunStatistics";
 import { PreviewLink } from "../panels/PreviewLink";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
+import { SubagentReport } from "./SubagentReport";
 
 export interface MessageBookmarks {
   readonly ids: readonly string[];
@@ -99,6 +100,7 @@ export const MessageView = memo(function MessageView({
       setCopyError(true);
     }
   };
+  if (message.delegationReport) return <SubagentReport message={message} />;
   if (message.role === "tool")
     return (
       <details className="tool-message">

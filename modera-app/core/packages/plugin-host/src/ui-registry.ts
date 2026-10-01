@@ -195,6 +195,10 @@ const viewSchema = z
   .object({
     header: z.boolean().optional(),
     data: z.unknown().optional(),
+    audioInput: z.object({
+      ready: z.boolean(), preparing: z.boolean().optional(), error: z.string().max(4000).optional(),
+      progress: z.object({ label: z.string().min(1).max(200), completed: z.number().finite().nonnegative().optional(), total: z.number().finite().positive().optional() }).strict().optional(),
+    }).strict().optional(),
     live: z.boolean().optional(),
     scroll: z.boolean().optional(),
     width: z.enum(["normal", "wide"]).optional(),
@@ -308,6 +312,13 @@ export class UiRegistry {
         !["web", "file"].includes(contribution.accepts))
     )
       throw new Error("Invalid panel capability");
+    if (contribution.audioInput) {
+      z.object({ contributionId: z.string().min(1).max(200), prepareAction: z.string().min(1).max(120).optional() }).strict().parse(contribution.audioInput);
+      if (contribution.audioInput.prepareAction && !contribution.actions?.includes(contribution.audioInput.prepareAction))
+        throw new Error("Audio preparation action must be declared");
+      if (contribution.slot !== "conversation.composer" || !contribution.audioInput.contributionId.startsWith(owner + ".") || !contribution.requiredPermissions.includes("audio.record"))
+        throw new Error("Invalid audio input capability");
+    }
     if (
       contribution.nativeCapabilities &&
       (!Array.isArray(contribution.nativeCapabilities) ||
@@ -378,6 +389,7 @@ export class UiRegistry {
             frontend,
             hostRenderer,
             nativeCapabilities,
+            audioInput,
             launcher,
             persistentSession,
             stage,
@@ -396,6 +408,7 @@ export class UiRegistry {
           ...(frontend ? { frontend } : {}),
           ...(hostRenderer ? { hostRenderer } : {}),
           ...(nativeCapabilities ? { nativeCapabilities } : {}),
+          ...(audioInput ? { audioInput } : {}),
           ...(accepts ? { accepts } : {}),
           ...(toolNames ? { toolNames } : {}),
           ...(icon ? { icon } : {}),

@@ -159,6 +159,7 @@ export class JsonConversationRepository implements ConversationRepository {
 
   private summary(conversation: Conversation): ConversationSummary {
     return {
+      ...(conversation.delegationSource ? { delegationSource: conversation.delegationSource } : {}),
       projectId: conversation.projectId,
       ...(conversation.run
         ? {

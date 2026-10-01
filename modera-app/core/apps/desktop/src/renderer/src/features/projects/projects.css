@@ -106,3 +106,6 @@
   background: var(--surface);
   color: var(--text);
 }
+
+.child-conversation-controls p { color: var(--mu-muted); }
+.child-conversation-controls { padding: 12px 20px; border-top: 1px solid var(--mu-line); }
