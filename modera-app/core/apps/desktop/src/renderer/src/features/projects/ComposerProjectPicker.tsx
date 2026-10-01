@@ -1,0 +1,53 @@
+import { useRef, useState } from "react";
+import { Check, ChevronDown, Folder, Plus, X, Search } from "lucide-react";
+import { PopoverMorph } from "@modera/ui";
+import type { ProjectSnapshot } from "@modera/contracts";
+import { useTranslation } from "react-i18next";
+import { projectApi } from "../../app/project-api";
+import "./projects.css";
+import { projectLabel } from "./project-label";
+
+/** Shares the sidebar's project state and selection operation. */
+export function ComposerProjectPicker({ snapshot, busy, perform }: {
+  snapshot: ProjectSnapshot;
+  busy: boolean;
+  perform: (action: () => Promise<void>) => Promise<void>;
+}): React.JSX.Element {
+  const { t } = useTranslation("core");
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const active = snapshot.items.find(project => project.id === snapshot.activeId);
+  const independent = snapshot.activeId === "independent";
+  return <div className="composer-project-picker">
+    <button ref={trigger} type="button" className="composer-project-trigger"
+      disabled={busy} aria-label={t("project.conversationLocation")} aria-haspopup="dialog"
+      aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <Folder size={16} /><span>{independent ? t("project.choose") : active ? projectLabel(active, t) : t("project.choose")}</span><ChevronDown size={14} />
+    </button>
+    <PopoverMorph open={open} onOpenChange={setOpen} anchor={trigger.current} align="start" className="composer-project-popover">
+      <div role="dialog" aria-label={t("project.conversationLocation")} className="composer-project-options">
+        <label className="composer-project-search"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder={t("project.search")} aria-label={t("project.search")} /></label>
+        <hr className="composer-project-divider" />
+        {snapshot.items.filter(project => projectLabel(project, t).toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(project => <button key={project.id} type="button" disabled={busy}
+          aria-pressed={project.id === snapshot.activeId} onClick={() => {
+            setOpen(false);
+            trigger.current?.focus();
+            if (project.id !== snapshot.activeId) void perform(() => projectApi.select(project.id));
+          }}>
+          <Folder size={16} /><span>{projectLabel(project, t)}</span>
+          {project.id === snapshot.activeId && <Check size={16} />}
+        </button>)}
+        <hr className="composer-project-divider" />
+        <button type="button" disabled={busy} onClick={() => {
+          setOpen(false);
+          trigger.current?.focus();
+          void perform(() => window.modera.projects.importDirectory());
+        }}>
+          <Plus size={16} /><span>{t("project.add")}</span>
+        </button>
+        {!independent && <button type="button" disabled={busy} onClick={() => { setOpen(false); void perform(() => projectApi.select("independent")); }}><X size={16} /><span>{t("project.noProject")}</span></button>}
+      </div>
+    </PopoverMorph>
+  </div>;
+}

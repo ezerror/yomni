@@ -34,12 +34,15 @@ try {
     .fill("Sample");
   await page.locator(".project-picker form button").click();
   await expect(page.locator(".project-select")).toHaveCount(2);
+  const removedProjectId = await page.evaluate(async () => (await window.modera.projects.list()).activeId);
+  await page.evaluate((id) => {
+    localStorage.setItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:new`, JSON.stringify({ input: "discard me", attachments: [] }));
+    localStorage.setItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:session`, JSON.stringify({ input: "discard this too", attachments: [] }));
+    localStorage.setItem("modera.composer.draft.v1:default:new", JSON.stringify({ input: "keep me", attachments: [] }));
+  }, removedProjectId);
   const sample = page.locator(".project-row").filter({ hasText: "Sample" });
   await sample.click({ button: "right" });
-  await page
-    .locator(".project-menu")
-    .getByRole("button", { name: "重命名" })
-    .click();
+  await page.getByRole("menuitem", { name: "重命名" }).click();
   await page
     .getByRole("textbox", { name: "项目名称", exact: true })
     .fill("Renamed");
@@ -51,39 +54,38 @@ try {
   ).toBeVisible();
   await page.getByRole("button", { name: "设置", exact: true }).click();
   const widths = [];
-  for (const [label, selector] of [
-    ["通用设置", ".general-settings"],
-    ["模型", ".api-settings"],
-    ["插件", ".extension-manager"],
-  ]) {
+  for (const label of ["通用设置", "模型", "插件"]) {
     await page
       .locator(".settings-nav")
       .getByRole("button", { name: label, exact: true })
       .click();
-    widths.push((await page.locator(selector).boundingBox()).width);
+    widths.push((await page.locator(".settings-content").boundingBox()).width);
   }
   assert.ok(
     Math.max(...widths) - Math.min(...widths) < 1,
     JSON.stringify(widths),
   );
-  await expect(page.locator(".settings-workspace .topbar")).not.toContainText(
-    "返回对话",
-  );
+  await expect(page.getByRole("button", { name: "返回对话" })).toBeVisible();
   await page.screenshot({ path: join(artifacts, "settings.png") });
-  await page.locator(".settings-close").click();
+  await page.getByRole("button", { name: "返回对话" }).click();
   await page
     .locator(".project-row")
     .filter({ hasText: "Renamed" })
     .click({ button: "right" });
   await page.screenshot({ path: join(artifacts, "project-menu.png") });
-  await page
-    .locator(".project-menu")
-    .getByRole("button", { name: /移除/ })
-    .click();
+  await page.getByRole("menuitem", { name: /移除/ }).click();
   const dialog = page.locator(".project-remove-dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: /移除/ }).click();
   await expect(page.locator(".project-select")).toHaveCount(1);
+  const remainingDrafts = await page.evaluate((id) => ({
+    removedNew: localStorage.getItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:new`),
+    removedSession: localStorage.getItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:session`),
+    defaultNew: localStorage.getItem("modera.composer.draft.v1:default:new"),
+  }), removedProjectId);
+  assert.equal(remainingDrafts.removedNew, null);
+  assert.equal(remainingDrafts.removedSession, null);
+  assert.ok(remainingDrafts.defaultNew);
   const { stat } = await import("node:fs/promises");
   assert.ok((await stat(join(data, "Sample"))).isDirectory());
   console.log(

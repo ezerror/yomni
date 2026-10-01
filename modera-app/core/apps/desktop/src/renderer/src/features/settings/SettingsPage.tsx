@@ -1,6 +1,5 @@
 import { hostSettingsStyle } from "@modera/plugin-sdk/react";
-import { useEffect, useState, type CSSProperties } from "react";
-import { readThemePreferences } from "../../app/theme";
+import { useEffect, useState } from "react";
 import {
   AnimatedSidebar,
   AnimatedSidebarContent,
@@ -39,13 +38,15 @@ import { ModelSettingsPage } from "./models/ModelSettingsPage";
 
 import { GeneralSettings } from "./GeneralSettings";
 import { ThemeSettings } from "./ThemeSettings";
+import { NotificationSettings } from "../notifications/NotificationSettings";
+import { Bell } from "lucide-react";
 
 import "./settings.css";
 
 import { PluginSettingsPage } from "./plugins/PluginSettingsPage";
 
 export type SettingsSection =
-  "general" | "theme" | "models" | "plugins" | `plugin:${string}`;
+  "general" | "theme" | "models" | "plugins" | "notifications" | `plugin:${string}`;
 
 interface Props {
   readonly initialPage?: string;
@@ -175,9 +176,10 @@ export function SettingsPage({
   const statisticsPages = pages.filter((page) => page.id === "modera.usage");
 
   const sidebar = (
-    <AnimatedSidebar aria-label={t("settings.sections")}>
+    <AnimatedSidebar className="settings-nav" aria-label={t("settings.sections")}>
       <AnimatedSidebarContent>
         <AnimatedSidebarGroup label={zh ? "偏好" : "Preferences"}>
+          <AnimatedSidebarItem icon={<Bell size={18} />} active={section === "notifications"} onClick={() => onSectionChange("notifications")}>{zh ? "消息与通知" : "Notifications"}</AnimatedSidebarItem>
           <AnimatedSidebarItem
             icon={<SlidersHorizontal size={18} />}
             active={section === "general"}
@@ -229,7 +231,6 @@ export function SettingsPage({
       theme={uiTheme}
       locale={zh ? "zh-CN" : "en"}
       className="desktop-settings-ui"
-      style={{ "--mu-accent": readThemePreferences().accent } as CSSProperties}
     >
       <style>{hostSettingsStyle}</style>
       <SettingsWorkspace
@@ -278,6 +279,8 @@ export function SettingsPage({
             ) : null
           ) : section === "plugins" ? (
             <PluginSettingsPage key={projectId} projectId={projectId} />
+          ) : section === "notifications" ? (
+            <NotificationSettings />
           ) : section === "theme" ? (
             <ThemeSettings />
           ) : section === "models" ? (

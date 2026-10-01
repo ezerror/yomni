@@ -1,3 +1,4 @@
+import { Tooltip } from "@modera/ui";
 import { useState } from "react";
 import {
   Check,
@@ -19,6 +20,7 @@ import { PluginDiff } from "./PluginDiff";
 import { PluginChoiceForm } from "./PluginChoiceForm";
 import "./console.css";
 import { usePanels } from "../panels/PanelProvider";
+import { pluginApi } from "../../app/plugin-api";
 
 interface Props {
   nodes: readonly PluginUiNode[];
@@ -66,7 +68,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     href={node.url}
                     target="_blank"
                     rel="noreferrer"
-                    title={node.url}
+
                     onClick={(event) => {
                       if (
                         !event.ctrlKey &&
@@ -83,7 +85,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     href={node.url}
                     target="_blank"
                     rel="noreferrer"
-                    title={node.url}
+
                   >
                     <ExternalLink size={11} />
                   </a>
@@ -130,6 +132,16 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
               <pre key={index} className="plugin-code">
                 <code>{node.text}</code>
               </pre>
+            );
+          case "table":
+            return (
+              <div key={index} style={{ overflow: "auto", maxHeight: 420, border: "1px solid var(--border)", borderRadius: 8 }} tabIndex={0}>
+                <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
+                  {node.caption && <caption style={{ textAlign: "left", padding: 8 }}>{node.caption}</caption>}
+                  <thead><tr>{node.columns.map((column, i) => <th key={i} scope="col" style={{ padding: 8, textAlign: "left", borderBottom: "1px solid var(--border)" }}>{column}</th>)}</tr></thead>
+                  <tbody>{node.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} style={{ padding: 8, verticalAlign: "top", whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: 360, borderBottom: "1px solid var(--border)" }}>{cell}</td>)}</tr>)}</tbody>
+                </table>
+              </div>
             );
           case "document":
             return <PluginDocument key={index} node={node} />;
@@ -195,17 +207,17 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                 }[node.icon]
               : undefined;
             return (
-              <button
-                key={index}
+              <Tooltip key={index} content={node.label}><button
+
                 type="button"
                 className={node.quiet ? "plugin-icon-action" : "plugin-action"}
                 aria-label={node.label}
-                title={node.label}
+
                 disabled={busy}
                 onClick={() => void act(node.action, node.value)}
               >
                 {Icon ? <Icon size={15} /> : node.label}
-              </button>
+              </button></Tooltip>
             );
           }
         }
@@ -260,7 +272,7 @@ function PluginResultList({
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-                title={item.url}
+
                 onClick={(event) => {
                   if (
                     !event.ctrlKey &&
@@ -277,7 +289,7 @@ function PluginResultList({
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-                title={item.url}
+
               >
                 <ExternalLink size={12} />
               </a>
@@ -312,10 +324,10 @@ function PluginDocument({
         </span>
         <span className="plugin-document-actions">
           {node.meta && <small>{node.meta}</small>}
-          <button
+          <Tooltip content="Copy"><button
             type="button"
             aria-label="Copy"
-            title="Copy"
+
             onClick={() =>
               void navigator.clipboard.writeText(node.text).then(() => {
                 setCopied(true);
@@ -324,7 +336,7 @@ function PluginDocument({
             }
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button>
+          </button></Tooltip>
         </span>
       </header>
       <div className="plugin-document-body">
@@ -351,7 +363,7 @@ function SkillImport({ label, path }: { label: string; path: string }): React.JS
   const [error, setError] = useState("");
   return <div><button className="plugin-action" disabled={busy} onClick={() => {
     setBusy(true); setError("");
-    void window.modera.plugins.importSkill(path).catch(cause => setError(String(cause))).finally(() => setBusy(false));
+    void pluginApi.importSkill(path).catch(cause => setError(String(cause))).finally(() => setBusy(false));
   }}>{label}</button>{error && <small role="alert">{error}</small>}</div>;
 }
 
@@ -384,13 +396,13 @@ function PluginForm({
         onChange={(event) => setValue(event.target.value)}
         disabled={busy}
       />
-      <button
+      <Tooltip content={node.label}><button
         aria-label={node.label}
-        title={node.label}
+
         disabled={busy || !value.trim()}
       >
         {node.submitIcon === "send" ? <Send size={14} /> : node.label}
-      </button>
+      </button></Tooltip>
     </form>
   );
 }

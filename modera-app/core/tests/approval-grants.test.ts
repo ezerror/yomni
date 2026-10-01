@@ -6,6 +6,7 @@ import { ToolRegistry } from "@modera/agent-host";
 import type { ToolContext, ToolContribution } from "@modera/contracts";
 import { ApprovalGrants } from "../apps/desktop/src/main/tools/approval-grants";
 import { ApprovalService } from "../apps/desktop/src/main/tools/approval-service";
+import { ApprovalModeStore } from "../apps/desktop/src/main/tools/approval-mode";
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0))
@@ -81,6 +82,20 @@ it("persists exact project tool approvals across restart, isolates scopes and su
   const disk = new ApprovalGrants(f.path, f.registry);
   await disk.initialize();
   expect(disk.list()).toEqual([]);
+});
+it("ask mode prompts even when a tool has a remembered approval", async () => {
+  const f = await fixture();
+  const first = f.service.request(f.call, f.context);
+  await f.service.resolve(f.service.list()[0]!.id, true, true);
+  await first;
+  const store = new ApprovalModeStore(join(f.path, "..", "mode.json"));
+  await store.initialize();
+  const service = new ApprovalService(f.grants, store);
+  const pending = service.request(f.call, f.context);
+  expect(service.list()).toHaveLength(1);
+  expect(service.list()[0]?.rememberScope).toBeUndefined();
+  await service.resolve(service.list()[0]!.id, false);
+  await expect(pending).resolves.toBe(false);
 });
 it("one-time approval does not persist; projectless approval stays in the current session", async () => {
   const f = await fixture();

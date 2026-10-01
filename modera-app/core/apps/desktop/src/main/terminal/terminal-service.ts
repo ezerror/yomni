@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
 import * as pty from "node-pty";
+import type { PluginTerminalPort } from "@modera/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type {
   Surface,
@@ -31,18 +32,49 @@ interface Session {
 
 export class TerminalService {
   private sessions = new Map<string, Session>();
+  private bindings = new Map<Surface, {id:string;port:PluginTerminalPort;dispose:()=>void}>();
   constructor(
     private surfaces: SurfaceService,
     private plugins: PluginService,
-    private projectPath: (id: string) => string,
+    private projectPath: (id: string, sessionId: string) => string,
   ) {
     surfaces.attach({
       layout() {},
       close: (surface) => {
+        this.detach(surface);
         for (const session of [...this.sessions.values()])
           if (session.owner === surface) this.closeSession(session);
       },
     });
+  }
+  private detach(surface: Surface) {
+    const binding = this.bindings.get(surface);
+    if (!binding) return;
+    this.bindings.delete(surface);
+    binding.dispose();
+  }
+  attach(sender: WebContents) {
+    const surface = this.surfaces.nativeGuest(sender,"terminal");
+    if ("kind" in surface.request || surface.slot !== "panel") throw new Error("Terminal panel required");
+    const existing = this.bindings.get(surface);
+    if (existing) return existing.port.snapshot();
+    const controller = new AbortController();
+    const port = this.plugins.bindTerminal(surface.request, {
+      sessionId:surface.request.sessionId,projectId:surface.projectId,
+      workspacePath:this.projectPath(surface.projectId, surface.request.sessionId),runId:"terminal-stream",signal:controller.signal,
+    });
+    const snapshot = port.snapshot();
+    const stop = port.subscribe(
+      event => {if(!sender.isDestroyed())sender.send("frontend:terminal-output",event);},
+      event => {if(!sender.isDestroyed())sender.send("frontend:terminal-exit",event);},
+    );
+    this.bindings.set(surface,{id:snapshot.id,port,dispose:()=>{controller.abort();stop();}});
+    return snapshot;
+  }
+  private bound(sender: WebContents,id:string) {
+    const surface = this.surfaces.nativeGuest(sender,"terminal");
+    const binding = this.bindings.get(surface);
+    return binding?.id === id ? binding : undefined;
   }
   private owned(
     sender: WebContents,
@@ -62,7 +94,8 @@ export class TerminalService {
         .length >= 1
     )
       throw new Error("Terminal already running");
-    const cwd = this.projectPath(surface.projectId);
+    if ("kind" in surface.request) throw new Error("Terminal conversation required");
+    const cwd = this.projectPath(surface.projectId, surface.request.sessionId);
     const config = this.plugins.config.read(surface.owner, null).values;
     let shell =
       typeof config.integratedShell === "string"
@@ -126,9 +159,13 @@ export class TerminalService {
     return { id, shell, cwd };
   }
   write(sender: WebContents, id: string, data: string): void {
+    const binding = this.bound(sender,id);
+    if (binding) {binding.port.write(data);return;}
     this.owned(sender, id).session!.process.write(data);
   }
   resize(sender: WebContents, id: string, cols: number, rows: number): void {
+    const binding = this.bound(sender,id);
+    if (binding) {binding.port.resize(cols,rows);return;}
     const process = this.owned(sender, id).session!.process;
     const safeCols = Math.max(2, Math.floor(cols));
     const safeRows = Math.max(1, Math.floor(rows));
@@ -136,6 +173,7 @@ export class TerminalService {
     process.resize(safeCols, safeRows);
   }
   close(sender: WebContents, id: string): void {
+    if (this.bound(sender,id)) {this.detach(this.surfaces.nativeGuest(sender,"terminal"));return;}
     this.closeSession(this.owned(sender, id).session!);
   }
   private closeSession(session: Session): void {
@@ -147,6 +185,7 @@ export class TerminalService {
     }
   }
   dispose(): void {
+    for (const surface of [...this.bindings.keys()]) this.detach(surface);
     for (const session of [...this.sessions.values()])
       this.closeSession(session);
   }

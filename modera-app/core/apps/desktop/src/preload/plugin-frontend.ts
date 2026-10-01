@@ -2,7 +2,12 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { PluginFrontendApi } from "@modera/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
 const api: PluginFrontendApi = {
+  notifications: {
+    publish: input => ipcRenderer.invoke("frontend:notification", "publish", input),
+    update: (id, patch) => ipcRenderer.invoke("frontend:notification", "update", { id, patch }),
+  },
   openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
+  openConversation: (sessionId) => ipcRenderer.invoke("frontend:open-conversation", sessionId),
   ready: () => ipcRenderer.invoke("frontend:ready"),
   settings: {
     read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),
@@ -21,6 +26,8 @@ const api: PluginFrontendApi = {
   },
   openPanel: (id, resource) =>
     ipcRenderer.invoke("frontend:open-panel", id, resource),
+  openFile: (path) => ipcRenderer.invoke("frontend:open-file", path),
+  copyText: (text) => ipcRenderer.invoke("frontend:copy-text", text),
   webPreview: {
     capture: () => ipcRenderer.invoke("frontend:web-capture"),
     command: (command) => ipcRenderer.invoke("frontend:web-command", command),
@@ -37,6 +44,7 @@ const api: PluginFrontendApi = {
     },
   },
   terminal: {
+    attach: () => ipcRenderer.invoke("frontend:terminal-attach"),
     create: (options) =>
       ipcRenderer.invoke("frontend:terminal-create", options),
     write: (id, data) =>
@@ -70,6 +78,11 @@ const api: PluginFrontendApi = {
       ipcRenderer.removeListener("frontend:changed", handler);
     };
   },
+  onThemeChanged: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, theme: import("@modera/contracts").PluginSurfaceTheme) => listener(theme);
+    ipcRenderer.on("frontend:theme-changed", handler);
+    return () => ipcRenderer.removeListener("frontend:theme-changed", handler);
+  },
   snapshot: () => ipcRenderer.invoke("frontend:snapshot"),
   action: (id, value) =>
     ipcRenderer.invoke("frontend:action", {
@@ -79,3 +92,4 @@ const api: PluginFrontendApi = {
 };
 contextBridge.exposeInMainWorld("moderaPlugin", api);
 ipcRenderer.on("frontend:ping", () => ipcRenderer.send("frontend:pong"));
+window.addEventListener("pointerdown", () => ipcRenderer.send("notifications:outside"), true);

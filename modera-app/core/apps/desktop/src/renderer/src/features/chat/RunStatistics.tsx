@@ -14,17 +14,21 @@ export function formatTokens(value: number): string {
 export function RunStatistics({
   metrics,
   cumulative = false,
+  compact = false,
+  speedOverride,
 }: {
   readonly metrics: RunMetrics;
   readonly cumulative?: boolean;
+  readonly compact?: boolean;
+  readonly speedOverride?: number;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
   const { usage, durationMs } = metrics;
   const estimated = metrics.usageSource === "estimate";
   const prefix = estimated ? "≈" : "";
-  const speed = durationMs > 0 ? usage.outputTokens / (durationMs / 1000) : 0;
+  const speed = speedOverride ?? (durationMs > 0 ? usage.outputTokens / (durationMs / 1000) : 0);
   return (
-    <div className={`run-statistics${cumulative ? " cumulative" : ""}`}>
+    <div className={`run-statistics${cumulative ? " cumulative" : ""}${compact ? " compact" : ""}`}>
       <div className="statistics-items">
         {cumulative && <span>{t("stats.conversation")}</span>}
         <span className="stat-hint" tabIndex={0} aria-label={t("stats.durationTooltip")} data-tooltip={t("stats.durationTooltip")}>

@@ -14,7 +14,8 @@ const requestSchema = z
     resource: z.string().max(4000).optional(),
     toolCallId: z.string().min(1).max(200).optional(),
     approvalId: z.string().uuid().optional(),
-    sessionId: z.string().uuid(),
+    sessionId: z.union([z.string().uuid(), z.literal("")]),
+    projectId: z.string().min(1).max(200).optional(),
     locale: z.string().max(30),
     tool: z
       .object({
@@ -41,13 +42,78 @@ export function registerPluginUiIpc(
   approvals: ApprovalService,
   executor: ToolExecutor,
 ): (input: unknown) => Promise<import("@modera/contracts").PluginUiView> {
+  ipcMain.handle("composer:list", (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    return plugins.composerList(projects.get(z.string().min(1).max(200).parse(input)).id);
+  });
+  ipcMain.handle("composer:call", async (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    const value = z.object({
+      projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional(),
+      id: z.string().min(1).max(200), operation: z.enum(["search", "execute", "resolve"]),
+      request: z.object({ locale: z.string().max(30), query: z.string().max(16000), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional() }).strict(),
+    }).strict().parse(input);
+    const project = projects.get(value.projectId);
+    if (value.sessionId) {
+      const conversation = await conversations.get(value.sessionId as SessionId);
+      if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
+    }
+    return plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
+      projectId: project.id, ...(projects.workspacePath(project.id, value.sessionId) ? { workspacePath: projects.workspacePath(project.id, value.sessionId)! } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.timeout(10000),
+    });
+  });
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
     plugins.uiList(projects.get(z.string().parse(id)).id),
   );
+  ipcMain.handle("plugins:workbenches", (_event, id: unknown) => {
+    const scope = projects.get(z.string().parse(id)).id;
+    const scopes = scope === "independent" ? [scope, ...projects.snapshot().items.map(item => item.id)] : [scope];
+    const result = new Map<string, import("@modera/contracts").PluginUiDescriptor & { scopeProjectId: string }>();
+    for (const scopeProjectId of scopes) for (const item of plugins.uiList(scopeProjectId)) {
+      if (item.slot === "workbench" && !result.has(item.id)) result.set(item.id, { ...item, scopeProjectId });
+    }
+    return [...result.values()];
+  });
+  ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    const { id, projectId } = z
+      .object({
+        id: z.string().min(1).max(200),
+        projectId: z.string().min(1).max(200),
+      })
+      .strict()
+      .parse(input);
+    const project = projects.get(projectId);
+    const descriptor = plugins
+      .uiList(project.id)
+      .find((item) => item.id === id);
+    if (
+      !descriptor ||
+      !["tool.result", "tool.approval"].includes(descriptor.slot) ||
+      !descriptor.hostRenderer
+    )
+      throw new Error("Host renderer unavailable");
+    return plugins.hostRenderer(
+      descriptor.owner,
+      project.id,
+      descriptor.hostRenderer,
+    );
+  });
   const requestUi = async (input: unknown) => {
     if (JSON.stringify(input).length > 150_000)
       throw new Error("UI request too large");
     const request = requestSchema.parse(input);
+    if (request.projectId !== undefined) {
+      const project = projects.get(request.projectId);
+      const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
+      if (contribution?.slot !== "workbench" || request.sessionId || request.tool || request.toolCallId || request.approvalId)
+        throw new Error("Invalid project workbench request");
+      return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: "", projectId: project.id, ...(projects.workspacePath(project.id) ? { workspacePath: projects.workspacePath(project.id)! } : {}), runId: "user-interface", signal: AbortSignal.timeout(5000) });
+    }
     const conversation = await conversations.get(
       request.sessionId as SessionId,
     );
@@ -124,7 +190,7 @@ export function registerPluginUiIpc(
       {
         sessionId: conversation.id,
         projectId: project.id,
-        workspacePath: project.path,
+        workspacePath: await projects.ensureWorkspace(project.id, conversation.id),
         runId: "user-interface",
         signal: AbortSignal.timeout(5000),
       },

@@ -1,9 +1,7 @@
 import { memo, useState } from "react";
-import { ChevronRight, LoaderCircle, Layers } from "lucide-react";
 import type { ChatMessage, ToolDefinition } from "@modera/contracts";
 import type { ProcessItem } from "./processProjection";
 import { ToolTimeline } from "./ToolTimeline";
-import { MessageView } from "./MessageView";
 
 export const ProcessToolGroup = memo(function ProcessToolGroup({
   item,
@@ -11,45 +9,22 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   running,
   zh,
   definitions,
+  autoOpen,
+  autoFollow = true,
 }: {
   item: Extract<ProcessItem, { kind: "tools" }>;
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
   zh: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
+  autoOpen?: boolean;
+  autoFollow?: boolean;
 }) {
   const [manual, setManual] = useState<boolean | null>(null);
   const pending = running && item.calls.some((c) => !results.has(c.id));
-  const open = manual ?? pending;
-  return (
-    <div className="process-tool-group">
-      <button
-        className="process-group-toggle"
-        aria-expanded={open}
-        onClick={() => setManual(!open)}
-      >
-        {pending ? (
-          <LoaderCircle size={14} className="tool-spinner" />
-        ) : (
-          <Layers size={14} />
-        )}
-        <span>{zh ? "执行了工具" : "Used tools"}</span>
-        <small>{item.calls.length}</small>
-        <ChevronRight size={12} className={open ? "expanded" : ""} />
-      </button>
-      {open && (
-        <div className="process-group-body">
-          <ToolTimeline
-            calls={item.calls}
-            results={results}
-            running={pending}
-            {...(definitions ? { definitions } : {})}
-          />
-        </div>
-      )}
-      {item.thoughts.map((message) => (
-        <MessageView key={message.id} message={message} intermediate />
-      ))}
-    </div>
-  );
+  const open = manual ?? autoOpen ?? pending;
+  return <ToolTimeline calls={item.calls} results={results} running={running}
+    groupOpen={open} onGroupOpenChange={setManual}
+    autoFollow={autoFollow && (autoOpen ?? pending)}
+    {...(definitions ? { definitions } : {})} />;
 });

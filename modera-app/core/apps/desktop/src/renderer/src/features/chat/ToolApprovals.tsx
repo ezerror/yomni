@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ShieldAlert } from "lucide-react";
+import { AgentToolApproval } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import { useToolApprovals } from "./useToolApprovals";
 import "./tools.css";
@@ -36,24 +36,9 @@ export function ToolApprovals({
   return (
     <>
       {current && (
-        <section
-          className="tool-approval"
-          ref={region}
-          role="region"
-          aria-label={t("tools.approval")}
-        >
-          <header>
-            <ShieldAlert size={16} />
-            <div>
-              <strong>{t("tools.approval")}</strong>
-              <p>{t("tools.inlineWarning")}</p>
-            </div>
-          </header>
-          <div className="tool-approval-body">
-            <label>{t("tools.name")}</label>
-            <code title={current.call.name}>
-              {label(current.call.name, current.title)}
-            </code>
+        <AgentToolApproval regionRef={region} title={t("tools.approval")} warning={t("tools.inlineWarning")} tool={label(current.call.name, current.title)} busy={busy}
+          onApprove={() => void resolve(current.id, true)} onDeny={() => void resolve(current.id, false)}
+          {...(current.rememberScope ? { onAlwaysApprove: () => void resolve(current.id, true, true), alwaysLabel: t("tools.allowAlways") } : {})}>
             <PluginApproval
               key={current.id}
               request={current}
@@ -70,33 +55,7 @@ export function ToolApprovals({
                 {t(`tools.remember.${current.rememberScope}`)}
               </p>
             )}
-            <footer>
-              <button
-                className="approval-deny"
-                disabled={busy}
-                onClick={() => void resolve(current.id, false)}
-              >
-                {t("tools.deny")}
-              </button>
-              <button
-                className="approval-allow"
-                disabled={busy}
-                onClick={() => void resolve(current.id, true)}
-              >
-                {t("tools.allow")}
-              </button>
-              {current.rememberScope && (
-                <button
-                  className="approval-always"
-                  disabled={busy}
-                  onClick={() => void resolve(current.id, true, true)}
-                >
-                  {t("tools.allowAlways")}
-                </button>
-              )}
-            </footer>
-          </div>
-        </section>
+        </AgentToolApproval>
       )}
       {!!otherCount && (
         <p className="approval-other" role="status">

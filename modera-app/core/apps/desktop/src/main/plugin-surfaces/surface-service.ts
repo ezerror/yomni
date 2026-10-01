@@ -4,6 +4,7 @@ import {
   BrowserWindow,
   WebContentsView,
   dialog,
+  clipboard,
   type WebContents,
 } from "electron";
 import type {
@@ -17,6 +18,11 @@ import type { PluginService } from "../plugins/plugin-service";
 import type { ConversationService } from "../services/conversation-service";
 import { createFrontendView } from "./create-frontend-view";
 import { ResizeGuideService } from "./resize-guide";
+
+// Ordinary page snapshots/actions can be expensive and must have bounded queues.
+// Real-time terminal input/output uses the ownership-checked terminal port instead.
+const UI_REQUESTS_PER_SECOND = 20;
+const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
   visible?: boolean;
@@ -32,6 +38,11 @@ export interface Surface {
   persistentSession?: boolean;
   ready?: boolean;
   accent?: string;
+  themeSignature?: string;
+  themeRevision?: number;
+  themeRetry?: ReturnType<typeof setTimeout> | undefined;
+  themeRetryCount?: number;
+  themeReady?: boolean;
   pendingBounds?: PluginSurfaceBounds;
   requestTail?: Promise<void>;
   queuedRequests?: number;
@@ -42,6 +53,7 @@ export interface Surface {
 }
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
+  onMounted?: (window: BrowserWindow) => void;
   readonly resizeGuide = new ResizeGuideService();
   async pageScope(
     owner: string,
@@ -273,7 +285,7 @@ export class SurfaceService {
   ): Promise<string> {
     // Resolve the slot from host descriptors; guests cannot select a quota.
     const conversation =
-      "kind" in request
+      "kind" in request || request.projectId !== undefined
         ? null
         : await this.conversations.get(
             request.sessionId as import("@modera/contracts").SessionId,
@@ -282,7 +294,7 @@ export class SurfaceService {
       "kind" in request
         ? "settings"
         : this.plugins
-            .uiList(conversation?.projectId ?? "")
+            .uiList(request.projectId ?? conversation?.projectId ?? "")
             .find((item) => item.id === request.id)?.slot;
     const bucket = (value: string | undefined) =>
       value === "panel"
@@ -340,17 +352,18 @@ export class SurfaceService {
     request: PluginUiRequest | PluginSettingsRequest,
   ): Promise<string> {
     const settings = "kind" in request;
-    const conversation = settings
+    const conversation = settings || request.projectId !== undefined
       ? null
       : await this.conversations.get(
           request.sessionId as import("@modera/contracts").SessionId,
         );
-    if (!settings && !conversation) throw new Error("Conversation unavailable");
+    if (!settings && !conversation && !request.projectId) throw new Error("Conversation unavailable");
+    if (!settings && request.projectId) this.validateProject(request.projectId);
     if (settings && request.projectId !== null)
       this.validateProject(request.projectId);
     const projectId = settings
       ? (request.projectId ?? "")
-      : conversation!.projectId;
+      : request.projectId ?? conversation!.projectId;
     const descriptor = settings
       ? this.plugins
           .settingsList(request.projectId)
@@ -419,6 +432,7 @@ export class SurfaceService {
       this.notifyVisibility(entry);
     }
     parent.contentView.addChildView(view);
+    this.onMounted?.(parent);
     const closed = () => this.dispose(entry);
     bindSurfaceParent(parent, view.webContents, closed);
     view.webContents.on("render-process-gone", closed);
@@ -428,6 +442,13 @@ export class SurfaceService {
     view.webContents.on("responsive", () => {
       delete entry.unresponsiveSince;
       entry.lastPong = Date.now();
+    });
+    view.webContents.on("did-finish-load", () => {
+      delete entry.themeSignature;
+      delete entry.themeReady;
+      entry.view.setVisible(false);
+      if (entry.pendingBounds && this.entries.get(entry.id) === entry)
+        this.layout(entry.parent, entry.id, entry.pendingBounds);
     });
     // Loading errors stay local. No failed plugin promise may tear down the application window.
     void view.webContents
@@ -443,41 +464,69 @@ export class SurfaceService {
     );
     if (!entry) throw new Error("Frontend unavailable");
     entry.ready = true;
+    delete entry.themeSignature;
     if (entry.pendingBounds)
       this.layout(entry.parent, entry.id, entry.pendingBounds);
   }
   layout(parent: BrowserWindow, id: string, bounds: PluginSurfaceBounds): void {
     const entry = this.owned(parent, id);
     entry.pendingBounds = bounds;
+    if (entry.themeReady !== true && !entry.themeRetry && (entry.themeRetryCount ?? 0) < 30) {
+      entry.themeRetryCount = (entry.themeRetryCount ?? 0) + 1;
+      entry.themeRetry = setTimeout(() => {
+        entry.themeRetry = undefined;
+        if (this.entries.get(entry.id) === entry && entry.pendingBounds && !entry.themeReady)
+          this.layout(entry.parent, entry.id, entry.pendingBounds);
+      }, 100);
+    }
+    const themeSignature = JSON.stringify({ mode: bounds.mode, accent: bounds.accent, colors: bounds.colors, themePluginId: bounds.themePluginId, components: bounds.components });
     if (
       bounds.accent &&
-      entry.accent !== bounds.accent &&
+      (entry.themeSignature !== themeSignature || entry.themeReady !== true) &&
       !entry.view.webContents.isLoadingMainFrame()
     ) {
+      entry.themeReady = false;
+      entry.view.setVisible(false);
+      const revision = entry.themeRevision = (entry.themeRevision ?? 0) + 1;
       entry.accent = bounds.accent;
+      entry.themeSignature = themeSignature;
       void entry.view.webContents
         .executeJavaScript(
           `(() => {
-            const key = '__moderaApplyAccent';
-            if (!globalThis[key]) {
-              let accent = '';
-              const apply = () => {
-                for (const element of [document.documentElement, ...document.querySelectorAll('.mu-scope')]) {
-                  for (const name of ['--accent', '--mu-accent', '--settings-primary', '--settings-focus']) {
-                    if (element.style.getPropertyValue(name) !== accent || element.style.getPropertyPriority(name) !== 'important') {
-                      element.style.setProperty(name, accent, 'important');
-                    }
-                  }
-                }
-              };
-              globalThis[key] = (next) => { accent = next; apply(); };
-              new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
+            const revision = ${revision};
+            if ((globalThis.__moderaThemeRevision ?? 0) > revision) return;
+            globalThis.__moderaThemeRevision = revision;
+            const theme = ${JSON.stringify({ mode: bounds.mode ?? "light", accent: bounds.accent, colors: bounds.colors ?? {}, themePluginId: bounds.themePluginId, components: bounds.components })};
+            const map = { page: ['--mu-page','--bg'], card: ['--mu-card','--surface'], control: ['--mu-control','--surface2'], ink: ['--mu-ink','--text'], muted: ['--mu-muted','--text-secondary','--text-muted','--muted'], line: ['--mu-line','--border','--border-strong'], soft: ['--mu-soft','--surface-hover','--hover','--selected'] };
+            Object.assign(map, { sidebar: ['--mu-theme-sidebar'], sidebarActive: ['--mu-theme-sidebar-active'], project: ['--mu-theme-project'], chatTint: ['--mu-theme-chat-tint'], thinking: ['--mu-theme-thinking'], tool: ['--mu-theme-tool'], settings: ['--mu-theme-settings'] });
+            const declarations = ['color-scheme:' + theme.mode + '!important', ...['--accent','--mu-accent','--settings-primary','--settings-focus'].map(name => name + ':' + theme.accent + '!important')];
+            for (const [token, names] of Object.entries(map)) if (theme.colors[token]) for (const name of names) declarations.push(name + ':' + theme.colors[token] + '!important');
+            if (theme.components) {
+              declarations.push('--mu-theme-radius:' + theme.components.radius + 'px!important');
+              declarations.push('--mu-theme-border-width:' + theme.components.borderWidth + 'px!important');
+              declarations.push('--mu-theme-shadow:' + (theme.components.surface !== 'flat' ? '0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)' : 'none') + '!important');
             }
-            globalThis[key](${JSON.stringify(bounds.accent)});
+            let style = document.getElementById('__modera-host-theme');
+            if (!style) { style = document.createElement('style'); style.id = '__modera-host-theme'; document.head.append(style); }
+            const glass = theme.components?.surface === 'glass'
+              ? ' :root,body{background-image:linear-gradient(135deg,color-mix(in srgb,' + theme.colors.page + ' 80%,transparent),color-mix(in srgb,' + theme.colors.soft + ' 70%,transparent))!important}' +
+                ' :is(.mu-card,.df-card,.df-list-row,.df-stat,.mu-panel-dock-surface,.mu-settings-panel,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 78%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:0 8px 24px color-mix(in srgb,' + theme.colors.ink + ' 12%,transparent),inset 0 1px color-mix(in srgb,' + theme.colors.card + ' 70%,white)!important;backdrop-filter:blur(16px) saturate(140%)}'
+              : '';
+            style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}' + glass;
           })()`,
         )
-        .catch(() => {
+        .then(() => {
+          if (entry.themeSignature !== themeSignature || this.entries.get(entry.id) !== entry) return;
+          entry.themeReady = true;
+          entry.themeRetryCount = 0;
+          entry.view.webContents.send("frontend:theme-changed", { mode: bounds.mode ?? "light", accent: bounds.accent!, colors: bounds.colors ?? {}, ...(bounds.themePluginId ? { pluginId: bounds.themePluginId } : {}), ...(bounds.components ? { components: bounds.components } : {}) });
+          if (entry.pendingBounds && this.entries.get(entry.id) === entry)
+            this.layout(entry.parent, entry.id, entry.pendingBounds);
+        })
+        .catch((cause) => {
+          console.error("Plugin theme injection failed", cause);
           delete entry.accent;
+          delete entry.themeSignature;
         });
     }
     const [width = 0, height = 0] = parent.getContentSize();
@@ -501,7 +550,7 @@ export class SurfaceService {
       height: bounds.height,
     });
     if (becomingVisible) entry.lastPong = Date.now();
-    entry.view.setVisible(entry.ready !== false);
+    entry.view.setVisible(entry.ready !== false && entry.themeReady === true);
     this.notifyVisibility(entry);
     for (const attachment of this.attachments) attachment.layout(entry);
   }
@@ -581,6 +630,7 @@ export class SurfaceService {
         locale: entry.request.locale,
         slot: entry.slot,
         view,
+        ...(entry.pendingBounds ? { theme: { mode: entry.pendingBounds.mode ?? "light", accent: entry.pendingBounds.accent ?? "#3978f6", colors: entry.pendingBounds.colors ?? {}, ...(entry.pendingBounds.themePluginId ? { pluginId: entry.pendingBounds.themePluginId } : {}), ...(entry.pendingBounds.components ? { components: entry.pendingBounds.components } : {}) } } : {}),
         ...(entry.stage ? { stage: entry.stage } : {}),
         ...(entry.visible === undefined ? {} : { visible: entry.visible }),
       };
@@ -593,6 +643,16 @@ export class SurfaceService {
       (item) => item.view.webContents === sender,
     );
     if (entry) entry.lastPong = Date.now();
+  }
+  async openConversation(sender: WebContents, sessionId: string): Promise<void> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.slot !== "workbench" || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id)) throw new Error("Workbench unavailable");
+    const conversation = await this.conversations.get(sessionId as import("@modera/contracts").SessionId);
+    if (!conversation || conversation.deletedAt || !this.entries.has(entry.id)) throw new Error("Conversation unavailable");
+    if (conversation.projectId !== entry.projectId && (conversation.projectId === "independent"
+      ? !this.plugins.canSchedule(entry.owner, entry.projectId)
+      : !this.plugins.canSchedule(entry.owner, conversation.projectId) || !this.plugins.uiList(conversation.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner))) throw new Error("Conversation outside workbench scope");
+    entry.parent.webContents.send("surfaces:open-conversation", { projectId: conversation.projectId, sessionId });
   }
   openSettings(sender: WebContents, page = ""): void {
     const entry = [...this.entries.values()].find(
@@ -646,6 +706,41 @@ export class SurfaceService {
     } finally {
       release();
     }
+  }
+  async openFile(sender: WebContents, path: string): Promise<void> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.slot === "tool.approval" || "kind" in entry.request)
+      throw new Error("File navigation unavailable");
+    if (/^(?:[A-Za-z]:|[\\/])/.test(path) || path.includes("\0") || path.split(/[\\/]/).some(part => part === ".." || part.toLowerCase() === ".git"))
+      throw new Error("Expected a workspace-relative file path");
+    const descriptors = this.plugins.uiList(entry.projectId);
+    if (!descriptors.some(item => item.owner === entry.owner && item.id === entry.request.id))
+      throw new Error("Source plugin unavailable");
+    const target = descriptors.find(item => item.slot === "panel" && item.accepts === "file");
+    if (!target) throw new Error("没有可用的文件浏览器 / No file viewer enabled");
+    const release = await this.beginRequest(entry);
+    try {
+      const resource = JSON.stringify({ path });
+      const view = await this.requestUi({ id: target.id, resource, sessionId: entry.request.sessionId, locale: entry.request.locale });
+      if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
+      entry.parent.webContents.send("surfaces:open-panel", { id: target.id, resource, sessionId: entry.request.sessionId, title: view.title });
+    } finally { release(); }
+  }
+  copyText(sender: WebContents, text: string): void {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.parent.isDestroyed() || sender.isDestroyed()) throw Error("Unknown plugin surface");
+    clipboard.writeText(text);
+  }
+  notification(sender: WebContents, operation: "publish" | "update", input: unknown) {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.parent.isDestroyed()) throw Error("Unknown plugin surface");
+    const status = this.plugins.list(entry.projectId).plugins.find(item => item.manifest.id === entry.owner);
+    if (!status?.effectiveEnabled || status.state !== "active" || !status.manifest.permissions.includes("notifications.show")) throw Error("Notification capability unavailable");
+    const service = this.plugins.notifications;
+    if (!service) throw Error("System notifications unavailable");
+    if (operation === "publish") return service.publish(entry.owner, status.manifest.name, input as import("@modera/contracts").NotificationInput, entry.projectId);
+    const value = input as { id: string; patch: Partial<Pick<import("@modera/contracts").NotificationInput, "title" | "body" | "pending">> };
+    return service.update(entry.owner, value.id, value.patch, entry.projectId);
   }
   disposeAll(): void {
     clearInterval(this.watchdog);
@@ -702,7 +797,7 @@ export class SurfaceService {
   private async beginRequest(entry: Surface): Promise<() => void> {
     // Serialize actions and reads: normal overlap is not abusive traffic.
     // Bound queued work and pace bursts instead of rejecting ordinary refreshes.
-    if ((entry.queuedRequests ?? 0) >= 64)
+    if ((entry.queuedRequests ?? 0) >= UI_MAX_QUEUED_REQUESTS)
       throw new Error("Frontend request queue full");
     entry.queuedRequests = (entry.queuedRequests ?? 0) + 1;
     const previous = entry.requestTail;
@@ -716,7 +811,7 @@ export class SurfaceService {
     };
     await previous;
     try {
-      if (entry.calls >= 20 && Date.now() - entry.lastCall < 1000)
+      if (entry.calls >= UI_REQUESTS_PER_SECOND && Date.now() - entry.lastCall < 1000)
         await new Promise((resolve) =>
           setTimeout(resolve, 1000 - (Date.now() - entry.lastCall)),
         );
@@ -734,6 +829,7 @@ export class SurfaceService {
   }
   private dispose(entry: Surface): void {
     if (!this.entries.delete(entry.id)) return;
+    clearTimeout(entry.themeRetry);
     entry.disposeVisibility?.();
     for (const attachment of this.attachments) attachment.close(entry);
     if (!entry.parent.isDestroyed()) {

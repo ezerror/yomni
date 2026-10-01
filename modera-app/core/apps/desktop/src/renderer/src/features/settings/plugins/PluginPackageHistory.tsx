@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginPackageRecord, PluginStatus } from "@modera/contracts";
 import { Button, DialogNotice } from "@modera/ui";
+import { pluginMarketApi } from "../../../app/plugin-api";
 
 export function PluginPackageHistory({
   item,
@@ -18,7 +19,7 @@ export function PluginPackageHistory({
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
-    void window.modera.plugins.market
+    void pluginMarketApi
       .versions(item.manifest.id)
       .then((value) => {
         if (alive) setVersions(value);

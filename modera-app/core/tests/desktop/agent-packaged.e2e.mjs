@@ -74,7 +74,7 @@ try {
   await page.evaluate(async () => {
     await window.modera.plugins.importDirectory();
     const ticket = await window.modera.plugins.prepareEnable("example.pass-through-agent", null, true);
-    await window.modera.plugins.setEnabled("example.pass-through-agent", null, true, ticket.token);
+    await window.modera.plugins.setEnabled("example.pass-through-agent", null, true, ticket.value.token);
   });
   await app.close(); app = undefined;
   await selected("example.pass-through-agent", "example.pass-through-agent.runtime");

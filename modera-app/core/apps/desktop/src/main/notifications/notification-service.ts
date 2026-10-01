@@ -1,0 +1,307 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type {
+  NotificationInput,
+  NotificationRecord,
+  NotificationSnapshot,
+  NotificationActionValues,
+} from "@modera/contracts";
+import { NotificationStore } from "./notification-store";
+
+export const notificationTargetSchema = z.discriminatedUnion("type", [
+  z
+    .object({ type: z.literal("conversation"), sessionId: z.string().uuid() })
+    .strict(),
+  z
+    .object({
+      type: z.literal("file"),
+      path: z
+        .string()
+        .min(1)
+        .max(2000)
+        .refine(
+          (path) =>
+            !/^(?:[A-Za-z]:|[\\/])/.test(path) &&
+            !path.includes("\0") &&
+            !path
+              .split(/[\\/]/)
+              .some((part) => part === ".." || part.toLowerCase() === ".git"),
+          "Expected a workspace-relative file path",
+        ),
+      sessionId: z.string().uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("panel"),
+      id: z.string().min(1).max(200),
+      resource: z.string().max(2000).optional(),
+      sessionId: z.string().uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("settings"),
+      section: z.enum(["general", "notifications", "plugins"]),
+    })
+    .strict(),
+]);
+export const notificationInputSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    body: z.string().max(4000),
+    key: z.string().min(1).max(200).optional(),
+    level: z.enum(["info", "success", "warning", "error"]).optional(),
+    pending: z.boolean().optional(),
+    target: notificationTargetSchema.optional(),
+    interaction: z
+      .object({
+        options: z
+          .array(
+            z
+              .object({
+                id: z.string().min(1).max(200),
+                label: z.string().min(1).max(200),
+              })
+              .strict(),
+          )
+          .max(8)
+          .optional(),
+        multiple: z.boolean().optional(),
+        input: z
+          .object({
+            label: z.string().min(1).max(200),
+            placeholder: z.string().max(200).optional(),
+            maxLength: z.number().int().min(1).max(4000).optional(),
+          })
+          .strict()
+          .optional(),
+        actions: z
+          .array(
+            z
+              .object({
+                id: z.string().min(1).max(200),
+                label: z.string().min(1).max(100),
+                variant: z.enum(["primary", "secondary", "danger"]).optional(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(4),
+      })
+      .strict()
+      .refine(
+        (value) =>
+          new Set(value.actions.map((action) => action.id)).size ===
+            value.actions.length &&
+          new Set(value.options?.map((option) => option.id)).size ===
+            (value.options?.length ?? 0),
+        "Duplicate interaction IDs",
+      )
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (value) => !value.interaction || value.pending === true,
+    "Interactive notifications must be pending",
+  );
+
+/** Persistence and ownership are independent of UI and OS delivery. */
+export class NotificationService {
+  projectLabel?: (projectId: string) => string;
+  /** Viewed requests stay actionable in history without creating a redundant unread badge. */
+  isViewed?: (input: NotificationInput, projectId?: string) => boolean;
+  private listeners = new Set<
+    (snapshot: NotificationSnapshot, notice?: NotificationRecord) => void
+  >();
+  private rates = new Map<string, number[]>();
+  private actions = new Map<
+    string,
+    (values: NotificationActionValues) => void | Promise<void>
+  >();
+  private executing = new Set<string>();
+  private actionKey(source: string, projectId: string | undefined, id: string) {
+    return JSON.stringify([source, projectId, id]);
+  }
+  onAction(
+    source: string,
+    id: string,
+    handler: (values: NotificationActionValues) => void | Promise<void>,
+    projectId?: string,
+  ) {
+    z.string().min(1).max(200).parse(id);
+    const key = this.actionKey(source, projectId, id);
+    if (this.actions.has(key))
+      throw Error("Notification action already registered");
+    this.actions.set(key, handler);
+    return () => {
+      if (this.actions.get(key) === handler) this.actions.delete(key);
+    };
+  }
+  async action(id: string, actionId: string, raw: NotificationActionValues) {
+    const values = z
+      .object({
+        selected: z.array(z.string().max(200)).max(8),
+        text: z.string().max(4000),
+      })
+      .strict()
+      .parse(raw);
+    const item = this.snapshot().items.find((item) => item.id === id);
+    const interaction = item?.interaction;
+    if (
+      !item?.pending ||
+      !interaction?.actions.some((action) => action.id === actionId)
+    )
+      throw Error("此操作已结束或不可用");
+    if (
+      new Set(values.selected).size !== values.selected.length ||
+      values.selected.some(
+        (id) => !interaction.options?.some((option) => option.id === id),
+      ) ||
+      (!interaction.multiple && values.selected.length > 1) ||
+      values.text.length > (interaction.input?.maxLength ?? 0)
+    )
+      throw Error("Invalid notification action values");
+    const handler = this.actions.get(
+      this.actionKey(item.source, item.projectId, actionId),
+    );
+    if (!handler) throw Error("来源插件已停止，请前往对话查看");
+    if (this.executing.has(id)) throw Error("操作正在处理中");
+    this.executing.add(id);
+    try {
+      await handler(values);
+    } finally {
+      this.executing.delete(id);
+    }
+  }
+  constructor(readonly store: NotificationStore) {}
+  async markConversationRead(projectId: string, sessionId: string): Promise<void> {
+    const matches = (item: NotificationRecord) => !item.read && item.projectId === projectId && (item.target?.type === "conversation" || item.target?.type === "panel") && item.target.sessionId === sessionId;
+    if (!this.snapshot().items.some(matches)) return;
+    await this.mutate(next => {
+      for (const item of next.items) if (matches(item)) item.read = true;
+    });
+  }
+  subscribe(
+    listener: (
+      snapshot: NotificationSnapshot,
+      notice?: NotificationRecord,
+    ) => void,
+  ) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  snapshot() {
+    return this.store.snapshot();
+  }
+  private emit(snapshot: NotificationSnapshot, notice?: NotificationRecord) {
+    for (const listener of this.listeners) {
+      try {
+        listener(snapshot, notice);
+      } catch (error) {
+        console.warn(
+          "Notification delivery failed; message remains in history",
+          error,
+        );
+      }
+    }
+  }
+  async publish(
+    source: string,
+    sourceLabel: string,
+    raw: NotificationInput,
+    projectId?: string,
+  ) {
+    const input = notificationInputSchema.parse(raw);
+    let notice!: NotificationRecord;
+    let fresh = false;
+    const snapshot = await this.store.transact((next) => {
+      const existing =
+        input.key &&
+        next.items.find(
+          (item) =>
+            item.source === source &&
+            item.projectId === projectId &&
+            item.key === input.key,
+        );
+      if (existing) {
+        notice = existing;
+        return;
+      }
+      if (source !== "system") {
+        const now = Date.now();
+        const recent = (this.rates.get(source) ?? []).filter(
+          (time) => now - time < 60_000,
+        );
+        if (recent.length >= 60)
+          throw Error("Notification publish limit exceeded (60/minute)");
+        this.rates.set(source, [...recent, now]);
+      }
+      if (
+        next.items.filter((item) => item.source === source && item.pending)
+          .length >= 100
+      )
+        throw new Error("Too many pending notifications");
+      notice = {
+        ...input,
+        id: randomUUID(),
+        source,
+        sourceLabel,
+        projectId,
+        ...(projectId && this.projectLabel
+          ? { projectLabel: this.projectLabel(projectId) }
+          : {}),
+        createdAt: new Date().toISOString(),
+        read: this.isViewed?.(input, projectId) ?? false,
+        pending: input.pending ?? false,
+        level: input.level ?? "info",
+      };
+      next.items.push(notice);
+      fresh = true;
+    });
+    this.emit(snapshot, fresh ? notice : undefined);
+    return structuredClone(notice);
+  }
+  async update(
+    source: string,
+    id: string,
+    raw: Partial<Pick<NotificationInput, "title" | "body" | "pending">>,
+    projectId?: string,
+  ) {
+    const patch = z
+      .object({
+        title: z.string().trim().min(1).max(200).optional(),
+        body: z.string().max(4000).optional(),
+        pending: z.boolean().optional(),
+      })
+      .strict()
+      .parse(raw);
+    const snapshot = await this.store.transact((next) => {
+      const item = next.items.find(
+        (item) =>
+          item.id === id &&
+          item.source === source &&
+          item.projectId === projectId,
+      );
+      if (!item) throw new Error("Notification unavailable to this plugin");
+      Object.assign(item, patch);
+    });
+    this.emit(snapshot);
+  }
+  async mutate(operation: (next: NotificationSnapshot) => void) {
+    this.emit(await this.store.transact(operation));
+  }
+  async settle(source: string, key: string, projectId?: string) {
+    await this.mutate((next) => {
+      for (const item of next.items)
+        if (
+          item.source === source &&
+          item.key === key &&
+          item.projectId === projectId
+        )
+          item.pending = false;
+    });
+  }
+}

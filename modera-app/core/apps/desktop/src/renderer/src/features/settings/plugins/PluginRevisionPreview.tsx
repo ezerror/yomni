@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RevisionPreview } from "@modera/contracts";
 import { Button, DialogNotice } from "@modera/ui";
+import { pluginRevisionApi } from "../../../app/plugin-api";
 
 export function PluginRevisionPreview({ id }: { id: string }) {
   const { t } = useTranslation("core");
@@ -10,7 +11,7 @@ export function PluginRevisionPreview({ id }: { id: string }) {
   const [results, setResults] = useState<RevisionPreview[]>([]);
   useEffect(() => {
     let live = true;
-    void window.modera.plugins.revisions.previews(id).then(
+    void pluginRevisionApi.previews(id).then(
       (value) => {
         if (live) setResults(value);
       },
@@ -26,8 +27,8 @@ export function PluginRevisionPreview({ id }: { id: string }) {
     setBusy(true);
     setError("");
     try {
-      await window.modera.plugins.revisions.preview(id);
-      setResults(await window.modera.plugins.revisions.previews(id));
+      await pluginRevisionApi.preview(id);
+      setResults(await pluginRevisionApi.previews(id));
     } catch (cause) {
       setError(String(cause));
     } finally {

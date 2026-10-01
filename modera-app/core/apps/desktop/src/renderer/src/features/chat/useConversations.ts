@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { moveNewComposerDraft, removeComposerDraft, resetNewComposerDraft } from "../../app/composer-draft-store";
+import { runApi } from "../../app/run-api";
+import { conversationApi } from "../../app/conversation-api";
 import type {
   Conversation,
   ConversationPatch,
@@ -8,7 +11,7 @@ import type {
 } from "@modera/contracts";
 
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
-export function useConversations(projectId: string) {
+export function useConversations(projectId: string, listProjectIds?: readonly string[]) {
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [draftGeneration, setDraftGeneration] = useState(0);
@@ -47,8 +50,8 @@ export function useConversations(projectId: string) {
     const id = activeRef.current?.id;
     const version = selectionVersion.current;
     const [list, conversation] = await Promise.all([
-      window.modera.conversations.list(projectId),
-      id ? window.modera.conversations.get(id) : Promise.resolve(null),
+      listProjectIds ? Promise.all(listProjectIds.map(id => conversationApi.list(id))).then(lists => lists.flat()) : conversationApi.list(projectId),
+      id ? conversationApi.get(id) : Promise.resolve(null),
     ]);
     if (request !== refreshVersion.current || projectRef.current !== projectId)
       return;
@@ -58,12 +61,13 @@ export function useConversations(projectId: string) {
       activeRef.current = conversation;
       setActive(conversation);
     }
-  }, [projectId]);
+  }, [projectId, listProjectIds]);
   useEffect(() => {
     void refresh().catch((cause: unknown) => setError(String(cause)));
   }, [refresh]);
 
   function newDraft(): void {
+    resetNewComposerDraft(projectId);
     setArchived(false);
     selectionVersion.current += 1;
     activeRef.current = null;
@@ -75,7 +79,7 @@ export function useConversations(projectId: string) {
     id: SessionId,
     patch: ConversationPatch,
   ): Promise<void> {
-    await window.modera.conversations.update(id, patch);
+    await conversationApi.update(id, patch);
     if (patch.archived !== undefined && activeRef.current?.id === id) {
       selectionVersion.current += 1;
       activeRef.current = null;
@@ -84,9 +88,13 @@ export function useConversations(projectId: string) {
     }
     await refresh();
   }
-  async function remove(id: SessionId, forgetDerivedData = false): Promise<void> {
+  async function remove(
+    id: SessionId,
+    forgetDerivedData = false,
+  ): Promise<void> {
+    await conversationApi.delete(id, forgetDerivedData);
     cache.current.delete(id);
-    await window.modera.conversations.delete(id, forgetDerivedData);
+    removeComposerDraft(projectId, id);
     if (activeRef.current?.id === id) {
       selectionVersion.current += 1;
       activeRef.current = null;
@@ -104,7 +112,7 @@ export function useConversations(projectId: string) {
       setActive(cached);
     }
     try {
-      const conversation = await window.modera.conversations.get(id);
+      const conversation = await conversationApi.get(id);
       if (version !== selectionVersion.current) return;
       if (!conversation) {
         cache.current.delete(id);
@@ -130,26 +138,32 @@ export function useConversations(projectId: string) {
   ): Promise<void> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
+    const newSession = !activeRef.current;
     const target =
       activeRef.current ??
-      (await window.modera.conversations.create(projectId));
-    if (version === selectionVersion.current) {
-      activeRef.current = target;
-      setActive(target);
-    }
-    await window.modera.runs.start({
+      (await conversationApi.create(projectId));
+    await runApi.start({
       projectId,
       sessionId: target.id,
       content,
       selection,
       attachmentIds,
     });
-    await refresh();
+    if (
+      version === selectionVersion.current &&
+      projectRef.current === projectId
+    ) {
+      if (newSession) moveNewComposerDraft(projectId, target.id);
+      activeRef.current = target;
+      setActive(target);
+    }
+    // The run was accepted. A refresh failure must not restore an already sent request.
+    await refresh().catch((cause: unknown) => setError(String(cause)));
   }
   async function ensureSession(): Promise<void> {
     if (activeRef.current) return;
     const version = selectionVersion.current;
-    const draft = await window.modera.conversations.create(projectId);
+    const draft = await conversationApi.create(projectId);
     if (
       version !== selectionVersion.current ||
       projectRef.current !== projectId
@@ -159,6 +173,19 @@ export function useConversations(projectId: string) {
     setActive(draft);
   }
   return {
+    fork: async (messageId: string, editContent?: string, selection?: ModelSelection) => {
+      const source = activeRef.current;
+      if (!source) throw new Error("Conversation unavailable");
+      const version = selectionVersion.current;
+      const branch = await window.modera.conversations.fork(source.id, projectId, messageId, editContent);
+      if (projectRef.current !== projectId) return;
+      await refresh();
+      if (version === selectionVersion.current) await select(branch.id);
+      if (editContent !== undefined && selection) {
+        try { await runApi.retryQueued({ sessionId: branch.id, projectId, selection }); }
+        finally { await refresh(); }
+      }
+    },
     ensureSession,
     items,
     archived,

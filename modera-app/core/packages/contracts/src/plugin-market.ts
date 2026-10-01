@@ -1,4 +1,5 @@
 import type { PluginManifest } from "./plugins";
+import type { HostResult } from "./host-result";
 
 export interface PluginMarketSource {
   url: string;
@@ -30,9 +31,9 @@ export interface PluginPackageRecord {
 }
 export interface PluginMarketApi {
   snapshot(refresh?: boolean): Promise<PluginMarketSnapshot>;
-  configure(source: PluginMarketSource): Promise<void>;
-  install(id: string, digest: string): Promise<void>;
-  importPackage(): Promise<void>;
-  rollback(id: string, digest: string): Promise<void>;
-  versions(id: string): Promise<PluginPackageRecord[]>;
+  configure(source: PluginMarketSource): Promise<HostResult<void>>;
+  install(id: string, digest: string): Promise<HostResult<void>>;
+  importPackage(): Promise<HostResult<void>>;
+  rollback(id: string, digest: string): Promise<HostResult<void>>;
+  versions(id: string): Promise<HostResult<PluginPackageRecord[]>>;
 }

@@ -117,7 +117,10 @@ export class JsonConversationRepository implements ConversationRepository {
               await writeJson(this.conversationPath(id), tombstone);
             conversation = tombstone;
             await this.purgeDeletedData(conversation);
-          } else await this.historyIndex?.update(conversation);
+          } else {
+            await this.historyIndex?.update(conversation);
+            await this.purgeUnreferencedAttachments(conversation);
+          }
           index.push(this.summary(conversation));
         }
       }
@@ -148,7 +151,10 @@ export class JsonConversationRepository implements ConversationRepository {
     index.push(this.summary(conversation));
     await writeJson(this.indexPath(), index);
     if (conversation.deletedAt) await this.purgeDeletedData(conversation);
-    else await this.historyIndex?.update(conversation);
+    else {
+      await this.historyIndex?.update(conversation);
+      await this.purgeUnreferencedAttachments(conversation);
+    }
   }
 
   private summary(conversation: Conversation): ConversationSummary {
@@ -186,8 +192,16 @@ export class JsonConversationRepository implements ConversationRepository {
     await this.historyIndex?.remove(conversation.id);
     await rm(this.draftPath(conversation.id), { force: true });
     await this.purgeDeletedSession?.(conversation.id);
+    await this.purgeUnreferencedAttachments(conversation);
+  }
+
+  private async purgeUnreferencedAttachments(conversation: Conversation): Promise<void> {
     if (!this.attachmentStorage || !conversation.pendingAttachmentCleanup?.length) return;
     const unreferenced = new Set(conversation.pendingAttachmentCleanup);
+    // A failed cleanup may be retried after this same conversation has attached
+    // one of the IDs again. Its current references are authoritative too.
+    if (!conversation.deletedAt)
+      conversationAttachmentIds(conversation).forEach(id => unreferenced.delete(id));
     // All conversation commits and deletion reconciliation use the same write queue.
     // Read authoritative files, since the shared index may have been interrupted.
     for (const file of await readdir(join(this.rootPath, "conversations"))) {

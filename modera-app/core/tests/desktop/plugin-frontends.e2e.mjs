@@ -80,7 +80,7 @@ try {
       "example.hello",
       null,
       true,
-      ticket.token,
+      ticket.value.token,
     );
   });
   await page.getByRole("button", { name: "你好插件", exact: true }).click();

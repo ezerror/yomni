@@ -5,6 +5,7 @@ import type {
   RunId,
   SessionId,
 } from "./session";
+import type { HostResult } from "./host-result";
 import type {
   DiscoverModelsInput,
   ModelProfile,
@@ -21,10 +22,40 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly notifications: import("./notifications").NotificationsDesktopApi;
+  readonly composer: {
+    list(
+      projectId: string,
+    ): Promise<
+      readonly (import("./composer").ComposerContributionDescriptor & {
+        owner: string;
+      })[]
+    >;
+    call(input: {
+      projectId: string;
+      sessionId?: string;
+      id: string;
+      operation: "search" | "execute" | "resolve";
+      request: import("./composer").ComposerRequest;
+    }): Promise<
+      | import("./composer").ComposerSearchResult
+      | import("./composer").ComposerResolvedContext
+      | readonly import("./composer").ComposerEdit[]
+    >;
+  };
   readonly attachments: {
+    resolve(
+      ids: readonly string[],
+    ): Promise<readonly import("./session").Attachment[]>;
+    thumbnail(id: string): Promise<string | null>;
+    preview(id: string): Promise<string | null>;
     pick(): Promise<readonly import("./session").Attachment[]>;
     upload(
-      files: readonly { name: string; bytes: Uint8Array }[],
+      files: readonly {
+        name: string;
+        bytes: Uint8Array;
+        previewText?: string;
+      }[],
     ): Promise<readonly import("./session").Attachment[]>;
   };
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
@@ -34,57 +65,75 @@ export interface DesktopApi {
       prepare(input: {
         sources: import("./plugin-revisions").RevisionFiles;
         parent?: string;
-      }): Promise<import("./plugin-revisions").PluginRevision>;
+      }): Promise<HostResult<import("./plugin-revisions").PluginRevision>>;
       list(
         pluginId: string,
-      ): Promise<import("./plugin-revisions").PluginRevision[]>;
-      install(revisionId: string): Promise<void>;
-      replace(revisionId: string): Promise<void>;
+      ): Promise<HostResult<import("./plugin-revisions").PluginRevision[]>>;
+      install(revisionId: string): Promise<HostResult<void>>;
+      replace(revisionId: string): Promise<HostResult<void>>;
       preview(
         revisionId: string,
-      ): Promise<import("./plugin-revisions").RevisionPreview | null>;
+      ): Promise<
+        HostResult<import("./plugin-revisions").RevisionPreview | null>
+      >;
       previews(
         revisionId: string,
-      ): Promise<import("./plugin-revisions").RevisionPreview[]>;
+      ): Promise<HostResult<import("./plugin-revisions").RevisionPreview[]>>;
     };
     backgroundTasks(): Promise<readonly import("./plugins").BackgroundTask[]>;
+    backgroundFailures(): Promise<
+      readonly import("./plugins").BackgroundTaskFailure[]
+    >;
+    dismissBackgroundFailure(id: string): Promise<void>;
     settings(
       projectId: string | null,
     ): Promise<readonly import("./plugin-settings").PluginSettingsDescriptor[]>;
     config(
       id: string,
       projectId: string | null,
-    ): Promise<import("./plugin-config").PluginConfigSnapshot>;
+    ): Promise<HostResult<import("./plugin-config").PluginConfigSnapshot>>;
     saveConfig(
       input: import("./plugin-config").PluginConfigUpdate,
-    ): Promise<void>;
+    ): Promise<HostResult<void>>;
     uiList(
       projectId: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
+    workbenches(projectId: string): Promise<readonly (import("./plugin-ui").PluginUiDescriptor & { readonly scopeProjectId: string })[]>;
+    hostRenderer(input: { id: string; projectId: string }): Promise<string>;
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<import("./plugin-ui").PluginUiView>;
     onUiChanged(
       listener: (event: import("./plugin-ui").PluginUiChange) => void,
     ): () => void;
-    importSkill(defaultPath?: string): Promise<void>;
+    importSkill(defaultPath?: string): Promise<HostResult<void>>;
     list(projectId: string): Promise<{
       plugins: readonly import("./plugins").PluginStatus[];
       errors: readonly { id: string; message: string }[];
     }>;
-    importDirectory(): Promise<void>;
+    themeBackground(id: string, projectId: string): Promise<string | null>;
+    hostInjection(
+      id: string,
+      projectId: string,
+    ): Promise<{ script?: string; stylesheet?: string }>;
+    importDirectory(): Promise<HostResult<void>>;
     prepareEnable(
       id: string,
       projectId: string | null,
       enabled: boolean | null,
-    ): Promise<{ token: string; manifest: import("./plugins").PluginManifest }>;
+    ): Promise<
+      HostResult<{
+        token: string;
+        manifest: import("./plugins").PluginManifest;
+      }>
+    >;
     setEnabled(
       id: string,
       projectId: string | null,
       enabled: boolean | null,
       token?: string,
-    ): Promise<void>;
-    remove(id: string): Promise<void>;
+    ): Promise<HostResult<void>>;
+    remove(id: string): Promise<HostResult<void>>;
     translations(
       projectId: string,
     ): Promise<readonly import("./plugins").TranslationContribution[]>;
@@ -98,9 +147,9 @@ export interface DesktopApi {
     list(): Promise<import("./projects").ProjectSnapshot>;
     importDirectory(): Promise<void>;
     createDirectory(name: string): Promise<void>;
-    select(id: string): Promise<void>;
-    rename(id: string, name: string): Promise<void>;
-    remove(id: string): Promise<void>;
+    select(id: string): Promise<HostResult<void>>;
+    rename(id: string, name: string): Promise<HostResult<void>>;
+    remove(id: string): Promise<HostResult<void>>;
   };
   readonly tools: {
     settings(): Promise<import("./tool-settings").ToolSettingsSnapshot>;
@@ -120,6 +169,8 @@ export interface DesktopApi {
     remove(id: string): Promise<void>;
   };
   readonly approvals: {
+    mode(): Promise<import("./mcp").ApprovalMode>;
+    setMode(mode: import("./mcp").ApprovalMode): Promise<void>;
     list(): Promise<readonly ToolApprovalRequest[]>;
     resolve(id: string, allow: boolean, remember?: boolean): Promise<void>;
     remembered(): Promise<readonly import("./mcp").RememberedToolApproval[]>;
@@ -130,12 +181,62 @@ export interface DesktopApi {
     setTheme(theme: "system" | "light" | "dark"): Promise<void>;
   };
   readonly conversations: {
-    list(projectId: string): Promise<readonly ConversationSummary[]>;
+    setBookmark(
+      id: SessionId,
+      projectId: string,
+      messageId: string,
+      bookmarked: boolean,
+    ): Promise<void>;
+    previewMessageDeletion(
+      id: SessionId,
+      projectId: string,
+      messageId: string,
+    ): Promise<
+      HostResult<{
+        messageIds: string[];
+        attachmentIds: string[];
+        revision: string;
+        includesRecovery: boolean;
+      }>
+    >;
+    deleteMessageTurn(
+      id: SessionId,
+      projectId: string,
+      messageId: string,
+      revision: string,
+    ): Promise<HostResult<void>>;
+    fork(
+      id: SessionId,
+      projectId: string,
+      messageId: string,
+      editContent?: string,
+    ): Promise<Conversation>;
+    clearQueuedInputs(
+      id: SessionId,
+      projectId: string,
+      expectedIds: readonly string[],
+      expectedContents?: readonly string[],
+    ): Promise<HostResult<void>>;
+    changeQueuedInput(
+      id: SessionId,
+      projectId: string,
+      messageId: string,
+      change: { content: string } | { remove: true } | { move: "up" | "down" },
+    ): Promise<HostResult<void>>;
+    list(
+      projectId: string,
+    ): Promise<HostResult<readonly ConversationSummary[]>>;
     /** Allocates an unsaved draft; the first user message commits it. */
-    create(projectId: string): Promise<Conversation>;
-    get(id: SessionId): Promise<Conversation | null>;
-    update(id: SessionId, patch: ConversationPatch): Promise<Conversation>;
-    delete(id: SessionId, forgetDerivedData?: boolean): Promise<void>;
+    create(projectId: string | null): Promise<HostResult<Conversation>>;
+    get(id: SessionId): Promise<HostResult<Conversation | null>>;
+    update(
+      id: SessionId,
+      patch: ConversationPatch,
+    ): Promise<HostResult<Conversation>>;
+    delete(
+      id: SessionId,
+      forgetDerivedData?: boolean,
+    ): Promise<HostResult<void>>;
   };
   readonly connections: import("./connections").ConnectionsApi;
   readonly vendorAccounts: {
@@ -177,18 +278,31 @@ export interface DesktopApi {
     discoverModels(input: DiscoverModelsInput): Promise<readonly string[]>;
   };
   readonly runs: {
-    list(): Promise<readonly RunSnapshot[]>;
-    pause(runId: RunId): Promise<boolean>;
-    resume(runId: RunId): Promise<boolean>;
+    interruptWithQueued(
+      input: Omit<StartRunInput, "content" | "attachmentIds"> & {
+        messageId: string;
+      },
+    ): Promise<HostResult<StartedRun>>;
+    retryQueued(
+      input: Omit<StartRunInput, "content" | "attachmentIds">,
+    ): Promise<HostResult<StartedRun>>;
+    steerQueued(input: {
+      runId: RunId;
+      sessionId: SessionId;
+      projectId: string;
+      messageId: string;
+    }): Promise<HostResult<void>>;
+    list(): Promise<HostResult<readonly RunSnapshot[]>>;
     enqueue(input: {
       runId: RunId;
       sessionId: SessionId;
       projectId: string;
       content: string;
       attachmentIds?: readonly string[];
-    }): Promise<void>;
-    start(input: StartRunInput): Promise<StartedRun>;
-    cancel(runId: RunId): Promise<boolean>;
+      timing?: "after-turn" | "steer";
+    }): Promise<HostResult<void>>;
+    start(input: StartRunInput): Promise<HostResult<StartedRun>>;
+    cancel(runId: RunId): Promise<HostResult<boolean>>;
     onEvent(listener: (event: RunEvent) => void): () => void;
   };
 }

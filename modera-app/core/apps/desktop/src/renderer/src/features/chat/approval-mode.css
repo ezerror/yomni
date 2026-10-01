@@ -1,0 +1,12 @@
+.approval-mode-menu { position: relative; flex: none; }
+.approval-mode-menu > summary { display: flex; align-items: center; gap: 5px; list-style: none; cursor: pointer; border-radius: 999px; padding: 6px 9px; color: var(--mu-muted); font-size: 12px; white-space: nowrap; }
+.approval-mode-menu > summary::-webkit-details-marker { display: none; }
+.approval-mode-menu > summary:hover, .approval-mode-menu[open] > summary { background: var(--mu-soft); color: var(--mu-ink); }
+.approval-mode-popover { position: absolute; z-index: 1000; bottom: calc(100% + 8px); left: 0; width: min(370px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--mu-line); border-radius: 16px; background: var(--mu-card); box-shadow: 0 12px 32px #0003; }
+.approval-mode-popover > p { color: var(--mu-muted); font-size: 12px; margin: 7px 10px 9px; }
+.approval-mode-popover > button { width: 100%; display: flex; align-items: flex-start; gap: 11px; text-align: left; border: 0; background: transparent; color: var(--mu-ink); border-radius: 10px; padding: 10px; cursor: pointer; }
+.approval-mode-popover > button:hover, .approval-mode-popover > button.selected { background: var(--mu-soft); }
+.approval-mode-popover > button > span { flex: 1; display: grid; gap: 2px; }
+.approval-mode-popover strong { font-size: 13px; font-weight: 600; }
+.approval-mode-popover small { font-size: 12px; line-height: 1.4; color: var(--mu-muted); }
+.approval-mode-popover > button:last-of-type { color: var(--mu-accent); }

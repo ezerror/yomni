@@ -3,6 +3,7 @@ import type { PluginUiRequest } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import "./frontend.css";
 import { frontendBounds } from "./frontend-layout";
+import { THEME_CHANGE_EVENT, THEME_PACK_CHANGE_EVENT, pluginThemeSnapshot } from "../../app/theme";
 
 /** The placeholder owns layout; a plugin never sends geometry or styles to the application. */
 export function PluginFrontend({
@@ -11,8 +12,7 @@ export function PluginFrontend({
   prewarm = false,
   stage,
 }: {
-  request:
-    PluginUiRequest | import("@modera/contracts").PluginSettingsRequest;
+  request: PluginUiRequest | import("@modera/contracts").PluginSettingsRequest;
   panel?: boolean;
   prewarm?: boolean;
   stage?: import("@modera/contracts").ConversationStageState;
@@ -33,11 +33,15 @@ export function PluginFrontend({
       previous = "",
       hiddenSince = 0;
     let previousStage = "";
+    let theme = pluginThemeSnapshot();
+    let updating = false;
+    let queued = false;
     let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
     setError("");
-    const update = async () => {
+    const updateOnce = async () => {
       if (!alive || mounting) return;
-      const bounds = frontendBounds(element);
+      theme = pluginThemeSnapshot();
+      const bounds = frontendBounds(element, theme);
       const { visible } = bounds;
       if (!id && !visible && !prewarm) return;
       if (!visible && id) {
@@ -53,9 +57,7 @@ export function PluginFrontend({
       if (!id) {
         mounting = true;
         try {
-          const created = await window.modera.surfaces.mount(
-            JSON.parse(key),
-          );
+          const created = await window.modera.surfaces.mount(JSON.parse(key));
           if (!alive) {
             await window.modera.surfaces.close(created);
             return;
@@ -63,6 +65,14 @@ export function PluginFrontend({
           id = created;
           previousStage = "";
           setError("");
+          const mountedBounds = frontendBounds(element, theme);
+          await window.modera.surfaces.layout(created, mountedBounds);
+          previous = JSON.stringify(mountedBounds);
+          const stageState = stageRef.current;
+          if (stageState) {
+            await window.modera.surfaces.updateStage(created, stageState);
+            previousStage = JSON.stringify(stageState);
+          }
         } catch (cause) {
           if (alive) setError(String(cause));
           alive = false;
@@ -95,7 +105,19 @@ export function PluginFrontend({
         }
       }
     };
-    const timer = setInterval(() => void update(), 100);
+    const update = async () => {
+      if (!alive) return;
+      if (updating) { queued = true; return; }
+      updating = true;
+      try { await updateOnce(); }
+      finally {
+        updating = false;
+        if (queued && alive) { queued = false; queueMicrotask(() => void update()); }
+      }
+    };
+    // Resize, scroll and DOM observers handle normal changes immediately.
+    // Keep a slower fallback for native-window visibility changes they miss.
+    const timer = setInterval(() => void update(), 1500);
     const unsubscribe = window.modera.surfaces.onClosed((closed) => {
       if (alive && closed === id) {
         id = "";
@@ -114,14 +136,11 @@ export function PluginFrontend({
           void update();
         });
     };
-    const onScroll = () => {
-      void update();
-    };
+    const onScroll = schedule;
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
+    for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) observer.observe(ancestor, {
       attributes: true,
+      childList: ancestor === document.body,
       attributeFilter: [
         "class",
         "style",
@@ -138,6 +157,13 @@ export function PluginFrontend({
     document.addEventListener("pointerdown", schedule, true);
     document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", schedule);
+    const onThemeChange = () => {
+      theme = pluginThemeSnapshot();
+      previous = "";
+      void update();
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+    window.addEventListener(THEME_PACK_CHANGE_EVENT, onThemeChange);
     void update();
     return () => {
       alive = false;
@@ -149,6 +175,8 @@ export function PluginFrontend({
       resizeObserver.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
+      window.removeEventListener(THEME_PACK_CHANGE_EVENT, onThemeChange);
       document.removeEventListener("scroll", onScroll, true);
       if (id) void window.modera.surfaces.close(id).catch(() => {});
     };

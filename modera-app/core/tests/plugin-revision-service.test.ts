@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -57,6 +57,50 @@ afterEach(async () => {
 });
 
 describe("production revision API", () => {
+  it("distinguishes a missing revision from an empty preview history", async () => {
+    await expect(revisions.previews("11111111-1111-4111-8111-111111111111"))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+    const first = await revisions.prepare({ sources });
+    await expect(revisions.previews(first.id)).resolves.toEqual([]);
+  });
+  it("restores the previous grant when a stopped revision switch fails", async () => {
+    const first = await revisions.prepare({ sources });
+    await revisions.install(first.id);
+    await plugins.setEnabled(id, null, true);
+    await plugins.setEnabled(id, null, false);
+    const next = await revisions.prepare({
+      sources: {
+        ...sources,
+        "plugin.json": JSON.stringify({ ...manifest, version: "2.0.0" }),
+      },
+      parent: first.id,
+    });
+    vi.spyOn(plugins, "refresh")
+      .mockRejectedValueOnce(new Error("composition unavailable"));
+    await expect(revisions.replace(next.id)).rejects.toThrow(
+      "composition unavailable",
+    );
+    expect(plugins.list("").plugins[0]).toMatchObject({
+      revisionId: first.id,
+      granted: true,
+      manifest: { version: "1.0.0" },
+    });
+    const reopened = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      new ToolRegistry(),
+    );
+    try {
+      await reopened.initialize();
+      expect(reopened.list("").plugins[0]).toMatchObject({
+        revisionId: first.id,
+        granted: true,
+        manifest: { version: "1.0.0" },
+      });
+    } finally {
+      await reopened.close();
+    }
+  });
   it("switches stopped revisions and rolls back after activation failure without losing data or configuration", async () => {
     const config = {
       greeting: { type: "string", title: "Greeting", default: "hello" },

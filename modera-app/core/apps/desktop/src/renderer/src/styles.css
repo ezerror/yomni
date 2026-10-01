@@ -195,6 +195,11 @@ select:focus-visible {
   font-size: 13px;
   font-weight: 600;
 }
+.workspace.new-conversation { display: flex; flex-direction: column; overflow: auto; }
+.workspace.new-conversation > .topbar { flex: 0 0 52px; }
+.workspace.new-conversation > .messages { display: none; }
+.workspace.new-conversation > .composer-with-accessory { flex: none; margin-block: auto; overflow: visible; padding-block: 16px; }
+.workspace.new-conversation .empty-state { min-height: 0; margin: 0 0 28px; }
 .run-error,
 .form-status.error {
   color: var(--danger);
@@ -267,7 +272,7 @@ select:focus-visible {
 ::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
-  background: #cbd4df;
+  background: color-mix(in srgb, var(--mu-muted) 52%, transparent);
   background-clip: padding-box;
 }
 @keyframes blink {
@@ -276,33 +281,30 @@ select:focus-visible {
   }
 }
 
-.sidebar {
-  background: linear-gradient(170deg, #fff 10%, #f8faff 100%);
-}
 .brand {
-  color: #2b4774;
+  color: var(--mu-ink);
   letter-spacing: -0.025em;
   font-weight: 650;
   padding-bottom: 4px;
 }
 .new-button {
-  border: 1px solid #e0e9f7;
-  background: var(--accent-soft);
-  color: #4b6f9e;
+  border: 1px solid var(--mu-line);
+  background: var(--mu-soft);
+  color: var(--mu-accent);
   border-radius: 10px;
   transition:
     background 0.15s,
     box-shadow 0.15s;
 }
 .new-button:hover {
-  background: light-dark(#eaf2ff,#303c52);
-  box-shadow: 0 3px 8px #3167b20a;
+  background: color-mix(in srgb, var(--mu-accent) 12%, var(--mu-page));
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--mu-accent) 8%, transparent);
 }
 .topbar {
-  color: #41526c;
+  color: var(--mu-ink);
   font-size: 12px;
   font-weight: 550;
-  background: linear-gradient(100deg, #fff, #fafcfe);
+  background: var(--mu-card);
 }
 .panel-toggle {
   color: #8394ae;
@@ -324,18 +326,11 @@ select:focus-visible {
   background: var(--surface);
   box-shadow: none;
 }
-:root[data-theme="dark"] .workspace {
-  background: #1a1d24;
-}
-:root[data-theme="dark"] .sidebar,
-:root[data-theme="dark"] .topbar {
+:root[data-theme="dark"] .workspace { background: var(--mu-page); }
+:root[data-theme="dark"] .sidebar {
   background: var(--surface);
 }
 :root[data-theme="dark"] .brand,
-:root[data-theme="dark"] .topbar,
-:root[data-theme="dark"] .empty-state h1 {
-  color: var(--text);
-}
 :root[data-theme="dark"] .new-button,
 :root[data-theme="dark"] .conversation.active {
   border-color: var(--border);
@@ -344,15 +339,12 @@ select:focus-visible {
 }
 :root[data-theme="dark"] .action-button,
 :root[data-theme="dark"] .preference-row select,
-:root[data-theme="dark"] .composer,
-:root[data-theme="dark"] .composer textarea,
 :root[data-theme="dark"] .model-selector,
 :root[data-theme="dark"] .thinking-toggle {
   border-color: var(--border);
   background: var(--surface);
   color: var(--text);
 }
-:root[data-theme="dark"] .message-row.user .message-content,
 :root[data-theme="dark"] .markdown-code-bar,
 :root[data-theme="dark"] .markdown .markdown-table-scroll th,
 :root[data-theme="dark"] .markdown :not(pre) > code {
@@ -368,11 +360,10 @@ select:focus-visible {
   background: var(--surface-hover);
 }
 :root[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: #485164;
+  background: color-mix(in srgb, var(--mu-muted) 52%, transparent);
   background-clip: padding-box;
 }
 
-:root[data-theme="dark"] .settings-nav { background: #1a1d24; }
 :root[data-theme="dark"] .new-button:hover { background: var(--accent-soft); }
 
 /* Only the known monochrome assets receive a light-ink variant. */

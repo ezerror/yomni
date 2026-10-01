@@ -14,6 +14,31 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+it("terminal bindings require a declared native panel and enforce revocation on every operation", () => {
+  let enabled = true, writes = 0;
+  const registry = new UiRegistry(() => enabled);
+  const controller = new AbortController();
+  const contribution = {
+    id:"example.term.panel",slot:"panel" as const,frontend:"term",
+    nativeCapabilities:["terminal" as const],requiredPermissions:["process.spawn" as const],
+    render:async()=>({title:"Terminal",children:[]}),
+    bindTerminal:()=>({
+      snapshot:()=>({id:"pty-one",shell:"shell",cwd:"root",raw:"",baseOffset:0,nextCursor:0,alive:true,exitCode:null}),
+      write:()=>{writes++;},resize:()=>{},subscribe:()=>()=>{},
+    }),
+  };
+  expect(()=>new UiRegistry(()=>true).register("example.term",{...contribution,nativeCapabilities:[]},controller.signal)).toThrow();
+  registry.register("example.term",contribution,controller.signal);
+  expect(()=>registry.bindTerminal({id:contribution.id,sessionId:"other",locale:"en"},context)).toThrow();
+  const port=registry.bindTerminal({id:contribution.id,sessionId:"one",locale:"en"},context);
+  port.write("x");
+  expect(writes).toBe(1);
+  enabled=false;
+  expect(()=>port.write("y")).toThrow();
+  enabled=true;
+  controller.abort();
+  expect(()=>port.snapshot()).toThrow();
+});
 it("panel stage references remain within the contributing plugin", () => {
   const registry = new UiRegistry(() => true);
   const panel = {

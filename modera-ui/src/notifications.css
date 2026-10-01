@@ -1,0 +1,240 @@
+.mu-notification-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 16px;
+  border: 1px solid var(--mu-line);
+  border-radius: 16px;
+  background: var(--mu-card);
+  color: var(--mu-ink);
+  box-shadow: 0 3px 12px #00000008;
+  min-width: 0;
+  text-align: left;
+}
+.mu-notification-card[data-state] { padding-bottom: 78px; background: color-mix(in srgb, var(--mu-card) 94%, var(--mu-soft)); }
+.mu-notification-card[data-state] .mu-notification-title strong { color: color-mix(in srgb, var(--mu-ink) 75%, var(--mu-muted)); }
+.mu-notification-state-badge { position: absolute; right: 20px; bottom: 19px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1.5px solid color-mix(in srgb, currentColor 42%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--mu-muted) 5%, transparent); color: var(--mu-muted); box-shadow: none; transform: rotate(-12deg); pointer-events: none; font-size: 14px; line-height: 1.2; letter-spacing: .06em; font-weight: 700; }
+.mu-notification-state-badge[data-state="processed"] { background: color-mix(in srgb, var(--mu-success) 6%, transparent); color: color-mix(in srgb, var(--mu-success) 65%, var(--mu-muted)); }
+.mu-notification-status {
+  display: flex;
+  flex: none;
+  padding-top: 2px;
+  color: var(--mu-muted);
+}
+.mu-notification-card[data-level="success"] .mu-notification-status {
+  color: var(--mu-success);
+}
+.mu-notification-card:is([data-level="warning"], [data-level="error"])
+  .mu-notification-status {
+  color: var(--mu-danger);
+}
+.mu-notification-content {
+  flex: 1;
+  min-width: 0;
+}
+.mu-notification-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mu-notification-title strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mu-notification-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mu-accent);
+  flex: none;
+}
+.mu-notification-content p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--mu-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.mu-notification-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 10px;
+  color: var(--mu-muted);
+}
+.mu-notification-meta > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mu-notification-pending {
+  flex: none;
+  color: var(--mu-accent);
+  background: color-mix(in srgb, var(--mu-accent) 10%, transparent);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.mu-notification-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 11px;
+}
+.mu-notification-actions button {
+  border: 1px solid var(--mu-line);
+  border-radius: 8px;
+  background: var(--mu-control);
+  color: var(--mu-ink);
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.mu-notification-actions button:hover {
+  background: var(--mu-hover);
+}
+.mu-notification-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--mu-muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.mu-notification-close:hover {
+  background: var(--mu-hover);
+}
+.mu-notification-stack {
+  display: grid;
+  gap: 8px;
+}
+.mu-notification-stack[data-expanded="false"] {
+  margin-bottom: 14px;
+}
+.mu-notification-stack-footer {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--mu-muted);
+  padding: 7px 4px;
+  font-size: 12px;
+}
+.mu-notification-stack-footer span {
+  background: var(--mu-accent);
+  color: var(--mu-on-accent, #fff);
+  padding: 1px 6px;
+  border-radius: 12px;
+}
+.mu-notification-banner .mu-notification-card {
+  box-shadow: 0 6px 20px #0002;
+}
+.mu-notification-body {
+  margin-top: 12px;
+}
+.mu-notification-options {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mu-notification-options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--mu-line);
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mu-notification-options label[data-selected="true"] {
+  border-color: var(--mu-accent);
+  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-card));
+}
+.mu-notification-options input {
+  accent-color: var(--mu-accent);
+  flex: none;
+  margin: 2px 0 0;
+}
+.mu-notification-input,
+.mu-notification-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--mu-muted);
+}
+.mu-notification-input textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  min-height: 56px;
+  max-height: 110px;
+  border: 1px solid var(--mu-line);
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: var(--mu-control);
+  color: var(--mu-ink);
+  font: inherit;
+  font-size: 12px;
+}
+.mu-notification-input textarea:focus-visible,
+.mu-notification-options input:focus-visible,
+.mu-notification-actions button:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 2px;
+}
+.mu-notification-actions button[data-variant="primary"] {
+  background: var(--mu-accent);
+  color: var(--mu-on-accent, #fff);
+  border-color: transparent;
+}
+.mu-notification-actions button[data-variant="danger"] {
+  color: var(--mu-danger);
+}
+.mu-notification-actions button {
+  cursor: pointer;
+}
+.mu-notification-actions button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.mu-notification-error {
+  margin-top: 8px;
+  color: var(--mu-danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mu-notification-progress progress {
+  width: 100%;
+  accent-color: var(--mu-accent);
+}
+.mu-notification-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mu-notification-banner {
+  flex: none;
+  max-height: 380px;
+  overflow-y: auto;
+  border-radius: 16px;
+}

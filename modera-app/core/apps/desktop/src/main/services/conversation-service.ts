@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { deletionHistory, messageHistoryRevision, planMessageDeletion } from "./message-deletion";
 import { conversationTombstone } from "./conversation-tombstone";
 import { archiveInterruptedOutput } from "./interrupted-output";
+import { HostError } from "../infrastructure/host-error";
+import { SessionQueueClaims } from "./session-queue-claims";
+import { SessionDraftStore } from "./session-draft-store";
 import {
   commitToolExecution,
   recoverToolExecution,
@@ -36,10 +40,167 @@ export type UnstartedRunReconciliation =
   "absent" | "reconciled" | "terminal" | "deleted" | "conflict";
 
 export class ConversationService {
-  private readonly drafts = new Map<SessionId, Conversation>();
+  private readonly claimedInputs = new SessionQueueClaims();
+
+  claimQueuedInput(id: SessionId, projectId: string, messageId: string): Promise<ChatMessage> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      const message = current.pendingInputs?.find(item => item.id === messageId);
+      if (!message) throw new Error("Queued input already consumed");
+      if (!this.claimedInputs.claim(id, messageId)) throw new Error("Queued input is being processed");
+      return message;
+    });
+  }
+
+  markQueuedInputFailed(id: SessionId, projectId: string, messageId: string, error: string): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current.pendingInputs?.some(item => item.id === messageId)) return;
+      await this.repository.save({ ...current, pendingInputs: current.pendingInputs.map(item => item.id === messageId
+        ? { ...item, queueFailure: { message: error.slice(0, 2000), failedAt: new Date().toISOString() } } : item) });
+    });
+  }
+
+  clearQueuedInputs(id: SessionId, projectId: string, expectedIds: readonly string[], expectedContents?: readonly string[]): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "session-queue", "Conversation unavailable", false);
+      if (current.run && ["starting", "running", "pause-requested", "paused"].includes(current.run.status))
+        throw new HostError("INVALID_STATE", "session-queue", "Stop the current run before clearing the queue", false);
+      const inputs = current.pendingInputs ?? [];
+      if (inputs.length !== expectedIds.length || inputs.some((item, index) => item.id !== expectedIds[index]))
+        throw new HostError("CONFLICT", "session-queue", "Queue changed; review it before clearing", true);
+      if (expectedContents && (expectedContents.length !== inputs.length || inputs.some((item, index) => item.content !== expectedContents[index])))
+        throw new HostError("CONFLICT", "session-queue", "Queue changed; review it before clearing", true);
+      if (inputs.some(item => this.claimedInputs.has(id, item.id)))
+        throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
+      await this.repository.save({ ...current, pendingInputs: [] });
+    });
+  }
+
+  changeQueuedInput(id: SessionId, projectId: string, messageId: string, change: { content?: string; remove?: boolean; move?: "up" | "down"; steer?: true }): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "session-queue", "Conversation unavailable", false);
+      const inputs = [...(current.pendingInputs ?? [])];
+      const index = inputs.findIndex(item => item.id === messageId);
+      if (index < 0) throw new HostError("NOT_FOUND", "session-queue", "Queued input already consumed", false);
+      if (this.claimedInputs.has(id, messageId)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
+      if (change.steer) inputs[index] = { ...inputs[index]!, queueTiming: "steer" };
+      else if (change.remove) inputs.splice(index, 1);
+      else if (change.move) {
+        const target = index + (change.move === "up" ? -1 : 1);
+        if (target < 0 || target >= inputs.length) return;
+        if (this.claimedInputs.has(id, inputs[target]!.id)) throw new HostError("CONFLICT", "session-queue", "Queued input is being processed", true);
+        [inputs[index], inputs[target]] = [inputs[target]!, inputs[index]!];
+      } else if (change.content !== undefined) {
+        if (change.content.length > 100000 || (!change.content.trim() && !inputs[index]!.attachments?.length)) throw new HostError("INVALID_STATE", "session-queue", "Invalid queued content", false);
+        inputs[index] = { ...inputs[index]!, content: change.content };
+      }
+      await this.repository.save({ ...current, pendingInputs: inputs });
+    });
+  }
+  private readonly drafts = new SessionDraftStore();
   private readonly queues = new Map<SessionId, Promise<void>>();
 
   constructor(private readonly repository: ConversationRepository) {}
+
+  previewMessageDeletion(id: SessionId, projectId: string, messageId: string) {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new HostError("NOT_FOUND", "message-deletion", "Conversation unavailable", false);
+      return { ...planMessageDeletion(deletionHistory(current), messageId), revision: messageHistoryRevision(current), includesRecovery: !!current.toolExecution };
+    });
+  }
+
+  deleteMessageTurn(id: SessionId, projectId: string, messageId: string, revision: string): Promise<void> {
+    return this.serialize(id, async () => {
+      const stored = await this.get(id);
+      if (!stored || stored.projectId !== projectId) throw new HostError("NOT_FOUND", "message-deletion", "Conversation unavailable", false);
+      if ((stored.run && !["completed", "cancelled", "failed", "interrupted"].includes(stored.run.status)) || (stored.toolExecution && !stored.run) || this.claimedInputs.hasAny(id))
+        throw new HostError("CONFLICT", "message-deletion-run", "Finish or resolve the current run before deleting messages", true);
+      if (messageHistoryRevision(stored) !== revision) throw new HostError("CONFLICT", "message-deletion-revision", "History changed; review the deletion again", true);
+      const current = deletionHistory(stored);
+      const plan = planMessageDeletion(current, messageId);
+      const removed = new Set(plan.messageIds);
+      const { contextCheckpoint: _checkpoint, run: _run, ...retained } = current;
+      await this.repository.save({
+        ...retained,
+        messages: current.messages.filter(message => !removed.has(message.id)),
+        bookmarkedMessageIds: (current.bookmarkedMessageIds ?? []).filter(id => !removed.has(id)),
+        pendingObservations: [],
+        pendingAttachmentCleanup: [...new Set([...(current.pendingAttachmentCleanup ?? []), ...plan.attachmentIds])],
+        updatedAt: new Date().toISOString(),
+      });
+    });
+  }
+
+  setBookmark(id: SessionId, projectId: string, messageId: string, bookmarked: boolean): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId) throw new Error("Conversation unavailable");
+      if (!current.messages.some(message => message.id === messageId)) throw new Error("Message unavailable");
+      const ids = new Set(current.bookmarkedMessageIds ?? []);
+      if (bookmarked) ids.add(messageId); else ids.delete(messageId);
+      await this.repository.save({ ...current, bookmarkedMessageIds: [...ids] });
+    });
+  }
+
+  fork(id: SessionId, projectId: string, throughMessageId: string,
+    cloneAttachment: (id: string) => Promise<import("@modera/contracts").Attachment>,
+    removeAttachments: (ids: readonly string[]) => Promise<void>,
+    editContent?: string): Promise<Conversation> {
+    return this.serialize(id, async () => {
+      const source = await this.get(id);
+      if (!source || source.projectId !== projectId) throw new Error("Conversation unavailable");
+      const index = source.messages.findIndex(message => message.id === throughMessageId);
+      if (index < 0) throw new Error("Message unavailable");
+      const selected = source.messages[index]!;
+      if (editContent !== undefined && (selected.role !== "user" || editContent.length > 100000 || (!editContent.trim() && !selected.attachments?.length)))
+        throw new Error("Invalid edited user message");
+      const prefix = source.messages.slice(0, index + 1);
+      const pendingTools = new Set<string>();
+      for (const message of prefix) {
+        for (const call of message.toolCalls ?? []) pendingTools.add(call.id);
+        if (message.role === "tool" && message.toolCallId) pendingTools.delete(message.toolCallId);
+      }
+      if (pendingTools.size) throw new Error("Cannot branch inside an unfinished tool round");
+      const copies = new Map<string, import("@modera/contracts").Attachment>();
+      const branchId = randomUUID() as SessionId;
+      try {
+      const messages: ChatMessage[] = [];
+      for (const message of prefix) {
+        const attachments = [];
+        for (const file of message.attachments ?? []) {
+          let copy = copies.get(file.id);
+          if (!copy) { copy = await cloneAttachment(file.id); copies.set(file.id, copy); }
+          attachments.push(copy);
+        }
+        const { queueFailure: _failure, queueTiming: _timing, ...content } = message;
+        messages.push({ ...content, id: randomUUID(), ...(attachments.length ? { attachments } : {}) });
+      }
+      const now = new Date().toISOString();
+      const edited = editContent !== undefined ? { ...messages.pop()!, content: editContent, createdAt: now } : undefined;
+      const branch: Conversation = {
+        id: branchId, projectId, title: source.title,
+        branchedFrom: { sessionId: id, messageId: throughMessageId },
+        createdAt: now, updatedAt: now, messages,
+        ...(edited ? { pendingInputs: [edited] } : {}),
+      };
+      await this.repository.save(branch);
+      return branch;
+      } catch (error) {
+        // A repository can throw after replacing the authoritative JSON but
+        // before updating its index. Never delete a possibly committed copy.
+        try {
+          if (!(await this.repository.get(branchId))) await removeAttachments([...copies.values()].map(file => file.id));
+        } catch (cleanupError) { console.warn("[Branch attachment cleanup]", cleanupError); }
+        throw error;
+      }
+    });
+  }
 
   async list(projectId: string): Promise<readonly ConversationSummary[]> {
     return (await this.repository.list()).filter(
@@ -140,21 +301,16 @@ export class ConversationService {
           : message.content.trim().slice(0, 32) || current.title,
         run,
         updatedAt: message.createdAt,
-        messages: queuedMessageId
-          ? [...archiveInterruptedOutput(current), message]
-          : [
-              ...archiveInterruptedOutput(current),
-              ...(current.pendingInputs ?? []),
-              message,
-            ],
+        messages: [...archiveInterruptedOutput(current), message],
         pendingInputs: queuedMessageId
           ? (current.pendingInputs ?? []).filter(
               (item) => item.id !== queuedMessageId,
             )
-          : [],
+          : current.pendingInputs ?? [],
       };
       await this.repository.save(value);
-      this.drafts.delete(id);
+      this.claimedInputs.clear(id);
+      this.drafts.remove(id);
       return value;
     });
   }
@@ -292,6 +448,7 @@ export class ConversationService {
         },
         updatedAt: now,
       });
+      this.claimedInputs.clear(id);
     });
   }
 
@@ -344,13 +501,22 @@ export class ConversationService {
   update(id: SessionId, patch: ConversationPatch): Promise<Conversation> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      if (!current) throw new Error("对话不存在");
+      if (!current) throw new HostError("NOT_FOUND", "session-update", "对话不存在", false);
       const title = patch.title?.trim();
       if (title !== undefined && (!title || title.length > 120))
-        throw new Error("对话名称应为 1–120 个字符");
+        throw new HostError("INVALID_STATE", "session-update", "对话名称应为 1–120 个字符", false);
       const value = { ...current, ...patch, title: title ?? current.title };
       await this.repository.save(value);
       return value;
+    });
+  }
+
+  setScheduledSource(id: SessionId, source: NonNullable<Conversation["scheduledSource"]>): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.deletedAt) throw new Error("Scheduled conversation unavailable");
+      if (current.scheduledSource && (current.scheduledSource.owner !== source.owner || current.scheduledSource.taskId !== source.taskId)) throw new Error("Conversation belongs to another scheduled task");
+      await this.repository.save({ ...current, scheduledSource: source });
     });
   }
 
@@ -381,7 +547,8 @@ export class ConversationService {
               : {}),
         }),
       );
-      this.drafts.delete(id);
+      this.claimedInputs.clear(id);
+      this.drafts.remove(id);
     });
   }
 
@@ -436,10 +603,13 @@ export class ConversationService {
       messages: [],
     };
     // A new conversation is only a draft. Its first user message is the commit point.
-    this.drafts.set(conversation.id, conversation);
-    if (this.drafts.size > 100)
-      this.drafts.delete(this.drafts.keys().next().value!);
+    this.drafts.add(conversation);
     return conversation;
+  }
+
+  /** Discard only unsaved new conversations after their project has been removed. */
+  discardDrafts(projectId: string): void {
+    this.drafts.discardProject(projectId);
   }
 
   appendMessage(
@@ -474,15 +644,10 @@ export class ConversationService {
         ...current,
         title,
         updatedAt: message.createdAt,
-        messages: [
-          ...current.messages,
-          ...(message.role === "user" ? (current.pendingInputs ?? []) : []),
-          message,
-        ],
-        ...(message.role === "user" ? { pendingInputs: [] } : {}),
+        messages: [...current.messages, message],
       };
       await this.repository.save(conversation);
-      this.drafts.delete(id);
+      this.drafts.remove(id);
       return conversation;
     });
   }
@@ -513,6 +678,7 @@ export class ConversationService {
             }
           : {}),
       });
+      this.claimedInputs.releaseMany(id, messages.map(message => message.id));
     });
   }
 
@@ -574,12 +740,23 @@ export class ConversationService {
   readPendingInputs(
     id: SessionId,
     closeIfEmpty: () => void,
+    claim = true,
+    limit = Number.POSITIVE_INFINITY,
+    mode: "all" | "steer" = "all",
   ): Promise<readonly ChatMessage[]> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
-      const inputs = current?.pendingInputs ?? [];
+      const pending = current?.pendingInputs ?? [];
+      const inputs = (mode === "steer" ? pending.filter(item => item.queueTiming === "steer") : pending).slice(0, limit);
+      if (claim && inputs.length) this.claimedInputs.claimMany(id, inputs.map(item => item.id));
       if (!inputs.length) closeIfEmpty();
       return inputs; // Acknowledge only when appendToolTurn atomically persists them.
+    });
+  }
+
+  releaseQueuedInput(id: SessionId, messageId: string): Promise<void> {
+    return this.serialize(id, async () => {
+      this.claimedInputs.release(id, messageId);
     });
   }
 

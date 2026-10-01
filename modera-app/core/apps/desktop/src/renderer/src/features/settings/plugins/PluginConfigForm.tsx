@@ -7,6 +7,7 @@ import {
   type PluginConfigValues,
 } from "@modera/contracts";
 import { Button, DialogNotice, Input, Select, Switch } from "@modera/ui";
+import { pluginApi } from "../../../app/plugin-api";
 
 export function PluginConfigForm({
   manifest,
@@ -61,8 +62,7 @@ function ConfigEditor({
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     let active = true;
-    window.modera.plugins
-      .config(manifest.id, scope)
+    pluginApi.config(manifest.id, scope)
       .then((value) => {
         if (active) {
           setSnapshot(value);
@@ -81,7 +81,7 @@ function ConfigEditor({
     JSON.stringify(Object.entries(draft).sort()) !==
       JSON.stringify(Object.entries(snapshot.overrides).sort());
   const refresh = async () => {
-    const next = await window.modera.plugins.config(manifest.id, scope);
+    const next = await pluginApi.config(manifest.id, scope);
     setSnapshot(next);
     setDraft(next.overrides);
   };
@@ -91,7 +91,7 @@ function ConfigEditor({
     setError("");
     setSaved(false);
     try {
-      await window.modera.plugins.saveConfig({
+      await pluginApi.saveConfig({
         id: manifest.id,
         projectId: scope,
         revision: snapshot.revision,
@@ -114,7 +114,7 @@ function ConfigEditor({
         setError("");
         setSaved(false);
         try {
-          await window.modera.plugins.saveConfig({
+          await pluginApi.saveConfig({
             id: manifest.id,
             projectId: scope,
             revision: snapshot.revision,

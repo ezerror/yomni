@@ -11,6 +11,7 @@ import { discoverClis } from "./discovery";
 import { createAdapters } from "./adapters/registry";
 
 export class ConnectionService {
+  approvalMode: () => import("@modera/contracts").ApprovalMode = () => "ask";
   private readonly registry = new Map<string, ConnectionAdapter>();
   image: RuntimePorts["image"];
   file: RuntimePorts["file"];
@@ -144,6 +145,7 @@ export class ConnectionService {
       load: (session) => this.store.loadBinding(id, session),
       save: (session, binding) => this.store.saveBinding(id, session, binding),
       approve: (params, context) => this.approve(params, context),
+      approvalMode: () => this.approvalMode(),
     });
   }
   close() {

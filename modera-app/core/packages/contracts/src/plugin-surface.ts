@@ -21,21 +21,47 @@ export interface PluginSurfaceSnapshot {
   locale: string;
   slot: string;
   view: PluginUiView;
+  /** Host-owned presentation state; plugins may render against it but cannot change it. */
+  theme?: PluginSurfaceTheme;
+}
+export interface PluginSurfaceTheme {
+  pluginId?: string;
+  mode: "light" | "dark";
+  accent: string;
+  colors: NonNullable<PluginSurfaceBounds["colors"]>;
+  components?: import("./plugins").PluginThemeDefinition["components"];
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
+  /** Owner and project are derived by the host from the current surface. */
+  notifications: {
+    publish(input: import("./notifications").NotificationInput): Promise<import("./notifications").NotificationRecord>;
+    update(id: string, patch: Partial<Pick<import("./notifications").NotificationInput, "title" | "body" | "pending">>): Promise<void>;
+  };
   openSettings(page?: string): Promise<void>;
+  /** User navigation only; host validates the destination belongs to this surface's project. */
+  openConversation(sessionId: string): Promise<void>;
   ready(): Promise<void>;
   settings: import("./plugin-settings").PluginSettingsApi;
   openPanel(id: string, resource?: string): Promise<void>;
+  /** Route a workspace-relative file to the active file-viewing plugin. */
+  openFile(path: string): Promise<void>;
+  /** Write-only host clipboard access; no clipboard read authority. */
+  copyText(text: string): Promise<void>;
   webPreview: import("./web-preview").WebPreviewApi;
   terminal: import("./terminal").TerminalApi;
   onChanged(listener: () => void): () => void;
+  /** Fires only when the host commits a new theme; registration returns a disposer. */
+  onThemeChanged(listener: (theme: PluginSurfaceTheme) => void): () => void;
   snapshot(): Promise<PluginSurfaceSnapshot>;
   action(id: string, value?: string): Promise<PluginSurfaceSnapshot>;
 }
 export interface PluginSurfaceBounds {
+  themePluginId?: string | undefined;
+  components?: import("./plugins").PluginThemeDefinition["components"] | undefined;
+  mode?: "light" | "dark" | undefined;
   accent?: string | undefined;
+  colors?: Readonly<{ page?: string | undefined; card?: string | undefined; control?: string | undefined; ink?: string | undefined; muted?: string | undefined; line?: string | undefined; soft?: string | undefined; sidebar?: string | undefined; sidebarActive?: string | undefined; project?: string | undefined; chatTint?: string | undefined; thinking?: string | undefined; tool?: string | undefined; settings?: string | undefined }> | undefined;
   x: number;
   y: number;
   width: number;
@@ -49,6 +75,7 @@ export interface PluginResizeGuideBounds {
   height: number;
 }
 export interface PluginSurfaceApi {
+  onOpenConversation(listener: (value: { projectId: string; sessionId: string }) => void): () => void;
   stageDocument(request: { id: string; projectId: string }): Promise<string>;
   document(html: string): Promise<string>;
   releaseDocument(url: string): Promise<void>;

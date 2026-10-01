@@ -2,6 +2,7 @@ import type { PluginPermission, ToolContext } from "./plugins";
 
 /** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
 export type PluginUiNode =
+  | { type: "table"; caption?: string; columns: readonly string[]; rows: readonly (readonly string[])[] }
   | { type: "skill-import"; label: string; path: string }
   | {
       type: "conversation-link";
@@ -119,6 +120,8 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
+  /** Full application workbench; its frontend owns optional sidebar and main content. */
+  workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files"; order?: number; locales?: import("./localization").MetadataLocales };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */
   stageId?: string;
   /** Plugin-owned immersive conversation presentation. */
@@ -149,6 +152,8 @@ export interface PluginUiDescriptor {
   };
   /** Key from manifest.frontends. Omit for portable declarative components. */
   frontend?: string;
+  /** Named host React module. Available only to trusted bundled plugins. */
+  hostRenderer?: string;
   /** Opt-in action shown in the empty sidebar launcher. */
   launcher?: {
     image?: string;
@@ -168,7 +173,8 @@ export interface PluginUiDescriptor {
     | "conversation.stage"
     | "tool.result"
     | "tool.approval"
-    | "panel";
+    | "panel"
+    | "workbench";
   /** Capability routing, not a dependency on a particular plugin ID. */
   accepts?: "web" | "file";
   /** Persist page cookies in an owner-specific browser session. */
@@ -179,6 +185,8 @@ export interface PluginUiDescriptor {
   icon?: "checklist" | "box";
 }
 export interface PluginUiRequest {
+  /** Project-scoped workbench requests use an empty sessionId, without creating a conversation. */
+  projectId?: string;
   resource?: string;
   toolCallId?: string;
   approvalId?: string;
@@ -188,12 +196,31 @@ export interface PluginUiRequest {
   tool?: { name: string; input: unknown; result?: string };
   action?: { id: string; value?: string };
 }
+/** Props passed directly to a trusted plugin's React tool renderer. */
+export interface PluginToolRendererProps {
+  call: { id: string; name: string; input: unknown };
+  result?: string;
+  state: "running" | "done" | "failed" | "interrupted";
+  title: string;
+  locale: "zh" | "en";
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  /** Business snapshot from the contribution; React owns its presentation. */
+  data?: unknown;
+  busy?: boolean;
+  error?: string;
+  /** Uses the contribution's declared actions and the current tool/session binding. */
+  act?(action: string, value?: string): Promise<boolean>;
+  openSlot?(id: string): void;
+}
 export interface PluginUiContribution extends Omit<
   PluginUiDescriptor,
   "owner"
 > {
   requiredPermissions: readonly PluginPermission[];
   actions?: readonly string[];
+  /** Real-time PTY binding; requires panel + terminal native capability. */
+  bindTerminal?(request: PluginUiRequest, context: ToolContext): import("./terminal").PluginTerminalPort;
   render(request: PluginUiRequest, context: ToolContext): Promise<PluginUiView>;
   act?(
     action: { id: string; value?: string },

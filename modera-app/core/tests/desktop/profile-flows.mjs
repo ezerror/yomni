@@ -9,7 +9,7 @@ export async function openApiSettings(page, screenshotPath) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   if (screenshotPath) await page.screenshot({ path: screenshotPath });
   await page
-    .getByRole("navigation", { name: "设置分类" })
+    .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
     .click();
 }
@@ -66,9 +66,9 @@ export async function exerciseApiManagement(page, screenshotPath) {
   );
   const result = await page.evaluate(async () => {
     const [profile] = await window.modera.models.listProfiles();
-    const draft = await window.modera.conversations.create("default");
+    const draft = await window.modera.conversations.create("default").then((result) => result.value);
     try {
-      await window.modera.runs.start({
+      const started = await window.modera.runs.start({
         projectId: "default",
         sessionId: draft.id,
         content: "must not run",
@@ -78,14 +78,14 @@ export async function exerciseApiManagement(page, screenshotPath) {
           reasoningEffort: "none",
         },
       });
-      return "unexpected success";
+      return started.ok ? "unexpected success" : started.error.message;
     } catch (error) {
       return String(error);
     }
   });
   assert.match(result, /已禁用/);
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default")))
+    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
       .length,
     0,
   );

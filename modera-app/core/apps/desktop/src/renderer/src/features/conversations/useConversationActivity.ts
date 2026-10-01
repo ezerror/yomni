@@ -1,8 +1,9 @@
 import { subscribeRuns } from "../chat/run-subscription";
+import { runApi } from "../../app/run-api";
 import { useEffect, useRef, useState } from "react";
 export function useConversationActivity() {
   const [states, setStates] = useState<
-    Record<string, "running" | "waiting" | "failed" | "paused">
+    Record<string, "running" | "waiting" | "failed">
   >({});
   const interactions = useRef(new Set<string>());
   useEffect(() => {
@@ -13,15 +14,12 @@ export function useConversationActivity() {
       if (!alive) return;
       const restored: Record<
         string,
-        "running" | "waiting" | "failed" | "paused"
+        "running" | "waiting" | "failed"
       > = {};
       for (const run of runs) {
         if (run.status === "interrupted" || run.status === "failed")
           restored[run.sessionId] = "failed";
-        else if (run.status === "paused") restored[run.sessionId] = "paused";
-        else if (
-          ["starting", "running", "pause-requested"].includes(run.status)
-        )
+        else if (["starting", "running"].includes(run.status))
           restored[run.sessionId] = "running";
       }
       setStates(restored);
@@ -42,11 +40,10 @@ export function useConversationActivity() {
     const offPlugins = window.modera.plugins.onUiChanged((e) => {
       if (!e.sessionId) void definitions().catch(() => {});
     });
-    const off = subscribeRuns(window.modera.runs, restore, (event) => {
+    const off = subscribeRuns(runApi, restore, (event) => {
       if (
         ![
           "run.started",
-          "run.pause",
           "run.completed",
           "run.failed",
           "run.cancelled",
@@ -60,10 +57,7 @@ export function useConversationActivity() {
         if (event.type === "run.completed" || event.type === "run.cancelled")
           delete next[event.sessionId];
         else if (event.type === "run.failed") next[event.sessionId] = "failed";
-        else if (event.type === "run.pause") {
-          if (event.state === "paused") next[event.sessionId] = "paused";
-          else if (event.state === "running") next[event.sessionId] = "running";
-        } else
+        else
           next[event.sessionId] =
             event.type === "tool.started" &&
             interactions.current.has(event.call.name)

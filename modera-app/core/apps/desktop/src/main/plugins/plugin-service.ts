@@ -1,6 +1,10 @@
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
 import {
+  notificationExtension,
+} from "./notification-extension";
+import { schedulingExtension } from "./scheduling-extension";
+import {
   mkdir,
   realpath,
   writeFile,
@@ -23,6 +27,7 @@ import {
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import type { ToolRegistry } from "@modera/agent-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { HostError } from "../infrastructure/host-error";
 import { localPluginSource } from "./local-plugin-source";
 import { scanPluginDirectories } from "./plugin-directory";
 import { localSkillSource } from "./local-skill-source";
@@ -54,6 +59,9 @@ interface ImportRecord {
 interface Preferences {
   removedBundled?: string[];
   legacyAdopted?: string[];
+  pendingConfigCleanup?: string[];
+  pendingGrantRevocation?: string[];
+  pendingCompositionDisable?: string[];
   installed: ImportRecord[];
   global?: Record<string, boolean>;
   projects?: Record<string, Record<string, boolean>>;
@@ -80,6 +88,9 @@ export interface PluginServiceOptions {
 }
 
 export class PluginService {
+  notifications?: import("../notifications/notification-service").NotificationService;
+  private readonly pendingUninstallRefresh = new Set<string>();
+  scheduling: import("@modera/contracts").PluginSchedulingApi | undefined;
   revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
   requestObservation?: (
     owner: string,
@@ -112,6 +123,9 @@ export class PluginService {
   ) {
     return this.runtime.observeRun(event, generate, signal, owner);
   }
+  beginRunChanges(context: import("@modera/contracts").RunChangesContext) {
+    return this.runtime.agent.runChanges.begin(context);
+  }
   observationSchedule(
     items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
   ) {
@@ -134,6 +148,12 @@ export class PluginService {
   backgroundTasks() {
     return this.runtime.backgroundTasks();
   }
+  backgroundFailures() {
+    return this.runtime.backgroundFailures();
+  }
+  dismissBackgroundFailure(id: string): void {
+    this.runtime.dismissBackgroundFailure(id);
+  }
   webPages:
     | ((
         owner: string,
@@ -151,9 +171,7 @@ export class PluginService {
       ) => Promise<void>)
     | undefined;
   readonly config: PluginConfigStore;
-  async updateConfig(
-    input: import("@modera/contracts").PluginConfigUpdate,
-  ) {
+  async updateConfig(input: import("@modera/contracts").PluginConfigUpdate) {
     await this.config.update(input);
     await this.refresh();
     this.notify({ owner: input.id });
@@ -190,6 +208,55 @@ export class PluginService {
           throw new Error("Frontend disabled");
         return source.readFrontend!(name, path);
       },
+    };
+  }
+  async themeBackground(
+    owner: string,
+    projectId: string,
+  ): Promise<string | null> {
+    const background = this.sources.get(owner)?.manifest.theme?.chatBackground;
+    if (!background) return null;
+    const asset = await this.frontend(
+      owner,
+      projectId,
+      background.frontend,
+    ).read(background.asset);
+    if (!/^image\/(?:png|jpeg|webp)$/.test(asset.mime))
+      throw new Error("Theme background must be an image");
+    return `data:${asset.mime};base64,${Buffer.from(asset.body).toString("base64")}`;
+  }
+  /** Deliberately privileged: these bytes run in the host renderer after an exact-manifest grant. */
+  async hostInjection(
+    owner: string,
+    projectId: string,
+  ): Promise<{ script?: string; stylesheet?: string }> {
+    const source = this.sources.get(owner);
+    const injection = source?.manifest.hostInjection;
+    if (
+      !source ||
+      !injection ||
+      !this.isGranted(owner, source) ||
+      !this.runtime.available(owner, projectId) ||
+      !source.manifest.permissions.includes("host.inject")
+    )
+      throw new Error("Host injection unavailable");
+    const read = async (path: string, mime: string) => {
+      const asset = await this.frontend(
+        owner,
+        projectId,
+        injection.frontend,
+      ).read(path);
+      if (asset.mime !== mime)
+        throw new Error("Host injection asset type mismatch");
+      return Buffer.from(asset.body).toString("utf8");
+    };
+    return {
+      ...(injection.script
+        ? { script: await read(injection.script, "text/javascript") }
+        : {}),
+      ...(injection.stylesheet
+        ? { stylesheet: await read(injection.stylesheet, "text/css") }
+        : {}),
     };
   }
   private listeners = new Set<
@@ -242,13 +309,28 @@ export class PluginService {
       this.listeners.delete(listener);
     };
   }
-  private notify(
-    event: import("@modera/contracts").PluginUiChange = {},
-  ): void {
+  private notify(event: import("@modera/contracts").PluginUiChange = {}): void {
     for (const listener of this.listeners) listener(event);
   }
   uiList(projectId: string) {
     return this.runtime.ui.list(projectId);
+  }
+  canSchedule(owner: string, projectId: string): boolean {
+    return !!this.sources.get(owner)?.manifest.permissions.includes("runs.schedule") && this.runtime.available(owner, projectId);
+  }
+  bindTerminal(request: import("@modera/contracts").PluginUiRequest, context: import("@modera/contracts").ToolContext) {
+    return this.runtime.ui.bindTerminal(request,context);
+  }
+  composerList(projectId: string) {
+    return this.runtime.composer.list(projectId);
+  }
+  composerCall(
+    id: string,
+    operation: "search" | "execute" | "resolve",
+    request: import("@modera/contracts").ComposerRequest,
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    return this.runtime.composer.call(id, operation, request, context);
   }
   async uiRequest(
     request: import("@modera/contracts").PluginUiRequest,
@@ -293,7 +375,13 @@ export class PluginService {
     this.grants = new GrantLedger(options.grantsFile ?? `${file}.grants.json`);
     this.config = new PluginConfigStore(file + ".config.json", (id) => {
       const source = this.sources.get(id);
-      if (!source) throw new Error("Plugin not found");
+      if (!source)
+        throw new HostError(
+          "NOT_FOUND",
+          "plugin-config",
+          "Plugin not found",
+          false,
+        );
       return source.manifest;
     });
     this.runtime = new PluginRuntime(
@@ -372,12 +460,55 @@ export class PluginService {
           return this.panels(id, panelId, resource, context, true);
         },
       }),
+      [
+        notificationExtension(
+          (id, projectId) => this.runtime.available(id, projectId),
+          () => this.notifications,
+        ),
+        schedulingExtension(
+          (id, projectId) => this.runtime.available(id, projectId),
+          () => this.scheduling,
+        ),
+      ],
     );
   }
   async initialize(): Promise<void> {
     await this.config.initialize();
     await this.grants.initialize();
     this.prefs = await readJson(this.file, { installed: [] });
+    for (const id of this.prefs.pendingCompositionDisable ?? []) {
+      try {
+        await this.settleCompositionDisable(id);
+      } catch (cause) {
+        console.error(
+          "[PluginService] deferred composition disable failed",
+          id,
+          cause,
+        );
+      }
+    }
+    for (const id of this.prefs.pendingGrantRevocation ?? []) {
+      try {
+        await this.settleGrantRevocation(id);
+      } catch (cause) {
+        console.error(
+          "[PluginService] deferred grant revocation failed",
+          id,
+          cause,
+        );
+      }
+    }
+    for (const id of this.prefs.pendingConfigCleanup ?? []) {
+      try {
+        await this.settleConfigCleanup(id);
+      } catch (cause) {
+        console.error(
+          "[PluginService] deferred config cleanup failed",
+          id,
+          cause,
+        );
+      }
+    }
     for (const source of this.supplied) this.register(source, "installed");
     const scanned = await scanPluginDirectories(
       this.options.pluginDirectories ?? [],
@@ -580,7 +711,92 @@ export class PluginService {
     this.sources.set(source.manifest.id, source);
     this.origins.set(source.manifest.id, origin);
   }
+  private async savePreferences(next: Preferences): Promise<void> {
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
+  private uninstallAwaitingRuntimeRemoval(id: string): boolean {
+    return (
+      this.sources.has(id) &&
+      !this.prefs.installed.some((item) => item.id === id) &&
+      !!(
+        this.prefs.pendingCompositionDisable?.includes(id) ||
+        this.prefs.pendingGrantRevocation?.includes(id)
+      )
+    );
+  }
+  private async settleConfigCleanup(id: string): Promise<void> {
+    if (!this.prefs.pendingConfigCleanup?.includes(id)) return;
+    await this.config.forget({ pluginId: id });
+    const next: Preferences = {
+      ...this.prefs,
+      pendingConfigCleanup: this.prefs.pendingConfigCleanup.filter(
+        (pending) => pending !== id,
+      ),
+    };
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
+  private async settleGrantRevocation(id: string): Promise<void> {
+    if (!this.prefs.pendingGrantRevocation?.includes(id)) return;
+    await this.grants.revoke(id);
+    const next: Preferences = {
+      ...this.prefs,
+      pendingGrantRevocation: this.prefs.pendingGrantRevocation.filter(
+        (pending) => pending !== id,
+      ),
+    };
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
+  private async settleCompositionDisable(id: string): Promise<void> {
+    if (!this.prefs.pendingCompositionDisable?.includes(id)) return;
+    await this.writeLayer(this.globalCompositionPath, id, false);
+    // A project-level `true` outranks the global `false`. Clear every known
+    // override before considering the uninstall cleanup complete. The pending
+    // marker remains durable if any layer fails and replay is idempotent.
+    for (const project of this.options.projects?.() ?? [])
+      await this.writeLayer(
+        join(project.path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
+        id,
+        null,
+      );
+    const next: Preferences = {
+      ...this.prefs,
+      pendingCompositionDisable: this.prefs.pendingCompositionDisable.filter(
+        (pending) => pending !== id,
+      ),
+    };
+    await writeJson(this.file, next);
+    this.prefs = next;
+  }
+  async hostRenderer(
+    owner: string,
+    projectId: string,
+    name: string,
+  ): Promise<string> {
+    const source = this.sources.get(owner);
+    const definition = source?.manifest.hostRenderers?.[name];
+    if (
+      !this.trustedBundled.has(owner) ||
+      this.origins.get(owner) !== "bundled" ||
+      !this.runtime.available(owner, projectId) ||
+      !definition ||
+      !source?.readFrontend
+    )
+      throw new Error("Trusted host renderer unavailable");
+    const asset = await source.readFrontend(name, definition.entry);
+    if (asset.mime !== "text/javascript" || asset.body.byteLength > 512_000)
+      throw new Error("Invalid host renderer module");
+    return new TextDecoder().decode(asset.body);
+  }
   private isGranted(id: string, source: PluginSource): boolean {
+    if (
+      this.prefs.pendingCompositionDisable?.includes(id) ||
+      this.prefs.pendingGrantRevocation?.includes(id) ||
+      this.prefs.pendingConfigCleanup?.includes(id)
+    )
+      return false;
     return (
       (this.trustedBundled.has(id) && this.origins.get(id) === "bundled") ||
       this.grants.isGranted(id, source.manifest)
@@ -690,9 +906,7 @@ export class PluginService {
         const globalEntry = global?.plugins[id];
         const scopedEntry = scoped?.plugins[id];
         const source = this.sources.get(id);
-        const granted = source
-          ? this.isGranted(id, source)
-          : false;
+        const granted = source ? this.isGranted(id, source) : false;
         return {
           ...item,
           ...(this.prefs.installed.find((record) => record.id === id)?.package
@@ -772,11 +986,26 @@ export class PluginService {
         ? localSkillSource(root)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
+      if (this.pendingUninstallRefresh.has(id))
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-lifecycle",
+          "Plugin uninstall refresh must be retried before reinstall",
+          false,
+        );
       if (
         this.sources.has(id) ||
         this.prefs.installed.some((item) => item.id === id)
       )
-        throw new Error("Plugin already installed: " + id);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-catalog",
+          "Plugin already installed: " + id,
+          false,
+        );
+      await this.settleCompositionDisable(id);
+      await this.settleGrantRevocation(id);
+      await this.settleConfigCleanup(id);
       const next: Preferences = {
         ...this.prefs,
         installed: [
@@ -795,10 +1024,36 @@ export class PluginService {
         await this.grants.revoke(id);
         await this.writeLayer(this.globalCompositionPath, id, false);
       }
-      await writeJson(this.file, next);
-      this.prefs = next;
-      this.register(source, "installed");
-      await this.refresh();
+      let registered = false;
+      try {
+        this.register(source, "installed");
+        registered = true;
+        await this.refresh();
+        await writeJson(this.file, next);
+        this.prefs = next;
+      } catch (cause) {
+        if (registered) {
+          const rollbackErrors: unknown[] = [];
+          try {
+            await this.runtime.remove(id);
+          } catch (error) {
+            rollbackErrors.push(error);
+          }
+          this.sources.delete(id);
+          this.origins.delete(id);
+          try {
+            await this.refresh();
+          } catch (error) {
+            rollbackErrors.push(error);
+          }
+          if (rollbackErrors.length)
+            throw new AggregateError(
+              [cause, ...rollbackErrors],
+              "Plugin import and rollback failed",
+            );
+        }
+        throw cause;
+      }
     });
   }
   /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
@@ -816,8 +1071,28 @@ export class PluginService {
         record.treeDigest,
       );
       const id = source.manifest.id;
+      if (this.pendingUninstallRefresh.has(id))
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-lifecycle",
+          "Plugin uninstall refresh must be retried before reinstall",
+          false,
+        );
+      if (this.uninstallAwaitingRuntimeRemoval(id))
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-lifecycle",
+          "Plugin uninstall must be retried before reinstall",
+          false,
+        );
+      await this.settleCompositionDisable(id);
+      await this.settleGrantRevocation(id);
+      await this.settleConfigCleanup(id);
       const previous = this.prefs.installed.find((item) => item.id === id);
       const previousSource = this.sources.get(id);
+      const previousGranted = previousSource
+        ? this.grants.isGranted(id, previousSource.manifest)
+        : false;
       if (previousSource && !previous?.package)
         throw new Error(
           "This plugin is bundled or a directory import; it cannot be replaced by a market package",
@@ -864,7 +1139,11 @@ export class PluginService {
       } catch (error) {
         await this.runtime.remove(id);
         this.sources.delete(id);
-        if (previousSource) this.register(previousSource, "installed");
+        if (previousSource) {
+          this.register(previousSource, "installed");
+          if (previousGranted)
+            await this.grants.grant(id, previousSource.manifest);
+        }
         await this.refresh();
         throw error;
       }
@@ -900,6 +1179,10 @@ export class PluginService {
       const previousSource = this.sources.get(id);
       if (!previousSource)
         throw new Error("Installed plugin source unavailable");
+      const previousGranted = this.grants.isGranted(
+        id,
+        previousSource.manifest,
+      );
       if (previous.revision.id === revision.id) return;
       // Schema/data migration is a separate capability; preserve existing config shape here.
       if (
@@ -936,6 +1219,8 @@ export class PluginService {
         await this.runtime.remove(id);
         this.sources.delete(id);
         this.register(previousSource, "installed");
+        if (previousGranted)
+          await this.grants.grant(id, previousSource.manifest);
         await this.refresh();
         throw error;
       }
@@ -965,7 +1250,25 @@ export class PluginService {
       )
         throw new Error("Installed revision changed; retry confirmation");
       const source = this.sources.get(id);
-      if (!source) throw new Error("Plugin not found");
+      if (!source)
+        throw new HostError(
+          "NOT_FOUND",
+          "plugin-catalog",
+          "Plugin not found",
+          false,
+        );
+      if (this.uninstallAwaitingRuntimeRemoval(id))
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-lifecycle",
+          "Plugin uninstall must be retried before enabling",
+          false,
+        );
+      if (enabled === true) {
+        await this.settleCompositionDisable(id);
+        await this.settleGrantRevocation(id);
+        await this.settleConfigCleanup(id);
+      }
       if (projectId === null)
         await this.writeLayer(this.globalCompositionPath, id, enabled);
       else {
@@ -989,7 +1292,24 @@ export class PluginService {
    */
   uninstall(id: string): Promise<void> {
     return this.serialize(async () => {
-      if (!this.sources.has(id)) throw new Error("Plugin not found");
+      if (this.pendingUninstallRefresh.has(id)) {
+        await this.finishUninstallWithFeedback(id);
+        return;
+      }
+      if (!this.sources.has(id))
+        throw new HostError(
+          "NOT_FOUND",
+          "plugin-catalog",
+          "Plugin not found",
+          false,
+        );
+      // A previous attempt may have committed the uninstall intent while an
+      // adapter's in-memory removal failed. Retry that removal without
+      // rewriting the intent or changing the original config-retention rule.
+      if (this.uninstallAwaitingRuntimeRemoval(id)) {
+        await this.finishUninstallWithFeedback(id);
+        return;
+      }
       const shipped = this.origins.get(id) === "bundled";
       const directory = this.sources.get(id)?.resourcePath;
       if (
@@ -997,12 +1317,14 @@ export class PluginService {
         (!directory ||
           !this.options.removableDirectories?.includes(basename(directory)))
       )
-        throw new Error(
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-lifecycle",
           "Core plugins cannot be uninstalled; disable them instead",
+          false,
         );
       const packaged = !!this.prefs.installed.find((item) => item.id === id)
         ?.package;
-      await this.writeLayer(this.globalCompositionPath, id, false);
       const next: Preferences = {
         ...this.prefs,
         ...(shipped
@@ -1013,19 +1335,97 @@ export class PluginService {
             }
           : {}),
         installed: this.prefs.installed.filter((item) => item.id !== id),
+        pendingCompositionDisable: [
+          ...new Set([...(this.prefs.pendingCompositionDisable ?? []), id]),
+        ],
+        pendingGrantRevocation: [
+          ...new Set([...(this.prefs.pendingGrantRevocation ?? []), id]),
+        ],
+        ...(!packaged && !shipped
+          ? {
+              pendingConfigCleanup: [
+                ...new Set([...(this.prefs.pendingConfigCleanup ?? []), id]),
+              ],
+            }
+          : {}),
       };
-      await writeJson(this.file, next);
-      this.prefs = next;
-      await this.grants.revoke(id);
-      await this.runtime.remove(id);
-      // Package uninstall preserves configuration and plugin storage for a later reinstall.
-      if (!packaged && !shipped) await this.config.forget({ pluginId: id });
-      this.sources.delete(id);
-      this.origins.delete(id);
-      this.discoveryErrors.delete(id);
-      await this.refresh();
-      await this.reconcile();
+      await this.savePreferences(next);
+      await this.finishUninstallWithFeedback(id);
     });
+  }
+  private async finishUninstallWithFeedback(id: string): Promise<void> {
+    try {
+      await this.finishUninstall(id);
+    } catch (cause) {
+      console.error("[PluginService] uninstall cleanup incomplete", id, cause);
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-lifecycle",
+        "Plugin uninstall is incomplete. Retry uninstall; if it keeps failing, restart the app.",
+        true,
+        cause,
+      );
+    }
+  }
+  private async finishUninstall(id: string): Promise<void> {
+    try {
+      await this.runtime.remove(id);
+    } catch (cause) {
+      // The durable intent already denies the grant. Stop any still-active
+      // instance in this process before exposing the retryable failure.
+      try {
+        await this.reconcile();
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [cause, cleanupError],
+          "Plugin removal and deactivation failed",
+        );
+      }
+      throw cause;
+    }
+    this.sources.delete(id);
+    this.origins.delete(id);
+    this.discoveryErrors.delete(id);
+    this.pendingUninstallRefresh.add(id);
+    try {
+      await this.settleCompositionDisable(id);
+    } catch (cause) {
+      console.error(
+        "[PluginService] deferred composition disable failed",
+        id,
+        cause,
+      );
+    }
+    try {
+      await this.settleGrantRevocation(id);
+    } catch (cause) {
+      console.error(
+        "[PluginService] deferred grant revocation failed",
+        id,
+        cause,
+      );
+    }
+    await this.refresh();
+    await this.reconcile();
+    // Package uninstall preserves configuration and plugin storage for a later reinstall.
+    if (this.prefs.pendingConfigCleanup?.includes(id)) {
+      try {
+        await this.settleConfigCleanup(id);
+      } catch (cause) {
+        console.error(
+          "[PluginService] deferred config cleanup failed",
+          id,
+          cause,
+        );
+      }
+    }
+    if (
+      this.prefs.pendingCompositionDisable?.includes(id) ||
+      this.prefs.pendingGrantRevocation?.includes(id) ||
+      this.prefs.pendingConfigCleanup?.includes(id)
+    )
+      throw new Error("Plugin uninstall cleanup remains pending");
+    this.pendingUninstallRefresh.delete(id);
   }
   close(): Promise<void> {
     return this.serialize(() => this.runtime.close());

@@ -1,22 +1,26 @@
 "use client";
+import { Tooltip, hasTextLabel } from "./tooltip.js";
 import { forwardRef, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
 import { Popover, Select as RSelect, Switch as RSwitch } from "radix-ui";
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { cx, useUi } from "./provider.js";
+import { useUiReducedMotion as useReducedMotion } from "./provider.js";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { variant?: "default" | "primary" | "secondary" | "quiet" | "ghost" | "outline"; size?: "default" | "small" | "large" | "icon" | "sm" | "md" | "lg"; loading?: boolean; ripple?: boolean; }
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = "default", size = "default", loading, ripple, disabled, className, type = "button", children, onPointerDown, ...props }, ref) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = "default", size = "default", loading, ripple, disabled, className, type = "button", children, onPointerDown, title, ...props }, ref) {
   const [waves, setWaves] = useState<{ id: number; x: number; y: number; size: number }[]>([]);
   const nextWave = useRef(0);
+  const reduced = useReducedMotion();
   const press = (event: PointerEvent<HTMLButtonElement>) => {
-    if (ripple && !disabled && !loading && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (ripple && !disabled && !loading && !reduced) {
       const bounds = event.currentTarget.getBoundingClientRect();
       setWaves((current) => [...current, { id: nextWave.current++, x: event.clientX - bounds.left, y: event.clientY - bounds.top, size: Math.max(bounds.width, bounds.height) * 2 }]);
     }
     onPointerDown?.(event);
   };
-  return <button {...props} ref={ref} type={type} disabled={disabled || loading} aria-busy={loading || undefined} onPointerDown={press} className={cx("mu-button", `mu-button-${variant}`, `mu-button-${size}`, ripple && "mu-button-ripple", className)}>{loading && <LoaderCircle size={14} className="mu-spin" aria-hidden />}{children}{waves.map((wave) => <span key={wave.id} className="mu-button-wave" style={{ left: wave.x, top: wave.y, width: wave.size, height: wave.size }} onAnimationEnd={() => setWaves((current) => current.filter((item) => item.id !== wave.id))} aria-hidden="true" />)}</button>;
+  const button = <button {...props} ref={ref} type={type} disabled={disabled || loading} aria-label={props["aria-label"] ?? title} aria-busy={loading || undefined} onPointerDown={press} className={cx("mu-button", `mu-button-${variant}`, `mu-button-${size}`, ripple && "mu-button-ripple", className)}>{loading && <LoaderCircle size={14} className="mu-spin" aria-hidden />}{children}{waves.map((wave) => <span key={wave.id} className="mu-button-wave" style={{ left: wave.x, top: wave.y, width: wave.size, height: wave.size }} onAnimationEnd={() => setWaves((current) => current.filter((item) => item.id !== wave.id))} aria-hidden="true" />)}</button>;
+  return title && (size === "icon" || !hasTextLabel(children)) ? <Tooltip content={title}>{button}</Tooltip> : button;
 });
 export type IconButtonProps = ButtonProps & { "aria-label": string };
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ className, ...props }, ref) { return <Button {...props} ref={ref} className={cx("mu-icon-button", className)} />; });

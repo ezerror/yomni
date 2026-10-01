@@ -18,6 +18,7 @@ import {
   type PluginPackageRecord,
 } from "@modera/contracts";
 import { usePluginSettings } from "./usePluginSettings";
+import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import {
@@ -119,7 +120,7 @@ export function PluginMarketPage({
   useEffect(() => {
     setHistory([]);
     if (selected)
-      void window.modera.plugins.market
+      void pluginMarketApi
         .versions(selected.manifest.id)
         .then(setHistory)
         .catch((cause) => setFailure(String(cause)));
@@ -151,12 +152,12 @@ export function PluginMarketPage({
     setInstallingId(entry.manifest.id);
     void perform(async () => {
       setNotice("");
-      await window.modera.plugins.market.install(
+      await pluginMarketApi.install(
         entry.manifest.id,
         entry.sha256,
       );
       setHistory(
-        await window.modera.plugins.market.versions(entry.manifest.id),
+        await pluginMarketApi.versions(entry.manifest.id),
       );
       setNotice(
         zh
@@ -254,7 +255,7 @@ export function PluginMarketPage({
             onCancel={() => setUninstallId(undefined)}
             onConfirm={() =>
               void perform(async () => {
-                await window.modera.plugins.remove(item.manifest.id);
+                await pluginApi.remove(item.manifest.id);
                 setUninstallId(undefined);
                 setNotice(zh ? "插件已卸载。" : "Plugin uninstalled.");
               })
@@ -306,7 +307,7 @@ export function PluginMarketPage({
             disabled={busy || loading}
             onClick={() =>
               void perform(async () => {
-                await window.modera.plugins.market.configure({
+                await pluginMarketApi.configure({
                   url: sourceUrl.trim(),
                   publicKey: publicKey.trim(),
                 });
@@ -374,7 +375,7 @@ export function PluginMarketPage({
                     }
                     onClick={() =>
                       void perform(async () => {
-                        await window.modera.plugins.market.rollback(
+                        await pluginMarketApi.rollback(
                           selected.manifest.id,
                           item.digest,
                         );

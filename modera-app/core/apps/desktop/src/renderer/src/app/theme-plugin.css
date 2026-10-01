@@ -1,0 +1,73 @@
+/* Theme plugins supply semantic colors and an optional local image, never CSS selectors. */
+.desktop-appearance.theme-plugin-active .shell > .sidebar,
+.desktop-appearance.theme-plugin-active .mu-chat-app-sidebar {
+  background: var(--mu-theme-sidebar, var(--mu-card));
+  border-color: var(--mu-line);
+}
+.desktop-appearance.theme-plugin-active .brand-mark,
+.desktop-appearance.theme-plugin-active .project-row.active,
+.desktop-appearance.theme-plugin-active .conversation.active,
+.desktop-appearance.theme-plugin-active .mu-animated-sidebar-item[aria-current="page"] {
+  background: var(--mu-theme-sidebar-active, var(--mu-soft));
+  border-color: var(--mu-line);
+}
+.desktop-appearance.theme-plugin-active .project-picker,
+.desktop-appearance.theme-plugin-active .project-row:hover,
+.desktop-appearance.theme-plugin-active .project-picker input,
+.desktop-appearance.theme-plugin-active .project-picker select {
+  background-color: var(--mu-theme-project, var(--mu-card));
+  border-radius: var(--mu-theme-radius, 12px);
+}
+.desktop-appearance.theme-plugin-active .workspace {
+  background-color: var(--mu-page);
+  background-image: linear-gradient(color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 58%, transparent), color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 72%, transparent)), var(--mu-theme-chat-image, none);
+  background-size: cover;
+  background-position: center;
+}
+.desktop-appearance.theme-plugin-active .workspace > .messages { background: transparent; }
+:root[data-theme="dark"] .desktop-appearance.theme-plugin-active .workspace {
+  background-image: linear-gradient(color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 86%, transparent), color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 92%, transparent)), var(--mu-theme-chat-image, none);
+}
+.desktop-appearance.theme-plugin-active .workspace .composer,
+.desktop-appearance.theme-plugin-active .workspace .mu-prompt-input {
+  background: color-mix(in srgb, var(--mu-card) 94%, transparent);
+  border-color: var(--mu-line);
+  box-shadow: var(--mu-theme-shadow, none);
+}
+.desktop-appearance.theme-plugin-active .message-row.user .message-content {
+  background: var(--mu-card);
+  border: var(--mu-theme-border-width, 1px) solid var(--mu-line);
+  border-radius: var(--mu-theme-radius, 12px);
+}
+.desktop-appearance.theme-plugin-active .thinking-toggle,
+.desktop-appearance.theme-plugin-active .thinking-content,
+.desktop-appearance.theme-plugin-active .process-step .thinking-toggle,
+.desktop-appearance.theme-plugin-active .process-step .thinking-content {
+  background: var(--mu-theme-thinking, var(--mu-card));
+  color: var(--mu-ink);
+  border: 1px solid var(--mu-line);
+  border-radius: var(--mu-theme-radius, 12px);
+  padding: 9px 12px;
+}
+.desktop-appearance.theme-plugin-active .tool-node .tool-node-detail,
+.desktop-appearance.theme-plugin-active .tool-detail-heading,
+.desktop-appearance.theme-plugin-active .tool-node > summary:hover {
+  background: var(--mu-theme-tool, var(--mu-card));
+  border-color: var(--mu-line);
+}
+.desktop-appearance.theme-plugin-active .tool-node .tool-node-detail { border-radius: var(--mu-theme-radius, 12px); }
+.desktop-appearance.theme-plugin-active .desktop-settings-ui,
+.desktop-appearance.theme-plugin-active .desktop-settings-ui > .mu-settings-workspace,
+.desktop-appearance.theme-plugin-active .settings-workspace {
+  background: var(--mu-theme-settings, var(--mu-page));
+}
+.desktop-appearance.theme-plugin-active .desktop-settings-ui .mu-settings-panel,
+.desktop-appearance.theme-plugin-active .settings-nav,
+.desktop-appearance.theme-plugin-active .settings-content .mu-card {
+  background: var(--mu-card);
+  border-color: var(--mu-line);
+  border-radius: var(--mu-theme-radius, 12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-appearance.theme-plugin-active .workspace { background-attachment: scroll; }
+}

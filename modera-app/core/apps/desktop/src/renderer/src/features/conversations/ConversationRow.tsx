@@ -1,26 +1,28 @@
 import {
   LoaderCircle,
-  Pause,
   MessageCircleQuestion,
   AlertCircle,
   Archive,
   ArchiveRestore,
-  MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
   Trash2,
 } from "lucide-react";
+import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ConversationSummary } from "@modera/contracts";
 import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
-import type { BackgroundTask } from "@modera/contracts";
+import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 
 export type ConversationAction = "pin" | "archive" | "rename" | "delete";
 interface Props {
+  readonly projectLabel?: string | undefined;
   readonly background?: readonly BackgroundTask[];
-  readonly activity?: "running" | "waiting" | "failed" | "paused" | undefined;
+  readonly backgroundFailures: readonly BackgroundTaskFailure[];
+  readonly onDismissBackgroundFailure: (id: string) => Promise<void>;
+  readonly activity?: "running" | "waiting" | "failed" | undefined;
   readonly item: ConversationSummary;
   readonly active: boolean;
   readonly busy: boolean;
@@ -34,9 +36,12 @@ interface Props {
 }
 
 export function ConversationRow({
+  projectLabel,
   item,
   activity,
   background = [],
+  backgroundFailures,
+  onDismissBackgroundFailure,
   active,
   busy,
   selecting,
@@ -62,10 +67,8 @@ export function ConversationRow({
     },
     { action: "delete", label: "delete", Icon: Trash2 },
   ] as const;
-  return (
-    <div
-      className={`conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`}
-    >
+  const content = (
+    <>
       {editing ? (
         <InlineConversationTitle
           title={item.title}
@@ -87,7 +90,7 @@ export function ConversationRow({
           <button
             type="button"
             className="conversation"
-            title={item.title}
+
             aria-current={active ? "page" : undefined}
             onClick={onSelect}
             disabled={busy}
@@ -95,20 +98,10 @@ export function ConversationRow({
             {activity && (
               <span
                 className={`conversation-activity ${activity}`}
-                title={
-                  activity === "paused"
-                    ? t("conversation.pausedShort")
-                    : activity === "running"
-                      ? "运行中 / Running"
-                      : activity === "waiting"
-                        ? "等待你的回答 / Waiting for you"
-                        : "执行失败 / Failed"
-                }
+
                 role="status"
               >
-                {activity === "paused" ? (
-                  <Pause size={15} />
-                ) : activity === "running" ? (
+                {activity === "running" ? (
                   <LoaderCircle size={15} />
                 ) : activity === "waiting" ? (
                   <MessageCircleQuestion size={15} />
@@ -119,50 +112,29 @@ export function ConversationRow({
             )}
             {item.pinned && <Pin size={12} />}
             <span>{item.title}</span>
+            {projectLabel && <small className="conversation-project-tag">{projectLabel}</small>}
           </button>
         </>
       )}
-      {!selecting && !editing && <BackgroundTasks tasks={background} />}
-      {!selecting && !editing && (
-        <details
-          className="conversation-actions"
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget))
-              event.currentTarget.open = false;
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.currentTarget.open = false;
-              event.currentTarget.querySelector("summary")?.focus();
-            }
-          }}
-        >
-          <summary
-            aria-label={t("conversations.actions", { title: item.title })}
-            title={t("conversations.more")}
-          >
-            <MoreHorizontal size={16} />
-          </summary>
-          <div className="conversation-action-menu">
-            {actions.map(({ action, label, Icon }) => (
-              <button
-                key={action}
-                type="button"
-                disabled={busy}
-                className={action === "delete" ? "danger" : ""}
-                onClick={(event) => {
-                  const details = event.currentTarget.closest("details");
-                  if (details) details.open = false;
-                  onAction(action);
-                }}
-              >
-                <Icon size={14} />
-                {t(`conversations.${label}`)}
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
-    </div>
+      {!selecting && !editing && <BackgroundTasks tasks={background} failures={backgroundFailures} onDismiss={onDismissBackgroundFailure} />}
+    </>
+  );
+  const className = `conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`;
+  if (selecting || editing) return <div className={className}>{content}</div>;
+  const menuItems: MenuItem[] = actions.map(({ action, label, Icon }) => ({
+    label: t(`conversations.${label}`),
+    icon: Icon,
+    disabled: busy,
+    danger: action === "delete",
+    onSelect: () => onAction(action),
+  }));
+  return (
+    <Menu
+      className={className}
+      label={t("conversations.actions", { title: item.title })}
+      items={menuItems}
+    >
+      {content}
+    </Menu>
   );
 }

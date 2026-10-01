@@ -76,7 +76,7 @@ try {
     await window.modera.plugins.saveConfig({
       id: "modera.websearch",
       projectId: null,
-      revision: config.revision,
+      revision: config.value.revision,
       overrides: failure
         ? { browserPath: "D:/missing-fixture-browser/chrome.exe" }
         : {},
@@ -97,7 +97,7 @@ try {
         null,
         true,
       );
-      await window.modera.plugins.setEnabled(id, null, true, ticket.token);
+      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
     }
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();
@@ -129,7 +129,7 @@ try {
     );
     const states = await page.evaluate(async (projectId) => {
       const session = (
-        await window.modera.conversations.list(projectId)
+        await window.modera.conversations.list(projectId).then((result) => result.value)
       )[0];
       const request = {
         id: "modera.websearch.search-result",

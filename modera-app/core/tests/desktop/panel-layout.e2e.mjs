@@ -32,7 +32,7 @@ try {
         null,
         true,
       );
-      await window.modera.plugins.setEnabled(id, null, true, ticket.token);
+      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();

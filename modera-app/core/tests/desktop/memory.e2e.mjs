@@ -15,14 +15,14 @@ try {
     const api = window.modera;
     const projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
-    await api.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+    await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const status = (await api.plugins.list(projectId)).plugins.find(item => item.manifest.id === "modera.memory");
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     const request = { id: "modera.memory.panel", sessionId: session.id, locale: "zh-CN" };
     await api.plugins.uiRequest({ ...request, action: { id: "addGlobal", value: "默认中文回复" } });
     await api.plugins.uiRequest({ ...request, action: { id: "addProject", value: "构建使用 pnpm" } });
     const view = await api.plugins.uiRequest(request);
-    const next = await api.conversations.create(projectId);
+    const next = await api.conversations.create(projectId).then((result) => result.value);
     const restored = await api.plugins.uiRequest({ ...request, sessionId: next.id });
     await api.plugins.setEnabled("modera.memory", projectId, false);
     let disabled = false;
@@ -36,4 +36,3 @@ try {
   await writeFile(join(artifacts, "ipc-result.json"), JSON.stringify(result, null, 2));
   console.log("Memory desktop IPC passed", data);
 } finally { await app?.close(); }
-

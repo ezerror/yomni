@@ -148,9 +148,10 @@ export function ServiceModelsEditor({
       </div>}
       <div className="service-model-list" ref={list}>
         {candidates.map((id) => (
-          <ServiceModelRow
+      <ServiceModelRow
             key={id}
             id={id}
+            catalogSupportsImages={known.find(model => model.id === id)?.input.includes("image")}
             editor={editor}
             enabled={models.includes(id)}
             expanded={expanded === id}

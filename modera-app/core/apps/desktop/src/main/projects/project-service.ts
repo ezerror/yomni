@@ -1,57 +1,97 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, realpath, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Project, ProjectSnapshot } from "@modera/contracts";
-import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { HostError } from "../infrastructure/host-error";
+
+export interface ProjectRepository {
+  load(initial: ProjectCatalogState): Promise<ProjectCatalogState>;
+  save(snapshot: ProjectCatalogState): Promise<void>;
+}
+
+/** Private persisted metadata; never exposed in the renderer's project snapshot. */
+export interface ProjectCatalogState extends ProjectSnapshot {
+  readonly pendingPluginCleanupIds?: readonly string[];
+}
+
+export interface WorkspaceDirectoryPort {
+  ensure(path: string): Promise<string>;
+  resolve(path: string): Promise<string>;
+  create(parent: string, name: string): Promise<string>;
+  basename(path: string): string;
+  samePath(left: string, right: string): boolean;
+}
 
 /** Owns the project catalog only. Removing a record never removes user files. */
 export class ProjectService {
-  private state: ProjectSnapshot = { activeId: "default", items: [] };
+  /** Virtual navigation scope, not a shared execution workspace. */
+  private get independent(): Project { return { id: "independent", name: "独立对话", source: "builtin", path: join(dirname(this.defaultPath), "conversation-workspaces") }; }
+  workspacePath(id: string, sessionId?: string): string | undefined {
+    if (id !== "independent") return this.get(id).path;
+    if (!sessionId) return undefined;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) throw new Error("Invalid independent conversation ID");
+    return join(this.independent.path, sessionId);
+  }
+  async ensureWorkspace(id: string, sessionId: string): Promise<string> {
+    const path = this.workspacePath(id, sessionId)!;
+    return id === "independent" ? this.directories.ensure(path) : path;
+  }
+  private state: ProjectCatalogState = { activeId: "default", items: [] };
   private queue = Promise.resolve();
   constructor(
-    private readonly file: string,
+    private readonly repository: ProjectRepository,
     private readonly defaultPath: string,
+    private readonly directories: WorkspaceDirectoryPort,
   ) {}
 
   async initialize(): Promise<void> {
-    await mkdir(this.defaultPath, { recursive: true });
-    const initial: ProjectSnapshot = {
+    const workspacePath = await this.directories.ensure(this.defaultPath);
+    const initial: ProjectCatalogState = {
       activeId: "default",
       items: [
         {
           id: "default",
           name: "Default",
-          path: await realpath(this.defaultPath),
+          path: workspacePath,
           source: "builtin",
         },
       ],
     };
-    this.state = await readJson(this.file, initial);
-    await writeJson(this.file, this.state);
+    const loaded = await this.repository.load(initial);
+    this.state = {
+      ...loaded,
+      pendingPluginCleanupIds: Array.isArray(loaded.pendingPluginCleanupIds)
+        ? loaded.pendingPluginCleanupIds.filter(
+            (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 80,
+          )
+        : [],
+    };
+    await this.repository.save(this.state);
   }
 
   snapshot(): ProjectSnapshot {
-    return structuredClone(this.state);
+    return structuredClone({ activeId: this.state.activeId, items: this.state.items });
+  }
+  pendingPluginCleanupIds(): readonly string[] {
+    return [...(this.state.pendingPluginCleanupIds ?? [])];
   }
   get(id: string): Project {
+    if (id === "independent") return this.independent;
     const project = this.state.items.find((item) => item.id === id);
-    if (!project) throw new Error("项目不存在");
+    if (!project)
+      throw new HostError("NOT_FOUND", "project-catalog", "项目不存在", false);
     return { ...project };
   }
 
   async importDirectory(path: string): Promise<void> {
-    const resolved = await realpath(path);
-    if (!(await stat(resolved)).isDirectory()) throw new Error("请选择文件夹");
+    const resolved = await this.directories.resolve(path);
     await this.update((state) => {
-      const key = (value: string) =>
-        process.platform === "win32" ? value.toLowerCase() : value;
-      const existing = state.items.find(
-        (item) => key(item.path) === key(resolved),
+      const existing = state.items.find((item) =>
+        this.directories.samePath(item.path, resolved),
       );
       if (existing) return { ...state, activeId: existing.id };
       const project: Project = {
         id: randomUUID(),
-        name: basename(resolved) || resolved,
+        name: this.directories.basename(resolved) || resolved,
         path: resolved,
         source: "local",
       };
@@ -69,8 +109,7 @@ export class ProjectService {
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(segment)
     )
       throw new Error("无效的文件夹名称");
-    const path = join(await realpath(parent), segment);
-    await mkdir(path); // Exclusive: never reuse or overwrite an existing directory.
+    const path = await this.directories.create(parent, segment);
     await this.importDirectory(path);
   }
 
@@ -81,6 +120,7 @@ export class ProjectService {
     });
   }
   rename(id: string, name: string): Promise<void> {
+    if (id === "independent") throw new Error("Independent conversation scope cannot be renamed");
     const title = this.name(name);
     return this.update((state) => {
       this.get(id);
@@ -93,26 +133,53 @@ export class ProjectService {
     });
   }
   remove(id: string): Promise<void> {
+    return this.removeProject(id, false);
+  }
+  removeForPluginCleanup(id: string): Promise<void> {
+    return this.removeProject(id, true);
+  }
+  markPluginCleanupDone(id: string): Promise<void> {
+    return this.update((state) => ({
+      ...state,
+      pendingPluginCleanupIds: (state.pendingPluginCleanupIds ?? []).filter((item) => item !== id),
+    }));
+  }
+  private removeProject(id: string, queueCleanup: boolean): Promise<void> {
     return this.update((state) => {
       if (this.get(id).source === "builtin")
-        throw new Error("默认项目不能移除");
+        throw new HostError(
+          "INVALID_STATE",
+          "project-catalog",
+          "默认项目不能移除",
+          false,
+        );
       return {
+        ...state,
         activeId: state.activeId === id ? "default" : state.activeId,
         items: state.items.filter((item) => item.id !== id),
+        ...(queueCleanup
+          ? { pendingPluginCleanupIds: [...new Set([...(state.pendingPluginCleanupIds ?? []), id])] }
+          : {}),
       };
     });
   }
   private name(value: string): string {
     const name = value.trim();
-    if (!name || name.length > 80) throw new Error("项目名称应为 1–80 个字符");
+    if (!name || name.length > 80)
+      throw new HostError(
+        "INVALID_STATE",
+        "project-catalog",
+        "项目名称应为 1–80 个字符",
+        false,
+      );
     return name;
   }
   private update(
-    change: (state: ProjectSnapshot) => ProjectSnapshot,
+    change: (state: ProjectCatalogState) => ProjectCatalogState,
   ): Promise<void> {
     const result = this.queue.then(async () => {
       const next = change(this.state);
-      await writeJson(this.file, next);
+      await this.repository.save(next);
       this.state = next;
     });
     this.queue = result.catch(() => {});

@@ -15,6 +15,7 @@ const top = (event: Electron.IpcMainInvokeEvent) => {
   return event.sender;
 };
 export function registerTerminal(service: TerminalService): void {
+  ipcMain.handle("frontend:terminal-attach", event => service.attach(top(event)));
   ipcMain.handle("frontend:terminal-create", (event, value) => {
     const size = dimensions.parse(value);
     return service.create(top(event), size.cols, size.rows);

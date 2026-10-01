@@ -47,20 +47,6 @@
   color: var(--accent);
   background: var(--accent-soft);
 }
-.approval-entry {
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-.approval-entry > svg {
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
 .theme-settings h2 {
   margin: 0 0 14px;
   font-size: 13px;
@@ -146,34 +132,6 @@
 .theme-number-setting small {
   min-width: 18px;
   color: var(--text-muted);
-}
-/* Higher specificity than the shared dialog primitive loaded by the API editor. */
-dialog.approval-dialog {
-  width: min(640px, calc(100vw - 40px));
-  max-height: calc(100vh - 48px);
-  margin: auto;
-  padding: 0;
-  gap: 0;
-  color: var(--text);
-  grid-template-rows: auto minmax(0, 1fr);
-  border-color: var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-}
-.approval-dialog::backdrop {
-  background: #17203350;
-  backdrop-filter: blur(3px);
-}
-.approval-dialog > header {
-  padding: 18px 20px;
-  gap: 16px;
-  border-bottom: 1px solid var(--border);
-}
-.approval-dialog > header p {
-  margin: 5px 0 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.6;
 }
 .approval-dialog-body {
   display: flex;

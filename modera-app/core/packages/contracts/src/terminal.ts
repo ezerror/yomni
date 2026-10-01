@@ -10,6 +10,8 @@ export interface TerminalSessionInfo {
 export interface TerminalOutputEvent {
   id: string;
   data: string;
+  /** Absolute character offset for reconnect/replay deduplication. */
+  offset?: number;
 }
 export interface TerminalExitEvent {
   id: string;
@@ -17,10 +19,27 @@ export interface TerminalExitEvent {
   signal?: number;
 }
 export interface TerminalApi {
+  /** Attach to the PTY owned by this panel's plugin, not a second shell. */
+  attach(): Promise<TerminalAttachment>;
   create(options: TerminalCreateOptions): Promise<TerminalSessionInfo>;
   write(id: string, data: string): Promise<void>;
   resize(id: string, cols: number, rows: number): Promise<void>;
   close(id: string): Promise<void>;
   onOutput(listener: (event: TerminalOutputEvent) => void): () => void;
   onExit(listener: (event: TerminalExitEvent) => void): () => void;
+}
+
+export interface TerminalAttachment extends TerminalSessionInfo {
+  raw: string;
+  baseOffset: number;
+  nextCursor: number;
+  alive: boolean;
+  exitCode: number | null;
+}
+/** Backend-only port. The host validates ownership before exposing it over IPC. */
+export interface PluginTerminalPort {
+  snapshot(): TerminalAttachment;
+  write(data: string): void;
+  resize(cols: number, rows: number): void;
+  subscribe(output: (event: TerminalOutputEvent) => void, exit: (event: TerminalExitEvent) => void): () => void;
 }

@@ -1,0 +1,208 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { PanelResizeHandle } from "@modera/ui";
+import { usePanels } from "./PanelProvider";
+import { type DockRegion } from "./dock-layout";
+import { DockTreeView } from "./DockTreeView";
+import { PersistentTabContent } from "./PersistentTabContent";
+import "./panels.css";
+
+export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
+  const panels = usePanels();
+  const { i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  const [rightRatio, setRightRatio] = useState(() => {
+    const saved = Number(localStorage.getItem("modera:dock-right-ratio"));
+    return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.72
+      ? saved
+      : 0.4;
+  });
+  const [bottomRatio, setBottomRatio] = useState(() => {
+    const saved = Number(localStorage.getItem("modera:dock-bottom-ratio"));
+    return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.72 ? saved : 0.35;
+  });
+  useEffect(() => {
+    localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
+  }, [rightRatio]);
+  useEffect(() => {
+    localStorage.setItem("modera:dock-bottom-ratio", String(bottomRatio));
+  }, [bottomRatio]);
+  const [expanded, setExpanded] = useState<DockRegion | null>(null);
+  const [resizing, setResizing] = useState<DockRegion | null>(null);
+  const upperRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const stopDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
+  const rightVisible =
+    panels.layout.visible.right &&
+    !!panels.layout.regions.right &&
+    (expanded === null || expanded === "right");
+  const bottomVisible =
+    panels.layout.visible.bottom &&
+    !!panels.layout.regions.bottom &&
+    (expanded === null || expanded === "bottom");
+  const resizeRegion = (
+    region: DockRegion,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (event.button !== 0) return;
+    stopDrag.current?.();
+    event.preventDefault();
+    const upper = upperRef.current!;
+    const layout = layoutRef.current!;
+    const upperRect = upper.getBoundingClientRect();
+    const layoutRect = layout.getBoundingClientRect();
+    let nextSize = region === "right" ? upperRect.width * rightRatio : layoutRect.height * bottomRatio;
+    const draw = () => {
+      if (region === "right") {
+        const x = Math.round(upperRect.right - nextSize);
+        layout.style.setProperty("--dock-guide-x", `${x - layoutRect.left}px`);
+        layout.style.setProperty(
+          "--panel-resize-guide-x",
+          `${x - layoutRect.left}px`,
+        );
+        window.modera.surfaces.resizeGuide({
+          x,
+          y: Math.round(upperRect.top),
+          height: Math.round(upperRect.height),
+        });
+      } else
+        layout.style.setProperty(
+          "--dock-guide-y",
+          `${layoutRect.height - nextSize}px`,
+        );
+    };
+    setResizing(region);
+    draw();
+    const update = (move: PointerEvent) => {
+      nextSize =
+        region === "right"
+          ? Math.max(
+              Math.min(280, upperRect.width * 0.4),
+              Math.min(Math.min(upperRect.width * 0.72, Math.max(upperRect.width * 0.4, upperRect.width - 360)), upperRect.right - move.clientX),
+            )
+          : Math.max(
+              Math.min(180, layoutRect.height * 0.4),
+              Math.min(
+                layoutRect.height * 0.72,
+                layoutRect.bottom - move.clientY,
+              ),
+            );
+      draw();
+    };
+    const done = () => {
+      if (region === "right") setRightRatio(nextSize / upperRect.width);
+      else setBottomRatio(nextSize / layoutRect.height);
+      setResizing(null);
+      layout.style.removeProperty(
+        region === "right" ? "--dock-guide-x" : "--dock-guide-y",
+      );
+      layout.style.removeProperty("--panel-resize-guide-x");
+      window.modera.surfaces.resizeGuide(null);
+      window.removeEventListener("pointermove", update);
+      window.removeEventListener("pointerup", done);
+      window.removeEventListener("pointercancel", done);
+      window.removeEventListener("blur", done);
+      stopDrag.current = null;
+    };
+    stopDrag.current = done;
+    window.addEventListener("pointermove", update);
+    window.addEventListener("pointerup", done, { once: true });
+    window.addEventListener("pointercancel", done, { once: true });
+    window.addEventListener("blur", done, { once: true });
+  };
+  return (
+    <div
+      ref={layoutRef}
+      className="panel-workspace-layout panel-layout"
+      data-resize-region={resizing ?? undefined}
+    >
+      <div ref={upperRef} className="panel-upper">
+        <div
+          className="panel-primary"
+          style={{ display: expanded ? "none" : undefined }}
+        >
+          {children}
+        </div>
+        {rightVisible && (
+          <>
+            <PanelResizeHandle
+              className="panel-region-resize"
+              role="separator"
+              tabIndex={0}
+              aria-label={zh ? "调整面板宽度" : "Resize panel"}
+              aria-orientation="vertical"
+              onPointerDown={(event) => resizeRegion("right", event)}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+                  setRightRatio(
+                    (value) => Math.max(0.15, Math.min(0.72, value + (event.key === "ArrowLeft" ? 0.02 : -0.02))),
+                  );
+              }}
+            />
+            <div
+              className="panel-region panel-region-right panel-dock"
+              style={{ width: expanded ? "100%" : `min(${rightRatio * 100}%, max(40%, calc(100% - 360px)))` }}
+            >
+              <DockTreeView
+                node={panels.layout.regions.right!}
+                region="right"
+                expanded={expanded === "right"}
+                onExpand={() =>
+                  setExpanded((current) =>
+                    current === "right" ? null : "right",
+                  )
+                }
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {bottomVisible && (
+        <>
+          <PanelResizeHandle
+            className="panel-region-resize panel-region-resize-bottom"
+            role="separator"
+            tabIndex={0}
+            aria-label={zh ? "调整底部面板高度" : "Resize bottom panel"}
+            aria-orientation="horizontal"
+            onPointerDown={(event) => resizeRegion("bottom", event)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowUp" || event.key === "ArrowDown")
+                setBottomRatio(
+                  (value) => Math.max(0.15, Math.min(0.72, value + (event.key === "ArrowUp" ? 0.02 : -0.02))),
+                );
+            }}
+          />
+          <div
+            className="panel-region panel-region-bottom"
+            style={{ height: expanded ? "100%" : `${bottomRatio * 100}%` }}
+          >
+            <DockTreeView
+              node={panels.layout.regions.bottom!}
+              region="bottom"
+              expanded={expanded === "bottom"}
+              onExpand={() =>
+                setExpanded((current) =>
+                  current === "bottom" ? null : "bottom",
+                )
+              }
+            />
+          </div>
+        </>
+      )}
+      {panels.tabs.map((tab) => (
+        <PersistentTabContent
+          key={tab.key}
+          tab={tab}
+          layoutRevision={panels.layout}
+        />
+      ))}
+    </div>
+  );
+}

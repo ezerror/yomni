@@ -7,6 +7,7 @@ import type {
   ConversationSummary,
   SessionId,
 } from "@modera/contracts";
+import { ChatSidebarSection } from "@modera/ui";
 import { groupConversations } from "./groupConversations";
 import { ConversationRow, type ConversationAction } from "./ConversationRow";
 import { ConversationDeleteDialog } from "./ConversationDeleteDialog";
@@ -17,6 +18,9 @@ import {
 import "./conversations.css";
 
 export interface ConversationListProps {
+  readonly scopeControl?: React.ReactNode;
+  readonly projectLabels?: Readonly<Record<string, string>> | undefined;
+  readonly scopeLabel?: string | undefined;
   readonly items: readonly ConversationSummary[];
   readonly activeId: SessionId | undefined;
   readonly archived: boolean;
@@ -27,6 +31,9 @@ export interface ConversationListProps {
 }
 
 export function ConversationList({
+  scopeControl,
+  projectLabels,
+  scopeLabel,
   items,
   activeId,
   archived,
@@ -55,7 +62,7 @@ export function ConversationList({
     setSelecting(false);
     setEditing(null);
     setError("");
-  }, [archived]);
+  }, [archived, scopeLabel]);
   const groups = groupConversations(items, archived, now);
   const visibleIds = groups.flatMap((group) =>
     group.items.map((item) => item.id),
@@ -133,29 +140,32 @@ export function ConversationList({
   }
   return (
     <>
-      <ConversationListToolbar
-        archived={archived}
-        selecting={selecting}
-        count={selectedIds.length}
-        allSelected={
-          visibleIds.length > 0 && selectedIds.length === visibleIds.length
-        }
-        busy={busy}
-        onArchiveView={() => onArchiveView(!archived)}
-        onSelectMode={() => {
-          setEditing(null);
-          setSelected(new Set());
-          setSelecting(!selecting);
-        }}
-        onSelectAll={() => toggle(visibleIds)}
-        onAction={(action) => batch(selectedIds, action)}
-      />
-      <nav
-        className="conversation-list"
-        aria-label={t(
-          archived ? "conversations.archived" : "navigation.conversations",
-        )}
-      >
+      <ChatSidebarSection>
+        <ConversationListToolbar
+          scopeControl={scopeControl}
+          scopeLabel={scopeLabel}
+          archived={archived}
+          selecting={selecting}
+          count={selectedIds.length}
+          allSelected={
+            visibleIds.length > 0 && selectedIds.length === visibleIds.length
+          }
+          busy={busy}
+          onArchiveView={() => onArchiveView(!archived)}
+          onSelectMode={() => {
+            setEditing(null);
+            setSelected(new Set());
+            setSelecting(!selecting);
+          }}
+          onSelectAll={() => toggle(visibleIds)}
+          onAction={(action) => batch(selectedIds, action)}
+        />
+        <nav
+          className="conversation-list"
+          aria-label={t(
+            archived ? "conversations.archived" : "navigation.conversations",
+          )}
+        >
         {groups.map((group) => (
           <section
             key={group.key}
@@ -178,12 +188,17 @@ export function ConversationList({
             </h3>
             {group.items.map((item) => (
               <ConversationRow
+                projectLabel={projectLabels?.[item.projectId]}
                 key={item.id}
                 item={item}
                 activity={activity[item.id]}
-                background={background.filter(
+                background={background.tasks.filter(
                   (task) => task.sessionId === item.id,
                 )}
+                backgroundFailures={background.failures.filter(
+                  (failure) => failure.sessionId === item.id,
+                )}
+                onDismissBackgroundFailure={background.dismiss}
                 active={activeId === item.id}
                 busy={busy}
                 selecting={selecting}
@@ -213,7 +228,8 @@ export function ConversationList({
             {error}
           </p>
         )}
-      </nav>
+        </nav>
+      </ChatSidebarSection>
       {deleting && (
         <ConversationDeleteDialog
           count={deleting.length}

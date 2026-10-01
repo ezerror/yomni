@@ -1,0 +1,132 @@
+import { randomUUID } from "node:crypto";
+import type { ChatMessage, RunId, StartRunInput } from "@modera/contracts";
+import type { ConversationService } from "./conversation-service";
+import type { ModelProfileService } from "./model-profile-service";
+import type { RunCheckpointService } from "./run-checkpoint-service";
+import type { RunInputService } from "./run-input-service";
+import type { RunLiveState } from "./run-live-state";
+import type { RunRegistry } from "./run-registry";
+
+type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
+
+export interface PreparedRunStart {
+  readonly runId: RunId;
+  readonly messages: readonly ChatMessage[];
+  readonly profile: ResolvedProfile;
+  readonly controller: AbortController;
+  readonly workspacePath?: string;
+}
+
+/** Confirms an authoritative run start before exposing it as active in memory. */
+export class RunStartService {
+  constructor(
+    private readonly conversations: Pick<
+      ConversationService,
+      "beginRun" | "recoverToolExecution" | "get"
+    >,
+    private readonly inputs: Pick<RunInputService, "prepare">,
+    private readonly checkpoints: Pick<
+      RunCheckpointService,
+      "reconcileStart" | "reconcileTerminal" | "markStart" | "clearStart"
+    >,
+    private readonly registry: Pick<
+      RunRegistry,
+      "hasActiveSession" | "activate" | "deactivate"
+    >,
+    private readonly live: Pick<RunLiveState, "begin">,
+    private readonly workspacePath: (projectId: string, sessionId: string) => string | undefined | Promise<string | undefined>,
+  ) {}
+
+  async prepare(
+    input: StartRunInput,
+    queued?: ChatMessage,
+  ): Promise<PreparedRunStart> {
+    const content = input.content.trim();
+    const workspacePath = await this.workspacePath(input.projectId, input.sessionId);
+    if (!content && !input.attachmentIds?.length)
+      throw new Error("消息不能为空");
+    if (this.registry.hasActiveSession(input.sessionId))
+      throw new Error("当前对话已有任务仍在执行");
+    await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
+    await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
+    const { profile, attachments } = await this.inputs.prepare(input);
+    await this.conversations.recoverToolExecution(
+      input.sessionId,
+      input.projectId,
+    );
+
+    const runId = randomUUID() as RunId;
+    const controller = new AbortController();
+    const now = new Date().toISOString();
+    this.checkpoints.markStart(input.sessionId, input.projectId, runId);
+    let conversation;
+    try {
+      conversation = await this.conversations.beginRun(
+        input.sessionId,
+        input.projectId,
+        queued ?? {
+          id: randomUUID(),
+          role: "user",
+          content,
+          createdAt: now,
+          ...(attachments.length ? { attachments } : {}),
+        },
+        {
+          version: 1,
+          runId,
+          status: "starting",
+          phase: "model",
+          startedAt: now,
+          updatedAt: now,
+        },
+        queued?.id,
+      );
+    } catch (error) {
+      // Retain the exact start identity until storage can verify the write.
+      await this.checkpoints
+        .reconcileStart(input.sessionId, input.projectId)
+        .catch(() => undefined);
+      throw error;
+    }
+    let activated = false;
+    try {
+      this.registry.activate(runId, {
+        selection: { ...input.selection },
+        external: profile.connection?.kind === "agent",
+        profileId: input.selection.profileId,
+        model: input.selection.model,
+        sessionId: input.sessionId,
+        projectId: input.projectId,
+        acceptingInput: true,
+        controller,
+      });
+      activated = true;
+      controller.signal.throwIfAborted();
+      // Deletion may have completed while the first message was being persisted.
+      if (!(await this.conversations.get(input.sessionId)))
+        throw new Error("对话已删除");
+      controller.signal.throwIfAborted();
+      this.live.begin({
+        ...conversation.run!,
+        projectId: input.projectId,
+        sessionId: input.sessionId,
+      });
+      this.checkpoints.clearStart(input.sessionId, runId);
+      return {
+        runId,
+        messages: conversation.messages,
+        profile,
+        controller,
+        ...(workspacePath ? { workspacePath } : {}),
+      };
+    } catch (error) {
+      if (activated) this.registry.deactivate(runId);
+      // beginRun is durable but execution never started. Keep the exact run
+      // identity pending if storage cannot confirm its reconciliation.
+      await this.checkpoints
+        .reconcileStart(input.sessionId, input.projectId)
+        .catch(() => undefined);
+      throw error;
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { Check, ChevronsUpDown, Search, X } from "lucide-react";
 import { cx, useUi } from "./provider.js";
 
 export interface ChoiceOption { value: string; label: string; description?: string; content?: ReactNode; group?: string; keywords?: readonly string[]; disabled?: boolean; }
-type SharedProps = { label: string; options: readonly ChoiceOption[]; placeholder?: string; emptyText?: string; disabled?: boolean; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; className?: string; filter?: (option: ChoiceOption, query: string) => boolean };
+type SharedProps = { size?: "small" | "medium" | "large"; label: string; options: readonly ChoiceOption[]; placeholder?: string; emptyText?: string; disabled?: boolean; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; className?: string; filter?: (option: ChoiceOption, query: string) => boolean };
 export interface ComboboxProps extends Partial<SharedProps> { value?: string; defaultValue?: string; onValueChange?: (value: string) => void; children?: ReactNode; }
 export interface MultiSelectProps extends Partial<SharedProps> { value?: readonly string[]; defaultValue?: readonly string[]; onValueChange?: (value: string[]) => void; children?: ReactNode; }
 
@@ -14,7 +14,7 @@ function defaultFilter(option: ChoiceOption, query: string) {
   return text.includes(query.trim().toLocaleLowerCase());
 }
 
-function ChoicePicker({ label, options, placeholder, emptyText, disabled, open: openProp, defaultOpen = false, onOpenChange, className, filter = defaultFilter, value, onValueChange, multiple }: SharedProps & { value: string | readonly string[]; onValueChange: (value: string | string[]) => void; multiple: boolean }) {
+function ChoicePicker({ size = "medium", label, options, placeholder, emptyText, disabled, open: openProp, defaultOpen = false, onOpenChange, className, filter = defaultFilter, value, onValueChange, multiple }: SharedProps & { value: string | readonly string[]; onValueChange: (value: string | string[]) => void; multiple: boolean }) {
   const { portal, locale } = useUi();
   const id = useId();
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ function ChoicePicker({ label, options, placeholder, emptyText, disabled, open: 
   const shown = query;
   const setOpen = (next: boolean) => { if (!disabled && next !== open) { if (openProp === undefined) setLocalOpen(next); onOpenChange?.(next); if (!next) { setQuery(""); setActive(0); } } };
   useLayoutEffect(() => {
-    const node = fieldRef.current;
+    const node = fieldRef.current?.querySelector<HTMLElement>(".mu-choice-trigger");
     if (!node) return;
     const measure = () => setWidth(node.getBoundingClientRect().width);
     const observer = new ResizeObserver(measure);
@@ -60,16 +60,16 @@ function ChoicePicker({ label, options, placeholder, emptyText, disabled, open: 
   };
   let lastGroup: string | undefined;
   return <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
-    <Popover.Anchor asChild><div ref={fieldRef} className={cx("mu-choice-field", multiple && "mu-choice-multiple", disabled && "mu-choice-disabled", className)}>
+    <div ref={fieldRef} data-size={size} className={cx("mu-choice-field", multiple && "mu-choice-multiple", disabled && "mu-choice-disabled", className)}>
       <label htmlFor={`${id}-input`}>{label}</label>
-      <div className={cx("mu-choice-trigger", selectedLabel && "mu-choice-has-value")} onClick={() => { if (!disabled) { inputRef.current?.focus(); setOpen(true); } }}>
+      <Popover.Anchor asChild><div className={cx("mu-choice-trigger", selectedLabel && "mu-choice-has-value")} onClick={() => { if (!disabled) { inputRef.current?.focus(); setOpen(true); } }}>
         {multiple && values.map((item) => { const option = options.find((candidate) => candidate.value === item); return <span className="mu-choice-chip" key={item}>{option?.label ?? item}<button type="button" aria-label={`${locale === "en" ? "Remove" : "移除"} ${option?.label ?? item}`} disabled={disabled} onClick={(event) => { event.stopPropagation(); onValueChange(values.filter((candidate) => candidate !== item)); }}><X size={12} /></button></span>; })}
         {!multiple && <Search className="mu-choice-search" size={15} aria-hidden="true" />}
         <input ref={inputRef} id={`${id}-input`} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`} aria-activedescendant={open && enabled[active] ? `${id}-option-${enabled[active].value}` : undefined} disabled={disabled} value={shown} placeholder={values.length && multiple ? "" : selectedLabel ?? placeholder} onChange={(event) => { setQuery(event.target.value); setActive(0); setOpen(true); }} onKeyDown={keyDown} />
         <ChevronsUpDown className="mu-choice-chevron" size={15} aria-hidden="true" />
-      </div>
-    </div></Popover.Anchor>
-    <Popover.Portal container={portal ?? undefined}><Popover.Content className={cx("mu-choice-content", multiple && "mu-choice-multiple-content")} sideOffset={5} align="start" collisionPadding={8} style={{ width }} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+      </div></Popover.Anchor>
+    </div>
+    <Popover.Portal container={portal ?? undefined}><Popover.Content data-size={size} className={cx("mu-choice-content", multiple && "mu-choice-multiple-content")} sideOffset={5} align="start" collisionPadding={8} style={{ width }} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
       <div id={`${id}-list`} role="listbox" aria-label={label} aria-multiselectable={multiple || undefined} className="mu-choice-list">
         {visible.length ? visible.map((option) => { const group = option.group; const heading = group && group !== lastGroup; lastGroup = group; return <div key={option.value}>{heading && <div className="mu-choice-group">{group}</div>}<button id={`${id}-option-${option.value}`} type="button" role="option" aria-selected={values.includes(option.value)} disabled={option.disabled} data-active={enabled[active]?.value === option.value} className="mu-choice-option" onPointerMove={() => { const index = enabled.findIndex((item) => item.value === option.value); if (index >= 0) setActive(index); }} onClick={() => choose(option)}><span>{option.content ?? <><strong>{option.label}</strong>{option.description && <small>{option.description}</small>}</>}</span>{values.includes(option.value) && <Check size={14} aria-hidden="true" />}</button></div>; }) : <p className="mu-choice-empty">{emptyText ?? (locale === "en" ? "No results" : "没有匹配结果")}</p>}
       </div>

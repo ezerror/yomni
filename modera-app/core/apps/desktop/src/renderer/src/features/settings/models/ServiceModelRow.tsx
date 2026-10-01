@@ -7,6 +7,7 @@ import type { useServiceProfileForm } from "./useServiceProfileForm";
 
 interface Props {
   id: string;
+  catalogSupportsImages?: boolean | undefined;
   editor: ReturnType<typeof useServiceProfileForm>;
   enabled: boolean;
   expanded: boolean;
@@ -15,7 +16,7 @@ interface Props {
   onRemove(): void;
 }
 
-export function ServiceModelRow({ id, editor, enabled, expanded, onToggle, onExpand, onRemove }: Props) {
+export function ServiceModelRow({ id, catalogSupportsImages, editor, enabled, expanded, onToggle, onExpand, onRemove }: Props) {
   const { t } = useTranslation("core");
   const { form, update } = editor;
   const configuration = form.modelConfigurations[id];
@@ -49,6 +50,7 @@ export function ServiceModelRow({ id, editor, enabled, expanded, onToggle, onExp
       <ModelCardSection title={t("models.basicSettings")}>
         <ModelConfigurationFields
           value={configuration ?? {}}
+          catalogSupportsImages={catalogSupportsImages}
           onChange={(value) => update("modelConfigurations", { ...form.modelConfigurations, [id]: value })}
         />
       </ModelCardSection>

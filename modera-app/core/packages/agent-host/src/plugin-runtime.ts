@@ -34,6 +34,7 @@ export class AgentPluginRuntime extends PluginRuntime {
     ) => Promise<void>,
     revisions?: PluginRevisionsApi,
     panels?: (id: string) => PluginPanelsApi,
+    extensions: readonly import("@modera/plugin-host").PluginRuntimeExtension[] = [],
   ) {
     let runtime: PluginRuntime;
     const agent = new AgentContributions(
@@ -45,7 +46,7 @@ export class AgentPluginRuntime extends PluginRuntime {
       requestObservation,
     );
     super(
-      [agent],
+      [agent, ...extensions],
       enabled,
       storagePath,
       changed,

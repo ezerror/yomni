@@ -1,0 +1,66 @@
+import type { PluginPermission, ToolContext } from "./plugins";
+
+/** Host-owned edits; plugins never receive composer DOM or mutable draft state. */
+export type ComposerEdit =
+  | { readonly type: "insertText"; readonly text: string }
+  | { readonly type: "attach"; readonly attachmentIds: readonly string[] }
+  | { readonly type: "context"; readonly reference: ComposerContextReference };
+
+export interface ComposerContextReference {
+  readonly providerId: string;
+  readonly resourceId: string;
+  readonly title: string;
+  readonly revision?: string;
+}
+
+export interface ComposerContributionDescriptor {
+  /** Globally namespaced with the owning plugin ID. */
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly kind: "command" | "mentionProvider" | "action" | "attachmentHandler";
+  readonly aliases?: readonly string[];
+  readonly mimeTypes?: readonly string[];
+}
+
+export interface ComposerRequest {
+  readonly locale: string;
+  readonly query: string;
+  readonly cursor?: string;
+  readonly resourceId?: string;
+  readonly attachmentId?: string;
+}
+
+export interface ComposerCandidate {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+}
+
+export interface ComposerSearchResult {
+  readonly items: readonly ComposerCandidate[];
+  readonly nextCursor?: string;
+}
+
+export interface ComposerResolvedContext {
+  readonly text: string;
+  readonly revision?: string;
+  readonly truncated: boolean;
+}
+
+export interface ComposerContribution extends ComposerContributionDescriptor {
+  readonly requiredPermissions: readonly PluginPermission[];
+  search?(
+    request: ComposerRequest,
+    context: ToolContext,
+  ): Promise<ComposerSearchResult>;
+  execute?(
+    request: ComposerRequest,
+    context: ToolContext,
+  ): Promise<readonly ComposerEdit[]>;
+  /** Re-resolve at send time to catch missing resources and revision changes. */
+  resolve?(
+    request: ComposerRequest,
+    context: ToolContext,
+  ): Promise<ComposerResolvedContext>;
+}

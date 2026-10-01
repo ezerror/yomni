@@ -10,9 +10,10 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { writeJson } from "../apps/desktop/src/main/infrastructure/atomic-json";
+import { setLayerEnabled } from "../apps/desktop/src/main/plugins/composition-store";
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...actual, rename: vi.fn(actual.rename) };
+  return { ...actual, readFile: vi.fn(actual.readFile), rename: vi.fn(actual.rename) };
 });
 it("retries transient Windows replacement conflicts without deleting the old file", async () => {
   const root = await mkdtemp(join(tmpdir(), "df-json-retry-"));
@@ -58,6 +59,72 @@ it("permanent replacement failure preserves the original and cleans its own temp
         "node:fs/promises",
       );
     vi.mocked(rename).mockImplementation(actual.rename);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("preserves the previous composition layer when replacement fails", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-layer-fail-"));
+  try {
+    const path = join(root, "config.yml");
+    const original = "# user comment\nversion: 1\nprofiles:\n  default:\n    plugins:\n      example.plugin:\n        enabled: true\n";
+    await writeFile(path, original);
+    vi.mocked(rename).mockRejectedValue(
+      Object.assign(new Error("denied"), { code: "EACCES" }),
+    );
+    await expect(setLayerEnabled(path, "default", "example.plugin", false))
+      .rejects.toThrow("denied");
+    expect(await readFile(path, "utf8")).toBe(original);
+    expect(await readdir(root)).toEqual(["config.yml"]);
+  } finally {
+    vi.mocked(rename).mockReset();
+    const actual =
+      await vi.importActual<typeof import("node:fs/promises")>(
+        "node:fs/promises",
+      );
+    vi.mocked(rename).mockImplementation(actual.rename);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("does not overwrite an existing composition layer when reading it fails", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-layer-read-fail-"));
+  try {
+    const path = join(root, "config.yml");
+    const original = "# keep this user configuration\nversion: 1\n";
+    await writeFile(path, original);
+    vi.mocked(readFile).mockRejectedValueOnce(
+      Object.assign(new Error("read denied"), { code: "EACCES" }),
+    );
+    await expect(setLayerEnabled(path, "default", "example.plugin", false))
+      .rejects.toThrow("read denied");
+    expect(await readFile(path, "utf8")).toBe(original);
+    expect(await readdir(root)).toEqual(["config.yml"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("does not rewrite a malformed composition layer", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-layer-parse-fail-"));
+  try {
+    const path = join(root, "config.yml");
+    const original = "# keep this user configuration\nprofiles: [\n";
+    await writeFile(path, original);
+    await expect(setLayerEnabled(path, "default", "example.plugin", false))
+      .rejects.toThrow("Invalid composition layer");
+    expect(await readFile(path, "utf8")).toBe(original);
+    expect(await readdir(root)).toEqual(["config.yml"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("can remove the same plugin override repeatedly without leaving a scalar", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-layer-remove-repeat-"));
+  try {
+    const path = join(root, "config.yml");
+    await setLayerEnabled(path, "default", "example.plugin", true);
+    await setLayerEnabled(path, "default", "example.plugin", null);
+    await setLayerEnabled(path, "default", "example.plugin", null);
+    expect(await readFile(path, "utf8")).not.toContain("example.plugin");
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });

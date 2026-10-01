@@ -14,11 +14,12 @@ import {
   withCatalogBudgets,
 } from "@modera/model-catalog";
 import type { ModelProfileRepository } from "../infrastructure/model-profile-repository";
-import { createModelAdapter } from "../model/create-model-adapter";
+import { ModelRuntimeFactory } from "../model/model-runtime-factory";
 import type { AccountService } from "../vendor-accounts/account-service";
 import type { ModelAdapter, StartRunInput } from "@modera/contracts";
 
 export class ModelProfileService {
+  private readonly runtime = new ModelRuntimeFactory(() => this.accounts);
   constructor(
     private readonly repository: ModelProfileRepository,
     readonly catalog = new ModelCatalogService(),
@@ -100,25 +101,16 @@ export class ModelProfileService {
     ]);
     return withCatalogBudgets(profile, catalog.models);
   }
+  async supportsImages(profile: ModelProfile, model: string): Promise<boolean> {
+    const override = profile.modelConfigurations?.[model]?.supportsImages;
+    if (typeof override === "boolean") return override;
+    const catalog = await this.catalog.list();
+    return catalog.models.some(item => item.providerId === profile.providerId && item.id === model && item.input.includes("image"));
+  }
   createAdapter(
     profile: Awaited<ReturnType<ModelProfileService["resolve"]>>,
     input: StartRunInput,
   ): ModelAdapter {
-    if (profile.connection?.kind === "account") {
-      const accounts = this.accounts;
-      const accountId = profile.connection.accountId;
-      if (!accounts) throw new Error("厂商账户服务不可用");
-      return {
-        async *stream(request) {
-          const adapter = await accounts.adapter(
-            accountId,
-            input.selection.model,
-            input.selection.reasoningEffort,
-          );
-          yield* adapter.stream(request);
-        },
-      };
-    }
-    return createModelAdapter(profile, input);
+    return this.runtime.create(profile, input);
   }
 }

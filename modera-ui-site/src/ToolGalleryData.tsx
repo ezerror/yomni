@@ -1,5 +1,4 @@
 import { FileText, Folder, Globe, ListTodo, MessageCircleQuestion, MousePointerClick, Search, SquareTerminal, Wrench } from "lucide-react";
-import { Button, ToolExecutionData } from "@modera/ui";
 import data from "./tool-gallery-fixtures.json";
 import "./tool-gallery.css";
 
@@ -22,18 +21,3 @@ export function metricOf(fixture: Fixture, definition: Definition): string {
   for (const spec of definition.presentation?.metrics ?? []) { const value = readPath(fixture.output, spec.path); const count = spec.format === "count" && Array.isArray(value) ? value.length : spec.format === "chars" && typeof value === "string" ? value.length : typeof value === "number" ? value : undefined; if (count !== undefined) return `${spec.format === "ms" ? (count / 1000).toFixed(1) : count.toLocaleString()} ${spec.format === "ms" ? "s" : spec.label}`; }
   return "";
 }
-function ViewNode({ node }: { node: Node }) {
-  const s = (key: string) => String(node[key] ?? "");
-  if (node.type === "text" || node.type === "status" || node.type === "progress") return <p className="tool-gallery-text" data-tone={s("tone")}>{s("text") || s("label") || s("message")}</p>;
-  if (node.type === "link") return <a className="tool-gallery-link" href={s("url")} target="_blank" rel="noreferrer"><strong>{s("label")}</strong><small>{s("description")}</small></a>;
-  if (node.type === "document") return <details className="tool-gallery-document"><summary>{s("label")} <small>{s("meta")}</small></summary><pre>{s("text") || s("previewText")}</pre></details>;
-  if (node.type === "diff") return <div className="tool-gallery-diff"><pre data-side="before">{s("before") || "（新文件）"}</pre><pre data-side="after">{s("after")}</pre></div>;
-  if (node.type === "console") return <div className="tool-gallery-console"><div>$ {s("command")}</div><pre>{s("output")}</pre><small>{s("status")}</small></div>;
-  if (node.type === "code") return <pre className="tool-gallery-code">{s("code") || s("text")}</pre>;
-  if (node.type === "result-list" && Array.isArray(node.items)) return <div className="tool-gallery-results">{node.items.map((item, index) => { const result = item as Record<string, unknown>; return <article key={index}><span>{index + 1}</span><div><a href={String(result.url ?? "")} target="_blank" rel="noreferrer">{String(result.title ?? result.url)}</a><p>{String(result.description ?? "")}</p></div></article>; })}</div>;
-  if (node.type === "form" || node.type === "choice-form") return <div className="tool-gallery-form"><strong>{s("title") || s("label")}</strong><ToolExecutionData value={node} /></div>;
-  if (node.type === "button") return <Button size="small" onClick={() => {}}>{s("label")}</Button>;
-  if (node.type === "open-slot") return <div className="tool-gallery-slot">{s("label") || s("title")}</div>;
-  return <ToolExecutionData value={node} />;
-}
-export function ToolView({ view }: { view: View }) { return <div className="tool-gallery-view">{view.title && <header><strong>{view.title}</strong>{view.badge && <small>{view.badge}</small>}</header>}{view.children?.map((node, index) => <ViewNode key={index} node={node} />)}</div>; }

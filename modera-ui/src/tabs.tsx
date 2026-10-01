@@ -1,8 +1,9 @@
 "use client";
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cancelFrame, frame, motion, MotionConfig, useReducedMotion } from "motion/react";
+import { cancelFrame, frame, motion, MotionConfig } from "motion/react";
 import { cx, useUi } from "./provider.js";
+import { useUiMotion } from "./provider.js";
 
 export type TabsVariant = "pill" | "segment" | "underline" | "quiet";
 interface TabsContextValue { value: string; setValue: (value: string) => void; variant: TabsVariant; layoutId: string; baseId: string; }
@@ -10,22 +11,22 @@ const TabsContext = createContext<TabsContextValue | null>(null);
 function useTabs() { const context = useContext(TabsContext); if (!context) throw new Error("Tabs components must be inside Tabs"); return context; }
 const key = (value: string) => encodeURIComponent(value);
 
-export interface TabsProps { defaultValue?: string; value?: string; onValueChange?: (value: string) => void; variant?: TabsVariant; children: ReactNode; className?: string; }
-export function Tabs({ defaultValue, value, onValueChange, variant = "pill", children, className }: TabsProps) {
+export interface TabsProps { size?: "small" | "medium" | "large"; defaultValue?: string; value?: string; onValueChange?: (value: string) => void; variant?: TabsVariant; children: ReactNode; className?: string; }
+export function Tabs({ size = "medium", defaultValue, value, onValueChange, variant = "pill", children, className }: TabsProps) {
   const [internal, setInternal] = useState(defaultValue ?? "");
   const id = useId();
-  const reduced = useReducedMotion();
+  const { reduced, spring } = useUiMotion();
   const current = value ?? internal;
   const setValue = useCallback((next: string) => { if (value === undefined) setInternal(next); onValueChange?.(next); }, [value, onValueChange]);
   const context = useMemo(() => ({ value: current, setValue, variant, layoutId: `${id}-indicator`, baseId: id }), [current, setValue, variant, id]);
-  return <MotionConfig transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 245, damping: 36, mass: 1.2 }}><TabsContext.Provider value={context}><motion.div layoutRoot className={cx("mu-tabs", `mu-tabs-${variant}`, className)}>{children}</motion.div></TabsContext.Provider></MotionConfig>;
+  return <MotionConfig transition={reduced ? { duration: 0 } : spring(245, 36, 1.2)}><TabsContext.Provider value={context}><motion.div layoutRoot data-size={size} className={cx("mu-tabs", `mu-tabs-${variant}`, className)}>{children}</motion.div></TabsContext.Provider></MotionConfig>;
 }
 
 export interface TabsListProps { children: ReactNode; className?: string; wrapperClassName?: string; "aria-label"?: string; }
 export function TabsList({ children, className, wrapperClassName, "aria-label": label }: TabsListProps) {
   const { value, variant } = useTabs();
   const { locale } = useUi();
-  const reduced = useReducedMotion();
+  const { reduced, spring } = useUiMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false });

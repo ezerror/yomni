@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   AgentConnection,
   AgentConnectionInput,
@@ -7,8 +7,9 @@ import type {
 } from "@modera/contracts";
 import { ConnectionModels } from "./ConnectionModels";
 import { ConnectionFields } from "./ConnectionFields";
-import { X, Terminal, RefreshCw } from "lucide-react";
+import { Terminal, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button, Dialog, DialogInset, DialogNotice } from "@modera/ui";
 
 export function AgentConnectionEditor({
   connection,
@@ -20,7 +21,6 @@ export function AgentConnectionEditor({
   onSaved(): Promise<void>;
 }) {
   const { t } = useTranslation("core");
-  const dialog = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<AgentConnectionInput>(
     connection ?? {
       name: "Codex CLI",
@@ -39,7 +39,6 @@ export function AgentConnectionEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    dialog.current?.showModal();
     void window.modera.connections
       .adapters()
       .then(setAdapters)
@@ -85,42 +84,32 @@ export function AgentConnectionEditor({
     await onSaved();
   }
   return (
-    <dialog
+    <Dialog
+      open
       className="model-service-dialog"
-      ref={dialog}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onClose();
+      size="wide"
+      icon={<Terminal size={20} />}
+      title={t("connections.title")}
+      description={t("connections.description")}
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
       }}
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void perform(async () => {
+      footerStart={<span className="muted">{t("connections.runtimeHint")}</span>}
+      footer={
+        <Button
+          variant="primary"
+          disabled={busy}
+          onClick={() => void perform(async () => {
             await persist();
             onClose();
-          });
-        }}
-      >
-        <header className="service-dialog-header">
-          <span className="general-setting-icon">
-            <Terminal size={20} />
-          </span>
-          <div className="service-dialog-title">
-            <h2>{t("connections.title")}</h2>
-            <p>{t("connections.description")}</p>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            aria-label={t("models.closeEditor")}
-            onClick={onClose}
-          >
-            <X size={18} />
-          </button>
-        </header>
-        <fieldset className="service-dialog-body" disabled={busy}>
-          <section className="service-connection-card">
+          })}
+        >
+          {t("models.saveService")}
+        </Button>
+      }
+    >
+      <fieldset className="service-dialog-body" disabled={busy}>
+          <DialogInset className="service-connection-card">
             <ConnectionFields
               form={form}
               setForm={setForm}
@@ -134,18 +123,18 @@ export function AgentConnectionEditor({
                   : "connections.managedHint",
               )}
             </p>
-            <button type="button" onClick={() => void perform(inspect)}>
+            <Button variant="outline" onClick={() => void perform(inspect)}>
               <RefreshCw size={14} />
               {t(
                 descriptor?.capabilities.modelDiscovery
                   ? "connections.inspect"
                   : "connections.inspectOnly",
               )}
-            </button>
+            </Button>
             {form.authentication === "isolated-cli" && (
               <div className="service-header-tools">
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
                   onClick={() =>
                     void perform(async () => {
                       const saved = await persist();
@@ -154,9 +143,9 @@ export function AgentConnectionEditor({
                   }
                 >
                   {t("connections.login")}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="outline"
                   disabled={!form.id}
                   onClick={() =>
                     void perform(async () => {
@@ -165,9 +154,9 @@ export function AgentConnectionEditor({
                   }
                 >
                   {t("connections.cancelLogin")}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="outline"
                   disabled={!form.id}
                   onClick={() =>
                     void perform(async () => {
@@ -177,7 +166,7 @@ export function AgentConnectionEditor({
                   }
                 >
                   {t("connections.logout")}
-                </button>
+                </Button>
               </div>
             )}
             {info && (
@@ -190,11 +179,11 @@ export function AgentConnectionEditor({
                 · {info.account.label}
               </p>
             )}
-          </section>
+          </DialogInset>
           {error && (
-            <p role="alert" className="service-status error">
+            <DialogNotice tone="error">
               {error}
-            </p>
+            </DialogNotice>
           )}
           <ConnectionModels
             key={form.adapterId}
@@ -217,14 +206,7 @@ export function AgentConnectionEditor({
               {t("connections.externalPermissions")}
             </p>
           )}
-        </fieldset>
-        <footer className="service-dialog-footer">
-          <span className="muted">{t("connections.runtimeHint")}</span>
-          <button type="submit" className="service-save" disabled={busy}>
-            {t("models.saveService")}
-          </button>
-        </footer>
-      </form>
-    </dialog>
+      </fieldset>
+    </Dialog>
   );
 }

@@ -1,5 +1,7 @@
 import type { SessionId, RunId, ToolCall } from "./session";
 
+export type ApprovalMode = "ask" | "smart" | "full";
+
 export interface McpServerConfig {
   readonly enabled?: boolean;
   readonly id: string;

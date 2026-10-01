@@ -30,12 +30,6 @@ export class RunLiveState {
       case "run.started":
         next = { ...next, status: "running" };
         break;
-      case "run.pause":
-        next = {
-          ...next,
-          status: event.state === "requested" ? "pause-requested" : event.state,
-        };
-        break;
       case "model.text.delta":
         next = { ...next, content: (next.content ?? "") + event.delta };
         break;

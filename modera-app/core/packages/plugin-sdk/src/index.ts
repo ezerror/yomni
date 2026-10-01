@@ -1,4 +1,11 @@
 export { AGENT_RUNTIME_CONTRACT } from "@modera/contracts";
+export type { PluginTerminalPort, TerminalAttachment, TerminalOutputEvent, TerminalExitEvent } from "@modera/contracts";
+export type { RunChangedFile, RunChangesSummary, RunChangesContext, RunChangesCapture, RunChangesContribution } from "@modera/contracts";
+export type { ComposerContribution, ComposerContributionDescriptor, ComposerContextReference, ComposerRequest, ComposerSearchResult, ComposerResolvedContext, ComposerEdit } from "@modera/contracts";
+export type { PluginNotification, PluginNotificationsApi } from "@modera/contracts";
+export type { ScheduledRunTarget, PluginSchedulingApi } from "@modera/contracts";
+export { PROJECT_DATABASE_DRIVER_CONTRACT } from "@modera/contracts";
+export type { ProjectDatabaseRequest, ProjectDatabaseResult } from "@modera/contracts";
 export type {
   AgentRuntime,
   AgentRuntimeFactory,
@@ -54,11 +61,13 @@ export type {
   WebPreviewCommand,
   WebPreviewState,
   PluginSurfaceSnapshot,
+  PluginSurfaceTheme,
   MetadataLocales,
   PluginUiContribution,
   PluginUiNode,
   PluginUiRequest,
   PluginUiView,
+  PluginToolRendererProps,
   SkillDefinition,
   SkillContribution,
   PluginContext,
@@ -89,3 +98,4 @@ export { readTarget } from "./paths";
 export { publicAddress, webUrl, readWeb } from "./net";
 export type { WebDocument } from "./net";
 export { abortable } from "./abort";
+export type { NotificationInput, NotificationRecord, NotificationTarget, NotificationInteraction, NotificationActionValues } from "@modera/contracts";

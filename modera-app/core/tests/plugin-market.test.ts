@@ -1,5 +1,5 @@
 import { pluginPath } from "../tools/workspace-paths.mjs";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   mkdtemp,
   mkdir,
@@ -192,6 +192,15 @@ it("downloads signed binary packages, never executes on install, and detects ass
   ).rejects.toThrow("content changed");
   expect(await market.versions("example.market")).toHaveLength(1);
 });
+it("classifies stale market selections and missing rollback versions", async () => {
+  const { market } = await setup();
+  await expect(market.install("example.market", "a".repeat(64))).rejects.toMatchObject({
+    code: "CONFLICT", source: "plugin-market", retryable: true,
+  });
+  await expect(market.rollback("example.market", "a".repeat(64))).rejects.toMatchObject({
+    code: "NOT_FOUND", source: "plugin-market", retryable: false,
+  });
+});
 it("preserves settings on update, rollback and uninstall, and refuses replacement while active", async () => {
   const { service, market, install, update } = await setup();
   await install();
@@ -219,6 +228,40 @@ it("preserves settings on update, rollback and uninstall, and refuses replacemen
     (await service.config.read("example.market", null)).overrides.greeting,
   ).toBe("retained");
   expect(service.list("p").plugins[0]!.state).toBe("inactive");
+});
+it("restores the previous exact-manifest grant when a package update fails", async () => {
+  const { root, project, service, install, update } = await setup();
+  await install();
+  await service.setEnabled("example.market", null, true);
+  await service.setEnabled("example.market", null, false);
+  expect(service.list("p").plugins[0]).toMatchObject({
+    granted: true,
+    manifest: { version: "1.0.0" },
+  });
+  update(pack("1.1.0"));
+  vi.spyOn(service, "refresh")
+    .mockRejectedValueOnce(new Error("composition unavailable"));
+  await expect(install()).rejects.toThrow("composition unavailable");
+  expect(service.list("p").plugins[0]).toMatchObject({
+    granted: true,
+    manifest: { version: "1.0.0" },
+  });
+  const reopened = new PluginService(
+    join(root, "plugins.json"),
+    join(root, "storage"),
+    new ToolRegistry(),
+    [],
+    { projects: () => [{ id: "p", path: project }] },
+  );
+  try {
+    await reopened.initialize();
+    expect(reopened.list("p").plugins[0]).toMatchObject({
+      granted: true,
+      manifest: { version: "1.0.0" },
+    });
+  } finally {
+    await reopened.close();
+  }
 });
 it("rejects invalid signatures and corrupted downloads; an offline refresh keeps only the previously verified catalog", async () => {
   const fixture = await setup();
@@ -281,7 +324,9 @@ it("enforces local package compatibility and bounded file counts", async () => {
       }),
     ),
   );
-  await expect(market.importFile(path)).rejects.toThrow("incompatible");
+  await expect(market.importFile(path)).rejects.toMatchObject({
+    code: "INVALID_STATE", source: "plugin-market", retryable: false,
+  });
   for (let i = 0; i < 4096; i++)
     (files as Record<string, string>)[`files/${i}`] = "";
   expect(() =>
@@ -352,58 +397,66 @@ it("adopts retained legacy optional plugins once, preserving an uninstall across
   expect(reopened.list("p").plugins).toHaveLength(0);
   await reopened.close();
 });
-it.runIf(process.env.MODERA_INTEGRATION === "1")("release tooling signs all independent packages including Luca binary assets", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "modera-packaging-"));
-  cleanup.push(() => rm(directory, { recursive: true, force: true }));
-  const key = join(directory, "test-only.pem");
-  await promisify(execFile)(process.execPath, [
-    resolve("core/tools/marketplace/keygen.mjs"),
-    key,
-  ]);
-  await promisify(execFile)(process.execPath, [
-    pluginPath("../tools/package.mjs"),
-    "--out",
-    directory,
-    "--key",
-    key,
-    "--repo",
-    "example/fixture",
-    "--tag",
-    "test",
-  ]);
-  const path = (await readdir(directory)).find(
-    (name) =>
-      name.startsWith("modera.luca-stage-") && name.endsWith(".moderax"),
-  )!;
-  const value = decodePackage(await readFile(join(directory, path)));
-  expect(value.manifest.id).toBe("modera.luca-stage");
-  expect(Object.keys(value.files).some((name) => name.endsWith(".glb"))).toBe(
-    true,
-  );
-  expect(value.manifest.icon).toMatch(/^data:image\/png;base64,/);
-  const { service } = await setup();
-  const source = JSON.parse(
-    await readFile(join(directory, "market-source.json"), "utf8"),
-  );
-  await writeFile(join(directory, "source.json"), JSON.stringify(source));
-  const envelope = JSON.parse(
-    await readFile(join(directory, "catalog.json"), "utf8"),
-  );
-  await writeFile(join(directory, "cache.json"), JSON.stringify(envelope));
-  // Catalog persistence is the same signed envelope as the public release, never executable code.
-  await writeFile(
-    join(directory, "catalog.json"),
-    JSON.stringify({ source, envelope, fetchedAt: new Date().toISOString() }),
-  );
-  const market = new PluginMarket(directory, service, "0.1.0");
-  await market.initialize();
-  const snapshot = await market.snapshot();
-  expect(snapshot.entries).toHaveLength(8);
-  for (const entry of snapshot.entries) {
-    const bytes = await readFile(
-      join(directory, new URL(entry.url).pathname.split("/").at(-1)!),
+it.runIf(process.env.MODERA_INTEGRATION === "1")(
+  "release tooling signs all independent packages including Luca binary assets",
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), "modera-packaging-"));
+    cleanup.push(() => rm(directory, { recursive: true, force: true }));
+    const key = join(directory, "test-only.pem");
+    await promisify(execFile)(process.execPath, [
+      resolve("core/tools/marketplace/keygen.mjs"),
+      key,
+    ]);
+    await promisify(execFile)(process.execPath, [
+      pluginPath("../tools/package.mjs"),
+      "--out",
+      directory,
+      "--key",
+      key,
+      "--repo",
+      "example/fixture",
+      "--tag",
+      "test",
+    ]);
+    const path = (await readdir(directory)).find(
+      (name) =>
+        name.startsWith("modera.luca-stage-") && name.endsWith(".moderax"),
+    )!;
+    const value = decodePackage(await readFile(join(directory, path)));
+    expect(value.manifest.id).toBe("modera.luca-stage");
+    expect(Object.keys(value.files).some((name) => name.endsWith(".glb"))).toBe(
+      true,
     );
-    expect(digest(bytes)).toBe(entry.sha256);
-    expect(decodePackage(bytes).manifest.id).toBe(entry.manifest.id);
-  }
-});
+    expect(value.manifest.icon).toMatch(/^data:image\/png;base64,/);
+    const { service } = await setup();
+    const source = JSON.parse(
+      await readFile(join(directory, "market-source.json"), "utf8"),
+    );
+    await writeFile(join(directory, "source.json"), JSON.stringify(source));
+    const envelope = JSON.parse(
+      await readFile(join(directory, "catalog.json"), "utf8"),
+    );
+    await writeFile(join(directory, "cache.json"), JSON.stringify(envelope));
+    // Catalog persistence is the same signed envelope as the public release, never executable code.
+    await writeFile(
+      join(directory, "catalog.json"),
+      JSON.stringify({ source, envelope, fetchedAt: new Date().toISOString() }),
+    );
+    const market = new PluginMarket(directory, service, "0.1.0");
+    await market.initialize();
+    const snapshot = await market.snapshot();
+    const selection = JSON.parse(
+      await readFile(pluginPath("../market-plugins.json"), "utf8"),
+    );
+    expect(snapshot.entries.map((entry) => entry.manifest.id).sort()).toEqual(
+      selection.packages.map((name: string) => `modera.${name}`).sort(),
+    );
+    for (const entry of snapshot.entries) {
+      const bytes = await readFile(
+        join(directory, new URL(entry.url).pathname.split("/").at(-1)!),
+      );
+      expect(digest(bytes)).toBe(entry.sha256);
+      expect(decodePackage(bytes).manifest.id).toBe(entry.manifest.id);
+    }
+  },
+);

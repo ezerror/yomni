@@ -5,15 +5,18 @@ import "./i18n";
 import "./styles.css";
 import { WindowTitlebar } from "./app/WindowTitlebar";
 import { initializeTheme } from "./app/theme";
+import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
+import { NotificationOverlay } from "./features/notifications/NotificationOverlay";
 
-initializeTheme();
+const notificationOverlay = location.hash === "#notification-overlay";
+if (!notificationOverlay) initializeTheme();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Renderer root element is missing");
 
 createRoot(root).render(
   <StrictMode>
-    <WindowTitlebar />
-    <App />
+    {notificationOverlay ? <NotificationOverlay /> : <><WindowTitlebar />
+    <DesktopAppearanceProvider><App /></DesktopAppearanceProvider></>}
   </StrictMode>,
 );

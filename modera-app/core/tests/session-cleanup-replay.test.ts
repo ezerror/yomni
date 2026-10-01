@@ -6,12 +6,14 @@ import type { Conversation, SessionId } from "@modera/contracts";
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import { RunService } from "./fixtures/default-agent";
 
+const unusedModels = { connections: undefined } as never;
+
 it("drains a second deletion arriving during an active cleanup pass without waiting for the timer", async () => {
   const records = new Map(["a", "b"].map(id => [id, { id: id as SessionId, projectId: "p", title: id, createdAt: "now", updatedAt: "now", messages: [] } as Conversation]));
   const conversations = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
   let release!: () => void, entered!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; }), started = new Promise<void>(resolve => { entered = resolve; });
-  const runs = new RunService(conversations, null!, null!, () => {}, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+  const runs = new RunService(conversations, unusedModels, null!, () => {}, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
     { owners: () => ["memory"], deliver: async (_owner, event) => { if (event.sessionId === "a") { entered(); await pending; } return true; } });
   try {
     await runs.deleteSession("a" as SessionId);
@@ -29,7 +31,7 @@ it.each([false, true])("revokes execution after a committed deletion with cleanu
     throw new Error("file locked");
   } });
   const setPending = vi.fn();
-  const runs = new RunService(conversations, null!, null!, () => {}, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+  const runs = new RunService(conversations, unusedModels, null!, () => {}, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
     { owners: () => ["memory"], deliver: async () => false, setPending });
   const cancel = vi.spyOn(runs, "cancelSession");
   try {
@@ -54,7 +56,7 @@ it("retries session cleanup independently of a corrupt observation queue and sto
   const conversations = new ConversationService({ list: async () => [stored], get: async () => stored, save: async value => { stored = value; } });
   const deliver = vi.fn(async () => true).mockRejectedValueOnce(new Error("temporary storage failure"));
   const setPending = vi.fn();
-  const runs = new RunService(conversations, null!, null!, () => {}, undefined, undefined, undefined, undefined, undefined, undefined, async () => "done", { owners: () => ["memory"], deliver, setPending });
+  const runs = new RunService(conversations, unusedModels, null!, () => {}, undefined, undefined, undefined, undefined, undefined, undefined, async () => "done", { owners: () => ["memory"], deliver, setPending });
   const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     await expect(runs.initializeObservationReplay(queue)).rejects.toThrow();

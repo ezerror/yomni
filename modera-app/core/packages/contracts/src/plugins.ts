@@ -5,9 +5,12 @@ import type {
 export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
+  | "host.inject"
   | "plugins.manage"
   | "history.read"
   | "runs.observe"
+  | "notifications.show"
+  | "runs.schedule"
   | "models.generate"
   | "workspace.read"
   | "workspace.write"
@@ -24,10 +27,19 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Explicitly trusted code and styles running in the host renderer, not an isolated plugin surface. */
+  readonly hostInjection?: {
+    readonly frontend: string;
+    readonly script?: string;
+    readonly stylesheet?: string;
+  };
+  /** Declarative theme package. No selectors, CSS text or executable code. */
+  readonly theme?: PluginThemeDefinition;
   /** Concise model-facing domain guidance; never grants capabilities or permissions. */
   readonly agentGuidance?: string;
   /** Display metadata only; actual contributions are registered during activation. */
   readonly extensions?: readonly (
+    | "workbench"
     | "panel"
     | "conversation.header"
     | "conversation.composer"
@@ -49,6 +61,10 @@ export interface PluginManifest {
   >;
   /** Compiled frontend directories; no workspace files are served to a frontend. */
   readonly frontends?: Readonly<
+    Record<string, { readonly root: string; readonly entry: string }>
+  >;
+  /** Host React modules are only loaded for verified, app-shipped plugins. */
+  readonly hostRenderers?: Readonly<
     Record<string, { readonly root: string; readonly entry: string }>
   >;
   readonly locales?: import("./localization").MetadataLocales;
@@ -74,6 +90,39 @@ export interface PluginManifest {
   readonly consumes?: Readonly<Record<string, PluginServiceRequirement>>;
   /** Contract-based services advertised before loading plugin code. */
   readonly provides?: Readonly<Record<string, ServiceContract>>;
+}
+
+export interface PluginThemeDefinition {
+  readonly light?: PluginThemePalette;
+  readonly dark?: PluginThemePalette;
+  /** Image served from an already declared frontend root, never an external URL. */
+  readonly chatBackground?: {
+    readonly frontend: string;
+    readonly asset: string;
+  };
+  readonly components: {
+    readonly radius: number;
+    readonly borderWidth: number;
+    readonly surface: "flat" | "raised" | "glass";
+  };
+}
+
+export interface PluginThemePalette {
+  readonly accent: string;
+  readonly page: string;
+  readonly card: string;
+  readonly control: string;
+  readonly ink: string;
+  readonly muted: string;
+  readonly line: string;
+  readonly soft: string;
+  readonly sidebar?: string;
+  readonly sidebarActive?: string;
+  readonly project?: string;
+  readonly chatTint?: string;
+  readonly thinking?: string;
+  readonly tool?: string;
+  readonly settings?: string;
 }
 
 /** Declarative presentation hints. They never change tool execution or permissions. */
@@ -284,6 +333,8 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  readonly runChanges?: import("./run-changes").RunChangesContribution;
+  readonly composer?: readonly import("./composer").ComposerContribution[];
   /**
    * Named services offered to other plugins. Keys must start with the owning
    * plugin id and a dot. The host registers these; plugins never touch a registry.
@@ -400,6 +451,10 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Long-lived resources in a project must use this revocable signal. Call after activation. */
+  scopeSignal?(projectId?: string): AbortSignal;
+  readonly notifications?: import("./plugin-notifications").PluginNotificationsApi;
+  readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
   readonly revisions?: import("./plugin-revisions").PluginRevisionsApi;
   /**
    * Handles for the services this plugin declared in `manifest.consumes` and
@@ -440,6 +495,16 @@ export interface BackgroundTask {
   readonly label: string;
   readonly startedAt: number;
   readonly stopping: boolean;
+}
+
+/** Bounded, host-owned failure notice; internal exception details stay in host logs. */
+export interface BackgroundTaskFailure {
+  readonly id: string;
+  readonly owner: string;
+  readonly sessionId: string;
+  readonly projectId?: string;
+  readonly label: string;
+  readonly failedAt: number;
 }
 
 export interface PluginModule {

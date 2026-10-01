@@ -3,10 +3,13 @@ import type { McpServerConfig, McpServerStatus } from "@modera/contracts";
 import type { ToolRegistry } from "@modera/agent-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { McpConnection } from "./mcp-connection";
+import { McpConnectionLease } from "./mcp-connection-lease";
+import { HostError, hostError } from "../infrastructure/host-error";
 
 /** Configuration/lifecycle facade. The kernel only sees registered tools, never MCP. */
 export class McpService {
   private readonly connections = new Map<string, McpConnection>();
+  private readonly leases = new Map<string, McpConnectionLease>();
   private readonly states = new Map<string, McpServerStatus>();
   private queue: Promise<unknown> = Promise.resolve();
   constructor(
@@ -49,39 +52,62 @@ export class McpService {
       const config = (await readJson<McpServerConfig[]>(this.path, [])).find(
         (item) => item.id === id,
       );
-      if (!config) throw new Error("MCP 配置不存在");
+      if (!config)
+        throw new HostError("NOT_FOUND", "mcp", "MCP 配置不存在", false);
       await this.stop(id);
       const connection = new McpConnection(config, this.registry, () => {
         if (this.connections.get(id) === connection) {
           this.connections.delete(id);
+          const lease = this.leases.get(id);
+          this.leases.delete(id);
+          void lease
+            ?.close()
+            .catch((error) => console.warn("[MCP close]", error));
           this.states.set(id, { ...config, state: "disconnected", tools: [] });
         }
       });
       this.connections.set(id, connection);
       this.states.set(id, { ...config, state: "connecting", tools: [] });
       try {
-        const names = await connection.open();
-        await writeJson(
-          this.path,
-          (await readJson<McpServerConfig[]>(this.path, [])).map((item) =>
-            item.id === id ? { ...item, enabled: true } : item,
-          ),
-        );
+        const lease = await McpConnectionLease.open(connection);
+        this.leases.set(id, lease);
+        if (this.connections.get(id) !== connection)
+          throw new HostError(
+            "CONNECTION_FAILED",
+            "mcp",
+            "MCP connection closed during startup",
+            true,
+          );
+        try {
+          await writeJson(
+            this.path,
+            (await readJson<McpServerConfig[]>(this.path, [])).map((item) =>
+              item.id === id ? { ...item, enabled: true } : item,
+            ),
+          );
+        } catch (cause) {
+          throw hostError(cause, "STORAGE_FAILED", "mcp", true);
+        }
         this.states.set(id, {
           ...config,
           enabled: true,
           state: "connected",
-          tools: names,
+          tools: lease.names,
         });
       } catch (error) {
-        await connection.close();
+        const lease = this.leases.get(id);
+        this.leases.delete(id);
+        await (lease ? lease.close() : connection.close()).catch((closeError) =>
+          console.warn("[MCP cleanup]", closeError),
+        );
+        const failure = hostError(error, "CONNECTION_FAILED", "mcp", true);
         this.states.set(id, {
           ...config,
           state: "error",
           tools: [],
-          error: error instanceof Error ? error.message : String(error),
+          error: failure.message,
         });
-        throw error;
+        throw failure;
       }
     });
   }
@@ -111,9 +137,12 @@ export class McpService {
   }
   private async stop(id: string): Promise<void> {
     const connection = this.connections.get(id);
+    const lease = this.leases.get(id);
     this.connections.delete(id);
+    this.leases.delete(id);
     this.states.delete(id);
-    await connection?.close();
+    if (lease) await lease.close();
+    else await connection?.close();
   }
   private serialize<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.queue.then(operation, operation);

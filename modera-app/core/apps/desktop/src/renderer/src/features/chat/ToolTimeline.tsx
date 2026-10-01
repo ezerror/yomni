@@ -9,6 +9,7 @@ import { PluginToolResult } from "../plugin-ui/PluginToolResult";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { localizeMetadata } from "@modera/contracts";
 import { ToolCard } from "./ToolCard";
+import { HostToolRenderer } from "../plugin-ui/HostToolRenderer";
 import { cliToolPresentation } from "./cliToolPresentation";
 export function ToolTimeline({
   calls,
@@ -17,6 +18,9 @@ export function ToolTimeline({
   definitions,
   initiallyExpanded = false,
   renderResult,
+  autoFollow = true,
+  groupOpen = true,
+  onGroupOpenChange,
 }: {
   calls: readonly ToolCall[];
   results?: ReadonlyMap<string, ChatMessage>;
@@ -24,9 +28,12 @@ export function ToolTimeline({
   definitions?: readonly ToolDefinition[];
   initiallyExpanded?: boolean;
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
+  autoFollow?: boolean;
+  groupOpen?: boolean;
+  onGroupOpenChange?: (open: boolean) => void;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
-  const { tools } = usePluginUi();
+  const { tools, descriptors } = usePluginUi();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(initiallyExpanded ? calls.map((c) => c.id) : []),
   );
@@ -41,11 +48,11 @@ export function ToolTimeline({
     });
   };
   const pendingId = running
-    ? [...calls].reverse().find((call) => !results?.has(call.id))?.id
+    ? calls.at(-1)?.id
     : undefined;
   const wasRunning = useRef(false);
   useEffect(() => {
-    if (running || wasRunning.current)
+    if (autoFollow && (running || wasRunning.current))
       setExpanded(
         new Set([
           ...(pendingId && !manual.current.has(pendingId) ? [pendingId] : []),
@@ -53,11 +60,13 @@ export function ToolTimeline({
         ]),
       );
     wasRunning.current = running;
-  }, [pendingId, running]);
+  }, [pendingId, running, autoFollow]);
   if (!calls.length) return null;
   return (
-    <details className="tool-timeline" open>
-      <summary>
+    <details className="tool-timeline" open={groupOpen}>
+      <summary aria-expanded={groupOpen} onClick={event => {
+        if (onGroupOpenChange) { event.preventDefault(); onGroupOpenChange(!groupOpen); }
+      }}>
         {t("tools.count", { count: calls.length })}
         <ChevronRight size={12} />
       </summary>
@@ -79,7 +88,7 @@ export function ToolTimeline({
             : running
               ? "running"
               : "interrupted";
-          return (
+          const fallback = (
             <ToolCard
               key={call.id}
               call={call}
@@ -104,7 +113,7 @@ export function ToolTimeline({
                     call={call}
                     onLive={() => {
                       if (
-                        !manual.current.has(call.id) &&
+                        autoFollow && !manual.current.has(call.id) && call.id === pendingId &&
                         !expanded.has(call.id)
                       )
                         setExpanded(
@@ -119,6 +128,34 @@ export function ToolTimeline({
                 )
               }
             />
+          );
+          const renderer =
+            !renderResult &&
+            descriptors.find(
+              (item) =>
+                item.slot === "tool.result" &&
+                item.hostRenderer &&
+                item.toolNames?.includes(call.name),
+            );
+          return renderer ? (
+            <HostToolRenderer
+              key={call.id}
+              descriptor={renderer}
+              props={{
+                call: { id: call.id, name: call.name, input: call.input },
+                ...(message ? { result: message.content } : {}),
+                state,
+                title: definition
+                  ? localizeMetadata(definition, i18n.language).title
+                  : (cli?.label ?? call.title ?? call.name),
+                locale: i18n.language.startsWith("zh") ? "zh" : "en",
+                open: expanded.has(call.id),
+                onOpenChange: (value) => toggle(call.id, value),
+              }}
+              fallback={fallback}
+            />
+          ) : (
+            fallback
           );
         })}
       </div>

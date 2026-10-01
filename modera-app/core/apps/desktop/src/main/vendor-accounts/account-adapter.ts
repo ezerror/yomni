@@ -36,7 +36,10 @@ function transcript(
     if (message.role === "system")
       return { role: "system", content: message.content, timestamp };
     if (message.role === "user")
-      return { role: "user", content: message.content, timestamp };
+      return { role: "user", content: message.images?.length ? [
+        ...(message.content ? [{ type: "text" as const, text: message.content }] : []),
+        ...message.images.map(image => ({ type: "image" as const, data: image.data, mimeType: image.mimeType })),
+      ] : message.content, timestamp };
     if (message.role === "tool")
       return {
         role: "toolResult",

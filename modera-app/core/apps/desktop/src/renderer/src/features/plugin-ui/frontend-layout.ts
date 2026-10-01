@@ -1,6 +1,6 @@
-import type { PluginSurfaceBounds } from "@modera/contracts";
+import type { PluginSurfaceBounds, PluginSurfaceTheme } from "@modera/contracts";
 
-export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
+export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme): PluginSurfaceBounds {
   const rect = element.getBoundingClientRect();
   const x = Math.ceil(rect.x),
     y = Math.ceil(rect.y),
@@ -39,14 +39,10 @@ export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
     rect.right > other.left &&
     rect.top < other.bottom &&
     rect.bottom > other.top;
-  for (const overlay of document.querySelectorAll(
+  if (visible) for (const overlay of document.querySelectorAll(
     '[role="dialog"], [role="menu"], [aria-modal="true"]',
   )) {
-    if (
-      !overlay.contains(element) &&
-      intersects(overlay.getBoundingClientRect())
-    )
-      visible = false;
+    if (!overlay.contains(element) && intersects(overlay.getBoundingClientRect())) visible = false;
   }
   const points = [
     [x + 10, y + 10],
@@ -58,10 +54,11 @@ export function frontendBounds(element: HTMLElement): PluginSurfaceBounds {
     return top === element || !!(top && element.contains(top));
   });
   return {
-    accent:
-      getComputedStyle(element).getPropertyValue("--mu-accent").trim() ||
-      getComputedStyle(element).getPropertyValue("--accent").trim() ||
-      "#3977f6",
+    ...(theme.pluginId ? { themePluginId: theme.pluginId } : {}),
+    ...(theme.components ? { components: theme.components } : {}),
+    mode: theme.mode,
+    accent: theme.accent,
+    colors: theme.colors,
     x: Math.max(0, x),
     y: Math.max(0, y),
     width: Math.max(0, width),

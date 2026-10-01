@@ -3,7 +3,7 @@ import type {
   ConnectionAdapterDescriptor,
 } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
-import { SettingsSelect } from "../SettingsSelect";
+import { Input, Select, Switch, Textarea } from "@modera/ui";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { CliDiscovery } from "./CliDiscovery";
 export function ConnectionFields({
@@ -21,11 +21,9 @@ export function ConnectionFields({
   const descriptor = adapters.find((a) => a.id === form.adapterId);
   return (
     <div className="service-connection-row">
-      <label>
-        {t("connections.cliType")}
-        <SettingsSelect
-          ariaLabel={t("connections.cliType")}
-          width="fill"
+      <div>
+        <Select
+          label={t("connections.cliType")}
           disabled={Boolean(form.id)}
           value={form.adapterId}
           options={adapters.map((a) => ({
@@ -33,7 +31,7 @@ export function ConnectionFields({
             label: a.name,
             icon: <ModelBrandIcon model={a.providerId} size={16} />,
           }))}
-          onChange={(id) => {
+          onValueChange={(id) => {
             const next = adapters.find((a) => a.id === id);
             if (!next) return;
             setForm({
@@ -49,30 +47,26 @@ export function ConnectionFields({
             onIdentityChange();
           }}
         />
-      </label>
-      <label>
-        {t("settings.profileName")}
-        <input
+      </div>
+      <Input
+          label={t("settings.profileName")}
           required
           value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          onChange={(name) => setForm({ ...form, name })}
         />
-      </label>
-      <label>
-        {t("connections.executable")}
-        <input
+      <Input
+          label={t("connections.executable")}
           required
           value={form.executable}
-          onChange={(e) => {
-            setForm({ ...form, executable: e.target.value });
+          onChange={(executable) => {
+            setForm({ ...form, executable });
             onIdentityChange();
           }}
         />
-      </label>
       {form.adapterId === "custom-acp" && (
-        <label className="cli-launch-args">
-          {t("connections.launchArgs")}
-          <textarea
+        <Textarea
+            className="cli-launch-args"
+            label={t("connections.launchArgs")}
             disabled={Boolean(form.id)}
             value={(form.launchArgs ?? []).join("\n")}
             rows={3}
@@ -80,12 +74,10 @@ export function ConnectionFields({
               setForm({ ...form, launchArgs: event.target.value.split("\n") })
             }
           />
-        </label>
       )}
-      <label>
-        {t("connections.authentication")}
-        <SettingsSelect
-          width="fill"
+      <div>
+        <Select
+          label={t("connections.authentication")}
           disabled={Boolean(form.id)}
           value={form.authentication}
           options={[
@@ -99,22 +91,22 @@ export function ConnectionFields({
                 ]
               : []),
           ]}
-          onChange={(v) =>
+          onValueChange={(v) =>
             setForm({
               ...form,
               authentication: v as AgentConnectionInput["authentication"],
             })
           }
         />
-      </label>
-      <label className="service-check">
-        <input
-          type="checkbox"
+      </div>
+      <div className="service-check">
+        <Switch
+          label={t("api.enabled")}
+          showLabel
           checked={form.enabled}
-          onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+          onCheckedChange={(enabled) => setForm({ ...form, enabled })}
         />
-        {t("api.enabled")}
-      </label>
+      </div>
       {form.adapterId !== "custom-acp" && (
         <CliDiscovery
           adapterId={form.adapterId}

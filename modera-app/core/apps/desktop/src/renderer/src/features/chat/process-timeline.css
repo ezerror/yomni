@@ -69,6 +69,9 @@
   margin: 0;
 }
 .conversation-turn {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   content-visibility: auto;
   contain-intrinsic-size: auto 160px;
 }
@@ -209,3 +212,9 @@
 .process-compaction, .process-compaction small { font-size: var(--process-font-size); line-height: 1.65; font-weight: 400; }
 .process-compaction { padding: 0; min-height: 24px; gap: 8px; }
 .process-compaction.running { color: var(--text-secondary); }
+.process-turn .mu-agent-activity .message-row { margin: 0; padding: 0; }
+.process-turn .mu-agent-activity .message-content p:first-child { margin-top: 0; }
+.process-turn .mu-agent-activity .message-content p:last-child { margin-bottom: 0; }
+.process-turn .mu-agent-activity .tool-timeline { margin: 0; }
+.process-turn .mu-agent-activity .tool-timeline > summary { padding: 4px 0; }
+.process-turn .mu-agent-activity .tool-timeline-list { margin: 4px 0 0 8px; padding: 0 0 0 16px; border-left: 1px solid var(--mu-line); gap: 4px; }

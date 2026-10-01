@@ -11,7 +11,43 @@ import type {
 } from "@modera/contracts";
 
 const api: DesktopApi = {
+  notifications: {
+    action: (id, actionId, values) => ipcRenderer.invoke("notifications:action", id, actionId, values),
+    snapshot: () => ipcRenderer.invoke("notifications:snapshot"),
+    change: (id, operation) => ipcRenderer.invoke("notifications:change", id, operation),
+    readAll: () => ipcRenderer.invoke("notifications:read-all"),
+    clearRead: () => ipcRenderer.invoke("notifications:clear-read"),
+    preferences: value => ipcRenderer.invoke("notifications:preferences", value),
+    context: value => ipcRenderer.invoke("notifications:context", value),
+    center: open => ipcRenderer.invoke("notifications:center", open),
+    preview: open => ipcRenderer.invoke("notifications:preview", open),
+    settings: () => ipcRenderer.invoke("notifications:settings"),
+    fitBanner: height => ipcRenderer.invoke("notifications:fit-banner", height),
+    dismiss: id => ipcRenderer.invoke("notifications:dismiss", id),
+    overlay: () => ipcRenderer.invoke("notifications:overlay"),
+    onChanged: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, value: import("@modera/contracts").NotificationSnapshot) => listener(value);
+      ipcRenderer.on("notifications:changed", handler);
+      return () => { ipcRenderer.removeListener("notifications:changed", handler); };
+    },
+    onOverlay: listener => {
+      ipcRenderer.on("notifications:overlay-changed", listener);
+      return () => { ipcRenderer.removeListener("notifications:overlay-changed", listener); };
+    },
+    onNavigate: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, value: { projectId?: string; target: import("@modera/contracts").NotificationTarget }) => listener(value);
+      ipcRenderer.on("notifications:navigate", handler);
+      return () => { ipcRenderer.removeListener("notifications:navigate", handler); };
+    },
+  },
+  composer: {
+    list: (projectId) => ipcRenderer.invoke("composer:list", projectId),
+    call: (input) => ipcRenderer.invoke("composer:call", input),
+  },
   attachments: {
+    resolve: (ids) => ipcRenderer.invoke("attachments:resolve", ids),
+    thumbnail: (id) => ipcRenderer.invoke("attachments:thumbnail", id),
+    preview: (id) => ipcRenderer.invoke("attachments:preview", id),
     pick: () => ipcRenderer.invoke("attachments:pick"),
     upload: (files) => ipcRenderer.invoke("attachments:upload", files),
   },
@@ -30,6 +66,11 @@ const api: DesktopApi = {
       return () => {
         ipcRenderer.removeListener("surfaces:close-panel", handler);
       };
+    },
+    onOpenConversation: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, value: { projectId: string; sessionId: string }) => listener(value);
+      ipcRenderer.on("surfaces:open-conversation", handler);
+      return () => ipcRenderer.removeListener("surfaces:open-conversation", handler);
     },
     onOpenSettings: (listener) => {
       const handler = (
@@ -94,11 +135,16 @@ const api: DesktopApi = {
         ipcRenderer.invoke("plugins:revisions:previews", revisionId),
     },
     backgroundTasks: () => ipcRenderer.invoke("plugins:background-tasks"),
+    backgroundFailures: () => ipcRenderer.invoke("plugins:background-failures"),
+    dismissBackgroundFailure: (id) =>
+      ipcRenderer.invoke("plugins:dismiss-background-failure", id),
     settings: (projectId) => ipcRenderer.invoke("plugins:settings", projectId),
     config: (id, projectId) =>
       ipcRenderer.invoke("plugins:config", { id, projectId }),
     saveConfig: (input) => ipcRenderer.invoke("plugins:save-config", input),
     uiList: (projectId) => ipcRenderer.invoke("plugins:ui-list", projectId),
+    workbenches: (projectId) => ipcRenderer.invoke("plugins:workbenches", projectId),
+    hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     onUiChanged: (listener) => {
       const handler = (
@@ -113,6 +159,10 @@ const api: DesktopApi = {
     importSkill: (defaultPath) =>
       ipcRenderer.invoke("plugins:import-skill", defaultPath),
     list: (projectId) => ipcRenderer.invoke("plugins:list", projectId),
+    themeBackground: (id, projectId) =>
+      ipcRenderer.invoke("plugins:theme-background", { id, projectId }),
+    hostInjection: (id, projectId) =>
+      ipcRenderer.invoke("plugins:host-injection", { id, projectId }),
     importDirectory: () => ipcRenderer.invoke("plugins:import"),
     prepareEnable: (id, projectId, enabled) =>
       ipcRenderer.invoke("plugins:prepare-enable", { id, projectId, enabled }),
@@ -153,6 +203,8 @@ const api: DesktopApi = {
     remove: (id) => ipcRenderer.invoke("mcp:remove", id),
   },
   approvals: {
+    mode: () => ipcRenderer.invoke("approvals:mode"),
+    setMode: (mode) => ipcRenderer.invoke("approvals:set-mode", mode),
     list: () => ipcRenderer.invoke("approvals:list"),
     resolve: (id, allow, remember = false) =>
       ipcRenderer.invoke("approvals:resolve", { id, allow, remember }),
@@ -164,6 +216,47 @@ const api: DesktopApi = {
     setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),
   },
   conversations: {
+    setBookmark: (id, projectId, messageId, bookmarked) =>
+      ipcRenderer.invoke("conversations:set-bookmark", {
+        id,
+        projectId,
+        messageId,
+        bookmarked,
+      }),
+    previewMessageDeletion: (id, projectId, messageId) =>
+      ipcRenderer.invoke("conversations:preview-message-deletion", {
+        id,
+        projectId,
+        messageId,
+      }),
+    deleteMessageTurn: (id, projectId, messageId, revision) =>
+      ipcRenderer.invoke("conversations:delete-message-turn", {
+        id,
+        projectId,
+        messageId,
+        revision,
+      }),
+    fork: (id, projectId, messageId, editContent) =>
+      ipcRenderer.invoke("conversations:fork", {
+        id,
+        projectId,
+        messageId,
+        ...(editContent !== undefined ? { editContent } : {}),
+      }),
+    clearQueuedInputs: (id, projectId, expectedIds, expectedContents) =>
+      ipcRenderer.invoke("conversations:clear-queue", {
+        id,
+        projectId,
+        expectedIds,
+        ...(expectedContents ? { expectedContents } : {}),
+      }),
+    changeQueuedInput: (id, projectId, messageId, change) =>
+      ipcRenderer.invoke("conversations:change-queued-input", {
+        id,
+        projectId,
+        messageId,
+        change,
+      }),
     update: (id, patch) =>
       ipcRenderer.invoke("conversations:update", { id, patch }),
     delete: (id, forgetDerivedData = false) =>
@@ -228,12 +321,14 @@ const api: DesktopApi = {
       ipcRenderer.invoke("models:discover", input),
   },
   runs: {
+    interruptWithQueued: (input) =>
+      ipcRenderer.invoke("runs:interrupt-with-queued", input),
+    retryQueued: (input) => ipcRenderer.invoke("runs:retry-queued", input),
+    steerQueued: (input) => ipcRenderer.invoke("runs:steer-queued", input),
     list: () => ipcRenderer.invoke("runs:list"),
     enqueue: (input) => ipcRenderer.invoke("runs:enqueue", input),
     start: (input: StartRunInput) => ipcRenderer.invoke("runs:start", input),
     cancel: (runId: RunId) => ipcRenderer.invoke("runs:cancel", runId),
-    pause: (runId: RunId) => ipcRenderer.invoke("runs:pause", runId),
-    resume: (runId: RunId) => ipcRenderer.invoke("runs:resume", runId),
     onEvent: (listener: (event: RunEvent) => void) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
@@ -246,3 +341,4 @@ const api: DesktopApi = {
 };
 
 contextBridge.exposeInMainWorld("modera", api);
+window.addEventListener("pointerdown", () => ipcRenderer.send("notifications:outside"), true);

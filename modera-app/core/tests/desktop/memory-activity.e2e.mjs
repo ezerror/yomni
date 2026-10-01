@@ -39,11 +39,11 @@ try {
     const api = window.modera;
     const projectId = (await api.projects.list()).activeId;
     const plan = await api.plugins.prepareEnable("modera.memory", projectId, true);
-    await api.plugins.setEnabled("modera.memory", projectId, true, plan.token);
+    await api.plugins.setEnabled("modera.memory", projectId, true, plan.value.token);
     const initialConfig = await api.plugins.config("modera.memory", projectId);
-    await api.plugins.saveConfig({ id: "modera.memory", projectId, revision: initialConfig.revision, overrides: { ...initialConfig.overrides, automaticLearning: false } });
+    await api.plugins.saveConfig({ id: "modera.memory", projectId, revision: initialConfig.value.revision, overrides: { ...initialConfig.value.overrides, automaticLearning: false } });
     const profile = await api.models.saveProfile({ name: "correction-fixture", protocol: "openai-chat", baseUrl, defaultModel: "fixture", models: ["fixture"] });
-    const session = await api.conversations.create(projectId);
+    const session = await api.conversations.create(projectId).then((result) => result.value);
     const request = { id: "modera.memory.panel", sessionId: session.id, locale: "zh-CN" };
     await api.plugins.uiRequest({ ...request, action: { id: "addProject", value: "项目构建使用 pnpm" } });
     window.correctionEvents = [];
@@ -55,7 +55,7 @@ try {
   await page.evaluate(async ({ projectId }) => {
     const api = window.modera;
     const config = await api.plugins.config("modera.memory", projectId);
-    await api.plugins.saveConfig({ id: "modera.memory", projectId, revision: config.revision, overrides: { ...config.overrides, automaticLearning: true } });
+    await api.plugins.saveConfig({ id: "modera.memory", projectId, revision: config.value.revision, overrides: { ...config.value.overrides, automaticLearning: true } });
   }, state);
   await page.reload();
   const overlaySelector = 'iframe[data-plugin-document="modera.memory.activity"]';
@@ -96,7 +96,7 @@ try {
   // Manual extraction works with automatic learning disabled and uses the real composer.
   await page.evaluate(async state => {
     const config = await window.modera.plugins.config("modera.memory", state.projectId);
-    await window.modera.plugins.saveConfig({ id: "modera.memory", projectId: state.projectId, revision: config.revision, overrides: { ...config.overrides, automaticLearning: false } });
+    await window.modera.plugins.saveConfig({ id: "modera.memory", projectId: state.projectId, revision: config.value.revision, overrides: { ...config.value.overrides, automaticLearning: false } });
   }, state);
   await page.locator("button.conversation").first().click();
   const lever = page.frameLocator(composerSelector).getByRole("button", { name: "提取记忆", exact: true });

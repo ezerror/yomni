@@ -20,6 +20,7 @@ import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { SettingsPage } from "@modera/ui/settings";
+import { pluginApi, pluginMarketApi, pluginRevisionApi } from "../../../app/plugin-api";
 
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
@@ -28,7 +29,7 @@ export function PluginSettingsPage({
   projectId: string;
 }): React.JSX.Element {
   const [page, setPage] = useState<"installed" | "discover" | "updates">(
-    "discover",
+    "installed",
   );
   const { i18n } = useTranslation();
   const [manageId, setManageId] = useState<string>();
@@ -98,14 +99,14 @@ function InstalledPluginsPage({
         item.manifest.kind !== "skill" &&
         !item.granted
       ) {
-        const confirmation = await window.modera.plugins.prepareEnable(
+        const confirmation = await pluginApi.prepareEnable(
           item.manifest.id,
           target,
           next,
         );
         setTrust({ ...confirmation, projectId: target, enabled: next });
       } else
-        await window.modera.plugins.setEnabled(item.manifest.id, target, next);
+        await pluginApi.setEnabled(item.manifest.id, target, next);
     });
   const [selected, setSelected] = useState<{
     kind: "plugin" | "mcp";
@@ -124,7 +125,7 @@ function InstalledPluginsPage({
     }
     if (window.confirm(t("plugins.removeConfirm")))
       void perform(async () => {
-        await window.modera.plugins.remove(id);
+        await pluginApi.remove(id);
         setSelected(null);
       });
   };
@@ -168,13 +169,13 @@ function InstalledPluginsPage({
           {t("extensions.add")}<ChevronDown size={14} />
         </Button>
         {adding && <div className="extension-add-menu">
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.market.importPackage()); }}>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginMarketApi.importPackage()); }}>
             {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
           </Button>
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.importDirectory()); }}>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginApi.importDirectory()); }}>
             {t("plugins.import")}
           </Button>
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => window.modera.plugins.importSkill()); }}>
+          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginApi.importSkill()); }}>
             {t("extensions.importSkill")}
           </Button>
           <Button variant="quiet" onClick={() => { setAdding(false); setSelected({ kind: "mcp", id: "new" }); }}>
@@ -194,7 +195,7 @@ function InstalledPluginsPage({
             onCancel={() => setUninstallId(undefined)}
             onConfirm={() =>
               void perform(async () => {
-                await window.modera.plugins.remove(item.manifest.id);
+                await pluginApi.remove(item.manifest.id);
                 setUninstallId(undefined);
                 setSelected(null);
               })
@@ -211,7 +212,7 @@ function InstalledPluginsPage({
             void perform(async () => {
               const pending = trust;
               setTrust(null);
-              await window.modera.plugins.setEnabled(
+              await pluginApi.setEnabled(
                 pending.manifest.id,
                 pending.projectId,
                 pending.enabled,
@@ -239,11 +240,11 @@ function InstalledPluginsPage({
           onRemove={() => remove(detail.manifest.id)}
           onRestorePackage={(digest) => {
             void perform(() =>
-              window.modera.plugins.market.rollback(detail.manifest.id, digest),
+              pluginMarketApi.rollback(detail.manifest.id, digest),
             );
           }}
           onReplaceRevision={(id) => {
-            void perform(() => window.modera.plugins.revisions.replace(id));
+            void perform(() => pluginRevisionApi.replace(id));
           }}
         />
       ) : selected?.kind === "mcp" ? (

@@ -6,6 +6,7 @@ import type {
 } from "@modera/contracts";
 import { validateConfig } from "@modera/plugin-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { HostError } from "../infrastructure/host-error";
 
 interface RecordData {
   revision: number;
@@ -73,8 +74,11 @@ export class PluginConfigStore {
       const current = this.read(input.id, input.projectId);
       // One owner revision also protects project editors against changed inherited globals.
       if (current.revision !== input.revision)
-        throw new Error(
+        throw new HostError(
+          "CONFLICT",
+          "plugin-config",
           "CONFIG_CONFLICT: reload configuration before saving / 配置已变化，请取消并重新编辑",
+          true,
         );
       const overrides = validateConfig(
         this.manifest(input.id).config ?? {},

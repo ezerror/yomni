@@ -1,0 +1,136 @@
+import { Tooltip } from "@modera/ui";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, FileDiff } from "lucide-react";
+import type { RunChangesSummary } from "@modera/contracts";
+import { FileTypeIcon } from "@modera/ui/files";
+import { useTranslation } from "react-i18next";
+import { usePanels } from "../panels/PanelProvider";
+import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import "./turn-changes.css";
+
+export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
+  const { i18n } = useTranslation(),
+    zh = i18n.language.startsWith("zh");
+  const panels = usePanels(),
+    { descriptors } = usePluginUi();
+  const [expanded, setExpanded] = useState(true),
+    [all, setAll] = useState(false);
+  const available = descriptors.some(
+    (item) =>
+      item.id === summary.panelId &&
+      item.owner === summary.owner &&
+      item.slot === "panel",
+  );
+  const open = (resource = summary.resource) => {
+    panels.open(summary.panelId, zh ? "本轮变更" : "Turn changes", resource);
+    panels.moveToRegion(
+      JSON.stringify([summary.panelId, resource ?? ""]),
+      "right",
+    );
+  };
+  return (
+    <section
+      className="turn-changes"
+      aria-label={zh ? "本轮文件变更" : "Files changed this turn"}
+    >
+      <header>
+        <span className="turn-changes-icon">
+          <FileDiff size={17} />
+        </span>
+        <div>
+          <strong>
+            {zh
+              ? `已变更 ${summary.files.length} 个文件`
+              : `${summary.files.length} files changed`}
+          </strong>
+          <span className="turn-changes-counts">
+            <span className="added">+{summary.added}</span>
+            <span className="removed">−{summary.removed}</span>
+          </span>
+        </div>
+        <Tooltip content={
+            !available
+              ? zh
+                ? "请启用变更记录插件后查看"
+                : "Enable the changes plugin to review"
+              : undefined
+          }><button
+          className="turn-changes-review"
+          disabled={!available}
+
+          onClick={() => open()}
+        >
+          {zh ? "查看变更" : "Review changes"}
+        </button></Tooltip>
+      </header>
+      {expanded && (
+        <div className="turn-changes-files">
+          {(all ? summary.files : summary.files.slice(0, 6)).map((file) => (
+            <button key={file.path}
+
+              disabled={!available}
+              onClick={() => open(file.resource ?? summary.resource)}
+
+            >
+              <FileTypeIcon path={file.path} />
+              <span>{file.path}</span>
+              <small className="turn-changes-status">
+                {file.status === "added"
+                  ? zh
+                    ? "新增"
+                    : "Added"
+                  : file.status === "deleted"
+                    ? zh
+                      ? "删除"
+                      : "Deleted"
+                    : ""}
+              </small>
+              {file.unavailable ? (
+                <small
+
+                >
+                  —
+                </small>
+              ) : (
+                <small className="turn-changes-counts">
+                  <span className="added">+{file.added}</span>
+                  <span className="removed">−{file.removed}</span>
+                </small>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {summary.incomplete && (
+        <p className="turn-changes-note">
+          {zh
+            ? "部分变更未记录，以上为已记录的文件。"
+            : "Some changes were not recorded."}
+        </p>
+      )}
+      <footer>
+        <button onClick={() => setExpanded(!expanded)}>
+          {expanded
+            ? zh
+              ? "收起文件"
+              : "Collapse files"
+            : zh
+              ? "展开文件"
+              : "Expand files"}
+          {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </button>
+        {expanded && summary.files.length > 6 && (
+          <button onClick={() => setAll(!all)}>
+            {all
+              ? zh
+                ? "显示较少"
+                : "Show fewer"
+              : zh
+                ? `显示全部 ${summary.files.length} 个文件`
+                : `Show all ${summary.files.length} files`}
+          </button>
+        )}
+      </footer>
+    </section>
+  );
+}

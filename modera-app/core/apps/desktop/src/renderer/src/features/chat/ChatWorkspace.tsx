@@ -7,6 +7,15 @@ import {
   useLayoutEffect,
 } from "react";
 import { AppMark } from "../../app/AppMark";
+import { runApi } from "../../app/run-api";
+import {
+  ChatComposerDock,
+  ChatEmptyState,
+  ChatMessageList,
+  MessageScroller,
+  ChatTopbar,
+  ChatToolbarButton,
+} from "@modera/ui";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -16,13 +25,16 @@ import type {
 } from "@modera/contracts";
 import { localizeMetadata } from "@modera/contracts";
 import { ChatComposer } from "./ChatComposer";
+import { QueuedInputs } from "./QueuedInputs";
+import { useComposerDraft } from "./useComposerDraft";
 import { modelAvailable } from "./model-availability";
 import { conversationMetrics } from "./conversationMetrics";
 import { RunStatistics } from "./RunStatistics";
 import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
-import { MessagesSquare, PanelRight, Sparkles } from "lucide-react";
+import { MessageBookmarkList } from "./MessageBookmarkList";
+import { MessagesSquare, PanelRight, Sparkles, Clock } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -34,6 +46,14 @@ import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
 
 interface Props {
+  readonly onOpenScheduledTask: (source: NonNullable<Conversation["scheduledSource"]>) => void;
+  readonly onOpenBranchSource: (source: NonNullable<Conversation["branchedFrom"]>) => Promise<void>;
+  readonly onBranch: (messageId: string, editContent?: string) => Promise<void>;
+  readonly onRefresh: () => Promise<void>;
+  readonly onPlugins: () => void;
+  readonly onNewConversation: () => void;
+  readonly projectId: string;
+  readonly projectSelector?: React.ReactNode;
   readonly sourceTarget?:
     { sessionId: string; messageId: string; key: number } | undefined;
   readonly streams: Record<string, StreamState>;
@@ -51,6 +71,14 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  onOpenScheduledTask,
+  onOpenBranchSource,
+  onBranch,
+  onRefresh,
+  onPlugins,
+  onNewConversation,
+  projectId,
+  projectSelector,
   sourceTarget,
   streams,
   selection,
@@ -138,10 +166,8 @@ export function ChatWorkspace({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const [input, setInput] = useState("");
-  const [attachments, setAttachments] = useState<
-    readonly import("@modera/contracts").Attachment[]
-  >([]);
+  const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences } =
+    useComposerDraft(projectId, conversation?.id);
   const [error, setError] = useState("");
   const [stageWaiting, setStageWaiting] = useState(false);
   const [pending, setPending] = useState(false);
@@ -151,7 +177,7 @@ export function ChatWorkspace({
   const readingHistory = useRef(false);
   const scrollToPending = useCallback(() => {
     const element = messagesRef.current;
-    if (element && stickToBottom.current && !readingHistory.current)
+    if (element && !readingHistory.current)
       element.scrollTop = element.scrollHeight;
   }, []);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
@@ -192,16 +218,26 @@ export function ChatWorkspace({
   }, [running]);
   useEffect(() => {
     setError("");
-    setInput("");
-    setAttachments([]);
     stickToBottom.current = true;
     readingHistory.current = false;
   }, [conversation?.id, draftGeneration]);
   useEffect(() => {
     const element = messagesRef.current;
-    if (element && stickToBottom.current && !readingHistory.current)
+    if (element && !readingHistory.current)
       element.scrollTop = element.scrollHeight;
-  }, [conversation, stream.content, stream.thinking]);
+  }, [conversation, stream.content, stream.thinking, stream.toolCalls, stream.toolResults, stream.savedMessages]);
+  useEffect(() => {
+    const element = messagesRef.current;
+    const content = element?.querySelector(".standard-conversation");
+    if (!element || !content || !running) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(scrollToPending);
+    });
+    observer.observe(content);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [running, conversation?.id, scrollToPending]);
   useEffect(() => {
     if (!sourceTarget || sourceTarget.sessionId !== conversation?.id) return;
     const target = messagesRef.current?.querySelector<HTMLElement>(
@@ -219,11 +255,11 @@ export function ChatWorkspace({
     [conversation],
   );
 
-  async function send(override?: string): Promise<void> {
+  async function send(override?: string, timing: "after-turn" | "steer" = "after-turn"): Promise<void> {
     const content = override ?? input;
     if (
       (!running && !modelAvailable(profiles, selection)) ||
-      (!content.trim() && !attachments.length) ||
+      (!content.trim() && !attachments.length && !references.length) ||
       pendingRef.current
     )
       return;
@@ -231,31 +267,41 @@ export function ChatWorkspace({
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
+    const sendingReferences = override === undefined ? references : [];
     if (override === undefined) {
       setInput("");
       setAttachments([]);
+      setReferences([]);
     }
     stickToBottom.current = true;
     readingHistory.current = false;
     try {
+      let resolvedContent = content;
+      for (const reference of sendingReferences) {
+        const result = await window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: reference.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: reference.resourceId } });
+        if (Array.isArray(result) || !("text" in result)) throw new Error(t("conversation.contextUnavailable"));
+        if (reference.revision && reference.revision !== result.revision) throw new Error(t("conversation.contextChanged", { name: reference.title }));
+        if (result.truncated || resolvedContent.length + result.text.length > 100000) throw new Error(t("conversation.contextLimit"));
+        resolvedContent += `\n\n[Context: ${reference.title}]\n${result.text}`;
+      }
       if (running && stream.runId && conversation) {
-        await window.modera.runs.enqueue({
+        await runApi.enqueue({
           runId: stream.runId,
           sessionId: conversation.id,
           projectId: conversation.projectId,
-          content,
+          content: resolvedContent,
           attachmentIds: sendingAttachments.map((item) => item.id),
+          timing,
         });
       } else
         await onSend(
-          content,
+          resolvedContent,
           selection,
           sendingAttachments.map((item) => item.id),
         );
     } catch (cause) {
       if (override === undefined) {
-        setInput(content);
-        setAttachments(sendingAttachments);
+        restore({ input: content, attachments: sendingAttachments, references: sendingReferences });
       }
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -263,20 +309,29 @@ export function ChatWorkspace({
       setPending(false);
     }
   }
-  const liveMetrics = stream.metrics
+  const activeMetrics = stream.metrics ?? (running ? {
+    model: selection.model,
+    durationMs: 0,
+    thinkingDurationMs: 0,
+    thinkingTokens: 0,
+    thinkingTokensEstimated: true,
+    usage: { inputTokens: 0, outputTokens: 0 },
+    usageSource: "estimate" as const,
+  } : undefined);
+  const liveMetrics = activeMetrics
     ? {
-        ...stream.metrics,
+        ...activeMetrics,
         thinkingDurationMs:
-          stream.metrics.thinkingDurationMs +
+          activeMetrics.thinkingDurationMs +
           (running &&
           stream.thinking &&
           !stream.content &&
           !stream.toolCalls.length
-            ? Math.max(0, clock - stream.startedAt - stream.metrics.durationMs)
+            ? Math.max(0, clock - stream.startedAt - activeMetrics.durationMs)
             : 0),
         durationMs: running
-          ? Math.max(stream.metrics.durationMs, clock - stream.startedAt)
-          : stream.metrics.durationMs,
+          ? Math.max(activeMetrics.durationMs, clock - stream.startedAt)
+          : activeMetrics.durationMs,
       }
     : undefined;
   const liveMessage =
@@ -292,9 +347,10 @@ export function ChatWorkspace({
           ...(liveMetrics ? { metrics: liveMetrics } : {}),
         }
       : undefined;
+  const centered = !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
   return (
     <section
-      className={`workspace${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      className={`workspace${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--stage-composer-width": `${stageDescriptor?.stage?.composerLayout?.width ?? 800}px`,
@@ -311,20 +367,14 @@ export function ChatWorkspace({
         } as React.CSSProperties
       }
     >
-      <header className="topbar">
-        {conversation?.title ?? t("conversation.new")}
-        <div
-          style={{
-            marginLeft: "auto",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
+      <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} titleAccessory={conversation?.scheduledSource && <button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}><Clock size={12} />{t("conversation.scheduledSource")}</button>} actions={<>
+        {conversation?.branchedFrom && <button type="button" onClick={() => {
+          void onOpenBranchSource(conversation.branchedFrom!).catch(cause => setError(String(cause)));
+        }}>{t("conversation.branchSource")}</button>}
           <PluginHeaderSlot />
           <PluginOverlaySlot />
           {stageDescriptor?.stage && (
-            <button
+            <ChatToolbarButton
               className="stage-toggle"
               aria-pressed={stageActive}
               title={
@@ -356,10 +406,10 @@ export function ChatWorkspace({
                   : localizeMetadata(stageDescriptor.stage, i18n.language)
                       .title}
               </span>
-            </button>
+            </ChatToolbarButton>
           )}
           {!panels.visible && (
-            <button
+            <ChatToolbarButton
               className="panel-toggle"
               aria-label={
                 i18n.language.startsWith("zh") ? "切换侧栏" : "Toggle sidebar"
@@ -368,10 +418,9 @@ export function ChatWorkspace({
               onClick={panels.toggle}
             >
               <PanelRight size={17} />
-            </button>
+            </ChatToolbarButton>
           )}
-        </div>
-      </header>
+      </>} />
       {embedded && stageDescriptor && (
         <aside
           ref={stageHome}
@@ -400,34 +449,40 @@ export function ChatWorkspace({
           )}
         </aside>
       )}
-      <div
-        className={
+      <MessageScroller
+        key={conversation?.id ?? "draft"}
+        className="conversation-scroller"
+        navigation={!stageActive && !immersive ? "rail" : undefined}
+        followOutput={false}
+        busy={running}
+        onFollowChange={following => { readingHistory.current = !following; stickToBottom.current = following; }}
+        viewportClassName={
           immersive || (stageActive && !embedded)
             ? "messages stage-mode"
             : "messages"
         }
-        ref={messagesRef}
-        onClickCapture={(event) => {
+        viewportRef={messagesRef}
+        viewportProps={{ onClickCapture: (event) => {
           if (
             (event.target as Element).closest(
-              "summary, .thinking-toggle, .process-toggle, .process-group-toggle",
+              "summary, .mu-agent-reasoning > button, .mu-agent-activity-toggle, .process-group-toggle, .mu-tool-execution-summary",
             )
           )
             readingHistory.current = true;
-        }}
-        onWheel={(event) => {
+        },
+        onWheel: (event) => {
           const el = messagesRef.current;
           if (event.deltaY < 0) readingHistory.current = true;
           else if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 80)
             readingHistory.current = false;
-        }}
-        onScroll={() => {
+        },
+        onScroll: () => {
           const element = messagesRef.current;
           if (element)
             stickToBottom.current =
               element.scrollHeight - element.scrollTop - element.clientHeight <
               80;
-        }}
+        } }}
       >
         {stageActive && !embedded && stageDescriptor?.stage ? (
           <ConversationStage
@@ -446,15 +501,54 @@ export function ChatWorkspace({
             onModal={setStageModal}
           />
         ) : !immersive ? (
-          <div className="standard-conversation">
-            {!conversation?.messages.length && !running && (
-              <div className="empty-state">
-                <span className="mark"><AppMark /></span>
-                <h1>{t("conversation.emptyTitle")}</h1>
-                <p>{t("conversation.emptyDescription")}</p>
-              </div>
+          <ChatMessageList className="standard-conversation">
+            {conversation && <MessageBookmarkList conversation={conversation} onJump={id => {
+              const target = Array.from(messagesRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find(element => element.dataset.messageId === id);
+              if (!target) { setError(t("conversation.bookmarkUnavailable")); return; }
+              readingHistory.current = true;
+              stickToBottom.current = false;
+              target.scrollIntoView({ block: "center" });
+              target.focus({ preventScroll: true });
+            }} />}
+            {!centered && !conversation?.messages.length && !running && (
+              <ChatEmptyState
+                className="empty-state"
+                icon={<AppMark />}
+                title={t("conversation.emptyTitle")}
+                description={t("conversation.emptyDescription")}
+              />
             )}
             <ConversationMessages
+              deletion={conversation ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
+              bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
+                await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
+                await onRefresh();
+              } } : undefined}
+              onQuote={(message, mode = "quote") => {
+                if (mode === "regenerate") {
+                  const history = conversation?.messages ?? [];
+                  const index = history.findIndex(item => item.id === message.id);
+                  const user = index < 0 ? undefined : history.slice(0, index).reverse().find(item => item.role === "user");
+                  if (!user) { setError(t("conversation.regenerateUnavailable")); return; }
+                  if (pendingRef.current) return;
+                  pendingRef.current = true;
+                  setPending(true);
+                  return onBranch(user.id, user.content).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
+                }
+                if (mode === "branch" || mode === "edit") {
+                  if (pendingRef.current) return;
+                  pendingRef.current = true;
+                  setPending(true);
+                  return onBranch(message.id, mode === "edit" ? message.content : undefined).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
+                }
+                if (mode === "restore") {
+                  const ids = new Set([...attachments, ...(message.attachments ?? [])].map(file => file.id));
+                  if (ids.size > 8) { setError(t("attachments.limit")); return; }
+                  restore({ input: message.content, attachments: message.attachments ?? [] });
+                } else restore({ input: message.content.split(/\r?\n/).map(line => `> ${line}`).join("\n") + (input ? "" : "\n\n"), attachments: [] });
+                setComposerCollapsed(false);
+                requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
+              }}
               sourceMessageId={
                 sourceTarget?.sessionId === conversation?.id
                   ? sourceTarget?.messageId
@@ -468,7 +562,26 @@ export function ChatWorkspace({
               compaction={stream.compaction}
               live={liveMessage}
             />
-          </div>
+            <ToolApprovals
+              onWaitingChange={setStageWaiting}
+              {...(conversation ? { sessionId: conversation.id } : {})}
+              onPendingChange={scrollToPending}
+            />
+            {running &&
+              !stream.content &&
+              !stream.thinking &&
+              !stream.toolCalls.length && (
+                <p className="waiting">{t("conversation.waiting")}</p>
+              )}
+            {(error || stream.error) && (
+              <p role="alert" className="run-error">
+                {t("conversation.error")}：{error || stream.error}
+              </p>
+            )}
+            {cumulative && !running && (
+              <RunStatistics metrics={cumulative} cumulative />
+            )}
+          </ChatMessageList>
         ) : null}
         {immersive && !!interactions.length && (
           <div className="stage-interactions">
@@ -480,27 +593,14 @@ export function ChatWorkspace({
             />
           </div>
         )}
-        <ToolApprovals
-          onWaitingChange={setStageWaiting}
-          {...(conversation ? { sessionId: conversation.id } : {})}
-          onPendingChange={scrollToPending}
-        />
-        {!immersive &&
-          running &&
-          !stream.content &&
-          !stream.thinking &&
-          !stream.toolCalls.length && (
-            <p className="waiting">{t("conversation.waiting")}</p>
-          )}
-        {!immersive && (error || stream.error) && (
-          <p role="alert" className="run-error">
-            {t("conversation.error")}：{error || stream.error}
-          </p>
+        {immersive && (
+          <ToolApprovals
+            onWaitingChange={setStageWaiting}
+            {...(conversation ? { sessionId: conversation.id } : {})}
+            onPendingChange={scrollToPending}
+          />
         )}
-        {!immersive && cumulative && !running && (
-          <RunStatistics metrics={cumulative} cumulative />
-        )}
-      </div>
+      </MessageScroller>
       {conversation?.toolExecution && !running && (
         <div className="execution-recovery" role="status">
           <strong>{t("conversation.recoveryTitle")}</strong>
@@ -520,25 +620,8 @@ export function ChatWorkspace({
           </button>
         </div>
       )}
-      {running && stream.pause && stream.pause !== "running" && (
-        <p className="waiting" role="status">
-          {t(
-            stream.pause === "paused"
-              ? "conversation.paused"
-              : "conversation.pauseRequested",
-          )}
-        </p>
-      )}
-      {!!conversation?.pendingInputs?.length && (
-        <div className="waiting" role="status">
-          <strong>{t("conversation.queuedInput")}</strong>
-          {conversation.pendingInputs.map((message) => (
-            <p key={message.id}>{message.content}</p>
-          ))}
-        </div>
-      )}
-      <div
-        className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}`}
+      <ChatComposerDock
+        className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${running && liveMetrics ? " composer-run-panel-open" : ""}`}
         ref={composerRef}
       >
         {immersive && (
@@ -561,7 +644,7 @@ export function ChatWorkspace({
                 type="button"
                 onClick={() => {
                   if (stream.runId)
-                    void window.modera.runs
+                    void runApi
                       .cancel(stream.runId)
                       .catch((cause) => setError(String(cause)));
                 }}
@@ -571,28 +654,42 @@ export function ChatWorkspace({
             )}
           </div>
         )}
+        {conversation && (
+          <QueuedInputs key={conversation.id} conversation={conversation} onRefresh={onRefresh}
+            selection={selection} running={running} runId={stream.runId}
+            steerAvailable={profiles.find(profile => profile.id === selection.profileId)?.connection?.kind !== "agent"}
+            onRestoreQueue={restoreQueue}
+            onRestore={message => restore({ input: message.content, attachments: message.attachments ?? [] })} />
+        )}
+        {centered && <>
+          <ChatEmptyState className="empty-state" icon={<AppMark />} title={t("conversation.emptyTitle")} description={t("conversation.emptyDescription")} />
+          {projectSelector}
+        </>}
         <PluginComposerSlot
           selection={selection}
           disabled={running || pending}
         />
         <ChatComposer
+          onPlugins={onPlugins}
+          onNewConversation={onNewConversation}
+          references={references}
+          onReferences={setReferences}
+          projectId={projectId}
+          sessionId={conversation?.id}
+          inputHistory={(conversation?.messages ?? [])
+            .filter((message) => message.role === "user" && message.content)
+            .map((message) => message.content)
+            .reverse()}
           key={`${conversation?.id ?? "draft"}:${draftGeneration}`}
           attachments={attachments}
           onAttachments={setAttachments}
           onAttachmentError={setError}
-          pause={stream.pause ?? "running"}
-          onPause={() => {
-            if (!stream.runId) return;
-            const operation =
-              !stream.pause || stream.pause === "running"
-                ? window.modera.runs.pause
-                : window.modera.runs.resume;
-            void operation(stream.runId).catch((cause: unknown) =>
-              setError(String(cause)),
-            );
-          }}
           input={input}
           context={stream.metrics?.context ?? cumulative?.context}
+          liveMetrics={liveMetrics}
+          runKey={stream.runId ?? undefined}
+          runActivity={stream.toolCalls.some(call => !stream.toolResults.has(call.id)) ? "tool" : stream.content || stream.thinking ? "generating" : "waiting"}
+          runOutcome={stream.outcome}
           compacting={running && stream.compaction === "running"}
           onInput={setInput}
           selection={selection}
@@ -602,14 +699,15 @@ export function ChatWorkspace({
           pending={pending}
           onSettings={onOpenSettings}
           onSend={() => void send()}
+          onSteer={() => void send(undefined, "steer")}
           onCancel={() => {
             if (stream.runId)
-              void window.modera.runs
+              void runApi
                 .cancel(stream.runId)
                 .catch((cause: unknown) => setError(String(cause)));
           }}
         />
-      </div>
+      </ChatComposerDock>
     </section>
   );
 }

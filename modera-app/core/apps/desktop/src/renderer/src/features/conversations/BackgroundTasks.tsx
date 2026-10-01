@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Terminal, Radio } from "lucide-react";
+import { Terminal, Radio, AlertCircle, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { BackgroundTask } from "@modera/contracts";
+import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 import "./background-tasks.css";
 export function useBackgroundTasks() {
   const [tasks, setTasks] = useState<readonly BackgroundTask[]>([]);
+  const [failures, setFailures] = useState<readonly BackgroundTaskFailure[]>([]);
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -12,15 +13,23 @@ export function useBackgroundTasks() {
     const refresh = () => {
       timer = undefined;
       const current = ++generation;
-      void window.modera.plugins
-        .backgroundTasks()
-        .then((value) => {
-          if (alive && current === generation)
+      void Promise.all([
+        window.modera.plugins.backgroundTasks(),
+        window.modera.plugins.backgroundFailures(),
+      ])
+        .then(([value, failed]) => {
+          if (alive && current === generation) {
             setTasks((previous) =>
               JSON.stringify(previous) === JSON.stringify(value)
                 ? previous
                 : value,
             );
+            setFailures((previous) =>
+              JSON.stringify(previous) === JSON.stringify(failed)
+                ? previous
+                : failed,
+            );
+          }
         })
         .catch(() => {});
     };
@@ -34,17 +43,29 @@ export function useBackgroundTasks() {
       off();
     };
   }, []);
-  return tasks;
+  const dismiss = async (id: string) => {
+    try {
+      await window.modera.plugins.dismissBackgroundFailure(id);
+      setFailures((previous) => previous.filter((failure) => failure.id !== id));
+    } catch (error) {
+      console.warn("[Background task failure dismissal]", error);
+    }
+  };
+  return { tasks, failures, dismiss };
 }
 export function BackgroundTasks({
   tasks,
+  failures,
+  onDismiss,
 }: {
   tasks: readonly BackgroundTask[];
+  failures: readonly BackgroundTaskFailure[];
+  onDismiss: (id: string) => Promise<void>;
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const [top, setTop] = useState(80);
-  if (!tasks.length) return null;
+  if (!tasks.length && !failures.length) return null;
   return (
     <details
       onToggle={(e) => {
@@ -62,20 +83,20 @@ export function BackgroundTasks({
       onKeyDown={(e) => {
         if (e.key === "Escape") e.currentTarget.open = false;
       }}
-      className="conversation-background"
+      className={`conversation-background${failures.length ? " has-failures" : ""}`}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget))
           e.currentTarget.open = false;
       }}
     >
       <summary
-        title={zh ? "后台任务仍在运行" : "Background tasks running"}
+
         aria-label={
-          zh ? `${tasks.length} 个后台任务` : `${tasks.length} background tasks`
+          zh ? `${tasks.length} 个运行中、${failures.length} 个失败的后台任务` : `${tasks.length} running, ${failures.length} failed background tasks`
         }
       >
-        <Radio size={13} />
-        <span>{tasks.length}</span>
+        {failures.length ? <AlertCircle size={13} /> : <Radio size={13} />}
+        <span>{tasks.length + failures.length}</span>
       </summary>
       <div className="background-popover" style={{ top }}>
         <strong>{zh ? "后台任务" : "Background tasks"}</strong>
@@ -88,7 +109,7 @@ export function BackgroundTasks({
           <div key={task.id}>
             <Terminal size={13} />
             <div>
-              <span title={task.label}>{task.label}</span>
+              <span >{task.label}</span>
               <small>
                 {task.stopping
                   ? zh
@@ -104,6 +125,18 @@ export function BackgroundTasks({
                 })}
               </small>
             </div>
+          </div>
+        ))}
+        {failures.map((failure) => (
+          <div key={failure.id} className="background-failure">
+            <AlertCircle size={13} />
+            <div>
+              <span >{failure.label}</span>
+              <small>{zh ? "执行失败；详情见宿主日志" : "Failed; details are in the host log"}</small>
+            </div>
+            <button type="button" aria-label={zh ? "清除失败提示" : "Dismiss failure"} onClick={() => void onDismiss(failure.id)}>
+              <X size={13} />
+            </button>
           </div>
         ))}
       </div>

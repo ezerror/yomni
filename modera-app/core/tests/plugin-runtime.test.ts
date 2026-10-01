@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { type PluginSource } from "@modera/plugin-host";
+import { PluginRuntime as HostPluginRuntime, type PluginSource } from "@modera/plugin-host";
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import type {
@@ -37,6 +37,170 @@ const context = {
   runId: "r",
   signal: new AbortController().signal,
 };
+it("continues plugin cleanup when one extension disposer fails", async () => {
+  const cleanup: string[] = [];
+  const runtime = new HostPluginRuntime(
+    [{
+      activate(entry) {
+        entry.disposers.push(() => cleanup.push("first"));
+        entry.disposers.push(() => { throw new Error("cleanup failed"); });
+        entry.disposers.push(() => cleanup.push("last"));
+      },
+    }],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.cleanup", {
+    activate: async () => ({}),
+    deactivate: async () => { cleanup.push("deactivate"); },
+  }));
+  await runtime.reconcile(new Set(["example.cleanup"]));
+  await runtime.reconcile(new Set());
+  expect(cleanup).toEqual(["last", "first", "deactivate"]);
+  expect(runtime.list()[0]).toMatchObject({
+    state: "error",
+    error: "Error: cleanup failed",
+  });
+});
+it("rolls back extension registrations when adding a plugin fails", () => {
+  const registered = new Set<string>();
+  const removed: string[] = [];
+  const runtime = new HostPluginRuntime(
+    [
+      {
+        add(entry) { registered.add(entry.source.manifest.id); },
+        remove(id) { registered.delete(id); removed.push(id); },
+      },
+      { add() { throw new Error("adapter unavailable"); } },
+    ],
+    () => true,
+    async () => "storage",
+  );
+  const candidate = source("example.add-rollback", { activate: async () => ({}) });
+  expect(() => runtime.add(candidate)).toThrow("adapter unavailable");
+  expect(runtime.list()).toEqual([]);
+  expect(registered.size).toBe(0);
+  expect(removed).toEqual(["example.add-rollback"]);
+});
+it("retries only failed extension removals without abandoning the runtime entry", async () => {
+  const removed: string[] = [];
+  let fail = true;
+  const runtime = new HostPluginRuntime(
+    [
+      { remove() { removed.push("first"); } },
+      { remove() { removed.push("second"); if (fail) throw new Error("adapter cleanup unavailable"); } },
+      { remove() { removed.push("third"); } },
+    ],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.remove-retry", { activate: async () => ({}) }));
+  await runtime.reconcile(new Set(["example.remove-retry"]));
+  await expect(runtime.remove("example.remove-retry"))
+    .rejects.toThrow("adapter cleanup unavailable");
+  expect(removed).toEqual(["first", "second", "third"]);
+  expect(runtime.list()[0]).toMatchObject({ state: "error" });
+  fail = false;
+  await runtime.remove("example.remove-retry");
+  expect(removed).toEqual(["first", "second", "third", "second"]);
+  expect(runtime.list()).toEqual([]);
+});
+
+it("rejects overlapping plugin context capabilities instead of silently overriding them", async () => {
+  const activate = vi.fn(async () => ({}));
+  const runtime = new HostPluginRuntime(
+    [
+      { context: () => ({ notifications: { onAction: vi.fn(), publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: true }) } }) },
+      { context: () => ({ notifications: { onAction: vi.fn(), publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: false }) } }) },
+    ],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.context-collision", { activate }));
+  await runtime.reconcile(new Set(["example.context-collision"]));
+  expect(activate).not.toHaveBeenCalled();
+  expect(runtime.list()[0]).toMatchObject({ state: "error", error: expect.stringContaining("capability collision: notifications") });
+});
+
+it("rejects extensions that try to supply host-owned context fields", async () => {
+  const activate = vi.fn(async () => ({}));
+  const runtime = new HostPluginRuntime(
+    [{ context: () => ({ signal: new AbortController().signal }) }],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.reserved-context", { activate }));
+  await runtime.reconcile(new Set(["example.reserved-context"]));
+  expect(activate).not.toHaveBeenCalled();
+  expect(runtime.list()[0]).toMatchObject({ state: "error", error: expect.stringContaining("capability collision: signal") });
+});
+
+it("requires one owner for each plugin contribution key", () => {
+  expect(() => new HostPluginRuntime(
+    [{ contributionKeys: ["custom"] }, { contributionKeys: ["custom"] }],
+    () => true,
+    async () => "storage",
+  )).toThrow("Plugin contribution ownership collision: custom");
+  expect(() => new HostPluginRuntime(
+    [{ contributionKeys: ["services"] }],
+    () => true,
+    async () => "storage",
+  )).toThrow("Plugin contribution ownership collision: services");
+});
+it("does not let UI context adapters replace host fields or one another", async () => {
+  const render = vi.fn(async () => ({ title: "Safe", children: [] }));
+  const runtime = new HostPluginRuntime(
+    [{ contextData: () => ({ signal: new AbortController().signal }) }],
+    () => true,
+    async () => "storage",
+  );
+  runtime.add(source("example.ui-context", {
+    activate: async () => ({ ui: [{
+      id: "example.ui-context.card",
+      slot: "conversation.header",
+      requiredPermissions: [],
+      render,
+    }] }),
+  }));
+  await runtime.reconcile(new Set(["example.ui-context"]));
+  await expect(runtime.ui.request({ id: "example.ui-context.card", sessionId: "s", locale: "en" }, context))
+    .rejects.toThrow("Plugin UI context capability collision: signal");
+  expect(render).not.toHaveBeenCalled();
+  await runtime.close();
+
+  const overlapping = new HostPluginRuntime(
+    [{ contextData: () => ({ toolVersions: {} }) }, { contextData: () => ({ toolVersions: {} }) }],
+    () => true,
+    async () => "storage",
+  );
+  overlapping.add(source("example.ui-overlap", {
+    activate: async () => ({ ui: [{
+      id: "example.ui-overlap.card",
+      slot: "conversation.header",
+      requiredPermissions: [],
+      render,
+    }] }),
+  }));
+  await overlapping.reconcile(new Set(["example.ui-overlap"]));
+  await expect(overlapping.ui.request({ id: "example.ui-overlap.card", sessionId: "s", locale: "en" }, context))
+    .rejects.toThrow("Plugin UI context capability collision: toolVersions");
+  await overlapping.close();
+});
+it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
+  let enabled = true;
+  let scopeSignal: NonNullable<import("@modera/contracts").PluginContext["scopeSignal"]>;
+  const runtime = new PluginRuntime(new ToolRegistry(), (_id, project) => project !== "p" || enabled, async () => "storage");
+  runtime.add(source("example.scoped", { activate: async (host) => { scopeSignal = host.scopeSignal!; } }));
+  await runtime.reconcile(new Set(["example.scoped"]));
+  const first = scopeSignal!("p"), other = scopeSignal!("other");
+  expect(first.aborted).toBe(false);
+  enabled = false; await runtime.reconcile(new Set(["example.scoped"]));
+  expect(first.aborted).toBe(true); expect(other.aborted).toBe(false);
+  expect(() => scopeSignal!("p")).toThrow("DISABLED");
+  enabled = true; await runtime.reconcile(new Set(["example.scoped"]));
+  const next = scopeSignal!("p"); expect(next).not.toBe(first); expect(next.aborted).toBe(false);
+  await runtime.close(); expect(next.aborted).toBe(true); expect(other.aborted).toBe(true);
+});
 /** Same as `source`, with manifest overrides for the service channel tests. */
 const plugin = (
   id: string,

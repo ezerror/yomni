@@ -1,40 +1,44 @@
 import { useEffect, useState } from "react";
 import { Play, Search } from "lucide-react";
-import { Button, Input, Select, ToolExecution, type Locale, type ToolExecutionState } from "@modera/ui";
+import { AgentToolOutput, Button, Input, Select, ToolExecution, type Locale, type ToolExecutionState } from "@modera/ui";
 import { SampleInspect } from "./SampleInspect";
-import { definitions, fixtures, groupNames, metricOf, targetOf, ToolGlyph, ToolView, type Definition, type Fixture } from "./ToolGalleryData";
+import { definitions, fixtures, groupNames, metricOf, targetOf, ToolGlyph, type Definition, type Fixture } from "./ToolGalleryData";
 import "./tools-components.css";
+import { PluginToolPreview, pluginRenderers, pluginRendererSource } from "./PluginToolPreview";
 
 export const toolCategories = [...new Set(definitions.map((definition) => definition.presentation?.kind ?? "other"))];
 export const toolTitle = (definition: Definition, locale: Locale) => locale === "en" ? definition.title : definition.locales?.["zh-CN"]?.title ?? definition.title;
 
-function ToolFixture({ definition, fixture, state, locale, version, expanded }: { definition: Definition; fixture: Fixture; state: ToolExecutionState; locale: Locale; version: number; expanded: boolean }) {
-  const view = state === "running" ? fixture.pendingView : state === "done" ? fixture.view : undefined;
-  return <div className="site-component-preview-root tools-fixture-preview"><ToolExecution key={`${fixture.id}-${version}`} name={fixture.tool} title={toolTitle(definition, locale)} target={targetOf(fixture, definition)} metric={metricOf(fixture, definition)} tone={definition.presentation?.tone} icon={<ToolGlyph name={definition.presentation?.icon} />} state={state} input={fixture.input} output={state === "failed" ? { error: "PREVIEW_TIMEOUT: 此处是模拟失败，实际操作未执行。" } : fixture.output} defaultOpen={expanded} locale={locale === "en" ? "en" : "zh"}>{view && <ToolView view={view} />}{state === "done" && fixture.images?.map((image, index) => <img className="tool-gallery-image" key={index} alt="工具截图" src={`data:${image.mimeType};base64,${image.data}`} />)}</ToolExecution></div>;
+function ToolFixture({ definition, fixture, state, locale, version, expanded, onAction, onStateChange }: { definition: Definition; fixture: Fixture; state: ToolExecutionState; locale: Locale; version: number; expanded: boolean; onAction?: (action: string, value?: string) => void; onStateChange: (state: ToolExecutionState) => void }) {
+  if (pluginRenderers[fixture.tool]) return <div className="site-component-preview-root tools-fixture-preview"><PluginToolPreview key={`${fixture.id}-${version}`} fixture={fixture} state={state} title={toolTitle(definition, locale)} locale={locale === "en" ? "en" : "zh"} onStateChange={onStateChange} /></div>;
+  return <div className="site-component-preview-root tools-fixture-preview"><ToolExecution key={`${fixture.id}-${version}`} name={fixture.tool} title={toolTitle(definition, locale)} target={targetOf(fixture, definition)} metric={metricOf(fixture, definition)} tone={definition.presentation?.tone} icon={<ToolGlyph name={definition.presentation?.icon} />} state={state} input={fixture.input} output={state === "failed" ? { error: "PREVIEW_TIMEOUT: 此处是模拟失败，实际操作未执行。" } : fixture.output} defaultOpen={expanded} locale={locale === "en" ? "en" : "zh"}>{state === "done" ? <><AgentToolOutput name={fixture.tool} kind={definition.presentation?.kind} value={fixture.output} locale={locale === "en" ? "en" : "zh"} />{fixture.images?.map((image, index) => <img className="tool-gallery-image" key={index} alt="工具截图" src={`data:${image.mimeType};base64,${image.data}`} />)}</> : undefined}</ToolExecution></div>;
 }
 
+const isInteractive = (fixture?: Fixture) => fixture?.tool === "ask_user_question" || fixture?.tool === "terminal_execute";
+
 function sourceFor(definition: Definition, fixture: Fixture, locale: Locale) {
-  return `import { ToolExecution } from "@modera/ui";\n\nconst input = ${JSON.stringify(fixture.input, null, 2)};\nconst output = ${JSON.stringify(fixture.output, null, 2)};\n\n<ToolExecution\n  name="${fixture.tool}"\n  title="${toolTitle(definition, locale)}"\n  state="done"\n  tone="${definition.presentation?.tone ?? "slate"}"\n  target="${targetOf(fixture, definition).replaceAll('"', '\\"')}"\n  input={input}\n  output={output}\n/>`;
+  if (pluginRendererSource[fixture.tool]) return pluginRendererSource[fixture.tool];
+  return `import { AgentToolOutput, ToolExecution } from "@modera/ui";\n\nconst input = ${JSON.stringify(fixture.input, null, 2)};\nconst output = ${JSON.stringify(fixture.output, null, 2)};\n\n<ToolExecution\n  name="${fixture.tool}"\n  title="${toolTitle(definition, locale)}"\n  state="done"\n  tone="${definition.presentation?.tone ?? "slate"}"\n  target="${targetOf(fixture, definition).replaceAll('"', '\\"')}"\n  input={input}\n  output={output}\n>\n  <AgentToolOutput name="${fixture.tool}" kind="${definition.presentation?.kind ?? "other"}" value={output} />\n</ToolExecution>`;
 }
 
 export function ToolPreviewPanel({ definition, locale, dark, standalone = false }: { definition: Definition; locale: Locale; dark: boolean; standalone?: boolean }) {
   const scenarios = fixtures.filter((item) => item.tool === definition.id);
   const [scenarioId, setScenarioId] = useState(scenarios[0]?.id ?? definition.id);
-  const [state, setState] = useState<ToolExecutionState>("done");
+  const [state, setState] = useState<ToolExecutionState>(() => isInteractive(scenarios[0]) ? "running" : "done");
   const [seconds, setSeconds] = useState(5);
   const [playing, setPlaying] = useState(false);
   const [version, setVersion] = useState(0);
   const [code, setCode] = useState(false);
   const fixture = scenarios.find((item) => item.id === scenarioId) ?? scenarios[0];
-  useEffect(() => { if (!playing) return; const timer = window.setTimeout(() => { setState("done"); setPlaying(false); }, seconds * 1000); return () => window.clearTimeout(timer); }, [playing, seconds, version]);
+  useEffect(() => { if (!playing || isInteractive(fixture)) return; const timer = window.setTimeout(() => { setState("done"); setPlaying(false); }, seconds * 1000); return () => window.clearTimeout(timer); }, [playing, seconds, version]);
   if (!fixture) return null;
   const toolbar = <div className="tools-preview-controls">
-    {scenarios.length > 1 && <Select label="结果场景" value={scenarioId} onValueChange={(value) => { setScenarioId(value); setVersion((current) => current + 1); }} options={scenarios.map((item) => ({ value: item.id, label: item.id === definition.id ? (locale === "en" ? "Default" : "默认场景") : item.id }))} width="compact" />}
+    {scenarios.length > 1 && <Select label="结果场景" value={scenarioId} onValueChange={(value) => { setScenarioId(value); const next = scenarios.find((item) => item.id === value); setState(isInteractive(next) ? "running" : "done"); setPlaying(false); setVersion((current) => current + 1); }} options={scenarios.map((item) => ({ value: item.id, label: item.id === definition.id ? (locale === "en" ? "Default" : "默认场景") : item.id }))} width="compact" />}
     <Select label="执行状态" value={state} onValueChange={(value) => { setPlaying(false); setState(value as ToolExecutionState); setVersion((current) => current + 1); }} options={[{ value: "done", label: locale === "en" ? "Completed" : "已完成" }, { value: "running", label: locale === "en" ? "Running" : "持续等待" }, { value: "failed", label: locale === "en" ? "Failed" : "执行失败" }, { value: "interrupted", label: locale === "en" ? "Interrupted" : "已中断" }]} width="compact" />
     <Select label="等待时长" value={String(seconds)} onValueChange={(value) => setSeconds(Number(value))} options={[5, 10, 20].map((value) => ({ value: String(value), label: `${value} ${locale === "en" ? "sec" : "秒"}` }))} width="compact" />
     <Button variant="primary" size="small" onClick={() => { setCode(false); setState("running"); setPlaying(true); setVersion((current) => current + 1); }}><Play size={14} />{locale === "en" ? "Replay" : "重放过程"}</Button>
   </div>;
-  return <div className="tools-preview-panel"><SampleInspect locale={locale} dark={dark} source={sourceFor(definition, fixture, locale)} sourceLabel={`${fixture.id}.tsx`} preview={<ToolFixture definition={definition} fixture={fixture} state={state} locale={locale} version={version} expanded />} code={code} onCodeChange={setCode} showcaseTitle={standalone ? undefined : <a href={`#/components/tools/${definition.id}`}>{toolTitle(definition, locale)} <small>{definition.id}</small></a>} toolbarExtras={toolbar} /></div>;
+  return <div className="tools-preview-panel"><SampleInspect locale={locale} dark={dark} source={sourceFor(definition, fixture, locale)} sourceLabel={`${fixture.id}.tsx`} preview={<ToolFixture definition={definition} fixture={fixture} state={state} locale={locale} version={version} expanded onStateChange={(next) => { setPlaying(false); setState(next); }} onAction={() => { setPlaying(false); setState("done"); setVersion((current) => current + 1); }} />} code={code} onCodeChange={setCode} showcaseTitle={standalone ? undefined : <a href={`#/components/tools/${definition.id}`}>{toolTitle(definition, locale)} <small>{definition.id}</small></a>} toolbarExtras={toolbar} /></div>;
 }
 
 export default function ToolsComponentsPage({ locale, dark, toolId }: { locale: Locale; dark: boolean; toolId?: string }) {

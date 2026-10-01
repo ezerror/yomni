@@ -119,6 +119,11 @@ const node: z.ZodType<unknown> = z.lazy(() =>
       })
       .strict(),
     z.object({ type: z.literal("code"), text: z.string().max(16000) }).strict(),
+    z.object({
+      type: z.literal("table"), caption: z.string().max(200).optional(),
+      columns: z.array(z.string().max(200)).min(1).max(20),
+      rows: z.array(z.array(z.string().max(2000)).max(20)).max(50),
+    }).strict().refine((table) => table.rows.every((row) => row.length === table.columns.length), "Table rows must match columns"),
     z
       .object({
         type: z.literal("document"),
@@ -225,6 +230,8 @@ export class UiRegistry {
     contribution: PluginUiContribution,
     signal: AbortSignal,
   ): () => void {
+    if (contribution.bindTerminal && (typeof contribution.bindTerminal !== "function" || contribution.slot !== "panel" || !contribution.nativeCapabilities?.includes("terminal")))
+      throw new Error("Terminal binding requires a native terminal panel");
     if (
       !contribution.id.startsWith(owner + ".") ||
       this.entries.has(contribution.id)
@@ -239,10 +246,14 @@ export class UiRegistry {
         "tool.result",
         "tool.approval",
         "panel",
+        "workbench",
       ].includes(contribution.slot) ||
       typeof contribution.render !== "function"
     )
       throw new Error("Invalid UI contribution");
+    if (contribution.slot === "workbench") {
+      z.object({ title: z.string().min(1).max(200), icon: z.enum(["box", "calendar", "clock", "files"]).optional(), order: z.number().int().min(-1000).max(1000).optional(), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.workbench);
+    } else if (contribution.workbench) throw new Error("Workbench metadata requires workbench slot");
     if (
       contribution.stageId &&
       (contribution.slot !== "panel" ||
@@ -365,14 +376,17 @@ export class UiRegistry {
             icon,
             accepts,
             frontend,
+            hostRenderer,
             nativeCapabilities,
             launcher,
             persistentSession,
             stage,
             stageId,
+            workbench,
           },
         }) => ({
           owner,
+          ...(workbench ? { workbench } : {}),
           ...(launcher ? { launcher } : {}),
           ...(persistentSession ? { persistentSession } : {}),
           ...(stage ? { stage } : {}),
@@ -380,6 +394,7 @@ export class UiRegistry {
           id,
           slot,
           ...(frontend ? { frontend } : {}),
+          ...(hostRenderer ? { hostRenderer } : {}),
           ...(nativeCapabilities ? { nativeCapabilities } : {}),
           ...(accepts ? { accepts } : {}),
           ...(toolNames ? { toolNames } : {}),
@@ -392,6 +407,30 @@ export class UiRegistry {
     for (const call of this.calls)
       if (!this.available(call.owner, call.context.projectId))
         call.controller.abort(new Error("UI contribution disabled"));
+  }
+  bindTerminal(request: PluginUiRequest, context: ToolContext): import("@modera/contracts").PluginTerminalPort {
+    const entry = this.entries.get(request.id);
+    const check = () => {
+      context.signal.throwIfAborted();
+      entry?.signal.throwIfAborted();
+      if (!entry || request.sessionId !== context.sessionId || this.entries.get(request.id) !== entry || !this.available(entry.owner, context.projectId) || !entry.contribution.nativeCapabilities?.includes("terminal") || !entry.contribution.bindTerminal)
+        throw new Error("Terminal binding unavailable");
+    };
+    check();
+    const port = entry!.contribution.bindTerminal!(request, {...context, signal: AbortSignal.any([context.signal,entry!.signal])});
+    return {
+      snapshot: () => {check();return port.snapshot();},
+      write: data => {check();port.write(data);},
+      resize: (cols,rows) => {check();port.resize(cols,rows);},
+      subscribe: (output,exit) => {
+        check();
+        const valid = () => this.entries.get(request.id) === entry && !entry!.signal.aborted && !context.signal.aborted && this.available(entry!.owner,context.projectId);
+        const unsubscribe = port.subscribe(event => {if(valid())output(event);}, event => {if(valid())exit(event);});
+        const signal = AbortSignal.any([context.signal,entry!.signal]);
+        signal.addEventListener("abort",unsubscribe,{once:true});
+        return () => {signal.removeEventListener("abort",unsubscribe);unsubscribe();};
+      },
+    };
   }
   async request(
     request: PluginUiRequest,
@@ -456,12 +495,13 @@ export class UiRegistry {
     // Bound depth before recursive schema parsing; also rejects cycles and excessive trees.
     let count = 0;
     const inspect = (value: unknown, depth: number): void => {
-      if (++count > 12000 || depth > 16) throw new Error("UI view too complex");
+      if (++count > (entry.contribution.frontend ? 30000 : 12000) || depth > 16) throw new Error("UI view too complex");
       if (value && typeof value === "object")
         for (const child of Object.values(value)) inspect(child, depth + 1);
     };
     inspect(view, 0);
-    if (JSON.stringify(view).length > 300_000)
+    // File/review frontends fetch one bounded text document, never an entire tree of contents.
+    if (JSON.stringify(view).length > (entry.contribution.frontend ? 5_000_000 : 300_000))
       throw new Error("UI view too large");
     const parsed = viewSchema.parse(view) as PluginUiView;
     if (

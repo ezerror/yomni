@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { Check, ChevronDown, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { VendorAccountProvider, VendorAccount } from "@modera/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";
 import { VendorLoginDialog } from "./VendorLoginDialog";
+import {
+  ActionTile,
+  Button,
+  Dialog,
+  DialogNotice,
+  IconButton,
+  ManageItem,
+} from "@modera/ui";
 import "./vendor-accounts.css";
 
 export function VendorAccountsSection({
@@ -21,6 +29,7 @@ export function VendorAccountsSection({
   const [expanded, setExpanded] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState<VendorAccount>();
   const lastAddRequest = useRef(addRequest);
   useEffect(() => {
     if (addRequest !== lastAddRequest.current) setPicker(true);
@@ -54,9 +63,9 @@ export function VendorAccountsSection({
   return (
     <section className="vendor-accounts-section">
       {error && (
-        <p role="alert" className="form-status error">
+        <DialogNotice tone="error">
           {error}
-        </p>
+        </DialogNotice>
       )}
       {accounts.length === 0 && (
         <p className="vendor-empty">
@@ -67,26 +76,24 @@ export function VendorAccountsSection({
       )}
       <div className="vendor-account-list">
         {accounts.map(({ vendor, account }) => (
-          <article className="vendor-account-card" key={account.id}>
-            <div className="vendor-account-main">
-              <span className="api-brand">
-                <ModelBrandIcon
-                  model={account.selectedModelIds[0] ?? account.vendorId}
-                  size={21}
-                />
-              </span>
-              <div className="vendor-account-copy">
-                <strong>{account.label}</strong>
-                <small>
-                  {vendor.name} · {account.selectedModelIds.length}{" "}
-                  {zh ? "个模型" : "models"}
-                  {!account.connected &&
-                    ` · ${zh ? "需要重新登录" : "Sign-in required"}`}
-                </small>
-              </div>
-              <div className="service-card-actions">
-                <button
-                  type="button"
+          <div className="vendor-account-card" key={account.id}>
+            <ManageItem
+              variant="row"
+              className="vendor-account-summary"
+              icon={<ModelBrandIcon model={account.selectedModelIds[0] ?? account.vendorId} size={21} />}
+              title={account.label}
+              description={`${vendor.name} · ${account.selectedModelIds.length} ${zh ? "个模型" : "models"}${!account.connected ? ` · ${zh ? "需要重新登录" : "Sign-in required"}` : ""}`}
+              enabled={account.enabled}
+              disabled={busy === account.id}
+              onEnabledChange={(enabled) =>
+                void action(account.id, () =>
+                  window.modera.vendorAccounts.setEnabled(account.id, enabled),
+                )
+              }
+              actions={<>
+                <IconButton
+                  variant="quiet"
+                  size="small"
                   title={zh ? "刷新模型" : "Refresh models"}
                   aria-label={zh ? "刷新模型" : "Refresh models"}
                   disabled={busy === account.id}
@@ -97,48 +104,21 @@ export function VendorAccountsSection({
                   }
                 >
                   <RefreshCw size={15} />
-                </button>
-                <button
-                  type="button"
+                </IconButton>
+                <IconButton
+                  variant="quiet"
+                  size="small"
                   title={zh ? "删除账户" : "Remove account"}
                   aria-label={zh ? "删除账户" : "Remove account"}
                   disabled={busy === account.id}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        zh
-                          ? `删除 ${account.label}？`
-                          : `Remove ${account.label}?`,
-                      )
-                    )
-                      void action(account.id, () =>
-                        window.modera.vendorAccounts.remove(account.id),
-                      );
-                  }}
+                  onClick={() => setRemoving(account)}
                 >
                   <Trash2 size={15} />
-                </button>
-              </div>
-              <button
-                className="api-toggle"
-                role="switch"
-                aria-label={`${account.label} ${zh ? "启用" : "Enabled"}`}
-                aria-checked={account.enabled}
-                disabled={busy === account.id}
-                onClick={() =>
-                  void action(account.id, () =>
-                    window.modera.vendorAccounts.setEnabled(
-                      account.id,
-                      !account.enabled,
-                    ),
-                  )
-                }
-              >
-                <span className="toggle-track" />
-              </button>
-            </div>
-            <button
-              type="button"
+                </IconButton>
+              </>}
+            />
+            <Button
+              variant="quiet"
               className="vendor-models-toggle"
               aria-expanded={expanded === account.id}
               onClick={() =>
@@ -146,8 +126,8 @@ export function VendorAccountsSection({
               }
             >
               {zh ? "选择账户可用模型" : "Choose available models"}
-              <span>{expanded === account.id ? "−" : "+"}</span>
-            </button>
+              <ChevronDown size={15} aria-hidden />
+            </Button>
             {expanded === account.id && (
               <div className="vendor-model-list">
                 {account.models.map((model) => (
@@ -189,56 +169,49 @@ export function VendorAccountsSection({
                 )}
               </div>
             )}
-          </article>
+          </div>
         ))}
       </div>
       {picker && (
-        <div
-          className="vendor-picker-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPicker(false);
-          }}
+        <Dialog
+          open
+          onOpenChange={setPicker}
+          title={zh ? "连接厂商账户" : "Connect provider account"}
+          description={
+            zh
+              ? "每次登录会创建独立账户，可以连接同一厂商的多个账户。"
+              : "Each sign-in creates a separate account."
+          }
+          icon={<UserRound size={19} />}
         >
-          <section
-            className="vendor-picker"
-            role="dialog"
-            aria-modal="true"
-            aria-label={zh ? "选择厂商" : "Choose provider"}
-          >
-            <header>
-              <UserRound size={19} />
-              <h3>{zh ? "连接厂商账户" : "Connect provider account"}</h3>
-              <button type="button" onClick={() => setPicker(false)}>
-                ×
-              </button>
-            </header>
-            <p>
-              {zh
-                ? "每次登录会创建独立账户，可以连接同一厂商的多个账户。"
-                : "Each sign-in creates a separate account."}
-            </p>
             <div className="vendor-picker-list">
               {vendors.map((vendor) => (
-                <button
-                  type="button"
+                <ActionTile
                   key={vendor.id}
+                  icon={<ModelBrandIcon model={vendor.id} size={20} />}
+                  title={vendor.name}
+                  description={vendor.loginLabel}
                   onClick={() => {
                     setPicker(false);
                     setLogin(vendor);
                   }}
-                >
-                  <ModelBrandIcon model={vendor.id} size={20} />
-                  <span>
-                    <strong>{vendor.name}</strong>
-                    <small>{vendor.loginLabel}</small>
-                  </span>
-                  <Plus size={15} />
-                </button>
+                />
               ))}
             </div>
-          </section>
-        </div>
+        </Dialog>
+      )}
+      {removing && (
+        <Dialog
+          open
+          onOpenChange={(open) => { if (!open && busy !== removing.id) setRemoving(undefined); }}
+          title={zh ? "删除厂商账户" : "Remove provider account"}
+          footer={<>
+            <Button variant="quiet" disabled={busy === removing.id} onClick={() => setRemoving(undefined)}>{zh ? "取消" : "Cancel"}</Button>
+            <Button variant="primary" disabled={busy === removing.id} onClick={() => void action(removing.id, () => window.modera.vendorAccounts.remove(removing.id)).then(() => setRemoving(undefined))}>{zh ? "删除" : "Remove"}</Button>
+          </>}
+        >
+          <DialogNotice tone="warning">{zh ? `删除 ${removing.label}？` : `Remove ${removing.label}?`}</DialogNotice>
+        </Dialog>
       )}
       {login && (
         <VendorLoginDialog

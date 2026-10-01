@@ -1,4 +1,5 @@
 import { subscribeRuns } from "./run-subscription";
+import { runApi } from "../../app/run-api";
 import { useEffect, useState } from "react";
 import type {
   RunId,
@@ -12,7 +13,6 @@ export interface StreamState {
   readonly savedMessages?: readonly ChatMessage[];
   readonly messagePhase?: "commentary" | "final_answer" | undefined;
   readonly compaction?: "running" | "completed";
-  readonly pause?: "running" | "requested" | "paused";
   readonly toolResults: ReadonlyMap<string, ChatMessage>;
   readonly toolCalls: readonly ToolCall[];
   readonly runId: RunId | null;
@@ -54,9 +54,6 @@ export function useRunStreams(onFinished: () => Promise<void>) {
             break;
           case "run.compaction":
             next = { ...current, compaction: event.state };
-            break;
-          case "run.pause":
-            next = { ...current, pause: event.state };
             break;
           case "tool.started":
             next = {
@@ -120,6 +117,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
             next = {
               ...emptyStream,
               outcome: "failed",
+              ...(current.metrics ? { metrics: current.metrics } : {}),
               savedMessages: current.savedMessages ?? [],
               error: event.message,
             };
@@ -130,6 +128,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
               ...emptyStream,
               outcome:
                 event.type === "run.completed" ? "completed" : "cancelled",
+              ...(current.metrics ? { metrics: current.metrics } : {}),
               savedMessages: current.savedMessages ?? [],
             };
             break;
@@ -138,7 +137,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
       });
       if (
         event.type === "run.step.saved" ||
-        event.type === "run.input.queued"
+        event.type === "run.input.queued" || event.type === "run.queue.changed"
       ) {
         void onFinished();
       }
@@ -164,7 +163,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
       }
     };
     const off = subscribeRuns(
-      window.modera.runs,
+      runApi,
       (snapshots) => {
         if (!alive) return;
         setStreams((previous) => {
@@ -197,12 +196,6 @@ export function useRunStreams(onFinished: () => Promise<void>) {
                 ...(snapshot.compaction
                   ? { compaction: snapshot.compaction }
                   : {}),
-                pause:
-                  snapshot.status === "pause-requested"
-                    ? "requested"
-                    : snapshot.status === "paused"
-                      ? "paused"
-                      : "running",
               };
             } else if (snapshot.status === "interrupted") {
               next[snapshot.sessionId] = {

@@ -46,7 +46,7 @@ export function commitToolExecution(current: Conversation, messages: readonly Ch
   return rest;
 }
 
-export function recoverToolExecution(current: Conversation): Conversation {
+export function recoverToolExecution(current: Conversation, preview?: { resultId(callId: string): string; createdAt: string }): Conversation {
   const checkpoint = current.toolExecution;
   if (!checkpoint) return current;
   if (checkpoint.version !== 1 || !checkpoint.assistant.toolCalls?.length)
@@ -57,7 +57,7 @@ export function recoverToolExecution(current: Conversation): Conversation {
     const result = saved[index];
     const uncertain = checkpoint.dispatched.includes(call.id);
     messages.push(result ?? {
-      id: randomUUID(), role: "tool", toolCallId: call.id, createdAt: new Date().toISOString(),
+      id: preview?.resultId(call.id) ?? randomUUID(), role: "tool", toolCallId: call.id, createdAt: preview?.createdAt ?? new Date().toISOString(),
       content: JSON.stringify({ error: {
         code: uncertain ? "EXECUTION_UNKNOWN" : "EXECUTION_NOT_STARTED",
         message: uncertain
@@ -71,7 +71,7 @@ export function recoverToolExecution(current: Conversation): Conversation {
   if (current.messages.some(message => message.id === checkpoint.assistant.id))
     throw new Error("Tool execution history conflicts with checkpoint");
   const { toolExecution: _, ...rest } = current;
-  return { ...rest, messages: [...current.messages, ...messages], updatedAt: new Date().toISOString() };
+  return { ...rest, messages: [...current.messages, ...messages], updatedAt: preview?.createdAt ?? new Date().toISOString() };
 }
 
 function orderedResults(checkpoint: ToolExecutionCheckpoint): readonly (ChatMessage | undefined)[] {

@@ -49,7 +49,7 @@ function HeaderItem({
   const Icon = item.icon === "checklist" ? ListChecks : Box;
   if (!view)
     return error ? (
-      <span className="plugin-view-error" title={error}>
+      <span className="plugin-view-error" >
         !
       </span>
     ) : null;
@@ -57,7 +57,7 @@ function HeaderItem({
     <div className="plugin-header-item" ref={ref}>
       <button
         className="plugin-header-button"
-        title={`${view.title} · ${view.badge ?? ""}`}
+
         aria-label={view.title}
         aria-expanded={shown}
         onClick={() => open(shown ? "" : item.id)}

@@ -6,6 +6,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
 const data = await mkdtemp(join(tmpdir(), "modera-plugin-ui-"));
+const plugins = resolve("../modera-plugins/plugins");
 const artifacts = resolve("artifacts/desktop/plugin-ui");
 await mkdir(artifacts, { recursive: true });
 await writeFile(
@@ -50,6 +51,8 @@ try {
     env: {
       ...process.env,
       MODERA_TEST_DATA: data,
+      MODERA_PLUGINS_DIR: plugins,
+      MODERA_TRUSTED_CORE_PLUGINS_DIR: plugins,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -69,18 +72,40 @@ try {
     `http://127.0.0.1:${server.address().port}/v1`,
   );
   await page.reload();
+  const projectId = (await page.evaluate(() => window.modera.projects.list())).activeId;
+  const todo = await page.evaluate(
+    (id) => window.modera.plugins.list(id),
+    projectId,
+  );
+  assert.equal(
+    todo.plugins.find((plugin) => plugin.manifest.id === "modera.todo")?.effectiveEnabled,
+    true,
+    `Todo plugin is not active: ${JSON.stringify(todo)}`,
+  );
+  const ui = await page.evaluate((id) => window.modera.plugins.uiList(id), projectId);
+  assert.ok(ui.some((item) => item.id === "modera.todo.result"), `Todo UI contribution missing: ${JSON.stringify(ui)}`);
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("添加写日报任务");
   await page.getByRole("button", { name: "发送", exact: true }).click();
-  await page
-    .locator(".tool-approval")
-    .getByRole("button", { name: "允许本次", exact: true })
-    .click();
-  await expect(page.locator(".tool-node.done")).toHaveCount(1);
-  await page.locator(".tool-node > summary").click();
-  await expect(page.locator(".plugin-tool-result")).toContainText("添加待办");
-  await page.getByRole("button", { name: "在标题栏查看完整列表" }).click();
+  await page.waitForFunction(
+    () => document.querySelector(".mu-agent-tool-approval, .mu-tool-execution[data-state='done']"),
+    null,
+    { timeout: 30000 },
+  );
+  if (await page.locator(".mu-agent-tool-approval").count())
+    await page
+      .getByRole("region", { name: "工具执行确认" })
+      .getByRole("button", { name: "允许", exact: true })
+      .click();
+  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute("aria-expanded", "false");
+  await page.locator(".mu-agent-activity-toggle").click();
+  await page.locator(".process-group-toggle").click();
+  await expect(page.locator(".mu-tool-execution[data-state='done']")).toHaveCount(1);
+  await page.locator(".mu-tool-execution-summary").click();
+  await expect(page.locator(".mu-tool-execution-detail")).toContainText("写日报");
+  await expect(page.getByRole("button", { name: "查看完整待办列表" })).toBeVisible();
+  await page.getByRole("button", { name: "待办列表", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "待办列表" });
   await expect(panel).toContainText("写日报");
   await panel.getByRole("textbox", { name: "添加待办…" }).fill("周末出游");
@@ -105,8 +130,8 @@ try {
     projects.activeId,
   );
   await expect(page.locator(".plugin-header-button")).toHaveCount(0);
-  await expect(page.locator(".plugin-tool-result")).toHaveCount(0);
-  await expect(page.locator(".tool-node-detail")).toContainText("调用参数");
+  await expect(page.getByRole("button", { name: "查看完整待办列表" })).toHaveCount(0);
+  await expect(page.locator(".mu-tool-execution-raw")).toContainText("参数");
   assert.deepEqual(errors, []);
   console.log(
     "Plugin UI passed: tool renderer, header slot, shared data, add/cycle/delete, hot disable fallback.",

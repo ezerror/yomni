@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { PluginRevision, PluginStatus } from "@modera/contracts";
 import { PluginRevisionPreview } from "./PluginRevisionPreview";
 import { Button, DialogNotice } from "@modera/ui";
+import { pluginRevisionApi } from "../../../app/plugin-api";
 
 export function PluginRevisionHistory({
   item,
@@ -20,7 +21,7 @@ export function PluginRevisionHistory({
     let live = true;
     setRecords([]);
     setError("");
-    void window.modera.plugins.revisions.list(item.manifest.id).then(
+    void pluginRevisionApi.list(item.manifest.id).then(
       (value) => {
         if (live) setRecords(value);
       },

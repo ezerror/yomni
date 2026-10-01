@@ -1,4 +1,5 @@
 export * from "./desktop";
+export * from "./host-result";
 export * from "./plugin-market";
 export * from "./plugin-config";
 export * from "./plugin-settings";
@@ -18,6 +19,7 @@ export * from "./web-preview";
 export * from "./terminal";
 export * from "./localization";
 export * from "./session";
+export * from "./run-changes";
 export * from "./projects";
 
 export * from "./web-pages";
@@ -29,3 +31,8 @@ export * from "./model-errors";
 export * from "./agent-contributions";
 
 export * from "./connections";
+export * from "./composer";
+export * from "./plugin-notifications";
+export * from "./plugin-scheduling";
+export * from "./plugin-database";
+export * from "./notifications";

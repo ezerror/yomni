@@ -1,0 +1,44 @@
+.mu-tooltip {
+  z-index: 9999;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--mu-tooltip-background, light-dark(#181818, #f4f4f4));
+  color: var(--mu-tooltip-foreground, light-dark(#fff, #181818));
+  box-shadow: 0 6px 18px #0003;
+  font:
+    500 12px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei UI",
+    sans-serif;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  animation: mu-tooltip-enter 120ms ease-out;
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+}
+@keyframes mu-tooltip-enter {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+.mu-tooltip[data-theme="light"] {
+  background: var(--mu-tooltip-background, #181818);
+  color: var(--mu-tooltip-foreground, #fff);
+}
+.mu-tooltip[data-theme="dark"] {
+  background: var(--mu-tooltip-background, #f4f4f4);
+  color: var(--mu-tooltip-foreground, #181818);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mu-tooltip {
+    animation: none;
+  }
+}

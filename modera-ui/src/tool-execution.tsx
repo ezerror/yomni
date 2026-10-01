@@ -1,11 +1,20 @@
 "use client";
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { AlertCircle, Braces, Check, ChevronRight, Clock3, LoaderCircle, Wrench } from "lucide-react";
+import { AlertCircle, Braces, Check, ChevronRight, Clock3, LoaderCircle, Wrench, Search, Globe2, FileText, FilePenLine, Terminal, ListTodo, MessageCircleQuestion } from "lucide-react";
 import { cx } from "./provider.js";
+import type { ExecutionStyle } from "./appearance.js";
+import { useExecutionStyle } from "./execution-style.js";
+import { AgentDisclosure } from "./agent-disclosure.js";
 
 export type ToolExecutionState = "running" | "done" | "failed" | "interrupted";
+/** Preserve plain-text errors and output instead of making a renderer fail to load. */
+export function parseToolOutput(result?: string): unknown {
+  if (result === undefined) return undefined;
+  try { return JSON.parse(result); } catch { return result; }
+}
 export interface ToolExecutionProps {
   name: string;
+  kind?: "web" | "browser" | "file" | "edit" | "search" | "terminal" | "tasks" | "question" | undefined;
   title: string;
   target?: string;
   metric?: string;
@@ -14,18 +23,23 @@ export interface ToolExecutionProps {
   state: ToolExecutionState;
   input?: unknown;
   output?: unknown;
+  error?: string | undefined;
   children?: ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   locale?: "zh" | "en";
   className?: string;
+  variant?: ExecutionStyle;
+  awaitingInput?: boolean;
 }
 
-export function ToolExecution({ name, title, target, metric, tone = "slate", icon, state, input, output, children, open, defaultOpen = false, onOpenChange, locale = "zh", className }: ToolExecutionProps) {
+export function ToolExecution({ name, kind, title, target, metric, tone = "slate", icon, state, input, output, error, children, open, defaultOpen, onOpenChange, locale = "zh", className, variant, awaitingInput = false }: ToolExecutionProps) {
+  const Glyph = kind ? { web: Globe2, browser: Globe2, file: FileText, edit: FilePenLine, search: Search, terminal: Terminal, tasks: ListTodo, question: MessageCircleQuestion }[kind] : Wrench;
+  const style = useExecutionStyle(variant);
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const [elapsed, setElapsed] = useState(0);
-  const currentOpen = open ?? internalOpen;
+  const currentOpen = awaitingInput || (open ?? internalOpen ?? (state === "running"));
   const id = useId();
   const zh = locale !== "en";
   const status = state === "running" ? (zh ? "执行中" : "Running") : state === "done" ? (zh ? "已完成" : "Completed") : state === "failed" ? (zh ? "执行失败" : "Failed") : (zh ? "已中断" : "Interrupted");
@@ -36,20 +50,20 @@ export function ToolExecution({ name, title, target, metric, tone = "slate", ico
     const timer = window.setInterval(() => setElapsed((Date.now() - started) / 1000), 250);
     return () => window.clearInterval(timer);
   }, [state]);
-  const toggle = () => { if (open === undefined) setInternalOpen(!currentOpen); onOpenChange?.(!currentOpen); };
-  return <section className={cx("mu-tool-execution", className)} data-state={state} data-tone={tone}>
-    <button type="button" className="mu-tool-execution-summary" title={name} aria-expanded={currentOpen} aria-controls={id} onClick={toggle}>
+  const toggle = () => { if (awaitingInput) return; if (open === undefined) setInternalOpen(!currentOpen); onOpenChange?.(!currentOpen); };
+  return <section className={cx("mu-tool-execution", className)} data-state={state} data-tone={tone} data-variant={style} data-awaiting-input={awaitingInput || undefined}>
+    <button type="button" className="mu-tool-execution-summary"  aria-expanded={currentOpen} aria-controls={id} onClick={toggle}>
       <span className="mu-tool-execution-indicator" aria-label={status}>{state === "running" ? <LoaderCircle size={12} className="mu-tool-execution-spin" /> : state === "done" ? <span className="mu-tool-execution-dot" /> : <AlertCircle size={12} />}</span>
-      <span className="mu-tool-execution-badge">{icon ?? <Wrench size={13} />}{title}</span>
-      {target && <><span className="mu-tool-execution-divider">/</span><strong className="mu-tool-execution-target" title={target}>{target}</strong></>}
+      <span className="mu-tool-execution-badge">{icon ?? <Glyph size={13} />}{title}</span>
+      {target && <><span className="mu-tool-execution-divider">/</span><strong className="mu-tool-execution-target" >{target}</strong></>}
       <span className="mu-tool-execution-metric" data-state={state}>{state === "running" ? <><span className="mu-tool-execution-pulse"><i /><i /><i /></span>{elapsed.toFixed(1)} s</> : state === "done" ? metric || <><Check size={11} />{zh ? "完成" : "Done"}</> : status}</span>
       <ChevronRight size={13} className={currentOpen ? "mu-tool-execution-chevron open" : "mu-tool-execution-chevron"} />
     </button>
-    {currentOpen && <div id={id} className="mu-tool-execution-detail">
-      <div className="mu-tool-execution-heading"><span className="mu-tool-execution-icon">{icon ?? <Wrench size={18} />}</span><span><strong>{title}</strong><small>{target || name}</small></span><span className="mu-tool-execution-status"><Clock3 size={12} />{status}</span></div>
-      <div className="mu-tool-execution-body">{state === "running" ? <div className="mu-tool-execution-live" role="status"><LoaderCircle className="mu-tool-execution-spin" size={20} /><span>{zh ? "工具仍在工作，结果返回后会自动更新" : "Results will appear when the tool finishes"}</span><small>{elapsed.toFixed(1)} s</small></div> : state === "failed" ? <div className="mu-tool-execution-error"><AlertCircle size={17} />{typeof output === "object" && output && "error" in output ? String(output.error) : status}</div> : children ?? <ToolExecutionData value={output} />}</div>
+    <AgentDisclosure open={currentOpen} id={id}><div className="mu-tool-execution-detail">
+      <div className="mu-tool-execution-heading"><span className="mu-tool-execution-icon">{icon ?? <Glyph size={18} />}</span><span><strong>{title}</strong><small>{target || name}</small></span><span className="mu-tool-execution-status"><Clock3 size={12} />{status}</span></div>
+      <div className="mu-tool-execution-body">{state === "running" ? children ?? <div className="mu-tool-execution-live" role="status"><LoaderCircle className="mu-tool-execution-spin" size={20} /><span>{zh ? "工具仍在工作，结果返回后会自动更新" : "Results will appear when the tool finishes"}</span><small>{elapsed.toFixed(1)} s</small></div> : state === "failed" ? <><div className="mu-tool-execution-error" role="alert"><AlertCircle size={17} />{error?.trim() || (typeof output === "object" && output && "error" in output ? String(output.error) : typeof output === "string" ? output : status)}</div>{children}</> : children ?? <ToolExecutionData value={output} />}</div>
       <details className="mu-tool-execution-raw"><summary><Braces size={13} />{zh ? "调用详情" : "Call details"}</summary><span>{zh ? "参数" : "Arguments"}</span><pre>{JSON.stringify(input, null, 2)}</pre>{output !== undefined && <><span>{zh ? "原始结果" : "Raw output"}</span><pre>{JSON.stringify(output, null, 2)}</pre></>}</details>
-    </div>}
+    </div></AgentDisclosure>
   </section>;
 }
 

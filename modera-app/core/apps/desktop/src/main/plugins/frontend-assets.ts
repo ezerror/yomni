@@ -20,9 +20,14 @@ export function frontendAssets(root: string, manifest: PluginManifest) {
     name: string,
     path: string,
   ): Promise<{ body: Uint8Array; mime: string }> => {
-    if (!Object.hasOwn(manifest.frontends ?? {}, name))
+    if (
+      !Object.hasOwn(manifest.frontends ?? {}, name) &&
+      !Object.hasOwn(manifest.hostRenderers ?? {}, name)
+    )
       throw new Error("Unknown frontend");
-    const definition = manifest.frontends![name]!;
+    const definition =
+      manifest.frontends?.[name] ?? manifest.hostRenderers?.[name];
+    if (!definition) throw new Error("Unknown frontend");
     // 每次读取重新验证真实路径，禁止通过链接读取后端代码或工作区文件。
     const canonicalRoot = await realpath(root);
     const directory = await realpath(join(canonicalRoot, definition.root));

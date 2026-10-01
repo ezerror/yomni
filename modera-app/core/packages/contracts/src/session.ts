@@ -37,9 +37,16 @@ export interface Attachment {
   readonly name: string;
   readonly mimeType: string;
   readonly size: number;
+  /** Short display-only excerpt for text pasted into the composer. */
+  readonly previewText?: string;
 }
 
 export interface ChatMessage {
+  /** Host presentation metadata; never injected into model messages. */
+  readonly changes?: readonly import("./run-changes").RunChangesSummary[];
+  /** Scheduling hint while in pendingInputs; legacy values remain readable. */
+  readonly queueTiming?: "safe-boundary" | "after-turn" | "steer";
+  readonly queueFailure?: { readonly message: string; readonly failedAt: string };
   /** Execution-time host provenance; never accepted from model tool arguments. */
   readonly toolProvenance?: { readonly tool: string; readonly owner: string; readonly version: string };
   readonly attachments?: readonly Attachment[];
@@ -92,6 +99,11 @@ export interface ConversationPatch {
 }
 
 export interface Conversation extends ConversationSummary {
+  /** Host-bound provenance, not part of the model's context. */
+  readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string };
+  /** Host-only message navigation metadata; never part of model input. */
+  readonly bookmarkedMessageIds?: readonly string[];
+  readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string };
   /** Attachment IDs awaiting deletion/reference reconciliation; contains no filenames or content. */
   readonly pendingAttachmentCleanup?: readonly string[];
   readonly pendingPluginCleanup?: { readonly owners: readonly string[]; readonly forgetDerivedData: boolean };

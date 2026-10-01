@@ -17,9 +17,10 @@ try {
     .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
     .click();
+  await page.getByRole("tab", { name: "厂商账户", exact: true }).click();
   await expect(page.getByRole("heading", { name: "厂商账户" })).toBeVisible();
   await page.getByRole("button", { name: "连接账户" }).click();
-  const picker = page.getByRole("dialog", { name: "选择厂商" });
+  const picker = page.getByRole("dialog", { name: "连接厂商账户" });
   await expect(picker).toBeVisible();
   await expect(
     picker.getByRole("button", { name: /OpenAI \(ChatGPT Plus\/Pro\)/ }),

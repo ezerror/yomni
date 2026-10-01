@@ -15,9 +15,11 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
     ...new Set([
       ...(manifest.extensions ?? []),
       ...(manifest.settings ? ["settings" as const] : []),
+      ...(manifest.hostInjection ? ["host.inject" as const] : []),
     ]),
   ];
   const labels = {
+    workbench: [LayoutTemplate, "工作台", "Workbench"],
     panel: [PanelRight, "侧边栏", "Sidebar"],
     "conversation.composer": [LayoutTemplate, "输入区", "Composer"],
     "window.overlay": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
@@ -26,6 +28,7 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
     "tool.result": [LayoutTemplate, "工具结果", "Tool results"],
     "tool.approval": [ShieldCheck, "工具审批展示", "Approval content"],
     settings: [Settings, "设置页面", "Settings page"],
+    "host.inject": [LayoutTemplate, "高权限宿主注入", "Privileged host injection"],
   } as const;
   return (
     <section className="extension-points">

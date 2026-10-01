@@ -93,7 +93,7 @@ try {
   await expect(page.getByRole("button", { name: "模型与思考设置", exact: true })).toContainText("Deep mode");
   const result = await page.evaluate(async () => {
     const [profile] = await window.modera.models.listProfiles();
-    const chat = await window.modera.conversations.create("default");
+    const chat = await window.modera.conversations.create("default").then((result) => result.value);
     const [image] = await window.modera.attachments.upload([
       { name: "fixture.png", bytes: new Uint8Array([137, 80, 78, 71]) },
     ]);
@@ -117,7 +117,7 @@ try {
           }
         });
       });
-      await window.modera.runs.start({
+      const started = await window.modera.runs.start({
         sessionId: chat.id,
         projectId: "default",
         content: "fixture prompt",
@@ -129,11 +129,12 @@ try {
           cliReasoning: "deep-mode",
         },
       });
+      if (!started.ok) throw new Error(started.error.message);
       return completion;
     };
     const first = await run().catch((error) => { throw new Error(`first turn: ${error}`); });
     const second = await run().catch((error) => { throw new Error(`second turn: ${error}`); });
-    const queuedChat = await window.modera.conversations.create("default");
+    const queuedChat = await window.modera.conversations.create("default").then((result) => result.value);
     const queuedCompletions = new Promise((resolve, reject) => {
       const answers = [];
       const timer = setTimeout(() => { off(); reject(new Error("Queued turns timed out")); }, 10000);
@@ -153,13 +154,15 @@ try {
         reasoningEffort: "none", cliReasoning: "deep-mode",
       },
     });
-    await window.modera.runs.enqueue({
-      runId: queuedStart.runId, sessionId: queuedChat.id,
+    if (!queuedStart.ok) throw new Error(queuedStart.error.message);
+    const queued = await window.modera.runs.enqueue({
+      runId: queuedStart.value.runId, sessionId: queuedChat.id,
       projectId: "default", content: "queue-second", attachmentIds: [image.id],
     });
+    if (!queued.ok) throw new Error(queued.error.message);
     const queuedAnswers = await queuedCompletions;
-    const queuedSaved = await window.modera.conversations.get(queuedChat.id);
-    const saved = await window.modera.conversations.get(chat.id);
+    const queuedSaved = await window.modera.conversations.get(queuedChat.id).then((result) => result.value);
+    const saved = await window.modera.conversations.get(chat.id).then((result) => result.value);
     return {
       first,
       second,

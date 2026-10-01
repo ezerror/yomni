@@ -16,6 +16,7 @@ try {
     .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
     .click();
+  await page.getByRole("tab", { name: "本地 CLI", exact: true }).click();
   await page.getByRole("button", { name: "添加 CLI", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -62,7 +63,7 @@ try {
   if (process.env.MODERA_CODEX_LIVE === "1") {
     const result = await page.evaluate(async () => {
       const [profile] = await window.modera.models.listProfiles();
-      const conversation = await window.modera.conversations.create("default");
+      const conversation = await window.modera.conversations.create("default").then((result) => result.value);
       const selection = {
         profileId: profile.id,
         model: profile.models[0],
@@ -132,18 +133,20 @@ try {
           }
         });
         try {
-          const started = await window.modera.runs.start({
+          const startedResult = await window.modera.runs.start({
             sessionId: conversation.id,
             projectId: "default",
             selection,
             content: "Reply with only FIRST. Do not use tools, read files, or modify anything.",
           });
-          await window.modera.runs.enqueue({
-            runId: started.runId,
+          if (!startedResult.ok) throw new Error(startedResult.error.message);
+          const queuedResult = await window.modera.runs.enqueue({
+            runId: startedResult.value.runId,
             sessionId: conversation.id,
             projectId: "default",
             content: "Reply with only SECOND. Do not use tools, read files, or modify anything.",
           });
+          if (!queuedResult.ok) throw new Error(queuedResult.error.message);
         } catch (error) {
           clearTimeout(timer);
           off();
@@ -160,7 +163,7 @@ try {
         "Use the terminal tool to run pwd once, then reply with the working directory. Do not modify files.",
       );
       offProcess();
-      const saved = await window.modera.conversations.get(conversation.id);
+      const saved = await window.modera.conversations.get(conversation.id).then((result) => result.value);
       return {
         first,
         second,

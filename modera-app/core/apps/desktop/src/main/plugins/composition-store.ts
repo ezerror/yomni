@@ -1,6 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile } from "node:fs/promises";
 import { parse, parseDocument } from "yaml";
+import { writeAtomicText } from "../infrastructure/atomic-file";
 import {
   parseCompositionDocument,
   type CompositionLayer,
@@ -80,19 +80,24 @@ export async function setLayerEnabled(
   let text = "";
   try {
     text = await readFile(path, "utf8");
-  } catch {
-    /* A user layer does not exist until the first change. */
+  } catch (cause) {
+    // Only a missing user layer may be created. An unreadable existing layer
+    // must not be silently replaced with a fresh document.
+    if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
+    if (enabled === null) return;
   }
   const document = parseDocument(text);
+  if (document.errors.length)
+    throw new Error("Invalid composition layer: " + document.errors[0]!.message);
   if (!document.has("version")) document.set("version", 1);
   const keys = ["profiles", profile, "plugins", id, "enabled"];
   if (enabled === null) {
-    document.deleteIn(keys);
+    // Removing the whole override is enough. Deleting its child first can
+    // leave a null scalar at `id`, making a later cleanup non-idempotent.
     document.deleteIn(["profiles", profile, "plugins", id]);
   } else {
     document.setIn(keys, enabled);
   }
   // A project layer lives in a directory that may not exist yet.
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, document.toString(), "utf8");
+  await writeAtomicText(path, document.toString());
 }

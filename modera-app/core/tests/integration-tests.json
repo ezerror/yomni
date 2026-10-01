@@ -1,4 +1,7 @@
 [
+  "core/tests/queue-scheduling-integration.test.ts",
+  "core/tests/core-plugins-integration.test.ts",
+  "core/tests/scheduler-run-integration.test.ts",
   "core/tests/agent-provider.test.ts",
   "core/tests/browser-plugin.test.ts",
   "core/tests/coding-fixtures.test.ts",
@@ -21,7 +24,6 @@
   "core/tests/plugin-ui.test.ts",
   "core/tests/prepared-tools.test.ts",
   "core/tests/run-input-queue.test.ts",
-  "core/tests/run-pause.test.ts",
   "core/tests/run-service.test.ts",
   "core/tests/run-storage-reconciliation.test.ts",
   "core/tests/session-cleanup-replay.test.ts",

@@ -1,0 +1,73 @@
+import type {
+  AgentRuntime,
+  AgentRuntimeDependencies,
+  AgentRuntimeFactory,
+  ModelAdapter,
+  RunId,
+  StartRunInput,
+} from "@modera/contracts";
+import type { ToolExecutor } from "@modera/agent-host";
+import { resolveModelBudget } from "@modera/model-catalog";
+import type { RunAttachmentPort } from "./run-attachment-port";
+import { withUserImages } from "../model/user-image-adapter";
+import type { ModelProfileService } from "./model-profile-service";
+import { HostError } from "../infrastructure/host-error";
+
+type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
+export type ModelAdapterFactory = (
+  profile: ResolvedProfile,
+  input: StartRunInput,
+) => ModelAdapter;
+
+/** Selects an external Agent runtime or composes the configured in-process provider. */
+export class RunAgentResolver {
+  constructor(
+    private readonly connections: ModelProfileService["connections"],
+    private readonly createAgent: AgentRuntimeFactory,
+    private readonly createAdapter: ModelAdapterFactory,
+    private readonly attachments?: Pick<RunAttachmentPort, "image">,
+    private readonly collectContext?: AgentRuntimeDependencies["collectContext"],
+    private readonly collectPromptSections?: AgentRuntimeDependencies["collectPromptSections"],
+    private readonly executor?: ToolExecutor,
+  ) {}
+
+  async resolve(
+    profile: ResolvedProfile,
+    input: StartRunInput,
+    runId: RunId,
+    takeInput: NonNullable<AgentRuntimeDependencies["takeInput"]>,
+  ): Promise<AgentRuntime> {
+    switch (profile.connection?.kind) {
+      case "agent":
+        if (!this.connections)
+          throw new HostError(
+            "CONNECTION_FAILED",
+            "run-agent",
+            "Agent 连接服务不可用",
+            false,
+          );
+        return this.connections.runtime(profile.id, input);
+      case undefined:
+      case "api":
+      case "account":
+        break;
+      default: {
+        const unhandled: never = profile.connection;
+        void unhandled;
+        throw new HostError("INVALID_STATE", "run-agent", "不支持的 Agent 连接", false);
+      }
+    }
+    const model = this.createAdapter(profile, input);
+    return this.createAgent({
+      ...(this.collectContext ? { collectContext: this.collectContext } : {}),
+      ...(this.collectPromptSections
+        ? { collectPromptSections: this.collectPromptSections }
+        : {}),
+      takeInput,
+      context: resolveModelBudget(profile, input.selection.model),
+      model: this.attachments ? withUserImages(model, this.attachments) : model,
+      diagnostics: (event) => console.info("[AgentLoop]", { runId, ...event }),
+      ...(this.executor ? { executor: this.executor } : {}),
+    });
+  }
+}

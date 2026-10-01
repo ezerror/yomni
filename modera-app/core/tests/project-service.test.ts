@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProjectService } from "../apps/desktop/src/main/projects/project-service";
+import { JsonProjectRepository } from "../apps/desktop/src/main/infrastructure/json-project-repository";
+import { NodeWorkspaceDirectory } from "../apps/desktop/src/main/infrastructure/node-workspace-directory";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -13,11 +15,34 @@ async function setup() {
   const root = await mkdtemp(join(tmpdir(), "modera-project-test-"));
   roots.push(root);
   const file = join(root, "projects.json");
-  const service = new ProjectService(file, join(root, "workspace"));
+  const service = new ProjectService(
+    new JsonProjectRepository(file),
+    join(root, "workspace"),
+    new NodeWorkspaceDirectory(),
+  );
   await service.initialize();
   return { root, file, service };
 }
 describe("project catalog", () => {
+  it("independent conversations have UUID-bound directories, never the shared Default path", async () => {
+    const { service, file, root } = await setup();
+    const first = "11111111-1111-4111-8111-111111111111";
+    const second = "22222222-2222-4222-8222-222222222222";
+    expect(service.workspacePath("independent")).toBeUndefined();
+    expect(() => service.workspacePath("independent", "../outside")).toThrow();
+    const a = await service.ensureWorkspace("independent", first);
+    const b = await service.ensureWorkspace("independent", second);
+    expect(a).not.toBe(b);
+    expect(a).not.toBe(service.get("default").path);
+    expect(service.workspacePath("default", first)).toBe(service.get("default").path);
+    await service.select("independent");
+    expect(service.snapshot().items).toHaveLength(1); // Virtual choice isn't a project record.
+    const reopened = new ProjectService(new JsonProjectRepository(file), join(root, "workspace"), new NodeWorkspaceDirectory());
+    await reopened.initialize();
+    expect(reopened.snapshot().activeId).toBe("independent");
+    expect(reopened.workspacePath("independent", first)).toBe(a);
+    await expect(reopened.remove("independent")).rejects.toThrow();
+  });
   it("seeds Default, persists selection, deduplicates imports and removes only records", async () => {
     const { root, file, service } = await setup();
     expect(service.snapshot().items[0]).toMatchObject({
@@ -31,7 +56,11 @@ describe("project catalog", () => {
     await service.importDirectory(directory);
     expect(service.snapshot().items).toHaveLength(2);
     await service.rename(id, "我的项目");
-    const reopened = new ProjectService(file, join(root, "workspace"));
+    const reopened = new ProjectService(
+      new JsonProjectRepository(file),
+      join(root, "workspace"),
+      new NodeWorkspaceDirectory(),
+    );
     await reopened.initialize();
     expect(reopened.get(id).name).toBe("我的项目");
     expect(reopened.snapshot().activeId).toBe(id);
@@ -62,5 +91,50 @@ describe("project catalog", () => {
       service.createDirectory(root, "two"),
     ]);
     expect(JSON.parse(await readFile(file, "utf8")).items).toHaveLength(3);
+  });
+  it("persists project-removal cleanup intent atomically and hides it from renderer snapshots", async () => {
+    const { root, file, service } = await setup();
+    const directory = join(root, "code");
+    await mkdir(directory);
+    await service.importDirectory(directory);
+    const id = service.snapshot().activeId;
+    await service.removeForPluginCleanup(id);
+    expect(service.snapshot()).not.toHaveProperty("pendingPluginCleanupIds");
+    const reopened = new ProjectService(
+      new JsonProjectRepository(file),
+      join(root, "workspace"),
+      new NodeWorkspaceDirectory(),
+    );
+    await reopened.initialize();
+    expect(reopened.snapshot().items.map((item) => item.id)).toEqual(["default"]);
+    expect(reopened.pendingPluginCleanupIds()).toEqual([id]);
+    await reopened.markPluginCleanupDone(id);
+    expect(JSON.parse(await readFile(file, "utf8")).pendingPluginCleanupIds).toEqual([]);
+  });
+  it("does not publish an in-memory selection when the repository rejects the write", async () => {
+    const root = await mkdtemp(join(tmpdir(), "modera-project-port-test-"));
+    roots.push(root);
+    let fail = false;
+    const repository = {
+      load: async (initial: import("@modera/contracts").ProjectSnapshot) =>
+        initial,
+      save: async () => {
+        if (fail) throw new Error("storage unavailable");
+      },
+    };
+    const service = new ProjectService(
+      repository,
+      join(root, "workspace"),
+      new NodeWorkspaceDirectory(),
+    );
+    await service.initialize();
+    const directory = join(root, "code");
+    await mkdir(directory);
+    fail = true;
+    await expect(service.importDirectory(directory)).rejects.toThrow(
+      "storage unavailable",
+    );
+    expect(service.snapshot().activeId).toBe("default");
+    expect(service.snapshot().items).toHaveLength(1);
   });
 });

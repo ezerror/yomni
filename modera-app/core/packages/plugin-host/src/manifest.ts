@@ -4,9 +4,12 @@ import { serviceOwner } from "./service-registry";
 import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
 
 const permissionSchema = z.enum([
+  "host.inject",
   "plugins.manage",
   "history.read",
   "runs.observe",
+  "notifications.show",
+  "runs.schedule",
   "models.generate",
   "workspace.read",
   "workspace.write",
@@ -27,12 +30,81 @@ const locales = z.record(
     })
     .strict(),
 );
+const themeColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const themePalette = z
+  .object({
+    accent: themeColor,
+    page: themeColor,
+    card: themeColor,
+    control: themeColor,
+    ink: themeColor,
+    muted: themeColor,
+    line: themeColor,
+    soft: themeColor,
+    sidebar: themeColor.optional(),
+    sidebarActive: themeColor.optional(),
+    project: themeColor.optional(),
+    chatTint: themeColor.optional(),
+    thinking: themeColor.optional(),
+    tool: themeColor.optional(),
+    settings: themeColor.optional(),
+  })
+  .strict();
 const manifestSchema = z.object({
+  hostInjection: z
+    .object({
+      frontend: z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      script: z
+        .string()
+        .regex(/^[a-zA-Z0-9._/-]+\.js$/)
+        .refine((value) => !value.includes("..") && !value.startsWith("/"))
+        .optional(),
+      stylesheet: z
+        .string()
+        .regex(/^[a-zA-Z0-9._/-]+\.css$/)
+        .refine((value) => !value.includes("..") && !value.startsWith("/"))
+        .optional(),
+    })
+    .strict()
+    .refine(
+      (value) => !!(value.script || value.stylesheet),
+      "Host injection needs a script or stylesheet",
+    )
+    .optional(),
+  theme: z
+    .object({
+      light: themePalette.optional(),
+      dark: themePalette.optional(),
+      chatBackground: z
+        .object({
+          frontend: z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+          asset: z
+            .string()
+            .regex(/^[a-zA-Z0-9._/-]+\.(?:png|jpg|jpeg|webp)$/)
+            .refine((value) => !value.includes("..") && !value.startsWith("/")),
+        })
+        .strict()
+        .optional(),
+      components: z
+        .object({
+          radius: z.number().min(0).max(24),
+          borderWidth: z.number().min(0).max(3),
+          surface: z.enum(["flat", "raised", "glass"]),
+        })
+        .strict(),
+    })
+    .strict()
+    .refine(
+      (value) => !!(value.light || value.dark),
+      "A theme must provide a light or dark palette",
+    )
+    .optional(),
   agentGuidance: z.string().trim().min(1).max(2000).optional(),
   extensions: z
     .array(
       z.enum([
         "panel",
+        "workbench",
         "conversation.header",
         "conversation.composer",
         "conversation.stage",
@@ -86,6 +158,33 @@ const manifestSchema = z.object({
             .refine(
               (value) =>
                 value.endsWith(".html") &&
+                !value.includes("..") &&
+                !/^[\\/]|:/.test(value),
+            ),
+        })
+        .strict(),
+    )
+    .refine((value) => Object.keys(value).length <= 10)
+    .optional(),
+  hostRenderers: z
+    .record(
+      z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      z
+        .object({
+          root: z
+            .string()
+            .min(1)
+            .max(200)
+            .refine(
+              (value) => !value.includes("..") && !/^[\\/]|:/.test(value),
+            ),
+          entry: z
+            .string()
+            .min(1)
+            .max(200)
+            .refine(
+              (value) =>
+                value.endsWith(".js") &&
                 !value.includes("..") &&
                 !/^[\\/]|:/.test(value),
             ),
@@ -233,11 +332,22 @@ const manifestSchema = z.object({
 
 export function parsePluginManifest(input: unknown): PluginManifest {
   const parsed = manifestSchema.parse(input) as PluginManifest;
+  if (parsed.hostInjection) {
+    if (!parsed.permissions.includes("host.inject"))
+      throw new Error("Host injection requires host.inject permission");
+    if (!Object.hasOwn(parsed.frontends ?? {}, parsed.hostInjection.frontend))
+      throw new Error("Host injection frontend must be declared");
+  }
   if (
     parsed.settings &&
     !Object.hasOwn(parsed.frontends ?? {}, parsed.settings.frontend)
   )
     throw new Error("Settings frontend must be declared");
+  if (
+    parsed.theme?.chatBackground &&
+    !Object.hasOwn(parsed.frontends ?? {}, parsed.theme.chatBackground.frontend)
+  )
+    throw new Error("Theme background frontend must be declared");
   // Service names are `<owner>.<name>`, and a plugin id may itself contain dots,
   // so the owner is resolved with the same longest-match rule the registry uses
   // at call time — never the text before the first dot.

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { HostError } from "../infrastructure/host-error";
 
 /** Short-lived, single-use confirmation bound to window, scope and manifest. */
 export class EnableTickets {
@@ -16,8 +17,11 @@ export class EnableTickets {
     const entry = this.entries.get(token ?? "");
     this.entries.delete(token ?? "");
     if (!entry || entry.expires < Date.now() || entry.binding !== binding)
-      throw new Error(
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-authorization",
         "Plugin confirmation expired or changed; reopen the confirmation",
+        true,
       );
   }
 }
