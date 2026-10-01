@@ -1,4 +1,5 @@
 import { _electron as electron, expect } from '@playwright/test';
+import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -116,6 +117,47 @@ try {
   await page.locator('.mu-agent-activity-toggle').click();
   await expect(rail).toBeVisible();
   await expect(ticks).toHaveCount(6);
+  await expect.poll(() => page.locator('.mu-agent-activity-viewport').evaluate(node => node.parentElement.getBoundingClientRect().height)).toBeLessThan(1);
+  await page.locator('.mu-message-scroller-content').evaluate(node => {
+    for (let index = 0; index < 194; index++) {
+      for (const role of ['user', 'assistant']) {
+        const row = document.createElement('article');
+        row.dataset.messageId = `long-navigation-${role}-${index}`;
+        row.dataset.messageRole = role;
+        row.style.padding = '28px 64px';
+        row.textContent = role === 'user' ? `第 ${index + 1} 轮：优化对话导航的样式与交互` : `已完成第 ${index + 1} 轮调整，保留用户消息和最终回复摘要。`;
+        node.append(row);
+      }
+    }
+  });
+  await expect(ticks).toHaveCount(200);
+  await expect(ticks.first()).toHaveAttribute('aria-label', /消息 1:/);
+  const railViewport = rail.locator('.mu-message-scroller-ticks');
+  await expect.poll(() => railViewport.evaluate(node => node.scrollTop)).toBeGreaterThan(1000);
+  const transcriptTop = await page.locator('.messages').evaluate(node => node.scrollTop);
+  await railViewport.hover();
+  await page.mouse.wheel(0, -10000);
+  await expect.poll(() => railViewport.evaluate(node => node.scrollTop)).toBe(0);
+  assert.equal(await page.locator('.messages').evaluate(node => node.scrollTop), transcriptTop);
+  await ticks.nth(32).click();
+  await expect.poll(() => page.locator('[data-message-id="long-navigation-user-26"]').evaluate(node => Math.abs(node.getBoundingClientRect().top - document.querySelector('.messages').getBoundingClientRect().top - 20))).toBeLessThan(2);
+  await expect.poll(() => rail.locator('button[data-visible]').count()).toBeGreaterThan(0);
+  await ticks.nth(32).hover();
+  const shape = await rail.evaluate(node => {
+    const buttons = Array.from(node.querySelectorAll('button'));
+    const width = index => parseFloat(getComputedStyle(buttons[index].querySelector('span')).width);
+    const ticks = node.querySelector('.mu-message-scroller-ticks');
+    const tickBounds = ticks.getBoundingClientRect(), view = node.parentElement.getBoundingClientRect();
+    return { peak: width(32), near: width(31), next: width(30), far: width(20), centered: Math.abs((tickBounds.top + tickBounds.bottom) / 2 - (view.top + view.bottom) / 2), step: tickBounds.height / buttons.length, mask: getComputedStyle(ticks).maskImage };
+  });
+  // Width transitions finish before checking the final peak shape.
+  await expect.poll(() => ticks.nth(32).locator('span').evaluate(node => parseFloat(getComputedStyle(node).width))).toBe(20);
+  assert.ok(shape.centered < 1 && shape.step <= 8.1 && shape.mask.includes('gradient'), JSON.stringify(shape));
+  await expect.poll(() => ticks.nth(31).locator('span').evaluate(node => parseFloat(getComputedStyle(node).width))).toBe(15);
+  await expect.poll(() => ticks.nth(30).locator('span').evaluate(node => parseFloat(getComputedStyle(node).width))).toBe(11);
+  await expect.poll(() => ticks.nth(20).locator('span').evaluate(node => parseFloat(getComputedStyle(node).width))).toBe(5);
+  await expect(page.locator('.mu-message-scroller-preview')).toContainText('第 27 轮');
+  await expect(page.locator('.mu-message-scroller-preview')).toContainText('已完成第 27 轮');
   await page.screenshot({ path: join(screenshotDirectory, 'message-scroller.png') });
   console.log('PASS: latest reasoning/tool follows, manual review survives final response/completion, bottom follows and upward scroll is preserved');
 } finally { await app.close(); }
