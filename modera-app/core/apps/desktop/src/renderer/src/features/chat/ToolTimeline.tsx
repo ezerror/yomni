@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import { AgentDisclosure } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage, ToolCall, ToolDefinition } from "@modera/contracts";
@@ -34,6 +35,8 @@ export function ToolTimeline({
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const { tools, descriptors } = usePluginUi();
+  const [localGroupOpen, setLocalGroupOpen] = useState(groupOpen);
+  const visibleGroup = onGroupOpenChange ? groupOpen : localGroupOpen;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(initiallyExpanded ? calls.map((c) => c.id) : []),
   );
@@ -63,13 +66,16 @@ export function ToolTimeline({
   }, [pendingId, running, autoFollow]);
   if (!calls.length) return null;
   return (
-    <details className="tool-timeline" open={groupOpen}>
-      <summary aria-expanded={groupOpen} onClick={event => {
-        if (onGroupOpenChange) { event.preventDefault(); onGroupOpenChange(!groupOpen); }
+    <details className="tool-timeline" open>
+      <summary aria-expanded={visibleGroup} onClick={event => {
+        event.preventDefault();
+        if (onGroupOpenChange) onGroupOpenChange(!visibleGroup);
+        else setLocalGroupOpen(!visibleGroup);
       }}>
         {t("tools.count", { count: calls.length })}
         <ChevronRight size={12} />
       </summary>
+      <AgentDisclosure open={visibleGroup}>
       <div className="tool-timeline-list">
         {calls.map((call) => {
           const message = results?.get(call.id);
@@ -159,6 +165,7 @@ export function ToolTimeline({
           );
         })}
       </div>
+      </AgentDisclosure>
     </details>
   );
 }

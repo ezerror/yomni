@@ -221,7 +221,7 @@ export function ChatWorkspace({
     stickToBottom.current = true;
     readingHistory.current = false;
   }, [conversation?.id, draftGeneration]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = messagesRef.current;
     if (element && !readingHistory.current)
       element.scrollTop = element.scrollHeight;
@@ -229,15 +229,13 @@ export function ChatWorkspace({
   useEffect(() => {
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
-    if (!element || !content || !running) return;
-    let frame = 0;
+    if (!element || !content) return;
     const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(scrollToPending);
+      scrollToPending();
     });
     observer.observe(content);
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [running, conversation?.id, scrollToPending]);
+    return () => observer.disconnect();
+  }, [conversation?.id, scrollToPending]);
   useEffect(() => {
     if (!sourceTarget || sourceTarget.sessionId !== conversation?.id) return;
     const target = messagesRef.current?.querySelector<HTMLElement>(

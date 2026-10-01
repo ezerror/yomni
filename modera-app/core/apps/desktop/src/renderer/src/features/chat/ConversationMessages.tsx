@@ -1,5 +1,5 @@
 import { AgentActivity } from "@modera/ui";
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useMemo } from "react";
 import { LoaderCircle, CheckCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, ToolDefinition } from "@modera/contracts";
@@ -137,9 +137,6 @@ const ProcessTurn = memo(function ProcessTurn({
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
   );
-  const [manualViewing, setManualViewing] = useState(false);
-  const followedItem = useRef<string | undefined>(undefined);
-  if (running && !manualViewing) followedItem.current = items.at(-1)?.id;
   const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
   const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
   const seconds = Math.max(0, Math.floor((metrics?.durationMs ?? 0) / 1000));
@@ -147,13 +144,11 @@ const ProcessTurn = memo(function ProcessTurn({
     ? (seconds < 60 ? `用时 ${seconds}秒` : `用时 ${Math.floor(seconds / 60)}分钟${seconds % 60}秒`)
     : (seconds < 60 ? `Worked for ${seconds}s` : `Worked for ${Math.floor(seconds / 60)}m ${seconds % 60}s`);
   return (
-    <div className="process-turn" onClickCapture={event => {
-      if ((event.target as Element).closest(".mu-agent-reasoning > button, .mu-agent-activity-toggle, .process-group-toggle, .mu-tool-execution-summary, summary")) setManualViewing(true);
-    }}>
+    <div className="process-turn">
       {(items.length > 0 || running || stopped) && (
         <AgentActivity label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={!finalAnswerStarted && (running || (stopped && !final?.content))}
           items={items.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" : "tool", title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
-            content: item.kind === "message" ? <MessageView message={item.message} reasoningOpen={running && followedItem.current === item.id} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} autoOpen={running && followedItem.current === item.id} autoFollow={!manualViewing} />,
+            content: item.kind === "message" ? <MessageView message={item.message} reasoningOpen={false} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} />,
           }))}>
               {compaction && (
                 <div

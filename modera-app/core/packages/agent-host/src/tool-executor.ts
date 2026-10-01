@@ -234,6 +234,14 @@ export class ToolExecutor implements AgentToolExecutor {
         );
       }
       context.signal.throwIfAborted();
+      // Another concurrent approval in this group may have been declined while we waited.
+      if (this.wasDeclined(call.name, context))
+        return finish(JSON.stringify({
+          error: "PERMISSION_DENIED",
+          reason: "user_rejected",
+          retryable: false,
+          message: "The user declined this group of actions in this run. Continue without this action.",
+        }));
       if (
         this.registry.get(call.name)?.contribution !== tool ||
         (tool.isAvailable && !tool.isAvailable(context))

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Brain, Check, ChevronDown, Clock3, LoaderCircle, ShieldAlert, ShieldCheck, Circle, Wrench, Search, MessageSquare, AlertCircle } from "lucide-react";
 import { cx, useLabel, useUi, useUiMotion } from "./provider.js";
-import { animate, AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import type { ExecutionStyle } from "./appearance.js";
 import { ActivityInteractionContext, ExecutionStyleContext, useActivityInteraction, useExecutionStyle } from "./execution-style.js";
 import { AgentDisclosure } from "./agent-disclosure.js";
@@ -40,7 +40,7 @@ export interface AgentActivityProps {
 export function AgentActivity({ label, status, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
   const style = useExecutionStyle(variant);
   const bounded = useUi().appearance.executionOverflow === "scroll";
-  const { reduced, duration, offset, spring, speed } = useUiMotion();
+  const { reduced, speed } = useUiMotion();
   const [manual, setManual] = useState<boolean | null>(null);
   const [interactions, setInteractions] = useState<ReadonlySet<string>>(() => new Set());
   const registerInteraction = useCallback((id: string, waiting: boolean) => setInteractions(current => {
@@ -69,11 +69,11 @@ export function AgentActivity({ label, status, children, items, variant, default
     const observer = new ResizeObserver(() => {
       const view = viewport.current;
       setCapped(bounded && !waiting && node.offsetHeight > maxHeight);
-      if (!view || !follow.current || waiting || status !== "running") return;
+      if (!view || !bounded || !follow.current || waiting || status !== "running") return;
       scrollMotion.current?.stop();
       const target = Math.max(0, view.scrollHeight - view.clientHeight);
-      if (reduced) { view.scrollTop = target; scrollMotion.current = null; }
-      else scrollMotion.current = animate(view.scrollTop, target, { ...spring(360, 32, .6), onUpdate: value => { view.scrollTop = value; }, onComplete: () => { scrollMotion.current = null; } });
+      view.scrollTop = target;
+      scrollMotion.current = null;
     });
     observer.observe(node);
     return () => { observer.disconnect(); scrollMotion.current?.stop(); scrollMotion.current = null; };
@@ -97,9 +97,9 @@ export function AgentActivity({ label, status, children, items, variant, default
   </section></ActivityInteractionContext.Provider></ExecutionStyleContext.Provider>;
 }
 export function AgentActivityRow({ item }: { item: AgentActivityItem }) {
-  const { reduced, duration, offset, spring, speed } = useUiMotion();
+  const { reduced, duration } = useUiMotion();
   const Icon = item.kind === "reasoning" ? Brain : item.kind === "search" ? Search : item.kind === "message" ? MessageSquare : item.kind === "approval" ? ShieldCheck : Wrench;
-  return <motion.div layout={reduced ? false : "position"} initial={reduced ? false : { opacity: 0, y: offset(6) }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: offset(-3) }} transition={reduced ? { duration: 0 } : { opacity: { duration: duration(.18), ease: [.16, 1, .3, 1] }, y: spring(360, 32, .6), layout: spring(360, 32, .6) }} role="listitem" className="mu-agent-activity-row" data-kind={item.kind} data-status={item.status ?? "complete"} data-embedded={item.embedded || undefined}>
+  return <motion.div initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : duration(.18) }} role="listitem" className="mu-agent-activity-row" data-kind={item.kind} data-status={item.status ?? "complete"} data-embedded={item.embedded || undefined}>
     {!item.embedded && <div className="mu-agent-activity-row-head"><span className="mu-agent-activity-row-icon" aria-hidden="true">{item.icon ?? (item.status === "running" ? <LoaderCircle size={16} className="mu-agent-spin" /> : item.kind === "step" ? item.status === "pending" ? <Circle size={14} /> : <Check size={16} /> : <Icon size={16} />)}</span><span className="mu-agent-activity-row-title">{item.title}</span>{item.detail && <code>{item.detail}</code>}{item.meta && <small>{item.meta}</small>}</div>}
     {item.content && <div className="mu-agent-activity-row-content">{item.content}</div>}
   </motion.div>;

@@ -169,7 +169,7 @@ export interface ToolDefinition {
   /** Opt in only for reads independent of other calls; all other tools are barriers. */
   readonly concurrency?: "independent-read";
   readonly presentation?: ToolPresentation;
-  /** Owner-scoped related operations that share a user refusal within one run. */
+  /** Owner-scoped operations sharing a refusal within a run; not an execution lock. */
   readonly approvalGroup?: string;
   /** Pure user-input tools have no capability permissions and need no preceding approval dialog. */
   readonly executionKind?: "operation" | "interaction";

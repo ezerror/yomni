@@ -10,7 +10,7 @@ export function AgentDisclosure({ open, id, children, className }: { open: boole
   useEffect(() => { if (open) setVisited(true); }, [open]);
   return <motion.div id={id} className={className} initial={false}
     animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
-    transition={{ duration: duration(.22), ease: [.22, 1, .36, 1] }}
+    transition={{ duration: duration(.3), ease: [.22, 1, .36, 1] }}
     inert={!open} aria-hidden={!open} style={{ overflow: "hidden" }}>
     {(open || visited) && children}
   </motion.div>;
