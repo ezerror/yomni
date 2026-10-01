@@ -29,7 +29,7 @@ export function ApprovalModeMenu() {
   ];
   const active = options.find(item => item.value === mode)!;
   const ActiveIcon = active.icon;
-  return <><details ref={menu} className="approval-mode-menu" onKeyDown={event => {
+  return <><details ref={menu} className="approval-mode-menu" data-mode={mode} onKeyDown={event => {
     if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
   }}>
     <summary role="button" aria-label={zh ? "批准模式" : "Approval mode"} >
@@ -39,7 +39,7 @@ export function ApprovalModeMenu() {
       <p>{zh ? "应如何批准 Modera 操作？" : "How should Modera approve actions?"}</p>
       {options.map(item => {
         const Icon = item.icon;
-        return <button type="button" key={item.value} disabled={busy} className={item.value === mode ? "selected" : ""} onClick={event => { void update(item.value); event.currentTarget.closest("details")!.open = false; }}>
+        return <button type="button" key={item.value} data-mode={item.value} disabled={busy} className={item.value === mode ? "selected" : ""} onClick={event => { void update(item.value); event.currentTarget.closest("details")!.open = false; }}>
           <Icon size={17} /><span><strong>{item.title}</strong><small>{item.description}</small></span>{item.value === mode && <Check size={15} />}
         </button>;
       })}
