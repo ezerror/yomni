@@ -59,9 +59,9 @@ try {
     .poll(() =>
       page.evaluate(() => {
         const entry = document.querySelector(
-          ".sidebar-footer-actions .notification-entry",
+          ".activity-bar-footer .notification-entry",
         );
-        const footer = document.querySelector(".sidebar-footer-actions");
+        const footer = document.querySelector(".activity-bar-footer");
         if (!entry || !footer) return false;
         const button = entry.getBoundingClientRect();
         const container = footer.getBoundingClientRect();

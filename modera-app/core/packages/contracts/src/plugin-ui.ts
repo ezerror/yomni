@@ -120,6 +120,8 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
+  /** Full application workbench; its frontend owns optional sidebar and main content. */
+  workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files"; order?: number; locales?: import("./localization").MetadataLocales };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */
   stageId?: string;
   /** Plugin-owned immersive conversation presentation. */
@@ -171,7 +173,8 @@ export interface PluginUiDescriptor {
     | "conversation.stage"
     | "tool.result"
     | "tool.approval"
-    | "panel";
+    | "panel"
+    | "workbench";
   /** Capability routing, not a dependency on a particular plugin ID. */
   accepts?: "web" | "file";
   /** Persist page cookies in an owner-specific browser session. */
@@ -182,6 +185,8 @@ export interface PluginUiDescriptor {
   icon?: "checklist" | "box";
 }
 export interface PluginUiRequest {
+  /** Project-scoped workbench requests use an empty sessionId, without creating a conversation. */
+  projectId?: string;
   resource?: string;
   toolCallId?: string;
   approvalId?: string;

@@ -68,7 +68,8 @@ export const actionSchema = z
 export const surfaceRequestSchema = z
   .object({
     id: z.string().min(1).max(200),
-    sessionId: z.string().uuid(),
+    sessionId: z.union([z.string().uuid(), z.literal("")]),
+    projectId: z.string().min(1).max(200).optional(),
     locale: z.string().max(30),
     toolCallId: z.string().max(200).optional(),
     approvalId: z.string().uuid().optional(),

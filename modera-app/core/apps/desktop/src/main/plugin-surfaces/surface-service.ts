@@ -285,7 +285,7 @@ export class SurfaceService {
   ): Promise<string> {
     // Resolve the slot from host descriptors; guests cannot select a quota.
     const conversation =
-      "kind" in request
+      "kind" in request || request.projectId !== undefined
         ? null
         : await this.conversations.get(
             request.sessionId as import("@modera/contracts").SessionId,
@@ -294,7 +294,7 @@ export class SurfaceService {
       "kind" in request
         ? "settings"
         : this.plugins
-            .uiList(conversation?.projectId ?? "")
+            .uiList(request.projectId ?? conversation?.projectId ?? "")
             .find((item) => item.id === request.id)?.slot;
     const bucket = (value: string | undefined) =>
       value === "panel"
@@ -352,17 +352,18 @@ export class SurfaceService {
     request: PluginUiRequest | PluginSettingsRequest,
   ): Promise<string> {
     const settings = "kind" in request;
-    const conversation = settings
+    const conversation = settings || request.projectId !== undefined
       ? null
       : await this.conversations.get(
           request.sessionId as import("@modera/contracts").SessionId,
         );
-    if (!settings && !conversation) throw new Error("Conversation unavailable");
+    if (!settings && !conversation && !request.projectId) throw new Error("Conversation unavailable");
+    if (!settings && request.projectId) this.validateProject(request.projectId);
     if (settings && request.projectId !== null)
       this.validateProject(request.projectId);
     const projectId = settings
       ? (request.projectId ?? "")
-      : conversation!.projectId;
+      : request.projectId ?? conversation!.projectId;
     const descriptor = settings
       ? this.plugins
           .settingsList(request.projectId)

@@ -39,6 +39,7 @@ export interface PluginManifest {
   readonly agentGuidance?: string;
   /** Display metadata only; actual contributions are registered during activation. */
   readonly extensions?: readonly (
+    | "workbench"
     | "panel"
     | "conversation.header"
     | "conversation.composer"

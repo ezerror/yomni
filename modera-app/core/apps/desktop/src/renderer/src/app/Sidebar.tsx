@@ -1,8 +1,7 @@
-import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarHeader, AnimatedSidebarFooter, AnimatedSidebarItem } from "@modera/ui";
-import { MessageSquarePlus, Settings } from "lucide-react";
+import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarHeader, AnimatedSidebarItem } from "@modera/ui";
+import { MessageSquarePlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppMark } from "./AppMark";
-import { NotificationEntry } from "../features/notifications/NotificationEntry";
 import {
   ConversationList,
   type ConversationListProps,
@@ -47,9 +46,6 @@ export function Sidebar({
         onUpdate={onUpdate}
         onDelete={onDelete}
       />
-      <AnimatedSidebarFooter><div className="sidebar-footer-actions"><AnimatedSidebarItem active={settingsOpen} icon={<Settings size={17} />} onClick={onSettings}>
-        {t("navigation.settings")}
-      </AnimatedSidebarItem><NotificationEntry /></div></AnimatedSidebarFooter>
     </AnimatedSidebarContent></AnimatedSidebar>
   );
 }

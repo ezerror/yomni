@@ -14,7 +14,8 @@ const requestSchema = z
     resource: z.string().max(4000).optional(),
     toolCallId: z.string().min(1).max(200).optional(),
     approvalId: z.string().uuid().optional(),
-    sessionId: z.string().uuid(),
+    sessionId: z.union([z.string().uuid(), z.literal("")]),
+    projectId: z.string().min(1).max(200).optional(),
     locale: z.string().max(30),
     tool: z
       .object({
@@ -97,6 +98,13 @@ export function registerPluginUiIpc(
     if (JSON.stringify(input).length > 150_000)
       throw new Error("UI request too large");
     const request = requestSchema.parse(input);
+    if (request.projectId !== undefined) {
+      const project = projects.get(request.projectId);
+      const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
+      if (contribution?.slot !== "workbench" || request.sessionId || request.tool || request.toolCallId || request.approvalId)
+        throw new Error("Invalid project workbench request");
+      return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: "", projectId: project.id, workspacePath: project.path, runId: "user-interface", signal: AbortSignal.timeout(5000) });
+    }
     const conversation = await conversations.get(
       request.sessionId as SessionId,
     );

@@ -1,4 +1,8 @@
 import { ChatApp } from "@modera/ui";
+import { ActivityBar } from "./ActivityBar";
+import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
+import type { PluginUiDescriptor } from "@modera/contracts";
+import "./workbench.css";
 import { useRunStreams } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { useState, useEffect } from "react";
@@ -12,7 +16,6 @@ import { ComposerProjectPicker } from "../features/projects/ComposerProjectPicke
 import { Sidebar } from "./Sidebar";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
-import { NotificationEntry } from "../features/notifications/NotificationEntry";
 import { useConversations } from "../features/chat/useConversations";
 import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "../features/settings/models/useModelProfiles";
@@ -84,14 +87,30 @@ function ProjectApp({
     [],
   );
   const [settings, setSettings] = useState<SettingsSection | null>(null);
+  const [workbench, setWorkbench] = useState("home");
+  const [workbenches, setWorkbenches] = useState<readonly PluginUiDescriptor[]>([]);
+  useEffect(() => {
+    let alive = true, generation = 0;
+    const refresh = () => { const version = ++generation; void window.modera.plugins.uiList(projectId).then(items => {
+      if (!alive || version !== generation) return;
+      const available = items.filter(item => item.slot === "workbench").sort((a, b) => (a.workbench?.order ?? 0) - (b.workbench?.order ?? 0) || a.id.localeCompare(b.id));
+      setWorkbenches(available);
+      setWorkbench(current => current === "home" || available.some(item => item.id === current) ? current : "home");
+    }).catch(() => { if (alive && version === generation) { setWorkbenches([]); setWorkbench("home"); } }); };
+    setWorkbench("home"); setWorkbenches([]); refresh();
+    const unsubscribe = window.modera.plugins.onUiChanged(event => { if (!event.sessionId) refresh(); });
+    return () => { alive = false; unsubscribe(); };
+  }, [projectId]);
+  const activeWorkbench = workbenches.find(item => item.id === workbench);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   useEffect(() => {
-    void window.modera.notifications.context({ projectId, ...(settings === null && conversations.active?.id ? { sessionId: conversations.active.id } : {}) });
-  }, [projectId, conversations.active?.id, settings]);
+    void window.modera.notifications.context({ projectId, ...(settings === null && !activeWorkbench && conversations.active?.id ? { sessionId: conversations.active.id } : {}) });
+  }, [projectId, conversations.active?.id, settings, activeWorkbench]);
   useEffect(() => {
     if (!navigation || (navigation.projectId && navigation.projectId !== projectId)) return;
     if (navigation.target.type === "settings") { setSettings(navigation.target.section); return; }
     const target = navigation.target;
+    setWorkbench("home");
     setSettings(null); setSourceTarget(undefined);
     void conversations.select(target.sessionId as import("@modera/contracts").SessionId);
     if (target.type === "panel") window.dispatchEvent(new CustomEvent("modera:notification-panel", { detail: target }));
@@ -99,6 +118,7 @@ function ProjectApp({
   useEffect(() => {
     const toggleSidebar = () => setSidebarCollapsed((value) => !value);
     const newConversation = () => {
+      setWorkbench("home");
       setSourceTarget(undefined);
       conversations.newDraft();
       setSettings(null);
@@ -114,8 +134,10 @@ function ProjectApp({
     };
   }, [conversations.newDraft]);
   return (
+    <div className="application-layout">
+    <ActivityBar items={workbenches} active={settings ? "settings" : workbench} onHome={() => { setWorkbench("home"); setSettings(null); }} onSettings={() => setSettings("general")} onWorkbench={id => { setWorkbench(id); setSettings(null); }} />
     <ChatApp
-      className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
+      className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings ? " workbench-mode" : ""}`}
       sidebar={
         <Sidebar
           projects={picker}
@@ -141,7 +163,6 @@ function ProjectApp({
       }
     >
       <HostInjections projectId={projectId} />
-      {sidebarCollapsed && <div className="collapsed-notification-entry"><NotificationEntry /></div>}
       <div className="content-slot">
         <PluginUiProvider
           projectId={projectId}
@@ -164,12 +185,14 @@ function ProjectApp({
                 : undefined,
             );
             setSettings(null);
+            setWorkbench("home");
             return true;
           }}
         >
           <PanelProvider ensureSession={conversations.ensureSession}>
+            <div className="workbench-home" hidden={!!activeWorkbench || settings !== null}>
             <PanelDock>
-              {settings === null ? (
+              <div className="workbench-chat">
                 <ChatWorkspace
                   onRefresh={conversations.refresh}
                   onBranch={(id, content) =>
@@ -211,7 +234,10 @@ function ProjectApp({
                   onSend={conversations.send}
                   onOpenSettings={() => setSettings("models")}
                 />
-              ) : (
+              </div>
+            </PanelDock>
+            </div>
+              {settings !== null && (
                 <SettingsPage
                   initialPage={settingsPage}
                   projectId={projectId}
@@ -225,7 +251,7 @@ function ProjectApp({
                   onProfilesChanged={api.refresh}
                 />
               )}
-            </PanelDock>
+            {activeWorkbench && settings === null && <PluginWorkbench key={`${projectId}:${activeWorkbench.id}`} descriptor={activeWorkbench} projectId={projectId} />}
           </PanelProvider>
         </PluginUiProvider>
         {(api.error || conversations.error) && (
@@ -235,5 +261,6 @@ function ProjectApp({
         )}
       </div>
     </ChatApp>
+    </div>
   );
 }

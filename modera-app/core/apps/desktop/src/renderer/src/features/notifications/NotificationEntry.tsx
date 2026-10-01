@@ -6,14 +6,14 @@ export function NotificationEntry() {
   const { snapshot, error } = useNotifications();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const count = snapshot?.items.filter((item) => !item.read).length ?? 0;
+  const count = snapshot?.items.filter((item) => item.pending || (!item.read && !item.resolvedAt)).length ?? 0;
   return (
     <button
       className="notification-entry"
       aria-label={
         zh
-          ? `消息，${count} 条未读${error ? "，加载失败" : ""}`
-          : `Notifications, ${count} unread`
+          ? `消息，${count} 条待处理${error ? "，加载失败" : ""}`
+          : `Notifications, ${count} awaiting attention`
       }
       onClick={() => {
         void window.modera.notifications.center(true);
