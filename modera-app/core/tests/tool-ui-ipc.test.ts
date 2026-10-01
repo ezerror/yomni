@@ -31,6 +31,8 @@ it("handles streamed/persisting/failed results without trusting renderer data or
     plugins,
     {
       get: () => ({ id: "p", path: "D:/fixture" }),
+      ensureWorkspace: async () => "D:/fixture",
+      workspacePath: () => "D:/fixture",
     } as unknown as ProjectService,
     {
       get: async () => ({ id: sessionId, projectId: "p", messages }),

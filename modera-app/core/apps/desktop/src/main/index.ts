@@ -1,3 +1,4 @@
+import { modelEfforts } from "@modera/model-catalog";
 import {
   cliFileResolver,
   cliImageResolver,
@@ -269,9 +270,7 @@ app.whenReady().then(async () => {
         ? { overlayComposition: resolve(process.env.MODERA_CONFIG) }
         : {}),
       projects: () =>
-        projects
-          .snapshot()
-          .items.map((item) => ({ id: item.id, path: item.path })),
+        [...projects.snapshot().items, projects.get("independent")].map((item) => ({ id: item.id, path: item.path })),
     },
   );
   plugins.notifications = notifications;
@@ -455,7 +454,7 @@ app.whenReady().then(async () => {
   const terminals = new TerminalService(
     surfaces,
     plugins,
-    (id) => projects.get(id).path,
+    (id, sessionId) => projects.workspacePath(id, sessionId)!,
   );
   registerTerminal(terminals);
   registerDocumentProtocol(plugins);
@@ -509,7 +508,7 @@ app.whenReady().then(async () => {
     },
     undefined,
     executor,
-    (id) => projects.get(id).path,
+    (id, sessionId) => projects.ensureWorkspace(id, sessionId),
     attachments,
     (request) => plugins.collectContext(request),
     (request) => plugins.collectPromptSections(request),
@@ -525,6 +524,36 @@ app.whenReady().then(async () => {
   );
   registerIpc(conversations, models, runs, projects, attachments);
   plugins.scheduling = {
+    options: async (projectId) => {
+      projects.get(projectId);
+      return {
+        projects: projects.snapshot().items.map(item => ({ id: item.id, name: item.name })),
+        conversations: (await conversations.list(projectId)).filter(item => !item.archived).slice(0, 200).map(item => ({ id: item.id, title: item.title })),
+        models: await Promise.all((await models.list()).filter(item => item.enabled).map(async item => ({ profileId: item.id, name: item.name, models: [...new Set([item.defaultModel, ...item.models])].filter(Boolean), efforts: Object.fromEntries(item.models.map(model => [model, modelEfforts(item, model)])) }))),
+      };
+    },
+    target: async (projectId, sessionId, selection, authorizationProjectId) => {
+      projects.get(projectId);
+      if (authorizationProjectId !== undefined) projects.get(authorizationProjectId);
+      const parsed = (await import("./ipc/schemas")).startRunSchema.parse({ projectId, sessionId: sessionId || "00000000-0000-4000-8000-000000000000", selection, content: "Schedule target validation" });
+      const conversation = sessionId ? await conversations.get(parsed.sessionId as import("@modera/contracts").SessionId) : null;
+      if (sessionId && (!conversation || conversation.deletedAt || conversation.archived || conversation.projectId !== projectId)) throw new Error("Scheduled conversation is unavailable");
+      const profile = (await models.list()).find(item => item.id === parsed.selection.profileId && item.enabled);
+      if (!profile || ![profile.defaultModel, ...profile.models].includes(parsed.selection.model)) throw new Error("Scheduled model is unavailable");
+      if (!modelEfforts(profile, parsed.selection.model).includes(parsed.selection.reasoningEffort)) throw new Error("Scheduled reasoning effort is unavailable");
+      return { projectId, sessionId: conversation?.id ?? "", selection: parsed.selection, ...(projectId === "independent" && authorizationProjectId ? { authorizationProjectId } : {}) };
+    },
+    prepare: async (target, title, fresh, source) => {
+      const validated = await plugins.scheduling!.target!(target.projectId, fresh ? "" : target.sessionId, target.selection, target.authorizationProjectId);
+      if (source && (!source.owner || !source.taskId || source.taskId.length > 200 || !source.workbenchId || source.workbenchId.length > 200)) throw new Error("Invalid scheduled conversation source");
+      const markSource = async (id: import("@modera/contracts").SessionId) => { if (source?.owner) await conversations.setScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId }); };
+      if (validated.sessionId) { await markSource(validated.sessionId as import("@modera/contracts").SessionId); return validated; }
+      const conversation = await conversations.create(target.projectId);
+      await projects.ensureWorkspace(target.projectId, conversation.id);
+      await conversations.update(conversation.id, { title: title.trim().slice(0, 120) || "定时任务" });
+      await markSource(conversation.id);
+      return { ...validated, sessionId: conversation.id };
+    },
     inspect: (target, runId) => runs.inspectScheduledTarget(target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
     start: async (target, prompt, signal) => {

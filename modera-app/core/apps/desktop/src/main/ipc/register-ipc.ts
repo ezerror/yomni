@@ -219,7 +219,11 @@ export function registerIpc(
     }),
   );
   ipcMain.handle("conversations:create", (_event, input: unknown) =>
-    hostIpcResult(() => conversations.create(projectId(input))),
+    hostIpcResult(async () => {
+      const conversation = await conversations.create(input === null ? "independent" : projectId(input));
+      await projects.ensureWorkspace(conversation.projectId, conversation.id);
+      return conversation;
+    }),
   );
   ipcMain.handle("conversations:get", (_event, input: unknown) =>
     hostIpcResult(() => {

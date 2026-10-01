@@ -12,6 +12,8 @@ import { useTranslation } from "react-i18next";
 
 export type BatchAction = "pin" | "unpin" | "archive" | "delete";
 export function ConversationListToolbar({
+  scopeControl,
+  scopeLabel,
   archived,
   selecting,
   count,
@@ -22,6 +24,8 @@ export function ConversationListToolbar({
   onSelectAll,
   onAction,
 }: {
+  readonly scopeControl?: React.ReactNode;
+  readonly scopeLabel?: string | undefined;
   readonly archived: boolean;
   readonly selecting: boolean;
   readonly count: number;
@@ -38,7 +42,8 @@ export function ConversationListToolbar({
     <div className="conversation-list-tools">
       <div className="conversation-list-heading">
         <span>
-          {t(archived ? "conversations.archived" : "navigation.conversations")}
+          {scopeControl ?? (scopeLabel ?? t("navigation.conversations"))}
+          {archived && <small> · {t("conversations.archived")}</small>}
         </span>
         <Tooltip content={t(
             selecting

@@ -11,7 +11,7 @@ import type {
 } from "@modera/contracts";
 
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
-export function useConversations(projectId: string) {
+export function useConversations(projectId: string, listProjectIds?: readonly string[]) {
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [draftGeneration, setDraftGeneration] = useState(0);
@@ -50,7 +50,7 @@ export function useConversations(projectId: string) {
     const id = activeRef.current?.id;
     const version = selectionVersion.current;
     const [list, conversation] = await Promise.all([
-      conversationApi.list(projectId),
+      listProjectIds ? Promise.all(listProjectIds.map(id => conversationApi.list(id))).then(lists => lists.flat()) : conversationApi.list(projectId),
       id ? conversationApi.get(id) : Promise.resolve(null),
     ]);
     if (request !== refreshVersion.current || projectRef.current !== projectId)
@@ -61,7 +61,7 @@ export function useConversations(projectId: string) {
       activeRef.current = conversation;
       setActive(conversation);
     }
-  }, [projectId]);
+  }, [projectId, listProjectIds]);
   useEffect(() => {
     void refresh().catch((cause: unknown) => setError(String(cause)));
   }, [refresh]);

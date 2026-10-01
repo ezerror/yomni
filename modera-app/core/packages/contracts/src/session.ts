@@ -99,6 +99,8 @@ export interface ConversationPatch {
 }
 
 export interface Conversation extends ConversationSummary {
+  /** Host-bound provenance, not part of the model's context. */
+  readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string };
   /** Host-only message navigation metadata; never part of model input. */
   readonly bookmarkedMessageIds?: readonly string[];
   readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string };

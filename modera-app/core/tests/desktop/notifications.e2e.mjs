@@ -510,6 +510,15 @@ try {
   await page.evaluate((id) => window.modera.surfaces.close(id), mountedSurface);
   await page.mouse.move(600, 50);
   await page.locator(".notification-entry").hover();
+  // Keep the pointer on the bell through the old hide/reopen cycle.
+  await page.waitForTimeout(700);
+  const previewBounds = await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    const view = window.contentView.children.find(child => child.webContents?.getURL().endsWith("#notification-overlay"));
+    return view && { visible: view.getVisible(), bounds: view.getBounds() };
+  });
+  const bellBounds = await page.locator(".notification-entry").boundingBox();
+  assert.ok(previewBounds?.visible && previewBounds.bounds.x >= bellBounds.x + bellBounds.width, JSON.stringify(previewBounds));
   await expect(
     overlay.locator(".notification-preview .mu-notification-stack"),
   ).toHaveAttribute("data-expanded", "false");

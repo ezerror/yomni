@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
 import type { Project, ProjectSnapshot } from "@modera/contracts";
 import { HostError } from "../infrastructure/host-error";
 
@@ -22,6 +23,18 @@ export interface WorkspaceDirectoryPort {
 
 /** Owns the project catalog only. Removing a record never removes user files. */
 export class ProjectService {
+  /** Virtual navigation scope, not a shared execution workspace. */
+  private get independent(): Project { return { id: "independent", name: "独立对话", source: "builtin", path: join(dirname(this.defaultPath), "conversation-workspaces") }; }
+  workspacePath(id: string, sessionId?: string): string | undefined {
+    if (id !== "independent") return this.get(id).path;
+    if (!sessionId) return undefined;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) throw new Error("Invalid independent conversation ID");
+    return join(this.independent.path, sessionId);
+  }
+  async ensureWorkspace(id: string, sessionId: string): Promise<string> {
+    const path = this.workspacePath(id, sessionId)!;
+    return id === "independent" ? this.directories.ensure(path) : path;
+  }
   private state: ProjectCatalogState = { activeId: "default", items: [] };
   private queue = Promise.resolve();
   constructor(
@@ -62,6 +75,7 @@ export class ProjectService {
     return [...(this.state.pendingPluginCleanupIds ?? [])];
   }
   get(id: string): Project {
+    if (id === "independent") return this.independent;
     const project = this.state.items.find((item) => item.id === id);
     if (!project)
       throw new HostError("NOT_FOUND", "project-catalog", "项目不存在", false);
@@ -106,6 +120,7 @@ export class ProjectService {
     });
   }
   rename(id: string, name: string): Promise<void> {
+    if (id === "independent") throw new Error("Independent conversation scope cannot be renamed");
     const title = this.name(name);
     return this.update((state) => {
       this.get(id);

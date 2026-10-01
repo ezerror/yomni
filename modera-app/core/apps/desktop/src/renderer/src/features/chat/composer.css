@@ -1,7 +1,181 @@
-.composer {
+.composer-stack {
   position: relative;
+  z-index: 0;
+  isolation: isolate;
   width: min(var(--conversation-width), calc(100% - 80px));
   margin: 0 auto 18px;
+  transition: padding-bottom 480ms cubic-bezier(.22, 1, .36, 1);
+}
+.composer-with-accessory .composer-stack {
+  width: 100%;
+  margin: 0;
+}
+.composer-stack-running {
+  padding-bottom: 32px;
+  transition-duration: 620ms;
+}
+.composer-stack > .composer {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin: 0;
+}
+.composer-run-panel {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  box-sizing: border-box;
+  height: 56px;
+  padding: 24px 14px 0 34px;
+  border-radius: var(--mu-theme-radius, var(--mu-control-radius, 16px));
+  overflow: hidden;
+  pointer-events: auto;
+  animation: composer-run-panel-drop 620ms cubic-bezier(.18, .9, .18, 1) both;
+}
+.composer-run-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffffff24;
+  border-radius: var(--mu-theme-radius, var(--mu-control-radius, 16px));
+  background:
+    repeating-linear-gradient(0deg, #ffffff04 0 1px, #00000008 1px 2px, transparent 2px 4px),
+    linear-gradient(180deg, #00000070 24px, transparent 34px, #ffffff0a 43px, #00000018 100%),
+    linear-gradient(105deg, transparent 5%, #ffffff06 24%, #ffffff18 38%, #ffffff04 52%, transparent 66%, #ffffff09 88%, transparent),
+    light-dark(#292b2f, #202226);
+  box-shadow:
+    inset 0 -1px 0 #ffffff28,
+    inset 1px 0 0 #ffffff0a,
+    inset -1px 0 0 #00000030;
+}
+.composer-run-panel-closing {
+  animation: composer-run-panel-retract 480ms cubic-bezier(.4, 0, .2, 1) both;
+  pointer-events: none;
+}
+.composer-run-status {
+  position: absolute;
+  left: 17px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  width: 8px;
+  color: #bec6d2;
+}
+.composer-run-status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 9%, transparent);
+}
+.composer-run-panel[data-status="waiting"] .composer-run-status-dot {
+  animation: composer-run-status-breathe 1800ms ease-in-out infinite;
+}
+.composer-run-panel[data-status="generating"] .composer-run-status,
+.composer-run-panel[data-status="completed"] .composer-run-status { color: #95d3b0; }
+.composer-run-panel[data-status="tool"] .composer-run-status { color: #eac78a; }
+.composer-run-panel[data-status="failed"] .composer-run-status { color: #efa59c; }
+.composer-run-panel .run-statistics {
+  position: relative;
+  width: fit-content;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  margin: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.composer-run-panel .run-statistics::-webkit-scrollbar {
+  display: none;
+}
+.run-statistics.compact .statistics-items {
+  gap: 0;
+  justify-content: flex-start;
+  width: max-content;
+  min-height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #eef0f4;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.run-statistics.compact .statistics-items::before,
+.run-statistics.compact .statistics-items::after {
+  display: none;
+}
+.run-statistics.compact .statistics-items > span {
+  min-height: 22px;
+  padding: 0 8px;
+  flex: 0 0 auto;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 11ch;
+}
+.run-statistics.compact .statistics-items > span:first-child { width: 9ch; }
+.run-statistics.compact .statistics-items > span:nth-child(3) { width: 16ch; }
+.run-statistics.compact .statistics-items > span:last-child { width: auto; }
+.run-statistics.compact .statistics-items > span + span {
+  border-left: 1px solid #ffffff1f;
+}
+.run-statistics.compact .statistics-items > span:first-child {
+  padding-left: 0;
+}
+.run-statistics.compact .statistics-items > span:last-child {
+  padding-right: 0;
+}
+.run-statistics.compact svg {
+  color: #ffc3a6;
+}
+@keyframes composer-run-panel-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes composer-run-panel-retract {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-32px); }
+}
+@keyframes composer-run-status-breathe {
+  0%, 100% { opacity: .4; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-stack { transition: none; }
+  .composer-run-panel,
+  .composer-run-panel[data-status] .composer-run-status-dot {
+    animation: none;
+  }
+  .composer-run-panel-closing { visibility: hidden; }
+}
+@media (max-width: 720px) {
+  .composer-run-panel {
+    left: 0;
+    right: 0;
+    justify-content: flex-start;
+  }
+  .composer-run-panel .run-statistics {
+    width: 100%;
+  }
+  .run-statistics.compact .statistics-items {
+    margin-inline: auto;
+  }
 }
 .composer-notice {
   margin: 0 0 8px;

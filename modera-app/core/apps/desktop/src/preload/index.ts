@@ -67,6 +67,11 @@ const api: DesktopApi = {
         ipcRenderer.removeListener("surfaces:close-panel", handler);
       };
     },
+    onOpenConversation: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, value: { projectId: string; sessionId: string }) => listener(value);
+      ipcRenderer.on("surfaces:open-conversation", handler);
+      return () => ipcRenderer.removeListener("surfaces:open-conversation", handler);
+    },
     onOpenSettings: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
@@ -138,6 +143,7 @@ const api: DesktopApi = {
       ipcRenderer.invoke("plugins:config", { id, projectId }),
     saveConfig: (input) => ipcRenderer.invoke("plugins:save-config", input),
     uiList: (projectId) => ipcRenderer.invoke("plugins:ui-list", projectId),
+    workbenches: (projectId) => ipcRenderer.invoke("plugins:workbenches", projectId),
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     onUiChanged: (listener) => {

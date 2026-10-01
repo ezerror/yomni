@@ -62,7 +62,7 @@ test("scheduling is permission-gated and revokes retained handles", async () => 
   enabled = false;
   expect(() =>
     api.start(target, "Check", new AbortController().signal),
-  ).toThrow("unavailable");
+  ).toThrow("尚未启用定时任务插件");
   expect(backend.start).toHaveBeenCalledTimes(1);
 });
 

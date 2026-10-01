@@ -18,6 +18,7 @@ import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 
 export type ConversationAction = "pin" | "archive" | "rename" | "delete";
 interface Props {
+  readonly projectLabel?: string | undefined;
   readonly background?: readonly BackgroundTask[];
   readonly backgroundFailures: readonly BackgroundTaskFailure[];
   readonly onDismissBackgroundFailure: (id: string) => Promise<void>;
@@ -35,6 +36,7 @@ interface Props {
 }
 
 export function ConversationRow({
+  projectLabel,
   item,
   activity,
   background = [],
@@ -110,6 +112,7 @@ export function ConversationRow({
             )}
             {item.pinned && <Pin size={12} />}
             <span>{item.title}</span>
+            {projectLabel && <small className="conversation-project-tag">{projectLabel}</small>}
           </button>
         </>
       )}

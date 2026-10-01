@@ -18,6 +18,9 @@ import {
 import "./conversations.css";
 
 export interface ConversationListProps {
+  readonly scopeControl?: React.ReactNode;
+  readonly projectLabels?: Readonly<Record<string, string>> | undefined;
+  readonly scopeLabel?: string | undefined;
   readonly items: readonly ConversationSummary[];
   readonly activeId: SessionId | undefined;
   readonly archived: boolean;
@@ -28,6 +31,9 @@ export interface ConversationListProps {
 }
 
 export function ConversationList({
+  scopeControl,
+  projectLabels,
+  scopeLabel,
   items,
   activeId,
   archived,
@@ -56,7 +62,7 @@ export function ConversationList({
     setSelecting(false);
     setEditing(null);
     setError("");
-  }, [archived]);
+  }, [archived, scopeLabel]);
   const groups = groupConversations(items, archived, now);
   const visibleIds = groups.flatMap((group) =>
     group.items.map((item) => item.id),
@@ -136,6 +142,8 @@ export function ConversationList({
     <>
       <ChatSidebarSection>
         <ConversationListToolbar
+          scopeControl={scopeControl}
+          scopeLabel={scopeLabel}
           archived={archived}
           selecting={selecting}
           count={selectedIds.length}
@@ -180,6 +188,7 @@ export function ConversationList({
             </h3>
             {group.items.map((item) => (
               <ConversationRow
+                projectLabel={projectLabels?.[item.projectId]}
                 key={item.id}
                 item={item}
                 activity={activity[item.id]}

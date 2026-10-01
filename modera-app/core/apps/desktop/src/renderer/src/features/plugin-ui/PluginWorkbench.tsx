@@ -6,20 +6,20 @@ import { PluginView } from "./PluginView";
 import { usePluginUi } from "./PluginUiProvider";
 
 /** A project-scoped surface, independent of any conversation or tool call. */
-export function PluginWorkbench({ descriptor, projectId }: { descriptor: PluginUiDescriptor; projectId: string }) {
+export function PluginWorkbench({ descriptor, projectId, resource }: { descriptor: PluginUiDescriptor; projectId: string; resource?: string | undefined }) {
   const { i18n } = useTranslation();
   const { revisions } = usePluginUi();
   const [view, setView] = useState<PluginUiView | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const request = { id: descriptor.id, projectId, sessionId: "", locale: i18n.language };
+  const request = { id: descriptor.id, projectId, sessionId: "", locale: i18n.language, ...(resource ? { resource } : {}) };
   useEffect(() => {
     if (descriptor.frontend) return;
     let live = true;
     setError(""); setView(null);
     void window.modera.plugins.uiRequest(request).then(value => { if (live) setView(value); }).catch(cause => { if (live) setError(String(cause)); });
     return () => { live = false; };
-  }, [descriptor.id, descriptor.frontend, projectId, i18n.language, revisions[descriptor.owner], revisions["*"]]);
+  }, [descriptor.id, descriptor.frontend, projectId, resource, i18n.language, revisions[descriptor.owner], revisions["*"]]);
   if (descriptor.frontend) return <section className="plugin-workbench"><PluginFrontend request={request} panel /></section>;
   return <section className="plugin-workbench plugin-workbench-declarative" aria-label={descriptor.workbench?.title}>
     {error && <p role="alert">{error}</p>}

@@ -12,6 +12,7 @@ import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { useComposerCommands } from "./useComposerCommands";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
+import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
 
 const clipboardExtension: Readonly<Record<string, string>> = {
   "image/gif": "gif",
@@ -40,6 +41,10 @@ interface Props {
   ) => void;
   readonly onAttachmentError?: (error: string) => void;
   readonly context?: import("@modera/contracts").RunMetrics["context"];
+  readonly liveMetrics?: import("@modera/contracts").RunMetrics | undefined;
+  readonly runKey?: string | undefined;
+  readonly runActivity?: RunPanelActivity;
+  readonly runOutcome?: "completed" | "cancelled" | "failed" | undefined;
   readonly compacting?: boolean;
   readonly input: string;
   readonly onInput: (value: string) => void;
@@ -65,6 +70,10 @@ export function ChatComposer({
   onAttachments,
   onAttachmentError,
   context,
+  liveMetrics,
+  runKey,
+  runActivity = "waiting",
+  runOutcome,
   compacting = false,
   input,
   onInput,
@@ -256,6 +265,7 @@ export function ChatComposer({
     }
   }
   return (
+    <ComposerRunPanel key={sessionId ?? projectId} running={running} runKey={runKey} metrics={liveMetrics} activity={runActivity} outcome={runOutcome}>
     <PromptInputSurface
       className="composer"
       onDragOver={(event) => {
@@ -486,5 +496,6 @@ export function ChatComposer({
         </PromptInputActions>
       </PromptInputToolbar>
     </PromptInputSurface>
+    </ComposerRunPanel>
   );
 }

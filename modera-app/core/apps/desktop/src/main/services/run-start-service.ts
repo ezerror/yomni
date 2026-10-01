@@ -34,7 +34,7 @@ export class RunStartService {
       "hasActiveSession" | "activate" | "deactivate"
     >,
     private readonly live: Pick<RunLiveState, "begin">,
-    private readonly workspacePath: (projectId: string) => string | undefined,
+    private readonly workspacePath: (projectId: string, sessionId: string) => string | undefined | Promise<string | undefined>,
   ) {}
 
   async prepare(
@@ -42,7 +42,7 @@ export class RunStartService {
     queued?: ChatMessage,
   ): Promise<PreparedRunStart> {
     const content = input.content.trim();
-    const workspacePath = this.workspacePath(input.projectId);
+    const workspacePath = await this.workspacePath(input.projectId, input.sessionId);
     if (!content && !input.attachmentIds?.length)
       throw new Error("消息不能为空");
     if (this.registry.hasActiveSession(input.sessionId))

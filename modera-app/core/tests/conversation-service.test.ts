@@ -6,6 +6,16 @@ import {
 } from "../apps/desktop/src/main/services/conversation-service";
 
 describe("conversation draft lifecycle", () => {
+  it("persists task provenance and rejects rebinding a conversation to another task", async () => {
+    const records = new Map<SessionId, Conversation>();
+    const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
+    const conversation = await service.create("independent");
+    const source = { owner: "scheduler", taskId: "task", workbenchId: "workbench", projectId: "default" };
+    await service.setScheduledSource(conversation.id, source);
+    expect((await service.get(conversation.id))?.scheduledSource).toEqual(source);
+    await expect(service.setScheduledSource(conversation.id, { ...source, owner: "other" })).rejects.toThrow();
+    await expect(service.setScheduledSource(conversation.id, { ...source, taskId: "other" })).rejects.toThrow();
+  });
   it("discards only unsaved drafts for the removed project", async () => {
     const records = new Map<SessionId, Conversation>();
     const service = new ConversationService({

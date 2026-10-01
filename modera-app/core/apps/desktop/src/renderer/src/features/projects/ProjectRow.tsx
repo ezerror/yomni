@@ -10,17 +10,20 @@ import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
 import { projectApi } from "../../app/project-api";
+import { projectLabel } from "./project-label";
 
 export function ProjectRow({
   project,
   active,
   busy,
   perform,
+  onSelect,
 }: {
   project: ProjectSnapshot["items"][number];
   active: boolean;
   busy: boolean;
   perform(action: () => Promise<void>): Promise<void>;
+  onSelect?: ((id: string) => void) | undefined;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
   const [menu, setMenu] = useState(false);
@@ -101,11 +104,11 @@ export function ProjectRow({
             aria-current={active ? "true" : undefined}
             disabled={busy}
             onClick={() =>
-              void perform(() => projectApi.select(project.id))
+              onSelect ? onSelect(project.id) : void perform(() => projectApi.select(project.id))
             }
           >
             {active ? <FolderOpen size={15} /> : <Folder size={15} />}
-            <span>{project.name}</span>
+            <span>{projectLabel(project, t)}</span>
           </button>
         </Menu>
       )}

@@ -98,6 +98,7 @@ export interface DesktopApi {
     uiList(
       projectId: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
+    workbenches(projectId: string): Promise<readonly (import("./plugin-ui").PluginUiDescriptor & { readonly scopeProjectId: string })[]>;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,
@@ -226,7 +227,7 @@ export interface DesktopApi {
       projectId: string,
     ): Promise<HostResult<readonly ConversationSummary[]>>;
     /** Allocates an unsaved draft; the first user message commits it. */
-    create(projectId: string): Promise<HostResult<Conversation>>;
+    create(projectId: string | null): Promise<HostResult<Conversation>>;
     get(id: SessionId): Promise<HostResult<Conversation | null>>;
     update(
       id: SessionId,

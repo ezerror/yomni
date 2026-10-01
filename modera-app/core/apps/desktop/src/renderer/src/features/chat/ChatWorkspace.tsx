@@ -34,7 +34,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -46,6 +46,7 @@ import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
 
 interface Props {
+  readonly onOpenScheduledTask: (source: NonNullable<Conversation["scheduledSource"]>) => void;
   readonly onOpenBranchSource: (source: NonNullable<Conversation["branchedFrom"]>) => Promise<void>;
   readonly onBranch: (messageId: string, editContent?: string) => Promise<void>;
   readonly onRefresh: () => Promise<void>;
@@ -70,6 +71,7 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  onOpenScheduledTask,
   onOpenBranchSource,
   onBranch,
   onRefresh,
@@ -307,20 +309,29 @@ export function ChatWorkspace({
       setPending(false);
     }
   }
-  const liveMetrics = stream.metrics
+  const activeMetrics = stream.metrics ?? (running ? {
+    model: selection.model,
+    durationMs: 0,
+    thinkingDurationMs: 0,
+    thinkingTokens: 0,
+    thinkingTokensEstimated: true,
+    usage: { inputTokens: 0, outputTokens: 0 },
+    usageSource: "estimate" as const,
+  } : undefined);
+  const liveMetrics = activeMetrics
     ? {
-        ...stream.metrics,
+        ...activeMetrics,
         thinkingDurationMs:
-          stream.metrics.thinkingDurationMs +
+          activeMetrics.thinkingDurationMs +
           (running &&
           stream.thinking &&
           !stream.content &&
           !stream.toolCalls.length
-            ? Math.max(0, clock - stream.startedAt - stream.metrics.durationMs)
+            ? Math.max(0, clock - stream.startedAt - activeMetrics.durationMs)
             : 0),
         durationMs: running
-          ? Math.max(stream.metrics.durationMs, clock - stream.startedAt)
-          : stream.metrics.durationMs,
+          ? Math.max(activeMetrics.durationMs, clock - stream.startedAt)
+          : activeMetrics.durationMs,
       }
     : undefined;
   const liveMessage =
@@ -356,7 +367,7 @@ export function ChatWorkspace({
         } as React.CSSProperties
       }
     >
-      <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} actions={<>
+      <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} titleAccessory={conversation?.scheduledSource && <button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}><Clock size={12} />{t("conversation.scheduledSource")}</button>} actions={<>
         {conversation?.branchedFrom && <button type="button" onClick={() => {
           void onOpenBranchSource(conversation.branchedFrom!).catch(cause => setError(String(cause)));
         }}>{t("conversation.branchSource")}</button>}
@@ -610,7 +621,7 @@ export function ChatWorkspace({
         </div>
       )}
       <ChatComposerDock
-        className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}`}
+        className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${running && liveMetrics ? " composer-run-panel-open" : ""}`}
         ref={composerRef}
       >
         {immersive && (
@@ -675,6 +686,10 @@ export function ChatWorkspace({
           onAttachmentError={setError}
           input={input}
           context={stream.metrics?.context ?? cumulative?.context}
+          liveMetrics={liveMetrics}
+          runKey={stream.runId ?? undefined}
+          runActivity={stream.toolCalls.some(call => !stream.toolResults.has(call.id)) ? "tool" : stream.content || stream.thinking ? "generating" : "waiting"}
+          runOutcome={stream.outcome}
           compacting={running && stream.compaction === "running"}
           onInput={setInput}
           selection={selection}

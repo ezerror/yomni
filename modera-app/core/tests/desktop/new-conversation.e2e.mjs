@@ -20,7 +20,7 @@ try {
   const page = await app.firstWindow();
   console.log('Window ready');
   page.setDefaultTimeout(10000);
-  await expect(page.locator('.composer-project-trigger')).toHaveText('Default');
+  await expect(page.locator('.composer-project-trigger')).toHaveText('选择项目');
   await expect(page.locator('.workspace')).toHaveClass(/new-conversation/);
   const bounds = await page.evaluate(() => {
     const workspace = document.querySelector('.workspace').getBoundingClientRect();
@@ -62,8 +62,8 @@ try {
   await page.locator('.composer-project-options').getByRole('button', { name: 'Picker test', exact: true }).click();
   await expect(page.locator('.composer-project-trigger')).toHaveText('Picker test');
   await page.locator('.composer-project-trigger').click();
-  await page.locator('.composer-project-options').getByRole('button', { name: 'Default', exact: true }).click();
-  await expect(page.locator('.composer-project-trigger')).toHaveText('Default');
+  await page.locator('.composer-project-options').getByRole('button', { name: '默认项目', exact: true }).click();
+  await expect(page.locator('.composer-project-trigger')).toHaveText('默认项目');
   await page.locator('.composer-project-trigger').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.composer-project-options')).not.toBeVisible();
@@ -75,8 +75,8 @@ try {
   await expect(page.locator('.composer-project-trigger')).toHaveText('Imported project');
   const importedId = await page.evaluate(async () => (await window.modera.projects.list()).activeId);
   await page.locator('.composer-project-trigger').click();
-  await page.locator('.composer-project-options').getByRole('button', { name: 'Default', exact: true }).click();
-  await expect(page.locator('.composer-project-trigger')).toHaveText('Default');
+  await page.locator('.composer-project-options').getByRole('button', { name: '默认项目', exact: true }).click();
+  await expect(page.locator('.composer-project-trigger')).toHaveText('默认项目');
   await page.screenshot({ path: join(artifacts, 'centered.png') });
   const result = await page.evaluate(() => window.modera.conversations.create('default'));
   assert.ok(result.ok);

@@ -303,3 +303,14 @@
 .mu-scope .mu-settings-workspace,.mu-scope .mu-settings-workspace-content{background:var(--mu-theme-settings,var(--mu-page))}
 .mu-scope .mu-settings-panel,.mu-scope .mu-card{background:var(--mu-card);border-color:var(--mu-line)}
 .mu-scope .mu-select-trigger,.mu-scope .mu-select-content,.mu-scope .mu-menu-content,.mu-scope .mu-input{background-color:var(--mu-control);border-color:var(--mu-line);color:var(--mu-ink)}
+/* Shared control density; medium preserves the existing default. */
+.mu-choice-field[data-size=small] .mu-choice-trigger{min-height:28px;padding:4px 8px;border-radius:7px;gap:6px}
+.mu-choice-field[data-size=small] label,.mu-choice-field[data-size=small] input,.mu-choice-content[data-size=small] .mu-choice-option{font-size:12px}
+.mu-choice-content[data-size=small]{padding:4px;border-radius:9px;max-height:240px;overflow:auto}
+.mu-choice-content[data-size=small] .mu-choice-option{min-height:28px;padding:5px 8px}
+.mu-choice-field[data-size=large] .mu-choice-trigger{min-height:42px;padding:10px 12px}
+.mu-tabs[data-size=small] .mu-tabs-trigger{min-height:28px;padding:4px 9px;font-size:11px}
+.mu-tabs[data-size=small] .mu-tabs-count{font-size:10px}
+.mu-tabs[data-size=small] .mu-tabs-list{padding:2px}
+.mu-tabs[data-size=large] .mu-tabs-trigger{min-height:42px;padding:10px 18px;font-size:14px}
+.mu-choice-content{z-index:calc(var(--mu-z-popup) + 20)!important}

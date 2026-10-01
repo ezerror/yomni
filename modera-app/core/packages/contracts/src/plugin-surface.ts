@@ -39,6 +39,8 @@ export interface PluginFrontendApi {
     update(id: string, patch: Partial<Pick<import("./notifications").NotificationInput, "title" | "body" | "pending">>): Promise<void>;
   };
   openSettings(page?: string): Promise<void>;
+  /** User navigation only; host validates the destination belongs to this surface's project. */
+  openConversation(sessionId: string): Promise<void>;
   ready(): Promise<void>;
   settings: import("./plugin-settings").PluginSettingsApi;
   openPanel(id: string, resource?: string): Promise<void>;
@@ -73,6 +75,7 @@ export interface PluginResizeGuideBounds {
   height: number;
 }
 export interface PluginSurfaceApi {
+  onOpenConversation(listener: (value: { projectId: string; sessionId: string }) => void): () => void;
   stageDocument(request: { id: string; projectId: string }): Promise<string>;
   document(html: string): Promise<string>;
   releaseDocument(url: string): Promise<void>;

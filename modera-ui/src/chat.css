@@ -1,4 +1,5 @@
 /* Shared chat surfaces. Samples supply data and assets, not alternative geometry. */
+.mu-chat-topbar-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
 .mu-chat-app{display:flex;container-type:inline-size;min-height:560px;height:720px;padding:var(--mu-chat-outer-spacing,8px);gap:var(--mu-chat-panel-gap,12px);background:var(--mu-soft);box-sizing:border-box}
 .mu-chat-app-sidebar{flex:none;width:var(--mu-chat-sidebar-width,256px);min-width:0;overflow:hidden;border:1px solid var(--mu-line);border-radius:var(--mu-chat-panel-radius,18px);background:var(--mu-page)}
 .mu-chat-app-sidebar>.mu-animated-sidebar{height:100%;width:100%!important;border:0}

@@ -7,6 +7,7 @@ const api: PluginFrontendApi = {
     update: (id, patch) => ipcRenderer.invoke("frontend:notification", "update", { id, patch }),
   },
   openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
+  openConversation: (sessionId) => ipcRenderer.invoke("frontend:open-conversation", sessionId),
   ready: () => ipcRenderer.invoke("frontend:ready"),
   settings: {
     read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),

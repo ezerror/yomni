@@ -59,12 +59,21 @@ export function registerPluginUiIpc(
       if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
     }
     return plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
-      projectId: project.id, workspacePath: project.path, sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.timeout(10000),
+      projectId: project.id, ...(projects.workspacePath(project.id, value.sessionId) ? { workspacePath: projects.workspacePath(project.id, value.sessionId)! } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.timeout(10000),
     });
   });
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
     plugins.uiList(projects.get(z.string().parse(id)).id),
   );
+  ipcMain.handle("plugins:workbenches", (_event, id: unknown) => {
+    const scope = projects.get(z.string().parse(id)).id;
+    const scopes = scope === "independent" ? [scope, ...projects.snapshot().items.map(item => item.id)] : [scope];
+    const result = new Map<string, import("@modera/contracts").PluginUiDescriptor & { scopeProjectId: string }>();
+    for (const scopeProjectId of scopes) for (const item of plugins.uiList(scopeProjectId)) {
+      if (item.slot === "workbench" && !result.has(item.id)) result.set(item.id, { ...item, scopeProjectId });
+    }
+    return [...result.values()];
+  });
   ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
@@ -103,7 +112,7 @@ export function registerPluginUiIpc(
       const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
       if (contribution?.slot !== "workbench" || request.sessionId || request.tool || request.toolCallId || request.approvalId)
         throw new Error("Invalid project workbench request");
-      return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: "", projectId: project.id, workspacePath: project.path, runId: "user-interface", signal: AbortSignal.timeout(5000) });
+      return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: "", projectId: project.id, ...(projects.workspacePath(project.id) ? { workspacePath: projects.workspacePath(project.id)! } : {}), runId: "user-interface", signal: AbortSignal.timeout(5000) });
     }
     const conversation = await conversations.get(
       request.sessionId as SessionId,
@@ -181,7 +190,7 @@ export function registerPluginUiIpc(
       {
         sessionId: conversation.id,
         projectId: project.id,
-        workspacePath: project.path,
+        workspacePath: await projects.ensureWorkspace(project.id, conversation.id),
         runId: "user-interface",
         signal: AbortSignal.timeout(5000),
       },

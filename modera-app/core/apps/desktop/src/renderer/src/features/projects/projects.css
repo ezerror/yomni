@@ -3,16 +3,25 @@
   margin: 8px 10px 16px;
   min-width: 0;
 }
-.composer-project-picker { margin-bottom: 8px; min-width: 0; }
-.composer-project-trigger { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--mu-muted); cursor: pointer; }
+.composer-project-picker { margin: 0 14px -8px; min-width: 0; padding: 4px 7px 10px; border-radius: 14px 14px 0 0; background: var(--mu-soft); }
+.composer-project-trigger { display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--mu-muted); font-size: 12px; line-height: 18px; cursor: pointer; }
 .composer-project-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-project-picker .composer-project-trigger { font-size: 12px; line-height: 18px; }
 .composer-project-trigger:hover { background: var(--mu-soft); color: var(--mu-ink); }
-.composer-project-options { width: 250px; max-height: 280px; overflow: auto; padding: 6px; }
-.composer-project-options button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: var(--mu-ink); text-align: left; cursor: pointer; }
+.composer-project-options { width: 230px; max-height: 280px; overflow: auto; padding: 4px; font-size: 12px; }
+.composer-project-search { display: flex; align-items: center; gap: 7px; padding: 6px 8px; color: var(--mu-muted); }
+.composer-project-search input { width: 100%; min-width: 0; border: 0; outline: none; background: transparent; color: var(--mu-ink); font: inherit; }
+.composer-project-options button svg { flex-shrink: 0; }
+.composer-project-options button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px 8px; min-height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--mu-ink); font: inherit; text-align: left; cursor: pointer; }
 .composer-project-options button:hover, .composer-project-options button:focus-visible { background: var(--mu-soft); }
 .composer-project-options button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.composer-project-options button[aria-pressed="true"] { color: var(--mu-accent); }
+.composer-project-options button[aria-pressed="true"] { background: var(--mu-soft); }
+.scheduled-conversation-badge { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--mu-accent) 20%, var(--mu-line)); border-radius: 6px; background: color-mix(in srgb, var(--mu-accent) 7%, var(--mu-card)); color: var(--mu-accent); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
 .composer-project-divider { margin: 5px 8px; border: 0; border-top: 1px solid var(--mu-line); }
+.composer-location-option { display: flex; flex-direction: column; gap: 4px; }
+.composer-location-option strong { font-size: 13px; font-weight: 500; }
+.composer-location-option small { font-size: 11px; color: var(--mu-muted); white-space: normal; line-height: 1.45; }
+.composer-project-option-label { padding: 7px 10px 3px; font-size: 11px; color: var(--mu-muted); }
 .project-list {
   max-height: 240px;
   overflow-y: auto;

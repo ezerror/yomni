@@ -117,6 +117,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
             next = {
               ...emptyStream,
               outcome: "failed",
+              ...(current.metrics ? { metrics: current.metrics } : {}),
               savedMessages: current.savedMessages ?? [],
               error: event.message,
             };
@@ -127,6 +128,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
               ...emptyStream,
               outcome:
                 event.type === "run.completed" ? "completed" : "cancelled",
+              ...(current.metrics ? { metrics: current.metrics } : {}),
               savedMessages: current.savedMessages ?? [],
             };
             break;

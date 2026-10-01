@@ -180,13 +180,14 @@ export class NotificationHost {
     const overlay = this.overlays.get(window);
     if (!overlay) return;
     const [width = 880, height = 600] = window.getContentSize();
-    const panelWidth = Math.min(400, width - 32);
+    const panelWidth = Math.max(1, Math.min(400, width - 80));
     const panelHeight =
       overlay.mode === "center"
         ? Math.min(570, height - 100)
         : Math.min(overlay.bannerHeight ?? 190, height - 100);
     overlay.view.setBounds({
-      x: overlay.mode !== "banner" ? 16 : width - panelWidth - 16,
+      // Keep the native overlay outside the activity rail so it cannot steal bell hover.
+      x: overlay.mode !== "banner" ? 64 : width - panelWidth - 16,
       y: height - panelHeight - (overlay.mode !== "banner" ? 70 : 16),
       width: panelWidth,
       height: panelHeight,

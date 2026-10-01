@@ -36,7 +36,7 @@ export class TerminalService {
   constructor(
     private surfaces: SurfaceService,
     private plugins: PluginService,
-    private projectPath: (id: string) => string,
+    private projectPath: (id: string, sessionId: string) => string,
   ) {
     surfaces.attach({
       layout() {},
@@ -61,7 +61,7 @@ export class TerminalService {
     const controller = new AbortController();
     const port = this.plugins.bindTerminal(surface.request, {
       sessionId:surface.request.sessionId,projectId:surface.projectId,
-      workspacePath:this.projectPath(surface.projectId),runId:"terminal-stream",signal:controller.signal,
+      workspacePath:this.projectPath(surface.projectId, surface.request.sessionId),runId:"terminal-stream",signal:controller.signal,
     });
     const snapshot = port.snapshot();
     const stop = port.subscribe(
@@ -94,7 +94,8 @@ export class TerminalService {
         .length >= 1
     )
       throw new Error("Terminal already running");
-    const cwd = this.projectPath(surface.projectId);
+    if ("kind" in surface.request) throw new Error("Terminal conversation required");
+    const cwd = this.projectPath(surface.projectId, surface.request.sessionId);
     const config = this.plugins.config.read(surface.owner, null).values;
     let shell =
       typeof config.integratedShell === "string"

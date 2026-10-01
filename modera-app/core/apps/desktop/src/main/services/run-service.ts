@@ -159,7 +159,8 @@ export class RunService {
     private readonly executor?: ToolExecutor,
     private readonly workspacePath: (
       projectId: string,
-    ) => string | undefined = () => undefined,
+      sessionId: string,
+    ) => string | undefined | Promise<string | undefined> = () => undefined,
     private readonly attachments?: RunAttachmentPort,
     private readonly collectContext?: import("@modera/contracts").AgentRuntimeDependencies["collectContext"],
     private readonly collectPromptSections?: import("@modera/contracts").AgentRuntimeDependencies["collectPromptSections"],

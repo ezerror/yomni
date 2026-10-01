@@ -4,15 +4,20 @@ import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
 import { AnimatedSidebarGroup, ChatToolbarButton } from "@modera/ui";
 import { ProjectRow } from "./ProjectRow";
+import { projectApi } from "../../app/project-api";
 import "./projects.css";
 
 interface Props {
+  selectedProject?: string | undefined;
+  onSelectProject?: ((id: string) => void) | undefined;
   snapshot: ProjectSnapshot;
   busy: boolean;
   error: string;
   perform(action: () => Promise<void>): Promise<void>;
 }
 export function ProjectPicker({
+  selectedProject,
+  onSelectProject,
   snapshot,
   busy,
   error,
@@ -22,6 +27,7 @@ export function ProjectPicker({
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   return (
+    <>
     <AnimatedSidebarGroup
       className="project-picker"
       label={`${t("project.title")} ${snapshot.items.length}`}
@@ -56,7 +62,8 @@ export function ProjectPicker({
           <ProjectRow
             key={project.id}
             project={project}
-            active={project.id === snapshot.activeId}
+            active={project.id === (onSelectProject ? selectedProject : snapshot.activeId)}
+            onSelect={onSelectProject}
             busy={busy}
             perform={perform}
           />
@@ -92,5 +99,6 @@ export function ProjectPicker({
       )}
       {error && <p role="alert">{error}</p>}
     </AnimatedSidebarGroup>
+    </>
   );
 }

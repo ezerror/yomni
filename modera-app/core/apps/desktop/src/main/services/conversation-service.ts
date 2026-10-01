@@ -511,6 +511,15 @@ export class ConversationService {
     });
   }
 
+  setScheduledSource(id: SessionId, source: NonNullable<Conversation["scheduledSource"]>): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.deletedAt) throw new Error("Scheduled conversation unavailable");
+      if (current.scheduledSource && (current.scheduledSource.owner !== source.owner || current.scheduledSource.taskId !== source.taskId)) throw new Error("Conversation belongs to another scheduled task");
+      await this.repository.save({ ...current, scheduledSource: source });
+    });
+  }
+
   delete(
     id: SessionId,
     cleanup?: {

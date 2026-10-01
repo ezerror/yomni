@@ -315,6 +315,9 @@ export class PluginService {
   uiList(projectId: string) {
     return this.runtime.ui.list(projectId);
   }
+  canSchedule(owner: string, projectId: string): boolean {
+    return !!this.sources.get(owner)?.manifest.permissions.includes("runs.schedule") && this.runtime.available(owner, projectId);
+  }
   bindTerminal(request: import("@modera/contracts").PluginUiRequest, context: import("@modera/contracts").ToolContext) {
     return this.runtime.ui.bindTerminal(request,context);
   }

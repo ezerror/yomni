@@ -71,6 +71,10 @@ export function registerSurfaces(service: SurfaceService): void {
         .parse(page),
     );
   });
+  ipcMain.handle("frontend:open-conversation", (event, input: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    return service.openConversation(event.sender, z.string().uuid().parse(input));
+  });
   ipcMain.handle("frontend:ready", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

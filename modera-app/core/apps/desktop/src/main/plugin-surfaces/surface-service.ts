@@ -644,6 +644,16 @@ export class SurfaceService {
     );
     if (entry) entry.lastPong = Date.now();
   }
+  async openConversation(sender: WebContents, sessionId: string): Promise<void> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.slot !== "workbench" || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id)) throw new Error("Workbench unavailable");
+    const conversation = await this.conversations.get(sessionId as import("@modera/contracts").SessionId);
+    if (!conversation || conversation.deletedAt || !this.entries.has(entry.id)) throw new Error("Conversation unavailable");
+    if (conversation.projectId !== entry.projectId && (conversation.projectId === "independent"
+      ? !this.plugins.canSchedule(entry.owner, entry.projectId)
+      : !this.plugins.canSchedule(entry.owner, conversation.projectId) || !this.plugins.uiList(conversation.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner))) throw new Error("Conversation outside workbench scope");
+    entry.parent.webContents.send("surfaces:open-conversation", { projectId: conversation.projectId, sessionId });
+  }
   openSettings(sender: WebContents, page = ""): void {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,

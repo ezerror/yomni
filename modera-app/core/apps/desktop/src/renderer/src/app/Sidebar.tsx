@@ -14,6 +14,9 @@ interface Props extends ConversationListProps {
   readonly onSettings: () => void;
 }
 export function Sidebar({
+  scopeControl,
+  projectLabels,
+  scopeLabel,
   projects,
   items,
   activeId,
@@ -38,6 +41,9 @@ export function Sidebar({
       </AnimatedSidebarItem>
       {projects}
       <ConversationList
+        scopeControl={scopeControl}
+        projectLabels={projectLabels}
+        scopeLabel={scopeLabel}
         items={items}
         activeId={settingsOpen ? undefined : activeId}
         archived={archived}

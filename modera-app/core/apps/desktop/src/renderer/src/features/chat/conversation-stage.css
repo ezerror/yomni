@@ -109,7 +109,7 @@
   cursor: pointer;
   font-size: 11px;
 }
-.composer-collapsed > .composer,
+.composer-collapsed > .composer-stack,
 .composer-collapsed > .plugin-composer-accessories {
   display: none;
 }
