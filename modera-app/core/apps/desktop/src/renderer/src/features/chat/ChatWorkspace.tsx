@@ -34,7 +34,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -365,10 +365,12 @@ export function ChatWorkspace({
         } as React.CSSProperties
       }
     >
-      <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} titleAccessory={conversation?.scheduledSource && <button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}><Clock size={12} />{t("conversation.scheduledSource")}</button>} actions={<>
-        {conversation?.branchedFrom && <button type="button" onClick={() => {
+      <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} titleAccessory={<>
+        {conversation?.scheduledSource && <button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}><Clock size={12} />{t("conversation.scheduledSource")}</button>}
+        {conversation?.branchedFrom && <button type="button" className="scheduled-conversation-badge" onClick={() => {
           void onOpenBranchSource(conversation.branchedFrom!).catch(cause => setError(String(cause)));
-        }}>{t("conversation.branchSource")}</button>}
+        }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
+      </>} actions={<>
           <PluginHeaderSlot />
           <PluginOverlaySlot />
           {stageDescriptor?.stage && (
