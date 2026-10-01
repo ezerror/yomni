@@ -3,6 +3,7 @@
     "memory",
     "openers",
     "luca-stage",
-    "evolution"
+    "evolution",
+    "voice-input"
   ]
 }

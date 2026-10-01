@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useEffect, useReducer } from "react";
 import type { Attachment, ChatMessage, ComposerContextReference } from "@modera/contracts";
 import {
   composerDraftKey,
@@ -7,6 +7,7 @@ import {
   readComposerDraft,
   restoreFailedDraft,
   updateComposerDraft,
+  subscribeComposerDraft,
   type ComposerDraft,
 } from "../../app/composer-draft-store";
 
@@ -15,6 +16,7 @@ export function useComposerDraft(projectId: string, sessionId?: string) {
   const key = composerDraftKey(projectId, sessionId);
   const revision = composerDraftRevision(key);
   const [, render] = useReducer((value: number) => value + 1, 0);
+  useEffect(() => subscribeComposerDraft(key, render), [key]);
   const draft = readComposerDraft(key);
   const update = (patch: Partial<ComposerDraft>) => {
     if (updateComposerDraft(key, patch, revision)) render();

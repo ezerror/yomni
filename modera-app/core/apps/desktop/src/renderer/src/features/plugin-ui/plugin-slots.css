@@ -1,9 +1,20 @@
 .composer-with-accessory { position: relative; width: min(var(--conversation-width), calc(100% - 80px)); margin: 0 auto 18px; }
-.composer-with-accessory:has(.plugin-composer-accessories iframe) { width: min(var(--conversation-width), calc(100% - 180px)); }
+.composer-with-accessory:has(.plugin-composer-accessories) { width: min(var(--conversation-width), calc(100% - 80px - var(--chat-accessory-reserve, 160px))); }
 .composer-with-accessory .composer { width: 100%; margin: 0; }
 .plugin-composer-accessories { position: absolute; left: calc(100% + 12px); bottom: 0; display: flex; gap: 8px; }
 .plugin-overlay-surface { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
 @media (max-width: 900px) {
-  .composer-with-accessory:has(.plugin-composer-accessories iframe) { width: calc(100% - 108px); margin-left: 20px; }
+  .composer-with-accessory:has(.plugin-composer-accessories) { width: calc(100% - 40px - var(--chat-accessory-reserve, 160px)); margin-left: 20px; }
   .plugin-composer-accessories { left: calc(100% + 6px); }
 }
+.plugin-audio-input { display: flex; align-items: center; gap: 4px; position: relative; }
+.plugin-composer-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.plugin-composer-actions .plugin-audio-input button { border: 0; background: transparent; color: var(--text-muted); }
+.plugin-composer-actions .plugin-audio-input button:hover { background: var(--surface-hover); color: var(--text); }
+.plugin-audio-input button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; cursor: pointer; }
+.plugin-audio-input button:disabled { opacity: .5; cursor: default; }
+.plugin-audio-input button[aria-pressed="true"] { color: #dc2626; }
+.plugin-composer-actions .plugin-audio-input button[aria-pressed="true"] { color: #dc2626; }
+.plugin-audio-input small { position: absolute; bottom: 36px; right: 0; width: 180px; max-height: 72px; overflow: auto; font-size: 11px; overflow-wrap: anywhere; }
+.plugin-audio-spinner { animation: plugin-audio-spin 1s linear infinite; }
+@keyframes plugin-audio-spin { to { transform: rotate(360deg); } }

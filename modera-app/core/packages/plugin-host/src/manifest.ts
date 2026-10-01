@@ -12,6 +12,7 @@ const permissionSchema = z.enum([
   "runs.schedule",
   "runs.delegate",
   "models.generate",
+  "audio.record",
   "workspace.read",
   "workspace.write",
   "process.spawn",

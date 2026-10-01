@@ -43,6 +43,7 @@ const api: DesktopApi = {
   composer: {
     list: (projectId) => ipcRenderer.invoke("composer:list", projectId),
     call: (input) => ipcRenderer.invoke("composer:call", input),
+    cancel: (requestId) => ipcRenderer.invoke("composer:cancel", requestId),
   },
   attachments: {
     resolve: (ids) => ipcRenderer.invoke("attachments:resolve", ids),

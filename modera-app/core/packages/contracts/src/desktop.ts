@@ -34,6 +34,7 @@ export interface DesktopApi {
     call(input: {
       projectId: string;
       sessionId?: string;
+      requestId?: string;
       id: string;
       operation: "search" | "execute" | "resolve";
       request: import("./composer").ComposerRequest;
@@ -42,6 +43,7 @@ export interface DesktopApi {
       | import("./composer").ComposerResolvedContext
       | readonly import("./composer").ComposerEdit[]
     >;
+    cancel(requestId: string): Promise<void>;
   };
   readonly attachments: {
     resolve(

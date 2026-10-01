@@ -5,6 +5,12 @@ const cache = new Map<string, ComposerDraft>();
 const revisions = new Map<string, number>();
 const deleted = new Set<string>();
 const removedProjectPrefixes = new Set<string>();
+const listeners = new Map<string, Set<() => void>>();
+export function subscribeComposerDraft(key: string, listener: () => void): () => void {
+  const group = listeners.get(key) ?? new Set<() => void>();
+  group.add(listener); listeners.set(key, group);
+  return () => { group.delete(listener); if (!group.size) listeners.delete(key); };
+}
 export const composerDraftKey = (projectId: string, sessionId?: string) =>
   `modera.composer.draft.v1:${encodeURIComponent(projectId)}:${sessionId ?? "new"}`;
 const empty = (): ComposerDraft => ({ input: "", attachments: [] });
@@ -80,6 +86,7 @@ export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>, 
   if (deleted.has(key) || belongsToRemovedProject(key) || expectedRevision !== composerDraftRevision(key)) return false;
   const next = { ...readComposerDraft(key), ...patch };
   cache.set(key, next);
+  listeners.get(key)?.forEach(listener => listener());
   try {
     if (!next.input && !next.attachments.length && !next.references?.length) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(next));

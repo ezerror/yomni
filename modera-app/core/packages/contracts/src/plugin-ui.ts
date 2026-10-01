@@ -104,6 +104,8 @@ export type PluginUiNode =
   | { type: "open-slot"; label: string; target: string };
 
 export interface PluginUiView {
+  /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
+  audioInput?: { ready: boolean; preparing?: boolean; error?: string };
   /** Hide the inner heading when the tool summary already carries the title. */
   header?: boolean;
   /** Opt in to the host's bounded scrolling result body. */
@@ -120,6 +122,8 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
+  /** Host-owned microphone control routed to a same-owner composer action. */
+  audioInput?: { contributionId: string; prepareAction?: string };
   /** Full application workbench; its frontend owns optional sidebar and main content. */
   workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files"; order?: number; locales?: import("./localization").MetadataLocales };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */

@@ -21,6 +21,8 @@ export interface ComposerContributionDescriptor {
   readonly kind: "command" | "mentionProvider" | "action" | "attachmentHandler";
   readonly aliases?: readonly string[];
   readonly mimeTypes?: readonly string[];
+  /** Host captures mono 16 kHz PCM WAV; only this action receives the recording. */
+  readonly audioInput?: { readonly maxDurationSeconds: number };
 }
 
 export interface ComposerRequest {
@@ -29,6 +31,7 @@ export interface ComposerRequest {
   readonly cursor?: string;
   readonly resourceId?: string;
   readonly attachmentId?: string;
+  readonly audio?: { readonly mimeType: "audio/wav"; readonly base64: string };
 }
 
 export interface ComposerCandidate {

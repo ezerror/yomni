@@ -1,15 +1,35 @@
 import type { ModelSelection } from "@modera/contracts";
 import { createPortal } from "react-dom";
+import { useLayoutEffect, useRef } from "react";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginDocument } from "./PluginDocument";
+import { PluginAudioInput } from "./PluginAudioInput";
 import "./plugin-slots.css";
 
 export function PluginComposerSlot({ selection, disabled }: { selection: ModelSelection; disabled: boolean }) {
   const { descriptors, sessionId } = usePluginUi();
-  if (!sessionId) return null;
-  const items = descriptors.filter(item => item.slot === "conversation.composer");
+  const accessories = useRef<HTMLDivElement>(null);
+  const items = descriptors.filter(item => item.slot === "conversation.composer" && sessionId && !item.audioInput);
+  const itemKey = items.map(item => item.id).join(",");
+  useLayoutEffect(() => {
+    const element = accessories.current;
+    const workspace = element?.closest<HTMLElement>(".workspace");
+    if (!element || !workspace) return;
+    const measure = () => workspace.style.setProperty("--chat-accessory-reserve", `${Math.ceil(element.getBoundingClientRect().width + 12) * 2}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element); measure();
+    return () => { observer.disconnect(); workspace.style.removeProperty("--chat-accessory-reserve"); };
+  }, [itemKey]);
   if (!items.length) return null;
-  return <div className="plugin-composer-accessories">{items.map(item => <PluginDocument key={`${sessionId}:${item.id}`} id={item.id} selection={selection} disabled={disabled} />)}</div>;
+  return <div ref={accessories} className="plugin-composer-accessories">{items.map(item => <PluginDocument key={`${sessionId}:${item.id}`} id={item.id} selection={selection} disabled={disabled} />)}</div>;
+}
+
+/** Host-owned plugin controls immediately before the primary composer action. */
+export function PluginComposerActionsSlot({ disabled }: { disabled: boolean }) {
+  const { descriptors, sessionId } = usePluginUi();
+  const items = descriptors.filter(item => item.slot === "conversation.composer" && item.audioInput);
+  if (!items.length) return null;
+  return <div className="plugin-composer-actions">{items.map(item => <PluginAudioInput key={`${sessionId}:${item.id}`} descriptor={item} disabled={disabled} />)}</div>;
 }
 export function PluginOverlaySlot() {
   const { descriptors, sessionId } = usePluginUi();
