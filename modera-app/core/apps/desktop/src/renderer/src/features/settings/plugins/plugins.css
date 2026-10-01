@@ -874,8 +874,8 @@
 .market-results-label span {
   color: var(--text-muted);
 }
-.market-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.plugin-market .market-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 12px;
 }
 .market-card {
@@ -988,7 +988,7 @@
   line-height: 1.7;
 }
 @media (max-width: 760px) {
-  .market-grid {
+  .plugin-market .market-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .plugin-market > .extension-heading {

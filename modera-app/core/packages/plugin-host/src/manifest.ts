@@ -124,6 +124,7 @@ const manifestSchema = z.object({
     )
     .optional(),
   configScope: z.enum(["global", "scoped"]).optional(),
+  activationScope: z.enum(["global", "scoped"]).optional(),
   banner: z
     .string()
     .max(196608)

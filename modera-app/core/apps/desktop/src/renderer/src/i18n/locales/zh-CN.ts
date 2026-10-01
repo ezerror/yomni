@@ -206,6 +206,13 @@ export const zhCN = {
   "plugins.warning":
     "首版插件在主进程运行，没有安全沙箱或崩溃隔离。只启用可信代码；禁用只能要求插件协作取消，无法强制终止恶意代码。",
   "plugins.global": "全局默认",
+  "plugins.globalManaged": "全局管理",
+  "plugins.enableGlobalConfirm": "全局启用“{{name}}”？",
+  "plugins.disableGlobalConfirm": "全局停用“{{name}}”？",
+  "plugins.globalChangeDescription": "这是全局插件。此修改会影响所有项目，而不仅是当前项目。",
+  "plugins.globalChangeCancel": "取消",
+  "plugins.enableGlobalAction": "全局启用",
+  "plugins.disableGlobalAction": "全局停用",
   "plugins.project": "当前项目",
   "plugins.import": "导入本地插件",
   "plugins.uninstall": "卸载插件",

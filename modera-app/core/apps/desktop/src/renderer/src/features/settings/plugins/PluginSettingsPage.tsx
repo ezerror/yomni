@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Globe2, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
   DialogNotice,
+  Dialog,
   Input,
   Select,
   Tabs,
@@ -82,6 +83,7 @@ function InstalledPluginsPage({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
+  const [globalChange, setGlobalChange] = useState<{ id: string; enabled: boolean } | null>(null);
   const [trust, setTrust] = useState<{
     token: string;
     manifest: PluginManifest;
@@ -113,11 +115,17 @@ function InstalledPluginsPage({
     id: string;
   } | null>(initialId ? { kind: "plugin", id: initialId } : null);
   const enabled = (item: (typeof snapshot.plugins)[number]) =>
-    (scope === "global"
+    (scope === "global" || item.manifest.activationScope === "global"
       ? item.globalEnabled
       : (item.projectOverride ?? item.globalEnabled)) && item.granted;
-  const toggle = (item: (typeof snapshot.plugins)[number]) =>
-    change(item, scope === "global" ? null : projectId, !enabled(item));
+  const toggle = (item: (typeof snapshot.plugins)[number]) => {
+    if (scope === "project" && item.manifest.activationScope === "global") {
+      setGlobalChange({ id: item.manifest.id, enabled: !enabled(item) });
+      return;
+    }
+    change(item, scope === "global" || item.manifest.activationScope === "global" ? null : projectId, !enabled(item));
+  };
+  const globalChangeItem = snapshot.plugins.find(item => item.manifest.id === globalChange?.id);
   const remove = (id: string) => {
     if (snapshot.plugins.some((item) => item.manifest.id === id)) {
       setUninstallId(id);
@@ -184,6 +192,22 @@ function InstalledPluginsPage({
         </div>}
       </div> : undefined}
     >
+      {globalChange && globalChangeItem && <Dialog
+        open
+        onOpenChange={open => { if (!open) setGlobalChange(null); }}
+        icon={<Globe2 size={20} />}
+        title={t(globalChange.enabled ? "plugins.enableGlobalConfirm" : "plugins.disableGlobalConfirm", { name: globalChangeItem.manifest.name })}
+        description={t("plugins.globalChangeDescription")}
+        children={null}
+        footer={<>
+          <Button variant="outline" disabled={busy} onClick={() => setGlobalChange(null)}>{t("plugins.globalChangeCancel")}</Button>
+          <Button disabled={busy} onClick={() => {
+            const pending = globalChange;
+            setGlobalChange(null);
+            change(globalChangeItem, null, pending.enabled);
+          }}>{t(globalChange.enabled ? "plugins.enableGlobalAction" : "plugins.disableGlobalAction")}</Button>
+        </>}
+      />}
       {snapshot.plugins
         .filter((item) => item.manifest.id === uninstallId)
         .map((item) => (

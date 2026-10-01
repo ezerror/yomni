@@ -216,6 +216,13 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.warning":
     "Plugins run in-process without a security sandbox or crash isolation. Only enable trusted code. Cancellation is cooperative and cannot stop malicious code.",
   "plugins.global": "Global default",
+  "plugins.globalManaged": "Globally managed",
+  "plugins.enableGlobalConfirm": "Enable {{name}} globally?",
+  "plugins.disableGlobalConfirm": "Disable {{name}} globally?",
+  "plugins.globalChangeDescription": "This is a global plugin. This change affects all projects, including the current project.",
+  "plugins.globalChangeCancel": "Cancel",
+  "plugins.enableGlobalAction": "Enable globally",
+  "plugins.disableGlobalAction": "Disable globally",
   "plugins.project": "Current project",
   "plugins.import": "Import local plugin",
   "plugins.uninstall": "Uninstall plugin",

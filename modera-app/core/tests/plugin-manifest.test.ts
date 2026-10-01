@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@modera/plugin-host";
 
 describe("plugin manifest", () => {
+  it("validates activation scope separately from configuration scope", () => {
+    const manifest = { apiVersion: 1, id: "example.scopes", name: "Scopes", version: "1.0.0", main: "index.cjs", permissions: [] };
+    for (const activationScope of ["global", "scoped"])
+      expect(parsePluginManifest({ ...manifest, activationScope, configScope: "scoped" }).activationScope).toBe(activationScope);
+    expect(parsePluginManifest(manifest).activationScope).toBeUndefined();
+    expect(() => parsePluginManifest({ ...manifest, activationScope: "project" })).toThrow();
+  });
   it("accepts an explicit API version and permission list", () => {
     expect(
       parsePluginManifest({

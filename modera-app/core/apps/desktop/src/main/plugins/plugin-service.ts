@@ -870,6 +870,7 @@ export class PluginService {
       profile: this.profile,
       layers: withConfig,
       known: [...this.sources.keys()],
+      activationScopes: Object.fromEntries([...this.sources].map(([id, source]) => [id, source.manifest.activationScope])),
       granted,
       fields,
     });
@@ -1264,6 +1265,8 @@ export class PluginService {
           "Plugin uninstall must be retried before enabling",
           false,
         );
+      if (projectId !== null && source.manifest.activationScope === "global")
+        throw new HostError("INVALID_STATE", "plugin-scope", "This plugin can only be enabled or disabled globally", false);
       if (enabled === true) {
         await this.settleCompositionDisable(id);
         await this.settleGrantRevocation(id);

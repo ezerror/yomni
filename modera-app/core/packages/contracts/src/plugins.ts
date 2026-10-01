@@ -55,6 +55,8 @@ export interface PluginManifest {
   readonly banner?: string;
   /** Global configuration ignores project overrides. Default: scoped. */
   readonly configScope?: "global" | "scoped";
+  /** Global activation ignores project enablement overrides. Default: scoped. */
+  readonly activationScope?: "global" | "scoped";
   readonly settings?: import("./plugin-settings").PluginSettingsDefinition;
   readonly config?: Readonly<
     Record<string, import("./plugin-config").PluginConfigField>

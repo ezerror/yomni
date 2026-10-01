@@ -26,6 +26,28 @@ const resolve = (layers: CompositionLayer[], known = ["test.alpha"]) =>
   resolveComposition({ profile: "default", layers, known, fields });
 
 describe("composition resolution", () => {
+  it.each([true, false, null])("ignores project enablement for global plugins: %s", enabled => {
+    const result = resolveComposition({
+      profile: "default", known: ["test.alpha"], fields, granted: new Set(["test.alpha"]),
+      activationScopes: { "test.alpha": "global" },
+      layers: [
+        layer("global", doc({ "test.alpha": { enabled: true } })),
+        layer("project", doc({ "test.alpha": { enabled, config: { label: "project" } } })),
+      ],
+    });
+    expect(result.plugins["test.alpha"]).toMatchObject({ enabled: true, enabledSource: "global" });
+    expect(result.plugins["test.alpha"]!.config.values.label).toBe("project");
+    expect(result.warnings).toHaveLength(1);
+  });
+
+  it("does not enable a global plugin from a project file even with a grant", () => {
+    const result = resolveComposition({
+      profile: "default", known: ["test.alpha"], granted: new Set(["test.alpha"]),
+      activationScopes: { "test.alpha": "global" },
+      layers: [layer("project", doc({ "test.alpha": { enabled: true } }))],
+    });
+    expect(result.plugins["test.alpha"]!.enabled).toBe(false);
+  });
   it("takes the value from the highest layer that set it", () => {
     const resolved = resolve([
       layer("default", doc({ "test.alpha": { enabled: true } })),

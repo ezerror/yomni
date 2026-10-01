@@ -431,7 +431,7 @@ export function PluginMarketPage({
               {zh ? "为你的工作台添加新能力" : "Make your workspace your own"}
             </span>
           </div>
-          <CardGrid columns={2}>
+          <CardGrid columns={2} className="market-grid">
             {entries.map((entry) => {
               const manifest = localizeMetadata(entry.manifest, i18n.language);
               return (
