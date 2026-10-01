@@ -188,4 +188,15 @@ try {
   await expect(page.locator('.workspace')).toBeVisible();
   await expect(page.locator('.mu-chat-app-sidebar')).toBeVisible();
   console.log('PASS: scheduler CSS, isolated directories, ordinary independent chat, reused/fresh scheduled conversations and cross-scope navigation');
+  await bar.getByRole('button', { name: '插件', exact: true }).click();
+  await expect(page.locator('.plugins-workbench')).toBeVisible();
+  await expect(page.locator('.plugins-workbench').getByRole('tab', { name: '已安装', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.mu-chat-app-sidebar')).toBeHidden();
+  await bar.getByRole('button', { name: '设置', exact: true }).click();
+  await page.locator('.settings-nav').getByText('插件', { exact: true }).click();
+  await expect(page.locator('.desktop-settings-ui')).toBeVisible();
+  await expect(page.locator('.plugins-workbench')).toHaveCount(0);
+  await expect(page.locator('.desktop-settings-ui').getByRole('tab', { name: '已安装', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.settings-nav')).toBeVisible();
+  console.log('PASS: standalone plugins and original settings plugins both default to installed');
 } finally { await app.close(); server.close(); }

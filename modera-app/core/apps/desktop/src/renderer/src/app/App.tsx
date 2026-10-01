@@ -1,6 +1,7 @@
 import { ChatApp } from "@modera/ui";
 import { ActivityBar } from "./ActivityBar";
 import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
+import { PluginSettingsPage } from "../features/settings/plugins/PluginSettingsPage";
 import type { PluginUiDescriptor } from "@modera/contracts";
 import "./workbench.css";
 import { useRunStreams } from "../features/chat/useRunStreams";
@@ -143,13 +144,14 @@ function ProjectApp({
       if (!alive || version !== generation) return;
       const available = items.filter(item => item.slot === "workbench").sort((a, b) => (a.workbench?.order ?? 0) - (b.workbench?.order ?? 0) || a.id.localeCompare(b.id));
       setWorkbenches(available);
-      setWorkbench(current => current === "home" || available.some(item => item.id === current) ? current : "home");
+      setWorkbench(current => current === "home" || current === "plugins" || available.some(item => item.id === current) ? current : "home");
     }).catch(() => { if (alive && version === generation) { setWorkbenches([]); setWorkbench("home"); } }); };
     setWorkbench("home"); setWorkbenches([]); refresh();
     const unsubscribe = window.modera.plugins.onUiChanged(event => { if (!event.sessionId) refresh(); });
     return () => { alive = false; unsubscribe(); };
   }, [projectId]);
   const activeWorkbench = workbenches.find(item => item.id === workbench);
+  const pluginsPage = workbench === "plugins" && settings === null;
   type Route = { projectId: string; workbench: string; resource: string | undefined; settings: SettingsSection | null; sessionId: string | undefined };
   const history = useRef<{ entries: Route[]; index: number; replay?: Route }>({ entries: [], index: -1 });
   const crossProjectReplay = useRef<Route | undefined>(undefined);
@@ -158,7 +160,7 @@ function ProjectApp({
   useEffect(() => {
     const target = crossProjectReplay.current;
     if (!target || target.projectId !== projectId) return;
-    if (target.workbench !== "home" && !workbenches.some(item => item.id === target.workbench)) return;
+    if (!["home", "plugins"].includes(target.workbench) && !workbenches.some(item => item.id === target.workbench)) return;
     crossProjectReplay.current = undefined;
     void (async () => {
       if (target.sessionId) await conversations.select(target.sessionId as import("@modera/contracts").SessionId);
@@ -205,8 +207,8 @@ function ProjectApp({
   const consumedNavigation = useRef<number | undefined>(undefined);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   useEffect(() => {
-    void window.modera.notifications.context({ projectId, ...(settings === null && !activeWorkbench && conversations.active?.id ? { sessionId: conversations.active.id } : {}) });
-  }, [projectId, conversations.active?.id, settings, activeWorkbench]);
+    void window.modera.notifications.context({ projectId, ...(settings === null && !activeWorkbench && !pluginsPage && conversations.active?.id ? { sessionId: conversations.active.id } : {}) });
+  }, [projectId, conversations.active?.id, settings, activeWorkbench, pluginsPage]);
   useEffect(() => {
     if (!navigation || (navigation.projectId && navigation.projectId !== projectId)) return;
     if (consumedNavigation.current === navigation.key) return;
@@ -238,9 +240,9 @@ function ProjectApp({
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   return (
     <div className="application-layout">
-    <ActivityBar items={workbenches} active={settings ? "settings" : workbench} onHome={() => { setWorkbench("home"); setSettings(null); }} onSettings={() => setSettings("general")} onWorkbench={id => { setWorkbench(id); setSettings(null); }} />
+    <ActivityBar items={workbenches} active={settings ? "settings" : workbench} onHome={() => { setWorkbench("home"); setSettings(null); }} onSettings={() => setSettings("general")} onPlugins={() => { setWorkbench("plugins"); setSettings(null); }} onWorkbench={id => { setWorkbench(id); setSettings(null); }} />
     <ChatApp
-      className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings ? " workbench-mode" : ""}`}
+      className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}
       sidebar={
         <Sidebar
           scopeControl={<ConversationScopePicker value={scope} projects={projectItems} onChange={onScopeChange} />}
@@ -298,7 +300,7 @@ function ProjectApp({
           }}
         >
           <PanelProvider ensureSession={conversations.ensureSession}>
-            <div className="workbench-home" hidden={!!activeWorkbench || settings !== null}>
+            <div className="workbench-home" hidden={!!activeWorkbench || pluginsPage || settings !== null}>
             <PanelDock>
               <div className="workbench-chat">
                 <ChatWorkspace
@@ -352,6 +354,7 @@ function ProjectApp({
               </div>
             </PanelDock>
             </div>
+              {pluginsPage && <main className="plugins-workbench" aria-label={t("plugins.title")}><PluginSettingsPage key={projectId} projectId={projectId} /></main>}
               {settings !== null && (
                 <SettingsPage
                   initialPage={settingsPage}

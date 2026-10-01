@@ -29,7 +29,7 @@ export function PluginSettingsPage({
   projectId: string;
 }): React.JSX.Element {
   const [page, setPage] = useState<"installed" | "discover" | "updates">(
-    "discover",
+    "installed",
   );
   const { i18n } = useTranslation();
   const [manageId, setManageId] = useState<string>();
