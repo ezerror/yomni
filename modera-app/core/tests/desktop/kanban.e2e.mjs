@@ -25,6 +25,8 @@ const seedText = "kanban-fixture-source: create a verified delivery file\n";
 const outputPath = "notes/kanban-result.txt";
 const outputText = "kanban-desktop-verified-delivery\n";
 const criterion = `${outputPath} contains kanban-desktop-verified-delivery`;
+const clarificationQuestion = "Confirm the output file and which existing files to preserve.";
+const clarificationAnswer = "Create only notes/kanban-result.txt; preserve README.md and all other existing files.";
 const analysisJSON = {
   goal: "Create the requested verified delivery file",
   scope: "Create notes/kanban-result.txt after reading README.md",
@@ -80,7 +82,9 @@ function modelDelta(input, phase) {
     assert.ok(textOf(result("read")).includes(outputText.trim()), "Reviewer must independently read the actual output");
   }
   finalResponses[phase]++;
-  assert.equal(finalResponses[phase], 1, `No duplicate ${phase} dispatch`);
+  assert.ok(finalResponses[phase] <= (phase === "analysis" ? 2 : 1), `No duplicate ${phase} dispatch`);
+  if (phase === "analysis" && finalResponses.analysis === 1) return {content: JSON.stringify({...analysisJSON, questions: [clarificationQuestion]})};
+  assert.ok(input.messages.some(message => textOf(message).includes(clarificationAnswer)), "Subsequent phases receive the recorded user answer");
   return { content: JSON.stringify({ analysis: analysisJSON, execution: executionJSON, review: reviewJSON }[phase]) };
 }
 
@@ -104,7 +108,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-let application, page, guestId;
+let application, page, guestId, fixtureProjectId;
 const launch = async () => {
   const app = await electron.launch({
     args: ["--disable-gpu", "--in-process-gpu", "--no-sandbox", resolve("core/tests/desktop/bootstrap.mjs")],
@@ -120,12 +124,24 @@ const closeApplication = async () => {
   const timer = setTimeout(() => app.process().kill(), 10000);
   try { await app.close(); } finally { clearTimeout(timer); }
 };
-const guest = code => application.evaluate(async ({ webContents }, { id, code }) => {
-  const view = webContents.fromId(id);
-  if (!view || view.isDestroyed()) throw new Error("Kanban guest unavailable");
-  return view.executeJavaScript(code);
-}, { id: guestId, code });
-const snapshot = async () => (await guest("window.moderaPlugin.snapshot()")).view.data;
+const guest = async code => {
+  const result = await application.evaluate(async ({ BrowserWindow }, { id, code }) => {
+    const visible = BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents);
+    let view = visible.find(item => item.id === id);
+    if (!view) {
+      for (const candidate of visible) {
+        try {
+          if ((await candidate.executeJavaScript("window.moderaPlugin?.snapshot()")).view.data?.conversationRunId) view = candidate;
+        } catch {}
+      }
+    }
+    if (!view || view.isDestroyed()) throw new Error("Kanban guest unavailable");
+    return {id: view.id, value: await view.executeJavaScript(code)};
+  }, {id: guestId, code});
+  guestId = result.id;
+  return result.value;
+};
+const snapshot = async () => (await page.evaluate(projectId => window.modera.plugins.uiRequest({id: "modera.kanban.workbench", projectId, sessionId: "", locale: "zh-CN"}), fixtureProjectId)).data;
 const action = (id, value = {}) => guest(`window.moderaPlugin.action(${JSON.stringify(id)}, ${JSON.stringify(JSON.stringify(value))})`);
 
 async function openBoard() {
@@ -135,11 +151,11 @@ async function openBoard() {
   await navigation.getByRole("button", { name: boardTitle, exact: true }).click();
   await expect(page.locator(".plugin-workbench .plugin-frontend-surface")).toBeVisible();
   await expect.poll(async () => {
-    guestId = await application.evaluate(async ({ webContents }, boardTitle) => {
-      for (const view of webContents.getAllWebContents().filter(view => view.getURL().startsWith("df-plugin-ui:"))) {
+    guestId = await application.evaluate(async ({ BrowserWindow }, boardTitle) => {
+      for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
         try {
           const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
-          if (state?.slot === "workbench" && state.view.title === boardTitle && Array.isArray(state.view.data?.tasks)) return view.id;
+          if (state?.slot === "workbench" && state.view.title === boardTitle && Array.isArray(state.view.data?.tasks) && !state.view.data.conversationRunId) return view.id;
         } catch { /* The guest may still be loading. */ }
       }
       return null;
@@ -172,7 +188,11 @@ async function approveFixtureTools(task) {
     assert.equal(item.call.input.path, expectedPath);
     if (item.call.name === "workspace_create") assert.equal(item.call.input.content, outputText);
     // Native authority stays in the parent renderer; never exposed to the guest.
-    await page.evaluate(id => window.modera.approvals.resolve(id, true, false), item.id);
+    if (task.clarifications?.length) {
+      await expect(page.locator('.task-conversation-surface')).toBeVisible();
+      await expect(page.locator('.mu-agent-tool-approval')).toBeVisible();
+      await page.locator('.mu-agent-tool-approval').getByRole('button', {name: '允许', exact: true}).click();
+    } else await page.evaluate(id => window.modera.approvals.resolve(id, true, false), item.id);
     approvals.push({ id: item.id, sessionId: item.sessionId, name: item.call.name, input: item.call.input });
   }
 }
@@ -203,6 +223,7 @@ try {
     return { projects, profile };
   }, `http://127.0.0.1:${server.address().port}/v1`);
   const projectId = setup.projects.activeId;
+  fixtureProjectId = projectId;
   assert.equal(setup.projects.items.find(project => project.id === projectId).path, workspace);
   assert.ok(setup.profile.id);
   await page.reload();
@@ -223,22 +244,69 @@ try {
   await createTodo();
   const taskId = (await snapshot()).tasks.find(task => task.title === title).id;
   await expect.poll(async () => {
+    assert.deepEqual(serverErrors, []);
+    const task = (await snapshot()).tasks.find(task => task.id === taskId);
+    await approveFixtureTools(task);
+    return task.status;
+  }, {timeout: 30000}).toBe("blocked");
+  const waiting = (await snapshot()).tasks.find(task => task.id === taskId);
+  assert.deepEqual(waiting.analysis.questions, [clarificationQuestion]);
+  assert.equal(waiting.runs.length, 1, "No execution while questions remain unanswered");
+  await guest(`window.moderaPlugin.openConversation(${JSON.stringify(waiting.runs[0].target.sessionId)})`);
+  const findTaskGuest = async () => {
+    await expect(page.locator(".task-conversation-surface")).toBeVisible();
+    await expect.poll(async () => {
+      guestId = await application.evaluate(async ({BrowserWindow}, taskId) => {
+        for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+          try {
+            const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+            if (state?.view.data?.selectedTaskId === taskId && state.view.data.conversationRunId) return view.id;
+          } catch {}
+        }
+        return null;
+      }, taskId);
+      return !!guestId;
+    }).toBe(true);
+    await expect.poll(() => guest("!!document.querySelector('.kb-task-conversation')")).toBe(true);
+  };
+  await findTaskGuest();
+  await expect.poll(() => guest("document.querySelector('.kb-clarification')?.textContent")).toContain(clarificationQuestion);
+  await capture("awaiting-clarification");
+  await page.getByRole("button", {name: "执行记录", exact: true}).click();
+  await expect(page.locator(".standard-conversation")).toContainText(clarificationQuestion);
+  await expect(page.locator(".composer-with-accessory")).toHaveCount(0);
+  await page.getByRole("button", {name: "任务对话", exact: true}).click();
+  await findTaskGuest();
+  await guest(`(() => {
+    const input = document.querySelector('.kb-clarification textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, ${JSON.stringify(clarificationAnswer)});
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  })()`);
+  await expect.poll(() => guest("document.querySelector('.kb-clarification button[type=submit]').disabled")).toBe(false);
+  await guest("document.querySelector('.kb-clarification [role=switch]').click()");
+  await guest("document.querySelector('.kb-clarification button[type=submit]').click()");
+  await expect.poll(async () => (await snapshot()).tasks.find(task => task.id === taskId).clarifications?.[0]?.answers?.[0]?.answer).toBe(clarificationAnswer);
+  await expect.poll(async () => {
     assert.deepEqual(serverErrors, [], "Local SSE fixture errors");
     const board = await snapshot(), task = board.tasks.find(task => task.id === taskId);
     assert.ok(!board.error, board.error);
     assert.notEqual(task.status, "blocked", JSON.stringify(task));
     await approveFixtureTools(task);
     return task.runs.filter(run => run.state === "completed").map(run => run.phase);
-  }, { timeout: 60000, intervals: [100, 200, 500] }).toEqual(["analysis", "execution", "review"]);
+  }, { timeout: 60000, intervals: [100, 200, 500] }).toEqual(["analysis", "analysis", "execution", "review"]);
   const reviewed = (await snapshot()).tasks.find(task => task.id === taskId);
   assert.equal(reviewed.status, "in_review", "Agent review must await human acceptance");
   assert.equal(reviewed.activeRunId, undefined);
   assert.deepEqual(reviewed.analysis, analysisJSON);
   assert.deepEqual(reviewed.acceptanceCriteria, [criterion]);
-  assert.deepEqual(reviewed.runs.map(run => run.roleId), ["explorer", "worker", "reviewer"]);
-  assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1 });
-  assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "workspace_create", "workspace_read", "workspace_read"]);
-  assert.equal(new Set(reviewed.runs.map(run => run.target.sessionId)).size, 3);
+  assert.deepEqual(reviewed.runs.map(run => run.roleId), ["explorer", "explorer", "worker", "reviewer"]);
+  assert.deepEqual(finalResponses, { analysis: 2, execution: 1, review: 1 });
+  assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "workspace_read", "workspace_create", "workspace_read", "workspace_read"]);
+  assert.equal(new Set(reviewed.runs.map(run => run.target.sessionId)).size, 4);
+  assert.equal(reviewed.clarifications[0].answers[0].answer, clarificationAnswer);
+  await findTaskGuest();
+  await capture("clarification-resolved");
+  await openBoard();
   const conversations = [];
   for (const run of reviewed.runs) {
     const response = await page.evaluate(id => window.modera.conversations.get(id), run.target.sessionId);
@@ -303,10 +371,10 @@ try {
   await capture("restarted");
   assert.deepEqual(errors, []);
   assert.deepEqual(serverErrors, []);
-  assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1 });
+  assert.deepEqual(finalResponses, { analysis: 2, execution: 1, review: 1 });
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
-  const screenshotNames = ["awaiting-acceptance.png", "awaiting-acceptance-desktop.png", "accepted.png", "accepted-desktop.png", "restarted.png", "restarted-desktop.png"];
+  const screenshotNames = ["awaiting-clarification.png", "awaiting-clarification-desktop.png", "clarification-resolved.png", "clarification-resolved-desktop.png", "awaiting-acceptance.png", "awaiting-acceptance-desktop.png", "accepted.png", "accepted-desktop.png", "restarted.png", "restarted-desktop.png"];
   const report = {
     status: "passed", projectId, taskId,
     counts: {
@@ -318,6 +386,7 @@ try {
       screenshots: screenshotNames.length,
     },
     phaseCompletions: finalResponses,
+    clarifications: accepted.clarifications,
     phases: accepted.runs.map(run => ({ phase: run.phase, state: run.state, roleId: run.roleId, runId: run.runId, sessionId: run.target.sessionId, verdict: run.verdict, evidence: run.evidence ?? [], artifacts: run.artifacts ?? [] })),
     approvals, deliveryWorkspace, isolatedWorkspace: !!isolated[1],
     actualFile: { path: outputPath, artifactPath: actualFileArtifact, content: actualFileContent, sha256: createHash("sha256").update(actualFileContent).digest("hex"), verifiedAfterRestart: true },
@@ -328,6 +397,16 @@ try {
   console.log("Kanban desktop passed: real activation, local SSE, workspace tools and native approvals, analysis/execution/review, human acceptance, restart persistence and screenshots.");
 } catch (error) {
   await mkdir(artifacts, { recursive: true });
+  if (page && !page.isClosed()) console.error("Task frontend layout:", JSON.stringify(await page.evaluate(() => {
+    const node = document.querySelector('.task-conversation-surface .plugin-frontend-surface');
+    if (!node) return [];
+    const rect = node.getBoundingClientRect(), ancestors = [];
+    for (let parent = node; parent; parent = parent.parentElement) {
+      const bounds = parent.getBoundingClientRect(), style = getComputedStyle(parent);
+      ancestors.push({className: parent.className, rect: bounds.toJSON(), overflow: style.overflow});
+    }
+    return {width: innerWidth, height: innerHeight, ancestors, points: [[rect.x + 10, rect.y + 10], [rect.right - 10, rect.bottom - 10], [rect.x + rect.width / 2, rect.y + rect.height / 2]].map(([x, y]) => document.elementFromPoint(x, y)?.className)};
+  }), null, 2));
   const failureBoard = guestId && application ? await snapshot().catch(() => null) : null;
   await writeFile(join(artifacts, "failure.json"), JSON.stringify({ error: error.stack ?? String(error), serverErrors, errors, approvals, finalResponses, board: failureBoard, requests }, null, 2));
   if (page && !page.isClosed()) await page.screenshot({ path: join(artifacts, "failure-desktop.png") }).catch(() => {});

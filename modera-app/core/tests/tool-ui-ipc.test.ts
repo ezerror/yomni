@@ -10,6 +10,28 @@ import type { ConversationService } from "../apps/desktop/src/main/services/conv
 import type { ApprovalService } from "../apps/desktop/src/main/tools/approval-service";
 import type { ToolExecutor } from "../packages/agent-host/src/tool-executor";
 import type { ChatMessage, ToolCall, SessionId } from "@modera/contracts";
+it("task conversation workbenches use the persisted owner, project and task identity", async () => {
+  const sessionId = "11111111-1111-4111-8111-111111111111";
+  const source = {owner: "plugin", workbenchId: "plugin.board", taskId: "actual-task", projectId: "actual-project"};
+  let conversation: Record<string, unknown> = {id: sessionId, projectId: source.projectId, scheduledSource: source, delegateExecution: {}};
+  const render = vi.fn(async () => ({title: "Task", children: []}));
+  const request = registerPluginUiIpc(
+    {uiList: () => [{id: "plugin.board", slot: "workbench", owner: "plugin"}], uiRequest: render, onUiChanged: () => {}} as unknown as PluginService,
+    {get: (id: string) => ({id}), ensureWorkspace: async () => "D:/actual-project", workspacePath: () => "D:/actual-project"} as unknown as ProjectService,
+    {get: async () => conversation, workspaceSession: async () => sessionId} as unknown as ConversationService,
+    {list: () => []} as unknown as ApprovalService,
+    {} as ToolExecutor,
+  );
+  const input = {id: "plugin.board", sessionId, locale: "en", resource: "forged-task"};
+  await request(input);
+  expect(render).toHaveBeenLastCalledWith(expect.objectContaining({resource: source.taskId}), expect.objectContaining({projectId: source.projectId, sessionId}));
+  await expect(request({...input, projectId: "foreign-project"})).rejects.toThrow("Invalid project workbench");
+  for (const patch of [{delegateExecution: undefined}, {delegationSource: {parentSessionId: "parent"}}, {scheduledSource: {...source, owner: "foreign"}}, {scheduledSource: {...source, workbenchId: "foreign.board"}}, {scheduledSource: {...source, projectId: "foreign-project"}}, {scheduledSource: undefined}]) {
+    conversation = {id: sessionId, projectId: source.projectId, scheduledSource: source, delegateExecution: {}, ...patch};
+    await expect(request(input)).rejects.toThrow("Invalid task conversation");
+  }
+  expect(render).toHaveBeenCalledTimes(1);
+});
 it("handles streamed/persisting/failed results without trusting renderer data or invoking a success renderer", async () => {
   const sessionId = "11111111-1111-4111-8111-111111111111";
   const call: ToolCall = {

@@ -34,7 +34,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -44,6 +44,7 @@ import { PluginHeaderSlot } from "../plugin-ui/PluginHeaderSlot";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
+import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 
 interface Props {
   readonly onOpenConversation: (id: import("@modera/contracts").SessionId) => Promise<void>;
@@ -94,6 +95,10 @@ export function ChatWorkspace({
   const { t, i18n } = useTranslation("core");
   const panels = usePanels();
   const { descriptors, tools } = usePluginUi();
+  const taskSource = conversation?.delegateExecution && !conversation.delegationSource ? conversation.scheduledSource : undefined;
+  const taskFrontend = taskSource && descriptors.find(item => item.id === taskSource.workbenchId && item.owner === taskSource.owner && item.slot === "workbench" && item.frontend);
+  const [taskTranscript, setTaskTranscript] = useState(false);
+  useEffect(() => setTaskTranscript(false), [conversation?.id]);
   const stageDescriptor = descriptors.find(
     (item) => item.slot === "conversation.stage" && item.stage,
   );
@@ -348,6 +353,12 @@ export function ChatWorkspace({
         }
       : undefined;
   const centered = !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
+  // Task-owned role conversations route user interaction to their owning workbench.
+  if (taskSource && taskFrontend && conversation && !taskTranscript) return <section className="workspace task-conversation-workspace">
+    <ChatTopbar className="topbar" title={conversation.title} titleAccessory={<button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(taskSource)}><Clock size={12} />{t("conversation.scheduledSource")}</button>} actions={<ChatToolbarButton onClick={() => setTaskTranscript(true)}><FileText size={16} />{i18n.language.startsWith("zh") ? "执行记录" : "Execution records"}</ChatToolbarButton>} />
+    <div className="task-conversation-surface"><PluginFrontend panel request={{id: taskFrontend.id, sessionId: conversation.id, resource: taskSource.taskId, locale: i18n.language}} /></div>
+    <ToolApprovals sessionId={conversation.id} onPendingChange={scrollToPending} />
+  </section>;
   return (
     <section
       className={`workspace${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
@@ -374,6 +385,7 @@ export function ChatWorkspace({
           void onOpenBranchSource(conversation.branchedFrom!).catch(cause => setError(String(cause)));
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
       </>} actions={<>
+          {taskSource && taskFrontend && <ChatToolbarButton onClick={() => setTaskTranscript(false)}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "任务对话" : "Task conversation"}</ChatToolbarButton>}
           <PluginHeaderSlot />
           <PluginOverlaySlot />
           {stageDescriptor?.stage && (
@@ -522,12 +534,12 @@ export function ChatWorkspace({
               />
             )}
             <ConversationMessages
-              deletion={conversation && !conversation.delegationSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
+              deletion={conversation && !conversation.delegationSource && !taskSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
               bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
                 await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
                 await onRefresh();
               } } : undefined}
-              onQuote={conversation?.delegationSource ? undefined : (message, mode = "quote") => {
+              onQuote={conversation?.delegationSource || taskSource ? undefined : (message, mode = "quote") => {
                 if (mode === "regenerate") {
                   const history = conversation?.messages ?? [];
                   const index = history.findIndex(item => item.id === message.id);
@@ -604,7 +616,7 @@ export function ChatWorkspace({
           />
         )}
       </MessageScroller>
-      {conversation?.toolExecution && !running && (
+      {conversation?.toolExecution && !taskSource && !running && (
         <div className="execution-recovery" role="status">
           <strong>{t("conversation.recoveryTitle")}</strong>
           <p>
@@ -623,7 +635,7 @@ export function ChatWorkspace({
           </button>
         </div>
       )}
-      {conversation?.delegationSource ? <div className="child-conversation-controls">
+      {taskSource ? <div className="child-conversation-controls"><button type="button" onClick={() => taskFrontend ? setTaskTranscript(false) : onOpenScheduledTask(taskSource)}>{i18n.language.startsWith("zh") ? "返回任务问答" : "Return to task questions"}</button></div> : conversation?.delegationSource ? <div className="child-conversation-controls">
         <p>{t("conversation.childManaged")}</p>
         {running && stream.runId && <button type="button" onClick={() => void runApi.cancel(stream.runId!).catch(cause => setError(String(cause)))}>{t("conversation.stopChild")}</button>}
       </div> : <ChatComposerDock

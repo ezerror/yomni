@@ -141,6 +141,12 @@ export function registerPluginUiIpc(
     const contribution = plugins
       .uiList(project.id)
       .find((item) => item.id === request.id);
+    if (contribution?.slot === "workbench") {
+      const source = conversation.scheduledSource;
+      if (!conversation.delegateExecution || conversation.delegationSource || source?.owner !== contribution.owner || source.workbenchId !== contribution.id || source.projectId !== project.id || request.tool || request.toolCallId || request.approvalId)
+        throw new Error("Invalid task conversation workbench request");
+      request.resource = source.taskId;
+    }
     if (contribution?.slot === "tool.result") {
       if (!request.toolCallId)
         throw new Error("Tool renderer requires a tool call ID");

@@ -109,3 +109,7 @@
 
 .child-conversation-controls p { color: var(--mu-muted); }
 .child-conversation-controls { padding: 12px 20px; border-top: 1px solid var(--mu-line); }
+.workspace.task-conversation-workspace { display: grid; grid-template-rows: 52px minmax(0, 1fr) auto; min-height: 0; }
+/* Keep native bounds inside clipped ancestors at fractional display scales. */
+.task-conversation-surface { min-height: 0; display: flex; padding: 1px; box-sizing: border-box; }
+.task-conversation-surface > .plugin-frontend.panel { flex: 1; min-width: 0; height: auto; }
