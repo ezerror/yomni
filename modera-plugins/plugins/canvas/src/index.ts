@@ -63,6 +63,21 @@ export const activate: PluginModule["activate"] = async host => {
     const { text } = compileNativeContext(graph.turns, graph.edges, canvas.references ?? [], targetId, attachments);
     return { text, title: graph.turns.find(turn => turn.sessionId === source.sessionId && turn.id === source.messageId)!.question.slice(0, 200), revision: createHash("sha256").update(text).digest("hex"), truncated: false };
   }
+  async function resolveMaterial(resourceId: string | undefined, context: ToolContext) {
+    const source = z.object({ canvasId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict().parse(JSON.parse(resourceId ?? "{}"));
+    const available = async () => {
+      context.signal.throwIfAborted();
+      const canvas = (await store.read()).nativeCanvases?.find(item => item.id === source.canvasId && item.projectId === context.projectId && !item.archived);
+      if (!canvas?.materials?.some(item => item.attachmentId === source.attachmentId)) throw new Error("Material source unavailable in this project canvas");
+    };
+    await available();
+    const evidence = z.object({ attachment: z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }), text: z.string().max(1000000), revision: z.string().regex(/^[0-9a-f]{64}$/), truncated: z.boolean() }).parse(await host.history!.execute({ action: "material", attachmentId: source.attachmentId }, context));
+    await available();
+    if (evidence.attachment.id !== source.attachmentId || evidence.truncated || !evidence.text.trim()) throw new Error("Material context is unavailable or incomplete");
+    const text = `Material: ${evidence.attachment.name}\nSource revision: ${evidence.revision}\n${evidence.text}`;
+    if (text.length > 40000) throw new Error("Material context exceeds budget");
+    return { title: evidence.attachment.name, text, revision: createHash("sha256").update(text).digest("hex"), truncated: false };
+  }
   return { composer: [{
     id: "modera.canvas.nodes", title: "Canvas nodes", kind: "mentionProvider", aliases: ["canvas", "node"], requiredPermissions: ["history.read", "storage.read"],
     async search(request, context) {
@@ -89,6 +104,32 @@ export const activate: PluginModule["activate"] = async host => {
     },
     async resolve(request, context) {
       const { text, revision, truncated } = await resolveNode(request.resourceId, context);
+      return { text, revision, truncated };
+    },
+  }, {
+    id: "modera.canvas.materials", title: "Canvas materials", kind: "mentionProvider", aliases: ["material", "file"], requiredPermissions: ["history.read", "storage.read"],
+    async search(request, context) {
+      const state = await store.read();
+      const active = state.activeCanvases?.find(item => item.projectId === context.projectId);
+      const canvas = state.nativeCanvases?.find(item => item.id === active?.canvasId && item.projectId === context.projectId && !item.archived);
+      const items: { id: string; title: string; description: string }[] = [];
+      const query = request.query.toLocaleLowerCase();
+      for (const material of canvas?.materials ?? []) {
+        context.signal.throwIfAborted();
+        const metadata = z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }).parse(await host.history!.execute({ action: "material", attachmentId: material.attachmentId, mode: "metadata" }, context));
+        if (metadata.id !== material.attachmentId) throw new Error("Material source identity changed");
+        if (!metadata.name.toLocaleLowerCase().includes(query)) continue;
+        items.push({ id: JSON.stringify({ canvasId: canvas!.id, attachmentId: metadata.id }), title: metadata.name.slice(0, 200), description: canvas!.title });
+        if (items.length >= 50) break;
+      }
+      return { items };
+    },
+    async execute(request, context) {
+      const source = await resolveMaterial(request.resourceId, context);
+      return [{ type: "context", reference: { providerId: "modera.canvas.materials", resourceId: request.resourceId!, title: source.title.slice(0, 200), revision: source.revision } }];
+    },
+    async resolve(request, context) {
+      const { text, revision, truncated } = await resolveMaterial(request.resourceId, context);
       return { text, revision, truncated };
     },
   }], ui: [{

@@ -96,6 +96,68 @@ test("native material metadata survives paginated history without becoming plugi
   expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
 });
 
+test("independent material mentions resolve native evidence, revisions and canvas membership without execution", async () => {
+  const f = await setup();
+  const data = (await f.render()).data as any;
+  const attachmentId = "21f267b8-293d-4aa5-97ac-3b460485c983";
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  await f.ui.act!({ id: "materials.add", value: JSON.stringify({ canvasId: data.canvasId, attachmentIds: [attachmentId], x: 0, y: 0 }) }, f.context, request);
+  let text = "Verified independent material.", revision = "a".repeat(64), truncated = false, returnedId = attachmentId;
+  f.history.execute.mockImplementation(async command => {
+    expect(command.action).toBe("material");
+    expect(command.attachmentId).toBe(attachmentId);
+    const attachment = { id: returnedId, name: "Evidence.txt", mimeType: "text/plain", size: 30 };
+    return (command.mode === "metadata" ? attachment : { attachment, text, revision, truncated }) as unknown as HistoryConversationPage;
+  });
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.materials")!;
+  const found = await provider.search!({ locale: "en", query: "evidence" }, f.context);
+  expect(found.items).toHaveLength(1);
+  expect(found.items[0]!.title).toBe("Evidence.txt");
+  expect(f.history.execute.mock.calls[0]![0].mode).toBe("metadata");
+  const resource = { locale: "en", query: "", resourceId: found.items[0]!.id };
+  const edits = await provider.execute!(resource, f.context);
+  expect(edits[0]).toMatchObject({ type: "context", reference: { providerId: "modera.canvas.materials" } });
+  const original = await provider.resolve!(resource, f.context);
+  expect(Object.keys(original).sort()).toEqual(["revision", "text", "truncated"]);
+  expect(original.text).toContain("Verified independent material.");
+  expect(original.text).toContain(`Source revision: ${revision}`);
+  revision = "b".repeat(64);
+  expect((await provider.resolve!(resource, f.context)).revision).not.toBe(original.revision);
+  await expect(provider.resolve!(resource, { ...f.context, projectId: "other" })).rejects.toThrow("this project canvas");
+  truncated = true;
+  await expect(provider.resolve!(resource, f.context)).rejects.toThrow("incomplete");
+  truncated = false; text = " ";
+  await expect(provider.resolve!(resource, f.context)).rejects.toThrow("incomplete");
+  text = "x".repeat(40000);
+  await expect(provider.resolve!(resource, f.context)).rejects.toThrow("budget");
+  text = "valid"; returnedId = "018e2264-2d1b-4cb7-b277-1e6132e800d1";
+  await expect(provider.resolve!(resource, f.context)).rejects.toThrow("incomplete");
+  returnedId = attachmentId;
+  await f.ui.act!({ id: "materials.remove", value: JSON.stringify({ canvasId: data.canvasId, attachmentId }) }, f.context, request);
+  await expect(provider.resolve!(resource, f.context)).rejects.toThrow("unavailable");
+  expect(await readFile(join(f.path, "canvas.json"), "utf8")).not.toContain("Verified independent");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("material mentions fit the public title limit and reject membership removed during extraction", async () => {
+  const f = await setup(), data = (await f.render()).data as any;
+  const attachmentId = "21f267b8-293d-4aa5-97ac-3b460485c983";
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  await f.ui.act!({ id: "materials.add", value: JSON.stringify({ canvasId: data.canvasId, attachmentIds: [attachmentId], x: 0, y: 0 }) }, f.context, request);
+  const attachment = { id: attachmentId, name: "x".repeat(250) + ".txt" };
+  f.history.execute.mockImplementation(async command => (command.mode === "metadata" ? attachment : { attachment, text: "evidence", revision: "a".repeat(64), truncated: false }) as unknown as HistoryConversationPage);
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.materials")!;
+  const found = await provider.search!({ locale: "en", query: "" }, f.context);
+  expect(found.items[0]!.title).toHaveLength(200);
+  const resource = { locale: "en", query: "", resourceId: found.items[0]!.id };
+  expect((await provider.execute!(resource, f.context))[0]).toMatchObject({ reference: { title: attachment.name.slice(0, 200) } });
+  f.history.execute.mockImplementationOnce(async () => {
+    await f.ui.act!({ id: "materials.remove", value: JSON.stringify({ canvasId: data.canvasId, attachmentId }) }, f.context, request);
+    return { attachment, text: "stale", revision: "a".repeat(64), truncated: false } as unknown as HistoryConversationPage;
+  });
+  await expect(provider.resolve!(resource, f.context)).rejects.toThrow("unavailable");
+});
+
 test("automatic linked follow-up retains a blocking reference when attachment evidence is unresolved", async () => {
   const fixture = await setup();
   Object.assign(fixture.records.get("one")!.messages[0]!, { attachments: [{ id: "native-file", name: "Evidence.pdf", mimeType: "application/pdf", size: 100 }] });
