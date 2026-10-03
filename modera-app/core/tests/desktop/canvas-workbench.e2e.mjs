@@ -713,6 +713,7 @@ try {
   assert.equal(summaryNative.delegationSource,undefined);
   assert.equal(summaryNative.scheduledSource,undefined);
   const summaryPrompt = summaryNative.messages.filter(message=>message.role==="user").at(-1).content;
+  const summaryTurnKey = `${summarySessionId}:${summaryNative.messages.filter(message=>message.role==="user").at(-1).id}`;
   assert.ok(summaryPrompt.includes("请总结材料"));
   assert.ok(summaryPrompt.includes("Independent DOCX material"));
   assert.ok(JSON.stringify(requests.at(-1)).includes("请总结材料"));
@@ -724,11 +725,13 @@ try {
   assert.equal(requests.length,beforeBusyRequest);
   await page.getByRole("button",{name:"停止",exact:true}).click();
   await expect.poll(async ()=>(await record(summarySessionId)).value.run.status).toBe("cancelled");
+  await expect.poll(() => inspect(`document.querySelector(${JSON.stringify(`[data-id="${summaryTurnKey}"] .cv-turn-status`)})?.textContent`)).toContain("已停止");
   const wrongWorkspaceError = await inspect(`window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(originalCanvas)},content:'Do not change canvas',references:[]}).then(()=>null,error=>String(error))`);
   assert.ok(wrongWorkspaceError.includes("workspace changed"));
   assert.equal(requests.length,beforeBusyRequest);
   stage = "material-selection-native-start";
   await page.getByRole("button",{name:"关闭会话详情",exact:true}).click();
+  await expect.poll(() => inspect(`document.querySelector(${JSON.stringify(`[data-id="${summaryTurnKey}"] .cv-turn-status`)})?.textContent`)).toContain("已停止");
   await inspect(`document.querySelector('[data-id="standalone:${summaryMaterialId}"] button[aria-label="阅读材料"]').click()`);
   await expect.poll(() => inspect("document.querySelector('.cv-material-reader pre')?.textContent")).toContain("Independent DOCX material");
   assert.equal(await inspect("Array.from(document.querySelectorAll('.cv-turn > h3')).some(node=>node.textContent.includes('[Context:'))"),false);
