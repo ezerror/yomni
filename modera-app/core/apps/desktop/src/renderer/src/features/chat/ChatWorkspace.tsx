@@ -361,7 +361,7 @@ export function ChatWorkspace({
     const sendingAttachments = override === undefined ? attachments : [];
     const sourceMessageId = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
     const graphReference = workbenchView && conversation ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceMessageId)?.reference : undefined;
-    const sendingReferences = [...new Map([...(override === undefined ? references : []), ...(graphReference ? [graphReference] : [])].map(reference => [JSON.stringify([reference.providerId, reference.resourceId]), reference])).values()];
+    const sendingReferences = [...(override === undefined ? references : []), ...(graphReference ? [graphReference] : [])];
     if (override === undefined) {
       setInput("");
       setAttachments([]);
