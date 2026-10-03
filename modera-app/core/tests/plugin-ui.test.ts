@@ -14,6 +14,13 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+it("native conversation requests require an explicit workbench and model generation grant", () => {
+  const contribution = { id: "example.canvas.home", slot: "workbench" as const, frontend: "home", workbench: { title: "Canvas" }, conversationView: { title: "Canvas", placement: "workbench" as const, nativeRequests: true }, requiredPermissions: ["history.read" as const, "models.generate" as const], render: async () => ({ title: "Canvas", children: [] }) };
+  const registry = new UiRegistry(() => true);
+  registry.register("example.canvas", contribution, context.signal);
+  expect(registry.list("p")[0]?.conversationView?.nativeRequests).toBe(true);
+  for (const invalid of [{ ...contribution, requiredPermissions: ["history.read" as const] }, { ...contribution, conversationView: { ...contribution.conversationView, placement: "conversation" as const } }]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow("Native requests");
+});
 it("independent material workbenches explicitly require history and storage grants", () => {
   let available = true;
   const registry = new UiRegistry(() => available);

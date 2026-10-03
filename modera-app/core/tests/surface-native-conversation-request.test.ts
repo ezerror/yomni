@@ -1,0 +1,68 @@
+import { expect, test, vi } from "vitest";
+vi.mock("electron", () => ({ BrowserWindow: {}, WebContentsView: class {}, dialog: {}, session: {} }));
+import { SurfaceService } from "../apps/desktop/src/main/plugin-surfaces/surface-service";
+import { NativeConversationRequests } from "../apps/desktop/src/main/plugin-surfaces/native-conversation-requests";
+
+function fixture() {
+  const service = Object.create(SurfaceService.prototype);
+  const sender = {}, send = vi.fn();
+  const parent = { id: 1, isDestroyed: vi.fn(() => false), webContents: { send } };
+  const entry = { id: "surface", owner: "plugin", projectId: "project", visible: true, slot: "workbench", request: { id: "plugin.canvas", projectId: "project", sessionId: "session", locale: "en" }, view: { webContents: sender }, parent };
+  const descriptor = { id: "plugin.canvas", owner: "plugin", conversationView: { placement: "workbench", nativeRequests: true } };
+  const plugins = { uiList: vi.fn(() => [descriptor]), canReadHistory: vi.fn(() => true), composerList: vi.fn(() => [{ id: "plugin.materials", owner: "plugin" }]) };
+  const entries = new Map([[entry.id, entry]]);
+  const requestUi = vi.fn(async () => ({ conversationView: { workspaceKey: "canvas" } }));
+  Object.assign(service, { entries, plugins, requestUi, nativeRequests: new NativeConversationRequests() });
+  const input = { workspaceKey: "canvas", content: "Summarize", references: [{ providerId: "plugin.materials", resourceId: "source", title: "Material" }] };
+  return { service, sender, parent, entry, entries, descriptor, plugins, requestUi, send, input };
+}
+test("native conversation requests bind project and workbench, revalidate workspace, and complete through parent", async () => {
+  const f = fixture(), result = f.service.requestConversation(f.sender as never, f.input);
+  await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
+  const request = f.send.mock.calls[0]![1];
+  expect(request).toMatchObject({ ...f.input, projectId: "project", workbenchId: "plugin.canvas" });
+  await f.service.claimConversationRequest(f.parent as never, request.requestId);
+  expect(f.requestUi).toHaveBeenCalledTimes(2);
+  f.service.completeConversationRequest(f.parent as never, request.requestId);
+  await result;
+});
+test("unknown/hidden guests, undeclared capability and foreign references cannot request native execution", async () => {
+  for (const reason of ["unknown", "hidden", "capability", "grant", "reference", "workspace"] as const) {
+    const f = fixture();
+    if (reason === "unknown") f.entries.clear();
+    if (reason === "hidden") f.entry.visible = false;
+    if (reason === "capability") f.descriptor.conversationView.nativeRequests = false;
+    if (reason === "grant") f.plugins.canReadHistory.mockReturnValue(false);
+    if (reason === "reference") f.input.references[0]!.providerId = "foreign.materials";
+    if (reason === "workspace") f.requestUi.mockResolvedValue({ conversationView: { workspaceKey: "other" } });
+    await expect(f.service.requestConversation(f.sender as never, f.input)).rejects.toThrow();
+    expect(f.send).not.toHaveBeenCalled();
+  }
+});
+test("workspace switching or contribution revocation after dispatch prevents claim", async () => {
+  for (const reason of ["workspace", "capability", "surface"] as const) {
+    const f = fixture(), result = f.service.requestConversation(f.sender as never, f.input);
+    const rejected = expect(result).rejects.toThrow();
+    await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
+    if (reason === "workspace") f.requestUi.mockResolvedValue({ conversationView: { workspaceKey: "other" } });
+    if (reason === "capability") f.descriptor.conversationView.nativeRequests = false;
+    if (reason === "surface") f.entries.clear();
+    await expect(f.service.claimConversationRequest(f.parent as never, f.send.mock.calls[0]![1].requestId)).rejects.toThrow();
+    await rejected;
+  }
+});
+
+test("selected material revision is owner-scoped and changing the source prevents claim", async () => {
+  const f = fixture();
+  Object.assign(f.descriptor.conversationView, { materials: true });
+  const revision = "a".repeat(64), id = "22222222-2222-4222-8222-222222222222";
+  const extractMaterial = vi.fn(async () => ({ revision }));
+  Object.assign(f.service, { attachmentFiles: { extractMaterial } });
+  const result = f.service.requestConversation(f.sender as never, { ...f.input, sourceMaterial: { id, revision } });
+  const rejected = expect(result).rejects.toThrow("source changed");
+  await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
+  expect(extractMaterial).toHaveBeenCalledWith({ owner: "plugin", projectId: "project" }, id);
+  extractMaterial.mockResolvedValueOnce({ revision: "b".repeat(64) });
+  await expect(f.service.claimConversationRequest(f.parent as never, f.send.mock.calls[0]![1].requestId)).rejects.toThrow("source changed");
+  await rejected;
+});

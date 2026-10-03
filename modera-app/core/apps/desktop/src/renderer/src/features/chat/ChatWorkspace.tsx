@@ -347,6 +347,37 @@ export function ChatWorkspace({
       return result;
     }, { unavailable: t("conversation.contextUnavailable"), changed: reference => t("conversation.contextChanged", { name: reference.title }), limit: t("conversation.contextLimit") });
   }
+  const nativeRequestGuard = useRef<(request: import("@modera/contracts").NativeConversationRequest) => void>(() => {});
+  const nativeRequestSelection = useRef(selectedModel);
+  nativeRequestSelection.current = selectedModel;
+  nativeRequestGuard.current = request => {
+    if (!workbenchView?.conversationView?.nativeRequests || request.projectId !== projectId || request.workbenchId !== workbenchView.id || request.workspaceKey !== workbenchWorkspace.current) throw new Error("Native conversation workspace changed");
+    if (running || workbenchBusy) throw new Error(i18n.language.startsWith("zh") ? "请等待当前会话执行完成。" : "Wait for the current conversation to finish.");
+    if (input.trim() || attachments.length || references.length) throw new Error(i18n.language.startsWith("zh") ? "请先发送或清空当前草稿。" : "Send or clear the current draft first.");
+    if (!modelAvailable(profiles, selectedModel)) throw new Error(i18n.language.startsWith("zh") ? "请先选择可用的执行模型。" : "Select an available execution model first.");
+  };
+  const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
+  nativeRequestHandler.current = async request => {
+    let reserved = false;
+    try {
+      nativeRequestGuard.current(request);
+      if (pendingRef.current) throw new Error("Native conversation request already pending");
+      reserved = true; pendingRef.current = true; setPending(true);
+      const content = await resolveReferences(request.content, request.references);
+      nativeRequestGuard.current(request);
+      await window.modera.surfaces.claimConversationRequest(request.requestId);
+      nativeRequestGuard.current(request);
+      onNewConversation();
+      setFocusedNativeMessage(""); setDetailOpen(true);
+      await onSend(content, nativeRequestSelection.current, []);
+      await window.modera.surfaces.completeConversationRequest(request.requestId);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setError(message);
+      await window.modera.surfaces.completeConversationRequest(request.requestId, message.slice(0, 2000) || "Native conversation request failed").catch(() => {});
+    } finally { if (reserved) { pendingRef.current = false; setPending(false); } }
+  };
+  useEffect(() => window.modera.surfaces.onConversationRequest(request => { void nativeRequestHandler.current(request); }), []);
   async function send(override?: string, timing: "after-turn" | "steer" = "after-turn"): Promise<void> {
     if (workbenchView && (running || workbenchBusy)) return;
     const content = override ?? input;

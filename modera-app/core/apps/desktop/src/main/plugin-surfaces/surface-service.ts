@@ -19,6 +19,7 @@ import type { ConversationService } from "../services/conversation-service";
 import { createFrontendView } from "./create-frontend-view";
 import { ResizeGuideService } from "./resize-guide";
 import { redactHistory } from "../services/history-redaction";
+import { NativeConversationRequests } from "./native-conversation-requests";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
 // Real-time terminal input/output uses the ownership-checked terminal port instead.
@@ -55,6 +56,33 @@ export interface Surface {
 }
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
+  private nativeRequests = new NativeConversationRequests();
+  async requestConversation(sender: WebContents, input: import("@modera/contracts").NativeConversationInput): Promise<void> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || "kind" in entry.request) throw new Error("Native conversation workbench unavailable");
+    const sourceRequest = entry.request;
+    const validateScope = () => {
+      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+      if (this.entries.get(entry.id) !== entry || entry.visible === false || entry.parent.isDestroyed() || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench unavailable");
+      if (input.sourceMaterial && (!descriptor.conversationView.materials || !this.attachmentFiles)) throw new Error("Native material source unavailable");
+      const providers = this.plugins.composerList(entry.projectId);
+      if (input.references.some(reference => !providers.some(provider => provider.id === reference.providerId && provider.owner === entry.owner))) throw new Error("Native conversation reference outside plugin scope");
+    };
+    const validate = async () => {
+      validateScope();
+      if (input.sourceMaterial) {
+        const source = await this.attachmentFiles!.extractMaterial({ owner: entry.owner, projectId: entry.projectId }, input.sourceMaterial.id);
+        if (source.revision !== input.sourceMaterial.revision) throw new Error("Material source changed; reopen the reader before asking");
+        validateScope();
+      }
+      const view = await this.requestUi({ id: sourceRequest.id, projectId: entry.projectId, sessionId: sourceRequest.sessionId, locale: sourceRequest.locale });
+      validateScope();
+      if (view.conversationView?.workspaceKey !== input.workspaceKey) throw new Error("Native conversation workspace changed");
+    };
+    return this.nativeRequests.request(entry.parent.id, { ...input, projectId: entry.projectId, workbenchId: entry.request.id }, validate, request => entry.parent.webContents.send("surfaces:conversation-request", request));
+  }
+  claimConversationRequest(parent: BrowserWindow, requestId: string): Promise<void> { return this.nativeRequests.claim(parent.id, requestId); }
+  completeConversationRequest(parent: BrowserWindow, requestId: string, error?: string): void { this.nativeRequests.complete(parent.id, requestId, error); }
   private materialDrops = new Set<number>();
   async importMaterials(parent: BrowserWindow, input: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void> {
     this.validateProject(input.projectId);

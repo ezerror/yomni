@@ -54,6 +54,13 @@ const api: DesktopApi = {
     upload: (files) => ipcRenderer.invoke("attachments:upload", files),
   },
   surfaces: {
+    onConversationRequest: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, request: import("@modera/contracts").NativeConversationRequest) => listener(request);
+      ipcRenderer.on("surfaces:conversation-request", handler);
+      return () => ipcRenderer.removeListener("surfaces:conversation-request", handler);
+    },
+    claimConversationRequest: id => ipcRenderer.invoke("surfaces:claim-conversation-request", id),
+    completeConversationRequest: (id, error) => ipcRenderer.invoke("surfaces:complete-conversation-request", id, error),
     importMaterials: request => ipcRenderer.invoke("surfaces:import-materials", request),
     stageDocument: (request) =>
       ipcRenderer.invoke("surfaces:stage-document", request),

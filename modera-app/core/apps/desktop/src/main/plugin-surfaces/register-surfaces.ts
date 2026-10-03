@@ -12,6 +12,13 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("frontend:request-conversation", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    const input = z.object({ workspaceKey: z.string().min(1).max(200), content: z.string().trim().min(1).max(20000), sourceMaterial: z.object({ id: z.string().uuid(), revision: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(), references: z.array(z.object({ providerId: z.string().min(1).max(200), resourceId: z.string().min(1).max(200), title: z.string().min(1).max(200), revision: z.string().min(1).max(200).optional() }).strict()).max(8) }).strict().parse(value);
+    return service.requestConversation(event.sender, { workspaceKey: input.workspaceKey, content: input.content, ...(input.sourceMaterial ? { sourceMaterial: input.sourceMaterial } : {}), references: input.references.map(reference => ({ providerId: reference.providerId, resourceId: reference.resourceId, title: reference.title, ...(reference.revision ? { revision: reference.revision } : {}) })) });
+  });
+  ipcMain.handle("surfaces:claim-conversation-request", (event, id: unknown) => service.claimConversationRequest(parent(event), z.string().uuid().parse(id)));
+  ipcMain.handle("surfaces:complete-conversation-request", (event, id: unknown, error: unknown) => service.completeConversationRequest(parent(event), z.string().uuid().parse(id), z.string().min(1).max(2000).optional().parse(error)));
   const materialFiles = z.array(z.object({ name: z.string().min(1).max(255), bytes: z.instanceof(Uint8Array).refine(bytes => bytes.byteLength <= MAX_ATTACHMENT_BYTES) }).strict()).min(1).max(8);
   ipcMain.handle("surfaces:import-materials", (event, value: unknown) => {
     const input = z.object({ id: z.string().min(1).max(200), projectId: z.string().min(1).max(200), locale: z.string().min(1).max(40), files: materialFiles }).strict().parse(value);
