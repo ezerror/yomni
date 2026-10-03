@@ -52,14 +52,25 @@ try {
   const inspect = script => application.evaluate(async ({ BrowserWindow }, code) => {
     for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
       if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
-      const state = await view.webContents.executeJavaScript("window.moderaPlugin?.snapshot()").catch(() => null);
-      if (state?.view.data?.nativeConversation) return view.webContents.executeJavaScript(code);
+      const canvas = await view.webContents.executeJavaScript("!!document.querySelector('.cv-native-map')").catch(() => false);
+      if (canvas) {
+        let timeout;
+        try { return await Promise.race([view.webContents.executeJavaScript(code), new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error(`Canvas script stalled: ${code}`)), 4000); })]); }
+        finally { clearTimeout(timeout); }
+      }
     }
     return null;
   }, script);
   const snapshot = () => inspect("window.moderaPlugin.snapshot()");
   const record = id => page.evaluate(value => window.modera.conversations.get(value), id);
-  const nodes = () => inspect("document.querySelectorAll('.react-flow__node').length");
+  const nodes = () => application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      const count = await view.webContents.executeJavaScript("document.querySelector('.cv-native-map') ? document.querySelectorAll('.react-flow__node').length : null").catch(() => null);
+      if (count !== null) return count;
+    }
+    return null;
+  });
   const composer = page.locator(".composer-with-accessory textarea");
   await expect(composer).toHaveCount(1);
   await expect(page.locator(".native-detail-shell")).toBeHidden();
@@ -161,9 +172,263 @@ try {
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
   await expect.poll(nodes).toBe(4);
+  stage = "multiple-canvases";
+  await page.getByRole("button", { name: "独立新问题", exact: true }).click();
+  await expect(composer).toBeVisible();
+  await composer.fill("An independent root in the existing canvas");
+  await composer.press("Enter");
+  await expect.poll(nodes).toBe(5);
+  const independentId = (await snapshot()).conversation.sessionId;
+  assert.notEqual(independentId, historical.id);
+  await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
+  await page.getByText("Keep", { exact: true }).click();
+  await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
+  await expect.poll(async () => (await record(independentId)).value.run.status).toBe("completed");
+  assert.equal((await record(independentId)).value.messages.filter(message => message.role === "user").length, 1);
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  const originalCanvas = (await snapshot()).view.data.canvasId;
+  await inspect("document.querySelector('button[aria-label=\"新建画布\"]').click()");
+  await expect(page.locator(".workspace.native-conversation-empty")).toBeVisible();
+  await expect(composer).toBeVisible();
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
+  await composer.fill("A separate canvas question");
+  await composer.press("Enter");
+  await expect.poll(nodes).toBe(1);
+  const separateId = (await snapshot()).conversation.sessionId;
+  assert.notEqual(separateId, historical.id);
+  assert.notEqual(separateId, sourceId);
+  await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
+  await page.getByText("Keep", { exact: true }).click();
+  await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
+  await expect.poll(async () => (await record(separateId)).value.run.status).toBe("completed");
+  assert.equal((await record(separateId)).value.messages.filter(message => message.role === "user").length, 1);
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await inspect(`window.moderaPlugin.action("canvas.select", JSON.stringify({canvasId:${JSON.stringify(originalCanvas)}}))`);
+  await expect.poll(nodes, { timeout: 20000 }).toBe(5);
+  stage = "custom-selection-followup";
+  await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(composer).toBeEnabled();
+  await page.locator('[data-message-role="assistant"] .message-content').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(350);
+  await page.evaluate(() => {
+    const element = document.querySelector('[data-message-role="assistant"] .message-content');
+    const range = document.createRange(); range.selectNodeContents(element);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  });
+  const callsBeforeDraft = requests.length;
+  await page.getByRole("menuitem", { name: "带选区追问", exact: true }).click();
+  await expect(composer).toHaveValue(/> The selected evidence is verified/);
+  assert.equal(requests.length, callsBeforeDraft);
+  await expect.poll(nodes).toBe(5);
+  const selectedDraft = await composer.inputValue();
+  await composer.fill(selectedDraft + "Which assumptions support this claim?");
+  await composer.press("Enter");
+  await expect.poll(nodes).toBe(6);
+  const customId = (await snapshot()).conversation.sessionId;
+  await expect.poll(async () => (await record(customId)).value.run.status).toBe("completed");
+  const custom = (await record(customId)).value;
+  assert.equal(custom.branchedFrom.sessionId, sourceId);
+  assert.match(custom.messages.filter(message => message.role === "user").at(-1).content, /Which assumptions support this claim/);
+  assert.match(custom.messages.filter(message => message.role === "user").at(-1).content, /> The selected evidence/);
+  stage = "node-reference-request";
+  await page.getByRole("button", { name: "独立新问题", exact: true }).click();
+  await composer.fill("@Can");
+  await page.getByRole("option").filter({ hasText: "Can context be polluted?" }).first().click();
+  await expect(page.locator(".composer-mentions pre")).toContainText("The selected evidence is verified");
+  await composer.press("Enter");
+  await expect(page.locator(".attachment-chip").filter({ hasText: "Can context be polluted?" })).toBeVisible();
+  await composer.fill("Compare the cited evidence");
+  await composer.press("Enter");
+  await expect.poll(nodes, { timeout: 20000 }).toBe(7);
+  const referenceId = (await snapshot()).conversation.sessionId;
+  const cited = (await record(referenceId)).value.messages.filter(message => message.role === "user").at(-1).content;
+  assert.match(cited, /\[Context: Can context be polluted\?\]/);
+  assert.match(cited, /Answer:\nThe selected evidence is verified/);
+  assert.ok(requests.some(request => request.messages.some(message => message.role === "user" && typeof message.content === "string" && message.content.includes("Compare the cited evidence") && message.content.includes("Original answer") === false && message.content.includes("Answer:\nThe selected evidence is verified"))));
+  await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
+  await page.getByText("Keep", { exact: true }).click();
+  await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
+  await expect.poll(async () => (await record(referenceId)).value.run.status).toBe("completed");
+  stage = "reference-wire";
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await expect.poll(nodes).toBe(7);
+  const independentUser = (await record(independentId)).value.messages.find(message => message.role === "user");
+  const endpoints = [`${sourceId}:${rootUser.id}`, `${independentId}:${independentUser.id}`];
+  await inspect("document.querySelector('.react-flow__controls-fitview').click()");
+  await expect.poll(() => inspect(`(() => {const ids=${JSON.stringify(endpoints)};return ids.every(id=>{const r=document.querySelector('[data-id="'+id+'"] h3').getBoundingClientRect();return r.top>0&&r.bottom<innerHeight&&r.left>0&&r.right<innerWidth;});})()`)).toBe(true);
+  await application.evaluate(async ({ BrowserWindow }, ids) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      const points = await view.webContents.executeJavaScript(`(() => { const ids=${JSON.stringify(ids)}; return ids.map((id,index) => {const element=document.querySelector('[data-id="'+id+'"] '+(index ? '.cv-turn h3' : '.react-flow__handle.source')); if(!element) return null; const rect=element.getBoundingClientRect();return {x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)};}); })()`);
+      if (!points?.every(Boolean)) continue;
+      const [start, end] = points;
+      view.webContents.sendInputEvent({ type: "mouseMove", ...start });
+      view.webContents.sendInputEvent({ type: "mouseDown", ...start, button: "left", clickCount: 1 });
+      for (let step = 1; step <= 12; step++) {
+        view.webContents.sendInputEvent({ type: "mouseMove", x: Math.round(start.x + (end.x - start.x) * step / 12), y: Math.round(start.y + (end.y - start.y) * step / 12), modifiers: ["leftButtonDown"] });
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      view.webContents.sendInputEvent({ type: "mouseUp", ...end, button: "left", clickCount: 1 });
+      return;
+    }
+    throw Error("Reference handles unavailable");
+  }, endpoints);
+  await expect.poll(async () => (await snapshot())?.view.data.references?.length, { timeout: 15000 }).toBe(1);
+  const wired = (await snapshot()).view.data.references[0];
+  assert.equal(wired.source, endpoints[0]); assert.equal(wired.target, endpoints[1]);
+  stage = "wired-native-followup";
+  await inspect(`document.querySelector('[data-id="${endpoints[1]}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(composer).toBeEnabled();
+  await expect.poll(async () => {
+    const view = await page.evaluate(projectId => window.modera.plugins.uiRequest({ id: "modera.canvas.workbench", projectId, sessionId: "", locale: "zh-CN" }), rootState.view.data.projectId);
+    return view.conversationView.followupContexts?.length;
+  }).toBe(1);
+  await page.locator(".native-context-preview summary").click();
+  await expect(page.locator(".native-context-preview pre")).toContainText("Question:\nCan context be polluted?");
+  await page.locator(".native-context-preview summary").click();
+  const viewportTransform = () => inspect("document.querySelector('.react-flow__viewport').style.transform");
+  await expect.poll(viewportTransform).toMatch(/^translate/);
+  const viewportBeforeFollowup = await viewportTransform();
+  assert.equal(typeof viewportBeforeFollowup, "string");
+  await composer.fill("Use the connected evidence in this follow-up");
+  await composer.press("Enter");
+  await expect.poll(nodes, { timeout: 20000 }).toBe(8);
+  await expect.poll(async () => (await record(independentId)).value.run.status).toBe("completed");
+  await expect.poll(viewportTransform, { message: "A follow-up must not reframe the canvas" }).toBe(viewportBeforeFollowup);
+  const connected = (await record(independentId)).value.messages.filter(message => message.role === "user").at(-1).content;
+  assert.match(connected, /\[Context: An independent root/);
+  assert.match(connected, /Question:\nCan context be polluted\?/);
+  assert.ok(requests.some(request => request.messages.some(message => message.role === "user" && typeof message.content === "string" && message.content.includes("Use the connected evidence") && message.content.includes("Question:\nCan context be polluted?"))));
+  stage = "reference-settings";
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await inspect("document.querySelector('.react-flow__edge-interaction').dispatchEvent(new MouseEvent('click', {bubbles:true}))");
+  await inspect("(() => {const edge=Array.from(document.querySelectorAll('.react-flow__edge')).find(element => element.getAttribute('data-id')?.startsWith('reference:'));if(!edge)throw Error('Reference edge missing');edge.querySelector('.react-flow__edge-interaction').dispatchEvent(new MouseEvent('click',{bubbles:true}));})()");
+  await expect.poll(() => inspect("!!document.querySelector('select[aria-label=\"引用范围\"]')")).toBe(true);
+  await inspect("(() => {const select=document.querySelector('select[aria-label=\"引用范围\"]');select.value='full';select.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await expect.poll(async () => (await snapshot()).view.data.references[0].depth).toBe("full");
+  await inspect("document.querySelector('.cv-reference-tools input[type=checkbox]').click()");
+  await expect.poll(async () => (await snapshot()).view.data.references[0].excluded).toBe(true);
+  const excludedContext = await page.evaluate(async ({ projectId, canvasId, sessionId, messageId }) => window.modera.composer.call({ projectId, id: "modera.canvas.nodes", operation: "resolve", request: { locale: "en", query: "", resourceId: JSON.stringify({ canvasId, sessionId, messageId }) } }), { projectId: rootState.view.data.projectId, canvasId: originalCanvas, sessionId: independentId, messageId: independentUser.id });
+  assert.equal(excludedContext.text.includes("Question:\nCan context be polluted?"), false);
+  await inspect("document.querySelector('button[aria-label=\"删除引用\"]').click()");
+  await expect.poll(async () => (await snapshot()).view.data.references.length).toBe(0);
+  stage = "blank-wire-continuation";
+  await inspect("document.querySelector('.react-flow__controls-fitview').click()");
+  const tail = (await record(independentId)).value.messages.filter(message => message.role === "user").at(-1);
+  await application.evaluate(async ({ BrowserWindow }, sourceId) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      const points = await view.webContents.executeJavaScript(`(() => {const handle=document.querySelector('[data-id="'+${JSON.stringify(sourceId)}+'"] .react-flow__handle.source');if(!handle)return null;const r=handle.getBoundingClientRect();for(let y=innerHeight-40;y>100;y-=80)for(let x=innerWidth-40;x>80;x-=100){const hit=document.elementFromPoint(x,y);if(hit?.classList.contains('react-flow__pane'))return [{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)},{x,y}];}return null;})()`);
+      if (!points) continue;
+      const [start, end] = points;
+      view.webContents.sendInputEvent({type:"mouseMove",...start});
+      view.webContents.sendInputEvent({type:"mouseDown",...start,button:"left",clickCount:1});
+      for(let step=1;step<=12;step++){view.webContents.sendInputEvent({type:"mouseMove",x:Math.round(start.x+(end.x-start.x)*step/12),y:Math.round(start.y+(end.y-start.y)*step/12),modifiers:["leftButtonDown"]});await new Promise(resolve=>setTimeout(resolve,20));}
+      view.webContents.sendInputEvent({type:"mouseUp",...end,button:"left",clickCount:1});
+      return;
+    }
+    throw Error("Blank drop surface unavailable");
+  }, `${independentId}:${tail.id}`);
+  await expect(composer).toBeVisible();
+  await expect.poll(async () => !!(await snapshot())?.view.data.pendingContinuation).toBe(true);
+  const pendingDrop = (await snapshot()).view.data.pendingContinuation;
+  await expect.poll(nodes).toBe(8);
+  await composer.evaluate(element => {
+    const transfer = new DataTransfer(); transfer.items.add(new File(["Verified canvas evidence."], "Canvas evidence.txt", { type: "text/plain" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole("button", { name: "移除 Canvas evidence.txt", exact: true })).toBeVisible();
+  await composer.fill("Continue at the dropped position"); await composer.press("Enter");
+  await expect.poll(nodes, {timeout:20000}).toBe(10);
+  await expect.poll(async () => (await record(independentId)).value.run.status).toBe("completed");
+  const droppedUser = (await record(independentId)).value.messages.filter(message => message.role === "user").at(-1);
+  assert.equal(droppedUser.attachments[0].name, "Canvas evidence.txt");
+  await expect.poll(() => inspect("document.querySelector('.cv-material h3')?.textContent")).toBe("Canvas evidence.txt");
+  const droppedKey = `${independentId}:${droppedUser.id}`;
+  await expect.poll(async () => (await snapshot()).view.data.positions.find(position => position.id === droppedKey)).toEqual({id:droppedKey,x:pendingDrop.x,y:pendingDrop.y});
+  assert.equal((await snapshot()).view.data.pendingContinuation, undefined);
+  await expect.poll(() => inspect(`(() => {const matrix=new DOMMatrixReadOnly(getComputedStyle(document.querySelector('[data-id="${droppedKey}"]')).transform);return Math.abs(matrix.m41-${pendingDrop.x})<0.02 && Math.abs(matrix.m42-${pendingDrop.y})<0.02;})()`)).toBe(true);
+  stage = "canvas-library";
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await inspect("document.querySelector('.cv-canvas-manager > button').click()");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-canvas-menu')")).toBe(true);
+  await inspect("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-canvas-menu')")).toBe(false);
+  await inspect("document.querySelector('.cv-canvas-manager > button').click()");
+  await inspect("document.querySelector('.react-flow__pane').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-canvas-menu')")).toBe(false);
+  await inspect("document.querySelector('.cv-canvas-manager > button').click()");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-canvas-menu')")).toBe(true);
+  await inspect("Array.from(document.querySelectorAll('.cv-canvas-menu > button')).find(button=>button.textContent==='重命名').click()");
+  await inspect("(() => {const input=document.querySelector('input[aria-label=\"画布名称\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Research canvas');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await expect.poll(() => inspect("document.querySelector('input[aria-label=\"画布名称\"]').value")).toBe("Research canvas");
+  await inspect("document.querySelector('.cv-canvas-menu form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))");
+  await expect.poll(async () => (await snapshot())?.view.data.canvasTitle).toBe("Research canvas");
+  stage = "canvas-library-archive";
+  await inspect("document.querySelector('.cv-canvas-manager > button').click()");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-canvas-menu')")).toBe(true);
+  await inspect("Array.from(document.querySelectorAll('.cv-canvas-menu > button')).find(button=>button.textContent==='归档').click()");
+  await expect.poll(async () => (await snapshot())?.view.data.canvasId).not.toBe(originalCanvas);
+  await expect.poll(async () => (await snapshot())?.conversation.sessionId).toBe("");
+  stage = "canvas-library-browse";
+  await inspect("document.querySelector('.cv-canvas-manager > button').click()");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-canvas-menu')")).toBe(true);
+  assert.equal(await inspect("Array.from(document.querySelectorAll('.cv-canvas-menu > button')).some(button=>button.textContent==='Research canvas')"), false);
+  await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      view.webContents.on("console-message", (_event, level, message) => console.error("Canvas console", level, message));
+      const point = await view.webContents.executeJavaScript("(() => {const button=Array.from(document.querySelectorAll('.cv-canvas-menu > button')).find(button=>button.textContent==='全部画布');if(!button)return null;const r=button.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()");
+      if (!point) continue;
+      view.webContents.sendInputEvent({type:"mouseMove",...point});
+      view.webContents.sendInputEvent({type:"mouseDown",...point,button:"left",clickCount:1});
+      view.webContents.sendInputEvent({type:"mouseUp",...point,button:"left",clickCount:1});
+      return;
+    }
+    throw Error("Canvas library button unavailable");
+  });
+  stage = "canvas-library-open";
+  await expect.poll(() => inspect("!!document.querySelector('.cv-canvas-library')")).toBe(true);
+  await inspect("document.querySelectorAll('.cv-library-tabs button')[1].click()");
+  stage = "canvas-library-search";
+  await expect.poll(() => inspect("document.querySelector('.cv-library-list').textContent")).toContain("Research canvas");
+  await inspect("(() => {const input=document.querySelector('input[aria-label=\"搜索画布\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'missing-topic');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await expect.poll(() => inspect("document.querySelector('.cv-library-list').textContent")).toContain("没有匹配的画布");
+  await inspect("(() => {const input=document.querySelector('input[aria-label=\"搜索画布\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Research');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await expect.poll(() => inspect("document.querySelectorAll('.cv-library-open').length")).toBe(1);
+  await expect.poll(() => inspect("document.querySelector('.cv-library-list').textContent")).toContain("Research canvas");
+  await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+  const libraryImage = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:") && await view.webContents.executeJavaScript("!!document.querySelector('.cv-canvas-library')")) {
+        await view.webContents.capturePage();
+        await new Promise(resolve=>setTimeout(resolve,250));
+        return (await view.webContents.capturePage()).toPNG().toString("base64");
+      }
+    }
+  });
+  assert.ok(libraryImage); await writeFile(join(artifacts,"canvas-library.png"),Buffer.from(libraryImage,"base64"));
+  stage = "canvas-library-restore";
+  await inspect("document.querySelector('.cv-library-open').click()");
+  await expect.poll(async () => (await snapshot())?.view.data.canvasId).toBe(originalCanvas);
+  await expect.poll(nodes).toBe(10);
+  assert.equal((await snapshot()).view.data.canvases.find(canvas=>canvas.id===originalCanvas).archived,false);
+  assert.ok((await record(sourceId)).value.messages.length > 0);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
+  if (application) {
+    const surfaces = await application.evaluate(async ({ BrowserWindow }) => {
+      const result = [];
+      for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+        if (!view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+        result.push({ visible: view.getVisible(), bounds: view.getBounds(), snapshot: await view.webContents.executeJavaScript("window.moderaPlugin?.snapshot()").catch(cause => String(cause)), nodes: await view.webContents.executeJavaScript("Array.from(document.querySelectorAll('.react-flow__node')).map(node => ({id:node.dataset.id,text:node.innerText}))").catch(cause => String(cause)), text: await view.webContents.executeJavaScript("document.body.innerText").catch(cause => String(cause)) });
+      }
+      return result;
+    }).catch(cause => String(cause));
+    await writeFile(join(artifacts, "failure-surfaces.json"), JSON.stringify(surfaces, null, 2));
+  }
   const page = application?.windows()[0];
   if (page) await page.screenshot({ path: join(artifacts, "failure.png"), timeout: 5000 }).catch(() => {});
   await writeFile(join(artifacts, "failure.json"), JSON.stringify({ stage, error: String(error), requests }, null, 2)); throw error;
