@@ -26,6 +26,8 @@ import type {
 } from "@modera/contracts";
 import { localizeMetadata } from "@modera/contracts";
 import { ChatComposer } from "./ChatComposer";
+import { ModelMenu } from "./ModelMenu";
+import { readWorkbenchModel, workbenchModelKey, writeWorkbenchModel } from "./workbench-model";
 import { QueuedInputs } from "./QueuedInputs";
 import { useComposerDraft } from "./useComposerDraft";
 import { modelAvailable } from "./model-availability";
@@ -35,7 +37,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X, RotateCcw } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -104,6 +106,17 @@ export function ChatWorkspace({
   const { descriptors, tools, revisions } = usePluginUi();
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
   const workbenchWorkspace = useRef<string | undefined>(undefined);
+  const [workbenchBinding, setWorkbenchBinding] = useState<{ projectId: string; contributionId: string; workspaceKey: string }>();
+  const [, refreshWorkbenchModel] = useState(0);
+  const modelKey = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id ? workbenchModelKey(projectId, workbenchView.id, workbenchBinding.workspaceKey) : undefined;
+  const workbenchModel = modelKey ? readWorkbenchModel(modelKey) : undefined;
+  const nextModel = workbenchModel ?? selectedModel;
+  const changeSelection = (value: ModelSelection) => {
+    if (!workbenchView) { onSelection(value); return; }
+    if (!modelKey) return;
+    try { writeWorkbenchModel(modelKey, value); refreshWorkbenchModel(value => value + 1); }
+    catch (cause) { setError(String(cause)); }
+  };
   const followupContexts = useRef<NonNullable<NonNullable<import("@modera/contracts").PluginUiView["conversationView"]>["followupContexts"]>>([]);
   const [visibleFollowupContexts, setVisibleFollowupContexts] = useState(followupContexts.current);
   const [contextPreview, setContextPreview] = useState<{ key: string; text: string; error: string; loading: boolean }>();
@@ -124,6 +137,7 @@ export function ChatWorkspace({
           onNewConversation();
         }
         workbenchWorkspace.current = key;
+        setWorkbenchBinding(key ? { projectId, contributionId: workbenchView.id, workspaceKey: key } : undefined);
       }
     }).catch(() => { if (alive) setWorkbenchHasContent(true); });
     return () => { alive = false; };
@@ -133,7 +147,7 @@ export function ChatWorkspace({
   const conversationViews = descriptors.filter(item => item.conversationView && item.conversationView.placement !== "workbench" && item.slot === "workbench" && item.frontend);
   const activeConversationView = workbenchView ?? conversationViews.find(item => item.id === conversationViewId);
   const roleExecution = conversation?.delegateExecution;
-  const selection = roleExecution?.selection ?? selectedModel;
+  const selection = roleExecution?.selection ?? (workbenchView ? nextModel : selectedModel);
   const nativeRoleTask = !!roleExecution && !conversation.delegationSource && conversation.scheduledSource?.conversationMode === "native";
   const roleName = roleExecution?.roleName?.trim();
   const sourceLabel = nativeRoleTask
@@ -348,13 +362,15 @@ export function ChatWorkspace({
     }, { unavailable: t("conversation.contextUnavailable"), changed: reference => t("conversation.contextChanged", { name: reference.title }), limit: t("conversation.contextLimit") });
   }
   const nativeRequestGuard = useRef<(request: import("@modera/contracts").NativeConversationRequest) => void>(() => {});
-  const nativeRequestSelection = useRef(selectedModel);
-  nativeRequestSelection.current = selectedModel;
+  const nativeRequestSelection = useRef(nextModel);
+  nativeRequestSelection.current = nextModel;
   nativeRequestGuard.current = request => {
     if (!workbenchView?.conversationView?.nativeRequests || request.projectId !== projectId || request.workbenchId !== workbenchView.id || request.workspaceKey !== workbenchWorkspace.current) throw new Error("Native conversation workspace changed");
     if (running || workbenchBusy) throw new Error(i18n.language.startsWith("zh") ? "请等待当前会话执行完成。" : "Wait for the current conversation to finish.");
     if (input.trim() || attachments.length || references.length) throw new Error(i18n.language.startsWith("zh") ? "请先发送或清空当前草稿。" : "Send or clear the current draft first.");
-    if (!modelAvailable(profiles, selectedModel)) throw new Error(i18n.language.startsWith("zh") ? "请先选择可用的执行模型。" : "Select an available execution model first.");
+    const currentModel = readWorkbenchModel(workbenchModelKey(projectId, workbenchView.id, request.workspaceKey)) ?? selectedModel;
+    nativeRequestSelection.current = currentModel;
+    if (!modelAvailable(profiles, currentModel)) throw new Error(i18n.language.startsWith("zh") ? "请先选择可用的执行模型。" : "Select an available execution model first.");
   };
   const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
   nativeRequestHandler.current = async request => {
@@ -531,6 +547,15 @@ export function ChatWorkspace({
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
       </>} actions={<>
           {conversationViewSwitch}
+          {workbenchView && !nativeEmpty && <div className="native-workbench-model" aria-label={i18n.language.startsWith("zh") ? "画布执行模型" : "Canvas execution model"}>
+            <span>{i18n.language.startsWith("zh") ? (workbenchModel ? "画布模型" : "默认模型") : (workbenchModel ? "Canvas model" : "Default model")}</span>
+            <ModelMenu profiles={profiles} selection={nextModel} disabled={!modelKey || running || workbenchBusy || pending} onChange={changeSelection} onSettings={onOpenSettings} />
+            {workbenchModel && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "恢复默认模型" : "Use default model"} aria-label={i18n.language.startsWith("zh") ? "恢复默认模型" : "Use default model"} disabled={running || workbenchBusy || pending} onClick={() => {
+              if (!modelKey) return;
+              try { writeWorkbenchModel(modelKey); refreshWorkbenchModel(value => value + 1); }
+              catch (cause) { setError(String(cause)); }
+            }}><RotateCcw size={14} /></ChatToolbarButton>}
+          </div>}
           {workbenchView && !nativeEmpty && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} aria-label={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} disabled={running || workbenchBusy || pending} onClick={() => {
             pendingFocus.current = undefined;
             setFocusedNativeMessage("");
@@ -912,7 +937,7 @@ export function ChatWorkspace({
           compacting={running && stream.compaction === "running"}
           onInput={setInput}
           selection={selection}
-          onSelection={onSelection}
+          onSelection={changeSelection}
           selectionLocked={!!roleExecution}
           profiles={profiles}
           running={running}
