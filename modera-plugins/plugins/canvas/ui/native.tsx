@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ReactFlow, ReactFlowProvider, Background, Controls, Handle, Position, applyNodeChanges, useReactFlow, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { frontend } from "@modera/plugin-sdk/react";
-import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText, Undo2, Redo2 } from "lucide-react";
 import { Dialog, UiProvider } from "@modera/ui";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -77,6 +77,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   const transcript = (snapshot as PluginSurfaceSnapshot & { conversation?: NativeTranscript }).conversation;
   const data = snapshot.view.data as { canvasId?: string; canvasTitle?: string; pendingContinuation?: { source: string }; references?: NativeReference[]; canvases?: { id: string; title: string; archived: boolean; updatedAt: number }[]; positions?: { id: string; x: number; y: number }[]; collapsedNodeIds?: string[]; transcripts?: NativeTranscript[]; warnings?: string[] };
   const positions = data.positions ?? [];
+  const history = snapshot.view.data as { undoDepth?: number; redoDepth?: number };
   const viewport = (snapshot.view.data as { viewport?: { x: number; y: number; zoom: number } }).viewport;
   const positionSignature = JSON.stringify(positions);
   const appliedPositions = useRef("");
@@ -125,6 +126,19 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     catch (cause) { setError(String(cause)); }
     finally { setBusy(false); }
   };
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable]:not([contenteditable='false']), [role='dialog']") || document.querySelector("[role='dialog']") || !data.canvasId || busy) return;
+      const direction = event.shiftKey ? "redo" : "undo";
+      if (!(direction === "undo" ? history.undoDepth : history.redoDepth)) return;
+      event.preventDefault();
+      void manage(`display.${direction}`, { canvasId: data.canvasId });
+    };
+    document.addEventListener("keydown", keydown);
+    return () => document.removeEventListener("keydown", keydown);
+  }, [data.canvasId, busy, history.undoDepth, history.redoDepth]);
   const savedCollapse = JSON.stringify(data.collapsedNodeIds ?? []);
   useEffect(() => setCollapsed(JSON.parse(savedCollapse)), [savedCollapse]);
   const previousTurns = useRef<Set<string> | undefined>(undefined);
@@ -151,11 +165,12 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     appliedPositions.current = positionSignature;
     setNodes(current => graph.turns.flatMap<DisplayNode>(turn => {
       const id = turnKey(turn), saved = positions.find(position => position.id === id), existing = current.find(node => node.id === id);
-      const position = saved && positionsChanged ? { x: saved.x, y: saved.y } : existing?.position ?? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!);
+      const position = positionsChanged ? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!) : existing?.position ?? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!);
       const display = { turn, zh, branch: graph.edges.some(edge => edge.target === id && edge.branch), collapsed: collapsed.includes(id), focus: () => focus(turn), toggle: () => toggle(id) };
       const materials: MaterialNode[] = (turn.attachments ?? []).map((attachment, index) => {
         const materialId = `material:${id}:${attachment.id}`, savedMaterial = positions.find(item => item.id === materialId), existingMaterial = current.find(item => item.id === materialId);
-        return { id: materialId, type: "material", position: savedMaterial && positionsChanged ? savedMaterial : existingMaterial?.position ?? savedMaterial ?? { x: position.x + 420, y: position.y + index * 190 }, data: { ...display, attachment }, ...(existingMaterial?.selected ? { selected: true } : {}) };
+        const defaultPosition = { x: position.x + 420, y: position.y + index * 190 };
+        return { id: materialId, type: "material", position: positionsChanged ? savedMaterial ?? defaultPosition : existingMaterial?.position ?? savedMaterial ?? defaultPosition, data: { ...display, attachment }, ...(existingMaterial?.selected ? { selected: true } : {}) };
       });
       return [{ id, type: "turn", position, data: display, ...(existing?.selected ? { selected: true } : {}) }, ...materials];
     }));
@@ -176,6 +191,8 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     {data.canvasId && <div className="cv-canvas-manager" ref={managerRef}>
       <button type="button" disabled={busy} onClick={() => setManaging(value => !value)} aria-expanded={managing}><MessageSquare size={15} /><span>{data.canvasTitle}</span><ChevronDown size={14} /></button>
       <button type="button" disabled={busy} title={zh ? "新建画布" : "New canvas"} aria-label={zh ? "新建画布" : "New canvas"} onClick={() => void manage("canvas.create", { title: zh ? "未命名画布" : "Untitled" })}><Plus size={16} /></button>
+      <button type="button" disabled={busy || !history.undoDepth} title={zh ? "撤销布局" : "Undo layout"} aria-label={zh ? "撤销布局" : "Undo layout"} onClick={() => void manage("display.undo", { canvasId: data.canvasId })}><Undo2 size={16} /></button>
+      <button type="button" disabled={busy || !history.redoDepth} title={zh ? "重做布局" : "Redo layout"} aria-label={zh ? "重做布局" : "Redo layout"} onClick={() => void manage("display.redo", { canvasId: data.canvasId })}><Redo2 size={16} /></button>
       {data.pendingContinuation && <button type="button" disabled={busy} title={zh ? "取消接续落点" : "Cancel continuation placement"} aria-label={zh ? "取消接续落点" : "Cancel continuation placement"} onClick={() => void manage("continuation.cancel", { canvasId: data.canvasId })}><X size={16} /></button>}
       {managing && <div className="cv-canvas-menu">
         {recentCanvases.map(canvas => <button key={canvas.id} type="button" disabled={busy} onClick={() => void manage("canvas.select", { canvasId: canvas.id })}><span>{canvas.title}</span>{canvas.id === data.canvasId ? <Check size={14} /> : null}</button>)}

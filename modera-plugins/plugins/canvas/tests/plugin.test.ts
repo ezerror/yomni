@@ -35,6 +35,26 @@ test("has one project workbench and no conversation-topbar entry or separate exe
   expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
 });
 
+test("registered display actions restore persisted layout without changing native sessions", async () => {
+  const fixture = await setup();
+  expect(fixture.ui.actions).toEqual(expect.arrayContaining(["display.undo", "display.redo"]));
+  const initial = (await fixture.render("one")).data as any;
+  const request = { id: fixture.ui.id, projectId: "p", sessionId: "one", locale: "en" };
+  const act = (id: string, value: object) => fixture.ui.act!({ id, value: JSON.stringify(value) }, fixture.context, request);
+  await act("positions.scoped", { canvasId: initial.canvasId, value: [{ id: "one:u1", x: 800, y: 600 }] });
+  expect(((await fixture.render()).data as any).undoDepth).toBe(1);
+  await act("display.undo", { canvasId: initial.canvasId });
+  const undone = (await fixture.render()).data as any;
+  expect(undone.positions).toEqual([]);
+  expect(undone.redoDepth).toBe(1);
+  await act("display.redo", { canvasId: initial.canvasId });
+  expect(((await fixture.render()).data as any).positions).toEqual([{ id: "one:u1", x: 800, y: 600 }]);
+  const saved = JSON.parse(await readFile(join(fixture.path, "canvas.json"), "utf8"));
+  expect(saved.nativeCanvases[0].sessionIds).toEqual(["one"]);
+  expect(saved.nativeCanvases[0].undoDisplay).toHaveLength(1);
+  await expect(fixture.ui.act!({ id: "display.undo", value: JSON.stringify({ canvasId: initial.canvasId }) }, { ...fixture.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("this project");
+});
+
 test("native material metadata survives paginated history without becoming plugin-owned content", async () => {
   const fixture = await setup();
   const attachment = { id: "native-file", name: "Evidence.txt", mimeType: "text/plain", size: 25 };

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { HistoryConversationPage, PluginModule, ToolContext } from "@modera/plugin-sdk";
 import { CanvasStore } from "./store";
+import { restoreNativeDisplay, updateNativeDisplay } from "./native-display-history";
 import type { NativeTranscript } from "./native-turns";
 import { nativeTurns } from "./native-turns";
 import { projectMap, turnKey } from "./project-map";
@@ -95,7 +96,7 @@ export const activate: PluginModule["activate"] = async host => {
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
     conversationView: { title: "Canvas", placement: "workbench", locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write"],
-    actionLimits: { maxValueChars: 400000 }, actions: ["positions", "collapsed", "positions.scoped", "collapsed.scoped", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
       let saved = await store.read();
@@ -150,10 +151,20 @@ export const activate: PluginModule["activate"] = async host => {
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: turn.question.slice(0, 200) || "Canvas node", revision: "unavailable" } });
         }
       }
-      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
+      if (action.id === "display.undo" || action.id === "display.redo") {
+        const input = z.object({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        await store.update(state => {
+          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!canvas) throw new Error("Canvas not found in this project");
+          restoreNativeDisplay(canvas, action.id === "display.undo" ? "undo" : "redo");
+        });
+        host.invalidateUi?.();
+        return;
+      }
       if (action.id === "continuation.cancel") {
         const input = z.object({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
         await store.update(state => {
@@ -233,7 +244,7 @@ export const activate: PluginModule["activate"] = async host => {
         await store.update(state => {
           const map = target(state);
           if (!map) throw new Error("Project canvas unavailable");
-          map.collapsedNodeIds = [...new Set(ids)];
+          updateNativeDisplay(map, { collapsedNodeIds: [...new Set(ids)] });
         });
         host.invalidateUi?.();
         return;
@@ -243,7 +254,7 @@ export const activate: PluginModule["activate"] = async host => {
       await store.update(state => {
         const map = target(state);
         if (!map) throw new Error("Project canvas unavailable");
-        map.positions = positions;
+        updateNativeDisplay(map, { positions });
       });
       host.invalidateUi?.();
     },

@@ -5,6 +5,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { CanvasStore } from "../src/store";
 import { document, node } from "./fixtures";
 import { createNativeCanvas } from "../src/native-canvases";
+import { restoreNativeDisplay, updateNativeDisplay } from "../src/native-display-history";
 import type { CanvasState } from "../src/types";
 
 async function fixture() {
@@ -12,6 +13,29 @@ async function fixture() {
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   return { path, store: new CanvasStore(path) };
 }
+
+test("display undo and redo remain available after reloading canvas storage", async () => {
+  const h = await fixture(); await h.store.initialize();
+  await h.store.update(state => {
+    const canvas = createNativeCanvas(state, "p");
+    canvas.sessionIds = ["native"];
+    updateNativeDisplay(canvas, { positions: [{ id: "native:user", x: 100, y: 200 }] });
+    updateNativeDisplay(canvas, { collapsedNodeIds: ["native:user"] });
+    restoreNativeDisplay(canvas, "undo");
+  });
+  const restored = new CanvasStore(h.path); await restored.initialize();
+  await restored.update(state => restoreNativeDisplay(state.nativeCanvases![0]!, "redo"));
+  let canvas = (await restored.read()).nativeCanvases![0]!;
+  expect(canvas.collapsedNodeIds).toEqual(["native:user"]);
+  expect(canvas.positions).toEqual([{ id: "native:user", x: 100, y: 200 }]);
+  await restored.update(state => {
+    restoreNativeDisplay(state.nativeCanvases![0]!, "undo");
+    restoreNativeDisplay(state.nativeCanvases![0]!, "undo");
+  });
+  canvas = (await restored.read()).nativeCanvases![0]!;
+  expect(canvas.positions).toEqual([]);
+  expect(canvas.sessionIds).toEqual(["native"]);
+});
 
 test("corrupt graph history, execution records and duplicate documents fail closed without rewriting the file", async () => {
   const h = await fixture();

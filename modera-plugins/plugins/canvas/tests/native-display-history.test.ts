@@ -1,0 +1,23 @@
+import { expect, test } from "vitest";
+import { createNativeCanvas } from "../src/native-canvases";
+import { restoreNativeDisplay, updateNativeDisplay } from "../src/native-display-history";
+import type { CanvasState } from "../src/types";
+test("display undo is bounded, isolated and does not rewind native conversations or references", () => {
+  const state: CanvasState = { version: 1, documents: [] };
+  const a = createNativeCanvas(state, "project"), b = createNativeCanvas(state, "project");
+  a.sessionIds = ["native-session"];
+  a.references = [{ source: "one", target: "two", depth: "node", excluded: false }];
+  updateNativeDisplay(a, { positions: [{ id: "node", x: 10, y: 20 }] });
+  updateNativeDisplay(a, { collapsedNodeIds: ["node"] });
+  restoreNativeDisplay(a, "undo");
+  expect(a.collapsedNodeIds).toEqual([]);
+  expect(a.positions[0]?.x).toBe(10);
+  restoreNativeDisplay(a, "undo"); expect(a.positions).toEqual([]);
+  restoreNativeDisplay(a, "redo"); expect(a.positions[0]?.x).toBe(10);
+  expect(a.sessionIds).toEqual(["native-session"]); expect(a.references).toHaveLength(1);
+  expect(b.undoDisplay).toBeUndefined(); expect(b.positions).toEqual([]);
+  updateNativeDisplay(a, { positions: [{ id: "node", x: 30, y: 20 }] }); expect(a.redoDisplay).toEqual([]);
+  const depth = a.undoDisplay!.length; updateNativeDisplay(a, { positions: a.positions }); expect(a.undoDisplay).toHaveLength(depth);
+  for (let x = 40; x < 70; x++) updateNativeDisplay(a, { positions: [{ id: "node", x, y: 20 }] });
+  expect(a.undoDisplay).toHaveLength(20);
+});
