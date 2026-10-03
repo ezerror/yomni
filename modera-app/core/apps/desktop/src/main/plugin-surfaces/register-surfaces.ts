@@ -46,8 +46,9 @@ export function registerSurfaces(service: SurfaceService): void {
   ipcMain.handle("surfaces:update-conversation", (event, id: unknown, state: unknown) => {
     const parsed = conversationViewStateSchema.parse(state);
     service.updateConversation(parent(event), z.string().uuid().parse(id), { sessionId: parsed.sessionId, omittedMessages: parsed.omittedMessages,
-      messages: parsed.messages.map(message => ({ id: message.id, role: message.role, text: message.text, ...(message.outcome ? { outcome: message.outcome } : {}), ...(message.truncated !== undefined ? { truncated: message.truncated } : {}) })),
-      ...(parsed.run ? { run: { status: parsed.run.status, ...(parsed.run.startMessageId ? { startMessageId: parsed.run.startMessageId } : {}) } } : {}),
+      messages: parsed.messages.map(message => ({ id: message.id, role: message.role, text: message.text, ...(message.model ? { model: message.model } : {}), ...(message.outcome ? { outcome: message.outcome } : {}), ...(message.truncated !== undefined ? { truncated: message.truncated } : {}) })),
+      ...(parsed.actor ? { actor: parsed.actor } : {}),
+      ...(parsed.run ? { run: { status: parsed.run.status, ...(parsed.run.model ? { model: parsed.run.model } : {}), ...(parsed.run.startMessageId ? { startMessageId: parsed.run.startMessageId } : {}) } } : {}),
       ...(parsed.live ? { live: parsed.live } : {}) });
   });
   ipcMain.handle("frontend:focus-conversation-message", (event, messageId: unknown, sessionId: unknown, mode: unknown) => {

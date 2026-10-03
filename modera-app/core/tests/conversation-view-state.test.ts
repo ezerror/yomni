@@ -3,6 +3,7 @@ import { conversationViewState } from "../apps/desktop/src/renderer/src/features
 import { conversationViewStateSchema } from "../apps/desktop/src/main/plugin-surfaces/policy";
 import type { ChatMessage } from "@modera/contracts";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
+import { conversationActor, displayModel } from "../apps/desktop/src/shared/conversation-identity";
 
 const message = (id: string, role: ChatMessage["role"], content: string): ChatMessage => ({ id, role, content, createdAt: "2026-10-03" });
 test("conversation workbenches validate read-only content presence", async () => {
@@ -41,4 +42,20 @@ test("native display retains terminal outcomes and only exposes the scoped run i
   expect(state.run).toEqual({ startMessageId: "question", status: "cancelled" });
   expect(() => conversationViewStateSchema.parse(state)).not.toThrow();
   expect(() => conversationViewStateSchema.parse({ ...state, run: { startMessageId: "question", status: "invented" } })).toThrow();
+});
+
+test("native identity projection exposes model and actor labels but not execution policy", () => {
+  const execution = { roleName: "Reviewer", prompt: "PRIVATE_PROMPT", toolIds: ["private-tool"], selection: { profileId: "secret-profile", model: "role-model", reasoningEffort: "none" as const }, limits: { maxSteps: 4, maxTokens: 1000, maxDurationMs: 1000 } };
+  const actor = conversationActor({ delegateExecution: execution });
+  const metrics = { model: "actual-model", durationMs: 1, thinkingDurationMs: 0, thinkingTokens: 0, thinkingTokensEstimated: false, usage: { inputTokens: 1, outputTokens: 1 }, usageSource: "provider" as const };
+  const state = conversationViewState("session", [{ ...message("answer", "assistant", "Answer"), metrics }], undefined, { startMessageId: "question", status: "running", model: "startup-model" }, actor);
+  expect(state.actor).toEqual({ name: "Reviewer", kind: "role" });
+  expect(state.messages[0]?.model).toBe("actual-model");
+  expect(state.run?.model).toBe("startup-model");
+  expect(JSON.stringify(state)).not.toMatch(/PRIVATE_PROMPT|private-tool|secret-profile|role-model/);
+  expect(() => conversationViewStateSchema.parse(state)).not.toThrow();
+  expect(() => conversationViewStateSchema.parse({ ...state, actor: { ...actor, prompt: "not allowed" } })).toThrow();
+  expect(displayModel(" ")).toBeUndefined();
+  expect(displayModel("x".repeat(401))).toBeUndefined();
+  expect(conversationActor({ delegateExecution: { ...execution, roleName: " " } })).toBeUndefined();
 });

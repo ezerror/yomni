@@ -26,6 +26,23 @@ function setup(values: Conversation[]) {
   return { records, history: new PluginHistoryService(service) };
 }
 
+it("exports exact native execution labels without role policy and invalidates identity-changing cursors", async () => {
+  const value = conversation(id, "p", "x".repeat(4500));
+  const metrics = { model: "actual-model", durationMs: 1, thinkingDurationMs: 0, thinkingTokens: 0, thinkingTokensEstimated: false, usage: { inputTokens: 1, outputTokens: 1 }, usageSource: "provider" as const };
+  const role = { roleName: "Reviewer", prompt: "PRIVATE_ROLE", toolIds: ["private-tool"], selection: { profileId: "private-profile", model: "role-model", reasoningEffort: "none" as const }, limits: { maxSteps: 1, maxTokens: 1000, maxDurationMs: 1000 } };
+  const { history, records } = setup([{ ...value, delegateExecution: role, run: { version: 1, runId: "run" as import("@modera/contracts").RunId, startMessageId: "u", model: "startup-model", status: "completed", phase: "model", startedAt: "now", updatedAt: "now" }, messages: [...value.messages, { id: "a", role: "assistant", content: "y".repeat(4500), createdAt: "now", metrics }] }]);
+  const first = await history.execute({ action: "conversation", sessionId: id }, context) as import("@modera/contracts").HistoryConversationPage;
+  expect(first.actor).toEqual({ name: "Reviewer", kind: "role" });
+  expect(first.run).toEqual({ startMessageId: "u", model: "startup-model", status: "completed" });
+  const second = await history.execute({ action: "conversation", sessionId: id, cursor: first.nextCursor! }, context) as import("@modera/contracts").HistoryConversationPage;
+  expect(second.messages.find(message => message.id === "a")?.model).toBe("actual-model");
+  const third = await history.execute({ action: "conversation", sessionId: id, cursor: second.nextCursor! }, context) as import("@modera/contracts").HistoryConversationPage;
+  expect(third.messages[0]?.model).toBeUndefined();
+  expect(JSON.stringify([first, second, third])).not.toMatch(/PRIVATE_ROLE|private-tool|private-profile|role-model/);
+  records.set(id, { ...records.get(id)!, delegateExecution: { ...role, roleName: "Changed" } });
+  await expect(history.execute({ action: "conversation", sessionId: id, cursor: first.nextCursor! }, context)).rejects.toThrow("scope mismatch");
+});
+
 it("searches and reads only visible project messages", async () => {
   const { records, history } = setup([conversation(id, "p", "配置路径 config/runtime.toml"), conversation(other, "other", "配置路径 secret.toml")]);
   const result = await history.execute({ action: "search", query: "配置路径" }, context) as { matches: { sessionId: string; messageId: string }[] };

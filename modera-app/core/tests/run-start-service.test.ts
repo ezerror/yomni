@@ -139,7 +139,7 @@ describe("RunStartService", () => {
       sessionId,
       "project",
       expect.objectContaining({ role: "user", content: "question" }),
-      expect.objectContaining({ runId: result.runId, status: "starting" }),
+      expect.objectContaining({ runId: result.runId, status: "starting", model: input.selection.model }),
       undefined,
     );
   });

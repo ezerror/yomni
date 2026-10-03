@@ -98,6 +98,7 @@ export class RunStartService {
           version: 1,
           runId,
           startMessageId: message.id,
+          model: input.selection.model,
           status: "starting",
           phase: "model",
           startedAt: now,

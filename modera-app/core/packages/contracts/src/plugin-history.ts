@@ -1,5 +1,11 @@
 import type { ToolContext } from "./plugins";
 
+/** Display provenance only; never role configuration or an execution authority. */
+export interface ConversationActor {
+  readonly name: string;
+  readonly kind: "role" | "delegate";
+}
+
 export type HistoryCommand =
   | { readonly action: "conversations"; readonly cursor?: string }
   | { readonly action: "conversation"; readonly sessionId: string; readonly cursor?: string }
@@ -16,7 +22,8 @@ export interface HistoryConversationCatalog {
 
 /** Bounded text parts, not executable/provider-native history. Consume all pages before importing. */
 export interface HistoryConversationPage {
-  readonly run?: Pick<import("./session").RunLifecycle, "startMessageId" | "status">;
+  readonly actor?: ConversationActor;
+  readonly run?: Pick<import("./session").RunLifecycle, "startMessageId" | "status"> & { readonly model?: string };
   readonly branchedFrom?: { readonly sessionId: string; readonly messageId: string; readonly inheritedUserMessageIds: readonly string[] };
   readonly sessionId: string;
   readonly title: string;
@@ -25,6 +32,7 @@ export interface HistoryConversationPage {
     readonly id: string;
     readonly role: "user" | "assistant" | "tool";
     readonly outcome?: import("./session").ChatMessage["outcome"];
+    readonly model?: string;
     readonly text: string;
     readonly createdAt: string;
     readonly offset: number;

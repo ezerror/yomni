@@ -49,6 +49,7 @@ import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { conversationViewState } from "./conversation-view-state";
+import { conversationActor } from "../../../../shared/conversation-identity";
 import { composerDraftKey, updateComposerDraft } from "../../app/composer-draft-store";
 
 interface Props {
@@ -507,7 +508,7 @@ export function ChatWorkspace({
           ...(liveMetrics ? { metrics: liveMetrics } : {}),
         }
       : undefined;
-  const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined, conversation?.run), [conversation?.id, conversation?.run, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
+  const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined, conversation?.run, conversation ? conversationActor(conversation) : undefined), [conversation?.id, conversation?.run, conversation?.delegateExecution, conversation?.delegationSource, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
   const centered = !activeConversationView && !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
   const nativeEmpty = !!activeConversationView && (workbenchView ? !workbenchHasContent && !pending : !conversation?.messages.length && !running && !pending);
   const previewSource = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
