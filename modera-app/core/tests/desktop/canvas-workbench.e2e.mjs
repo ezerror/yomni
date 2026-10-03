@@ -28,7 +28,7 @@ let application, stage = "launch";
 const watchdog = setTimeout(() => { application?.process().kill(); console.error(`Timeout at ${stage}`); process.exit(1); }, 90000);
 watchdog.unref();
 try {
-  application = await electron.launch({ args: ["--disable-gpu", resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env,
+  application = await electron.launch({ args: [...(process.env.MODERA_CANVAS_SOFTWARE === "1" ? ["--disable-gpu"] : []), resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env,
     MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"),
     MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"), ELECTRON_RENDERER_URL: "" } });
   const log = chunk => { void appendFile(join(artifacts, "host.log"), chunk).catch(() => {}); };
@@ -430,6 +430,29 @@ try {
   await expect.poll(() => inspect("document.querySelectorAll('.cv-library-open').length")).toBe(1);
   await expect.poll(() => inspect("document.querySelector('.cv-library-list').textContent")).toContain("Research canvas");
   await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+  const capturePaintState = async name => {
+  const readerPaint = await application.evaluate(async ({BrowserWindow, app}) => {
+    const windows = [];
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) if (view.getVisible() && view.webContents?.getURL().startsWith('df-plugin-ui:')) {
+      const dom = await view.webContents.executeJavaScript(`(() => {
+        const selectors = ['[role="dialog"]', '.mu-dialog-header', '.mu-dialog-body', '.cv-material-reader', '.cv-material-reader pre', '.cv-material-actions'];
+        return {visibility: document.visibilityState, focused: document.hasFocus(), elements: selectors.map(selector => {
+          const element = document.querySelector(selector); if (!element) return {selector, missing: true};
+          const ancestors = []; for(let current=element;current;current=current.parentElement) {
+            const style=getComputedStyle(current), rect=current.getBoundingClientRect();
+            ancestors.push({tag:current.tagName, className:current.className, color:style.color, background:style.backgroundColor, opacity:style.opacity, display:style.display, visibility:style.visibility, transform:style.transform, contain:style.contain, contentVisibility:style.contentVisibility, zIndex:style.zIndex, bounds:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}});
+          }
+          return {selector,text:element.textContent?.slice(0,500),ancestors};
+        })};
+      })()`);
+      windows.push({visible:window.isVisible(),minimized:window.isMinimized(),focused:window.isFocused(),bounds:view.getBounds(),dom});
+    }
+    return {gpu:app.getGPUFeatureStatus(),windows};
+  });
+  await writeFile(join(artifacts,`${name}-paint.json`),JSON.stringify(readerPaint,null,2));
+  await page.screenshot({path:join(artifacts,`${name}-host.png`)});
+  };
+  await capturePaintState("canvas-library");
   const libraryImage = await application.evaluate(async ({ BrowserWindow }) => {
     for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
       if (view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:") && await view.webContents.executeJavaScript("!!document.querySelector('.cv-canvas-library')")) {
@@ -739,17 +762,34 @@ try {
   await expect.poll(() => inspect("document.querySelector('.cv-material-reader button[aria-label=\"解释选区\"]') !== null")).toBe(true);
   await expect.poll(() => inspect("Array.from(document.querySelectorAll('.cv-material-actions button')).every(button=>{const r=button.getBoundingClientRect();return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight;})")).toBe(true);
   await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
-  const materialSelectionImage = await application.evaluate(async ({BrowserWindow}) => {
+  await capturePaintState("material-reader");
+  const materialSelectionImage = await application.evaluate(async ({BrowserWindow,nativeImage}) => {
     for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) if (view.getVisible() && view.webContents?.getURL().startsWith('df-plugin-ui:') && await view.webContents.executeJavaScript("document.querySelector('.cv-material-actions button[aria-label=\"解释选区\"]') !== null")) {
       const point = await view.webContents.executeJavaScript("(() => {const r=document.querySelector('.cv-material-actions button[aria-label=\"解释选区\"]').getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};})()");
       view.webContents.sendInputEvent({type:"mouseMove",...point});
       await view.webContents.executeJavaScript("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
       await view.webContents.capturePage(); await new Promise(resolve=>setTimeout(resolve,250));
-      return (await view.webContents.capturePage()).toPNG().toString('base64');
+      const captured = await view.webContents.capturePage();
+      const png = captured.toPNG({scaleFactor:1});
+      const decoded = nativeImage.createFromBuffer(png);
+      const bitmap = decoded.toBitmap({scaleFactor:1}), size = {width:png.readUInt32BE(16),height:png.readUInt32BE(20)};
+      if(bitmap.length!==size.width*size.height*4) throw new Error(`PNG bitmap dimensions disagree: ${bitmap.length} versus ${size.width}x${size.height}`);
+      const regions = await view.webContents.executeJavaScript(`(() => ({width:innerWidth,height:innerHeight,regions:['.mu-dialog-heading h2','.cv-material-reader pre','.cv-material-actions button'].map(selector=>{const rect=document.querySelector(selector).getBoundingClientRect();return {selector,x:rect.x,y:rect.y,width:rect.width,height:rect.height};})}))()`);
+      const ink = regions.regions.map(region => {
+        let pixels = 0;
+        for(let y=Math.max(0,Math.ceil(region.y*size.height/regions.height));y<Math.min(size.height,Math.floor((region.y+region.height)*size.height/regions.height));y++) for(let x=Math.max(0,Math.ceil(region.x*size.width/regions.width));x<Math.min(size.width,Math.floor((region.x+region.width)*size.width/regions.width));x++) {
+          const offset=(y*size.width+x)*4;
+          if(bitmap[offset]<220 && bitmap[offset+1]<180 && bitmap[offset+2]<180) pixels++;
+        }
+        return {selector:region.selector,pixels};
+      });
+      return {png:png.toString('base64'),ink};
     }
   });
   assert.ok(materialSelectionImage);
-  await writeFile(join(artifacts,"material-selection-reader.png"),Buffer.from(materialSelectionImage,"base64"));
+  await writeFile(join(artifacts,"material-selection-reader.png"),Buffer.from(materialSelectionImage.png,"base64"));
+  await writeFile(join(artifacts,"material-reader-ink.json"),JSON.stringify(materialSelectionImage.ink,null,2));
+  for (const region of materialSelectionImage.ink) assert.ok(region.pixels>20,`Reader region did not paint: ${region.selector}`);
   await inspect("document.querySelector('.cv-material-reader button[aria-label=\"解释选区\"]').click()");
   await expect.poll(nodes).toBe(5);
   const selectionSessionId = (await snapshot()).conversation.sessionId;
