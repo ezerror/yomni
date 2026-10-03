@@ -221,9 +221,75 @@ try {
   await expect.poll(nodes).toBe(4);
   assert.equal(requests.length,beforeMinimapRequests);
   await inspect("document.querySelector('.react-flow__controls-fitview').click()");
+  stage = "node-search";
+  const searchRequests = requests.length;
+  await inspect("document.querySelector('button[aria-label=\"搜索节点\"]').click()");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-node-search input')")).toBe(true);
+  const searchFor = query => inspect(`(() => { const input=document.querySelector('.cv-node-search input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(query)}); input.dispatchEvent(new Event('input',{bubbles:true})); input.focus(); })()`);
+  await searchFor("not-a-real-node");
+  await expect.poll(() => inspect("document.querySelectorAll('.cv-node-search-results button').length")).toBe(0);
+  await searchFor("natural-language");
+  await expect.poll(() => inspect("document.querySelectorAll('.cv-node-search-results button').length > 0")).toBe(true);
+  await searchFor("Can context be polluted?");
+  await expect.poll(() => inspect("document.querySelectorAll('.cv-node-search-results button').length")).toBe(1);
+  const searchImage = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      const point=await view.webContents.executeJavaScript("(() => {const element=document.querySelector('.cv-node-search-results button');if(!element)return null;const r=element.getBoundingClientRect();return {x:Math.round(r.left+20),y:Math.round(r.top+20)};})()");
+      if (!point) continue;
+      view.webContents.sendInputEvent({type:"mouseMove",...point});
+      await view.webContents.executeJavaScript("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+      return (await view.webContents.capturePage()).toPNG().toString("base64");
+    }
+  });
+  assert.ok(searchImage); await writeFile(join(artifacts,"node-search.png"),Buffer.from(searchImage,"base64"));
+  await inspect("document.querySelector('.cv-node-search input').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}))");
+  await expect.poll(() => inspect("document.activeElement?.closest('.cv-node-search-results') !== null")).toBe(true);
+  await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      if (!await view.webContents.executeJavaScript("!!document.querySelector('.cv-node-search')")) continue;
+      const point=await view.webContents.executeJavaScript("(() => {const r=document.querySelector('.cv-node-search-results button').getBoundingClientRect();return {x:Math.round(r.left+20),y:Math.round(r.top+20)};})()");
+      view.webContents.sendInputEvent({type:"mouseMove",...point});
+      view.webContents.sendInputEvent({type:"mouseDown",...point,button:"left",clickCount:1});
+      view.webContents.sendInputEvent({type:"mouseUp",...point,button:"left",clickCount:1});
+      return;
+    }
+    throw Error("Search surface unavailable");
+  });
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
+  await expect(page.locator(".native-detail-shell")).toContainText("Can context be polluted?");
+  await expect.poll(() => inspect(`document.querySelector(${JSON.stringify(`[data-id="${sourceId}:${rootUser.id}"]`)})?.classList.contains('selected')`)).toBe(true);
+  assert.equal(requests.length,searchRequests);
+  await expect.poll(nodes).toBe(4);
+  await page.getByRole("button",{name:"关闭会话详情",exact:true}).click();
+  await inspect("document.querySelector('button[aria-label=\"搜索节点\"]').click()");
+  await searchFor("Can context be polluted?");
+  await expect.poll(() => inspect("document.querySelectorAll('.cv-node-search-results button').length")).toBe(1);
+  await inspect("document.querySelector('.cv-node-search input').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
+  assert.equal(requests.length,searchRequests);
+  await page.getByRole("button",{name:"关闭会话详情",exact:true}).click();
   stage = "narrow-details";
   const originalBounds = await application.evaluate(({ BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; const bounds = window.getBounds(); window.setMinimumSize(360, 600); window.setSize(560, 900); return bounds; });
   await expect(composer).toBeHidden();
+  await inspect("document.querySelector('button[aria-label=\"搜索节点\"]').click()");
+  await expect.poll(() => inspect("!!document.querySelector('.cv-node-search input')")).toBe(true);
+  await searchFor("Can context be polluted?");
+  await expect.poll(() => inspect("document.querySelectorAll('.cv-node-search-results button').length")).toBe(1);
+  assert.equal(await inspect("(() => {const r=document.querySelector('.cv-node-search').getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;})()"),true);
+  const narrowSearchImage=await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      const point=await view.webContents.executeJavaScript("(() => {const element=document.querySelector('.cv-node-search-results button');if(!element)return null;const r=element.getBoundingClientRect();return {x:Math.round(r.left+20),y:Math.round(r.top+20)};})()");
+      if (!point) continue;
+      view.webContents.sendInputEvent({type:"mouseMove",...point});
+      await view.webContents.executeJavaScript("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+      return (await view.webContents.capturePage()).toPNG().toString("base64");
+    }
+  });
+  assert.ok(narrowSearchImage); await writeFile(join(artifacts,"narrow-node-search.png"),Buffer.from(narrowSearchImage,"base64"));
+  await inspect("document.querySelector('.cv-node-search .mu-dialog-close').click()");
   await openExecutionSettings();
   assert.equal(await executionSettings.evaluate(element => { const rect=element.getBoundingClientRect(); return rect.left>=0 && rect.right<=innerWidth && rect.top>=0 && rect.bottom<=innerHeight; }),true);
   await executionSettings.locator(".model-menu-trigger").click();
@@ -244,6 +310,7 @@ try {
   await expect(composer).toBeHidden();
   await page.getByRole("button", { name: "会话记录", exact: true }).click();
   await expect(composer).toHaveValue("Preserve this follow-up draft.");
+  await composer.fill("");
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
   await expect.poll(nodes).toBe(4);
@@ -785,6 +852,12 @@ try {
     await composer.fill(`Analyze independent material ${index+1}`);
     await composer.press("Enter");
     await expect.poll(nodes).toBe(3+index);
+    await expect.poll(async () => {
+      const state=await snapshot(), id=state?.conversation?.sessionId;
+      const conversation=id ? await record(id) : undefined;
+      return !!conversation?.value?.messages.some(message=>message.role==="user" && message.content.startsWith(`Analyze independent material ${index+1}`));
+    }).toBe(true);
+    await expect(page.getByRole("region",{name:"Keep the selected evidence?",exact:true})).toBeVisible();
     const nativeId = (await snapshot()).conversation.sessionId;
     const nativePrompt = (await record(nativeId)).value.messages.filter(message=>message.role==="user").at(-1).content;
     assert.ok(nativePrompt.includes(evidence));
