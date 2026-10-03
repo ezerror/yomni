@@ -186,7 +186,9 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     </div>}
     {data.warnings?.map(warning => <div role="status" className="cv-warning" key={warning}>{warning}</div>)}
     {!!transcript?.omittedMessages && <div role="status" className="cv-warning">{zh ? "部分历史未在画布展示，请查看原生会话。" : "Some history is not shown; consult the native conversation."}</div>}
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} nodesConnectable={!!data.canvasId && !referenceBusy} onConnectEnd={(event, connection) => {
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_event, node) => {
+      if (node.type === "turn") void frontend().focusConversationMessage(node.data.turn.id, node.data.turn.sessionId, "select").catch(cause => setError(String(cause)));
+    }} nodesConnectable={!!data.canvasId && !referenceBusy} onConnectEnd={(event, connection) => {
       if (connection.isValid || referenceBusy || !data.canvasId || connection.fromHandle?.type !== "source" || !connection.fromNode) return;
       const target = event.target as HTMLElement;
       const targetNode = target.closest?.(".react-flow__node");

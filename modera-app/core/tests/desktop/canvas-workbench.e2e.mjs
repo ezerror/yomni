@@ -122,6 +122,14 @@ try {
   await expect.poll(async () => (await record(branchId)).value.run.status).toBe("completed");
   stage = "read-parent-and-branch";
   const rootUser = initial.messages.find(message => message.role === "user");
+  await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] h3').dispatchEvent(new MouseEvent('click', {bubbles:true}))`);
+  await expect.poll(() => page.evaluate(() => document.querySelector('.native-follow-source')?.textContent)).toContain("Can context be polluted?");
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
+  await expect.poll(async () => (await snapshot())?.conversation.sessionId).toBe(sourceId);
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] h3').dispatchEvent(new MouseEvent('click', {bubbles:true}))`);
+  await page.waitForTimeout(150);
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
   await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] button[aria-label="查看完整会话"]').click()`);
   await expect(page.locator(`[data-message-id="${rootUser.id}"]`)).toBeVisible();
   await composer.fill("Explore this earlier answer without the later question.");
