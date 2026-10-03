@@ -55,6 +55,7 @@ export const MessageView = memo(function MessageView({
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const [passage, setPassage] = useState<{ text: string; top: number; left: number }>();
   const selectionMenu = useRef<HTMLDivElement>(null);
+  const passageRange = useRef<Range | undefined>(undefined);
   const selectPassage = () => {
     const selection = window.getSelection();
     if (!onQuote || live || message.role !== "assistant" || !selection?.rangeCount || selection.isCollapsed) return;
@@ -63,6 +64,7 @@ export const MessageView = memo(function MessageView({
     const text = selection.toString().trim();
     if (!text || text.length > 16000) return;
     const bounds = range.getBoundingClientRect();
+    passageRange.current = range.cloneRange();
     setPassage({ text, top: Math.max(8, Math.min(bounds.bottom + 8, innerHeight - 48)), left: Math.max(8, Math.min(bounds.left, innerWidth - 260)) });
   };
   useEffect(() => {
@@ -75,11 +77,21 @@ export const MessageView = memo(function MessageView({
       }
     };
     document.addEventListener("pointerdown", close);
-    const dismiss = () => setPassage(undefined);
-    window.addEventListener("scroll", dismiss, true);
-    window.addEventListener("resize", dismiss);
-    return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("scroll", dismiss, true); window.removeEventListener("resize", dismiss); };
+    const position = () => {
+      const range = passageRange.current;
+      if (!range || !selectionMenu.current) return;
+      if (!range.startContainer.isConnected || !range.endContainer.isConnected) { setPassage(undefined); return; }
+      const bounds = range.getBoundingClientRect();
+      if (bounds.bottom < 0 || bounds.top > innerHeight) { setPassage(undefined); return; }
+      setPassage(current => current ? { ...current, top: Math.max(8, Math.min(bounds.bottom + 8, innerHeight - 48)), left: Math.max(8, Math.min(bounds.left, innerWidth - 260)) } : undefined);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setPassage(undefined); };
+    window.addEventListener("scroll", position, true);
+    window.addEventListener("resize", position);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("scroll", position, true); window.removeEventListener("resize", position); document.removeEventListener("keydown", escape); };
   }, []);
+  useEffect(() => { passageRange.current = undefined; setPassage(undefined); }, [message.id, message.content, live]);
   useLayoutEffect(() => {
     if (!menuOpen) return;
     const position = () => {
@@ -188,7 +200,7 @@ export const MessageView = memo(function MessageView({
           )}
         </div>
       )}
-      {passage && createPortal(<div ref={selectionMenu} role="menu" aria-label={i18n.language.startsWith("zh") ? "选区操作" : "Passage actions"} className="message-actions-menu message-selection-menu" style={{ top: passage.top, left: passage.left }}>
+      {passage && onQuote && !live && createPortal(<div ref={selectionMenu} role="menu" aria-label={i18n.language.startsWith("zh") ? "选区操作" : "Passage actions"} className="message-actions-menu message-selection-menu" style={{ top: passage.top, left: passage.left }}>
         {(["ask", "explain", "explore"] as const).map(mode => <button key={mode} role="menuitem" type="button" disabled={editBusy} onClick={() => {
           setEditBusy(true);
           void Promise.resolve(onQuote?.(message, mode, passage.text)).catch(cause => setEditError(String(cause))).finally(() => { setEditBusy(false); setPassage(undefined); });

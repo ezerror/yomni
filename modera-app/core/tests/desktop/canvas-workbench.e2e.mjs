@@ -459,7 +459,21 @@ try {
     const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
     element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
   });
-  await page.getByRole("menuitem", { name: "解释选区", exact: true }).evaluate(button => button.click());
+  await expect(page.getByRole("menu", {name:"选区操作",exact:true})).toBeVisible();
+  const requestsBeforeEscape = requests.length;
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", {name:"选区操作",exact:true})).toBeHidden();
+  assert.equal(requests.length, requestsBeforeEscape);
+  await page.evaluate(() => {
+    const element = document.querySelector('[data-message-role="assistant"] .message-content');
+    const range = document.createRange(); range.selectNodeContents(element);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  });
+  await expect(page.getByRole("menu", {name:"选区操作",exact:true})).toBeVisible();
+  await page.evaluate(() => document.querySelector('.native-detail-shell .message-content').dispatchEvent(new Event('scroll', {bubbles:false})));
+  await expect(page.getByRole("menu", {name:"选区操作",exact:true})).toBeVisible();
+  await page.getByRole("menuitem", { name: "解释选区", exact: true }).click();
   await expect.poll(nodes, {timeout:20000}).toBe(11);
   const selectedBranch = (await snapshot()).conversation.sessionId;
   await expect.poll(async () => (await record(selectedBranch)).value.run.status).toBe("completed");
