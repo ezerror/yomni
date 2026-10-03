@@ -26,3 +26,23 @@ test("compact titles omit appended context visually without changing the authori
   expect(nativeTurnTitle({ question: "x".repeat(400) })).toHaveLength(200);
   expect(nativeTurnTitle({ question: "  First line\nAnother part of a genuine multiline question" })).toBe("First line");
 });
+
+test("attachment-only native questions use source names without modifying conversation content", () => {
+  const attachments = [{ id: "file", name: "Research.pdf", mimeType: "application/pdf", size: 42 }];
+  const turn = nativeTurns({ sessionId: "real", omittedMessages: 0, messages: [{ id: "user", role: "user", text: "   ", attachments }] })[0]!;
+  expect(nativeTurnTitle(turn)).toBe("Research.pdf");
+  expect(turn.question).toBe("   ");
+  expect(turn.attachments).toEqual(attachments);
+  expect(nativeTurnTitle({ question: "Compare sources", attachments })).toBe("Compare sources");
+  expect(nativeTurnTitle({ question: "", attachments: [{ ...attachments[0]!, name: "x".repeat(250) }] })).toHaveLength(200);
+});
+
+test("native terminal outcomes stay bound to their question and preserve partial answers", () => {
+  const messages = [{ id: "q1", role: "user" as const, text: "First" }, { id: "a1", role: "assistant" as const, text: "Done", outcome: "completed" as const }, { id: "q2", role: "user" as const, text: "Next" }, { id: "a2", role: "assistant" as const, text: "Partial", outcome: "cancelled" as const }];
+  const turns = nativeTurns({ sessionId: "real", omittedMessages: 0, messages, run: { startMessageId: "q2", status: "failed" } });
+  expect(turns[0]).toMatchObject({ outcome: "completed", answer: "Done" });
+  expect(turns[1]).toMatchObject({ outcome: "failed", answer: "Partial", running: false });
+  expect(nativeTurns({ sessionId: "real", omittedMessages: 0, messages: messages.slice(0, 3), run: { startMessageId: "q2", status: "cancelled" } })[1]).toMatchObject({ outcome: "cancelled", answer: "" });
+  expect(nativeTurns({ sessionId: "real", omittedMessages: 0, messages, run: { status: "failed" } })[0]?.outcome).toBe("completed");
+  expect(nativeTurns({ sessionId: "real", omittedMessages: 0, messages, run: { startMessageId: "missing", status: "failed" } })[1]?.outcome).toBe("cancelled");
+});

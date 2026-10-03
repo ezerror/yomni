@@ -82,13 +82,14 @@ function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const flow = useReactFlow();
   const compact = useStore(state => state.transform[2] < 0.65);
   const folded = (data.collapsed || compact) && !data.turn.running;
-  const status = data.turn.running ? (data.zh ? "执行中" : "Running") : data.turn.answer ? (data.zh ? "已回答" : "Answered") : (data.zh ? "暂无回答" : "No response");
+  const outcomes = { completed: data.zh ? "已完成" : "Completed", cancelled: data.zh ? "已停止" : "Stopped", failed: data.zh ? "执行失败" : "Failed", interrupted: data.zh ? "执行中断" : "Interrupted", paused: data.zh ? "已暂停" : "Paused" };
+  const status = data.turn.running ? (data.zh ? "执行中" : "Running") : data.turn.outcome ? outcomes[data.turn.outcome] : data.turn.answer ? (data.zh ? "已回答" : "Answered") : (data.zh ? "暂无回答" : "No response");
   return <article className={`cv-turn${selected ? " selected" : ""}${folded ? " folded" : ""}${data.turn.running ? " running" : ""}`}>
     <Handle type="target" position={Position.Top} />
     <header className="cv-turn-meta">
       <button type="button" className="cv-icon nodrag" title={data.zh ? (folded ? "展开节点" : "折叠节点") : (folded ? "Expand node" : "Collapse node")} aria-label={data.zh ? "切换节点折叠" : "Toggle node collapse"} aria-expanded={!folded} onClick={event => { event.stopPropagation(); if (compact && folded) { const node = flow.getNode(turnKey(data.turn)); if (node) void flow.setCenter(node.position.x + 190, node.position.y + 120, { zoom: 1, duration: 180 }); if (data.collapsed) data.toggle(); } else data.toggle(); }}>{folded ? <ChevronRight size={15} /> : <ChevronDown size={15} />}</button>
       <span className="cv-turn-kind">{data.branch ? <GitBranch size={13} /> : <MessageSquare size={13} />}{data.zh ? (data.branch ? "分支" : "对话") : (data.branch ? "Branch" : "Conversation")}</span>
-      <span className={`cv-turn-status${data.turn.running ? " active" : ""}`}>{data.turn.running ? <LoaderCircle size={12} className="cv-spin" /> : <Check size={12} />}{status}</span>
+      <span className={`cv-turn-status${data.turn.running ? " active" : ""}`}>{data.turn.running ? <LoaderCircle size={12} className="cv-spin" /> : data.turn.outcome && data.turn.outcome !== "completed" ? <X size={12} /> : <Check size={12} />}{status}</span>
       <button type="button" className="cv-icon nodrag" title={data.zh ? "查看完整会话" : "Open conversation details"} aria-label={data.zh ? "查看完整会话" : "Open conversation details"} onClick={event => { event.stopPropagation(); data.focus(); }}><Maximize2 size={14} /></button>
     </header>
     <h3 title={nativeTurnTitle(data.turn)}>{nativeTurnTitle(data.turn)}</h3>
