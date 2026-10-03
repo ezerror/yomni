@@ -205,6 +205,11 @@ body:has(.native-workbench) { min-width: 360px; }
 .native-detail-header, .native-detail-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; flex: none; border-bottom: 1px solid var(--border); }
 .native-detail-header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .native-detail-footer { border-bottom: 0; border-top: 1px solid var(--border); justify-content: flex-end; }
+.native-detail-composer-host { width: 100%; min-width: 0; }
+.native-detail-shell .composer-with-accessory { width: 100%; margin: 0; }
+.native-detail-shell .composer { width: 100%; margin: 0; }
+.native-detail-shell .native-follow-source { padding: 4px 8px; margin-bottom: 6px; }
+.native-workbench:not(.native-conversation-empty) { grid-template-rows: 52px minmax(0, 1fr); }
 .native-detail-shell > .conversation-scroller { flex: 1; min-height: 0; width: 100%; }
 .native-detail-shell .messages { padding: 16px; }
 .native-workbench.native-detail-open > .native-conversation-graph { margin-right: calc(min(480px, 46%) + 24px); }

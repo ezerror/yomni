@@ -34,7 +34,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, X, CornerDownRight } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, X } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -216,6 +216,7 @@ export function ChatWorkspace({
   const readingHistory = useRef(false);
   const [focusedNativeMessage, setFocusedNativeMessage] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailComposerHost, setDetailComposerHost] = useState<HTMLDivElement | null>(null);
   useEffect(() => { setDetailOpen(false); pendingFocus.current = undefined; }, [projectId, workbenchView?.id]);
   const pendingFocus = useRef<{ sessionId: string; messageId: string } | undefined>(undefined);
   useEffect(() => { const target = pendingFocus.current; setFocusedNativeMessage(target && target.sessionId === conversation?.id ? target.messageId : ""); }, [projectId, conversation?.id]);
@@ -330,6 +331,7 @@ export function ChatWorkspace({
     )
       return;
     pendingRef.current = true;
+    if (workbenchView) setDetailOpen(true);
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
@@ -628,10 +630,16 @@ export function ChatWorkspace({
                   const prompt = (i18n.language.startsWith("zh")
                     ? mode === "explain" ? "请解释这段内容：" : "针对这段内容提问："
                     : mode === "explain" ? "Explain this passage:" : "Ask about this passage:") + "\n\n" + passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n";
-                  return onBranch(message.id).then(id => {
+                  return onBranch(message.id).then(async id => {
                     if (id) {
-                      updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
-                      if (workbenchView) setDetailOpen(false);
+                      if (workbenchView) {
+                        setDetailOpen(true);
+                        try { await onSend(prompt, selection, []); }
+                        catch (cause) {
+                          updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
+                          throw cause;
+                        }
+                      } else updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
                       requestAnimationFrame(() => composerRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
                     }
                   }).catch(cause => { setError(String(cause)); }).finally(() => { pendingRef.current = false; setPending(false); });
@@ -712,10 +720,7 @@ export function ChatWorkspace({
           />
         )}
       </MessageScroller>
-      {workbenchView && <footer className="native-detail-footer"><ChatToolbarButton disabled={running || workbenchBusy || pending} onClick={() => {
-        setDetailOpen(false);
-        requestAnimationFrame(() => composerRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
-      }}><CornerDownRight size={16} />{i18n.language.startsWith("zh") ? "继续提问" : "Follow up"}</ChatToolbarButton></footer>}
+      {workbenchView && <footer className="native-detail-footer"><div className="native-detail-composer-host" ref={setDetailComposerHost} /></footer>}
       </div>
       {conversation?.toolExecution && !taskSource && !running && (
         <div className="execution-recovery" role="status">
@@ -739,7 +744,7 @@ export function ChatWorkspace({
       {taskSource ? <div className="child-conversation-controls"><button type="button" onClick={() => taskFrontend ? setTaskTranscript(false) : onOpenScheduledTask(taskSource)}>{i18n.language.startsWith("zh") ? "返回任务问答" : "Return to task questions"}</button></div> : conversation?.delegationSource ? <div className="child-conversation-controls">
         <p>{t("conversation.childManaged")}</p>
         {running && stream.runId && <button type="button" onClick={() => void runApi.cancel(stream.runId!).catch(cause => setError(String(cause)))}>{t("conversation.stopChild")}</button>}
-      </div> : <ChatComposerDock
+      </div> : <WorkbenchComposerPlacement enabled={!!workbenchView && !nativeEmpty} target={detailComposerHost}><ChatComposerDock
         className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${running && liveMetrics ? " composer-run-panel-open" : ""}`}
         ref={composerRef}
       >
@@ -829,7 +834,11 @@ export function ChatWorkspace({
                 .catch((cause: unknown) => setError(String(cause)));
           }}
         />
-      </ChatComposerDock>}
+      </ChatComposerDock></WorkbenchComposerPlacement>}
     </section>
   );
+}
+
+function WorkbenchComposerPlacement({ enabled, target, children }: { enabled: boolean; target: HTMLElement | null; children: React.ReactNode }): React.ReactNode {
+  return enabled ? target ? createPortal(children, target) : null : children;
 }
