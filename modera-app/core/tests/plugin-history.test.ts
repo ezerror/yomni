@@ -47,6 +47,41 @@ it("redacts recognized secrets and honors cancellation", async () => {
   await expect(history.execute({ action: "search", query: "token" }, { ...context, signal: AbortSignal.abort() })).rejects.toThrow();
 });
 
+it("exports scoped conversation parts with stable revision, redaction and tool identities, excluding system and thinking", async () => {
+  const value = conversation(id, "p", "x".repeat(4500));
+  const { history, records } = setup([{ ...value, messages: [
+    { id: "policy", role: "system", content: "PRIVATE_SYSTEM_POLICY", createdAt: "now" },
+    value.messages[0]!,
+    { id: "a", role: "assistant", content: "Called tool", createdAt: "now", thinking: "PRIVATE_THOUGHT", toolCalls: [{ id: "call", name: "read", input: { nested: { token: "Bearer " + "x".repeat(24) } } }] },
+    { id: "t", role: "tool", content: "Result", createdAt: "now", toolCallId: "call" },
+  ] }, conversation(other, "other", "PRIVATE_OTHER_PROJECT")]);
+  expect(await history.execute({ action: "conversations" }, context)).toMatchObject({ conversations: [{ id }], nextCursor: null });
+  const first = await history.execute({ action: "conversation", sessionId: id }, context) as import("@modera/contracts").HistoryConversationPage;
+  expect(first.messages).toHaveLength(1);
+  expect(first.messages[0]).toMatchObject({ id: "u", offset: 0, nextOffset: 4000 });
+  const second = await history.execute({ action: "conversation", sessionId: id, cursor: first.nextCursor! }, context) as import("@modera/contracts").HistoryConversationPage;
+  expect(second.messages.map(message => message.id)).toEqual(["u", "a", "t"]);
+  expect(second.messages[0]?.text).toHaveLength(500);
+  expect(second.messages[1]?.tools?.[0]?.input).toEqual({ nested: { token: "[REDACTED]" } });
+  expect(second.messages[2]?.toolCallId).toBe("call");
+  expect(second.nextCursor).toBeNull();
+  expect(second.revision).toBe(first.revision);
+  expect(JSON.stringify([first, second])).not.toMatch(/PRIVATE_SYSTEM_POLICY|PRIVATE_THOUGHT/);
+  await expect(history.execute({ action: "conversation", sessionId: other }, context)).rejects.toThrow("unavailable");
+  await expect(history.execute({ action: "conversation", sessionId: other, cursor: first.nextCursor! }, { ...context, projectId: "other" })).rejects.toThrow("cursor");
+  records.set(id, { ...records.get(id)!, messages: [] });
+  await expect(history.execute({ action: "conversation", sessionId: id, cursor: first.nextCursor! }, context)).rejects.toThrow("restart");
+});
+
+it("rejects exports deleted or changed during the read rather than returning cached history", async () => {
+  const value = conversation(id, "p", "secret history");
+  for (const next of [null, { ...value, messages: [] }]) {
+    let reads = 0;
+    const history = new PluginHistoryService({ list: async () => [value], get: async () => ++reads === 1 ? value : next });
+    await expect(history.execute({ action: "conversation", sessionId: id }, context)).rejects.toThrow();
+  }
+});
+
 it("drops hits deleted while searching and rejects stale pagination", async () => {
   let reads = 0;
   const value = conversation(id, "p", "needle");

@@ -1,8 +1,36 @@
 import type { ToolContext } from "./plugins";
 
 export type HistoryCommand =
+  | { readonly action: "conversations"; readonly cursor?: string }
+  | { readonly action: "conversation"; readonly sessionId: string; readonly cursor?: string }
   | { readonly action: "search"; readonly query: string; readonly cursor?: string }
   | { readonly action: "read"; readonly sessionId: string; readonly messageId: string; readonly offset?: number };
+
+export interface HistoryConversationCatalog {
+  readonly conversations: readonly { readonly id: string; readonly title: string; readonly updatedAt: string }[];
+  readonly nextCursor: string | null;
+  readonly historical: true;
+}
+
+/** Bounded text parts, not executable/provider-native history. Consume all pages before importing. */
+export interface HistoryConversationPage {
+  readonly sessionId: string;
+  readonly title: string;
+  readonly revision: string;
+  readonly messages: readonly {
+    readonly id: string;
+    readonly role: "user" | "assistant" | "tool";
+    readonly text: string;
+    readonly createdAt: string;
+    readonly offset: number;
+    readonly nextOffset: number | null;
+    readonly toolCallId?: string;
+    readonly tools?: readonly { readonly id: string; readonly name: string; readonly input: unknown }[];
+    readonly attachments?: readonly import("./session").Attachment[];
+  }[];
+  readonly nextCursor: string | null;
+  readonly historical: true;
+}
 
 /** Read-only history. Project scope always comes from the calling context. */
 export interface PluginHistoryApi {

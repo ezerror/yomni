@@ -4,6 +4,10 @@ import type { RunEvent, RunSnapshot } from "@modera/contracts";
 export class RunLiveState {
   private sequence = 0;
   private readonly states = new Map<string, RunSnapshot>();
+  read(sessionId: string, runId: string): RunSnapshot | undefined {
+    const state = this.states.get(sessionId);
+    return state?.runId === runId ? structuredClone(state) : undefined;
+  }
   begin(snapshot: RunSnapshot): void {
     this.states.set(snapshot.sessionId, {
       ...snapshot,

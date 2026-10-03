@@ -42,6 +42,8 @@ export interface Attachment {
 }
 
 export interface ChatMessage {
+  /** Host-generated selected-context audit; metadata is not injected into the model. */
+  readonly selectedContext?: import("./plugin-scheduling").ScheduledContextManifest;
   readonly delegationReport?: import("./plugin-delegation").DelegationReportSource;
   /** Host presentation metadata; never injected into model messages. */
   readonly changes?: readonly import("./run-changes").RunChangesSummary[];
@@ -137,6 +139,8 @@ export type RunLifecycleStatus =
 
 /** Durable host projection of a run. It is status, not a replayable execution stack. */
 export interface RunLifecycle {
+  /** Exact initiating user message, used to scope selected-input audit to this run. */
+  readonly startMessageId?: string;
   /** Exact terminal assistant identity for owner-bound scheduled result retrieval. */
   readonly endMessageId?: string;
   /** Storage generation; rejects draft files from an earlier committed boundary. */

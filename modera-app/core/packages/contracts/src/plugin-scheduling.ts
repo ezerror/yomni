@@ -9,11 +9,42 @@ export interface ScheduledRunResult {
   readonly truncated?: boolean;
 }
 
+/** Selected historical/material data, never system messages or execution authority. */
+export interface ScheduledContextInput {
+  readonly version: 1;
+  readonly revision: string;
+  readonly sources: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly text: string;
+    readonly kind: "conversation" | "reference" | "material";
+  }[];
+}
+
+/** Host-generated audit of the selected input portion, not the whole model request. */
+export interface ScheduledContextManifest {
+  readonly version: 1;
+  readonly revision: string;
+  readonly hash: string;
+  readonly sources: readonly { readonly id: string; readonly title: string; readonly kind: "conversation" | "reference" | "material"; readonly hash: string }[];
+}
+
+/** Resumable presentation snapshot; does not expose tool arguments or approval authority. */
+export interface ScheduledRunSnapshot extends ScheduledRunResult {
+  readonly runId?: string;
+  readonly eventSequence?: number;
+  readonly waitingForInput?: boolean;
+  readonly tools: readonly { readonly id: string; readonly name: string; readonly title: string }[];
+  readonly context?: ScheduledContextManifest;
+}
+
 /** Extra workflow tools do not modify the user's saved role definition. */
 export interface ScheduledRoleOptions {
   /** Host validates permission-free interaction tools or tools owned by the caller.
    * Forbidden delegation, scheduling, plugin-management and injection permissions remain excluded. */
   readonly workflowTools: readonly string[];
+  /** Frozen by the host and quoted as data in a fresh conversation's user input. */
+  readonly context?: ScheduledContextInput;
 }
 
 /** Allocated by the host; plugins may request isolation but cannot supply a path. */
@@ -87,4 +118,6 @@ export interface PluginSchedulingApi {
   stop?(target: ScheduledRunTarget, runId: string): Promise<void>;
   /** Unknown/replaced run IDs return unknown with empty text. */
   result?(target: ScheduledRunTarget, runId: string): Promise<ScheduledRunResult>;
+  /** Read only this owner's exact run. Replaced IDs return unknown without content. */
+  snapshot?(target: ScheduledRunTarget, runId: string): Promise<ScheduledRunSnapshot>;
 }

@@ -115,8 +115,9 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
     startRole: (...args) => service.startScheduledRole(...args),
     stop: (...args) => service.stopScheduledRun(...args),
     result: (...args) => service.scheduledRunResult(...args),
+    snapshot: (...args) => service.scheduledRunSnapshot(...args),
   };
-  const api = schedulingExtension(available, () => backend).context!({ source: { manifest: { id: owner, permissions: ["runs.schedule", "runs.delegate"] } }, controller: lifetime } as never).scheduling!;
+  const api = schedulingExtension(available, () => backend).context!({ source: { manifest: { id: owner, permissions: ["runs.schedule", "runs.delegate", "runs.observe"] } }, controller: lifetime } as never).scheduling!;
   if (!api.startRole || !api.stop || !api.result) throw new Error("Role execution capability missing");
   const roleApi = { ...api, startRole: api.startRole, stop: api.stop, result: api.result };
   const target = await api.prepare!({ projectId: isolated ? "project" : "independent", sessionId: "", selection, ...(!isolated ? { authorizationProjectId: "project" } : {}) }, "Task title", true,
@@ -186,6 +187,23 @@ test("malicious role calls cannot bypass the execution-time allowlist", async ()
   } finally { await h.dispose(); }
 });
 
+test("selected context reaches the actual model request without changing role policy and persists its source audit", async () => {
+  const h = await harness();
+  try {
+    const context = { version: 1 as const, revision: "graph-revision", sources: [{ id: "evidence", title: "Paper", kind: "material" as const, text: "INCLUDED_EVIDENCE" }] };
+    const started = await h.api.startRole(h.target, role, "Summarize selected evidence", h.lifetime.signal, { workflowTools: [], context });
+    await h.settle(started.runId);
+    const request = h.requests[0]!;
+    expect(request.messages.find(message => message.role === "user")?.content).toContain("> INCLUDED_EVIDENCE");
+    expect(JSON.stringify(request.messages)).not.toContain("EXCLUDED_BRANCH");
+    expect(request.messages.filter(message => message.role === "system").map(message => message.content).join("\n")).not.toContain("INCLUDED_EVIDENCE");
+    expect((await h.conversations.get(h.target.sessionId as SessionId))?.messages[0]?.selectedContext).toMatchObject({ revision: "graph-revision", sources: [{ id: "evidence" }] });
+    expect(await h.api.snapshot!(h.target, started.runId)).toMatchObject({ outcome: "completed", text: "Exact final role report.", context: { revision: "graph-revision" } });
+    expect(await h.api.snapshot!(h.target, "replaced")).toEqual({ outcome: "unknown", text: "", tools: [] });
+    await expect(h.service.scheduledRunSnapshot("different-plugin", h.target, started.runId)).rejects.toThrow("owned");
+  } finally { await h.dispose(); }
+});
+
 test("workflow tools expose native questions and owner reporting without changing saved read-only roles", async () => {
   const h = await harness("question");
   try {
@@ -198,6 +216,8 @@ test("workflow tools expose native questions and owner reporting without changin
     const request = { id: "modera.interaction.question", sessionId: h.target.sessionId, toolCallId: "fixture-call", locale: "en", tool: { name: "ask_user_question", input: { question: "Which direction?", options: ["Continue", "Revise"] } } };
     await vi.waitFor(async () => expect(await h.runtime.ui.request(request, context)).toMatchObject({ live: true }));
     expect(await h.api.inspect(h.target)).toEqual({ busy: true, outcome: "running", runId: started.runId, waitingForInput: true });
+    expect(await h.api.snapshot!(h.target, started.runId)).toMatchObject({ outcome: "running", waitingForInput: true, tools: [{ id: "fixture-call", name: "ask_user_question" }] });
+    expect(JSON.stringify(await h.api.snapshot!(h.target, started.runId))).not.toContain("Which direction?");
     expect(await h.api.inspect(h.target, "stale")).toEqual({ busy: true, outcome: "unknown" });
     expect(h.requests).toHaveLength(1);
     expect(h.requests[0]?.tools.map(tool => tool.id).sort()).toEqual(["ask_user_question", "kanban_report", "read_fixture"]);

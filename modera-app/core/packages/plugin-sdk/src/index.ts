@@ -3,7 +3,7 @@ export type { PluginTerminalPort, TerminalAttachment, TerminalOutputEvent, Termi
 export type { RunChangedFile, RunChangesSummary, RunChangesContext, RunChangesCapture, RunChangesContribution } from "@modera/contracts";
 export type { ComposerContribution, ComposerContributionDescriptor, ComposerContextReference, ComposerRequest, ComposerSearchResult, ComposerResolvedContext, ComposerEdit } from "@modera/contracts";
 export type { PluginNotification, PluginNotificationsApi } from "@modera/contracts";
-export type { ScheduledRunTarget, ScheduledRunResult, ScheduledTaskSource, ScheduledTaskWorkspace, ScheduledRoleOptions, PluginSchedulingApi } from "@modera/contracts";
+export type { ScheduledRunTarget, ScheduledRunResult, ScheduledRunSnapshot, ScheduledContextInput, ScheduledContextManifest, ScheduledTaskSource, ScheduledTaskWorkspace, ScheduledRoleOptions, PluginSchedulingApi } from "@modera/contracts";
 export type { DelegateDefinition, DelegationSource, DelegationSnapshot, PluginDelegationApi } from "@modera/contracts";
 export { PROJECT_DATABASE_DRIVER_CONTRACT } from "@modera/contracts";
 export type { ProjectDatabaseRequest, ProjectDatabaseResult } from "@modera/contracts";
@@ -38,6 +38,8 @@ export type {
   ServiceCallScope,
   ServiceCallContext,
   HistoryCommand,
+  HistoryConversationCatalog,
+  HistoryConversationPage,
   PluginHistoryApi,
   CompletedRunObservation,
   ObservationServices,

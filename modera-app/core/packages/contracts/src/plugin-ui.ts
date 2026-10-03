@@ -128,6 +128,10 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
+  /** Opt-in bounds for plugin-owned frontend actions; legacy controls retain 4000 chars/5s. */
+  actionLimits?: { readonly maxValueChars: number; readonly timeoutMs?: number };
+  /** Opt-in data-view bounds for dense frontend workbenches/panels; other slots keep legacy budgets. */
+  viewLimits?: { readonly maxChars: number; readonly maxValues: number };
   /** Host-owned microphone control routed to a same-owner composer action. */
   audioInput?: { contributionId: string; prepareAction?: string };
   /** Full application workbench; its frontend owns optional sidebar and main content. */

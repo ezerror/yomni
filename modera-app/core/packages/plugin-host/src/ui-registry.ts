@@ -231,9 +231,28 @@ export class UiRegistry {
   ) {}
   register(
     owner: string,
-    contribution: PluginUiContribution,
+    input: PluginUiContribution,
     signal: AbortSignal,
   ): () => void {
+    const contribution = { ...input };
+    if (contribution.viewLimits !== undefined) {
+      if (!contribution.frontend || !["workbench", "panel"].includes(contribution.slot))
+        throw new Error("Extended view limits require a plugin frontend panel or workbench");
+      const limits = z.object({
+        maxChars: z.number().int().min(5000000).max(10000000),
+        maxValues: z.number().int().min(30000).max(120000),
+      }).strict().parse(contribution.viewLimits);
+      contribution.viewLimits = Object.freeze({ ...limits });
+    }
+    if (contribution.actionLimits !== undefined) {
+      if (!contribution.frontend || !["workbench", "panel"].includes(contribution.slot))
+        throw new Error("Extended action limits require a plugin frontend panel or workbench");
+      const limits = z.object({
+        maxValueChars: z.number().int().min(4000).max(2000000),
+        timeoutMs: z.number().int().min(1000).max(60000).optional(),
+      }).strict().parse(contribution.actionLimits);
+      contribution.actionLimits = Object.freeze({ maxValueChars: limits.maxValueChars, ...(limits.timeoutMs !== undefined ? { timeoutMs: limits.timeoutMs } : {}) });
+    }
     if (contribution.bindTerminal && (typeof contribution.bindTerminal !== "function" || contribution.slot !== "panel" || !contribution.nativeCapabilities?.includes("terminal")))
       throw new Error("Terminal binding requires a native terminal panel");
     if (
@@ -395,9 +414,13 @@ export class UiRegistry {
             stage,
             stageId,
             workbench,
+            actionLimits,
+            viewLimits,
           },
         }) => ({
           owner,
+          ...(actionLimits ? { actionLimits: { ...actionLimits } } : {}),
+          ...(viewLimits ? { viewLimits: { ...viewLimits } } : {}),
           ...(workbench ? { workbench } : {}),
           ...(launcher ? { launcher } : {}),
           ...(persistentSession ? { persistentSession } : {}),
@@ -478,10 +501,12 @@ export class UiRegistry {
     const signal = AbortSignal.any([
       context.signal,
       entry.signal,
-      AbortSignal.timeout(5000),
+      AbortSignal.timeout(request.action ? entry.contribution.actionLimits?.timeoutMs ?? 5000 : 5000),
     ]);
     const current = { ...context, signal };
     if (request.action) {
+      if ((request.action.value?.length ?? 0) > (entry.contribution.actionLimits?.maxValueChars ?? 4000))
+        throw new Error("UI action exceeds declared input limit");
       if (
         entry.contribution.slot === "tool.approval" ||
         entry.contribution.slot === "window.overlay" ||
@@ -508,13 +533,13 @@ export class UiRegistry {
     // Bound depth before recursive schema parsing; also rejects cycles and excessive trees.
     let count = 0;
     const inspect = (value: unknown, depth: number): void => {
-      if (++count > (entry.contribution.frontend ? 30000 : 12000) || depth > 16) throw new Error("UI view too complex");
+      if (++count > (entry.contribution.viewLimits?.maxValues ?? (entry.contribution.frontend ? 30000 : 12000)) || depth > 16) throw new Error("UI view too complex");
       if (value && typeof value === "object")
         for (const child of Object.values(value)) inspect(child, depth + 1);
     };
     inspect(view, 0);
     // File/review frontends fetch one bounded text document, never an entire tree of contents.
-    if (JSON.stringify(view).length > (entry.contribution.frontend ? 5_000_000 : 300_000))
+    if (JSON.stringify(view).length > (entry.contribution.viewLimits?.maxChars ?? (entry.contribution.frontend ? 5_000_000 : 300_000)))
       throw new Error("UI view too large");
     const parsed = viewSchema.parse(view) as PluginUiView;
     if (

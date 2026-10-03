@@ -576,6 +576,7 @@ app.whenReady().then(async () => {
     startRole: (owner, target, role, prompt, signal, options) => runs.startScheduledRole(owner, target, role, prompt, signal, options),
     stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),
     result: (owner, target, runId) => runs.scheduledRunResult(owner, target, runId),
+    snapshot: (owner, target, runId) => runs.scheduledRunSnapshot(owner, target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
     start: async (target, prompt, signal) => {
       signal.throwIfAborted();

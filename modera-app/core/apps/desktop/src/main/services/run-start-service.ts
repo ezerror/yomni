@@ -84,21 +84,20 @@ export class RunStartService {
     signal?.throwIfAborted();
     checkAuthorization();
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);
+    const message: ChatMessage = queued ?? {
+      id: randomUUID(), role: "user", content, createdAt: now,
+      ...(attachments.length ? { attachments } : {}),
+    };
     let conversation;
     try {
       conversation = await this.conversations.beginRun(
         input.sessionId,
         input.projectId,
-        queued ?? {
-          id: randomUUID(),
-          role: "user",
-          content,
-          createdAt: now,
-          ...(attachments.length ? { attachments } : {}),
-        },
+        message,
         {
           version: 1,
           runId,
+          startMessageId: message.id,
           status: "starting",
           phase: "model",
           startedAt: now,

@@ -1,0 +1,55 @@
+import { expect, test, vi } from "vitest";
+import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
+import { actionSchema } from "../apps/desktop/src/main/plugin-surfaces/policy";
+
+const context = { projectId: "project", sessionId: "", runId: "ui", signal: new AbortController().signal };
+test("action transport accepts bounded documents, but only the registered owner contribution can opt in", async () => {
+  const registry = new UiRegistry(() => true), act = vi.fn(async () => {});
+  const contribution = { id: "example.editor.workbench", slot: "workbench" as const, frontend: "editor", workbench: { title: "Editor" }, requiredPermissions: [], actions: ["save"], act, render: async () => ({ title: "Editor", children: [] }) };
+  registry.register("example.editor", contribution, context.signal);
+  const request = { id: contribution.id, sessionId: "", locale: "en", action: { id: "save", value: "x".repeat(4001) } };
+  expect(actionSchema.parse(request.action).value).toHaveLength(4001);
+  await expect(registry.request(request, context)).rejects.toThrow("declared input limit");
+  expect(act).not.toHaveBeenCalled();
+  const limits = { maxValueChars: 10000, timeoutMs: 10000 };
+  registry.register("example.editor", { ...contribution, id: "example.editor.document", actionLimits: limits }, context.signal);
+  limits.maxValueChars = 2000000;
+  await registry.request({ ...request, id: "example.editor.document" }, context);
+  expect(act).toHaveBeenCalledOnce();
+  await expect(registry.request({ ...request, id: "example.editor.document", action: { id: "save", value: "x".repeat(10001) } }, context)).rejects.toThrow("declared input limit");
+  expect(registry.list("project").find(item => item.id === "example.editor.document")?.actionLimits).toEqual({ maxValueChars: 10000, timeoutMs: 10000 });
+  expect(() => actionSchema.parse({ id: "save", value: "x".repeat(2000001) })).toThrow();
+});
+
+test("dense data views use immutable opt-in budgets without widening default contributions or depth", async () => {
+  const registry = new UiRegistry(() => true);
+  let data: unknown = Array.from({ length: 31000 }, (_, index) => index);
+  const contribution = { id: "example.graph.workbench", slot: "workbench" as const, frontend: "graph", workbench: { title: "Graph" }, requiredPermissions: [], render: async () => ({ title: "Graph", data, children: [] }) };
+  registry.register("example.graph", contribution, context.signal);
+  const request = { id: contribution.id, sessionId: "", locale: "en" };
+  await expect(registry.request(request, context)).rejects.toThrow("complex");
+  const limits = { maxChars: 6000000, maxValues: 40000 };
+  registry.register("example.graph", { ...contribution, id: "example.graph.dense", viewLimits: limits }, context.signal);
+  limits.maxValues = 120000;
+  await expect(registry.request({ ...request, id: "example.graph.dense" }, context)).resolves.toMatchObject({ title: "Graph" });
+  data = Array.from({ length: 40001 }, () => 0);
+  await expect(registry.request({ ...request, id: "example.graph.dense" }, context)).rejects.toThrow("complex");
+  data = "x".repeat(5000001);
+  await expect(registry.request(request, context)).rejects.toThrow("large");
+  await expect(registry.request({ ...request, id: "example.graph.dense" }, context)).resolves.toMatchObject({ title: "Graph" });
+  data = "x".repeat(6000001);
+  await expect(registry.request({ ...request, id: "example.graph.dense" }, context)).rejects.toThrow("large");
+  data = 0; for (let index = 0; index < 17; index++) data = { child: data };
+  await expect(registry.request({ ...request, id: "example.graph.dense" }, context)).rejects.toThrow("complex");
+  expect(registry.list("project").find(item => item.id === "example.graph.dense")?.viewLimits).toEqual({ maxChars: 6000000, maxValues: 40000 });
+  expect(() => new UiRegistry(() => true).register("example.graph", { ...contribution, viewLimits: { maxChars: 10000001, maxValues: 30000 } }, context.signal)).toThrow();
+  expect(() => new UiRegistry(() => true).register("example.graph", { ...contribution, slot: "conversation.header", viewLimits: { maxChars: 5000000, maxValues: 30000 } }, context.signal)).toThrow("frontend panel");
+});
+
+test("invalid action budgets and embedded-control opt-ins fail registration", () => {
+  for (const actionLimits of [{ maxValueChars: 3999 }, { maxValueChars: 2000001 }, { maxValueChars: 4000, timeoutMs: 60001 }]) {
+    const registry = new UiRegistry(() => true);
+    expect(() => registry.register("example.editor", { id: "example.editor.workbench", slot: "workbench", frontend: "editor", workbench: { title: "Editor" }, requiredPermissions: [], actionLimits, render: async () => ({ title: "Editor", children: [] }) }, context.signal)).toThrow();
+  }
+  expect(() => new UiRegistry(() => true).register("example.editor", { id: "example.editor.header", slot: "conversation.header", frontend: "header", requiredPermissions: [], actionLimits: { maxValueChars: 5000 }, render: async () => ({ title: "Header", children: [] }) }, context.signal)).toThrow("frontend panel");
+});

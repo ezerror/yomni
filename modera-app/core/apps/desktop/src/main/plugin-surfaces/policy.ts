@@ -62,7 +62,7 @@ export const resizeGuideSchema = z
 export const actionSchema = z
   .object({
     id: z.string().min(1).max(120),
-    value: z.string().max(4000).optional(),
+    value: z.string().max(2000000).optional(),
   })
   .strict();
 export const surfaceRequestSchema = z

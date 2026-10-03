@@ -2,7 +2,8 @@ import type { PluginSchedulingApi } from "@modera/contracts";
 import type { PluginRuntimeExtension } from "@modera/plugin-host";
 
 /** Owner is supplied by the extension, never by a plugin or its frontend. */
-export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "inspect"> & {
+export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "snapshot" | "inspect"> & {
+  snapshot?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["snapshot"]>>): ReturnType<NonNullable<PluginSchedulingApi["snapshot"]>>;
   startRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["startRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["startRole"]>>;
   stop?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["stop"]>>): ReturnType<NonNullable<PluginSchedulingApi["stop"]>>;
   result?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["result"]>>): ReturnType<NonNullable<PluginSchedulingApi["result"]>>;
@@ -74,6 +75,11 @@ export function schedulingExtension(
             const api = check(authorizationScope(target));
             if (!api.result) throw new Error("Scheduled run results unavailable");
             return api.result(entry.source.manifest.id, target, runId);
+          } } : {}),
+          ...(entry.source.manifest.permissions.includes("runs.observe") && (!capabilities || capabilities.snapshot) ? { snapshot: (target: import("@modera/contracts").ScheduledRunTarget, runId: string) => {
+            const api = check(authorizationScope(target));
+            if (!api.snapshot) throw new Error("Scheduled run snapshots unavailable");
+            return api.snapshot(entry.source.manifest.id, target, runId);
           } } : {}),
         },
       };

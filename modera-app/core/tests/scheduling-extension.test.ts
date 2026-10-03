@@ -2,6 +2,25 @@ import { expect, test, vi } from "vitest";
 import { schedulingExtension, type PluginSchedulingHostApi } from "../apps/desktop/src/main/plugins/scheduling-extension";
 import type { RunId } from "@modera/contracts";
 
+test("live snapshots require observation permission, bind owner and revoke retained handles", async () => {
+  let enabled = true;
+  const snapshot = vi.fn(async () => ({ outcome: "running" as const, text: "draft", tools: [] }));
+  const backend = { snapshot, inspect: vi.fn(), start: vi.fn(), capture: vi.fn() };
+  const controller = new AbortController();
+  const extension = schedulingExtension(() => enabled, () => backend);
+  const entry = (permissions: string[]) => ({ source: { manifest: { id: "owner", permissions } }, controller });
+  expect(extension.context!(entry(["runs.schedule"]) as never).scheduling?.snapshot).toBeUndefined();
+  const api = extension.context!(entry(["runs.schedule", "runs.observe"]) as never).scheduling!;
+  const target = { projectId: "project", sessionId: "session", selection: { profileId: "profile", model: "model", reasoningEffort: "medium" as const } };
+  expect(await api.snapshot!(target, "run")).toMatchObject({ text: "draft" });
+  expect(snapshot).toHaveBeenCalledWith("owner", target, "run");
+  enabled = false;
+  expect(() => api.snapshot!(target, "run")).toThrow();
+  enabled = true;
+  controller.abort();
+  expect(() => api.snapshot!(target, "run")).toThrow();
+});
+
 test("plugins activated before the run host is initialized retain lazy role capabilities", async () => {
   let host: PluginSchedulingHostApi | undefined;
   const controller = new AbortController();

@@ -28,7 +28,7 @@ const requestSchema = z
     action: z
       .object({
         id: z.string().max(120),
-        value: z.string().max(4000).optional(),
+        value: z.string().max(2000000).optional(),
       })
       .strict()
       .optional(),

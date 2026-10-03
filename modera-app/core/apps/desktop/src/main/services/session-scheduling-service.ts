@@ -8,6 +8,8 @@ import type {
 import { HostError } from "../infrastructure/host-error";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
+import type { RunLiveState } from "./run-live-state";
+import { redactHistory } from "./history-redaction";
 
 /** Read-only scheduling view of a conversation and its live run scope. */
 export class SessionSchedulingService {
@@ -17,6 +19,7 @@ export class SessionSchedulingService {
       RunRegistry,
       "get" | "hasActiveSession" | "isStarting" | "cancel"
     >,
+    private readonly live?: Pick<RunLiveState, "read">,
   ) {}
 
   async inspect(
@@ -88,10 +91,32 @@ export class SessionSchedulingService {
 
   async owned(target: ScheduledRunTarget, owner: string) {
     const conversation = await this.conversations.get(target.sessionId as SessionId);
-    if (!conversation || conversation.deletedAt || conversation.projectId !== target.projectId)
+    if (!conversation || conversation.deletedAt || conversation.archived || conversation.projectId !== target.projectId)
       throw new HostError("NOT_FOUND", "session-scheduling", "Scheduled conversation is unavailable", false);
     this.assertSource(conversation, target, owner);
     return conversation;
+  }
+
+  async snapshot(target: ScheduledRunTarget, runId: string, owner: string): Promise<import("@modera/contracts").ScheduledRunSnapshot> {
+    target = structuredClone(target);
+    const conversation = await this.owned(target, owner);
+    if (conversation.run?.runId !== runId) return { outcome: "unknown", text: "", tools: [] };
+    const inspected = await this.inspect(target, runId, owner);
+    const live = this.live?.read(target.sessionId, runId);
+    const result = inspected.outcome === "running" ? { outcome: "running" as const, text: live?.content ?? conversation.run.content ?? "" } : await this.result(target, runId, owner);
+    // Revalidate after awaits: a replaced/deleted run must never leak its retained draft.
+    const current = await this.owned(target, owner);
+    if (current.run?.runId !== runId) return { outcome: "unknown", text: "", tools: [] };
+    const text = redactHistory(result.text);
+    const context = current.messages.find(message => message.id === current.run?.startMessageId)?.selectedContext;
+    return {
+      outcome: result.outcome, text: text.slice(0, 100000), runId,
+      ...(result.truncated || text.length > 100000 ? { truncated: true } : {}),
+      ...(live?.eventSequence !== undefined ? { eventSequence: live.eventSequence } : {}),
+      ...(inspected.waitingForInput ? { waitingForInput: true } : {}),
+      tools: (live?.toolCalls ?? []).map(call => ({ id: call.id, name: call.name, title: redactHistory(call.title ?? call.name).slice(0, 2000) })),
+      ...(context ? { context: structuredClone(context) } : {}),
+    };
   }
 
   async stop(target: ScheduledRunTarget, runId: string, owner: string): Promise<void> {

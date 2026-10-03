@@ -3,6 +3,7 @@ import type { Conversation, RunId, SessionId, ToolContext } from "@modera/contra
 import { HostError } from "../apps/desktop/src/main/infrastructure/host-error";
 import { SessionSchedulingService } from "../apps/desktop/src/main/services/session-scheduling-service";
 import { RunRegistry } from "../apps/desktop/src/main/services/run-registry";
+import { RunLiveState } from "../apps/desktop/src/main/services/run-live-state";
 
 const sessionId = "session" as SessionId;
 const runId = "run" as RunId;
@@ -37,6 +38,23 @@ function harness() {
 }
 
 describe("SessionSchedulingService", () => {
+  it("projects redacted live text and tool identities without arguments, with a resumable sequence", async () => {
+    const conversation: Conversation = { id: sessionId, projectId: "project", title: "Task", createdAt: "now", updatedAt: "now",
+      scheduledSource: { owner: "owner", taskId: "task", workbenchId: "workbench", projectId: "project" }, messages: [],
+      run: { version: 1, runId, status: "running", phase: "model", startedAt: "now", updatedAt: "now" } };
+    const registry = new RunRegistry(), live = new RunLiveState();
+    registry.activate(runId, { ...target, controller: new AbortController(), external: false, acceptingInput: true, profileId: "profile", model: "model" });
+    live.begin({ ...conversation.run!, sessionId, projectId: "project" });
+    live.apply({ type: "model.text.delta", sessionId, runId, delta: "Draft sk-" + "x".repeat(24) });
+    live.apply({ type: "tool.started", sessionId, runId, name: "read", call: { id: "call", name: "read", input: "PRIVATE_ARGUMENT" } });
+    const service = new SessionSchedulingService({ get: async () => conversation }, registry, live);
+    expect(await service.snapshot(target, runId, "owner")).toEqual({ outcome: "running", text: "Draft [REDACTED]", runId, eventSequence: 2, tools: [{ id: "call", name: "read", title: "read" }] });
+    live.apply({ type: "tool.started", sessionId, runId, name: "read", call: { id: "second", name: "read", title: "Hint sk-" + "x".repeat(24), input: "PRIVATE_ARGUMENT" } });
+    expect((await service.snapshot(target, runId, "owner")).tools[1]?.title).toBe("Hint [REDACTED]");
+    expect(live.read(sessionId, "old")).toBeUndefined();
+    await expect(service.snapshot(target, runId, "forged")).rejects.toThrow();
+    expect(await service.snapshot(target, "old", "owner")).toEqual({ outcome: "unknown", text: "", tools: [] });
+  });
   it("returns only the exact terminal message, even during early completion notification", async () => {
     let conversation: Conversation = {
       id: sessionId, projectId: "project", title: "Task", createdAt: "now", updatedAt: "now",
@@ -53,6 +71,10 @@ describe("SessionSchedulingService", () => {
     const service = new SessionSchedulingService({ get: async () => conversation }, registry);
     registry.activate(runId, { ...target, controller: new AbortController(), external: false, acceptingInput: false, profileId: selection.profileId, model: selection.model });
     expect(await service.result(target, runId, "owner")).toEqual({ outcome: "completed", text: "exact terminal text" });
+    conversation = { ...conversation, run: { ...conversation.run!, startMessageId: "new-user-input" },
+      messages: conversation.messages.map((message, index) => index ? message : { ...message, selectedContext: { version: 1, revision: "older-input", hash: "a".repeat(64), sources: [] } }),
+    };
+    expect((await service.snapshot(target, runId, "owner")).context).toBeUndefined();
     expect(await service.result(target, "old-run", "owner")).toEqual({ outcome: "unknown", text: "" });
     await expect(service.result(target, runId, "forged-owner")).rejects.toThrow("owned");
     await expect(service.stop(target, "old-run", "owner")).rejects.toThrow("scope mismatch");

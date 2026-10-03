@@ -1,4 +1,5 @@
 import type { AgentRuntimeFactory } from "@modera/contracts";
+import { randomUUID } from "node:crypto";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type {
   SessionId,
@@ -31,6 +32,7 @@ import { SessionSchedulingService } from "./session-scheduling-service";
 import { RunRegistry } from "./run-registry";
 import { DelegationService } from "./delegation-service";
 import { HostError } from "../infrastructure/host-error";
+import { prepareScheduledContext } from "./scheduled-context";
 import {
   RunAgentResolver,
   type ModelAdapterFactory,
@@ -76,6 +78,9 @@ export class RunService {
   scheduledRunResult(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<import("@modera/contracts").ScheduledRunResult> {
     return this.scheduling.result(target, runId, owner);
   }
+  scheduledRunSnapshot(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<import("@modera/contracts").ScheduledRunSnapshot> {
+    return this.scheduling.snapshot(target, runId, owner);
+  }
 
   async startScheduledRole(
     owner: string,
@@ -98,6 +103,7 @@ export class RunService {
     };
     authorize();
     if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 100000) throw new Error("Invalid role task prompt");
+    const selected = prepareScheduledContext(prompt, options?.context);
     const token = this.registry.reserve(sessionId, "starting scheduled role");
     if (!token) throw new HostError("CONFLICT", "run", "Role task is already starting", true);
     try {
@@ -109,14 +115,17 @@ export class RunService {
         projectId: target.projectId, sessionId, runId: "", signal,
         ...(workspacePath ? { workspacePath } : {}),
       }, { owner, ...(options ? { tools: options.workflowTools } : {}) });
-      const input: StartRunInput = { projectId: target.projectId, sessionId, content: prompt.trim(), selection: execution.selection };
+      const input: StartRunInput = { projectId: target.projectId, sessionId, content: selected.content, selection: execution.selection };
       await this.runInputs.prepare(input);
       authorize();
       await this.conversations.setScheduledRoleExecution(sessionId, target.projectId, owner, scope, { ...execution, roleName: role.name.trim() });
       authorize();
       this.delegation.trackIndependent(owner, scope, sessionId);
       try {
-        return await this.startReserved(input, undefined, token, true, signal, authorize);
+        const message: ChatMessage | undefined = selected.manifest ? {
+          id: randomUUID(), role: "user", content: selected.content, createdAt: new Date().toISOString(), selectedContext: selected.manifest,
+        } : undefined;
+        return await this.startReserved(input, message, token, true, signal, authorize);
       } catch (error) {
         this.delegation.settled(sessionId);
         throw error;
@@ -281,6 +290,7 @@ export class RunService {
     this.scheduling = new SessionSchedulingService(
       conversations,
       this.registry,
+      this.live,
     );
     this.queue = new SessionInputQueue(
       conversations,
