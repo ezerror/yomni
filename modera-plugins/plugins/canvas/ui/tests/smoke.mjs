@@ -8,7 +8,7 @@ import { chromium, expect } from "../../../../../modera-app/node_modules/@playwr
 const root = fileURLToPath(new URL("../../dist/ui/", import.meta.url));
 const artifacts = fileURLToPath(new URL(`../../../../artifacts/canvas-ui/${new Date().toISOString().replace(/[:.]/g, "-")}/`, import.meta.url));
 await mkdir(artifacts, { recursive: true });
-const source = { sessionId: "source", messages: [{ id: "u1", role: "user", text: "Can context be polluted?" }, { id: "a1", role: "assistant", text: "Select relevant context and verify original evidence." }, { id: "u2", role: "user", text: "How can I verify the sources?" }, { id: "a2", role: "assistant", text: "Inspect the original source material." }] };
+const source = { sessionId: "source", messages: [{ id: "u1", role: "user", text: "Can context be polluted?" }, { id: "a1", role: "assistant", text: "Select **relevant context** and verify original evidence.\n\n- Keep the source traceable.\n- Exclude unrelated history.\n\n```ts\nconst context = selectedSources;\n```\n\n| Source | Status |\n| --- | --- |\n| Original paper | Verified |" }, { id: "u2", role: "user", text: "How can I verify the sources?" }, { id: "a2", role: "assistant", text: "Inspect the original source material." }] };
 const branch = { sessionId: "branch", branchedFrom: { sessionId: "source", messageId: "a1", inheritedUserMessageIds: ["copy-u1"] }, messages: [{ id: "copy-u1", role: "user", text: source.messages[0].text }, { id: "copy-a1", role: "assistant", text: source.messages[1].text }, { id: "u3", role: "user", text: "Explain this selected passage." }, { id: "a3", role: "assistant", text: "This is an independent branch, within the same project graph." }] };
 const server = createServer(async (req, res) => {
   try {
@@ -43,12 +43,24 @@ try {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await expect(page.locator(".react-flow__node")).toHaveCount(3);
     await expect(page.locator(".react-flow__edge")).toHaveCount(2);
-    await page.locator('[data-id="source:u1"] button').click();
+    await page.locator('[data-id="source:u1"] button[aria-label="Open conversation details"]').click();
     await expect.poll(() => page.evaluate(() => window.navigation.at(-1))).toEqual({ messageId: "u1", sessionId: "source" });
     await expect(page.locator(".react-flow__node")).toHaveCount(3);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await expect(page.locator("textarea")).toHaveCount(0);
     await page.screenshot({ path: resolve(artifacts, `${name}.png`) });
+    const fold = page.locator('[data-id="source:u1"] button[aria-label="Toggle node collapse"]');
+    if (width < 760) await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator('[data-id="source:u1"] .cv-turn-prose strong')).toHaveText("relevant context");
+    await expect(page.locator('[data-id="source:u1"] pre')).toContainText("selectedSources");
+    await expect(page.locator('[data-id="source:u1"] table')).toHaveCount(1);
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".react-flow__node")).toHaveCount(3);
+    await page.screenshot({ path: resolve(artifacts, `${name}-folded.png`) });
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
     checks.push(`${name}: shared graph, native focus, no duplicate composer, no overflow`);
     await page.close();
   }

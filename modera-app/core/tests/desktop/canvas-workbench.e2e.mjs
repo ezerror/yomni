@@ -62,11 +62,18 @@ try {
   const nodes = () => inspect("document.querySelectorAll('.react-flow__node').length");
   const composer = page.locator(".composer-with-accessory textarea");
   await expect(composer).toHaveCount(1);
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
+  await expect(page.locator(".composer-with-accessory .empty-state")).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "workbench-empty.png") });
   stage = "root";
   await composer.fill("Can context be polluted?"); await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect.poll(nodes, { timeout: 20000 }).toBe(1);
   await expect(composer).toBeDisabled();
   await expect(page.getByRole("button", { name: /排队|追加|引导|Queue|Steer/ })).toHaveCount(0);
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
+  await inspect("document.querySelector('button[aria-label=\"查看完整会话\"]').click()");
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
+  await expect(page.locator(".native-detail-shell textarea[aria-label='消息']")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
   const rootState = await snapshot(), sourceId = rootState.conversation.sessionId;
   await page.getByText("Keep", { exact: true }).click();
@@ -74,11 +81,16 @@ try {
   await expect.poll(async () => (await record(sourceId)).value.run.status).toBe("completed");
   await expect(composer).toBeEnabled();
   const initial = (await record(sourceId)).value;
+  await page.getByRole("button", { name: "继续提问", exact: true }).click();
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
+  await expect(composer).toBeFocused();
   stage = "followup";
   await composer.fill("What evidence should I check?"); await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect.poll(nodes).toBe(2);
   await expect.poll(async () => (await record(sourceId)).value.run.status).toBe("completed");
   stage = "selection-branch";
+  await inspect("document.querySelector('button[aria-label=\"查看完整会话\"]').click()");
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
   await page.evaluate(() => {
     const element = document.querySelector('[data-message-role="assistant"] .message-content');
     const range = document.createRange(); range.selectNodeContents(element);
@@ -101,7 +113,7 @@ try {
   await expect.poll(async () => (await record(branchId)).value.run.status).toBe("completed");
   stage = "read-parent-and-branch";
   const rootUser = initial.messages.find(message => message.role === "user");
-  await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] button').click()`);
+  await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] button[aria-label="查看完整会话"]').click()`);
   await expect(page.locator(`[data-message-id="${rootUser.id}"]`)).toBeVisible();
   await composer.fill("Explore this earlier answer without the later question.");
   await expect.poll(nodes).toBe(3);
@@ -115,12 +127,15 @@ try {
   const actualInput = requests.at(-1).messages;
   assert.equal(JSON.stringify(actualInput).includes("What evidence should I check?"), false);
   stage = "reopen";
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
   await page.getByRole("button", { name: "主页", exact: true }).click();
   await expect(page.getByRole("group", { name: "会话视图" })).toHaveCount(0);
   const sessions = await page.evaluate(projectId => window.modera.conversations.list(projectId), rootState.view.data.projectId);
   assert.ok(JSON.stringify(sessions).includes(sourceId)); assert.ok(JSON.stringify(sessions).includes(branchId));
   await nav.getByRole("button", { name: "思维画布", exact: true }).click();
   await expect.poll(nodes).toBe(4);
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
   await page.screenshot({ path: join(artifacts, "workbench-native-process.png") });
   const nativeImage = await application.evaluate(async ({ BrowserWindow }) => {
     for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
@@ -130,6 +145,19 @@ try {
     }
   });
   assert.ok(nativeImage); await writeFile(join(artifacts, "project-map-guest.png"), Buffer.from(nativeImage, "base64"));
+  stage = "narrow-details";
+  const originalBounds = await application.evaluate(({ BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; const bounds = window.getBounds(); window.setMinimumSize(360, 600); window.setSize(560, 900); return bounds; });
+  await expect(composer).toBeVisible();
+  await page.getByRole("button", { name: "会话记录", exact: true }).click();
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
+  await expect(composer).toBeHidden();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  assert.equal(await page.evaluate(() => { const panel = document.querySelector(".native-detail-shell").getBoundingClientRect(); const footer = document.querySelector(".native-detail-footer").getBoundingClientRect(); return footer.top >= panel.top && footer.bottom <= panel.bottom + 1; }), true);
+  await page.screenshot({ path: join(artifacts, "narrow-native-details.png") });
+  await page.getByRole("button", { name: "继续提问", exact: true }).click();
+  await expect(composer).toBeVisible(); await expect(composer).toBeFocused();
+  await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
+  await expect.poll(nodes).toBe(4);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
