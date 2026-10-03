@@ -195,6 +195,7 @@ const viewSchema = z
   .object({
     header: z.boolean().optional(),
     data: z.unknown().optional(),
+    conversationView: z.object({ hasContent: z.boolean() }).strict().optional(),
     audioInput: z.object({
       ready: z.boolean(), preparing: z.boolean().optional(), error: z.string().max(4000).optional(),
       progress: z.object({ label: z.string().min(1).max(200), completed: z.number().finite().nonnegative().optional(), total: z.number().finite().positive().optional() }).strict().optional(),

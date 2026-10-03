@@ -2,8 +2,20 @@ import { expect, test } from "vitest";
 import { conversationViewState } from "../apps/desktop/src/renderer/src/features/chat/conversation-view-state";
 import { conversationViewStateSchema } from "../apps/desktop/src/main/plugin-surfaces/policy";
 import type { ChatMessage } from "@modera/contracts";
+import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
 
 const message = (id: string, role: ChatMessage["role"], content: string): ChatMessage => ({ id, role, content, createdAt: "2026-10-03" });
+test("conversation workbenches validate read-only content presence", async () => {
+  const registry = new UiRegistry(() => true);
+  const context = { sessionId: "one", projectId: "p", runId: "ui", signal: new AbortController().signal };
+  let invalid = false;
+  const contribution = { id: "example.canvas.workbench", slot: "workbench" as const, frontend: "workbench", workbench: { title: "Canvas", icon: "box" as const }, requiredPermissions: ["history.read" as const], conversationView: { title: "Canvas", placement: "workbench" as const }, render: async () => ({ title: "Canvas", conversationView: { hasContent: invalid ? "false" as unknown as boolean : false }, children: [] }) };
+  registry.register("example.canvas", contribution, context.signal);
+  const request = { id: contribution.id, sessionId: context.sessionId, locale: "en" };
+  expect(await registry.request(request, context)).toMatchObject({ conversationView: { hasContent: false } });
+  invalid = true;
+  await expect(registry.request(request, context)).rejects.toThrow();
+});
 test("native view projection exposes real message identities without tool arguments or system policy", () => {
   const input = [message("system", "system", "hidden"), { ...message("user", "user", "Question"), toolCalls: [{ id: "tool", name: "read", input: { secret: "not visible" } }] }, message("answer", "assistant", "Answer")];
   const state = conversationViewState("session", input, { text: "Live", thinking: "Thinking", runId: "run" });

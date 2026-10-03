@@ -104,6 +104,8 @@ export type PluginUiNode =
   | { type: "open-slot"; label: string; target: string };
 
 export interface PluginUiView {
+  /** Read-only content presence for a host-owned conversation workbench empty state. */
+  conversationView?: { hasContent: boolean };
   /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
   audioInput?: {
     ready: boolean;
