@@ -200,8 +200,15 @@ export const activate: PluginModule["activate"] = async host => {
       if (!context.projectId) throw new Error("Project canvas required");
       if (["materials.skip", "materials.auto", "materials.claim", "materials.attention"].includes(action.id)) {
         const materialAction = z.object({ canvasId: z.string().min(1).max(200), attachmentId: z.string().uuid() });
-        const schema = action.id === "materials.auto" ? z.object({ canvasId: z.string().min(1).max(200), enabled: z.boolean() }).strict() : action.id === "materials.attention" ? materialAction.extend({ error: z.string().min(1).max(2000) }).strict() : materialAction.strict();
+        const schema = action.id === "materials.auto" ? z.object({ canvasId: z.string().min(1).max(200), enabled: z.boolean() }).strict() : action.id === "materials.attention" ? materialAction.extend({ error: z.string().min(1).max(2000), source: materialSourceSchema.optional() }).strict() : materialAction.strict();
         const input = schema.parse(JSON.parse(action.value ?? "{}"));
+        const source = "source" in input && input.source ? materialSourceSchema.parse(input.source) : undefined;
+        if (source) {
+          if (!("attachmentId" in input) || source.attachmentId !== input.attachmentId) throw new Error("Material receipt identity mismatch");
+          await host.history!.execute({ action: "material", attachmentId: source.attachmentId, mode: "metadata" }, context);
+          const transcript = await readTranscript(source.sessionId, context);
+          if (!transcript.messages.some(message => message.id === source.messageId && message.role === "user")) throw new Error("Native material question unavailable");
+        }
         await store.update(state => {
           const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId && !item.archived);
           if (!canvas) throw new Error("Canvas not found in this project");
@@ -214,9 +221,17 @@ export const activate: PluginModule["activate"] = async host => {
               material.summary = { state: "claimed" };
             } else if (action.id === "materials.skip") {
               if (material.summary?.state === "claimed") throw new Error("Summary startup already claimed; review its execution first");
+              if (material.summary?.state === "attention" && material.summary.source) throw new Error("Conversation already started; restore its source link first");
               if (material.summary?.state !== "queued" && material.summary?.state !== "attention") throw new Error("No pending automatic summary");
               delete material.summary;
-            } else if (material.summary?.state === "claimed" && "error" in input && typeof input.error === "string") material.summary = { state: "attention", error: input.error };
+            } else if ("error" in input && typeof input.error === "string") {
+              if (source && state.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== canvas.id && item.sessionIds.includes(source.sessionId))) throw new Error("Native question belongs to another canvas");
+              const previous = material.summary;
+              if (previous?.state === "attention" && previous.source) {
+                if (!source || previous.source.sessionId !== source.sessionId || previous.source.messageId !== source.messageId || previous.source.revision !== source.revision) throw new Error("Material recovery already pending");
+              } else if (previous?.state !== "claimed" && !(source && (!previous || previous.state === "started"))) throw new Error("Material startup recovery unavailable");
+              material.summary = { state: "attention", error: input.error, ...(source ? { source } : {}) };
+            }
           }
           canvas.updatedAt = Date.now();
         });
@@ -232,12 +247,16 @@ export const activate: PluginModule["activate"] = async host => {
           if (!canvas || canvas.archived || !canvas.materials?.some(material => material.attachmentId === input.attachmentId)) throw new Error("Material source unavailable in this project canvas");
           if (state.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== canvas.id && item.sessionIds.includes(input.sessionId))) throw new Error("Native question belongs to another canvas");
           const sources = canvas.materialSources ??= [];
+          const material = canvas.materials.find(material => material.attachmentId === input.attachmentId)!;
+          const recovery = material.summary?.state === "attention" ? material.summary.source : undefined;
+          const heal = () => {
+            if (material.summary?.state === "claimed" || recovery && recovery.sessionId === input.sessionId && recovery.messageId === input.messageId && recovery.revision === input.revision) material.summary = { state: "started", sessionId: input.sessionId, messageId: input.messageId };
+          };
           const existing = sources.find(source => source.attachmentId === input.attachmentId && source.sessionId === input.sessionId && source.messageId === input.messageId);
-          if (existing) { if (existing.revision !== input.revision) throw new Error("Material source revision conflict"); return; }
+          if (existing) { if (existing.revision !== input.revision) throw new Error("Material source revision conflict"); heal(); canvas.updatedAt = Date.now(); return; }
           if (sources.length >= 2000 || (!canvas.sessionIds.includes(input.sessionId) && canvas.sessionIds.length >= 100)) throw new Error("Canvas source limit reached");
           if (!canvas.sessionIds.includes(input.sessionId)) canvas.sessionIds.push(input.sessionId);
           sources.push({ attachmentId: input.attachmentId, sessionId: input.sessionId, messageId: input.messageId, revision: input.revision });
-          const material = canvas.materials.find(material => material.attachmentId === input.attachmentId)!;
           const targetId = `${input.sessionId}:${input.messageId}`;
           if (!canvas.positions.some(position => position.id === targetId) && canvas.positions.length < 1000) {
             const origin = canvas.positions.find(position => position.id === `standalone:${input.attachmentId}`) ?? material;
@@ -250,7 +269,7 @@ export const activate: PluginModule["activate"] = async host => {
             }
             if (position.x <= 100000 && position.y <= 100000) canvas.positions.push(position);
           }
-          if (material.summary?.state === "claimed") material.summary = { state: "started", sessionId: input.sessionId, messageId: input.messageId };
+          heal();
           canvas.updatedAt = Date.now();
         });
         host.invalidateUi?.();

@@ -112,6 +112,57 @@ test("registered display actions restore persisted layout without changing nativ
   await expect(fixture.ui.act!({ id: "display.undo", value: JSON.stringify({ canvasId: initial.canvasId }) }, { ...fixture.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("this project");
 });
 
+test("failed source links preserve startup identity and recover without restarting native execution", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const attachmentId = "22222222-2222-4222-8222-222222222222", canvasId = initial.canvasId;
+  const source = { attachmentId, sessionId: "one", messageId: "u1", revision: "a".repeat(64) };
+  const readHistory = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? { id: attachmentId, name: "Source.txt", mimeType: "text/plain", size: 10 } as never : readHistory(command, context));
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 0, y: 0 });
+  await act("materials.claim", { canvasId, attachmentId });
+  await expect(act("materials.attention", { canvasId, attachmentId, error: "Link unavailable", source: { ...source, attachmentId: "33333333-3333-4333-8333-333333333333" } })).rejects.toThrow("identity mismatch");
+  await expect(act("materials.attention", { canvasId, attachmentId, error: "Link unavailable", source: { ...source, messageId: "not-a-question" } })).rejects.toThrow("question unavailable");
+  expect(((await f.render()).data as any).materials[0].summary.state).toBe("claimed");
+  await act("materials.attention", { canvasId, attachmentId, error: "Link unavailable", source });
+  await expect(act("materials.skip", { canvasId, attachmentId })).rejects.toThrow("restore its source link first");
+  await expect(act("materials.attention", { canvasId, attachmentId, error: "Replace recovery", source: { ...source, revision: "b".repeat(64) } })).rejects.toThrow("already pending");
+  const restarted = await activate(f.host);
+  expect(((await restarted!.ui![0]!.render(request, f.context)).data as any).materials[0].summary).toEqual({ state: "attention", error: "Link unavailable", source });
+  await expect(act("materials.link", { canvasId, ...source, sessionId: "unknown" })).rejects.toThrow("unavailable");
+  expect(((await f.render()).data as any).materials[0].summary.state).toBe("attention");
+  await act("materials.link", { canvasId, ...source });
+  await act("materials.link", { canvasId, ...source });
+  const restored = (await f.render()).data as any;
+  expect(restored.materials[0].summary).toEqual({ state: "started", sessionId: "one", messageId: "u1" });
+  expect(restored.materialSources).toEqual([source]);
+  expect(f.records.get("one")?.messages).toHaveLength(2);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("manual material turns preserve recoverable identity with automatic summaries disabled", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const attachmentId = "22222222-2222-4222-8222-222222222222", canvasId = initial.canvasId;
+  const source = { attachmentId, sessionId: "one", messageId: "u1", revision: "a".repeat(64) };
+  const readHistory = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? { id: attachmentId, name: "Source.txt", mimeType: "text/plain", size: 10 } as never : readHistory(command, context));
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 0, y: 0 });
+  await expect(act("materials.attention", { canvasId, attachmentId, error: "No startup receipt" })).rejects.toThrow("unavailable");
+  await act("materials.attention", { canvasId, attachmentId, error: "Manual link failure", source });
+  const restarted = await activate(f.host);
+  expect(((await restarted!.ui![0]!.render(request, f.context)).data as any).materials[0].summary).toEqual({ state: "attention", error: "Manual link failure", source });
+  await act("materials.link", { canvasId, ...source });
+  const restored = (await f.render()).data as any;
+  expect(restored.materials[0].summary).toEqual({ state: "started", sessionId: "one", messageId: "u1" });
+  expect(restored.autoSummarize).toBe(false);
+  expect(restored.materialSources).toEqual([source]);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
 test("standalone materials make an empty canvas visible without creating sessions or copying file content", async () => {
   const f = await setup();
   const view = await f.render(), data = view.data as any;

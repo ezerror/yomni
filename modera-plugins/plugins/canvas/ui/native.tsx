@@ -46,32 +46,45 @@ function MaterialCard({ data, selected }: NodeProps<MaterialNode>) {
   const askMaterial = async (mode: "summary" | "ask" | "explain") => {
     if (!data.canvasId || !attachment || !result || startingRef.current || automaticPending || (mode !== "summary" && !passage)) return;
     startingRef.current = true; setStarting(true); setFailure("");
+    let source: NativeMaterialSource | undefined;
     try {
       const content = mode === "summary"
         ? materialSummaryPrompt(attachment.name, data.zh)
         : `${data.zh ? mode === "explain" ? "请解释以下材料选区，结合原文说明含义、背景和局限。" : "请围绕以下材料选区展开探究，分析关键问题、依据和可验证的方法。" : mode === "explain" ? "Explain the selected passage in its source context, including meaning, background and limitations." : "Explore the selected passage: identify key questions, evidence and ways to verify its claims."}\n\n> ${passage.replace(/\n/g, "\n> ")}`;
       const receipt = await frontend().requestConversation({ workspaceKey: data.canvasId, content, sourceMaterial: { id: data.attachmentId, revision: result.revision }, references: [{ providerId: "modera.canvas.materials", resourceId: JSON.stringify({ canvasId: data.canvasId, attachmentId: data.attachmentId }), title: attachment.name.slice(0, 200) }] });
+      source = { attachmentId: data.attachmentId, sessionId: receipt.sessionId, messageId: receipt.messageId, revision: result.revision };
       await frontend().action("materials.link", JSON.stringify({ canvasId: data.canvasId, attachmentId: data.attachmentId, sessionId: receipt.sessionId, messageId: receipt.messageId, revision: result.revision })).catch(cause => { throw new Error(`${data.zh ? "会话已启动，但来源连线保存失败。请勿重复发送。" : "Conversation started, but source link could not be saved. Do not resend."} ${String(cause)}`); });
       setOpen(false); request.current++;
-    } catch (cause) { setFailure(String(cause)); }
+    } catch (cause) {
+      if (source) await frontend().action("materials.attention", JSON.stringify({ canvasId: data.canvasId, attachmentId: data.attachmentId, source, error: String(cause).slice(0, 2000) })).catch(() => {});
+      setFailure(String(cause));
+    }
     finally { startingRef.current = false; setStarting(false); }
   };
   const selectPassage = (element: HTMLElement) => {
     const selection = window.getSelection(), text = selection?.toString().trim() ?? "";
     setPassage(selection?.anchorNode && selection.focusNode && element.contains(selection.anchorNode) && element.contains(selection.focusNode) && text.length <= 4000 ? text : "");
   };
+  const recoverSource = async () => {
+    if (!data.canvasId || data.summary?.state !== "attention" || !data.summary.source || startingRef.current) return;
+    startingRef.current = true; setStarting(true); setFailure("");
+    try { await frontend().action("materials.link", JSON.stringify({ canvasId: data.canvasId, ...data.summary.source })); }
+    catch (cause) { setFailure(String(cause)); }
+    finally { startingRef.current = false; setStarting(false); }
+  };
   return <><article className={`cv-material${selected ? " selected" : ""}`} onDoubleClick={event => { event.stopPropagation(); void read(); }}>
     {!data.sessionId && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
-    <header><FileText size={15} /><span>{data.zh ? "材料" : "Material"}</span><button type="button" disabled={!attachment} className="cv-icon nodrag" title={data.zh ? "阅读材料" : "Read material"} aria-label={data.zh ? "阅读材料" : "Read material"} onClick={event => { event.stopPropagation(); void read(); }}><Maximize2 size={14} /></button>{data.skipSummary && (data.summary?.state === "queued" || data.summary?.state === "attention") && <button type="button" className="cv-icon nodrag" aria-label={data.zh ? "取消此材料自动摘要" : "Skip automatic summary"} title={data.zh ? "取消此材料自动摘要" : "Skip automatic summary"} onClick={event => { event.stopPropagation(); data.skipSummary!(); }}><X size={14} /></button>}{data.remove && <button type="button" className="cv-icon nodrag" title={data.zh ? "移出画布" : "Remove from canvas"} aria-label={data.zh ? "移出画布" : "Remove from canvas"} onClick={event => { event.stopPropagation(); data.remove!(); }}><Trash2 size={14} /></button>}</header>
+    <header><FileText size={15} /><span>{data.zh ? "材料" : "Material"}</span><button type="button" disabled={!attachment} className="cv-icon nodrag" title={data.zh ? "阅读材料" : "Read material"} aria-label={data.zh ? "阅读材料" : "Read material"} onClick={event => { event.stopPropagation(); void read(); }}><Maximize2 size={14} /></button>{data.skipSummary && (data.summary?.state === "queued" || data.summary?.state === "attention" && !data.summary.source) && <button type="button" className="cv-icon nodrag" aria-label={data.zh ? "取消此材料自动摘要" : "Skip automatic summary"} title={data.zh ? "取消此材料自动摘要" : "Skip automatic summary"} onClick={event => { event.stopPropagation(); data.skipSummary!(); }}><X size={14} /></button>}{data.remove && <button type="button" className="cv-icon nodrag" title={data.zh ? "移出画布" : "Remove from canvas"} aria-label={data.zh ? "移出画布" : "Remove from canvas"} onClick={event => { event.stopPropagation(); data.remove!(); }}><Trash2 size={14} /></button>}</header>
     <h3 title={attachment?.name}>{attachment?.name ?? (data.zh ? "正在读取材料…" : "Loading material…")}</h3>
     {attachment?.previewText && <p>{attachment.previewText}</p>}
-    {data.summary?.state === "attention" && <p role="alert" title={data.summary.error}>{data.zh ? "摘要暂停，需核对执行记录" : "Summary paused; review execution"}</p>}
+    {data.summary?.state === "attention" && <p role="alert" title={data.summary.error}>{data.summary.source ? (data.zh ? "会话已启动，来源连线待恢复" : "Conversation started; restore source link") : (data.zh ? "摘要暂停，需核对执行记录" : "Summary paused; review execution")}</p>}
     {data.summary?.state === "queued" && <p role="status">{data.zh ? "等待自动摘要" : "Summary queued"}</p>}
     {data.summary?.state === "claimed" && <p role="status">{data.zh ? "摘要启动已登记" : "Summary startup registered"}</p>}
     {!open && failure && <p role="alert">{failure}</p>}
     <footer><span title={attachment?.mimeType}>{attachment ? materialFormats[attachment.mimeType] ?? (data.zh ? "文件" : "File") : ""}</span><span>{attachment ? attachment.size < 1024 ? `${attachment.size} B` : attachment.size < 1048576 ? `${(attachment.size / 1024).toFixed(1)} KB` : `${(attachment.size / 1048576).toFixed(1)} MB` : ""}</span></footer>
   </article><Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) request.current++; }} title={attachment?.name ?? (data.zh ? "材料" : "Material")} icon={<FileText size={18} />}>
     {data.summary?.state === "attention" && <p role="alert" style={{ overflowWrap: "anywhere" }}>{data.summary.error}</p>}
+    {data.summary?.state === "attention" && data.summary.source && <Button size="small" loading={starting} onClick={() => void recoverSource()} aria-label={data.zh ? "恢复来源连线" : "Restore source link"}><GitBranch size={14} />{data.zh ? "恢复来源连线" : "Restore source link"}</Button>}
     {loading && <p role="status">{data.zh ? "正在解析材料…" : "Extracting material…"}</p>}
     {failure && <div role="alert"><p>{failure}</p><button type="button" onClick={() => void read()}>{data.zh ? "重试" : "Retry"}</button></div>}
     {result && <div className="cv-material-reader" data-source-revision={result.revision}>
@@ -159,6 +172,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     summaryWorking.current = true;
     void (async () => {
       let claimed = false;
+      let source: NativeMaterialSource | undefined;
       try {
         await frontend().action("materials.claim", JSON.stringify({ canvasId, attachmentId: material.attachmentId }));
         claimed = true;
@@ -166,9 +180,10 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
         if (!summaryAlive.current) throw new Error("Canvas changed before summary startup; review before retrying");
         if (result.truncated || !result.text.trim()) throw new Error(zh ? "材料正文为空或超过解析上限，摘要未启动。" : "Material is empty or exceeds the extraction limit; summary not started.");
         const receipt = await frontend().requestConversation({ workspaceKey: canvasId, content: materialSummaryPrompt(result.attachment.name, zh), sourceMaterial: { id: material.attachmentId, revision: result.revision }, references: [{ providerId: "modera.canvas.materials", resourceId: JSON.stringify({ canvasId, attachmentId: material.attachmentId }), title: result.attachment.name.slice(0, 200) }] });
+        source = { attachmentId: material.attachmentId, sessionId: receipt.sessionId, messageId: receipt.messageId, revision: result.revision };
         await frontend().action("materials.link", JSON.stringify({ canvasId, attachmentId: material.attachmentId, sessionId: receipt.sessionId, messageId: receipt.messageId, revision: result.revision }));
       } catch (cause) {
-        if (claimed) await frontend().action("materials.attention", JSON.stringify({ canvasId, attachmentId: material.attachmentId, error: `${zh ? "自动摘要暂停，请核对执行记录，勿重复发送。" : "Automatic summary paused. Review execution before resending."} ${String(cause)}`.slice(0, 2000) })).catch(() => {});
+        if (claimed) await frontend().action("materials.attention", JSON.stringify({ canvasId, attachmentId: material.attachmentId, ...(source ? { source } : {}), error: `${zh ? "自动摘要暂停，请核对执行记录，勿重复发送。" : "Automatic summary paused. Review execution before resending."} ${String(cause)}`.slice(0, 2000) })).catch(() => {});
         if (summaryAlive.current) setError(String(cause));
       } finally { summaryWorking.current = false; if (claimed && summaryAlive.current) summaryTick(value => value + 1); }
     })();

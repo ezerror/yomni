@@ -26,7 +26,7 @@ export interface NativeLayout { projectId: string; sessionId: string; positions:
 export interface ProjectMap { projectId: string; sessionIds: string[]; positions: { id: string; x: number; y: number }[]; collapsedNodeIds?: string[] }
 export interface NativeReference { source: string; target: string; depth: "node" | "full"; excluded: boolean }
 export interface NativeDisplayState { positions: ProjectMap["positions"]; collapsedNodeIds: string[] }
-export type NativeMaterialSummary = { state: "queued" | "claimed" } | { state: "started"; sessionId: string; messageId: string } | { state: "attention"; error: string };
+export type NativeMaterialSummary = { state: "queued" | "claimed" } | { state: "started"; sessionId: string; messageId: string } | { state: "attention"; error: string; source?: NativeMaterialSource };
 export interface NativeMaterial { attachmentId: string; x: number; y: number; summary?: NativeMaterialSummary }
 export interface NativeMaterialSource { attachmentId: string; sessionId: string; messageId: string; revision: string }
 export interface NativeCanvas extends ProjectMap { id: string; title: string; createdAt: number; updatedAt: number; archived: boolean; autoSummarize?: boolean; materials?: NativeMaterial[]; materialSources?: NativeMaterialSource[]; undoDisplay?: NativeDisplayState[]; redoDisplay?: NativeDisplayState[]; viewport?: { x: number; y: number; zoom: number }; references?: NativeReference[]; pendingContinuation?: { source: string; x: number; y: number; knownNodeIds: string[] } }
