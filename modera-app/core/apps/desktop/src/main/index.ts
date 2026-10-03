@@ -7,6 +7,7 @@ import { ConnectionService } from "./connections/connection-service";
 import { ConnectionStore } from "./connections/connection-store";
 import { registerConnections } from "./connections/register-connections";
 import { AttachmentService } from "./extensions/attachment-service";
+import { AttachmentTextClient } from "./extensions/attachment-text-client";
 import { registerAttachmentIpc } from "./extensions/register-attachment-ipc";
 import { SkillInstaller } from "./extensions/skill-installer";
 import { ExtensionTools } from "./extensions/extension-tools";
@@ -180,7 +181,8 @@ app.whenReady().then(async () => {
     join(__dirname, "history-index.worker.cjs"),
     join(dataPath, "history-index.sqlite"),
   );
-  const attachments = new AttachmentService(join(dataPath, "attachments"));
+  const attachmentText = new AttachmentTextClient(join(__dirname, "attachment-text.worker.cjs"));
+  const attachments = new AttachmentService(join(dataPath, "attachments"), (metadata, bytes, signal) => attachmentText.extract(metadata, bytes, signal));
   const conversations = new ConversationService(
     new JsonConversationRepository(
       join(dataPath, "sessions"),
@@ -484,6 +486,7 @@ app.whenReady().then(async () => {
       mcp.close(),
       plugins.close(),
       historyIndex.close(),
+      attachmentText.close(),
     ]).finally(() => {
       closed = true;
       app.quit();

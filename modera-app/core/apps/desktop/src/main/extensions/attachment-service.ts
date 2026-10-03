@@ -23,7 +23,7 @@ const types: Record<string, string> = {
 };
 export class AttachmentService {
   private extracted = new Map<string, AttachmentExtraction>();
-  constructor(private readonly root: string) {}
+  constructor(private readonly root: string, private readonly extractor: (metadata: Attachment, bytes: Buffer, signal?: AbortSignal) => Promise<AttachmentExtraction> = extractAttachmentText) {}
   async uploadMany(files: readonly { name: string; bytes: Uint8Array; previewText?: string | undefined }[]): Promise<Attachment[]> {
     return this.collectBatch(files, (file) => this.upload(file.name, file.bytes, file.previewText));
   }
@@ -164,7 +164,8 @@ export class AttachmentService {
       await handle.close();
     }
   }
-  async extract(id: string): Promise<AttachmentExtraction> {
+  async extract(id: string, signal?: AbortSignal): Promise<AttachmentExtraction> {
+    signal?.throwIfAborted();
     const { path, ...metadata } = await this.get(id);
     const file = await open(path, "r");
     try {
@@ -174,20 +175,22 @@ export class AttachmentService {
       const key = `${id}:${metadata.mimeType}:${attachmentTextRevision(bytes)}`;
       let result = this.extracted.get(key);
       this.extracted.delete(key);
-      if (!result) result = await extractAttachmentText(metadata, bytes);
+      signal?.throwIfAborted();
+      if (!result) result = await this.extractor(metadata, bytes, signal);
+      signal?.throwIfAborted();
       this.extracted.set(key, result);
       while (this.extracted.size > 4) this.extracted.delete(this.extracted.keys().next().value!);
       return structuredClone({ ...result, attachment: metadata });
     } finally { await file.close(); }
   }
-  async read(id: string, offset = 0): Promise<unknown> {
+  async read(id: string, offset = 0, signal?: AbortSignal): Promise<unknown> {
     if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid attachment text offset");
     const item = await this.get(id);
     if (item.mimeType.startsWith("image/"))
       throw new Error(
         "图片不能作为文本附件读取；请直接查看消息中提供的图像内容",
       );
-    const result = await this.extract(id);
+    const result = await this.extract(id, signal);
     if (offset > 0 && /[\uDC00-\uDFFF]/.test(result.text[offset] ?? "") && /[\uD800-\uDBFF]/.test(result.text[offset - 1]!)) throw new Error("Attachment offset splits a Unicode character");
     let end = Math.min(offset + 16_000, result.text.length);
     if (end > offset && /[\uD800-\uDBFF]/.test(result.text[end - 1]!) && /[\uDC00-\uDFFF]/.test(result.text[end] ?? "")) end--;
