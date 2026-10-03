@@ -103,7 +103,7 @@ export interface ConversationPatch {
 export interface Conversation extends ConversationSummary {
   readonly delegateExecution?: import("./plugin-delegation").DelegateExecution;
   /** Host-bound provenance, not part of the model's context. */
-  readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string; readonly workspace?: import("./plugin-scheduling").ScheduledTaskWorkspace };
+  readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string; readonly workspace?: import("./plugin-scheduling").ScheduledTaskWorkspace; readonly conversationMode?: "native" };
   /** Host-only message navigation metadata; never part of model input. */
   readonly bookmarkedMessageIds?: readonly string[];
   readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string };

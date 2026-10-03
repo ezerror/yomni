@@ -12,10 +12,11 @@ test("plugins activated before the run host is initialized retain lazy role capa
   expect(() => api.startRole!(target, role, "Task", controller.signal)).toThrow("Run host unavailable");
   const startRole = vi.fn(async () => ({runId: "run" as RunId}));
   host = {startRole, stop: vi.fn(async () => {}), result: vi.fn(async () => ({outcome: "completed", text: "report"})), start: vi.fn(), capture: vi.fn(), inspect: vi.fn()} as PluginSchedulingHostApi;
-  expect(await api.startRole!(target, role, "Task", controller.signal)).toEqual({runId: "run"});
+  const options = { workflowTools: ["ask_user_question", "kanban_report"] };
+  expect(await api.startRole!(target, role, "Task", controller.signal, options)).toEqual({runId: "run"});
   await api.stop!(target, "run");
   expect(await api.result!(target, "run")).toEqual({outcome: "completed", text: "report"});
-  expect(startRole).toHaveBeenCalledWith("board", target, role, "Task", expect.any(AbortSignal));
+  expect(startRole).toHaveBeenCalledWith("board", target, role, "Task", expect.any(AbortSignal), options);
 });
 
 test("project-only scheduling can authorize independent execution but cannot enter disabled projects", async () => {
@@ -36,8 +37,9 @@ test("project-only scheduling can authorize independent execution but cannot ent
   const selection = { profileId: "profile", model: "model", reasoningEffort: "medium" as const };
   const target = await api.target!("independent", "", selection, "default");
   expect(target.authorizationProjectId).toBe("default");
-  await api.prepare!(target, "Task", true, { taskId: "task", workbenchId: "workbench", owner: "forged-owner" });
-  expect(backend.prepare).toHaveBeenCalledWith(target, "Task", true, { taskId: "task", workbenchId: "workbench", owner: "scheduler" });
+  await api.prepare!(target, "Task", true, { taskId: "task", workbenchId: "workbench", owner: "forged-owner", conversationMode: "native" });
+  expect(backend.prepare).toHaveBeenCalledWith(target, "Task", true, { taskId: "task", workbenchId: "workbench", owner: "scheduler", conversationMode: "native" });
+  expect(() => api.prepare!(target, "Task", true, { taskId: "task", workbenchId: "workbench", conversationMode: "forged" } as never)).toThrow("conversation mode");
   expect(() => api.prepare!(target, "Task", true, { taskId: "task", workbenchId: "workbench", workspace: { kind: "git-worktree", path: "forged" } } as never)).toThrow("cannot supply a workspace path");
   await api.start(target, "Task", new AbortController().signal);
   expect(backend.start).toHaveBeenCalledOnce();

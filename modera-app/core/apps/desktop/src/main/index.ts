@@ -556,9 +556,15 @@ app.whenReady().then(async () => {
       const validated = await plugins.scheduling!.target!(target.projectId, fresh ? "" : target.sessionId, target.selection, target.authorizationProjectId);
       if (source && (typeof source.owner !== "string" || !source.owner || typeof source.taskId !== "string" || !source.taskId || source.taskId.length > 200 || typeof source.workbenchId !== "string" || !source.workbenchId || source.workbenchId.length > 200)) throw new Error("Invalid scheduled conversation source");
       if (source?.workspace !== undefined && source.workspace !== "git-worktree") throw new Error("Invalid task workspace request");
+      if (source?.conversationMode !== undefined && source.conversationMode !== "native") throw new Error("Invalid task conversation mode");
       const workspace = source?.workspace ? await scheduledWorkspaces.resolve(target.projectId, source) : undefined;
       if (workspace && workspace.path === projects.workspacePath(target.projectId)) throw new Error("Task worktree cannot be the shared project directory");
-      const markSource = async (id: import("@modera/contracts").SessionId) => { if (source?.owner) await conversations.setScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId, ...(workspace ? { workspace } : {}) }); };
+      const markSource = async (id: import("@modera/contracts").SessionId) => {
+        if (!source?.owner) return;
+        const current = await conversations.get(id);
+        const retainedWorkspace = workspace ?? current?.scheduledSource?.workspace;
+        await runs.bindScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId, ...(retainedWorkspace ? { workspace: retainedWorkspace } : {}), ...(source.conversationMode ? { conversationMode: source.conversationMode } : {}) });
+      };
       if (validated.sessionId) { await markSource(validated.sessionId as import("@modera/contracts").SessionId); return validated; }
       const conversation = await conversations.create(target.projectId);
       if (!workspace) await projects.ensureWorkspace(target.projectId, conversation.id);
@@ -567,7 +573,7 @@ app.whenReady().then(async () => {
       return { ...validated, sessionId: conversation.id };
     },
     inspect: (target, runId, owner) => runs.inspectScheduledTarget(target, runId, owner),
-    startRole: (owner, target, role, prompt, signal) => runs.startScheduledRole(owner, target, role, prompt, signal),
+    startRole: (owner, target, role, prompt, signal, options) => runs.startScheduledRole(owner, target, role, prompt, signal, options),
     stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),
     result: (owner, target, runId) => runs.scheduledRunResult(owner, target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
@@ -587,6 +593,8 @@ app.whenReady().then(async () => {
         conversation.projectId !== input.projectId
       )
         throw new Error("Scheduled conversation is unavailable");
+      if (conversation.delegateExecution)
+        throw new Error("Use the host conversation input path to follow up on a role task");
       signal.throwIfAborted();
       return runs.start({
         ...input,

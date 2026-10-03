@@ -33,6 +33,7 @@ export function schedulingExtension(
       return {
         scheduling: {
           prepare: (target, title, fresh, source) => {
+            if (source?.conversationMode !== undefined && source.conversationMode !== "native") throw new Error("Invalid task conversation mode");
             if (source?.workspace !== undefined && source.workspace !== "git-worktree") throw new Error("Plugins may request isolation but cannot supply a workspace path");
             const api = check(authorizationScope(target));
             if (!api.prepare) throw new Error("Independent schedule execution unavailable");
@@ -57,12 +58,13 @@ export function schedulingExtension(
               prompt,
               AbortSignal.any([signal, entry.controller!.signal]),
             ),
-          ...(!capabilities || capabilities.startRole ? { startRole: (target: import("@modera/contracts").ScheduledRunTarget, role: import("@modera/contracts").DelegateDefinition, prompt: string, signal: AbortSignal) => {
+          ...(!capabilities || capabilities.startRole ? { startRole: (target: import("@modera/contracts").ScheduledRunTarget, role: import("@modera/contracts").DelegateDefinition, prompt: string, signal: AbortSignal, options?: import("@modera/contracts").ScheduledRoleOptions) => {
             const api = check(authorizationScope(target));
             if (!api.startRole) throw new Error("Independent role execution unavailable");
             return api.startRole(
               entry.source.manifest.id, target, role, prompt,
               AbortSignal.any([signal, entry.controller!.signal]),
+              options,
             ); } } : {}),
           ...(!capabilities || capabilities.stop ? { stop: (target: import("@modera/contracts").ScheduledRunTarget, runId: string) => {
             const api = check(authorizationScope(target));

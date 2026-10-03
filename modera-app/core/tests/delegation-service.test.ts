@@ -298,6 +298,9 @@ describe("host delegation", () => {
       executor.execute({ id: "x", name: "write", input: {} }, h.context),
     ).rejects.toThrow("not allowed");
     expect(h.execute).not.toHaveBeenCalled();
+    await expect(
+      executor.execute({ id: "x", name: "read", input: {} }, { ...h.context, runId: "forged-run" }),
+    ).rejects.toThrow("scope mismatch");
     expect((await h.api.list(h.context)).map((item) => item.id)).toEqual([
       first.id,
     ]);
@@ -359,6 +362,9 @@ describe("host delegation", () => {
     ).rejects.toThrow("live tool call");
     await expect(
       h.api.spawn(h.context, { ...definition, tools: ["spawn"] }, "task"),
+    ).rejects.toThrow("not available");
+    await expect(
+      h.api.spawn(h.context, { ...definition, tools: ["ask"] }, "task"),
     ).rejects.toThrow("not available");
     await expect(
       h.api.spawn(

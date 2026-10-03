@@ -527,11 +527,19 @@ export class ConversationService {
     });
   }
 
-  setScheduledSource(id: SessionId, source: NonNullable<Conversation["scheduledSource"]>): Promise<void> {
+  setScheduledSource(id: SessionId, source: NonNullable<Conversation["scheduledSource"]>, isBusy?: () => boolean): Promise<void> {
+    source = structuredClone(source);
     return this.serialize(id, async () => {
       const current = await this.get(id);
       if (!current || current.deletedAt) throw new Error("Scheduled conversation unavailable");
+      if (source.conversationMode !== undefined && source.conversationMode !== "native") throw new Error("Invalid task conversation mode");
       if (current.scheduledSource && (current.scheduledSource.owner !== source.owner || current.scheduledSource.taskId !== source.taskId || current.scheduledSource.workbenchId !== source.workbenchId || current.scheduledSource.projectId !== source.projectId || current.scheduledSource.workspace?.path !== source.workspace?.path || current.scheduledSource.workspace?.kind !== source.workspace?.kind)) throw new Error("Conversation belongs to another scheduled task");
+      if (current.scheduledSource && current.scheduledSource.conversationMode !== source.conversationMode) {
+        if (current.scheduledSource.conversationMode !== undefined || source.conversationMode !== "native")
+          throw new Error("Conversation belongs to another scheduled task presentation mode");
+        const busy = isBusy ? isBusy() : !!current.run && ["starting", "running", "pause-requested", "paused"].includes(current.run.status);
+        if (busy) throw new Error("Stop the current run before upgrading the task conversation mode");
+      }
       if (!current.scheduledSource && (current.messages.length || current.run || current.delegationSource || current.delegateExecution)) throw new Error("Only a fresh conversation may be assigned to a scheduled task");
       await this.repository.save({ ...current, scheduledSource: source });
     });

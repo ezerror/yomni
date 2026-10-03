@@ -34,7 +34,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -84,7 +84,7 @@ export function ChatWorkspace({
   projectSelector,
   sourceTarget,
   streams,
-  selection,
+  selection: selectedModel,
   onSelection,
   draftGeneration,
   onSend,
@@ -95,7 +95,20 @@ export function ChatWorkspace({
   const { t, i18n } = useTranslation("core");
   const panels = usePanels();
   const { descriptors, tools } = usePluginUi();
-  const taskSource = conversation?.delegateExecution && !conversation.delegationSource ? conversation.scheduledSource : undefined;
+  const roleExecution = conversation?.delegateExecution;
+  const selection = roleExecution?.selection ?? selectedModel;
+  const nativeRoleTask = !!roleExecution && !conversation.delegationSource && conversation.scheduledSource?.conversationMode === "native";
+  const roleName = roleExecution?.roleName?.trim();
+  const sourceLabel = nativeRoleTask
+    ? roleName ? t("conversation.roleTaskSourceNamed", { name: roleName }) : t("conversation.roleTaskSource")
+    : t("conversation.scheduledSource");
+  const sourceBadge = conversation?.scheduledSource && <button
+    type="button"
+    className={`scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`}
+    title={sourceLabel}
+    onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}
+  >{nativeRoleTask ? <UserRound size={12} /> : <Clock size={12} />}<span>{sourceLabel}</span></button>;
+  const taskSource = roleExecution && !conversation.delegationSource && conversation.scheduledSource?.conversationMode !== "native" ? conversation.scheduledSource : undefined;
   const taskFrontend = taskSource && descriptors.find(item => item.id === taskSource.workbenchId && item.owner === taskSource.owner && item.slot === "workbench" && item.frontend);
   const [taskTranscript, setTaskTranscript] = useState(false);
   useEffect(() => setTaskTranscript(false), [conversation?.id]);
@@ -353,9 +366,9 @@ export function ChatWorkspace({
         }
       : undefined;
   const centered = !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
-  // Task-owned role conversations route user interaction to their owning workbench.
+  // Native task chat bypasses the owning workbench's conversation surface.
   if (taskSource && taskFrontend && conversation && !taskTranscript) return <section className="workspace task-conversation-workspace">
-    <ChatTopbar className="topbar" title={conversation.title} titleAccessory={<button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(taskSource)}><Clock size={12} />{t("conversation.scheduledSource")}</button>} actions={<ChatToolbarButton onClick={() => setTaskTranscript(true)}><FileText size={16} />{i18n.language.startsWith("zh") ? "执行记录" : "Execution records"}</ChatToolbarButton>} />
+    <ChatTopbar className="topbar" title={conversation.title} titleAccessory={sourceBadge} actions={<ChatToolbarButton onClick={() => setTaskTranscript(true)}><FileText size={16} />{i18n.language.startsWith("zh") ? "执行记录" : "Execution records"}</ChatToolbarButton>} />
     <div className="task-conversation-surface"><PluginFrontend panel request={{id: taskFrontend.id, sessionId: conversation.id, resource: taskSource.taskId, locale: i18n.language}} /></div>
     <ToolApprovals sessionId={conversation.id} onPendingChange={scrollToPending} />
   </section>;
@@ -379,7 +392,7 @@ export function ChatWorkspace({
       }
     >
       <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} titleAccessory={<>
-        {conversation?.scheduledSource && <button type="button" className="scheduled-conversation-badge" onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}><Clock size={12} />{t("conversation.scheduledSource")}</button>}
+        {sourceBadge}
         {conversation?.delegationSource && <button type="button" className="scheduled-conversation-badge" onClick={() => void onOpenConversation(conversation.delegationSource!.parentSessionId).catch(cause => setError(String(cause)))}><GitBranch size={12} />{t("conversation.parentConversation")}</button>}
         {conversation?.branchedFrom && <button type="button" className="scheduled-conversation-badge" onClick={() => {
           void onOpenBranchSource(conversation.branchedFrom!).catch(cause => setError(String(cause)));
@@ -712,6 +725,7 @@ export function ChatWorkspace({
           onInput={setInput}
           selection={selection}
           onSelection={onSelection}
+          selectionLocked={!!roleExecution}
           profiles={profiles}
           running={running}
           pending={pending}

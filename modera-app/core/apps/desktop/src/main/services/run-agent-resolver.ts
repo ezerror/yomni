@@ -36,7 +36,7 @@ export class RunAgentResolver {
     input: StartRunInput,
     runId: RunId,
     takeInput: NonNullable<AgentRuntimeDependencies["takeInput"]>,
-    delegate?: { execution: import("@modera/contracts").DelegateExecution; executor: import("@modera/contracts").AgentToolExecutor },
+    delegate?: { execution: import("@modera/contracts").DelegateExecution; executor: import("@modera/contracts").AgentToolExecutor; independent?: boolean },
   ): Promise<AgentRuntime> {
     if (delegate && profile.connection?.kind === "agent")
       throw new HostError("INVALID_STATE", "run-agent", "当前 Agent 连接不支持受控子运行", false);
@@ -66,7 +66,7 @@ export class RunAgentResolver {
       ...(this.collectPromptSections || delegate
         ? { collectPromptSections: async (request: import("@modera/contracts").PromptSectionRequest) => [
           ...(await this.collectPromptSections?.(request) ?? []),
-          ...(delegate ? [{ id: "delegate-role", owner: "host", source: "Subagent", text: `You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools.\n\n${delegate.execution.prompt}` }] : []),
+          ...(delegate ? [{ id: "delegate-role", owner: "host", source: delegate.independent ? "Task role" : "Subagent", text: `${delegate.independent ? "You are working in an independent task-owned conversation. Complete the assigned task using only the supplied tools. You may ask the user questions through the supplied interaction tools. User follow-ups retain this role and tool policy. You cannot delegate further." : "You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools."}\n\n${delegate.execution.prompt}` }] : []),
         ] }
         : {}),
       takeInput,

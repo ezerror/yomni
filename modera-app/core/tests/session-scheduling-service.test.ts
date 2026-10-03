@@ -79,10 +79,11 @@ describe("SessionSchedulingService", () => {
   });
 
   it("separates active, terminal and unknown run outcomes from session busy state", async () => {
-    const { service, registry, activate } = harness();
+    const { service, registry, activate, conversation } = harness();
     expect(await service.inspect(target, runId)).toEqual({
       busy: false,
       outcome: "completed",
+      runId,
     });
     expect(await service.inspect(target, "another")).toEqual({
       busy: false,
@@ -91,14 +92,22 @@ describe("SessionSchedulingService", () => {
     const token = registry.reserve(sessionId, "test")!;
     expect(await service.inspect(target)).toEqual({
       busy: true,
-      outcome: "unknown",
+      outcome: "completed",
+      runId,
     });
     registry.release(sessionId, token);
+    conversation.run.status = "running";
     activate();
     expect(await service.inspect(target, runId)).toEqual({
       busy: true,
       outcome: "running",
+      runId,
     });
+    registry.get(runId)!.waitingForInput = new Set(["question"]);
+    expect(await service.inspect(target)).toEqual({ busy: true, outcome: "running", runId, waitingForInput: true });
+    expect(await service.inspect(target, "stale")).toEqual({ busy: true, outcome: "unknown" });
+    registry.get(runId)!.waitingForInput!.clear();
+    expect((await service.inspect(target)).waitingForInput).toBeUndefined();
   });
 
   it("captures only the current live scope and classifies a mismatch", async () => {

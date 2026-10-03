@@ -44,6 +44,9 @@ export class SessionSchedulingService {
     const busy =
       this.runs.isStarting(target.sessionId as SessionId) ||
       this.runs.hasActiveSession(target.sessionId as SessionId);
+    // Without an explicit ID, expose only the conversation's authoritative current run.
+    runId ??= conversation.run?.runId;
+    if (runId !== conversation.run?.runId) return { busy, outcome: "unknown" };
     const active = runId ? this.runs.get(runId as RunId) : undefined;
     if (active) {
       if (
@@ -56,12 +59,16 @@ export class SessionSchedulingService {
           "Run scope mismatch",
           false,
         );
-      return { busy, outcome: "running" };
+      const status = conversation.run?.status;
+      if (status === "completed" || status === "cancelled" || status === "failed" || status === "interrupted")
+        return { busy, outcome: status, runId: runId! };
+      return { busy, outcome: "running", runId: runId!, ...(active.waitingForInput?.size ? { waitingForInput: true } : {}) };
     }
     if (runId && conversation.run?.runId === runId) {
       const status = conversation.run.status;
       return {
         busy,
+        runId,
         outcome:
           status === "completed" ||
           status === "cancelled" ||

@@ -21,6 +21,11 @@ export class RunLiveState {
     if (!current || current.runId !== event.runId) return sequenced;
     let next: RunSnapshot = { ...current, eventSequence: this.sequence };
     switch (event.type) {
+      case "run.input.wait":
+        next = { ...next, awaitingInput: event.waiting
+          ? [...new Set([...(next.awaitingInput ?? []), event.toolCallId])]
+          : (next.awaitingInput ?? []).filter(id => id !== event.toolCallId) };
+        break;
       case "run.delegation.wait":
         next = { ...next, awaitingChildren: event.waiting };
         break;
@@ -68,6 +73,7 @@ export class RunLiveState {
       case "run.step.saved":
         next = {
           ...next,
+          awaitingInput: [],
           messagePhase: undefined,
           phase: "model",
           content: "",
@@ -80,6 +86,7 @@ export class RunLiveState {
         next = {
           ...next,
           status: "completed",
+          awaitingInput: [],
           awaitingChildren: false,
           content: "",
           thinking: "",
@@ -91,6 +98,7 @@ export class RunLiveState {
         next = {
           ...next,
           status: "cancelled",
+          awaitingInput: [],
           awaitingChildren: false,
           content: "",
           thinking: "",
@@ -102,6 +110,7 @@ export class RunLiveState {
         next = {
           ...next,
           status: "failed",
+          awaitingInput: [],
           awaitingChildren: false,
           error: event.message,
           content: "",

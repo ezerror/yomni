@@ -50,6 +50,7 @@ interface Props {
   readonly input: string;
   readonly onInput: (value: string) => void;
   readonly selection: ModelSelection;
+  readonly selectionLocked?: boolean;
   readonly onSelection: (value: ModelSelection) => void;
   readonly profiles: readonly ModelProfile[];
   readonly running: boolean;
@@ -79,6 +80,7 @@ export function ChatComposer({
   input,
   onInput,
   selection,
+  selectionLocked = false,
   onSelection,
   profiles,
   running,
@@ -102,7 +104,7 @@ export function ChatComposer({
   const candidates = [
     { id: "host.plugins", title: t("conversation.commandPlugins"), aliases: ["plugins", "skills"] },
     { id: "host.new", title: t("conversation.new"), aliases: ["new"] },
-    { id: "host.model", title: t("conversation.commandModel"), aliases: ["model", "reasoning"] },
+    ...(!selectionLocked ? [{ id: "host.model", title: t("conversation.commandModel"), aliases: ["model", "reasoning"] }] : []),
     { id: "host.status", title: t("conversation.commandStatus"), aliases: ["status"] },
     { id: "host.attach", title: t("attachments.add"), aliases: ["attach"] },
     { id: "host.settings", title: t("conversation.commandSettings"), aliases: ["settings"] },
@@ -472,7 +474,7 @@ export function ChatComposer({
           <ModelMenu
             profiles={profiles}
             selection={selection}
-            disabled={running || pending || commandBusy}
+            disabled={selectionLocked || running || pending || commandBusy}
             onChange={onSelection}
             onSettings={onSettings}
           />

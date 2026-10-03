@@ -9,6 +9,7 @@ export interface ActiveRun {
   readonly sessionId: SessionId;
   readonly controller: AbortController;
   acceptingInput: boolean;
+  waitingForInput?: Set<string>;
 }
 
 /** Owns ephemeral run identity, session reservations and execution handles. */

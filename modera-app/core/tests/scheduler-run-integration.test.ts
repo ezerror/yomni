@@ -143,7 +143,7 @@ test("scheduler captures a live model, launches through RunService and reconcile
         await service.captureScheduledTarget(context),
         started.runId,
       ),
-    ).toEqual({ busy: true, outcome: "running" });
+    ).toEqual({ busy: true, outcome: "running", runId: started.runId });
     release();
     await vi.waitFor(
       async () => {

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DelegateDefinition, ModelAdapter, ModelRequest, RunEvent, SessionEvent, SessionId, StartRunInput } from "@modera/contracts";
-import { SessionEventJournal, ToolExecutor, ToolRegistry } from "@modera/agent-host";
+import { AgentPluginRuntime, SessionEventJournal, ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import { JsonConversationRepository } from "../apps/desktop/src/main/infrastructure/json-conversation-repository";
 import { ScheduledWorkspaceService } from "../apps/desktop/src/main/services/scheduled-workspace-service";
@@ -15,7 +15,7 @@ const owner = "modera.kanban";
 const selection = { profileId: "profile", model: "test", reasoningEffort: "medium" as const };
 const role: DelegateDefinition = { id: "worker", name: "Worker", prompt: "ROLE_POLICY_MARKER", tools: ["read_fixture"] };
 
-async function harness(mode: "success" | "stall" | "denied" | "tokens" = "success", isolated = false) {
+async function harness(mode: "success" | "stall" | "denied" | "tokens" | "question" | "report" = "success", isolated = false, nativeMode = true) {
   await builtPlugin("default-agent");
   const directory = await mkdtemp(join(tmpdir(), "modera-role-run-"));
   const repository = new JsonConversationRepository(directory);
@@ -33,8 +33,22 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" = "succes
   const requests: ModelRequest[] = [];
   const lifetime = new AbortController();
   const registry = new ToolRegistry();
+  const native = await builtPlugin("interaction");
+  const runtime = new AgentPluginRuntime(registry, () => true, async () => directory);
+  runtime.add(native.source);
+  await runtime.reconcile(new Set([native.source.manifest.id]));
   const read = vi.fn(async () => "exact tool evidence");
   const write = vi.fn(async () => "changed");
+  const report = vi.fn(async (_input, context) => {
+    const source = (await conversations.get(context.sessionId))!.scheduledSource!;
+    const inspected = await service.inspectScheduledTarget({ projectId: context.projectId, sessionId: context.sessionId, selection, authorizationProjectId: source.projectId }, context.runId, owner);
+    if (!inspected.busy || inspected.outcome !== "running" || inspected.runId !== context.runId) throw new Error("Stale report run");
+    return { reported: true, sessionId: context.sessionId, runId: context.runId };
+  });
+  const unregisterReport = registry.register(owner, {
+    definition: { id: "kanban_report", title: "Report", description: "Report", inputSchema: { type: "object" }, requiredPermissions: ["storage.write"] },
+    execute: report,
+  });
   for (const [id, permissions, execute] of [
     ["read_fixture", ["workspace.read"], read],
     ["write_fixture", ["workspace.write"], write],
@@ -50,7 +64,7 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" = "succes
     execute: write,
   });
   const approvals = vi.fn(async () => true);
-  const executor = new ToolExecutor(registry, approvals, new Set(["workspace.read", "workspace.write", "runs.delegate", "runs.schedule"]));
+  const executor = new ToolExecutor(registry, approvals, new Set(["workspace.read", "workspace.write", "storage.write", "runs.delegate", "runs.schedule"]));
   const adapter: ModelAdapter = {
     async *stream(request) {
       requests.push(request);
@@ -61,8 +75,10 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" = "succes
         });
         request.signal.throwIfAborted();
       }
-      if (!request.messages.some(message => message.role === "tool"))
-        yield { type: "tool-call", id: "fixture-call", name: mode === "denied" ? "write_fixture" : "read_fixture", input: {} };
+      const turnStart = request.messages.reduce((last, message, index) => message.role === "user" ? index : last, 0);
+      const turn = mode === "report" ? request.messages.slice(turnStart) : request.messages;
+      if (!turn.some(message => message.role === "tool"))
+        yield { type: "tool-call", id: mode === "report" ? `report-${request.runId}` : "fixture-call", name: mode === "question" ? "ask_user_question" : mode === "report" ? "kanban_report" : mode === "denied" ? "write_fixture" : "read_fixture", input: mode === "question" ? { question: "Which direction?", options: ["Continue", "Revise"] } : {} };
       else yield { type: "text-delta", text: "Exact final role report." };
       yield { type: "completed", ...(mode === "tokens" ? { usage: { inputTokens: 100, outputTokens: 20 } } : {}) };
     },
@@ -82,15 +98,19 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" = "succes
     undefined, undefined, undefined, undefined, undefined, undefined, undefined, available, available);
   const backend: PluginSchedulingHostApi = {
     target: async (projectId, sessionId, chosen, authorizationProjectId) => ({ projectId, sessionId, selection: chosen, ...(authorizationProjectId ? { authorizationProjectId } : {}) }),
-    prepare: async (target, title, _fresh, source) => {
-      const conversation = await conversations.create(target.projectId);
-      await conversations.update(conversation.id, { title });
-      const workspace = source?.workspace ? await workspaces.resolve(target.projectId, source) : undefined;
-      if (source?.owner) await conversations.setScheduledSource(conversation.id, { taskId: source.taskId, workbenchId: source.workbenchId, owner: source.owner, projectId: target.authorizationProjectId ?? target.projectId, ...(workspace ? { workspace } : {}) });
+    prepare: async (target, title, fresh, source) => {
+      const previous = !fresh && target.sessionId ? await conversations.get(target.sessionId as SessionId) : undefined;
+      const conversation = previous ?? await conversations.create(target.projectId);
+      if (!previous) await conversations.update(conversation.id, { title });
+      const workspace = source?.workspace ? await workspaces.resolve(target.projectId, source) : previous?.scheduledSource?.workspace;
+      if (source?.owner) await service.bindScheduledSource(conversation.id, { taskId: source.taskId, workbenchId: source.workbenchId, owner: source.owner, projectId: target.authorizationProjectId ?? target.projectId, ...(workspace ? { workspace } : {}), ...(source.conversationMode ? { conversationMode: source.conversationMode } : {}) });
       return { ...target, sessionId: conversation.id };
     },
     capture: async context => service.captureScheduledTarget(context),
-    start: target => service.start({ ...target, sessionId: target.sessionId as SessionId, content: "ordinary" }),
+    start: async target => {
+      if ((await conversations.get(target.sessionId as SessionId))?.delegateExecution) throw new Error("Use host conversation input");
+      return service.start({ ...target, sessionId: target.sessionId as SessionId, content: "ordinary" });
+    },
     inspect: (target, runId, plugin) => service.inspectScheduledTarget(target, runId, plugin),
     startRole: (...args) => service.startScheduledRole(...args),
     stop: (...args) => service.stopScheduledRun(...args),
@@ -100,8 +120,8 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" = "succes
   if (!api.startRole || !api.stop || !api.result) throw new Error("Role execution capability missing");
   const roleApi = { ...api, startRole: api.startRole, stop: api.stop, result: api.result };
   const target = await api.prepare!({ projectId: isolated ? "project" : "independent", sessionId: "", selection, ...(!isolated ? { authorizationProjectId: "project" } : {}) }, "Task title", true,
-    { taskId: "task", workbenchId: "modera.kanban.workbench", owner: "forged", ...(isolated ? { workspace: "git-worktree" } : {}) });
-  return { directory, repository, conversations, service, api: roleApi, target, requests, events, models, createAdapter, read, write, approvals, lifetime,
+    { taskId: "task", workbenchId: "modera.kanban.workbench", owner: "forged", ...(nativeMode ? { conversationMode: "native" as const } : {}), ...(isolated ? { workspace: "git-worktree" } : {}) });
+  return { directory, repository, conversations, service, api: roleApi, target, requests, events, models, createAdapter, read, write, report, runtime, executor, registry, unregisterReport, approvals, lifetime, available,
     disable: () => { enabled = false; service.delegation.stopUnavailable(); },
     async settle(runId: string) {
       await vi.waitFor(async () => expect((await service.inspectScheduledTarget(target, runId, owner)).busy).toBe(false));
@@ -112,6 +132,7 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" = "succes
       lifetime.abort();
       await vi.waitFor(async () => expect((await service.list()).every(run => ["completed", "cancelled", "failed", "interrupted"].includes(run.status))).toBe(true));
       await service.closeObservationReplay();
+      await runtime.close();
       await rm(directory, { recursive: true, force: true });
     },
   };
@@ -132,7 +153,8 @@ test("parentless role launches enforce a persisted model/prompt/tools snapshot a
     expect(conversation.title).toBe("Task title");
     expect(conversation.delegationSource).toBeUndefined();
     expect(conversation.scheduledSource?.owner).toBe(owner);
-    expect(conversation.delegateExecution).toEqual({ prompt: "ROLE_POLICY_MARKER", selection: { ...selection, model: "role-model" }, toolIds: ["read_fixture"], limits: { maxSteps: 3, maxTokens: 10000, maxDurationMs: 30000 } });
+    expect(conversation.scheduledSource?.conversationMode).toBe("native");
+    expect(conversation.delegateExecution).toEqual({ roleName: "Worker", prompt: "ROLE_POLICY_MARKER", selection: { ...selection, model: "role-model" }, toolIds: ["read_fixture"], limits: { maxSteps: 3, maxTokens: 10000, maxDurationMs: 30000 } });
     expect(h.createAdapter.mock.calls[0]?.[1]?.selection.model).toBe("role-model");
     expect(h.requests[0]?.workspacePath).toBe(join(h.directory, h.target.sessionId));
     expect(JSON.stringify(h.requests[0]?.messages)).toContain("ROLE_POLICY_MARKER");
@@ -143,7 +165,7 @@ test("parentless role launches enforce a persisted model/prompt/tools snapshot a
     expect(h.approvals).toHaveBeenCalled();
     await expect(h.api.startRole(h.target, role, "second attempt", h.lifetime.signal)).rejects.toThrow("fresh");
     await expect(h.api.start(h.target, "ordinary bypass", h.lifetime.signal)).rejects.toThrow();
-    await expect(h.service.enqueue({ ...h.target, runId: started.runId, sessionId: h.target.sessionId as SessionId, content: "queue bypass" })).rejects.toThrow();
+    await expect(h.service.enqueue({ ...h.target, runId: started.runId, sessionId: h.target.sessionId as SessionId, content: "stale queue" })).rejects.toThrow();
     const reopened = new ConversationService(new JsonConversationRepository(h.directory));
     const { SessionSchedulingService } = await import("../apps/desktop/src/main/services/session-scheduling-service");
     const { RunRegistry } = await import("../apps/desktop/src/main/services/run-registry");
@@ -164,6 +186,151 @@ test("malicious role calls cannot bypass the execution-time allowlist", async ()
   } finally { await h.dispose(); }
 });
 
+test("workflow tools expose native questions and owner reporting without changing saved read-only roles", async () => {
+  const h = await harness("question");
+  try {
+    const saved = structuredClone(role);
+    const options = { workflowTools: ["ask_user_question", "kanban_report"] };
+    const launch = h.api.startRole(h.target, saved, "Clarify task", h.lifetime.signal, options);
+    options.workflowTools.push("write_fixture");
+    const started = await launch;
+    const context = { projectId: h.target.projectId, sessionId: h.target.sessionId, runId: "user-interface", signal: h.lifetime.signal };
+    const request = { id: "modera.interaction.question", sessionId: h.target.sessionId, toolCallId: "fixture-call", locale: "en", tool: { name: "ask_user_question", input: { question: "Which direction?", options: ["Continue", "Revise"] } } };
+    await vi.waitFor(async () => expect(await h.runtime.ui.request(request, context)).toMatchObject({ live: true }));
+    expect(await h.api.inspect(h.target)).toEqual({ busy: true, outcome: "running", runId: started.runId, waitingForInput: true });
+    expect(await h.api.inspect(h.target, "stale")).toEqual({ busy: true, outcome: "unknown" });
+    expect(h.requests).toHaveLength(1);
+    expect(h.requests[0]?.tools.map(tool => tool.id).sort()).toEqual(["ask_user_question", "kanban_report", "read_fixture"]);
+    expect(JSON.stringify(h.requests[0]?.messages)).not.toContain("cannot delegate further or ask the user questions");
+    expect(h.approvals).not.toHaveBeenCalled();
+    await h.service.enqueue({ ...h.target, sessionId: h.target.sessionId as SessionId, runId: started.runId, content: "Keep the output concise", timing: "steer" });
+    expect(h.requests).toHaveLength(1);
+    expect((await h.api.inspect(h.target)).waitingForInput).toBe(true);
+    await expect(h.runtime.ui.request({ ...request, action: { id: "answer", value: JSON.stringify({ selected: [0], text: "" }) } }, { ...context, sessionId: "other-session" })).rejects.toThrow();
+    expect(h.requests).toHaveLength(1);
+    await h.runtime.ui.request({ ...request, action: { id: "answer", value: JSON.stringify({ selected: [1], text: "Keep scope small" }) } }, context);
+    expect(await h.settle(started.runId)).toEqual({ outcome: "completed", text: "Exact final role report." });
+    expect(h.requests).toHaveLength(2);
+    expect(h.requests.every(request => request.runId === started.runId)).toBe(true);
+    expect(JSON.stringify(h.requests[1]?.messages)).toContain("Keep scope small");
+    expect(JSON.stringify(h.requests[1]?.messages)).toContain("Keep the output concise");
+    expect(saved).toEqual(role);
+    const conversation = (await h.conversations.get(h.target.sessionId as SessionId))!;
+    expect(conversation.delegateExecution?.toolIds).toEqual(["read_fixture", "ask_user_question", "kanban_report"]);
+    expect(h.events.filter(event => event.type === "run.input.wait").map(event => event.waiting)).toEqual([true, false]);
+    expect((await h.service.list())[0]?.awaitingInput).toEqual([]);
+
+    const followup = await h.service.start({ ...h.target, sessionId: conversation.id, content: "Continue this task" });
+    expect(followup.runId).not.toBe(started.runId);
+    await h.settle(followup.runId);
+    expect(await h.api.inspect(h.target)).toEqual({ busy: false, outcome: "completed", runId: followup.runId });
+    expect(await h.api.inspect(h.target, started.runId)).toEqual({ busy: false, outcome: "unknown" });
+    expect((await h.conversations.get(conversation.id))?.delegateExecution).toEqual(conversation.delegateExecution);
+    expect(h.events.some(event => event.type === "run.started" && event.runId === followup.runId)).toBe(true);
+    await expect(h.service.start({ ...h.target, sessionId: conversation.id, content: "Change model", selection: { ...selection, model: "role-model" } })).rejects.toThrow("snapshot");
+    h.disable();
+    await expect(h.service.start({ ...h.target, sessionId: conversation.id, content: "Disabled followup" })).rejects.toThrow("unavailable");
+  } finally { await h.dispose(); }
+});
+
+test.each(["stop", "owner", "disable"])("native task interaction clears waiting state on %s", async reason => {
+  const h = await harness("question");
+  try {
+    const started = await h.api.startRole(h.target, role, "Task", h.lifetime.signal, { workflowTools: ["ask_user_question"] });
+    await vi.waitFor(async () => expect((await h.api.inspect(h.target, started.runId)).waitingForInput).toBe(true));
+    if (reason === "stop") await h.api.stop(h.target, started.runId);
+    if (reason === "owner") h.lifetime.abort();
+    if (reason === "disable") h.disable();
+    await vi.waitFor(async () => expect((await h.service.inspectScheduledTarget(h.target, started.runId, owner)).busy).toBe(false));
+    expect((await h.service.list())[0]).toMatchObject({ status: "cancelled", awaitingInput: [] });
+    expect(h.requests).toHaveLength(1);
+  } finally { await h.dispose(); }
+});
+
+test("native task recovery starts a fresh run with its immutable role and marks the old question uncertain", async () => {
+  const h = await harness("question");
+  let restored: RunService | undefined;
+  try {
+    const started = await h.api.startRole(h.target, role, "Task", h.lifetime.signal, { workflowTools: ["ask_user_question", "kanban_report"] });
+    await vi.waitFor(async () => expect((await h.api.inspect(h.target)).waitingForInput).toBe(true));
+    const interrupted = (await h.repository.get(h.target.sessionId as SessionId))!;
+    expect(interrupted.toolExecution?.dispatched).toEqual(["fixture-call"]);
+    // Restore the durable checkpoint captured before the process lost its pending question.
+    await h.api.stop(h.target, started.runId);
+    await h.settle(started.runId);
+    await h.repository.save({ ...interrupted, run: { ...interrupted.run!, status: "interrupted" } });
+    const conversations = new ConversationService(new JsonConversationRepository(h.directory));
+    restored = new RunService(conversations, h.models as never,
+      new SessionEventJournal({ list: async () => [], append: async () => {} }),
+      () => {}, h.createAdapter as never, h.executor, () => h.directory,
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, h.available, h.available);
+    const recovery = await restored.start({ ...h.target, sessionId: interrupted.id, content: "Recover this task" });
+    expect(recovery.runId).not.toBe(started.runId);
+    await vi.waitFor(async () => expect((await restored!.inspectScheduledTarget(h.target, recovery.runId, owner)).busy).toBe(false));
+    expect(await restored.inspectScheduledTarget(h.target)).toEqual({ busy: false, outcome: "completed", runId: recovery.runId });
+    const current = (await conversations.get(interrupted.id))!;
+    expect(current.delegateExecution).toEqual(interrupted.delegateExecution);
+    expect(current.scheduledSource).toEqual(interrupted.scheduledSource);
+    expect(current.toolExecution).toBeUndefined();
+    const questionResult = current.messages.find(message => message.role === "tool" && message.toolCallId === "fixture-call");
+    expect(JSON.parse(questionResult!.content).error.code).toBe("EXECUTION_UNKNOWN");
+    expect(h.requests).toHaveLength(2);
+    expect(h.requests[1]?.runId).toBe(recovery.runId);
+    expect(h.requests[1]?.tools.map(tool => tool.id).sort()).toEqual(["ask_user_question", "kanban_report", "read_fixture"]);
+  } finally {
+    restored?.cancelAll();
+    if (restored) await vi.waitFor(async () => expect((await restored!.inspectScheduledTarget(h.target)).busy).toBe(false));
+    await restored?.closeObservationReplay();
+    await h.dispose();
+  }
+});
+
+test("workflow tool additions reject foreign writes and forbidden capabilities", async () => {
+  const h = await harness("report");
+  try {
+    for (const tool of ["write_fixture", "spawn_fixture", "schedule_fixture", "missing"])
+      await expect(h.api.startRole(h.target, role, "Task", h.lifetime.signal, { workflowTools: [tool] })).rejects.toThrow("Workflow tool");
+    await expect(h.api.startRole(h.target, role, "Task", h.lifetime.signal, { workflowTools: ["kanban_report", "kanban_report"] })).rejects.toThrow("Invalid workflow");
+    expect(h.requests).toHaveLength(0);
+    const started = await h.api.startRole(h.target, role, "Task", h.lifetime.signal, { workflowTools: ["kanban_report"] });
+    await h.settle(started.runId);
+    expect(h.report).toHaveBeenCalledOnce();
+    expect(h.report).toHaveBeenCalledWith({}, expect.objectContaining({ sessionId: h.target.sessionId, runId: started.runId }));
+    expect(h.approvals).toHaveBeenCalledWith(expect.objectContaining({ name: "kanban_report" }), expect.objectContaining({ sessionId: h.target.sessionId, runId: started.runId }));
+    expect(h.write).not.toHaveBeenCalled();
+  } finally { await h.dispose(); }
+});
+
+test("default read-only task roles receive explicit workflow tools without inheriting writes", async () => {
+  const h = await harness("report");
+  try {
+    const { tools: _tools, ...defaultRole } = role;
+    const started = await h.api.startRole(h.target, defaultRole, "Task", h.lifetime.signal, { workflowTools: ["ask_user_question", "kanban_report"] });
+    expect((await h.settle(started.runId)).outcome).toBe("completed");
+    const ids = (await h.conversations.get(h.target.sessionId as SessionId))!.delegateExecution!.toolIds;
+    expect(ids).toEqual(expect.arrayContaining(["read_fixture", "ask_user_question", "kanban_report"]));
+    expect(ids).not.toContain("write_fixture");
+    expect(ids).not.toContain("spawn_fixture");
+    expect(ids).not.toContain("schedule_fixture");
+    expect(h.report).toHaveBeenCalledOnce();
+    expect(h.write).not.toHaveBeenCalled();
+    const followup = await h.service.start({ ...h.target, sessionId: h.target.sessionId as SessionId, content: "Fix the reported result" });
+    expect((await h.settle(followup.runId)).outcome).toBe("completed");
+    expect(h.report).toHaveBeenCalledTimes(2);
+    expect(h.report.mock.calls.map(([, context]) => context.runId)).toEqual([started.runId, followup.runId]);
+    expect(await h.api.inspect(h.target)).toEqual({ busy: false, outcome: "completed", runId: followup.runId });
+    await expect(h.api.stop(h.target, started.runId)).rejects.toThrow("scope mismatch");
+    h.unregisterReport();
+    h.registry.register("foreign", {
+      definition: { id: "kanban_report", title: "Foreign", description: "Foreign", inputSchema: { type: "object" }, requiredPermissions: ["storage.write"] },
+      execute: h.write,
+    });
+    const replaced = await h.service.start({ ...h.target, sessionId: h.target.sessionId as SessionId, content: "Try the replaced tool" });
+    expect((await h.settle(replaced.runId)).outcome).toBe("failed");
+    expect(h.write).not.toHaveBeenCalled();
+  } finally { await h.dispose(); }
+});
+
 test("implementation and review use the same persisted task workspace across fresh conversations and host restart", async () => {
   const h = await harness("success", true);
   try {
@@ -178,6 +345,56 @@ test("implementation and review use the same persisted task workspace across fre
     const reopened = new ConversationService(new JsonConversationRepository(h.directory));
     const restored = new ScheduledWorkspaceService(reopened, () => undefined);
     expect(await restored.resolve("project", { owner, taskId: "task", workbenchId: "modera.kanban.workbench" })).toEqual({ kind: "git-worktree", path: join(h.directory, "workspace-task") });
+  } finally { await h.dispose(); }
+});
+
+test("owner-bound prepare upgrades an idle legacy task to native chat without rewriting history, role or workspace", async () => {
+  const h = await harness("stall", true, false);
+  try {
+    const started = await h.api.startRole(h.target, role, "Legacy task", h.lifetime.signal);
+    await vi.waitFor(() => expect(h.requests).toHaveLength(1));
+    const source = { taskId: "task", workbenchId: "modera.kanban.workbench", conversationMode: "native" as const };
+    await expect(h.api.prepare!(h.target, "Do not rename", false, source)).rejects.toThrow("Stop the current run");
+    expect((await h.conversations.get(h.target.sessionId as SessionId))?.scheduledSource?.conversationMode).toBeUndefined();
+    await h.api.stop(h.target, started.runId);
+    await h.settle(started.runId);
+    await vi.waitFor(async () => {
+      expect(h.events.some(event => event.type === "run.cancelled" && event.runId === started.runId)).toBe(true);
+      expect((await h.repository.get(h.target.sessionId as SessionId))?.run?.status).toBe("cancelled");
+      expect((await h.api.inspect(h.target, started.runId)).busy).toBe(false);
+    });
+    const legacy = (await h.conversations.get(h.target.sessionId as SessionId))!;
+    expect(await h.repository.get(legacy.id)).toEqual(legacy);
+    await expect(h.service.bindScheduledSource(legacy.id, { ...legacy.scheduledSource!, ...source, owner: "foreign" })).rejects.toThrow("another scheduled task");
+    expect(await h.api.prepare!(h.target, "Do not rename", false, source)).toEqual(h.target);
+    const migrated = (await h.conversations.get(legacy.id))!;
+    // Every repository save rotates the storage generation, including metadata-only migration.
+    expect(migrated.run!.checkpointRevision).toEqual(expect.any(String));
+    expect(migrated.run!.checkpointRevision).not.toBe(legacy.run!.checkpointRevision);
+    expect(migrated).toEqual({ ...legacy, run: { ...legacy.run!, checkpointRevision: migrated.run!.checkpointRevision }, scheduledSource: { ...legacy.scheduledSource!, conversationMode: "native" } });
+    expect(migrated.delegateExecution?.toolIds).toEqual(["read_fixture"]);
+    await expect(h.api.prepare!(h.target, "Downgrade", false, { taskId: source.taskId, workbenchId: source.workbenchId })).rejects.toThrow("presentation mode");
+    const reopened = new ConversationService(new JsonConversationRepository(h.directory));
+    expect(await reopened.get(legacy.id)).toEqual(migrated);
+  } finally { await h.dispose(); }
+});
+
+test("native presentation migration cannot race a role start reservation", async () => {
+  const h = await harness("stall", false, false);
+  try {
+    const profile = await h.models.resolve("profile");
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    h.models.resolve.mockImplementationOnce(async () => { await gate; return profile; });
+    const launch = h.api.startRole(h.target, role, "Task", h.lifetime.signal);
+    try {
+      await vi.waitFor(() => expect(h.models.resolve).toHaveBeenCalledTimes(2));
+      await expect(h.api.prepare!(h.target, "Task", false, { taskId: "task", workbenchId: "modera.kanban.workbench", conversationMode: "native" })).rejects.toThrow("already starting");
+      expect((await h.conversations.get(h.target.sessionId as SessionId))?.scheduledSource?.conversationMode).toBeUndefined();
+    } finally { release(); }
+    const started = await launch;
+    await h.api.stop(h.target, started.runId);
+    await h.settle(started.runId);
   } finally { await h.dispose(); }
 });
 

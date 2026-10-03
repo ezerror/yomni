@@ -10,6 +10,7 @@ import type { RunRegistry } from "./run-registry";
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
 export interface PreparedRunStart {
+  readonly independentSource?: NonNullable<import("@modera/contracts").Conversation["scheduledSource"]>;
   readonly delegateDurationMs?: number;
   readonly runId: RunId;
   readonly messages: readonly ChatMessage[];
@@ -36,6 +37,7 @@ export class RunStartService {
     >,
     private readonly live: Pick<RunLiveState, "begin">,
     private readonly workspacePath: (projectId: string, sessionId: string) => string | undefined | Promise<string | undefined>,
+    private readonly canStartIndependent: (owner: string, projectId: string) => boolean = () => false,
   ) {}
 
   async prepare(
@@ -56,8 +58,15 @@ export class RunStartService {
     await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
     const current = await this.conversations.get(input.sessionId);
-    if (!delegate && current?.delegateExecution && !current.delegationSource)
-      throw new Error("Role task conversations are managed by their workbench");
+    if (current?.delegateExecution && !current.delegationSource && !current.scheduledSource)
+      throw new Error("Role task conversation has no valid host-bound source");
+    const independentSource = current?.delegateExecution && !current.delegationSource ? current.scheduledSource : undefined;
+    const checkAuthorization = () => {
+      authorize?.();
+      if (independentSource && (current?.projectId !== input.projectId || !this.canStartIndependent(independentSource.owner, independentSource.projectId)))
+        throw new Error("Scheduled role execution is unavailable in this scope");
+    };
+    checkAuthorization();
     if (!delegate && current?.delegationSource)
       throw new Error("子智能体会话由主智能体管理，请返回父会话继续任务");
     if (current?.delegateExecution && (input.selection.profileId !== current.delegateExecution.selection.profileId || input.selection.model !== current.delegateExecution.selection.model || input.selection.reasoningEffort !== current.delegateExecution.selection.reasoningEffort || input.selection.cliReasoning !== current.delegateExecution.selection.cliReasoning))
@@ -73,7 +82,7 @@ export class RunStartService {
     const controller = new AbortController();
     const now = new Date().toISOString();
     signal?.throwIfAborted();
-    authorize?.();
+    checkAuthorization();
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);
     let conversation;
     try {
@@ -118,13 +127,13 @@ export class RunStartService {
       });
       activated = true;
       signal?.throwIfAborted();
-      authorize?.();
+      checkAuthorization();
       controller.signal.throwIfAborted();
       // Deletion may have completed while the first message was being persisted.
       if (!(await this.conversations.get(input.sessionId)))
         throw new Error("对话已删除");
       signal?.throwIfAborted();
-      authorize?.();
+      checkAuthorization();
       controller.signal.throwIfAborted();
       this.live.begin({
         ...conversation.run!,
@@ -133,6 +142,7 @@ export class RunStartService {
       });
       this.checkpoints.clearStart(input.sessionId, runId);
       return {
+        ...(independentSource ? { independentSource } : {}),
         ...(conversation.delegateExecution?.limits.maxDurationMs ? { delegateDurationMs: conversation.delegateExecution.limits.maxDurationMs } : {}),
         runId,
         messages: conversation.messages,

@@ -51,6 +51,7 @@ export class DelegationService {
     private readonly models: ModelProfileService,
     private readonly start: (input: StartRunInput) => Promise<{ runId: RunId }>,
     private readonly available: (owner: string, projectId: string) => boolean,
+    private readonly independentAvailable = available,
   ) {}
 
   api(owner: string, lifetime: AbortSignal): PluginDelegationApi {
@@ -333,6 +334,7 @@ export class DelegationService {
     input: DelegateDefinition,
     fallback: import("@modera/contracts").ModelSelection,
     context: ToolContext,
+    workflow?: { owner: string; tools?: readonly string[] },
   ): Promise<DelegateExecution> {
     const definition = structuredClone(input);
     if (!definition || typeof definition.id !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(definition.id) ||
@@ -352,7 +354,7 @@ export class DelegationService {
     if (profile.connection?.kind === "agent")
       throw new Error("External Agent connections cannot enforce subagent tool restrictions");
     const catalog = this.executor.definitions(context).filter(tool =>
-      tool.executionKind !== "interaction" &&
+      (workflow || tool.executionKind !== "interaction") &&
       !tool.requiredPermissions.some(permission => forbiddenPermissions.has(permission)));
     const requested = definition.tools;
     if (requested !== undefined && requested !== "inherit" &&
@@ -364,11 +366,27 @@ export class DelegationService {
       (Array.isArray(requested) ? requested.includes(tool.id) :
         tool.concurrency === "independent-read" || tool.requiredPermissions.every(permission => readPermissions.has(permission))))
       .map(tool => tool.id);
-    return { prompt: definition.prompt, toolIds, selection, limits: this.limits(definition.limits) };
+    const workflowTools: { id: string; owner?: string }[] = [];
+    if (workflow?.tools !== undefined) {
+      const tools = workflow.tools;
+      if (!Array.isArray(tools) || tools.length > 256 || tools.some(id => typeof id !== "string") || new Set(tools).size !== tools.length)
+        throw new Error("Invalid workflow tool selection");
+      for (const id of tools) {
+        const tool = catalog.find(tool => tool.id === id);
+        if (!tool || !(tool.executionKind === "interaction" && !tool.requiredPermissions.length || this.executor.ownsTool(workflow.owner, id)))
+          throw new Error("Workflow tool is unavailable or not owned by the caller");
+        workflowTools.push({ id, ...(tool.executionKind === "interaction" && !tool.requiredPermissions.length ? {} : { owner: workflow.owner }) });
+        if (!toolIds.includes(id)) toolIds.push(id);
+      }
+    }
+    return { prompt: definition.prompt, toolIds, selection, limits: this.limits(definition.limits), ...(workflowTools.length ? { workflowTools } : {}) };
   }
 
   trackIndependent(owner: string, projectId: string, sessionId: SessionId): void {
     this.children.set(sessionId, { id: sessionId, owner, projectId, background: false });
+  }
+  isInteraction(name: string, context: ToolContext): boolean {
+    return this.executor?.definitions(context).some(tool => tool.id === name && tool.executionKind === "interaction") ?? false;
   }
 
   private limits(
@@ -505,15 +523,23 @@ export class DelegationService {
   scopedExecutor(
     execution: DelegateExecution,
     context: ToolContext,
+    independent = false,
   ): AgentToolExecutor {
     if (!this.executor) throw new Error("Subagent tool host unavailable");
     const base = this.executor;
     const allowed = new Set(execution.toolIds);
+    const sameRun = (scope: ToolContext) => scope.sessionId === context.sessionId && scope.runId === context.runId && scope.projectId === context.projectId;
     const definitions = (scope = context) =>
-      base
+      !sameRun(scope) ? [] : base
         .definitions(scope)
         .filter(
-          (tool) => allowed.has(tool.id) || tool.id === "tool_result_read",
+          (tool) => {
+            const workflow = execution.workflowTools?.find(item => item.id === tool.id);
+            return (allowed.has(tool.id) || tool.id === "tool_result_read") &&
+              (independent || tool.executionKind !== "interaction") &&
+              !tool.requiredPermissions.some(permission => forbiddenPermissions.has(permission)) &&
+              (!workflow || (workflow.owner ? base.ownsTool(workflow.owner, tool.id) : tool.executionKind === "interaction" && !tool.requiredPermissions.length));
+          },
         );
     return {
       definitions,
@@ -522,6 +548,7 @@ export class DelegationService {
       completedCall: (sessionId, callId) =>
         base.completedCall(sessionId, callId),
       execute: async (call, scope, maxBytes) => {
+        if (!sameRun(scope)) throw new Error("Subagent tool run scope mismatch");
         if (!definitions(scope).some((tool) => tool.id === call.name))
           throw new Error(`Subagent tool is not allowed: ${call.name}`);
         return base.execute(call, scope, maxBytes);
@@ -544,7 +571,7 @@ export class DelegationService {
   }
   stopUnavailable(): void {
     for (const child of this.children.values())
-      if (!this.available(child.owner, child.projectId))
+      if (!(child.parentRunId === undefined ? this.independentAvailable : this.available)(child.owner, child.projectId))
         this.runs.cancelSession(child.id);
   }
   private wake() {

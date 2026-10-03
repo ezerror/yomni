@@ -95,6 +95,7 @@ export class RunExecutionService {
       });
       const conversation = await this.conversations.get(input.sessionId);
       const delegate = conversation?.delegateExecution;
+      const independent = !!conversation?.scheduledSource && !conversation.delegationSource;
       const loop = await this.agentResolver.resolve(
         profile,
         input,
@@ -124,13 +125,14 @@ export class RunExecutionService {
         delegate && this.delegation
           ? {
               execution: delegate,
+              independent,
               executor: this.delegation.scopedExecutor(delegate, {
                 projectId: input.projectId,
                 sessionId: input.sessionId,
                 runId,
                 signal: controller.signal,
                 ...(workspacePath ? { workspacePath } : {}),
-              }),
+              }, independent),
             }
           : undefined,
       );
@@ -147,6 +149,16 @@ export class RunExecutionService {
         signal: controller.signal,
       })) {
         if (await projection.accept(event)) break;
+        const active = this.registry.get(runId);
+        if (active && event.type === "tool-started" && this.delegation?.isInteraction(event.call.name, {
+          projectId: input.projectId, sessionId: input.sessionId, runId, signal: controller.signal,
+          ...(workspacePath ? { workspacePath } : {}),
+        })) {
+          (active.waitingForInput ??= new Set()).add(event.call.id);
+          await this.events.publish({ type: "run.input.wait", waiting: true, toolCallId: event.call.id, sessionId: input.sessionId, runId });
+        } else if (active && event.type === "tool-finished" && event.message.toolCallId && active.waitingForInput?.delete(event.message.toolCallId)) {
+          await this.events.publish({ type: "run.input.wait", waiting: false, toolCallId: event.message.toolCallId, sessionId: input.sessionId, runId });
+        }
       }
       await cliTools.finish();
       if (controller.signal.aborted)

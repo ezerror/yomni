@@ -26,8 +26,12 @@ export interface DelegationSource {
 }
 /** Host-resolved immutable execution snapshot, persisted only on the child. */
 export interface DelegateExecution {
+  /** Host-bound display metadata; absent on older task conversations. */
+  readonly roleName?: string;
   readonly prompt: string;
   readonly toolIds: readonly string[];
+  /** Host-only provenance for workflow additions; absent owner means permission-free interaction. */
+  readonly workflowTools?: readonly { readonly id: string; readonly owner?: string }[];
   readonly selection: ModelSelection;
   readonly limits: RunLimits;
 }

@@ -269,6 +269,8 @@ export const zhCN = {
   "project.independent": "独立对话",
   "project.default": "默认项目",
   "conversation.scheduledSource": "定时任务触发",
+  "conversation.roleTaskSource": "任务角色",
+  "conversation.roleTaskSourceNamed": "任务角色：{{name}}",
   "conversation.scheduledUnavailable": "定时任务插件当前不可用，请先启用插件。",
   "project.choose": "选择项目",
   "project.search": "搜索项目",

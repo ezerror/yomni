@@ -280,6 +280,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "project.independent": "Independent chats",
   "project.default": "Default",
   "conversation.scheduledSource": "Scheduled task",
+  "conversation.roleTaskSource": "Task role",
+  "conversation.roleTaskSourceNamed": "Task role: {{name}}",
   "conversation.scheduledUnavailable": "The scheduling plugin is unavailable. Enable it first.",
   "project.choose": "Select project",
   "project.search": "Search projects",

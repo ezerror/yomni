@@ -91,6 +91,8 @@ export interface StartedRun {
 }
 
 export interface RunSnapshot extends RunLifecycle {
+  /** IDs of native interaction calls currently awaiting the user. Cleared on settlement. */
+  readonly awaitingInput?: readonly string[];
   readonly awaitingChildren?: boolean;
   readonly messagePhase?: "commentary" | "final_answer" | undefined;
   readonly compaction?: "running" | "completed";
@@ -103,6 +105,7 @@ export interface RunSnapshot extends RunLifecycle {
 
 export type RunEvent = RunEventPayload & { readonly eventSequence?: number };
 type RunEventPayload =
+  | { readonly type: "run.input.wait"; readonly waiting: boolean; readonly toolCallId: string; readonly sessionId: SessionId; readonly runId: RunId }
   | { readonly type: "run.delegation.wait"; readonly waiting: boolean; readonly sessionId: SessionId; readonly runId: RunId }
   | {
       readonly type: "model.message.phase";
