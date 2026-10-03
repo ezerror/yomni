@@ -38,7 +38,7 @@ export const activate: PluginModule["activate"] = async host => {
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
     conversationView: { title: "Canvas", placement: "workbench", locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write"],
-    actionLimits: { maxValueChars: 400000 }, actions: ["positions"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["positions", "collapsed"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
       let map = (await store.read()).projectMaps?.find(item => item.projectId === context.projectId);
@@ -69,10 +69,20 @@ export const activate: PluginModule["activate"] = async host => {
           transcripts.push(transcript);
         } catch (cause) { warnings.push(`${sessionId}: ${String(cause)}`); }
       }
-      return { title: "Thought canvas", data: { nativeConversation: true, projectId: context.projectId, positions: map.positions, transcripts, warnings }, children: [] };
+      return { title: "Thought canvas", conversationView: { hasContent: transcripts.some(transcript => transcript.messages.some(message => message.role === "user")) }, data: { nativeConversation: true, projectId: context.projectId, positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
-      if (action.id !== "positions" || !context.projectId) throw new Error("Project canvas required");
+      if (!context.projectId || !["positions", "collapsed"].includes(action.id)) throw new Error("Project canvas required");
+      if (action.id === "collapsed") {
+        const ids = z.array(z.string().min(1).max(400)).max(1000).parse(JSON.parse(action.value ?? "[]"));
+        await store.update(state => {
+          const map = state.projectMaps?.find(item => item.projectId === context.projectId);
+          if (!map) throw new Error("Project canvas unavailable");
+          map.collapsedNodeIds = [...new Set(ids)];
+        });
+        host.invalidateUi?.();
+        return;
+      }
       const positions = positionsSchema.parse(JSON.parse(action.value ?? "[]"));
       if (new Set(positions.map(position => position.id)).size !== positions.length) throw new Error("Duplicate node identity");
       await store.update(state => {

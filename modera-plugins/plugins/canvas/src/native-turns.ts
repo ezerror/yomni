@@ -8,6 +8,7 @@ export interface NativeTranscript {
 export interface NativeTurn {
   id: string; sessionId: string; question: string; answer: string; messageIds: string[];
   running: boolean; truncated: boolean;
+  thinking?: string;
 }
 
 /** Ephemeral projection only: the transcript remains owned by the host. */
@@ -24,6 +25,6 @@ export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
       current.truncated ||= !!message.truncated;
     }
   }
-  if (current && transcript.live) { current.running = true; current.answer += `${current.answer ? "\n\n" : ""}${transcript.live.text}`; }
+  if (current && transcript.live) { current.running = true; current.thinking = transcript.live.thinking; current.answer += `${current.answer ? "\n\n" : ""}${transcript.live.text}`; }
   return turns;
 }

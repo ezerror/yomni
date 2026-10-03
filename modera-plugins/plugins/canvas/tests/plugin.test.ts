@@ -56,6 +56,24 @@ test("persists qualified positions without replacing other session identities", 
   expect(data.positions).toHaveLength(2);
   expect(data.transcripts).toHaveLength(2);
 });
+
+test("persists folding as display state without copying native answers", async () => {
+  const fixture = await setup();
+  await fixture.render("one");
+  await fixture.ui.act!({ id: "collapsed", value: JSON.stringify(["one:u1", "one:u1"]) }, fixture.context, { id: fixture.ui.id, sessionId: "", projectId: "p", locale: "en" });
+  const reopened = await activate(fixture.host);
+  const view = await reopened!.ui![0]!.render({ id: fixture.ui.id, sessionId: "", projectId: "p", locale: "en" }, fixture.context);
+  expect((view.data as any).collapsedNodeIds).toEqual(["one:u1"]);
+  expect(await readFile(join(fixture.path, "canvas.json"), "utf8")).not.toContain("Original answer");
+});
+
+test("reports empty canvas independently of conversation membership", async () => {
+  const fixture = await setup();
+  expect((await fixture.render() as any).conversationView).toEqual({ hasContent: false });
+  expect((await fixture.render("one") as any).conversationView).toEqual({ hasContent: true });
+  fixture.records.delete("one");
+  expect((await fixture.render() as any).conversationView).toEqual({ hasContent: false });
+});
 test("deleted sources are visibly unavailable, not stale copied answers", async () => {
   const fixture = await setup();
   await fixture.render("one"); fixture.records.delete("one");

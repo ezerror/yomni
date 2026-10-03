@@ -14,7 +14,7 @@ export function projectMap(transcripts: readonly NativeTranscript[], current?: N
     const chain = nativeTurns(transcript).filter(turn => !inherited.has(turn.id));
     for (const [index, turn] of chain.entries()) {
       turns.push(turn);
-      positions.set(turnKey(turn), { x: 80 + lane * 340, y: 80 + index * 290 });
+      positions.set(turnKey(turn), { x: 80 + lane * 430, y: 80 + index * 440 });
       if (index) {
         const source = turnKey(chain[index - 1]!), target = turnKey(turn);
         edges.push({ id: `${source}>${target}`, source, target, branch: false });
@@ -31,7 +31,7 @@ export function projectMap(transcripts: readonly NativeTranscript[], current?: N
       edges.push({ id: `${source}>${target}`, source, target, branch: true });
       const parentPosition = positions.get(source)!;
       const laneX = positions.get(target)!.x;
-      turns.filter(turn => turn.sessionId === first.sessionId).forEach((turn, index) => positions.set(turnKey(turn), { x: laneX, y: parentPosition.y + (index + 1) * 290 }));
+      turns.filter(turn => turn.sessionId === first.sessionId).forEach((turn, index) => positions.set(turnKey(turn), { x: laneX, y: parentPosition.y + (index + 1) * 440 }));
     }
   }
   return { turns, edges, positions };
