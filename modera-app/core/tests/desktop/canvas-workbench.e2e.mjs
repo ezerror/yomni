@@ -521,6 +521,28 @@ try {
   assert.match(materialPrompt,/Verified canvas evidence\./);
   assert.match(materialPrompt,new RegExp(`Source revision: ${extracted.revision}`));
   assert.ok(JSON.stringify(requests.at(-1)).includes("Verified canvas evidence."));
+  stage = "attachment-revision-rejection";
+  await page.getByRole("button", { name: "独立新问题", exact: true }).click();
+  await composer.fill("@Continue");
+  await page.getByRole("option").filter({has:page.getByText("Continue at the dropped position",{exact:true})}).first().click();
+  await expect(page.locator(".composer-mentions pre")).toContainText("Verified canvas evidence.");
+  await composer.press("Enter");
+  await expect(page.locator(".attachment-chip").filter({hasText:"Continue at the dropped position"})).toBeVisible();
+  const nativeAttachmentPath = resolve(data, "attachments", droppedUser.attachments[0].id, "data");
+  assert.ok(nativeAttachmentPath.startsWith(resolve(data) + sep));
+  assert.match(droppedUser.attachments[0].id,/^[0-9a-f-]{36}$/);
+  await writeFile(nativeAttachmentPath,"Modified canvas evidence.");
+  const updatedMaterial = await page.evaluate(id => window.modera.attachments.extract(id), droppedUser.attachments[0].id);
+  assert.notEqual(updatedMaterial.revision,extracted.revision);
+  assert.equal(updatedMaterial.text,"Modified canvas evidence.");
+  const requestsBeforeChangedSource = requests.length;
+  await composer.fill("Do not send a stale material reference");
+  await composer.press("Enter");
+  await expect(page.locator(".native-detail-shell .run-error")).toContainText("已变化");
+  await expect(composer).toHaveValue("Do not send a stale material reference");
+  await expect(page.locator(".attachment-chip").filter({hasText:"Continue at the dropped position"})).toBeVisible();
+  assert.equal(requests.length,requestsBeforeChangedSource);
+  await expect.poll(nodes).toBe(12);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
