@@ -26,7 +26,7 @@ import type {
 } from "@modera/contracts";
 import { localizeMetadata } from "@modera/contracts";
 import { ChatComposer } from "./ChatComposer";
-import { ModelMenu } from "./ModelMenu";
+import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { readWorkbenchModel, workbenchModelKey, writeWorkbenchModel } from "./workbench-model";
 import { QueuedInputs } from "./QueuedInputs";
 import { useComposerDraft } from "./useComposerDraft";
@@ -37,7 +37,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X, RotateCcw, FolderOpen } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -109,8 +109,10 @@ export function ChatWorkspace({
   const workbenchWorkspace = useRef<string | undefined>(undefined);
   const [workbenchBinding, setWorkbenchBinding] = useState<{ projectId: string; contributionId: string; workspaceKey: string }>();
   const [, refreshWorkbenchModel] = useState(0);
+  const [workbenchModelFailure, setWorkbenchModelFailure] = useState("");
   const modelKey = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id ? workbenchModelKey(projectId, workbenchView.id, workbenchBinding.workspaceKey) : undefined;
   const workbenchModel = modelKey ? readWorkbenchModel(modelKey) : undefined;
+  useEffect(() => setWorkbenchModelFailure(""), [modelKey]);
   const nextModel = workbenchModel ?? selectedModel;
   const [workspaceLocation, setWorkspaceLocation] = useState<import("@modera/contracts").ConversationWorkspace>();
   const [workspaceFailure, setWorkspaceFailure] = useState("");
@@ -126,12 +128,11 @@ export function ChatWorkspace({
     return () => { alive = false; };
   }, [workbenchView?.id, projectId, conversation?.id, conversation?.scheduledSource?.workspace?.path]);
   const visibleWorkspace = workspaceLocation?.projectId === projectId && workspaceLocation.sessionId === conversation?.id ? workspaceLocation : undefined;
-  const directoryLabel = i18n.language.startsWith("zh") ? (visibleWorkspace?.source === "task" ? "任务目录" : visibleWorkspace?.source === "session" ? "会话目录" : "项目目录") : (visibleWorkspace?.source === "task" ? "Task directory" : visibleWorkspace?.source === "session" ? "Session directory" : "Project directory");
   const changeSelection = (value: ModelSelection) => {
     if (!workbenchView) { onSelection(value); return; }
     if (!modelKey) return;
-    try { writeWorkbenchModel(modelKey, value); refreshWorkbenchModel(value => value + 1); }
-    catch (cause) { setError(String(cause)); }
+    try { writeWorkbenchModel(modelKey, value); setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1); }
+    catch (cause) { setWorkbenchModelFailure(String(cause)); setError(String(cause)); }
   };
   const followupContexts = useRef<NonNullable<NonNullable<import("@modera/contracts").PluginUiView["conversationView"]>["followupContexts"]>>([]);
   const [visibleFollowupContexts, setVisibleFollowupContexts] = useState(followupContexts.current);
@@ -563,16 +564,11 @@ export function ChatWorkspace({
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
       </>} actions={<>
           {conversationViewSwitch}
-          {workbenchView && <span className="native-workbench-directory" title={workspaceFailure || visibleWorkspace?.path || (visibleWorkspace?.source === "session" ? (i18n.language.startsWith("zh") ? "独立会话目录尚未分配" : "Independent session directory not allocated") : "")} aria-label={`${directoryLabel}: ${workspaceFailure || visibleWorkspace?.path || ""}`}><FolderOpen size={15} /><span>{workspaceFailure ? (i18n.language.startsWith("zh") ? "目录不可用" : "Directory unavailable") : visibleWorkspace ? directoryLabel : (i18n.language.startsWith("zh") ? "读取目录…" : "Loading directory…")}</span></span>}
-          {workbenchView && !nativeEmpty && <div className="native-workbench-model" aria-label={i18n.language.startsWith("zh") ? "画布执行模型" : "Canvas execution model"}>
-            <span>{i18n.language.startsWith("zh") ? (workbenchModel ? "画布模型" : "默认模型") : (workbenchModel ? "Canvas model" : "Default model")}</span>
-            <ModelMenu profiles={profiles} selection={nextModel} disabled={!modelKey || running || workbenchBusy || pending} onChange={changeSelection} onSettings={onOpenSettings} />
-            {workbenchModel && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "恢复默认模型" : "Use default model"} aria-label={i18n.language.startsWith("zh") ? "恢复默认模型" : "Use default model"} disabled={running || workbenchBusy || pending} onClick={() => {
+          {workbenchView && <WorkbenchExecutionSettings key={modelKey ?? `${projectId}:${workbenchView.id}`} profiles={profiles} selection={nextModel} overridden={!!workbenchModel} available={!!modelKey} disabled={!modelKey || running || workbenchBusy || pending} modelFailure={workbenchModelFailure} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
               if (!modelKey) return;
-              try { writeWorkbenchModel(modelKey); refreshWorkbenchModel(value => value + 1); }
-              catch (cause) { setError(String(cause)); }
-            }}><RotateCcw size={14} /></ChatToolbarButton>}
-          </div>}
+              try { writeWorkbenchModel(modelKey); setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1); }
+              catch (cause) { setWorkbenchModelFailure(String(cause)); setError(String(cause)); }
+            }} />}
           {workbenchView && !nativeEmpty && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} aria-label={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} disabled={running || workbenchBusy || pending} onClick={() => {
             pendingFocus.current = undefined;
             setFocusedNativeMessage("");
