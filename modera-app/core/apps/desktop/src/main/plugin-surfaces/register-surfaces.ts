@@ -17,9 +17,9 @@ export function registerSurfaces(service: SurfaceService): void {
       messages: parsed.messages.map(message => ({ id: message.id, role: message.role, text: message.text, ...(message.truncated !== undefined ? { truncated: message.truncated } : {}) })),
       ...(parsed.live ? { live: parsed.live } : {}) });
   });
-  ipcMain.handle("frontend:focus-conversation-message", (event, messageId: unknown) => {
+  ipcMain.handle("frontend:focus-conversation-message", (event, messageId: unknown, sessionId: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
-    return service.focusConversationMessage(event.sender, z.string().min(1).max(200).parse(messageId));
+    return service.focusConversationMessage(event.sender, z.string().min(1).max(200).parse(messageId), z.string().uuid().optional().parse(sessionId));
   });
   ipcMain.handle("frontend:notification", (event, operation, input) => {
     if (event.senderFrame !== event.sender.mainFrame) throw Error("Top frame required");

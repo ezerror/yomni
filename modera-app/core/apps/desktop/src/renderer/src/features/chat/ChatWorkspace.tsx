@@ -49,6 +49,8 @@ import { conversationViewState } from "./conversation-view-state";
 import { composerDraftKey, updateComposerDraft } from "../../app/composer-draft-store";
 
 interface Props {
+  readonly workbenchView?: import("@modera/contracts").PluginUiDescriptor | undefined;
+  readonly workbenchBusy?: boolean;
   readonly onOpenConversation: (id: import("@modera/contracts").SessionId) => Promise<void>;
   readonly onOpenScheduledTask: (source: NonNullable<Conversation["scheduledSource"]>) => void;
   readonly onOpenBranchSource: (source: NonNullable<Conversation["branchedFrom"]>) => Promise<void>;
@@ -75,6 +77,8 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  workbenchView,
+  workbenchBusy = false,
   onOpenConversation,
   onOpenScheduledTask,
   onOpenBranchSource,
@@ -99,8 +103,8 @@ export function ChatWorkspace({
   const { descriptors, tools } = usePluginUi();
   const [conversationViewId, setConversationViewId] = useState("");
   useEffect(() => setConversationViewId(""), [projectId]);
-  const conversationViews = descriptors.filter(item => item.conversationView && item.slot === "workbench" && item.frontend);
-  const activeConversationView = conversationViews.find(item => item.id === conversationViewId);
+  const conversationViews = descriptors.filter(item => item.conversationView && item.conversationView.placement !== "workbench" && item.slot === "workbench" && item.frontend);
+  const activeConversationView = workbenchView ?? conversationViews.find(item => item.id === conversationViewId);
   const roleExecution = conversation?.delegateExecution;
   const selection = roleExecution?.selection ?? selectedModel;
   const nativeRoleTask = !!roleExecution && !conversation.delegationSource && conversation.scheduledSource?.conversationMode === "native";
@@ -202,17 +206,30 @@ export function ChatWorkspace({
   const stickToBottom = useRef(true);
   const readingHistory = useRef(false);
   const [focusedNativeMessage, setFocusedNativeMessage] = useState("");
-  useEffect(() => setFocusedNativeMessage(""), [projectId, conversation?.id]);
+  const pendingFocus = useRef<{ sessionId: string; messageId: string } | undefined>(undefined);
+  useEffect(() => { const target = pendingFocus.current; setFocusedNativeMessage(target && target.sessionId === conversation?.id ? target.messageId : ""); }, [projectId, conversation?.id]);
   useEffect(() => window.modera.surfaces.onFocusConversationMessage(value => {
-    if (value.projectId !== projectId || value.sessionId !== conversation?.id || !activeConversationView) return;
+    if (value.projectId !== projectId || !activeConversationView) return;
+    if (value.sessionId !== conversation?.id) {
+      if (!workbenchView) return;
+      pendingFocus.current = value;
+      void onOpenConversation(value.sessionId as import("@modera/contracts").SessionId).catch(cause => setError(String(cause)));
+      return;
+    }
+    pendingFocus.current = value;
     setFocusedNativeMessage(value.messageId);
     readingHistory.current = true;
     requestAnimationFrame(() => {
       const target = Array.from(messagesRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find(element => element.dataset.messageId === value.messageId);
-      target?.scrollIntoView({ block: "start" });
+      if (target && messagesRef.current) messagesRef.current.scrollTop += target.getBoundingClientRect().top - messagesRef.current.getBoundingClientRect().top;
       target?.focus({ preventScroll: true });
     });
-  }), [projectId, conversation?.id, activeConversationView?.id]);
+  }), [projectId, conversation?.id, activeConversationView?.id, workbenchView, onOpenConversation]);
+  useLayoutEffect(() => {
+    if (!focusedNativeMessage) return;
+    const target = Array.from(messagesRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find(element => element.dataset.messageId === focusedNativeMessage);
+    if (target && messagesRef.current) messagesRef.current.scrollTop += target.getBoundingClientRect().top - messagesRef.current.getBoundingClientRect().top;
+  }, [focusedNativeMessage, conversation?.id]);
   const scrollToPending = useCallback(() => {
     const element = messagesRef.current;
     if (element && !readingHistory.current)
@@ -292,6 +309,7 @@ export function ChatWorkspace({
   );
 
   async function send(override?: string, timing: "after-turn" | "steer" = "after-turn"): Promise<void> {
+    if (workbenchView && (running || workbenchBusy)) return;
     const content = override ?? input;
     if (
       (!running && !modelAvailable(profiles, selection)) ||
@@ -319,6 +337,15 @@ export function ChatWorkspace({
         if (reference.revision && reference.revision !== result.revision) throw new Error(t("conversation.contextChanged", { name: reference.title }));
         if (result.truncated || resolvedContent.length + result.text.length > 100000) throw new Error(t("conversation.contextLimit"));
         resolvedContent += `\n\n[Context: ${reference.title}]\n${result.text}`;
+      }
+      if (workbenchView && conversation && focusedNativeMessage) {
+        const history = conversation.messages;
+        const index = history.findIndex(message => message.id === focusedNativeMessage);
+        const nextUser = history.findIndex((message, position) => position > index && message.role === "user");
+        if (index >= 0 && nextUser > index) {
+          const branchId = await onBranch(history[nextUser - 1]!.id);
+          if (!branchId) throw new Error("Conversation changed before branching");
+        }
       }
       if (running && stream.runId && conversation) {
         await runApi.enqueue({
@@ -385,8 +412,8 @@ export function ChatWorkspace({
       : undefined;
   const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined), [conversation?.id, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
   const centered = !activeConversationView && !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
-  const nativeEmpty = !!activeConversationView && !conversation?.messages.length && !running && !pending;
-  const conversationViewSwitch = conversationViews.length > 0 ? <div role="group" aria-label={i18n.language.startsWith("zh") ? "会话视图" : "Conversation view"}>
+  const nativeEmpty = !workbenchView && !!activeConversationView && !conversation?.messages.length && !running && !pending;
+  const conversationViewSwitch = !workbenchView && conversationViews.length > 0 ? <div role="group" aria-label={i18n.language.startsWith("zh") ? "会话视图" : "Conversation view"}>
     <ChatToolbarButton aria-pressed={!activeConversationView} onClick={() => setConversationViewId("")}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "对话" : "Chat"}</ChatToolbarButton>
     {conversationViews.map(item => <ChatToolbarButton key={item.id} aria-pressed={activeConversationView?.id === item.id} onClick={() => setConversationViewId(item.id)}><GitBranch size={16} />{localizeMetadata(item.conversationView!, i18n.language).title}</ChatToolbarButton>)}
   </div> : null;
@@ -415,7 +442,7 @@ export function ChatWorkspace({
         } as React.CSSProperties
       }
     >
-      <ChatTopbar className="topbar" title={conversation?.title ?? t("conversation.new")} titleAccessory={<>
+      <ChatTopbar className="topbar" title={workbenchView?.workbench ? localizeMetadata(workbenchView.workbench, i18n.language).title : conversation?.title ?? t("conversation.new")} titleAccessory={<>
         {sourceBadge}
         {conversation?.delegationSource && <button type="button" className="scheduled-conversation-badge" onClick={() => void onOpenConversation(conversation.delegationSource!.parentSessionId).catch(cause => setError(String(cause)))}><GitBranch size={12} />{t("conversation.parentConversation")}</button>}
         {conversation?.branchedFrom && <button type="button" className="scheduled-conversation-badge" onClick={() => {
@@ -578,7 +605,7 @@ export function ChatWorkspace({
                 await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
                 await onRefresh();
               } } : undefined}
-              onQuote={conversation?.delegationSource || taskSource ? undefined : (message, mode = "quote", passage) => {
+              onQuote={conversation?.delegationSource || taskSource || (workbenchView && (running || workbenchBusy)) ? undefined : (message, mode = "quote", passage) => {
                 if (mode === "ask" || mode === "explain") {
                   if (pendingRef.current || !passage?.trim() || passage.length > 16000) return;
                   pendingRef.current = true;
@@ -765,7 +792,8 @@ export function ChatWorkspace({
           selectionLocked={!!roleExecution}
           profiles={profiles}
           running={running}
-          pending={pending}
+          pending={pending || (!!workbenchView && (workbenchBusy || running))}
+          waitForCompletion={!!workbenchView}
           onSettings={onOpenSettings}
           onSend={() => void send()}
           onSteer={() => void send(undefined, "steer")}

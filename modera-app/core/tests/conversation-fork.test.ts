@@ -35,7 +35,7 @@ it("branches a prefix with independent attachments and no live state", async () 
     await service.appendMessage(id, { id: "a", role: "assistant", content: "answer", createdAt: "now" }, "p");
     await service.queueInput(id, "p", { id: "queued", role: "user", content: "later", createdAt: "now" }, () => true);
     const branch = await service.fork(id, "p", "u", id => attachments.clone(id), ids => attachments.remove(ids));
-    expect(branch.branchedFrom).toEqual({ sessionId: id, messageId: "u" });
+    expect(branch.branchedFrom).toEqual({ sessionId: id, messageId: "u", inheritedMessageCount: 1 });
     expect(branch.id).not.toBe(id);
     expect(branch.messages).toHaveLength(1);
     expect(branch.messages[0]?.id).not.toBe("u");

@@ -142,7 +142,7 @@ function ProjectApp({
     let alive = true, generation = 0;
     const refresh = () => { const version = ++generation; void window.modera.plugins.workbenches(projectId).then(items => {
       if (!alive || version !== generation) return;
-      const available = items.filter(item => item.slot === "workbench" && !item.conversationView).sort((a, b) => (a.workbench?.order ?? 0) - (b.workbench?.order ?? 0) || a.id.localeCompare(b.id));
+      const available = items.filter(item => item.slot === "workbench" && (!item.conversationView || item.conversationView.placement === "workbench")).sort((a, b) => (a.workbench?.order ?? 0) - (b.workbench?.order ?? 0) || a.id.localeCompare(b.id));
       setWorkbenches(available);
       setWorkbench(current => current === "home" || current === "plugins" || available.some(item => item.id === current) ? current : "home");
     }).catch(() => { if (alive && version === generation) { setWorkbenches([]); setWorkbench("home"); } }); };
@@ -304,10 +304,12 @@ function ProjectApp({
           }}
         >
           <PanelProvider ensureSession={conversations.ensureSession}>
-            <div className="workbench-home" hidden={!!activeWorkbench || pluginsPage || settings !== null}>
+            <div className="workbench-home" hidden={(!!activeWorkbench && activeWorkbench.conversationView?.placement !== "workbench") || pluginsPage || settings !== null}>
             <PanelDock>
               <div className="workbench-chat">
                 <ChatWorkspace
+                  workbenchView={activeWorkbench?.conversationView?.placement === "workbench" ? activeWorkbench : undefined}
+                  workbenchBusy={!!activeWorkbench?.conversationView && conversations.items.some(item => item.projectId === projectId && !!streams[item.id]?.runId)}
                   onOpenConversation={async id => { await conversations.select(id); }}
                   onOpenScheduledTask={source => { void (async () => {
                     const available = await window.modera.plugins.workbenches(source.projectId);
@@ -374,7 +376,7 @@ function ProjectApp({
                   onProfilesChanged={api.refresh}
                 />
               )}
-            {activeWorkbench && settings === null && <PluginWorkbench key={`${activeWorkbench.scopeProjectId}:${activeWorkbench.id}`} descriptor={activeWorkbench} projectId={activeWorkbench.scopeProjectId} resource={workbenchResource} />}
+            {activeWorkbench && activeWorkbench.conversationView?.placement !== "workbench" && settings === null && <PluginWorkbench key={`${activeWorkbench.scopeProjectId}:${activeWorkbench.id}`} descriptor={activeWorkbench} projectId={activeWorkbench.scopeProjectId} resource={workbenchResource} />}
             {workbenchError && <p className="run-error" role="alert">{workbenchError}</p>}
           </PanelProvider>
         </PluginUiProvider>

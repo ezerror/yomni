@@ -665,11 +665,13 @@ export class SurfaceService {
       : !this.plugins.canSchedule(entry.owner, conversation.projectId) || !this.plugins.uiList(conversation.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner))) throw new Error("Conversation outside workbench scope");
     entry.parent.webContents.send("surfaces:open-conversation", { projectId: conversation.projectId, sessionId });
   }
-  async focusConversationMessage(sender: WebContents, messageId: string): Promise<void> {
+  async focusConversationMessage(sender: WebContents, messageId: string, sessionId?: string): Promise<void> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))
       throw new Error("Native conversation view unavailable");
-    const conversation = await this.conversations.get(entry.request.sessionId as import("@modera/contracts").SessionId);
+    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+    if (sessionId && sessionId !== entry.request.sessionId && descriptor?.conversationView?.placement !== "workbench") throw new Error("Cross-session focus requires a conversation workbench");
+    const conversation = await this.conversations.get((sessionId ?? entry.request.sessionId) as import("@modera/contracts").SessionId);
     if (!conversation || conversation.deletedAt || conversation.projectId !== entry.projectId || !conversation.messages.some(message => message.id === messageId))
       throw new Error("Native message unavailable");
     if (!this.entries.has(entry.id) || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))

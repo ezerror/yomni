@@ -50,7 +50,7 @@ export interface PluginFrontendApi {
   /** User navigation only; host validates the destination belongs to this surface's project. */
   openConversation(sessionId: string): Promise<void>;
   /** Focus a saved message in the host's native transcript beside this view. */
-  focusConversationMessage(messageId: string): Promise<void>;
+  focusConversationMessage(messageId: string, sessionId?: string): Promise<void>;
   ready(): Promise<void>;
   settings: import("./plugin-settings").PluginSettingsApi;
   openPanel(id: string, resource?: string): Promise<void>;

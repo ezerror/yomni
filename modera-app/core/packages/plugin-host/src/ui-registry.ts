@@ -282,8 +282,8 @@ export class UiRegistry {
         throw new Error("Conversation view requires a workbench frontend");
       if (!contribution.requiredPermissions.includes("history.read"))
         throw new Error("Conversation view requires history.read");
-      const metadata = z.object({ title: z.string().min(1).max(200), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.conversationView);
-      contribution.conversationView = Object.freeze({ title: metadata.title, ...(metadata.locales ? { locales: Object.fromEntries(Object.entries(metadata.locales).map(([locale, value]) => [locale, value.title !== undefined ? { title: value.title } : {}])) } : {}) });
+      const metadata = z.object({ title: z.string().min(1).max(200), placement: z.enum(["conversation", "workbench"]).optional(), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.conversationView);
+      contribution.conversationView = Object.freeze({ title: metadata.title, ...(metadata.placement ? { placement: metadata.placement } : {}), ...(metadata.locales ? { locales: Object.fromEntries(Object.entries(metadata.locales).map(([locale, value]) => [locale, value.title !== undefined ? { title: value.title } : {}])) } : {}) });
     }
     if (
       contribution.stageId &&

@@ -54,6 +54,7 @@ interface Props {
   readonly onSelection: (value: ModelSelection) => void;
   readonly profiles: readonly ModelProfile[];
   readonly running: boolean;
+  readonly waitForCompletion?: boolean;
   readonly pending: boolean;
   readonly onSend: () => void;
   readonly onSteer: () => void;
@@ -84,6 +85,7 @@ export function ChatComposer({
   onSelection,
   profiles,
   running,
+  waitForCompletion = false,
   pending,
   onSend,
   onSteer,
@@ -314,6 +316,7 @@ export function ChatComposer({
         </p>
       )}
       <PromptInputTextarea
+        disabled={waitForCompletion && pending}
         onSelect={event => setCaret(event.currentTarget.selectionStart)}
         aria-controls={commands.open ? "composer-command-list" : undefined}
         readOnly={uploading || commandBusy}
@@ -450,7 +453,7 @@ export function ChatComposer({
         </details>
         <ApprovalModeMenu />
         <PromptInputActions>
-          {running && (input.trim() || attachments.length > 0) && (
+          {!waitForCompletion && running && (input.trim() || attachments.length > 0) && (
             !external && <ChatToolbarButton
               type="button"
               disabled={pending || uploading || commandBusy}
@@ -459,7 +462,7 @@ export function ChatComposer({
               aria-label={t("conversation.steerInput")}
             >{t("conversation.steerInput")}</ChatToolbarButton>
           )}
-          {running && (input.trim() || attachments.length > 0) && (
+          {!waitForCompletion && running && (input.trim() || attachments.length > 0) && (
             <ChatToolbarButton
               type="button"
               className="send-button"

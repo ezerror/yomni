@@ -163,6 +163,7 @@ export class PluginHistoryService implements PluginHistoryApi {
     if (!current || current.deletedAt || current.projectId !== context.projectId) throw new Error("History source unavailable");
     if (fingerprint([current.id, current.title, current.messages]) !== revision) throw new Error("History changed; restart history loading");
     return { sessionId: source.id, title: redact(source.title), revision, messages, historical: true,
+      ...(source.branchedFrom ? { branchedFrom: { sessionId: source.branchedFrom.sessionId, messageId: source.branchedFrom.messageId, inheritedUserMessageIds: source.messages.slice(0, source.branchedFrom.inheritedMessageCount ?? 0).filter(message => message.role === "user").map(message => message.id) } } : {}),
       nextCursor: index < source.messages.length ? encodeCursor({ projectId: context.projectId, sessionId: source.id, revision, index, offset }) : null };
   }
 }

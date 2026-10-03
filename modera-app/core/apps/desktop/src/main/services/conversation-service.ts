@@ -185,7 +185,7 @@ export class ConversationService {
       const edited = editContent !== undefined ? { ...messages.pop()!, content: editContent, createdAt: now } : undefined;
       const branch: Conversation = {
         id: branchId, projectId, title: source.title,
-        branchedFrom: { sessionId: id, messageId: throughMessageId },
+        branchedFrom: { sessionId: id, messageId: throughMessageId, inheritedMessageCount: messages.length },
         createdAt: now, updatedAt: now, messages,
         ...(source.delegateExecution && !source.delegationSource && source.scheduledSource?.conversationMode === "native"
           ? { delegateExecution: source.delegateExecution, scheduledSource: source.scheduledSource }

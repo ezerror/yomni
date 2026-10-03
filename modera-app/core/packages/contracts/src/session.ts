@@ -108,7 +108,7 @@ export interface Conversation extends ConversationSummary {
   readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string; readonly workspace?: import("./plugin-scheduling").ScheduledTaskWorkspace; readonly conversationMode?: "native" };
   /** Host-only message navigation metadata; never part of model input. */
   readonly bookmarkedMessageIds?: readonly string[];
-  readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string };
+  readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string; readonly inheritedMessageCount?: number };
   /** Attachment IDs awaiting deletion/reference reconciliation; contains no filenames or content. */
   readonly pendingAttachmentCleanup?: readonly string[];
   readonly pendingPluginCleanup?: { readonly owners: readonly string[]; readonly forgetDerivedData: boolean };

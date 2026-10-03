@@ -14,6 +14,7 @@ export interface HistoryConversationCatalog {
 
 /** Bounded text parts, not executable/provider-native history. Consume all pages before importing. */
 export interface HistoryConversationPage {
+  readonly branchedFrom?: { readonly sessionId: string; readonly messageId: string; readonly inheritedUserMessageIds: readonly string[] };
   readonly sessionId: string;
   readonly title: string;
   readonly revision: string;
