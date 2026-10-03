@@ -35,7 +35,7 @@ try {
   application.process().stdout?.on("data", log); application.process().stderr?.on("data", log);
   const page = await application.firstWindow({ timeout: 20000 }); page.setDefaultTimeout(15000);
   await expect(page.locator(".workspace")).toBeVisible(); await enableDefaultAgent(application, page);
-  await page.evaluate(baseUrl => window.modera.models.saveProfile({ name: "Canvas fixture", protocol: "openai-chat", baseUrl, defaultModel: "test", models: ["test"], apiKey: "test-only" }), `http://127.0.0.1:${server.address().port}/v1`);
+  await page.evaluate(baseUrl => window.modera.models.saveProfile({ name: "Canvas fixture", protocol: "openai-chat", baseUrl, defaultModel: "test", models: ["test", "canvas-model"], apiKey: "test-only" }), `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload(); await expect(page.locator(".workspace")).toBeVisible();
   await page.evaluate(async () => {
     for (const id of ["modera.interaction", "modera.canvas"]) {
@@ -182,17 +182,26 @@ try {
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
   await expect.poll(nodes).toBe(4);
   stage = "multiple-canvases";
+  const workbenchModel = page.locator(".native-workbench-model");
+  await expect(workbenchModel).toBeVisible();
+  await workbenchModel.locator(".model-menu-trigger").click();
+  await workbenchModel.locator(".model-menu-row").first().click();
+  await workbenchModel.locator(".model-options button").filter({hasText:"canvas-model"}).click();
+  await expect(workbenchModel.locator(".selected-model")).toHaveText("canvas-model");
+  await expect(page.getByRole("button",{name:"恢复默认模型",exact:true})).toBeVisible();
   await page.getByRole("button", { name: "独立新问题", exact: true }).click();
   await expect(composer).toBeVisible();
   await composer.fill("An independent root in the existing canvas");
   await composer.press("Enter");
   await expect.poll(nodes).toBe(5);
+  await expect.poll(async ()=>(await snapshot())?.conversation?.messages.some(message=>message.role==="user" && message.text==="An independent root in the existing canvas")).toBe(true);
   const independentId = (await snapshot()).conversation.sessionId;
   assert.notEqual(independentId, historical.id);
   await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
   await page.getByText("Keep", { exact: true }).click();
   await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
   await expect.poll(async () => (await record(independentId)).value.run.status).toBe("completed");
+  assert.equal(requests.at(-1).model,"canvas-model");
   assert.equal((await record(independentId)).value.messages.filter(message => message.role === "user").length, 1);
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   const originalCanvas = (await snapshot()).view.data.canvasId;
@@ -200,6 +209,7 @@ try {
   await expect(page.locator(".workspace.native-conversation-empty")).toBeVisible();
   await expect(composer).toBeVisible();
   await expect(page.locator(".native-detail-shell")).toBeHidden();
+  await expect(page.locator(".composer-with-accessory .selected-model")).toHaveText("test");
   await composer.fill("A separate canvas question");
   await composer.press("Enter");
   await expect.poll(nodes).toBe(1);
@@ -210,10 +220,15 @@ try {
   await page.getByText("Keep", { exact: true }).click();
   await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
   await expect.poll(async () => (await record(separateId)).value.run.status).toBe("completed");
+  assert.equal(requests.at(-1).model,"test");
   assert.equal((await record(separateId)).value.messages.filter(message => message.role === "user").length, 1);
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await inspect(`window.moderaPlugin.action("canvas.select", JSON.stringify({canvasId:${JSON.stringify(originalCanvas)}}))`);
   await expect.poll(nodes, { timeout: 20000 }).toBe(5);
+  await expect(workbenchModel.locator(".selected-model")).toHaveText("canvas-model");
+  await page.getByRole("button",{name:"恢复默认模型",exact:true}).click();
+  await expect(workbenchModel.locator(".selected-model")).toHaveText("test");
+  await expect(page.getByRole("button",{name:"恢复默认模型",exact:true})).toHaveCount(0);
   stage = "custom-selection-followup";
   await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] button[aria-label="查看完整会话"]').click()`);
   await expect(composer).toBeEnabled();
@@ -843,6 +858,10 @@ try {
   const automaticCanvas = await page.evaluate(projectId => window.modera.plugins.uiRequest({id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN",action:{id:"canvas.create",value:JSON.stringify({title:"Automatic materials"})}}),rootState.view.data.projectId);
   assert.equal(automaticCanvas.data.autoSummarize,true);
   await expect(page.locator(".workspace.native-conversation-empty")).toBeVisible();
+  await page.locator(".composer-with-accessory .model-menu-trigger").click();
+  await page.locator(".composer-with-accessory .model-menu-row").first().click();
+  await page.locator(".composer-with-accessory .model-options button").filter({hasText:"canvas-model"}).click();
+  await expect(page.locator(".composer-with-accessory .selected-model")).toHaveText("canvas-model");
   await page.evaluate(() => {
     const transfer = new DataTransfer();
     transfer.items.add(new File(["First automatic summary evidence."],"Automatic first.txt",{type:"text/plain"}));
@@ -861,6 +880,8 @@ try {
   assert.equal(firstAutomaticNative.scheduledSource,undefined);
   assert.ok(firstAutomaticNative.messages.find(message=>message.id===firstAutomatic.messageId).content.includes("First automatic summary evidence."));
   assert.ok(JSON.stringify(requests.at(-1)).includes("First automatic summary evidence."));
+  assert.equal(requests.at(-1).model,"canvas-model");
+  await expect(workbenchModel.locator(".model-menu-trigger")).toBeDisabled();
   assert.equal(requests.length,beforeAutomatic+1);
   await page.getByText("Keep",{exact:true}).click();
   await page.getByRole("button",{name:/提交|确认|Submit|Confirm/}).last().click();
@@ -874,6 +895,7 @@ try {
   assert.equal(secondAutomaticNative.run.startMessageId,secondAutomatic.messageId);
   assert.ok(secondAutomaticNative.messages.find(message=>message.id===secondAutomatic.messageId).content.includes("Second automatic summary evidence."));
   assert.equal(requests.length,beforeAutomatic+3);
+  assert.equal(requests.at(-1).model,"canvas-model");
   await page.getByRole("button",{name:"停止",exact:true}).click();
   await expect.poll(async ()=>(await record(secondAutomatic.sessionId)).value.run.status).toBe("cancelled");
   await expect.poll(async ()=>(await snapshot()).view.data.materialSources?.length).toBe(2);
