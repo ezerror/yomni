@@ -54,6 +54,7 @@ const api: DesktopApi = {
     upload: (files) => ipcRenderer.invoke("attachments:upload", files),
   },
   surfaces: {
+    importMaterials: request => ipcRenderer.invoke("surfaces:import-materials", request),
     stageDocument: (request) =>
       ipcRenderer.invoke("surfaces:stage-document", request),
     document: (html) => ipcRenderer.invoke("surfaces:document", html),

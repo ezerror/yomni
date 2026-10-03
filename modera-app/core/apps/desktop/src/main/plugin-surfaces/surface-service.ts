@@ -55,6 +55,36 @@ export interface Surface {
 }
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
+  private materialDrops = new Set<number>();
+  async importMaterials(parent: BrowserWindow, input: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void> {
+    this.validateProject(input.projectId);
+    const descriptor = this.plugins.uiList(input.projectId).find(item => item.id === input.id);
+    const action = descriptor?.conversationView?.materialDropAction;
+    const validate = () => {
+      const current = this.plugins.uiList(input.projectId).find(item => item.id === input.id && item.owner === descriptor?.owner);
+      if (parent.isDestroyed() || !descriptor || !action || current?.conversationView?.placement !== "workbench" || !current.conversationView.materials || current.conversationView.materialDropAction !== action || !this.plugins.canReadHistory(descriptor.owner, input.projectId)) throw new Error("Material workbench unavailable");
+    };
+    validate();
+    if (!this.attachmentFiles) throw new Error("Material storage unavailable");
+    if (this.materialDrops.has(parent.id)) throw new Error("Material import already pending");
+    this.materialDrops.add(parent.id);
+    let uploaded: import("@modera/contracts").Attachment[] = [], handedOff = false;
+    try {
+      const request = { id: input.id, projectId: input.projectId, sessionId: "", locale: input.locale };
+      const view = await this.requestUi(request);
+      const canvasId = view.conversationView?.workspaceKey;
+      if (!canvasId) throw new Error("Material workspace unavailable");
+      validate();
+      uploaded = await this.attachmentFiles.uploadMaterials({ owner: descriptor!.owner, projectId: input.projectId }, input.files);
+      validate();
+      // An action may commit before a reply fails. Retain handed-off source files.
+      handedOff = true;
+      await this.requestUi({ ...request, action: { id: action!, value: JSON.stringify({ canvasId, attachmentIds: uploaded.map(item => item.id), x: 0, y: 0 }) } });
+    } catch (cause) {
+      if (!handedOff && uploaded.length) await this.attachmentFiles.remove(uploaded.map(item => item.id));
+      throw cause;
+    } finally { this.materialDrops.delete(parent.id); }
+  }
   onMounted?: (window: BrowserWindow) => void;
   readonly resizeGuide = new ResizeGuideService();
   async pageScope(

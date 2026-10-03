@@ -140,7 +140,7 @@ export interface PluginUiDescriptor {
   workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files"; order?: number; locales?: import("./localization").MetadataLocales };
   /** Opt-in alternate view of the current native conversation. Workbench frontend only.
    * The host owns the view switch and passes the same project/session identity. */
-  conversationView?: { title: string; placement?: "conversation" | "workbench"; materials?: boolean; locales?: import("./localization").MetadataLocales };
+  conversationView?: { title: string; placement?: "conversation" | "workbench"; materials?: boolean; materialDropAction?: string; locales?: import("./localization").MetadataLocales };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */
   stageId?: string;
   /** Plugin-owned immersive conversation presentation. */

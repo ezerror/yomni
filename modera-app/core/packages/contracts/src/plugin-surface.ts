@@ -93,6 +93,8 @@ export interface PluginResizeGuideBounds {
   height: number;
 }
 export interface PluginSurfaceApi {
+  /** Deliver files dropped on the host's empty workbench to its declared material action. */
+  importMaterials(request: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void>;
   onFocusConversationMessage(listener: (value: { projectId: string; sessionId: string; messageId: string; mode?: "open" | "select" }) => void): () => void;
   updateConversation(id: string, state: ConversationViewState): Promise<void>;
   onOpenConversation(listener: (value: { projectId: string; sessionId: string }) => void): () => void;

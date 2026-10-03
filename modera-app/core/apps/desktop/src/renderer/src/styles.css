@@ -221,6 +221,7 @@ body:has(.native-workbench) { min-width: 360px; }
 .native-follow-source { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 8px; border-left: 2px solid var(--mu-accent); font-size: 12px; color: var(--mu-muted); }
 .native-follow-source > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .native-workbench.native-conversation-empty > .native-conversation-graph { display: none; }
+.native-material-import-status { position: absolute; right: 20px; bottom: 20px; max-width: calc(100% - 40px); color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .native-workbench.native-conversation-empty > .composer-with-accessory { grid-column: 1; grid-row: 2 / 4; width: min(680px, calc(100% - 40px)); margin: auto; }
 @media (max-width: 760px) {
   .workspace.native-workbench { grid-template-rows: 52px minmax(0, 1fr) auto; }

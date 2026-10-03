@@ -12,9 +12,14 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  const materialFiles = z.array(z.object({ name: z.string().min(1).max(255), bytes: z.instanceof(Uint8Array).refine(bytes => bytes.byteLength <= MAX_ATTACHMENT_BYTES) }).strict()).min(1).max(8);
+  ipcMain.handle("surfaces:import-materials", (event, value: unknown) => {
+    const input = z.object({ id: z.string().min(1).max(200), projectId: z.string().min(1).max(200), locale: z.string().min(1).max(40), files: materialFiles }).strict().parse(value);
+    return service.importMaterials(parent(event), input);
+  });
   ipcMain.handle("frontend:materials-upload", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
-    const files = z.array(z.object({ name: z.string().min(1).max(255), bytes: z.instanceof(Uint8Array).refine(bytes => bytes.byteLength <= MAX_ATTACHMENT_BYTES) }).strict()).min(1).max(8).parse(value);
+    const files = materialFiles.parse(value);
     return service.uploadMaterials(event.sender, files);
   });
   ipcMain.handle("frontend:materials-resolve", (event, value: unknown) => {

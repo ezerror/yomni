@@ -107,6 +107,8 @@ export function ChatWorkspace({
   const followupContexts = useRef<NonNullable<NonNullable<import("@modera/contracts").PluginUiView["conversationView"]>["followupContexts"]>>([]);
   const [visibleFollowupContexts, setVisibleFollowupContexts] = useState(followupContexts.current);
   const [contextPreview, setContextPreview] = useState<{ key: string; text: string; error: string; loading: boolean }>();
+  const importingMaterials = useRef(false);
+  const [materialImporting, setMaterialImporting] = useState(false);
   useEffect(() => {
     if (!workbenchView) return;
     let alive = true;
@@ -461,6 +463,18 @@ export function ChatWorkspace({
   </section>;
   return (
     <section
+      onDragOverCapture={event => {
+        if (nativeEmpty && workbenchView?.conversationView?.materialDropAction && event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "copy"; }
+      }}
+      onDropCapture={event => {
+        if (!nativeEmpty || !workbenchView?.conversationView?.materialDropAction || !event.dataTransfer.files.length) return;
+        event.preventDefault(); event.stopPropagation();
+        if (importingMaterials.current) return;
+        const files = Array.from(event.dataTransfer.files), id = workbenchView.id;
+        if (files.length > 8 || files.some(file => file.size > 25 * 1024 * 1024)) { setError(i18n.language.startsWith("zh") ? "最多导入 8 个文件，每个不超过 25 MiB。" : "Import up to 8 files, at most 25 MiB each."); return; }
+        importingMaterials.current = true; setMaterialImporting(true); setError("");
+        void Promise.all(files.map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))).then(files => window.modera.surfaces.importMaterials({ id, projectId, locale: i18n.language, files })).catch(cause => setError(String(cause))).finally(() => { importingMaterials.current = false; setMaterialImporting(false); });
+      }}
       className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${workbenchView && detailOpen ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
@@ -573,6 +587,7 @@ export function ChatWorkspace({
           )}
         </aside>
       )}
+      {materialImporting && <div className="native-material-import-status" role="status">{i18n.language.startsWith("zh") ? "正在导入材料…" : "Importing materials…"}</div>}
       {activeConversationView && <div className="native-conversation-graph"><PluginFrontend panel conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} /></div>}
       <div className={workbenchView ? "native-detail-shell" : "native-records-inline"} hidden={!!workbenchView && !detailOpen}>
       {workbenchView && <header className="native-detail-header"><strong>{conversation?.title ?? t("conversation.new")}</strong><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "关闭会话详情" : "Close conversation details"} onClick={() => setDetailOpen(false)}><X size={16} /></ChatToolbarButton></header>}

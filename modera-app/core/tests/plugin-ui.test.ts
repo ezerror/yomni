@@ -32,6 +32,12 @@ it("independent material workbenches explicitly require history and storage gran
     { ...contribution, requiredPermissions: ["storage.write" as const] },
     { ...contribution, conversationView: { ...contribution.conversationView, placement: "conversation" as const } },
   ]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow();
+  const drop = { ...contribution, actions: ["material.add"], act: async () => {}, conversationView: { ...contribution.conversationView, materialDropAction: "material.add" } };
+  const validDrop = new UiRegistry(() => true);
+  validDrop.register("example.canvas", drop, context.signal);
+  expect(validDrop.list("p")[0]?.conversationView?.materialDropAction).toBe("material.add");
+  const { act: _act, ...withoutAction } = drop;
+  for (const invalid of [{ ...drop, actions: [] }, withoutAction, { ...drop, conversationView: { ...drop.conversationView, materials: false } }]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow("Material drop");
 });
 it("terminal bindings require a declared native panel and enforce revocation on every operation", () => {
   let enabled = true, writes = 0;
