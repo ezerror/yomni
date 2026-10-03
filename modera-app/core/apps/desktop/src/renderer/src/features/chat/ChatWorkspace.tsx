@@ -237,6 +237,7 @@ export function ChatWorkspace({
   useEffect(() => { const target = pendingFocus.current; setFocusedNativeMessage(target && target.sessionId === conversation?.id ? target.messageId : ""); }, [projectId, conversation?.id]);
   useEffect(() => window.modera.surfaces.onFocusConversationMessage(value => {
     if (value.projectId !== projectId || !activeConversationView) return;
+    if (value.mode === "select" && !detailOpen) return;
     setDetailOpen(true);
     if (value.sessionId !== conversation?.id) {
       if (!workbenchView) return;
@@ -252,7 +253,7 @@ export function ChatWorkspace({
       if (target && messagesRef.current) messagesRef.current.scrollTop += target.getBoundingClientRect().top - messagesRef.current.getBoundingClientRect().top;
       target?.focus({ preventScroll: true });
     });
-  }), [projectId, conversation?.id, activeConversationView?.id, workbenchView, onOpenConversation]);
+  }), [projectId, conversation?.id, activeConversationView?.id, workbenchView, onOpenConversation, detailOpen]);
   useLayoutEffect(() => {
     if (!focusedNativeMessage) return;
     const target = Array.from(messagesRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find(element => element.dataset.messageId === focusedNativeMessage);

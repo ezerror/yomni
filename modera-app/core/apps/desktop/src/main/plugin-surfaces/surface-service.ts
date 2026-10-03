@@ -665,7 +665,7 @@ export class SurfaceService {
       : !this.plugins.canSchedule(entry.owner, conversation.projectId) || !this.plugins.uiList(conversation.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner))) throw new Error("Conversation outside workbench scope");
     entry.parent.webContents.send("surfaces:open-conversation", { projectId: conversation.projectId, sessionId });
   }
-  async focusConversationMessage(sender: WebContents, messageId: string, sessionId?: string): Promise<void> {
+  async focusConversationMessage(sender: WebContents, messageId: string, sessionId?: string, mode: "open" | "select" = "open"): Promise<void> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))
       throw new Error("Native conversation view unavailable");
@@ -676,7 +676,7 @@ export class SurfaceService {
       throw new Error("Native message unavailable");
     if (!this.entries.has(entry.id) || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))
       throw new Error("Native conversation view revoked");
-    entry.parent.webContents.send("surfaces:focus-conversation-message", { projectId: entry.projectId, sessionId: conversation.id, messageId });
+    entry.parent.webContents.send("surfaces:focus-conversation-message", { projectId: entry.projectId, sessionId: conversation.id, messageId, mode });
   }
   openSettings(sender: WebContents, page = ""): void {
     const entry = [...this.entries.values()].find(
