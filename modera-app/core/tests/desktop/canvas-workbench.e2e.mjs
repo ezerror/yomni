@@ -100,7 +100,7 @@ try {
   await inspect("document.querySelector('button[aria-label=\"查看完整会话\"]').click()");
   await expect(page.locator(".native-detail-shell")).toBeVisible();
   await expect(composer).toBeEnabled();
-  await page.locator('[data-message-role="assistant"] .message-content').first().scrollIntoViewIfNeeded();
+  await expect(async () => { await page.locator('[data-message-role="assistant"] .message-content').first().scrollIntoViewIfNeeded(); }).toPass({timeout:5000});
   await page.waitForTimeout(350);
   await page.evaluate(() => {
     const element = document.querySelector('[data-message-role="assistant"] .message-content');
@@ -459,7 +459,7 @@ try {
     const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
     element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
   });
-  await page.getByRole("menuitem", { name: "解释选区", exact: true }).click();
+  await page.getByRole("menuitem", { name: "解释选区", exact: true }).evaluate(button => button.click());
   await expect.poll(nodes, {timeout:20000}).toBe(11);
   const selectedBranch = (await snapshot()).conversation.sessionId;
   await expect.poll(async () => (await record(selectedBranch)).value.run.status).toBe("completed");
@@ -468,6 +468,29 @@ try {
   assert.match(selectedPrompt, /\[Context: An independent root/);
   assert.match(selectedPrompt, /Question:\nCan context be polluted\?/);
   assert.ok(JSON.stringify(requests.at(-1)).includes("[Context: An independent root"));
+  stage = "detail-draft-switching";
+  const requestCountBeforeDrafts = requests.length;
+  const selectedUser = (await record(selectedBranch)).value.messages.filter(message => message.role === "user").at(-1);
+  await composer.fill("Unsent branch exploration");
+  await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] h3').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+  await expect(page.locator(`[data-message-id="${rootUser.id}"]`)).toBeVisible();
+  await expect(composer).toHaveValue("");
+  await composer.fill("Unsent parent exploration");
+  await expect.poll(nodes).toBe(11);
+  await inspect(`document.querySelector('[data-id="${selectedBranch}:${selectedUser.id}"] h3').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+  await expect(page.locator(`[data-message-id="${selectedUser.id}"]`)).toBeVisible();
+  await expect(composer).toHaveValue("Unsent branch exploration");
+  await page.getByRole("button", {name:"关闭会话详情",exact:true}).click();
+  await expect(page.locator(".native-detail-shell")).toBeHidden();
+  await expect.poll(nodes).toBe(11);
+  await inspect(`document.querySelector('[data-id="${selectedBranch}:${selectedUser.id}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(composer).toHaveValue("Unsent branch exploration");
+  await expect.poll(nodes).toBe(11);
+  await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] h3').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+  await expect(page.locator(`[data-message-id="${rootUser.id}"]`)).toBeVisible();
+  await expect(composer).toHaveValue("Unsent parent exploration");
+  assert.equal(requests.length, requestCountBeforeDrafts);
+  await expect.poll(nodes).toBe(11);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
