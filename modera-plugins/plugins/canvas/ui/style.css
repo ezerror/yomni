@@ -152,3 +152,5 @@ body { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
 .cv-material p { margin: 6px 12px; color: var(--mu-muted); font-size: 11px; line-height: 1.5; overflow: hidden; }
 .cv-material footer { margin-top: auto; display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; color: var(--mu-muted); border-top: 1px solid var(--mu-line); font-size: 10px; }
 .cv-material footer span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-material footer span:last-child { flex-shrink: 0; white-space: nowrap; }
+.cv-material header .cv-icon:last-child:not(:only-of-type) { margin-left: 0; }

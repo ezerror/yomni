@@ -8,33 +8,43 @@ import remarkGfm from "remark-gfm";
 import type { PluginSurfaceSnapshot, AttachmentExtraction } from "@modera/plugin-sdk";
 import { type NativeTranscript, type NativeTurn, type NativeAttachment } from "../src/native-turns";
 import { projectMap, turnKey } from "../src/project-map";
-import type { NativeReference } from "../src/types";
+import type { NativeReference, NativeMaterial } from "../src/types";
 
 type TurnNode = Node<{ turn: NativeTurn; zh: boolean; branch: boolean; collapsed: boolean; focus(): void; toggle(): void }, "turn">;
-type MaterialNode = Node<TurnNode["data"] & { attachment: NativeAttachment }, "material">;
+type MaterialNode = Node<{ zh: boolean; attachmentId: string; attachment?: NativeAttachment; sessionId?: string; messageId?: string; remove?: () => void }, "material">;
 type DisplayNode = TurnNode | MaterialNode;
+const materialFormats: Record<string, string> = { "text/plain": "TXT", "text/markdown": "Markdown", "text/csv": "CSV", "application/json": "JSON", "application/pdf": "PDF", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX", "image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WebP", "image/gif": "GIF" };
 function MaterialCard({ data, selected }: NodeProps<MaterialNode>) {
+  const [attachment, setAttachment] = useState<NativeAttachment | undefined>(data.attachment);
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<AttachmentExtraction | null>(null);
   const [failure, setFailure] = useState("");
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
+  useEffect(() => {
+    if (data.attachment) { setAttachment(data.attachment); return; }
+    let alive = true;
+    void frontend().materials.resolve([data.attachmentId]).then(values => { if (alive) setAttachment(values[0]); }).catch(cause => { if (alive) setFailure(String(cause)); });
+    return () => { alive = false; };
+  }, [data.attachmentId, data.attachment]);
   const read = async () => {
+    if (!attachment) return;
     const id = ++request.current;
     setOpen(true); setLoading(true); setFailure(""); setResult(null);
     try {
-      const value = await frontend().extractConversationAttachment(data.turn.sessionId, data.turn.id, data.attachment.id);
+      const value = data.sessionId && data.messageId ? await frontend().extractConversationAttachment(data.sessionId, data.messageId, data.attachmentId) : await frontend().materials.extract(data.attachmentId);
       if (id === request.current) setResult(value);
     } catch (cause) { if (id === request.current) setFailure(String(cause)); }
     finally { if (id === request.current) setLoading(false); }
   };
   return <><article className={`cv-material${selected ? " selected" : ""}`} onDoubleClick={event => { event.stopPropagation(); void read(); }}>
-    <header><FileText size={15} /><span>{data.zh ? "材料" : "Material"}</span><button type="button" className="cv-icon nodrag" title={data.zh ? "阅读材料" : "Read material"} aria-label={data.zh ? "阅读材料" : "Read material"} onClick={event => { event.stopPropagation(); void read(); }}><Maximize2 size={14} /></button></header>
-    <h3 title={data.attachment.name}>{data.attachment.name}</h3>
-    {data.attachment.previewText && <p>{data.attachment.previewText}</p>}
-    <footer><span>{data.attachment.mimeType}</span><span>{data.attachment.size < 1024 ? `${data.attachment.size} B` : data.attachment.size < 1048576 ? `${(data.attachment.size / 1024).toFixed(1)} KB` : `${(data.attachment.size / 1048576).toFixed(1)} MB`}</span></footer>
-  </article><Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) request.current++; }} title={data.attachment.name} icon={<FileText size={18} />}>
+    <header><FileText size={15} /><span>{data.zh ? "材料" : "Material"}</span><button type="button" disabled={!attachment} className="cv-icon nodrag" title={data.zh ? "阅读材料" : "Read material"} aria-label={data.zh ? "阅读材料" : "Read material"} onClick={event => { event.stopPropagation(); void read(); }}><Maximize2 size={14} /></button>{data.remove && <button type="button" className="cv-icon nodrag" title={data.zh ? "移出画布" : "Remove from canvas"} aria-label={data.zh ? "移出画布" : "Remove from canvas"} onClick={event => { event.stopPropagation(); data.remove!(); }}><Trash2 size={14} /></button>}</header>
+    <h3 title={attachment?.name}>{attachment?.name ?? (data.zh ? "正在读取材料…" : "Loading material…")}</h3>
+    {attachment?.previewText && <p>{attachment.previewText}</p>}
+    {!open && failure && <p role="alert">{failure}</p>}
+    <footer><span title={attachment?.mimeType}>{attachment ? materialFormats[attachment.mimeType] ?? (data.zh ? "文件" : "File") : ""}</span><span>{attachment ? attachment.size < 1024 ? `${attachment.size} B` : attachment.size < 1048576 ? `${(attachment.size / 1024).toFixed(1)} KB` : `${(attachment.size / 1048576).toFixed(1)} MB` : ""}</span></footer>
+  </article><Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) request.current++; }} title={attachment?.name ?? (data.zh ? "材料" : "Material")} icon={<FileText size={18} />}>
     {loading && <p role="status">{data.zh ? "正在解析材料…" : "Extracting material…"}</p>}
     {failure && <div role="alert"><p>{failure}</p><button type="button" onClick={() => void read()}>{data.zh ? "重试" : "Retry"}</button></div>}
     {result && <div className="cv-material-reader" data-source-revision={result.revision}>
@@ -75,7 +85,7 @@ export function NativeCanvas({ snapshot }: { snapshot: PluginSurfaceSnapshot }) 
 function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   useEffect(() => { void frontend().ready().catch(() => {}); }, []);
   const transcript = (snapshot as PluginSurfaceSnapshot & { conversation?: NativeTranscript }).conversation;
-  const data = snapshot.view.data as { canvasId?: string; canvasTitle?: string; pendingContinuation?: { source: string }; references?: NativeReference[]; canvases?: { id: string; title: string; archived: boolean; updatedAt: number }[]; positions?: { id: string; x: number; y: number }[]; collapsedNodeIds?: string[]; transcripts?: NativeTranscript[]; warnings?: string[] };
+  const data = snapshot.view.data as { materials?: NativeMaterial[]; canvasId?: string; canvasTitle?: string; pendingContinuation?: { source: string }; references?: NativeReference[]; canvases?: { id: string; title: string; archived: boolean; updatedAt: number }[]; positions?: { id: string; x: number; y: number }[]; collapsedNodeIds?: string[]; transcripts?: NativeTranscript[]; warnings?: string[] };
   const positions = data.positions ?? [];
   const history = snapshot.view.data as { undoDepth?: number; redoDepth?: number };
   const viewport = (snapshot.view.data as { viewport?: { x: number; y: number; zoom: number } }).viewport;
@@ -93,6 +103,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   const [rename, setRename] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const uploading = useRef(false);
   const [selectedReference, setSelectedReference] = useState<string | null>(null);
   const references = data.references ?? [];
   const referenceKey = (edge: NativeReference) => JSON.stringify([edge.source, edge.target]);
@@ -163,18 +174,22 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   useEffect(() => {
     const positionsChanged = appliedPositions.current !== positionSignature;
     appliedPositions.current = positionSignature;
-    setNodes(current => graph.turns.flatMap<DisplayNode>(turn => {
+    setNodes(current => [...graph.turns.flatMap<DisplayNode>(turn => {
       const id = turnKey(turn), saved = positions.find(position => position.id === id), existing = current.find(node => node.id === id);
       const position = positionsChanged ? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!) : existing?.position ?? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!);
       const display = { turn, zh, branch: graph.edges.some(edge => edge.target === id && edge.branch), collapsed: collapsed.includes(id), focus: () => focus(turn), toggle: () => toggle(id) };
       const materials: MaterialNode[] = (turn.attachments ?? []).map((attachment, index) => {
         const materialId = `material:${id}:${attachment.id}`, savedMaterial = positions.find(item => item.id === materialId), existingMaterial = current.find(item => item.id === materialId);
         const defaultPosition = { x: position.x + 420, y: position.y + index * 190 };
-        return { id: materialId, type: "material", position: positionsChanged ? savedMaterial ?? defaultPosition : existingMaterial?.position ?? savedMaterial ?? defaultPosition, data: { ...display, attachment }, ...(existingMaterial?.selected ? { selected: true } : {}) };
+        return { id: materialId, type: "material", position: positionsChanged ? savedMaterial ?? defaultPosition : existingMaterial?.position ?? savedMaterial ?? defaultPosition, data: { zh, attachmentId: attachment.id, attachment, sessionId: turn.sessionId, messageId: turn.id }, ...(existingMaterial?.selected ? { selected: true } : {}) };
       });
       return [{ id, type: "turn", position, data: display, ...(existing?.selected ? { selected: true } : {}) }, ...materials];
-    }));
-  }, [graph, zh, collapsed, positionSignature]);
+    }), ...(data.materials ?? []).map<MaterialNode>(material => {
+      const id = `standalone:${material.attachmentId}`, saved = positions.find(item => item.id === id), existing = current.find(node => node.id === id);
+      const position = positionsChanged ? saved ?? { x: material.x, y: material.y } : existing?.position ?? saved ?? { x: material.x, y: material.y };
+      return { id, type: "material", position, data: { zh, attachmentId: material.attachmentId, remove: () => void manage("materials.remove", { canvasId: data.canvasId, attachmentId: material.attachmentId }) }, ...(existing?.selected ? { selected: true } : {}) };
+    })]);
+  }, [graph, zh, collapsed, positionSignature, data.materials]);
   const nodeKey = nodes.map(node => node.id).join(":");
   const initialFraming = useRef(!!viewport);
   useEffect(() => {
@@ -187,7 +202,16 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   }, [nodeKey, flow]);
   const edges = [...graph.edges.map(edge => ({ ...edge, type: "smoothstep", style: { stroke: edge.branch ? "#b2832e" : "#5d7bb3", strokeWidth: 1.6 } })), ...references.map(edge => ({ id: `reference:${referenceKey(edge)}`, source: edge.source, target: edge.target, type: "smoothstep", label: zh ? (edge.excluded ? "已排除" : "引用") : (edge.excluded ? "Excluded" : "Reference"), style: { stroke: edge.excluded ? "#8a8d94" : "#288b73", strokeWidth: 2, strokeDasharray: "6 4", opacity: edge.excluded ? 0.5 : 1 } }))];
   const style = Object.fromEntries(Object.entries(snapshot.theme?.colors ?? {}).filter(([, value]) => value !== undefined).map(([key, value]) => [`--mu-${key}`, value])) as CSSProperties;
-  return <UiProvider className="cv-scope" density="compact" theme={snapshot.theme?.mode ?? "light"} accent={snapshot.theme?.accent ?? "#3978f6"} locale={zh ? "zh-CN" : "en"} style={style}><div className="cv-native-map cv-flow">
+  return <UiProvider className="cv-scope" density="compact" theme={snapshot.theme?.mode ?? "light"} accent={snapshot.theme?.accent ?? "#3978f6"} locale={zh ? "zh-CN" : "en"} style={style}><div className="cv-native-map cv-flow" onDragOver={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => {
+    if (!data.canvasId || !event.dataTransfer.files.length) return;
+    event.preventDefault(); event.stopPropagation();
+    if (busy || uploading.current) return;
+    const files = Array.from(event.dataTransfer.files), canvasId = data.canvasId;
+    if (files.length > 8 || files.some(file => file.size > 25 * 1024 * 1024)) { setError(zh ? "最多导入 8 个文件，每个不超过 25 MiB。" : "Import up to 8 files, at most 25 MiB each."); return; }
+    const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    uploading.current = true; setBusy(true); setError("");
+    void Promise.all(files.map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))).then(files => frontend().materials.upload(files)).then(attachments => frontend().action("materials.add", JSON.stringify({ canvasId, attachmentIds: attachments.map(item => item.id), ...position }))).catch(cause => setError(String(cause))).finally(() => { uploading.current = false; setBusy(false); });
+  }}>
     {data.canvasId && <div className="cv-canvas-manager" ref={managerRef}>
       <button type="button" disabled={busy} onClick={() => setManaging(value => !value)} aria-expanded={managing}><MessageSquare size={15} /><span>{data.canvasTitle}</span><ChevronDown size={14} /></button>
       <button type="button" disabled={busy} title={zh ? "新建画布" : "New canvas"} aria-label={zh ? "新建画布" : "New canvas"} onClick={() => void manage("canvas.create", { title: zh ? "未命名画布" : "Untitled" })}><Plus size={16} /></button>
@@ -219,6 +243,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
       {error && <p role="alert" className="cv-error">{error}</p>}
     </Dialog>
     {error && <div role="alert" className="cv-error">{error}</div>}
+    {busy && uploading.current && <div role="status" className="cv-warning">{zh ? "正在导入材料…" : "Importing materials…"}</div>}
     {selectedEdge && <div className="cv-reference-tools">
       <select aria-label={zh ? "引用范围" : "Reference scope"} value={selectedEdge.depth} disabled={referenceBusy} onChange={event => void saveReferences(references.map(edge => edge === selectedEdge ? { ...edge, depth: event.target.value as "node" | "full" } : edge))}><option value="node">{zh ? "仅该节点" : "This node"}</option><option value="full">{zh ? "完整上游" : "Full ancestry"}</option></select>
       <label><input type="checkbox" disabled={referenceBusy} checked={!selectedEdge.excluded} onChange={event => void saveReferences(references.map(edge => edge === selectedEdge ? { ...edge, excluded: !event.target.checked } : edge))} />{zh ? "参与上下文" : "Include in context"}</label>
@@ -247,7 +272,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
       const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
       setBusy(true);
       void frontend().action("continuation.stage", JSON.stringify({ canvasId: data.canvasId, source: turnKey(turn), ...position })).then(() => frontend().focusConversationMessage(turn.id, turn.sessionId)).catch(cause => setError(String(cause))).finally(() => setBusy(false));
-    }} onConnect={connection => { if (connection.source && connection.target) void saveReferences([...references, { source: connection.source, target: connection.target, depth: "node", excluded: false }]); }} onEdgeClick={(_event, edge) => setSelectedReference(edge.id.startsWith("reference:") ? edge.id.slice(10) : null)} onPaneClick={() => setSelectedReference(null)} onNodeDoubleClick={(_event, node) => focus(node.data.turn)} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
+    }} onConnect={connection => { if (connection.source && connection.target) void saveReferences([...references, { source: connection.source, target: connection.target, depth: "node", excluded: false }]); }} onEdgeClick={(_event, edge) => setSelectedReference(edge.id.startsWith("reference:") ? edge.id.slice(10) : null)} onPaneClick={() => setSelectedReference(null)} onNodeDoubleClick={(_event, node) => { if (node.type === "turn") focus(node.data.turn); }} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
       const next = nodes.map(item => item.id === node.id ? node : item);
       void saveDisplay("positions", next.map(item => ({ id: item.id, x: item.position.x, y: item.position.y })));
     }} defaultViewport={viewport} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}><Background gap={24} size={1} /><Controls showInteractive={false} /></ReactFlow>

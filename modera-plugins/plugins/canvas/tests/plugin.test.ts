@@ -56,6 +56,36 @@ test("registered display actions restore persisted layout without changing nativ
   await expect(fixture.ui.act!({ id: "display.undo", value: JSON.stringify({ canvasId: initial.canvasId }) }, { ...fixture.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("this project");
 });
 
+test("standalone materials make an empty canvas visible without creating sessions or copying file content", async () => {
+  const f = await setup();
+  const view = await f.render(), data = view.data as any;
+  const ids = ["21f267b8-293d-4aa5-97ac-3b460485c983", "018e2264-2d1b-4cb7-b277-1e6132e800d1"];
+  expect(f.ui.actions).toContain("materials.add");
+  expect(f.ui.conversationView?.materialDropAction).toBe("materials.add");
+  const action = { id: "materials.add", value: JSON.stringify({ canvasId: data.canvasId, attachmentIds: ids, x: 120, y: 210 }) };
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  await f.ui.act!(action, f.context, request);
+  await f.ui.act!(action, f.context, request);
+  const next = await f.render();
+  expect(next.conversationView?.hasContent).toBe(true);
+  expect((next.data as any).materials).toEqual([{ attachmentId: ids[0], x: 120, y: 210 }, { attachmentId: ids[1], x: 460, y: 210 }]);
+  const restarted = await activate(f.host), restored = await restarted!.ui![0]!.render(request, f.context);
+  expect((restored.data as any).materials).toEqual((next.data as any).materials);
+  const saved = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8"));
+  expect(saved.nativeCanvases[0].sessionIds).toEqual([]);
+  expect(Object.keys(saved.nativeCanvases[0].materials[0]).sort()).toEqual(["attachmentId", "x", "y"]);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+  await expect(f.ui.act!(action, { ...f.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("this project");
+  await f.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "Other canvas" }) }, f.context, request);
+  await f.ui.act!(action, f.context, request);
+  expect(((await f.render()).data as any).materials).toEqual([]);
+  await f.ui.act!({ id: "canvas.select", value: JSON.stringify({ canvasId: data.canvasId }) }, f.context, request);
+  expect(((await f.render()).data as any).materials).toHaveLength(2);
+  for (const attachmentId of ids) await f.ui.act!({ id: "materials.remove", value: JSON.stringify({ canvasId: data.canvasId, attachmentId }) }, f.context, request);
+  expect((await f.render()).conversationView?.hasContent).toBe(false);
+  expect(((await f.render()).data as any).materials).toEqual([]);
+});
+
 test("native material metadata survives paginated history without becoming plugin-owned content", async () => {
   const fixture = await setup();
   const attachment = { id: "native-file", name: "Evidence.txt", mimeType: "text/plain", size: 25 };

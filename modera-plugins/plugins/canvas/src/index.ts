@@ -94,9 +94,9 @@ export const activate: PluginModule["activate"] = async host => {
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
-    conversationView: { title: "Canvas", placement: "workbench", materials: true, locales: { "zh-CN": { title: "画布" } } },
+    conversationView: { title: "Canvas", placement: "workbench", materials: true, materialDropAction: "materials.add", locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write"],
-    actionLimits: { maxValueChars: 400000 }, actions: ["positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
       let saved = await store.read();
@@ -151,10 +151,39 @@ export const activate: PluginModule["activate"] = async host => {
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: turn.question.slice(0, 200) || "Canvas node", revision: "unavailable" } });
         }
       }
-      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
+      if (action.id === "materials.remove") {
+        const input = z.object({ canvasId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict().parse(JSON.parse(action.value ?? "{}"));
+        await store.update(state => {
+          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!canvas || canvas.archived) throw new Error("Canvas not found in this project");
+          canvas.materials = (canvas.materials ?? []).filter(item => item.attachmentId !== input.attachmentId);
+          const id = `standalone:${input.attachmentId}`;
+          canvas.positions = canvas.positions.filter(item => item.id !== id);
+          for (const entry of [...(canvas.undoDisplay ?? []), ...(canvas.redoDisplay ?? [])]) entry.positions = entry.positions.filter(item => item.id !== id);
+          canvas.updatedAt = Date.now();
+        });
+        host.invalidateUi?.();
+        return;
+      }
+      if (action.id === "materials.add") {
+        const input = z.object({ canvasId: z.string().min(1).max(200), attachmentIds: z.array(z.string().uuid()).min(1).max(8), x: z.number().finite().min(-100000).max(97000), y: z.number().finite().min(-100000).max(100000) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        if (new Set(input.attachmentIds).size !== input.attachmentIds.length) throw new Error("Duplicate material identity");
+        await store.update(state => {
+          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!canvas || canvas.archived) throw new Error("Canvas not found in this project");
+          const materials = canvas.materials ??= [];
+          const newIds = input.attachmentIds.filter(id => !materials.some(item => item.attachmentId === id));
+          if (materials.length + newIds.length > 1000) throw new Error("Maximum canvas materials reached");
+          newIds.forEach((attachmentId, index) => materials.push({ attachmentId, x: input.x + index * 340, y: input.y }));
+          if (newIds.length) canvas.updatedAt = Date.now();
+        });
+        host.invalidateUi?.();
+        return;
+      }
       if (action.id === "display.undo" || action.id === "display.redo") {
         const input = z.object({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
         await store.update(state => {
