@@ -802,6 +802,19 @@ try {
   await page.getByText("Keep",{exact:true}).click();
   await page.getByRole("button",{name:/提交|确认|Submit|Confirm/}).last().click();
   await expect.poll(async ()=>(await record(selectionSessionId)).value.run.status).toBe("completed");
+  stage = "native-startup-receipt";
+  await expect(composer).toBeEnabled();
+  const receipt = await inspect(`window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(materialCanvasState.view.data.canvasId)},content:'Verify native startup identity',references:[]})`);
+  const received = (await record(receipt.sessionId)).value;
+  assert.equal(received.run.runId,receipt.runId);
+  assert.equal(received.run.startMessageId,receipt.messageId);
+  assert.equal(received.messages.find(message=>message.id===receipt.messageId).content,"Verify native startup identity");
+  assert.equal(received.projectId,materialCanvasState.view.data.projectId);
+  await expect.poll(nodes).toBe(6);
+  assert.equal((await snapshot()).view.data.canvasId,materialCanvasState.view.data.canvasId);
+  await expect(page.getByRole("region",{name:"Keep the selected evidence?",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"停止",exact:true}).click();
+  await expect.poll(async ()=>(await record(receipt.sessionId)).value.run.status).toBe("cancelled");
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
