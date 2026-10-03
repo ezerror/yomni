@@ -37,7 +37,7 @@ export const MessageView = memo(function MessageView({
   readonly reasoningOpen?: boolean | undefined;
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
-  readonly onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain", passage?: string) => unknown | Promise<unknown>) | undefined;
+  readonly onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const thinkingActive = live && !message.content;
@@ -189,10 +189,10 @@ export const MessageView = memo(function MessageView({
         </div>
       )}
       {passage && createPortal(<div ref={selectionMenu} role="menu" aria-label={i18n.language.startsWith("zh") ? "选区操作" : "Passage actions"} className="message-actions-menu message-selection-menu" style={{ top: passage.top, left: passage.left }}>
-        {(["ask", "explain"] as const).map(mode => <button key={mode} role="menuitem" type="button" disabled={editBusy} onClick={() => {
+        {(["ask", "explain", "explore"] as const).map(mode => <button key={mode} role="menuitem" type="button" disabled={editBusy} onClick={() => {
           setEditBusy(true);
           void Promise.resolve(onQuote?.(message, mode, passage.text)).catch(cause => setEditError(String(cause))).finally(() => { setEditBusy(false); setPassage(undefined); });
-        }}><GitBranch size={15} />{i18n.language.startsWith("zh") ? mode === "ask" ? "从选区提问" : "解释选区" : mode === "ask" ? "Ask about selection" : "Explain selection"}</button>)}
+        }}><GitBranch size={15} />{i18n.language.startsWith("zh") ? mode === "explore" ? "带选区追问" : mode === "ask" ? "从选区提问" : "解释选区" : mode === "explore" ? "Follow up with selection" : mode === "ask" ? "Ask about selection" : "Explain selection"}</button>)}
       </div>, document.body)}
       {!editing && !live &&
         !intermediate &&

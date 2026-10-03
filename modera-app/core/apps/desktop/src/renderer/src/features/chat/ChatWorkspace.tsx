@@ -34,7 +34,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, X } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -102,11 +102,26 @@ export function ChatWorkspace({
   const panels = usePanels();
   const { descriptors, tools, revisions } = usePluginUi();
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
+  const workbenchWorkspace = useRef<string | undefined>(undefined);
+  const followupContexts = useRef<NonNullable<NonNullable<import("@modera/contracts").PluginUiView["conversationView"]>["followupContexts"]>>([]);
+  const [visibleFollowupContexts, setVisibleFollowupContexts] = useState(followupContexts.current);
+  const [contextPreview, setContextPreview] = useState<{ key: string; text: string; error: string; loading: boolean }>();
   useEffect(() => {
     if (!workbenchView) return;
     let alive = true;
     void window.modera.plugins.uiRequest({ id: workbenchView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }).then(view => {
-      if (alive) setWorkbenchHasContent(view.conversationView?.hasContent ?? true);
+      if (alive) {
+        setWorkbenchHasContent(view.conversationView?.hasContent ?? true);
+        followupContexts.current = view.conversationView?.followupContexts ?? [];
+        setVisibleFollowupContexts(followupContexts.current);
+        const key = view.conversationView?.workspaceKey;
+        if (key && workbenchWorkspace.current && key !== workbenchWorkspace.current) {
+          setDetailOpen(false);
+          setFocusedNativeMessage("");
+          onNewConversation();
+        }
+        workbenchWorkspace.current = key;
+      }
     }).catch(() => { if (alive) setWorkbenchHasContent(true); });
     return () => { alive = false; };
   }, [workbenchView?.id, projectId, conversation?.id, i18n.language, revisions[workbenchView?.owner ?? ""], revisions["*"]]);
@@ -335,7 +350,9 @@ export function ChatWorkspace({
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
-    const sendingReferences = override === undefined ? references : [];
+    const sourceMessageId = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
+    const graphReference = workbenchView && conversation ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceMessageId)?.reference : undefined;
+    const sendingReferences = [...new Map([...(override === undefined ? references : []), ...(graphReference ? [graphReference] : [])].map(reference => [JSON.stringify([reference.providerId, reference.resourceId]), reference])).values()];
     if (override === undefined) {
       setInput("");
       setAttachments([]);
@@ -426,7 +443,10 @@ export function ChatWorkspace({
       : undefined;
   const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined), [conversation?.id, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
   const centered = !activeConversationView && !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
-  const nativeEmpty = !!activeConversationView && (!workbenchView || !workbenchHasContent) && !conversation?.messages.length && !running && !pending;
+  const nativeEmpty = !!activeConversationView && (workbenchView ? !workbenchHasContent && !pending : !conversation?.messages.length && !running && !pending);
+  const previewSource = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
+  const automaticContext = workbenchView && conversation ? visibleFollowupContexts.find(item => item.sessionId === conversation.id && item.messageId === previewSource)?.reference : undefined;
+  const previewKey = automaticContext ? JSON.stringify([automaticContext.providerId, automaticContext.resourceId, automaticContext.revision]) : "";
   const conversationViewSwitch = !workbenchView && conversationViews.length > 0 ? <div role="group" aria-label={i18n.language.startsWith("zh") ? "会话视图" : "Conversation view"}>
     <ChatToolbarButton aria-pressed={!activeConversationView} onClick={() => setConversationViewId("")}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "对话" : "Chat"}</ChatToolbarButton>
     {conversationViews.map(item => <ChatToolbarButton key={item.id} aria-pressed={activeConversationView?.id === item.id} onClick={() => setConversationViewId(item.id)}><GitBranch size={16} />{localizeMetadata(item.conversationView!, i18n.language).title}</ChatToolbarButton>)}
@@ -464,6 +484,13 @@ export function ChatWorkspace({
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
       </>} actions={<>
           {conversationViewSwitch}
+          {workbenchView && !nativeEmpty && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} aria-label={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} disabled={running || workbenchBusy || pending} onClick={() => {
+            pendingFocus.current = undefined;
+            setFocusedNativeMessage("");
+            onNewConversation();
+            setDetailOpen(true);
+            requestAnimationFrame(() => composerRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
+          }}><Plus size={16} /></ChatToolbarButton>}
           {workbenchView && !nativeEmpty && <ChatToolbarButton aria-pressed={detailOpen} onClick={() => setDetailOpen(value => !value)}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "会话记录" : "Conversation"}</ChatToolbarButton>}
           {taskSource && taskFrontend && <ChatToolbarButton onClick={() => setTaskTranscript(false)}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "任务对话" : "Task conversation"}</ChatToolbarButton>}
           <PluginHeaderSlot />
@@ -623,16 +650,20 @@ export function ChatWorkspace({
                 await onRefresh();
               } } : undefined}
               onQuote={conversation?.delegationSource || taskSource || (workbenchView && (running || workbenchBusy)) ? undefined : (message, mode = "quote", passage) => {
-                if (mode === "ask" || mode === "explain") {
+                if (mode === "ask" || mode === "explain" || mode === "explore") {
                   if (pendingRef.current || !passage?.trim() || passage.length > 16000) return;
                   pendingRef.current = true;
                   setPending(true);
-                  const prompt = (i18n.language.startsWith("zh")
+                  const prompt = mode === "explore" ? passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n" : (i18n.language.startsWith("zh")
                     ? mode === "explain" ? "请解释这段内容：" : "针对这段内容提问："
                     : mode === "explain" ? "Explain this passage:" : "Ask about this passage:") + "\n\n" + passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n";
                   return onBranch(message.id).then(async id => {
                     if (id) {
-                      if (workbenchView) {
+                      setFocusedNativeMessage("");
+                      if (mode === "explore") {
+                        if (workbenchView) setDetailOpen(true);
+                        updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
+                      } else if (workbenchView) {
                         setDetailOpen(true);
                         try { await onSend(prompt, selection, []); }
                         catch (cause) {
@@ -790,6 +821,16 @@ export function ChatWorkspace({
           {projectSelector}
         </>}
         {workbenchView && !nativeEmpty && focusedNativeMessage && <div className="native-follow-source"><GitBranch size={14} /><span>{i18n.language.startsWith("zh") ? "追问来源：" : "Follow-up from: "}{conversation?.messages.find(message => message.id === focusedNativeMessage)?.content.slice(0, 100)}</span><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "清除追问来源" : "Clear follow-up source"} disabled={running || workbenchBusy} onClick={() => setFocusedNativeMessage("")}><X size={14} /></ChatToolbarButton></div>}
+        {automaticContext && <details key={previewKey} className="native-context-preview" onToggle={event => {
+          if (!event.currentTarget.open) return;
+          const key = previewKey;
+          setContextPreview({ key, text: "", error: "", loading: true });
+          void window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: automaticContext.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: automaticContext.resourceId } }).then(result => {
+            if (Array.isArray(result) || !("text" in result) || result.truncated) throw new Error(t("conversation.contextUnavailable"));
+            if (automaticContext.revision && automaticContext.revision !== result.revision) throw new Error(t("conversation.contextChanged", { name: automaticContext.title }));
+            setContextPreview({ key, text: result.text, error: "", loading: false });
+          }).catch(cause => setContextPreview({ key, text: "", error: String(cause), loading: false }));
+        }}><summary>{i18n.language.startsWith("zh") ? "连线上下文" : "Connected context"}</summary>{contextPreview?.key === previewKey && (contextPreview.loading ? <span role="status">{t("conversation.contextSearching")}</span> : contextPreview.error ? <p role="alert">{contextPreview.error}</p> : <pre>{contextPreview.text}</pre>)}</details>}
         <PluginComposerSlot
           selection={selection}
           disabled={running || pending}

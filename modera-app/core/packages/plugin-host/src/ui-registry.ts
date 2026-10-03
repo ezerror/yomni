@@ -195,7 +195,7 @@ const viewSchema = z
   .object({
     header: z.boolean().optional(),
     data: z.unknown().optional(),
-    conversationView: z.object({ hasContent: z.boolean() }).strict().optional(),
+    conversationView: z.object({ hasContent: z.boolean(), workspaceKey: z.string().min(1).max(200).optional(), followupContexts: z.array(z.object({ sessionId: z.string().min(1).max(200), messageId: z.string().min(1).max(200), reference: z.object({ providerId: z.string().min(1).max(200), resourceId: z.string().min(1).max(2000), title: z.string().min(1).max(200), revision: z.string().max(200).optional() }).strict() }).strict()).max(1000).optional() }).strict().optional(),
     audioInput: z.object({
       ready: z.boolean(), preparing: z.boolean().optional(), error: z.string().max(4000).optional(),
       progress: z.object({ label: z.string().min(1).max(200), completed: z.number().finite().nonnegative().optional(), total: z.number().finite().positive().optional() }).strict().optional(),

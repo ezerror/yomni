@@ -27,7 +27,7 @@ export const ConversationMessages = memo(function ConversationMessages({
 }: {
   bookmarks?: MessageBookmarks | undefined;
   deletion?: MessageDeletionContext | undefined;
-  onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain", passage?: string) => unknown | Promise<unknown>) | undefined;
+  onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
   sourceMessageId?: string | undefined;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
@@ -97,7 +97,7 @@ const ProcessTurn = memo(function ProcessTurn({
 }: {
   bookmarks?: MessageBookmarks | undefined;
   deletion?: MessageDeletionContext | undefined;
-  onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain", passage?: string) => unknown | Promise<unknown>) | undefined;
+  onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
