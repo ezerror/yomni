@@ -423,6 +423,7 @@ app.whenReady().then(async () => {
     (id) => {
       projects.get(id);
     },
+    attachments,
   );
   const notificationHost = new NotificationHost(notifications, async (window, notice) => {
     let target = notice.target!;

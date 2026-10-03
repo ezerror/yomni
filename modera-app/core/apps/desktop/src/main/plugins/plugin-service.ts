@@ -322,6 +322,9 @@ export class PluginService {
   canSchedule(owner: string, projectId: string): boolean {
     return !!this.sources.get(owner)?.manifest.permissions.includes("runs.schedule") && this.runtime.available(owner, projectId);
   }
+  canReadHistory(owner: string, projectId: string): boolean {
+    return !!this.sources.get(owner)?.manifest.permissions.includes("history.read") && this.runtime.available(owner, projectId);
+  }
   canDelegate(owner: string, projectId: string): boolean {
     return !!this.sources.get(owner)?.manifest.permissions.includes("runs.delegate") && this.runtime.available(owner, projectId);
   }

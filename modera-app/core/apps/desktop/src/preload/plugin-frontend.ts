@@ -9,6 +9,7 @@ const api: PluginFrontendApi = {
   openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
   openConversation: (sessionId) => ipcRenderer.invoke("frontend:open-conversation", sessionId),
   focusConversationMessage: (messageId, sessionId, mode) => ipcRenderer.invoke("frontend:focus-conversation-message", messageId, sessionId, mode),
+  extractConversationAttachment: (sessionId, messageId, attachmentId) => ipcRenderer.invoke("frontend:extract-conversation-attachment", { sessionId, messageId, attachmentId }),
   ready: () => ipcRenderer.invoke("frontend:ready"),
   settings: {
     read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),

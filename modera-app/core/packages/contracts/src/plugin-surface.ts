@@ -51,6 +51,8 @@ export interface PluginFrontendApi {
   openConversation(sessionId: string): Promise<void>;
   /** Focus a saved native message. "select" follows an already open detail panel without opening it. */
   focusConversationMessage(messageId: string, sessionId?: string, mode?: "open" | "select"): Promise<void>;
+  /** Read a native attachment only through its saved message provenance; requires history.read. */
+  extractConversationAttachment(sessionId: string, messageId: string, attachmentId: string): Promise<import("./session").AttachmentExtraction>;
   ready(): Promise<void>;
   settings: import("./plugin-settings").PluginSettingsApi;
   openPanel(id: string, resource?: string): Promise<void>;

@@ -235,6 +235,7 @@ export class SurfaceService {
     private conversations: ConversationService,
     private requestUi: (input: unknown) => Promise<PluginUiView>,
     private validateProject: (id: string) => void = () => {},
+    private readonly attachmentFiles?: import("../extensions/attachment-service").AttachmentService,
   ) {
     this.watchdog = setInterval(() => {
       for (const entry of this.entries.values()) {
@@ -664,6 +665,22 @@ export class SurfaceService {
       ? !this.plugins.canSchedule(entry.owner, entry.projectId)
       : !this.plugins.canSchedule(entry.owner, conversation.projectId) || !this.plugins.uiList(conversation.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner))) throw new Error("Conversation outside workbench scope");
     entry.parent.webContents.send("surfaces:open-conversation", { projectId: conversation.projectId, sessionId });
+  }
+  async extractConversationAttachment(sender: WebContents, sessionId: string, messageId: string, attachmentId: string): Promise<import("@modera/contracts").AttachmentExtraction> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    const validate = async () => {
+      if (!entry || this.entries.get(entry.id) !== entry || "kind" in entry.request || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native attachment history unavailable");
+      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView);
+      if (!descriptor || (sessionId !== entry.request.sessionId && descriptor.conversationView?.placement !== "workbench")) throw new Error("Attachment outside conversation view scope");
+      const conversation = await this.conversations.get(sessionId as import("@modera/contracts").SessionId);
+      if (!conversation || conversation.deletedAt || conversation.projectId !== entry.projectId || !conversation.messages.find(message => message.id === messageId)?.attachments?.some(attachment => attachment.id === attachmentId)) throw new Error("Native attachment source unavailable");
+      if (this.entries.get(entry.id) !== entry || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native attachment history revoked");
+    };
+    await validate();
+    if (!this.attachmentFiles) throw new Error("Native attachment extraction unavailable");
+    const result = await this.attachmentFiles.extract(attachmentId);
+    await validate();
+    return result;
   }
   async focusConversationMessage(sender: WebContents, messageId: string, sessionId?: string, mode: "open" | "select" = "open"): Promise<void> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);

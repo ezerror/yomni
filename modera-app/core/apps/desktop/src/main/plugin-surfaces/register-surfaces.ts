@@ -11,6 +11,11 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("frontend:extract-conversation-attachment", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    const input = z.object({ sessionId: z.string().uuid(), messageId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict().parse(value);
+    return service.extractConversationAttachment(event.sender, input.sessionId, input.messageId, input.attachmentId);
+  });
   ipcMain.handle("surfaces:update-conversation", (event, id: unknown, state: unknown) => {
     const parsed = conversationViewStateSchema.parse(state);
     service.updateConversation(parent(event), z.string().uuid().parse(id), { sessionId: parsed.sessionId, omittedMessages: parsed.omittedMessages,
