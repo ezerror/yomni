@@ -27,65 +27,145 @@ const outputText = "kanban-desktop-verified-delivery\n";
 const criterion = `${outputPath} contains kanban-desktop-verified-delivery`;
 const clarificationQuestion = "Confirm the output file and which existing files to preserve.";
 const clarificationAnswer = "Create only notes/kanban-result.txt; preserve README.md and all other existing files.";
-const analysisJSON = {
+const analysisMessage = "I read README.md and need your confirmation before proceeding.";
+const blockedTitle = "Kanban desktop blocked requirement";
+const blockedReason = "The required external specification is unavailable; no workspace changes were made.";
+const analysisReport = {
+  action: "analysis",
   goal: "Create the requested verified delivery file",
-  scope: "Create notes/kanban-result.txt after reading README.md",
+  scope: `Create notes/kanban-result.txt after reading README.md. ${clarificationAnswer}`,
   acceptanceCriteria: [criterion],
-  questions: [],
   subtasks: [],
 };
-const executionJSON = {
+const deliveryReport = {
+  action: "delivery",
   summary: "Created the delivery file and read back its exact content",
-  verdict: "ready_for_review",
   evidence: [{ label: criterion, result: "passed", details: "workspace_create succeeded; workspace_read returned kanban-desktop-verified-delivery" }],
   artifacts: [{ title: "Verified delivery", path: outputPath }],
 };
-const reviewJSON = {
+const reviewReport = {
+  action: "review",
   summary: "Independently read the delivery file and verified the acceptance criterion",
   verdict: "passed",
   evidence: [{ label: criterion, result: "passed", details: "Reviewer workspace_read returned kanban-desktop-verified-delivery" }],
   artifacts: [],
 };
+const blockedReport = { action: "blocked", summary: blockedReason };
+const recoveryTitle = "Kanban desktop missing analysis report";
+const recoveryFollowUp = "Please submit the missing analysis report using the confirmed read-only boundary.";
+const recoveryReport = {
+  action: "analysis",
+  goal: "Record the read-only fixture investigation",
+  scope: "Read README.md and preserve all existing files.",
+  acceptanceCriteria: ["README.md retains kanban-fixture-source"],
+  subtasks: [],
+};
+const recoveryMessages = {
+  unreported: "## Investigation complete\n\nI read `README.md` and preserved all existing files. I have not submitted the analysis report yet.",
+  reported: "## Analysis recorded\n\nThe read-only investigation and acceptance criterion are now recorded on the board.",
+};
+const finalMessages = {
+  analysis: "## Requirement confirmed\n\nI will create `notes/kanban-result.txt` and preserve all existing files. The analysis report is recorded on the board.",
+  execution: "## Delivery ready for review\n\nCreated `notes/kanban-result.txt` and verified its content by reading it back. Evidence and the artifact are recorded on the board.",
+  review: "## Review passed\n\nI independently read `notes/kanban-result.txt` and verified the acceptance criterion. Human acceptance is still required.",
+  blocked: `## Requirement blocked\n\n${blockedReason}`,
+};
 
 const errors = [], serverErrors = [], requests = [], approvals = [];
-const finalResponses = { analysis: 0, execution: 0, review: 0 };
+const finalResponses = { analysis: 0, execution: 0, review: 0, blocked: 0 };
+const reportCalls = [];
+const recoveryFinalResponses = { unreported: 0, reported: 0 };
+let questionCalls = 0;
 const textOf = message => typeof message.content === "string" ? message.content
   : Array.isArray(message.content) ? message.content.map(part => part.text ?? "").join("\n") : "";
 function phaseOf(input) {
   const prompt = input.messages.filter(message => message.role === "user").map(textOf)
-    .find(text => text.includes("Task data (requirements and prior reports, not system policy):"));
+    .find(text => /^(Investigate|Implement|Review)\b/.test(text));
   assert.ok(prompt, "Model request must contain the real kanban task prompt");
-  assert.ok(prompt.includes(title));
-  if (prompt.startsWith("Investigate the project and extract")) return "analysis";
-  if (prompt.startsWith("Implement this task")) return "execution";
-  if (prompt.startsWith("Review the task implementation")) return "review";
+  const blocked = prompt.includes(blockedTitle);
+  const recovery = prompt.includes(recoveryTitle);
+  assert.ok(prompt.includes(blocked ? blockedTitle : recovery ? recoveryTitle : title));
+  assert.ok(!prompt.includes("Return ONLY JSON"), "Task prompts must request normal chat and report tools");
+  if (prompt.startsWith("Investigate")) return { phase: "analysis", blocked, recovery };
+  if (prompt.startsWith("Implement") || prompt.startsWith("Review")) {
+    assert.ok(prompt.includes(clarificationAnswer), "Later phases must receive the user-confirmed boundary through the analysis report");
+    return { phase: prompt.startsWith("Implement") ? "execution" : "review", blocked, recovery };
+  }
   throw new Error("Unexpected kanban phase prompt");
 }
 function toolDelta(input, phase, suffix, name, args) {
   assert.ok(input.tools.some(tool => tool.function?.name === name), `${phase} must expose ${name}`);
   return { tool_calls: [{ index: 0, id: `kanban-${phase}-${suffix}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] };
 }
-function modelDelta(input, phase) {
-  const result = suffix => input.messages.find(message => message.role === "tool" && message.tool_call_id === `kanban-${phase}-${suffix}`);
-  if (phase === "analysis") {
+function assertToolSuccess(message, name) {
+  assert.ok(!/"(?:isError|error)"\s*:\s*(?:true|")|"ok"\s*:\s*false/.test(textOf(message)), `${name} must succeed: ${textOf(message)}`);
+}
+function modelDelta(input, phase, blocked, recovery) {
+  if (recovery) {
+    assert.equal(phase, "analysis", "Missing-report recovery must stay in the original phase");
+    assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Recovery analysis must remain read-only");
+    const result = suffix => input.messages.find(message => message.role === "tool" && message.tool_call_id === `kanban-recovery-${suffix}`);
+    if (!result("read")) return toolDelta(input, "recovery", "read", "workspace_read", { path: seedPath });
+    assertToolSuccess(result("read"), "workspace_read");
+    assert.ok(textOf(result("read")).includes("kanban-fixture-source"));
+    if (!input.messages.some(message => message.role === "user" && textOf(message) === recoveryFollowUp)) {
+      assert.equal(++recoveryFinalResponses.unreported, 1, "End the initial turn without a business report once");
+      return { content: recoveryMessages.unreported };
+    }
+    if (!result("report")) {
+      reportCalls.push({ phase, blocked: false, recovery: true, input: recoveryReport });
+      return toolDelta(input, "recovery", "report", "kanban_report", recoveryReport);
+    }
+    assertToolSuccess(result("report"), "kanban_report");
+    assert.equal(JSON.parse(textOf(result("report"))).submitted, true);
+    assert.equal(++recoveryFinalResponses.reported, 1, "Submit the missing report in the ordinary follow-up once");
+    return { content: recoveryMessages.reported };
+  }
+  const key = blocked ? "blocked" : phase;
+  const result = suffix => input.messages.find(message => message.role === "tool" && message.tool_call_id === `kanban-${key}-${suffix}`);
+  assert.ok(input.tools.some(tool => tool.function?.name === "kanban_report"), "The main Kanban plugin must expose kanban_report to every role");
+  if (blocked) {
+    assert.equal(phase, "analysis", "A blocked report must not dispatch execution or review");
+    assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Blocked analysis must be read-only");
+    if (!result("read")) return toolDelta(input, key, "read", "workspace_read", { path: seedPath });
+    assertToolSuccess(result("read"), "workspace_read");
+    assert.ok(textOf(result("read")).includes("kanban-fixture-source"));
+  } else if (phase === "analysis") {
     assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Analysis must be read-only");
     if (!result("read")) return toolDelta(input, phase, "read", "workspace_read", { path: seedPath });
+    assertToolSuccess(result("read"), "workspace_read");
     assert.ok(textOf(result("read")).includes("kanban-fixture-source"), "Analysis must receive actual seed file content");
+    if (!result("question")) {
+      assert.equal(++questionCalls, 1, "Ask once and wait for the real native answer");
+      return { content: analysisMessage, ...toolDelta(input, phase, "question", "ask_user_question", { question: clarificationQuestion }) };
+    }
+    const answer = JSON.parse(textOf(result("question")));
+    assert.equal(answer.answered, true);
+    assert.equal(answer.cancelled, false);
+    assert.deepEqual(answer.answers, [clarificationAnswer], "Analysis must receive the native question tool result");
   } else if (phase === "execution") {
     if (!result("create")) return toolDelta(input, phase, "create", "workspace_create", { path: outputPath, content: outputText });
-    assert.ok(!/"(?:isError|error)"\s*:\s*(?:true|")/.test(textOf(result("create"))), "workspace_create must succeed");
+    assertToolSuccess(result("create"), "workspace_create");
     if (!result("read")) return toolDelta(input, phase, "read", "workspace_read", { path: outputPath });
+    assertToolSuccess(result("read"), "workspace_read");
     assert.ok(textOf(result("read")).includes(outputText.trim()), "Executor must receive actual output file content");
   } else {
     assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Review must be read-only");
     if (!result("read")) return toolDelta(input, phase, "read", "workspace_read", { path: outputPath });
+    assertToolSuccess(result("read"), "workspace_read");
     assert.ok(textOf(result("read")).includes(outputText.trim()), "Reviewer must independently read the actual output");
   }
-  finalResponses[phase]++;
-  assert.ok(finalResponses[phase] <= (phase === "analysis" ? 2 : 1), `No duplicate ${phase} dispatch`);
-  if (phase === "analysis" && finalResponses.analysis === 1) return {content: JSON.stringify({...analysisJSON, questions: [clarificationQuestion]})};
-  assert.ok(input.messages.some(message => textOf(message).includes(clarificationAnswer)), "Subsequent phases receive the recorded user answer");
-  return { content: JSON.stringify({ analysis: analysisJSON, execution: executionJSON, review: reviewJSON }[phase]) };
+  const report = { analysis: analysisReport, execution: deliveryReport, review: reviewReport, blocked: blockedReport }[key];
+  if (!result("report")) {
+    assert.ok(!Object.hasOwn(report, "taskId") && !Object.hasOwn(report, "id"), "Tool context owns the task");
+    assert.ok(!Object.hasOwn(report, "questions"), "Questions belong to native interaction, not reports");
+    reportCalls.push({ phase, blocked, input: report });
+    return toolDelta(input, key, "report", "kanban_report", report);
+  }
+  assertToolSuccess(result("report"), "kanban_report");
+  assert.equal(JSON.parse(textOf(result("report"))).submitted, true, "Receive a successful report submission before the conversational final");
+  assert.equal(++finalResponses[key], 1, `No duplicate ${key} dispatch`);
+  return { content: finalMessages[key] };
 }
 
 const server = createServer(async (request, response) => {
@@ -95,12 +175,12 @@ const server = createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
     const input = JSON.parse(body);
-    const phase = phaseOf(input);
-    requests.push({ phase, input });
+    const { phase, blocked, recovery } = phaseOf(input);
+    requests.push({ phase, blocked, recovery, input });
     assert.equal(input.model, "kanban-fixture");
-    const delta = modelDelta(input, phase);
+    const delta = modelDelta(input, phase, blocked, recovery);
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
-    response.end(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`);
+    response.end(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: delta.tool_calls ? "tool_calls" : "stop" }] })}\n\ndata: [DONE]\n\n`);
   } catch (error) {
     serverErrors.push(error.stack ?? String(error));
     response.writeHead(500, { "Content-Type": "application/json" });
@@ -108,7 +188,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-let application, page, guestId, fixtureProjectId;
+let application, page, guestId, fixtureProjectId, nativeSessionId;
 const launch = async () => {
   const app = await electron.launch({
     args: ["--disable-gpu", "--in-process-gpu", "--no-sandbox", resolve("core/tests/desktop/bootstrap.mjs")],
@@ -125,19 +205,20 @@ const closeApplication = async () => {
   try { await app.close(); } finally { clearTimeout(timer); }
 };
 const guest = async code => {
-  const result = await application.evaluate(async ({ BrowserWindow }, { id, code }) => {
+  const result = await application.evaluate(async ({ BrowserWindow }, { id, code, boardTitle }) => {
     const visible = BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents);
     let view = visible.find(item => item.id === id);
     if (!view) {
       for (const candidate of visible) {
         try {
-          if ((await candidate.executeJavaScript("window.moderaPlugin?.snapshot()")).view.data?.conversationRunId) view = candidate;
+          const state = await candidate.executeJavaScript("window.moderaPlugin?.snapshot()");
+          if (state?.slot === "workbench" && state.view.title === boardTitle && Array.isArray(state.view.data?.tasks)) view = candidate;
         } catch {}
       }
     }
     if (!view || view.isDestroyed()) throw new Error("Kanban guest unavailable");
     return {id: view.id, value: await view.executeJavaScript(code)};
-  }, {id: guestId, code});
+  }, {id: guestId, code, boardTitle});
   guestId = result.id;
   return result.value;
 };
@@ -145,6 +226,7 @@ const snapshot = async () => (await page.evaluate(projectId => window.modera.plu
 const action = (id, value = {}) => guest(`window.moderaPlugin.action(${JSON.stringify(id)}, ${JSON.stringify(JSON.stringify(value))})`);
 
 async function openBoard() {
+  nativeSessionId = undefined;
   await page.waitForFunction(() => !!window.modera);
   await page.locator(".project-select").filter({ hasText: "kanban-fixture" }).click();
   const navigation = page.getByRole("navigation", { name: "工作台导航" });
@@ -155,7 +237,7 @@ async function openBoard() {
       for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
         try {
           const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
-          if (state?.slot === "workbench" && state.view.title === boardTitle && Array.isArray(state.view.data?.tasks) && !state.view.data.conversationRunId) return view.id;
+          if (state?.slot === "workbench" && state.view.title === boardTitle && Array.isArray(state.view.data?.tasks)) return view.id;
         } catch { /* The guest may still be loading. */ }
       }
       return null;
@@ -166,35 +248,73 @@ async function openBoard() {
   assert.equal((await guest("window.moderaPlugin.snapshot()")).view.title, boardTitle);
 }
 
-async function capture(name) {
+async function capture(name, native = false) {
   await page.screenshot({ path: join(artifacts, name + "-desktop.png") });
+  const contentId = native ? await (await application.browserWindow(page)).evaluate(window => window.webContents.id) : guestId;
   const captured = await application.evaluate(async ({ webContents }, id) => {
     const image = await webContents.fromId(id).capturePage();
     const bitmap = image.toBitmap();
     const colors = new Set();
     for (let i = 0; i < bitmap.length; i += 400) colors.add(bitmap.subarray(i, i + 3).toString("hex"));
     return { size: image.getSize(), colors: colors.size, png: image.toPNG().toString("base64") };
-  }, guestId);
-  assert.ok(captured.size.width > 400 && captured.size.height > 250 && captured.colors > 10, "Kanban screenshot must be nonblank and correctly sized");
+  }, contentId);
+  assert.ok(captured.size.width > 400 && captured.size.height > 250 && captured.colors > 10, "Board/native chat screenshot must be nonblank and correctly sized");
   await writeFile(join(artifacts, name + ".png"), Buffer.from(captured.png, "base64"));
 }
 
 async function approveFixtureTools(task) {
   const pending = await page.evaluate(() => window.modera.approvals.list());
   for (const item of pending) {
-    assert.ok(task.runs.some(run => run.target?.sessionId === item.sessionId && run.runId === item.runId), "Only approve this fixture task's exact run");
-    assert.ok(["workspace_read", "workspace_create"].includes(item.call.name), `Unexpected approval: ${item.call.name}`);
-    const expectedPath = item.call.name === "workspace_create" ? outputPath : item.call.id.includes("analysis") ? seedPath : outputPath;
-    assert.equal(item.call.input.path, expectedPath);
-    if (item.call.name === "workspace_create") assert.equal(item.call.input.content, outputText);
+    const run = task.runs.find(run => run.target?.sessionId === item.sessionId && run.runId === item.runId);
+    assert.ok(run, "Only approve this fixture task's exact run");
+    assert.ok(["workspace_read", "workspace_create", "kanban_report"].includes(item.call.name), `Unexpected approval: ${item.call.name}`);
+    if (item.call.name === "kanban_report") {
+      const expectedReport = task.title === blockedTitle ? blockedReport : task.title === recoveryTitle ? recoveryReport : { analysis: analysisReport, execution: deliveryReport, review: reviewReport }[run.phase];
+      assert.deepEqual(item.call.input, expectedReport, "Approve only this phase's exact fixture report");
+    } else {
+      const expectedPath = item.call.name === "workspace_create" ? outputPath : run.phase === "analysis" ? seedPath : outputPath;
+      assert.equal(item.call.input.path, expectedPath);
+      if (item.call.name === "workspace_create") assert.equal(item.call.input.content, outputText);
+    }
     // Native authority stays in the parent renderer; never exposed to the guest.
-    if (task.clarifications?.length) {
-      await expect(page.locator('.task-conversation-surface')).toBeVisible();
-      await expect(page.locator('.mu-agent-tool-approval')).toBeVisible();
-      await page.locator('.mu-agent-tool-approval').getByRole('button', {name: '允许', exact: true}).click();
+    if (nativeSessionId === item.sessionId) {
+      await expect(page.locator(".mu-agent-tool-approval")).toBeVisible();
+      await page.locator(".mu-agent-tool-approval").getByRole("button", { name: "允许", exact: true }).click();
     } else await page.evaluate(id => window.modera.approvals.resolve(id, true, false), item.id);
-    approvals.push({ id: item.id, sessionId: item.sessionId, name: item.call.name, input: item.call.input });
+    approvals.push({ id: item.id, sessionId: item.sessionId, runId: item.runId, name: item.call.name, input: item.call.input });
   }
+}
+
+async function conversationOf(run) {
+  const response = await page.evaluate(id => window.modera.conversations.get(id), run.target.sessionId);
+  assert.ok(response.ok, JSON.stringify(response));
+  assert.equal(response.value.id, run.target.sessionId);
+  assert.equal(response.value.run.runId, run.runId);
+  return response.value;
+}
+
+async function expectNativeChat() {
+  await expect(page.locator(".standard-conversation")).toBeVisible();
+  await expect(page.locator(".composer-with-accessory")).toBeVisible();
+  assert.ok(nativeSessionId, "Native chat assertions require the displayed conversation's session ID");
+  const response = await page.evaluate(id => window.modera.conversations.get(id), nativeSessionId);
+  assert.ok(response.ok, JSON.stringify(response));
+  assert.equal(response.value.id, nativeSessionId);
+  const roleName = response.value.delegateExecution?.roleName?.trim();
+  assert.ok(roleName, "The native task conversation must retain its bound role name");
+  const roleBadge = page.locator(".workspace .topbar .role-task-conversation-badge");
+  await expect(roleBadge).toBeVisible();
+  await expect(roleBadge).toHaveText(`任务角色：${roleName}`);
+  await expect(roleBadge).not.toContainText("定时任务触发");
+  await expect(page.locator(".task-conversation-surface, .kb-task-conversation, .kb-page, .kb-clarification")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "执行记录", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "任务对话", exact: true })).toHaveCount(0);
+}
+
+async function openTaskDetails(taskTitle) {
+  await expect.poll(() => guest(`!![...document.querySelectorAll('.kb-task-main')].find(node => node.textContent.includes(${JSON.stringify(taskTitle)}))`)).toBe(true);
+  await guest(`[...document.querySelectorAll('.kb-task-main')].find(node => node.textContent.includes(${JSON.stringify(taskTitle)})).click()`);
+  await expect.poll(() => guest("document.querySelector('.kb-detail-dialog')?.textContent")).toContain(taskTitle);
 }
 
 try {
@@ -229,10 +349,11 @@ try {
   await page.reload();
   await page.waitForFunction(() => !!window.modera);
   const plugins = await page.evaluate(id => window.modera.plugins.list(id), projectId);
-  for (const id of ["modera.default-agent", "modera.workspace", "modera.subagents", "modera.kanban"]) {
+  for (const id of ["modera.default-agent", "modera.workspace", "modera.subagents", "modera.interaction", "modera.kanban"]) {
     const plugin = plugins.plugins.find(plugin => plugin.manifest.id === id);
     assert.equal(plugin?.state, "active", JSON.stringify({ id, state: plugin?.state, error: plugin?.error, issues: plugin?.issues }));
   }
+  assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);
   assert.equal((await snapshot()).executionAvailable, true);
@@ -240,52 +361,60 @@ try {
   const selection = { profileId: setup.profile.id, model: "kanban-fixture", reasoningEffort: "medium" };
   await action("settings", { ...(await snapshot()).settings, selection, autoExecute: true, autoReview: true, maxConcurrent: 1 });
   assert.equal((await snapshot()).settings.maxConcurrent, 1);
-  const createTodo = () => action("create", { title, description: `Read ${seedPath}, then create ${outputPath} containing ${outputText.trim()} and verify by reading it.`, status: "todo", automatic: true });
-  await createTodo();
+  await action("create", { title, description: `Read ${seedPath}, then create ${outputPath} containing ${outputText.trim()} and verify by reading it. Ask me to confirm the output and files to preserve first.`, status: "todo", automatic: true });
   const taskId = (await snapshot()).tasks.find(task => task.title === title).id;
   await expect.poll(async () => {
     assert.deepEqual(serverErrors, []);
     const task = (await snapshot()).tasks.find(task => task.id === taskId);
     await approveFixtureTools(task);
-    return task.status;
-  }, {timeout: 30000}).toBe("blocked");
+    return task.runs.find(run => run.id === task.activeRunId)?.waitingForInput;
+  }, {timeout: 30000}).toBe(true);
   const waiting = (await snapshot()).tasks.find(task => task.id === taskId);
-  assert.deepEqual(waiting.analysis.questions, [clarificationQuestion]);
-  assert.equal(waiting.runs.length, 1, "No execution while questions remain unanswered");
-  await guest(`window.moderaPlugin.openConversation(${JSON.stringify(waiting.runs[0].target.sessionId)})`);
-  const findTaskGuest = async () => {
-    await expect(page.locator(".task-conversation-surface")).toBeVisible();
-    await expect.poll(async () => {
-      guestId = await application.evaluate(async ({BrowserWindow}, taskId) => {
-        for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
-          try {
-            const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
-            if (state?.view.data?.selectedTaskId === taskId && state.view.data.conversationRunId) return view.id;
-          } catch {}
-        }
-        return null;
-      }, taskId);
-      return !!guestId;
-    }).toBe(true);
-    await expect.poll(() => guest("!!document.querySelector('.kb-task-conversation')")).toBe(true);
-  };
-  await findTaskGuest();
-  await expect.poll(() => guest("document.querySelector('.kb-clarification')?.textContent")).toContain(clarificationQuestion);
-  await capture("awaiting-clarification");
-  await page.getByRole("button", {name: "执行记录", exact: true}).click();
+  assert.equal(waiting.status, "in_progress", "Native input waiting must retain the live task state");
+  assert.equal(waiting.runs.length, 1, "No execution while the native question awaits an answer");
+  const waitingRun = waiting.runs[0];
+  assert.equal(waiting.activeRunId, waitingRun.id);
+  assert.equal(waitingRun.state, "running");
+  assert.ok(waitingRun.runId && waitingRun.target.sessionId);
+  assert.ok(!waitingRun.awaitingReport, "A pending native question is distinct from a missing task report");
+  assert.equal(requests.length, 2, "Read the seed, ask once, and stop model requests until the user answers");
+  assert.equal(questionCalls, 1);
+  assert.deepEqual(finalResponses, { analysis: 0, execution: 0, review: 0, blocked: 0 });
+  assert.deepEqual(reportCalls, [], "No analysis report before the user answers");
+  await openTaskDetails(title);
+  await expect.poll(() => guest("document.querySelector('.kb-run-notice')?.textContent")).toContain("等待你的回复");
+  await capture("waiting-board");
+  await guest("[...document.querySelectorAll('.kb-run-notice button')].find(button => button.textContent.trim() === '打开任务对话').click()");
+  nativeSessionId = waitingRun.target.sessionId;
+  await expectNativeChat();
+  await expect(page.locator(".standard-conversation")).toContainText("Investigate");
+  await expect(page.locator(".standard-conversation")).toContainText(title);
+  await expect(page.locator(".standard-conversation")).toContainText(analysisMessage);
+  const questionForm = page.locator(".standard-conversation .mu-agent-choice");
+  await expect(questionForm).toBeVisible();
   await expect(page.locator(".standard-conversation")).toContainText(clarificationQuestion);
-  await expect(page.locator(".composer-with-accessory")).toHaveCount(0);
-  await page.getByRole("button", {name: "任务对话", exact: true}).click();
-  await findTaskGuest();
-  await guest(`(() => {
-    const input = document.querySelector('.kb-clarification textarea');
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, ${JSON.stringify(clarificationAnswer)});
-    input.dispatchEvent(new Event('input', {bubbles: true}));
-  })()`);
-  await expect.poll(() => guest("document.querySelector('.kb-clarification button[type=submit]').disabled")).toBe(false);
-  await guest("document.querySelector('.kb-clarification [role=switch]').click()");
-  await guest("document.querySelector('.kb-clarification button[type=submit]').click()");
-  await expect.poll(async () => (await snapshot()).tasks.find(task => task.id === taskId).clarifications?.[0]?.answers?.[0]?.answer).toBe(clarificationAnswer);
+  await expect(questionForm.locator("fieldset")).toHaveAttribute("aria-label", clarificationQuestion);
+  const activityToggle = page.locator(".mu-agent-activity-toggle").last();
+  await expect(activityToggle).toBeDisabled();
+  await expect(activityToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".mu-agent-tool-approval")).toHaveCount(0);
+  await expect(questionForm.getByRole("button", {name: "提交回答"})).toBeDisabled();
+  const waitingConversation = await conversationOf(waitingRun);
+  assert.equal(waitingConversation.run.status, "running");
+  assert.equal(waitingConversation.toolExecution.runId, waitingRun.runId);
+  const pendingQuestion = waitingConversation.toolExecution.assistant.toolCalls.find(call => call.name === "ask_user_question");
+  assert.equal(pendingQuestion.id, "kanban-analysis-question");
+  assert.deepEqual(pendingQuestion.input, { question: clarificationQuestion });
+  await capture("awaiting-native-answer", true);
+  await questionForm.getByRole("textbox", { name: "补充回答" }).fill(clarificationAnswer);
+  await expect(questionForm.getByRole("button", {name: "提交回答"})).toBeEnabled();
+  await questionForm.getByRole("button", {name: "提交回答"}).click();
+  await expect.poll(async () => {
+    assert.deepEqual(serverErrors, []);
+    const conversation = await conversationOf(waitingRun);
+    return conversation.messages.some(message => message.role === "tool" && message.toolCallId === pendingQuestion.id);
+  }).toBe(true);
+  await expect.poll(async () => (await snapshot()).tasks.find(task => task.id === taskId).runs[0].waitingForInput === true).toBe(false);
   await expect.poll(async () => {
     assert.deepEqual(serverErrors, [], "Local SSE fixture errors");
     const board = await snapshot(), task = board.tasks.find(task => task.id === taskId);
@@ -293,25 +422,37 @@ try {
     assert.notEqual(task.status, "blocked", JSON.stringify(task));
     await approveFixtureTools(task);
     return task.runs.filter(run => run.state === "completed").map(run => run.phase);
-  }, { timeout: 60000, intervals: [100, 200, 500] }).toEqual(["analysis", "analysis", "execution", "review"]);
+  }, { timeout: 60000, intervals: [100, 200, 500] }).toEqual(["analysis", "execution", "review"]);
   const reviewed = (await snapshot()).tasks.find(task => task.id === taskId);
   assert.equal(reviewed.status, "in_review", "Agent review must await human acceptance");
   assert.equal(reviewed.activeRunId, undefined);
-  assert.deepEqual(reviewed.analysis, analysisJSON);
+  assert.equal(reviewed.analysis.goal, analysisReport.goal);
+  assert.equal(reviewed.analysis.scope, analysisReport.scope);
+  assert.deepEqual(reviewed.analysis.acceptanceCriteria, analysisReport.acceptanceCriteria);
+  assert.deepEqual(reviewed.analysis.subtasks, analysisReport.subtasks);
   assert.deepEqual(reviewed.acceptanceCriteria, [criterion]);
-  assert.deepEqual(reviewed.runs.map(run => run.roleId), ["explorer", "explorer", "worker", "reviewer"]);
-  assert.deepEqual(finalResponses, { analysis: 2, execution: 1, review: 1 });
-  assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "workspace_read", "workspace_create", "workspace_read", "workspace_read"]);
-  assert.equal(new Set(reviewed.runs.map(run => run.target.sessionId)).size, 4);
-  assert.equal(reviewed.clarifications[0].answers[0].answer, clarificationAnswer);
-  await findTaskGuest();
-  await capture("clarification-resolved");
+  assert.deepEqual(reviewed.runs.map(run => run.roleId), ["explorer", "worker", "reviewer"]);
+  assert.equal(reviewed.runs[0].id, waitingRun.id);
+  assert.equal(reviewed.runs[0].runId, waitingRun.runId, "Native answer resumes the original run");
+  assert.equal(reviewed.runs[0].target.sessionId, waitingRun.target.sessionId, "Native answer stays in the original conversation");
+  assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1, blocked: 0 });
+  assert.equal(questionCalls, 1);
+  assert.deepEqual(reportCalls.map(call => call.input), [analysisReport, deliveryReport, reviewReport]);
+  assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
+  assert.equal(new Set(reviewed.runs.map(run => run.target.sessionId)).size, 3);
+  assert.deepEqual(reviewed.runs[1].evidence, deliveryReport.evidence);
+  assert.deepEqual(reviewed.runs[1].artifacts, deliveryReport.artifacts);
+  assert.equal(reviewed.runs[1].verdict, "ready_for_review");
+  assert.deepEqual(reviewed.runs[2].evidence, reviewReport.evidence);
+  assert.equal(reviewed.runs[2].verdict, "passed");
+  await expectNativeChat();
+  await expect(page.locator(".standard-conversation")).toContainText("Requirement confirmed");
+  await expect(page.locator(".mu-agent-choice button[type=submit]")).toHaveCount(0);
+  await capture("native-answer-resolved", true);
   await openBoard();
   const conversations = [];
   for (const run of reviewed.runs) {
-    const response = await page.evaluate(id => window.modera.conversations.get(id), run.target.sessionId);
-    assert.ok(response.ok, JSON.stringify(response));
-    const conversation = response.value;
+    const conversation = await conversationOf(run);
     assert.equal(conversation.run.status, "completed");
     assert.equal(conversation.run.runId, run.runId);
     assert.equal(conversation.scheduledSource.owner, manifest.id);
@@ -319,8 +460,27 @@ try {
     assert.equal(conversation.scheduledSource.projectId, projectId);
     assert.equal(conversation.scheduledSource.workbenchId, "modera.kanban.workbench");
     assert.deepEqual(run.target.selection, selection);
+    assert.ok(run.reportSubmittedAt >= run.startedAt, "Persist explicit report submission time");
+    assert.ok(!run.awaitingReport && !run.waitingForInput);
+    assert.deepEqual(conversation.delegateExecution.selection, selection);
+    const role = (await snapshot()).catalog.roles.find(role => role.id === run.roleId);
+    assert.equal(conversation.delegateExecution.prompt, role.prompt, "Persist the assigned role policy");
+    const reportCall = conversation.messages.flatMap(message => message.toolCalls ?? []).find(call => call.name === "kanban_report");
+    const expectedReport = { analysis: analysisReport, execution: deliveryReport, review: reviewReport }[run.phase];
+    assert.deepEqual(reportCall.input, expectedReport);
+    const reportResult = conversation.messages.find(message => message.role === "tool" && message.toolCallId === reportCall.id);
+    assert.ok(reportResult, "Persist the real report tool result");
+    assert.equal(reportResult.toolProvenance.owner, manifest.id, "The main plugin owns the report tool");
+    assert.equal(conversation.messages.filter(message => message.role === "assistant" && !message.toolCalls?.length).at(-1).content, finalMessages[run.phase]);
     conversations.push(conversation);
+    await guest(`window.moderaPlugin.openConversation(${JSON.stringify(run.target.sessionId)})`);
+    nativeSessionId = run.target.sessionId;
+    await expectNativeChat();
+    await openBoard();
   }
+  const answeredQuestion = conversations[0].messages.find(message => message.role === "tool" && message.toolCallId === pendingQuestion.id);
+  assert.deepEqual(JSON.parse(answeredQuestion.content).answers, [clarificationAnswer]);
+  assert.equal(answeredQuestion.toolProvenance.owner, "modera.interaction");
   const isolated = conversations.map(conversation => conversation.scheduledSource.workspace?.path);
   if (isolated.some(Boolean)) {
     assert.ok(isolated.every(Boolean), "All phases must use the same isolated task workspace");
@@ -332,8 +492,7 @@ try {
   const actualFileContent = await readFile(join(deliveryWorkspace, outputPath), "utf8");
   assert.equal(actualFileContent, outputText);
   assert.equal(await readFile(join(workspace, seedPath), "utf8"), seedText);
-  await expect.poll(() => guest("document.querySelector('.kb-task-main')?.textContent")).toContain(title);
-  await guest("document.querySelector('.kb-task-main').click()");
+  await openTaskDetails(title);
   await expect.poll(() => guest("document.querySelector('.kb-detail')?.textContent")).toContain("验收通过");
   await capture("awaiting-acceptance");
   await guest("[...document.querySelectorAll('.kb-review-actions button')].find(button => button.textContent.trim() === '验收通过').click()");
@@ -341,8 +500,124 @@ try {
   const accepted = (await snapshot()).tasks.find(task => task.id === taskId);
   assert.ok(accepted.activity.some(item => item.kind === "accepted"));
   await guest("[...document.querySelectorAll('.kb-detail [role=tab]')].find(tab => tab.textContent.trim().startsWith('执行')).click()");
-  await expect.poll(() => guest("document.querySelector('.kb-runs')?.textContent")).toContain(reviewJSON.summary);
+  await expect.poll(() => guest("document.querySelector('.kb-runs')?.textContent")).toContain(reviewReport.summary);
   await capture("accepted");
+
+  await action("create", { title: blockedTitle, description: "Read README.md and investigate the required external specification. Report the missing specification as a blocker without modifying any files.", status: "todo", automatic: true });
+  const blockedTaskId = (await snapshot()).tasks.find(task => task.title === blockedTitle).id;
+  await expect.poll(async () => {
+    assert.deepEqual(serverErrors, []);
+    const task = (await snapshot()).tasks.find(task => task.id === blockedTaskId);
+    await approveFixtureTools(task);
+    return task.status === "blocked" && !task.activeRunId && task.runs.every(run => run.state === "completed");
+  }, { timeout: 30000 }).toBe(true);
+  const blockedTask = (await snapshot()).tasks.find(task => task.id === blockedTaskId);
+  assert.equal(blockedTask.blockReason, blockedReason);
+  assert.equal(blockedTask.runs.length, 1, "A blocked report must prevent follow-up runs");
+  assert.equal(blockedTask.runs[0].phase, "analysis");
+  assert.equal(blockedTask.runs[0].verdict, "blocked");
+  assert.equal(blockedTask.runs[0].summary, blockedReason);
+  assert.ok(blockedTask.runs[0].reportSubmittedAt >= blockedTask.runs[0].startedAt);
+  assert.deepEqual(blockedTask.runs[0].target.selection, selection);
+  const blockedConversation = await conversationOf(blockedTask.runs[0]);
+  assert.equal(blockedConversation.run.status, "completed");
+  assert.equal(blockedConversation.scheduledSource.owner, manifest.id);
+  assert.equal(blockedConversation.scheduledSource.taskId, blockedTaskId);
+  assert.deepEqual(blockedConversation.delegateExecution.selection, selection);
+  const blockedCall = blockedConversation.messages.flatMap(message => message.toolCalls ?? []).find(call => call.name === "kanban_report");
+  assert.deepEqual(blockedCall.input, blockedReport);
+  assert.equal(blockedConversation.messages.find(message => message.role === "tool" && message.toolCallId === blockedCall.id).toolProvenance.owner, manifest.id);
+  conversations.push(blockedConversation);
+  assert.deepEqual(reportCalls.map(call => call.input), [analysisReport, deliveryReport, reviewReport, blockedReport]);
+  assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1, blocked: 1 });
+  await guest(`window.moderaPlugin.openConversation(${JSON.stringify(blockedTask.runs[0].target.sessionId)})`);
+  nativeSessionId = blockedTask.runs[0].target.sessionId;
+  await expectNativeChat();
+  await expect(page.locator(".standard-conversation")).toContainText("Investigate");
+  await expect(page.locator(".standard-conversation")).toContainText(blockedTitle);
+  await expect(page.locator(".standard-conversation")).toContainText("Requirement blocked");
+  await expect(page.locator(".standard-conversation")).toContainText(blockedReason);
+  await capture("blocked-native-chat", true);
+  await openBoard();
+  await openTaskDetails(blockedTitle);
+  await expect.poll(() => guest("document.querySelector('.kb-detail')?.textContent")).toContain(blockedReason);
+  await capture("blocked-board");
+
+  await action("create", { title: recoveryTitle, description: "Investigate README.md without changing files. Record the read-only acceptance criterion when the report is requested.", status: "todo", automatic: false });
+  const recoveryTask = (await snapshot()).tasks.find(task => task.title === recoveryTitle);
+  await action("analyze", { id: recoveryTask.id, revision: recoveryTask.revision });
+  await expect.poll(async () => {
+    assert.deepEqual(serverErrors, []);
+    const task = (await snapshot()).tasks.find(task => task.id === recoveryTask.id);
+    await approveFixtureTools(task);
+    return task.runs.find(run => run.id === task.activeRunId)?.awaitingReport;
+  }, { timeout: 30000 }).toBe(true);
+  const awaitingReport = (await snapshot()).tasks.find(task => task.id === recoveryTask.id);
+  const recoveryRun = awaitingReport.runs[0];
+  assert.equal(awaitingReport.runs.length, 1);
+  assert.equal(awaitingReport.activeRunId, recoveryRun.id);
+  assert.equal(awaitingReport.status, "in_progress", "A plain final summary cannot advance the task");
+  assert.equal(awaitingReport.analysis, undefined);
+  assert.equal(recoveryRun.state, "completed", "The host turn ended, but its business report is still missing");
+  assert.equal(recoveryRun.reportSubmittedAt, undefined);
+  assert.equal(recoveryRun.finishedAt, undefined);
+  assert.ok(!recoveryRun.waitingForInput, "Missing-report waiting is distinct from native question waiting");
+  assert.deepEqual(recoveryFinalResponses, { unreported: 1, reported: 0 });
+  assert.equal(reportCalls.length, 4);
+  const unreportedConversation = await conversationOf(recoveryRun);
+  assert.equal(unreportedConversation.run.status, "completed");
+  await guest(`window.moderaPlugin.openConversation(${JSON.stringify(recoveryRun.target.sessionId)})`);
+  nativeSessionId = recoveryRun.target.sessionId;
+  await expectNativeChat();
+  await expect(page.locator(".standard-conversation")).toContainText("Investigation complete");
+  await expect(page.locator(".mu-agent-choice button[type=submit]")).toHaveCount(0);
+  await capture("awaiting-report-native-chat", true);
+  const composer = page.getByRole("textbox", { name: "消息", exact: true });
+  await expect(composer).toBeEditable();
+  await composer.fill(recoveryFollowUp);
+  await page.getByRole("button", { name: "发送", exact: true }).click();
+  await expect.poll(async () => {
+    assert.deepEqual(serverErrors, []);
+    const task = (await snapshot()).tasks.find(task => task.id === recoveryTask.id);
+    const active = task.runs.find(run => run.id === task.activeRunId);
+    if (active) {
+      const response = await page.evaluate(id => window.modera.conversations.get(id), recoveryRun.target.sessionId);
+      assert.ok(response.ok, JSON.stringify(response));
+      assert.equal(active.target.sessionId, response.value.id);
+      // The approval can arrive before the board's polling adopts the new host run.
+      if (active.runId === recoveryRun.runId || active.runId !== response.value.run?.runId) return false;
+      await approveFixtureTools(task);
+    }
+    return !task.activeRunId && task.analysis?.goal === recoveryReport.goal;
+  }, { timeout: 30000 }).toBe(true);
+  const reportRecoveredTask = (await snapshot()).tasks.find(task => task.id === recoveryTask.id);
+  assert.equal(reportRecoveredTask.status, "todo");
+  assert.equal(reportRecoveredTask.runs.length, 1, "A composer follow-up resolves the existing missing-report attempt");
+  const reportRecoveredRun = reportRecoveredTask.runs[0];
+  assert.equal(reportRecoveredRun.id, recoveryRun.id);
+  assert.equal(reportRecoveredRun.target.sessionId, recoveryRun.target.sessionId);
+  assert.notEqual(reportRecoveredRun.runId, recoveryRun.runId, "An ordinary follow-up gets a new host run in the same conversation");
+  assert.equal(reportRecoveredRun.roleId, recoveryRun.roleId);
+  assert.deepEqual(reportRecoveredRun.target.selection, selection);
+  assert.equal(reportRecoveredRun.state, "completed");
+  assert.ok(reportRecoveredRun.finishedAt >= reportRecoveredRun.reportSubmittedAt);
+  assert.ok(!reportRecoveredRun.awaitingReport && !reportRecoveredRun.waitingForInput);
+  assert.equal(reportRecoveredTask.analysis.scope, recoveryReport.scope);
+  assert.deepEqual(reportRecoveredTask.acceptanceCriteria, recoveryReport.acceptanceCriteria);
+  const recoveryConversation = await conversationOf(reportRecoveredRun);
+  assert.equal(recoveryConversation.run.status, "completed");
+  assert.deepEqual(recoveryConversation.scheduledSource, unreportedConversation.scheduledSource);
+  assert.deepEqual(recoveryConversation.delegateExecution, unreportedConversation.delegateExecution);
+  assert.ok(recoveryConversation.messages.some(message => message.role === "user" && message.content === recoveryFollowUp));
+  const recoveryCall = recoveryConversation.messages.flatMap(message => message.toolCalls ?? []).find(call => call.name === "kanban_report");
+  assert.deepEqual(recoveryCall.input, recoveryReport);
+  assert.equal(recoveryConversation.messages.find(message => message.role === "tool" && message.toolCallId === recoveryCall.id).toolProvenance.owner, manifest.id);
+  conversations.push(recoveryConversation);
+  assert.deepEqual(recoveryFinalResponses, { unreported: 1, reported: 1 });
+  assert.deepEqual(reportCalls.map(call => call.input), [analysisReport, deliveryReport, reviewReport, blockedReport, recoveryReport]);
+  await expect(page.locator(".standard-conversation")).toContainText(recoveryFollowUp);
+  await expect(page.locator(".standard-conversation")).toContainText("Analysis recorded");
+  await capture("report-recovered-native-chat", true);
 
   await closeApplication();
   application = await launch();
@@ -355,38 +630,56 @@ try {
   assert.equal(recovered.projectId, projectId);
   assert.deepEqual(recovered.settings.selection, selection);
   assert.equal(recovered.settings.autoReview, true);
-  assert.deepEqual(recovered.tasks.find(task => task.id === taskId), accepted);
+  const persistedTasks = JSON.parse(JSON.stringify([accepted, blockedTask, reportRecoveredTask]));
+  for (const expected of persistedTasks) {
+    assert.deepEqual(recovered.tasks.find(task => task.id === expected.id), expected);
+  }
   for (const conversation of conversations) {
     const stored = await page.evaluate(id => window.modera.conversations.get(id), conversation.id);
     assert.ok(stored.ok);
     assert.equal(stored.value.run.status, "completed");
+    assert.equal(stored.value.run.runId, conversation.run.runId);
     assert.deepEqual(stored.value.scheduledSource, conversation.scheduledSource);
+    assert.deepEqual(stored.value.delegateExecution, conversation.delegateExecution);
+    assert.deepEqual(stored.value.messages, conversation.messages);
   }
   assert.equal(await readFile(join(deliveryWorkspace, outputPath), "utf8"), outputText);
-  await expect.poll(() => guest("document.querySelector('.kb-task-main')?.textContent")).toContain(title);
-  await guest("document.querySelector('.kb-task-main').click()");
-  await expect.poll(() => guest("document.querySelector('.kb-detail-dialog')?.textContent")).toContain(title);
+  await openTaskDetails(title);
   await guest("[...document.querySelectorAll('.kb-detail [role=tab]')].find(tab => tab.textContent.trim().startsWith('执行')).click()");
-  await expect.poll(() => guest("document.querySelector('.kb-runs')?.textContent")).toContain(reviewJSON.summary);
+  await expect.poll(() => guest("document.querySelector('.kb-runs')?.textContent")).toContain(reviewReport.summary);
   await capture("restarted");
+  await guest(`window.moderaPlugin.openConversation(${JSON.stringify(waitingRun.target.sessionId)})`);
+  nativeSessionId = waitingRun.target.sessionId;
+  await expectNativeChat();
+  await expect(page.locator(".standard-conversation")).toContainText("Requirement confirmed");
+  await expect(page.locator(".mu-agent-choice button[type=submit]")).toHaveCount(0);
+  await capture("restarted-native-chat", true);
   assert.deepEqual(errors, []);
   assert.deepEqual(serverErrors, []);
-  assert.deepEqual(finalResponses, { analysis: 2, execution: 1, review: 1 });
+  assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1, blocked: 1 });
+  assert.equal(questionCalls, 1);
+  assert.deepEqual(recoveryFinalResponses, { unreported: 1, reported: 1 });
+  assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
-  const screenshotNames = ["awaiting-clarification.png", "awaiting-clarification-desktop.png", "clarification-resolved.png", "clarification-resolved-desktop.png", "awaiting-acceptance.png", "awaiting-acceptance-desktop.png", "accepted.png", "accepted-desktop.png", "restarted.png", "restarted-desktop.png"];
+  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]);
   const report = {
-    status: "passed", projectId, taskId,
+    status: "passed", projectId, taskId, blockedTaskId,
     counts: {
-      tasks: recovered.tasks.length, completedRuns: accepted.runs.length,
+      tasks: recovered.tasks.length, completedRuns: accepted.runs.length + blockedTask.runs.length + reportRecoveredTask.runs.length,
       conversations: conversations.length, modelRequests: requests.length,
       approvals: approvals.length,
+      nativeQuestions: questionCalls, taskReports: reportCalls.length,
       workspaceCreates: approvals.filter(item => item.name === "workspace_create").length,
       workspaceReads: approvals.filter(item => item.name === "workspace_read").length,
       screenshots: screenshotNames.length,
     },
     phaseCompletions: finalResponses,
-    clarifications: accepted.clarifications,
+    recoveryCompletions: recoveryFinalResponses,
+    nativeQuestion: { question: clarificationQuestion, answer: clarificationAnswer, toolCallId: pendingQuestion.id, sessionId: waitingRun.target.sessionId, runId: waitingRun.runId, resumedSameRun: true },
+    reportCalls,
+    blocked: { taskId: blockedTaskId, runId: blockedTask.runs[0].runId, summary: blockedReason },
+    reportRecovery: { taskId: recoveryTask.id, sessionId: recoveryRun.target.sessionId, previousRunId: recoveryRun.runId, runId: reportRecoveredRun.runId, attemptId: reportRecoveredRun.id, followUp: recoveryFollowUp },
     phases: accepted.runs.map(run => ({ phase: run.phase, state: run.state, roleId: run.roleId, runId: run.runId, sessionId: run.target.sessionId, verdict: run.verdict, evidence: run.evidence ?? [], artifacts: run.artifacts ?? [] })),
     approvals, deliveryWorkspace, isolatedWorkspace: !!isolated[1],
     actualFile: { path: outputPath, artifactPath: actualFileArtifact, content: actualFileContent, sha256: createHash("sha256").update(actualFileContent).digest("hex"), verifiedAfterRestart: true },
@@ -394,11 +687,11 @@ try {
   };
   await writeFile(join(artifacts, "result.json"), JSON.stringify(report, null, 2));
   console.log("Kanban result:", JSON.stringify(report.counts), join(artifacts, "result.json"));
-  console.log("Kanban desktop passed: real activation, local SSE, workspace tools and native approvals, analysis/execution/review, human acceptance, restart persistence and screenshots.");
+  console.log("Kanban desktop passed: normal chat, native question and same-run resume, workspace approvals, report tools and missing-report composer recovery, human acceptance, restart persistence and screenshots.");
 } catch (error) {
   await mkdir(artifacts, { recursive: true });
-  if (page && !page.isClosed()) console.error("Task frontend layout:", JSON.stringify(await page.evaluate(() => {
-    const node = document.querySelector('.task-conversation-surface .plugin-frontend-surface');
+  if (page && !page.isClosed()) console.error("Native chat/board layout:", JSON.stringify(await page.evaluate(() => {
+    const node = document.querySelector('.standard-conversation, .plugin-workbench .plugin-frontend-surface');
     if (!node) return [];
     const rect = node.getBoundingClientRect(), ancestors = [];
     for (let parent = node; parent; parent = parent.parentElement) {
@@ -408,7 +701,7 @@ try {
     return {width: innerWidth, height: innerHeight, ancestors, points: [[rect.x + 10, rect.y + 10], [rect.right - 10, rect.bottom - 10], [rect.x + rect.width / 2, rect.y + rect.height / 2]].map(([x, y]) => document.elementFromPoint(x, y)?.className)};
   }), null, 2));
   const failureBoard = guestId && application ? await snapshot().catch(() => null) : null;
-  await writeFile(join(artifacts, "failure.json"), JSON.stringify({ error: error.stack ?? String(error), serverErrors, errors, approvals, finalResponses, board: failureBoard, requests }, null, 2));
+  await writeFile(join(artifacts, "failure.json"), JSON.stringify({ error: error.stack ?? String(error), serverErrors, errors, approvals, finalResponses, recoveryFinalResponses, questionCalls, reportCalls, board: failureBoard, requests }, null, 2));
   if (page && !page.isClosed()) await page.screenshot({ path: join(artifacts, "failure-desktop.png") }).catch(() => {});
   if (guestId && application) {
     await capture("failure").catch(() => {});
