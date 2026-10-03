@@ -1,0 +1,28 @@
+export interface NativeTranscript {
+  sessionId: string;
+  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; truncated?: boolean }[];
+  live?: { text: string; thinking: string; runId: string };
+  omittedMessages: number;
+}
+export interface NativeTurn {
+  id: string; sessionId: string; question: string; answer: string; messageIds: string[];
+  running: boolean; truncated: boolean;
+}
+
+/** Ephemeral projection only: the transcript remains owned by the host. */
+export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
+  const turns: NativeTurn[] = [];
+  let current: NativeTurn | undefined;
+  for (const message of transcript.messages) {
+    if (message.role === "user") {
+      current = { id: message.id, sessionId: transcript.sessionId, question: message.text, answer: "", messageIds: [message.id], running: false, truncated: !!message.truncated };
+      turns.push(current);
+    } else if (current) {
+      current.messageIds.push(message.id);
+      if (message.role === "assistant" && message.text) current.answer += `${current.answer ? "\n\n" : ""}${message.text}`;
+      current.truncated ||= !!message.truncated;
+    }
+  }
+  if (current && transcript.live) { current.running = true; current.answer += `${current.answer ? "\n\n" : ""}${transcript.live.text}`; }
+  return turns;
+}

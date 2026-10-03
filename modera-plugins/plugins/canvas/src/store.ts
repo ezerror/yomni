@@ -23,7 +23,8 @@ const documentSchema = graphSchema.extend({
   id: identity, projectId: identity, title: identity.refine(value => !/[\r\n]/.test(value)), revision: z.number().int().nonnegative(), updatedAt: z.number().finite().nonnegative(),
   roleId: identity, selection: selectionSchema.optional(), undo: z.array(graphSchema).max(20), redo: z.array(graphSchema).max(20), runs: z.array(executionSchema),
 }).strict();
-const stateSchema = z.object({ version: z.literal(1), documents: z.array(documentSchema).max(100) }).strict();
+const nativeLayoutSchema = z.object({ projectId: identity, sessionId: identity, positions: z.array(z.object({ id: identity, x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict()).max(1000) }).strict();
+const stateSchema = z.object({ version: z.literal(1), documents: z.array(documentSchema).max(100), nativeLayouts: z.array(nativeLayoutSchema).max(1000).optional() }).strict();
 
 export class CanvasStore {
   private state: CanvasState = { version: 1, documents: [] };

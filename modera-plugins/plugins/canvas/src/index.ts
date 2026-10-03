@@ -103,6 +103,29 @@ export const activate: PluginModule["activate"] = async host => {
       } }); changed();
     },
     ui: [{
+      id: "modera.canvas.conversation", slot: "workbench", frontend: "workbench",
+      actionLimits: { maxValueChars: 400000 },
+      workbench: { title: "Conversation map", icon: "box", order: -106, locales: { "zh-CN": { title: "会话画布" } } },
+      conversationView: { title: "Canvas", locales: { "zh-CN": { title: "画布" } } },
+      requiredPermissions: ["history.read", "storage.read", "storage.write"], actions: ["positions"],
+      async render(request, context) {
+        if (!context.projectId) throw new Error("Select a project");
+        const layout = (await store.read()).nativeLayouts?.find(item => item.projectId === context.projectId && item.sessionId === request.sessionId);
+        return { title: "Conversation map", data: { nativeConversation: true, positions: layout?.positions ?? [] }, children: [] };
+      },
+      async act(action, context, request) {
+        if (action.id !== "positions" || !context.projectId || !request.sessionId || context.sessionId !== request.sessionId) throw new Error("Native conversation binding required");
+        const positions = z.array(z.object({ id: z.string().min(1).max(200), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict()).max(1000).parse(JSON.parse(action.value ?? "[]"));
+        if (new Set(positions.map(item => item.id)).size !== positions.length) throw new Error("Duplicate layout identity");
+        await store.update(state => {
+          const layouts = state.nativeLayouts ??= [];
+          const current = layouts.find(item => item.projectId === context.projectId && item.sessionId === request.sessionId);
+          if (current) current.positions = positions;
+          else { if (layouts.length >= 1000) throw new Error("Maximum native layouts reached"); layouts.push({ projectId: context.projectId!, sessionId: request.sessionId, positions }); }
+        });
+        changed();
+      },
+    }, {
       id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
       actionLimits: { maxValueChars: 2000000, timeoutMs: 60000 },
       viewLimits: { maxChars: 10000000, maxValues: 120000 },

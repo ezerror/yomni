@@ -33,7 +33,7 @@ async function setup() {
   const host = { storagePath: path, signal: controller.signal, scopeSignal: () => controller.signal, scheduling: runtime, history,
     services: { "modera.subagents.roles": { call: vi.fn(async () => ({ roles })) } }, invalidateUi: vi.fn() };
   const contribution = await activate(host as unknown as PluginContext);
-  const ui = contribution!.ui![0] as PluginUiContribution;
+  const ui = contribution!.ui!.find(item => item.id === "modera.canvas.workbench") as PluginUiContribution;
   const context: ToolContext = { projectId: "project", sessionId: "", runId: "ui", signal: controller.signal };
   const request = { id: "modera.canvas.workbench", projectId: "project", sessionId: "", locale: "en" };
   const render = async (ctx = context) => (await ui.render(request, ctx)).data as CanvasData;
@@ -45,6 +45,20 @@ async function setup() {
   const edit = async (id: string, input: Record<string, unknown>) => { const document = await current(); await act(id, { canvasId: document.id, revision: document.revision, ...input }); };
   return { runtime, roles, history, host, controller, context, current, edit, act, render, store, contribution, path, setSnapshot: (value: ScheduledRunSnapshot) => { snapshot = value; } };
 }
+
+test("native layouts persist identity and position only, without replacing legacy documents", async () => {
+  const s = await setup();
+  const ui = s.contribution!.ui!.find(item => item.id === "modera.canvas.conversation")!;
+  const request = { id: ui.id, sessionId: "native", projectId: "project", locale: "en" };
+  const context = { ...s.context, sessionId: "native" };
+  await ui.act!({ id: "positions", value: JSON.stringify([{ id: "user-message", x: 10, y: 20 }]) }, context, request);
+  expect((await ui.render(request, context)).data).toEqual({ nativeConversation: true, positions: [{ id: "user-message", x: 10, y: 20 }] });
+  await s.store.initialize();
+  const saved = await s.store.read();
+  expect(saved.documents).toHaveLength(1);
+  expect(JSON.stringify(saved.nativeLayouts)).not.toContain("answer");
+  await expect(ui.act!({ id: "positions", value: "[]" }, s.context, request)).rejects.toThrow("binding");
+});
 
 test("graph mutations persist, undo/redo preserve content, stale revisions and cross-project writes fail", async () => {
   const h = await setup();

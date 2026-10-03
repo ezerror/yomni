@@ -22,7 +22,8 @@ export interface CanvasDocument extends CanvasGraph {
   roleId: string; selection?: ScheduledRunTarget["selection"];
   undo: CanvasGraph[]; redo: CanvasGraph[]; runs: CanvasExecution[];
 }
-export interface CanvasState { version: 1; documents: CanvasDocument[] }
+export interface NativeLayout { projectId: string; sessionId: string; positions: { id: string; x: number; y: number }[] }
+export interface CanvasState { version: 1; documents: CanvasDocument[]; nativeLayouts?: NativeLayout[] }
 export interface CanvasPreview { prompt: string; context: ScheduledContextInput; hash: string; estimatedTokens: number; warnings: string[] }
 export interface CanvasExecutionView extends Omit<CanvasExecution, "input" | "prompt"> {}
 export interface CanvasDocumentView extends Omit<CanvasDocument, "undo" | "redo" | "runs"> {

@@ -9,6 +9,7 @@ import type { CanvasData, CanvasDocument, CanvasExecutionView, CanvasNode, Canva
 import "@xyflow/react/dist/style.css";
 import "@modera/ui/styles.css";
 import "./style.css";
+import { NativeCanvas } from "./native";
 
 type Translate = (cn: string, en: string) => string;
 type FlowData = { node: CanvasNode; run?: CanvasExecutionView; stale: boolean; zh: boolean; busy: boolean; editingDisabled: boolean; edit(): void; collapse(): void; conversation(): void };
@@ -191,4 +192,8 @@ function CanvasApp() {
 function ContextPreview({ preview, t }: { preview: CanvasPreview; t: Translate }) {
   return <section className="cv-context"><h3>{t("选定上下文", "Selected context")} <span>~{preview.estimatedTokens} tokens</span></h3>{preview.warnings.map((text, index) => <Notice key={index} text={text} />)}{preview.context.sources.map((source, index) => <details key={source.id}><summary><span>{index + 1}. {source.title}</span><small>{source.kind}</small></summary><pre>{source.text}</pre></details>)}{!preview.context.sources.length && <span className="cv-muted">{t("无上游内容", "No upstream context")}</span>}<details><summary>{t("当前请求", "Current request")}</summary><pre>{preview.prompt}</pre></details><span className="cv-audit">{preview.hash.slice(0, 16)}</span></section>;
 }
-mountPlugin(<ReactFlowProvider><CanvasApp /></ReactFlowProvider>);
+function CanvasSurface() {
+  const { snapshot } = usePluginSnapshot();
+  return snapshot?.view.data && (snapshot.view.data as { nativeConversation?: boolean }).nativeConversation ? <NativeCanvas snapshot={snapshot} /> : <CanvasApp />;
+}
+mountPlugin(<ReactFlowProvider><CanvasSurface /></ReactFlowProvider>);
