@@ -4,7 +4,8 @@ import { frontend } from "@modera/plugin-sdk/react";
 import { LoaderCircle, MessageCircle } from "lucide-react";
 import { Button, UiProvider } from "@modera/ui";
 import type { PluginSurfaceSnapshot } from "@modera/plugin-sdk";
-import { nativeTurns, type NativeTranscript, type NativeTurn } from "../src/native-turns";
+import { type NativeTranscript, type NativeTurn } from "../src/native-turns";
+import { projectMap, turnKey } from "../src/project-map";
 
 type TurnNode = Node<{ turn: NativeTurn; zh: boolean; focus(): void }, "turn">;
 function TurnCard({ data, selected }: NodeProps<TurnNode>) {
@@ -23,18 +24,21 @@ export function NativeCanvas({ snapshot }: { snapshot: PluginSurfaceSnapshot }) 
 function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   useEffect(() => { void frontend().ready().catch(() => {}); }, []);
   const transcript = (snapshot as PluginSurfaceSnapshot & { conversation?: NativeTranscript }).conversation;
-  const positions = (snapshot.view.data as { positions?: { id: string; x: number; y: number }[] }).positions ?? [];
-  const turns = useMemo(() => transcript ? nativeTurns(transcript) : [], [transcript]);
+  const data = snapshot.view.data as { positions?: { id: string; x: number; y: number }[]; transcripts?: NativeTranscript[]; warnings?: string[] };
+  const positions = data.positions ?? [];
+  const graph = useMemo(() => projectMap(data.transcripts ?? [], transcript), [data.transcripts, transcript]);
+  const turns = graph.turns;
   const [nodes, setNodes] = useState<TurnNode[]>([]);
   const [error, setError] = useState("");
   const flow = useReactFlow();
   const zh = snapshot.locale.startsWith("zh");
-  const focus = (id: string) => void frontend().focusConversationMessage(id).catch(cause => setError(String(cause)));
+  const focus = (turn: NativeTurn) => void frontend().focusConversationMessage(turn.id, turn.sessionId).catch(cause => setError(String(cause)));
   useEffect(() => {
     setNodes(current => turns.map((turn, index) => {
-      const saved = positions.find(position => position.id === turn.id);
-      const existing = current.find(node => node.id === turn.id);
-      return { id: turn.id, type: "turn", position: existing?.position ?? (saved ? { x: saved.x, y: saved.y } : { x: 100, y: index * 340 }), data: { turn, zh, focus: () => focus(turn.id) }, ...(existing?.selected ? { selected: true } : {}) };
+      const id = turnKey(turn);
+      const saved = positions.find(position => position.id === id);
+      const existing = current.find(node => node.id === id);
+      return { id, type: "turn", position: existing?.position ?? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!), data: { turn, zh, focus: () => focus(turn) }, ...(existing?.selected ? { selected: true } : {}) };
     }));
   }, [turns, transcript?.sessionId, zh]);
   const nodeKey = nodes.map(node => node.id).join(":");
@@ -43,12 +47,13 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     const timer = setTimeout(() => void flow.fitView({ padding: 0.18, maxZoom: 1, duration: 180 }), 100);
     return () => clearTimeout(timer);
   }, [nodeKey, flow]);
-  const edges = turns.slice(1).map((turn, index) => ({ id: `${turns[index]!.id}:${turn.id}`, source: turns[index]!.id, target: turn.id }));
+  const edges = graph.edges.map(edge => ({ ...edge, style: { stroke: edge.branch ? "#b2832e" : "#5d7bb3", strokeWidth: 1.5 } }));
   const style = Object.fromEntries(Object.entries(snapshot.theme?.colors ?? {}).filter(([, value]) => value !== undefined).map(([key, value]) => [`--mu-${key}`, value])) as CSSProperties;
   return <UiProvider className="cv-scope" density="compact" theme={snapshot.theme?.mode ?? "light"} accent={snapshot.theme?.accent ?? "#3978f6"} locale={zh ? "zh-CN" : "en"} style={style}><div className="cv-native-map cv-flow">
     {error && <div role="alert" className="cv-error">{error}</div>}
+    {data.warnings?.map(warning => <div role="status" className="cv-warning" key={warning}>{warning}</div>)}
     {!!transcript?.omittedMessages && <div role="status" className="cv-warning">{zh ? "部分历史未在画布展示，请查看原生会话。" : "Some history is not shown; consult the native conversation."}</div>}
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} nodesConnectable={false} onNodeClick={(_event, node) => focus(node.id)} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} nodesConnectable={false} onNodeClick={(_event, node) => focus(node.data.turn)} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
       const next = nodes.map(item => item.id === node.id ? node : item);
       void frontend().action("positions", JSON.stringify(next.map(item => ({ id: item.id, x: item.position.x, y: item.position.y })))).catch(cause => setError(String(cause)));
     }} fitView fitViewOptions={{ maxZoom: 1 }} minZoom={0.15} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}><Background /><Controls showInteractive={false} /></ReactFlow>

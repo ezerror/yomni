@@ -9,9 +9,8 @@
   "icon": "box",
   "activationScope": "global",
   "main": "dist/index.cjs",
-  "permissions": ["storage.read", "storage.write", "history.read", "runs.schedule", "runs.delegate", "runs.observe"],
-  "dependencies": [{"id": "modera.subagents", "version": "0.1.0"}, {"id": "modera.interaction", "version": "0.1.0"}],
-  "consumes": {"modera.subagents.roles": {"apiVersion": 1}},
+  "permissions": ["storage.read", "storage.write", "history.read"],
+  "dependencies": [{"id": "modera.interaction", "version": "0.1.0"}],
   "extensions": ["workbench"],
   "frontends": {"workbench": {"root": "dist/ui", "entry": "index.html"}},
   "locales": {"zh-CN": {"name": "思维画布", "description": "整理对话与资料，连接分支，选择上下文并在原生会话中执行。"}}

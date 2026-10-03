@@ -23,7 +23,8 @@ export interface CanvasDocument extends CanvasGraph {
   undo: CanvasGraph[]; redo: CanvasGraph[]; runs: CanvasExecution[];
 }
 export interface NativeLayout { projectId: string; sessionId: string; positions: { id: string; x: number; y: number }[] }
-export interface CanvasState { version: 1; documents: CanvasDocument[]; nativeLayouts?: NativeLayout[] }
+export interface ProjectMap { projectId: string; sessionIds: string[]; positions: { id: string; x: number; y: number }[] }
+export interface CanvasState { version: 1; documents: CanvasDocument[]; nativeLayouts?: NativeLayout[]; projectMaps?: ProjectMap[] }
 export interface CanvasPreview { prompt: string; context: ScheduledContextInput; hash: string; estimatedTokens: number; warnings: string[] }
 export interface CanvasExecutionView extends Omit<CanvasExecution, "input" | "prompt"> {}
 export interface CanvasDocumentView extends Omit<CanvasDocument, "undo" | "redo" | "runs"> {

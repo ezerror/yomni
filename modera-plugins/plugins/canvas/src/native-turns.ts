@@ -1,4 +1,5 @@
 export interface NativeTranscript {
+  branchedFrom?: { sessionId: string; messageId: string; inheritedUserMessageIds: readonly string[] };
   sessionId: string;
   messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; truncated?: boolean }[];
   live?: { text: string; thinking: string; runId: string };
