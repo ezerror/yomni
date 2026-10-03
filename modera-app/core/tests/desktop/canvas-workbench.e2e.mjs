@@ -87,6 +87,27 @@ try {
   await expect(page.locator(".workspace > .composer-with-accessory")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
   const rootState = await snapshot(), sourceId = rootState.conversation.sessionId;
+  stage = "native-workspace-projection";
+  const rootWorkspace = await page.evaluate(({projectId,sessionId}) => window.modera.conversations.workspace(projectId,sessionId),{projectId:rootState.view.data.projectId,sessionId:sourceId});
+  assert.equal(rootWorkspace.ok,true);
+  const expectedRootWorkspace = rootState.view.data.projectId === "independent" ? join(data,"conversation-workspaces",sourceId) : project;
+  assert.equal(rootWorkspace.value.path,expectedRootWorkspace);
+  assert.equal(rootWorkspace.value.source,rootState.view.data.projectId === "independent" ? "session" : "project");
+  await expect(page.locator(".native-workbench-directory")).toHaveAttribute("title",expectedRootWorkspace);
+  const crossProjectWorkspace = await page.evaluate(({projectId,sessionId}) => window.modera.conversations.workspace(projectId,sessionId),{projectId:rootState.view.data.projectId === "independent" ? "default" : "independent",sessionId:sourceId});
+  assert.equal(crossProjectWorkspace.ok,false);
+  const unknownWorkspace = await page.evaluate(projectId => window.modera.conversations.workspace(projectId,"11111111-1111-4111-8111-111111111111"),rootState.view.data.projectId);
+  assert.equal(unknownWorkspace.ok,false);
+  const independentWorkspace = await page.evaluate(async () => {
+    const created = await window.modera.conversations.create(null);
+    if (!created.ok) throw Error(created.error.message);
+    const workspace = await window.modera.conversations.workspace("independent",created.value.id);
+    return {sessionId:created.value.id,workspace};
+  });
+  assert.equal(independentWorkspace.workspace.ok,true);
+  assert.equal(independentWorkspace.workspace.value.source,"session");
+  assert.ok(independentWorkspace.workspace.value.path.endsWith(independentWorkspace.sessionId));
+  assert.notEqual(independentWorkspace.workspace.value.path,project);
   await page.getByText("Keep", { exact: true }).click();
   await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
   await expect.poll(async () => (await record(sourceId)).value.run.status).toBe("completed");
@@ -173,6 +194,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   assert.equal(await page.evaluate(() => { const panel = document.querySelector(".native-detail-shell").getBoundingClientRect(); const footer = document.querySelector(".native-detail-footer").getBoundingClientRect(); return footer.top >= panel.top && footer.bottom <= panel.bottom + 1; }), true);
   await page.screenshot({ path: join(artifacts, "narrow-native-details.png") });
+  assert.equal(await page.evaluate(() => Array.from(document.querySelectorAll('.native-workbench > .topbar .mu-chat-toolbar-button')).every(button=>button.getBoundingClientRect().height<=36)),true);
   await composer.fill("Preserve this follow-up draft.");
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await expect(composer).toBeHidden();
@@ -811,6 +833,7 @@ try {
   for (const region of materialSelectionImage.ink) assert.ok(region.pixels>20,`Reader region did not paint: ${region.selector}`);
   await inspect("document.querySelector('.cv-material-reader button[aria-label=\"解释选区\"]').click()");
   await expect.poll(nodes).toBe(5);
+  await expect.poll(async ()=>(await snapshot())?.conversation?.messages.some(message=>message.role==="user" && message.text.includes("请解释以下材料选区"))).toBe(true);
   const selectionSessionId = (await snapshot()).conversation.sessionId;
   await expect.poll(async ()=>(await record(selectionSessionId)).value?.messages?.some(message=>message.role==="user" && message.content.includes("请解释以下材料选区"))).toBe(true);
   const selectedMaterialPrompt = (await record(selectionSessionId)).value.messages.filter(message=>message.role==="user").at(-1).content;
