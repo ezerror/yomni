@@ -5,6 +5,7 @@ import { resolve, join, sep } from "node:path";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
+import { makePdf, makeDocx } from "../attachment-files.ts";
 
 const root = await mkdtemp(join(tmpdir(), "modera-project-canvas-"));
 const data = join(root, "profile"), project = join(root, "project");
@@ -344,6 +345,21 @@ try {
   await expect.poll(async () => (await record(independentId)).value.run.status).toBe("completed");
   const droppedUser = (await record(independentId)).value.messages.filter(message => message.role === "user").at(-1);
   assert.equal(droppedUser.attachments[0].name, "Canvas evidence.txt");
+  const extracted = await page.evaluate(id => window.modera.attachments.extract(id), droppedUser.attachments[0].id);
+  assert.equal(extracted.text, "Verified canvas evidence.");
+  assert.equal(extracted.format, "text");
+  assert.match(extracted.revision, /^[0-9a-f]{64}$/);
+  assert.equal("path" in extracted.attachment, false);
+  const documentFiles = [{ name: "Native evidence.pdf", bytes: [...makePdf("Verified PDF evidence")] }, { name: "Native evidence.docx", bytes: [...await makeDocx("Verified Word evidence")] }];
+  const parsedDocuments = await page.evaluate(async files => {
+    const attachments = await window.modera.attachments.upload(files.map(file=>({name:file.name,bytes:new Uint8Array(file.bytes)})));
+    const results = [];
+    for (const attachment of attachments) results.push(await window.modera.attachments.extract(attachment.id));
+    return results;
+  }, documentFiles);
+  assert.equal(parsedDocuments[0].text,"[Page 1]\nVerified PDF evidence");
+  assert.equal(parsedDocuments[0].pages,1);
+  assert.equal(parsedDocuments[1].text,"Verified Word evidence\n\n");
   await expect.poll(() => inspect("document.querySelector('.cv-material h3')?.textContent")).toBe("Canvas evidence.txt");
   const droppedKey = `${independentId}:${droppedUser.id}`;
   await expect.poll(async () => (await snapshot()).view.data.positions.find(position => position.id === droppedKey)).toEqual({id:droppedKey,x:pendingDrop.x,y:pendingDrop.y});
