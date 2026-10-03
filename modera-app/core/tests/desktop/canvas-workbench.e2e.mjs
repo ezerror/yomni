@@ -651,6 +651,45 @@ try {
   const preservedSource = await inspect(`window.moderaPlugin.materials.extract(${JSON.stringify(removedMaterialId)})`);
   assert.equal(preservedSource.text,"Empty canvas material evidence.");
   assert.equal(requests.length,requestsBeforeChangedSource);
+  stage = "standalone-material-native-request";
+  for (const [index,name,evidence] of [[0,"Independent material.pdf","Independent PDF material"],[1,"Independent material.docx","Independent DOCX material"]]) {
+    await page.getByRole("button",{name:"独立新问题",exact:true}).click();
+    await composer.fill("@Independent");
+    await page.getByRole("option").filter({has:page.getByText(name,{exact:true})}).first().click();
+    await expect(page.locator(".composer-mentions pre")).toContainText(evidence);
+    await composer.press("Enter");
+    await expect(page.locator(".attachment-chip").filter({hasText:name})).toBeVisible();
+    await composer.fill(`Analyze independent material ${index+1}`);
+    await composer.press("Enter");
+    await expect.poll(nodes).toBe(3+index);
+    const nativeId = (await snapshot()).conversation.sessionId;
+    const nativePrompt = (await record(nativeId)).value.messages.filter(message=>message.role==="user").at(-1).content;
+    assert.ok(nativePrompt.includes(evidence));
+    assert.ok(nativePrompt.includes(`Material: ${name}`));
+    assert.match(nativePrompt,/Source revision: [a-f0-9]{64}/);
+    assert.ok(JSON.stringify(requests.at(-1)).includes(evidence));
+    await expect(page.getByRole("region",{name:"Keep the selected evidence?",exact:true})).toBeVisible();
+    await page.getByText("Keep",{exact:true}).click();
+    await page.getByRole("button",{name:/提交|确认|Submit|Confirm/}).last().click();
+    await expect.poll(async ()=>(await record(nativeId)).value.run.status).toBe("completed");
+    assert.equal((await snapshot()).view.data.canvasId,materialCanvasState.view.data.canvasId);
+  }
+  stage = "standalone-material-removed-reference-rejection";
+  await page.getByRole("button",{name:"独立新问题",exact:true}).click();
+  await composer.fill("@Independent");
+  await page.getByRole("option").filter({has:page.getByText("Independent material.pdf",{exact:true})}).first().click();
+  await expect(page.locator(".composer-mentions pre")).toContainText("Independent PDF material");
+  await composer.press("Enter");
+  const referencedPdfId = materialCanvasState.view.data.materials[1].attachmentId;
+  await inspect(`document.querySelector('[data-id="standalone:${referencedPdfId}"] button[aria-label="移出画布"]').click()`);
+  await expect.poll(nodes).toBe(3);
+  const beforeRemovedSend = requests.length;
+  await composer.fill("Do not send removed independent material");
+  await composer.press("Enter");
+  await expect(page.locator(".native-detail-shell .run-error")).toContainText("unavailable");
+  await expect(composer).toHaveValue("Do not send removed independent material");
+  assert.equal(requests.length,beforeRemovedSend);
+  assert.equal((await snapshot()).view.data.transcripts.length,2);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
