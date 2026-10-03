@@ -770,7 +770,9 @@ try {
   await inspect("document.querySelector('.cv-material-reader button[aria-label=\"总结材料\"]').click()");
   await expect.poll(nodes).toBe(4);
   await expect(page.locator(".native-detail-shell")).toBeVisible();
+  await expect.poll(async ()=>(await snapshot())?.conversation?.messages.some(message=>message.role==="user" && message.text.includes("请总结材料"))).toBe(true);
   const summarySessionId = (await snapshot()).conversation.sessionId;
+  await expect.poll(async ()=>(await record(summarySessionId)).value?.messages?.some(message=>message.role==="user" && message.content.includes("请总结材料"))).toBe(true);
   const summaryNative = (await record(summarySessionId)).value;
   assert.equal(summaryNative.delegationSource,undefined);
   assert.equal(summaryNative.scheduledSource,undefined);
@@ -861,9 +863,10 @@ try {
   await expect.poll(async ()=>(await record(receipt.sessionId)).value.run.status).toBe("cancelled");
   stage = "material-source-canvas-restore";
   await inspect(`window.moderaPlugin.action('canvas.create',JSON.stringify({title:'Source links isolation'}))`);
-  await expect.poll(async ()=>(await snapshot()).view.data.materialSources?.length).toBe(0);
+  await expect.poll(async ()=>(await snapshot())?.view.data.materialSources?.length).toBe(0);
   await inspect(`window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(materialCanvasState.view.data.canvasId)}}))`);
-  await expect.poll(async ()=>(await snapshot()).view.data.materialSources?.length).toBe(2);
+  await expect.poll(async ()=>(await snapshot())?.view.data.canvasId).toBe(materialCanvasState.view.data.canvasId);
+  await expect.poll(async ()=>(await snapshot())?.view.data.materialSources?.length).toBe(2);
   await expect.poll(() => inspect("document.querySelectorAll('.react-flow__edge[data-id^=\"material-source:\"]').length")).toBe(2);
   await expect.poll(() => inspect("Array.from(document.querySelectorAll('.react-flow__edge[data-id^=\"material-source:\"] .react-flow__edge-path')).every(path=>path.getTotalLength()>0)")).toBe(true);
   await inspect("document.querySelector('.react-flow__controls-fitview').click()");
@@ -957,6 +960,59 @@ try {
   assert.equal(requests.length,beforeAutomaticFailure+1);
   await page.getByRole("button",{name:"停止",exact:true}).click();
   await expect.poll(async ()=>(await record(afterDismissal.sessionId)).value.run.status).toBe("cancelled");
+  stage = "material-source-recovery";
+  const recoveryAttachmentId = (await snapshot()).view.data.materials[0].attachmentId;
+  const requestsBeforeRecovery = requests.length;
+  await page.getByRole("button",{name:"主页",exact:true}).click();
+  await expect(page.locator(".workspace.native-workbench")).toHaveCount(0);
+  const recoveryCanvas = await page.evaluate(async ({projectId,attachmentId}) => {
+    const request = {id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN"};
+    const canvas = await window.modera.plugins.uiRequest({...request,action:{id:"canvas.create",value:JSON.stringify({title:"Recovery canvas"})}});
+    const canvasId = canvas.data.canvasId;
+    await window.modera.plugins.uiRequest({...request,action:{id:"materials.add",value:JSON.stringify({canvasId,attachmentIds:[attachmentId],x:0,y:0})}});
+    await window.modera.plugins.uiRequest({...request,action:{id:"materials.claim",value:JSON.stringify({canvasId,attachmentId})}});
+    return canvas;
+  },{projectId:rootState.view.data.projectId,attachmentId:recoveryAttachmentId});
+  await nav.getByRole("button",{name:"思维画布",exact:true}).click();
+  await expect.poll(async ()=>(await snapshot())?.view.data.materials?.[0]?.summary?.state).toBe("claimed");
+  assert.equal(requests.length,requestsBeforeRecovery);
+  const recoveryMaterial = await inspect(`window.moderaPlugin.materials.extract(${JSON.stringify(recoveryAttachmentId)})`);
+  const recoveryReceipt = await inspect(`window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(recoveryCanvas.data.canvasId)},content:'Recover material linkage',sourceMaterial:{id:${JSON.stringify(recoveryAttachmentId)},revision:${JSON.stringify(recoveryMaterial.revision)}},references:[{providerId:'modera.canvas.materials',resourceId:${JSON.stringify(JSON.stringify({canvasId:recoveryCanvas.data.canvasId,attachmentId:recoveryAttachmentId}))},title:'Recovery material'}]})`);
+  await expect(page.getByRole("region",{name:"Keep the selected evidence?",exact:true})).toBeVisible();
+  const recoverySource = {attachmentId:recoveryAttachmentId,sessionId:recoveryReceipt.sessionId,messageId:recoveryReceipt.messageId,revision:recoveryMaterial.revision};
+  const badLink = await inspect(`window.moderaPlugin.action('materials.link',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)},...${JSON.stringify(recoverySource)},messageId:'unknown-turn'})).then(()=>null,error=>String(error))`);
+  assert.ok(badLink.includes("question unavailable"));
+  await inspect(`window.moderaPlugin.action('materials.attention',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)},attachmentId:${JSON.stringify(recoveryAttachmentId)},error:'Source link failed after native startup',source:${JSON.stringify(recoverySource)}}))`);
+  await expect.poll(async ()=>(await snapshot())?.view.data.materials?.[0]?.summary?.state).toBe("attention");
+  assert.deepEqual((await snapshot()).view.data.materials[0].summary.source,recoverySource);
+  await page.getByRole("button",{name:"关闭会话详情",exact:true}).click();
+  await inspect(`document.querySelector('[data-id="standalone:${recoveryAttachmentId}"] button[aria-label="阅读材料"]').click()`);
+  await expect.poll(() => inspect("document.querySelector('.cv-material-reader pre')?.textContent")).toContain("First automatic summary evidence.");
+  await expect.poll(() => inspect("document.querySelector('button[aria-label=\"恢复来源连线\"]') !== null")).toBe(true);
+  const recoveryImage = await application.evaluate(async ({BrowserWindow}) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) if (view.getVisible() && view.webContents?.getURL().startsWith('df-plugin-ui:') && await view.webContents.executeJavaScript("document.querySelector('button[aria-label=\"恢复来源连线\"]') !== null")) {
+      await view.webContents.capturePage(); await new Promise(resolve=>setTimeout(resolve,250));
+      return (await view.webContents.capturePage()).toPNG({scaleFactor:1}).toString('base64');
+    }
+  });
+  assert.ok(recoveryImage);
+  await writeFile(join(artifacts,"material-source-recovery.png"),Buffer.from(recoveryImage,"base64"));
+  await inspect("document.querySelector('button[aria-label=\"恢复来源连线\"]').click()");
+  await expect.poll(async ()=>(await snapshot())?.view.data.materials?.[0]?.summary?.state).toBe("started");
+  assert.deepEqual((await snapshot()).view.data.materialSources,[recoverySource]);
+  assert.equal(requests.length,requestsBeforeRecovery+1);
+  await expect.poll(nodes).toBe(2);
+  await inspect("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await inspect(`document.querySelector('[data-id="${recoveryReceipt.sessionId}:${recoveryReceipt.messageId}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
+  await page.getByRole("button",{name:"停止",exact:true}).click();
+  await expect.poll(async ()=>(await record(recoveryReceipt.sessionId)).value.run.status).toBe("cancelled");
+  await inspect(`window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(automaticCanvas.data.canvasId)}}))`);
+  await expect.poll(async ()=>(await snapshot())?.view.data.canvasId).toBe(automaticCanvas.data.canvasId);
+  await inspect(`window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(recoveryCanvas.data.canvasId)}}))`);
+  await expect.poll(async ()=>(await snapshot())?.view.data.canvasId).toBe(recoveryCanvas.data.canvasId);
+  assert.deepEqual((await snapshot()).view.data.materialSources,[recoverySource]);
+  assert.equal(requests.length,requestsBeforeRecovery+1);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
