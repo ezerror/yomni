@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { nativeTurns } from "../src/native-turns";
+import { nativeTurns, nativeTurnTitle } from "../src/native-turns";
 
 test("native user messages automatically become nodes and assistant/tool activity stays in its turn", () => {
   const transcript = { sessionId: "real", omittedMessages: 0, messages: [
@@ -16,4 +16,13 @@ test("native user messages automatically become nodes and assistant/tool activit
 });
 test("deleted source messages remove their projection; no synthetic question is created for tool output", () => {
   expect(nativeTurns({ sessionId: "real", omittedMessages: 0, messages: [{ id: "tool", role: "tool", text: "result" }] })).toEqual([]);
+});
+
+test("compact titles omit appended context visually without changing the authoritative question", () => {
+  const question = "Analyze the source\r\n\r\n[Context: material]\nFull material evidence";
+  const turn = nativeTurns({ sessionId: "real", omittedMessages: 0, messages: [{ id: "user", role: "user", text: question }] })[0]!;
+  expect(nativeTurnTitle(turn)).toBe("Analyze the source");
+  expect(turn.question).toBe(question);
+  expect(nativeTurnTitle({ question: "x".repeat(400) })).toHaveLength(200);
+  expect(nativeTurnTitle({ question: "  First line\nAnother part of a genuine multiline question" })).toBe("First line");
 });

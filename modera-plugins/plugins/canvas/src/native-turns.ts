@@ -13,6 +13,11 @@ export interface NativeTurn {
   attachments?: readonly NativeAttachment[];
 }
 
+/** Compact label only; never replace the full question used by native context compilation. */
+export function nativeTurnTitle(turn: Pick<NativeTurn, "question">): string {
+  return (turn.question.trim().split(/\r?\n/, 1)[0] ?? "").slice(0, 200);
+}
+
 /** Ephemeral projection only: the transcript remains owned by the host. */
 export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
   const turns: NativeTurn[] = [];

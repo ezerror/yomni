@@ -154,3 +154,5 @@ body { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
 .cv-material footer span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-material footer span:last-child { flex-shrink: 0; white-space: nowrap; }
 .cv-material header .cv-icon:last-child:not(:only-of-type) { margin-left: 0; }
+.cv-material-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; }
+.cv-material-actions .mu-button { min-width: 104px; min-height: 32px; }

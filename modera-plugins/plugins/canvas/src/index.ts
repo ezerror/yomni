@@ -5,7 +5,7 @@ import type { HistoryConversationPage, PluginModule, ToolContext } from "@modera
 import { CanvasStore } from "./store";
 import { restoreNativeDisplay, updateNativeDisplay } from "./native-display-history";
 import type { NativeTranscript } from "./native-turns";
-import { nativeTurns } from "./native-turns";
+import { nativeTurns, nativeTurnTitle } from "./native-turns";
 import { projectMap, turnKey } from "./project-map";
 import { compileNativeContext, selectNativeContext, validateNativeReferences, type NativeAttachmentEvidence } from "./native-references";
 import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
@@ -61,7 +61,7 @@ export const activate: PluginModule["activate"] = async host => {
       }
     }
     const { text } = compileNativeContext(graph.turns, graph.edges, canvas.references ?? [], targetId, attachments);
-    return { text, title: graph.turns.find(turn => turn.sessionId === source.sessionId && turn.id === source.messageId)!.question.slice(0, 200), revision: createHash("sha256").update(text).digest("hex"), truncated: false };
+    return { text, title: nativeTurnTitle(graph.turns.find(turn => turn.sessionId === source.sessionId && turn.id === source.messageId)!), revision: createHash("sha256").update(text).digest("hex"), truncated: false };
   }
   async function resolveMaterial(resourceId: string | undefined, context: ToolContext) {
     const source = z.object({ canvasId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict().parse(JSON.parse(resourceId ?? "{}"));
@@ -92,7 +92,7 @@ export const activate: PluginModule["activate"] = async host => {
         for (const turn of nativeTurns(transcript)) {
           if (transcript.branchedFrom?.inheritedUserMessageIds.includes(turn.id)) continue;
           if (!turn.question.toLocaleLowerCase().includes(query)) continue;
-          items.push({ id: JSON.stringify({ canvasId: canvas.id, sessionId, messageId: turn.id }), title: turn.question.slice(0, 200), description: canvas.title });
+          items.push({ id: JSON.stringify({ canvasId: canvas.id, sessionId, messageId: turn.id }), title: nativeTurnTitle(turn), description: canvas.title });
           if (items.length >= 50) return { items };
         }
       }
@@ -135,8 +135,8 @@ export const activate: PluginModule["activate"] = async host => {
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
-    conversationView: { title: "Canvas", placement: "workbench", materials: true, materialDropAction: "materials.add", locales: { "zh-CN": { title: "画布" } } },
-    requiredPermissions: ["history.read", "storage.read", "storage.write"],
+    conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", locales: { "zh-CN": { title: "画布" } } },
+    requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate"],
     actionLimits: { maxValueChars: 400000 }, actions: ["materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
@@ -186,10 +186,10 @@ export const activate: PluginModule["activate"] = async host => {
         try {
           const resourceId = JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id });
           const compiled = await resolveNode(resourceId, context);
-          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId, title: turn.question.slice(0, 200) || "Canvas node", revision: compiled.revision } });
+          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId, title: nativeTurnTitle(turn) || "Canvas node", revision: compiled.revision } });
         } catch (cause) {
           warnings.push(String(cause));
-          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: turn.question.slice(0, 200) || "Canvas node", revision: "unavailable" } });
+          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: nativeTurnTitle(turn) || "Canvas node", revision: "unavailable" } });
         }
       }
       return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
