@@ -7,6 +7,30 @@ import { AttachmentService } from "../apps/desktop/src/main/extensions/attachmen
 import { extractAttachmentText, MAX_EXTRACTED_CHARS } from "../apps/desktop/src/main/extensions/attachment-text";
 import { makePdf as pdf, makeDocx as docx } from "./attachment-files";
 
+test("native reads pass cancellation to extraction and cancelled results never populate the cache", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-extracted-cancel-"));
+  try {
+    const controller = new AbortController();
+    let calls = 0;
+    const service = new AttachmentService(root, async (metadata, bytes, signal) => {
+      calls++;
+      if (calls === 1) {
+        expect(signal).toBe(controller.signal);
+        controller.abort();
+      }
+      return extractAttachmentText(metadata, bytes);
+    });
+    const attachment = await service.upload("Evidence.txt", Buffer.from("Actual source"));
+    await expect(service.read(attachment.id, 0, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(await service.extract(attachment.id)).toMatchObject({ text: "Actual source" });
+    expect(calls).toBe(2);
+    await service.extract(attachment.id);
+    expect(calls).toBe(2);
+    await expect(service.extract(attachment.id, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(calls).toBe(2);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("native attachment text has provenance and does not expose a file path", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-extracted-"));
   try {
