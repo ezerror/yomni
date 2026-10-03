@@ -27,7 +27,8 @@ export interface ProjectMap { projectId: string; sessionIds: string[]; positions
 export interface NativeReference { source: string; target: string; depth: "node" | "full"; excluded: boolean }
 export interface NativeDisplayState { positions: ProjectMap["positions"]; collapsedNodeIds: string[] }
 export interface NativeMaterial { attachmentId: string; x: number; y: number }
-export interface NativeCanvas extends ProjectMap { id: string; title: string; createdAt: number; updatedAt: number; archived: boolean; materials?: NativeMaterial[]; undoDisplay?: NativeDisplayState[]; redoDisplay?: NativeDisplayState[]; viewport?: { x: number; y: number; zoom: number }; references?: NativeReference[]; pendingContinuation?: { source: string; x: number; y: number; knownNodeIds: string[] } }
+export interface NativeMaterialSource { attachmentId: string; sessionId: string; messageId: string; revision: string }
+export interface NativeCanvas extends ProjectMap { id: string; title: string; createdAt: number; updatedAt: number; archived: boolean; materials?: NativeMaterial[]; materialSources?: NativeMaterialSource[]; undoDisplay?: NativeDisplayState[]; redoDisplay?: NativeDisplayState[]; viewport?: { x: number; y: number; zoom: number }; references?: NativeReference[]; pendingContinuation?: { source: string; x: number; y: number; knownNodeIds: string[] } }
 export interface CanvasState { version: 1; documents: CanvasDocument[]; nativeLayouts?: NativeLayout[]; projectMaps?: ProjectMap[]; nativeCanvases?: NativeCanvas[]; activeCanvases?: { projectId: string; canvasId: string }[] }
 export interface CanvasPreview { prompt: string; context: ScheduledContextInput; hash: string; estimatedTokens: number; warnings: string[] }
 export interface CanvasExecutionView extends Omit<CanvasExecution, "input" | "prompt"> {}

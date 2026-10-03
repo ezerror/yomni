@@ -36,6 +36,42 @@ test("has one project workbench and no conversation-topbar entry or separate exe
   expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
 });
 
+test("material provenance links persist exact native questions, deduplicate and remain canvas scoped", async () => {
+  const f = await setup(), initial = (await f.render("one")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "one", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const attachmentId = "22222222-2222-4222-8222-222222222222", revision = "a".repeat(64);
+  const readHistory = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => {
+    if (command.action === "material") {
+      if (command.attachmentId !== attachmentId || context.projectId !== "p") throw new Error("Material source unavailable");
+      return { id: attachmentId, name: "Source.txt", mimeType: "text/plain", size: 10 } as never;
+    }
+    return readHistory(command, context);
+  });
+  await act("materials.add", { canvasId: initial.canvasId, attachmentIds: [attachmentId], x: 100, y: 200 });
+  const link = { canvasId: initial.canvasId, attachmentId, sessionId: "one", messageId: "u1", revision };
+  await act("materials.link", link); await act("materials.link", link);
+  expect(((await f.render("one")).data as any).materialSources).toEqual([{ attachmentId, sessionId: "one", messageId: "u1", revision }]);
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  expect((await reopened.read()).nativeCanvases?.[0]?.materialSources).toHaveLength(1);
+  await expect(act("materials.link", { ...link, revision: "b".repeat(64) })).rejects.toThrow("revision conflict");
+  await expect(act("materials.link", { ...link, messageId: "a1" })).rejects.toThrow("question unavailable");
+  await expect(act("materials.link", { ...link, sessionId: "unknown" })).rejects.toThrow("source unavailable");
+  const unowned = "33333333-3333-4333-8333-333333333333";
+  await act("materials.add", { canvasId: initial.canvasId, attachmentIds: [unowned], x: 200, y: 200 });
+  await expect(act("materials.link", { ...link, attachmentId: unowned })).rejects.toThrow("Material source unavailable");
+  await act("canvas.create", { title: "Other" });
+  await f.render("two");
+  await expect(act("materials.link", { ...link, sessionId: "two", messageId: "u2" })).rejects.toThrow("another canvas");
+  await act("materials.remove", { canvasId: initial.canvasId, attachmentId });
+  expect((await reopened.read()).nativeCanvases?.[0]?.materialSources).toHaveLength(1);
+  const refreshed = new CanvasStore(join(f.path, "canvas.json")); await refreshed.initialize();
+  expect((await refreshed.read()).nativeCanvases?.[0]?.materialSources).toEqual([]);
+  expect(f.records.get("one")?.messages).toHaveLength(2);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
 test("registered display actions restore persisted layout without changing native sessions", async () => {
   const fixture = await setup();
   expect(fixture.ui.actions).toEqual(expect.arrayContaining(["display.undo", "display.redo"]));

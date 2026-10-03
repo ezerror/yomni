@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { HistoryConversationPage, PluginModule, ToolContext } from "@modera/plugin-sdk";
-import { CanvasStore } from "./store";
+import { CanvasStore, materialSourceSchema } from "./store";
 import { restoreNativeDisplay, updateNativeDisplay } from "./native-display-history";
 import type { NativeTranscript } from "./native-turns";
 import { nativeTurns, nativeTurnTitle } from "./native-turns";
@@ -139,7 +139,7 @@ export const activate: PluginModule["activate"] = async host => {
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
     conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate"],
-    actionLimits: { maxValueChars: 400000 }, actions: ["materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
       let saved = await store.read();
@@ -194,16 +194,37 @@ export const activate: PluginModule["activate"] = async host => {
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: nativeTurnTitle(turn) || "Canvas node", revision: "unavailable" } });
         }
       }
-      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
+      if (action.id === "materials.link") {
+        const input = materialSourceSchema.extend({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        await host.history!.execute({ action: "material", attachmentId: input.attachmentId, mode: "metadata" }, context);
+        const transcript = await readTranscript(input.sessionId, context);
+        if (!transcript.messages.some(message => message.id === input.messageId && message.role === "user")) throw new Error("Native material question unavailable");
+        await store.update(state => {
+          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!canvas || canvas.archived || !canvas.materials?.some(material => material.attachmentId === input.attachmentId)) throw new Error("Material source unavailable in this project canvas");
+          if (state.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== canvas.id && item.sessionIds.includes(input.sessionId))) throw new Error("Native question belongs to another canvas");
+          const sources = canvas.materialSources ??= [];
+          const existing = sources.find(source => source.attachmentId === input.attachmentId && source.sessionId === input.sessionId && source.messageId === input.messageId);
+          if (existing) { if (existing.revision !== input.revision) throw new Error("Material source revision conflict"); return; }
+          if (sources.length >= 2000 || (!canvas.sessionIds.includes(input.sessionId) && canvas.sessionIds.length >= 100)) throw new Error("Canvas source limit reached");
+          if (!canvas.sessionIds.includes(input.sessionId)) canvas.sessionIds.push(input.sessionId);
+          sources.push({ attachmentId: input.attachmentId, sessionId: input.sessionId, messageId: input.messageId, revision: input.revision });
+          canvas.updatedAt = Date.now();
+        });
+        host.invalidateUi?.();
+        return;
+      }
       if (action.id === "materials.remove") {
         const input = z.object({ canvasId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict().parse(JSON.parse(action.value ?? "{}"));
         await store.update(state => {
           const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
           if (!canvas || canvas.archived) throw new Error("Canvas not found in this project");
           canvas.materials = (canvas.materials ?? []).filter(item => item.attachmentId !== input.attachmentId);
+          canvas.materialSources = (canvas.materialSources ?? []).filter(item => item.attachmentId !== input.attachmentId);
           const id = `standalone:${input.attachmentId}`;
           canvas.positions = canvas.positions.filter(item => item.id !== id);
           for (const entry of [...(canvas.undoDisplay ?? []), ...(canvas.redoDisplay ?? [])]) entry.positions = entry.positions.filter(item => item.id !== id);
