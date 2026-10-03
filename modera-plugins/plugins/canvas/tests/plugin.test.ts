@@ -31,6 +31,7 @@ test("has one project workbench and no conversation-topbar entry or separate exe
   expect(fixture.module!.ui).toHaveLength(1);
   expect(fixture.ui.id).toBe("modera.canvas.workbench");
   expect(fixture.ui.conversationView?.placement).toBe("workbench");
+  expect(fixture.ui.conversationView?.materials).toBe(true);
   await fixture.render(); await fixture.render("one");
   expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
 });

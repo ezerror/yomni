@@ -94,7 +94,7 @@ export const activate: PluginModule["activate"] = async host => {
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
-    conversationView: { title: "Canvas", placement: "workbench", locales: { "zh-CN": { title: "画布" } } },
+    conversationView: { title: "Canvas", placement: "workbench", materials: true, locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write"],
     actionLimits: { maxValueChars: 400000 }, actions: ["positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
