@@ -60,7 +60,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     private readonly changed: (
       event: import("@modera/contracts").PluginUiChange,
     ) => void,
-    private readonly history?: import("@modera/contracts").PluginHistoryApi,
+    private readonly history?: import("@modera/contracts").PluginHistoryHost,
     private readonly requestObservation?: (
       owner: string,
       context: ToolContext,
@@ -308,6 +308,8 @@ export class AgentContributions implements PluginRuntimeExtension {
               ) => {
                 if (!this.isAvailable(id, context.projectId))
                   throw new Error("History capability unavailable");
+                if (command.action === "material" && (!entry.source.manifest.permissions.includes("storage.read") || !this.history!.executeOwned))
+                  throw new Error("Material history capability unavailable");
                 const cancellation = new AbortController();
                 const call = { context, controller: cancellation };
                 entry.calls.add(call);
@@ -320,7 +322,9 @@ export class AgentContributions implements PluginRuntimeExtension {
                 try {
                   signal.throwIfAborted();
                   const result = await cancellable(
-                    this.history!.execute(command, { ...context, signal }),
+                    command.action === "material"
+                      ? this.history!.executeOwned!(id, command, { ...context, signal })
+                      : this.history!.execute(command, { ...context, signal }),
                     signal,
                   );
                   signal.throwIfAborted();

@@ -11,6 +11,7 @@ const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("search"), query: z.string().trim().min(1).max(200), cursor: z.string().max(2000).optional() }).strict(),
   z.object({ action: z.literal("read"), sessionId: z.string().uuid(), messageId: z.string().min(1).max(200), offset: z.number().int().min(0).optional() }).strict(),
   z.object({ action: z.literal("attachment"), sessionId: z.string().uuid(), messageId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict(),
+  z.object({ action: z.literal("material"), attachmentId: z.string().uuid(), mode: z.literal("metadata").optional() }).strict(),
 ]);
 const cursorSchema = z.object({ projectId: z.string(), query: z.string(), sessionId: z.string(), updatedAt: z.string(), messageIndex: z.number().int().min(-1) }).strict();
 const indexedCursorSchema = z.object({ projectId: z.string(), query: z.string(), generation: z.string().min(1).max(100), offset: z.number().int().min(0) }).strict();
@@ -24,12 +25,32 @@ const decodeCursor = (value: string) => JSON.parse(Buffer.from(value, "base64url
 export class PluginHistoryService implements PluginHistoryApi {
   constructor(private readonly conversations: Pick<ConversationService, "list" | "get">,
     private readonly index?: { search(project: string, query: string, offset: number): Promise<HistoryIndexPage | null> },
-    private readonly attachments?: Pick<import("../extensions/attachment-service").AttachmentService, "extract">,
+    private readonly attachments?: Pick<import("../extensions/attachment-service").AttachmentService, "extract"> & Partial<Pick<import("../extensions/attachment-service").AttachmentService, "extractMaterial" | "resolveMaterials">>,
   ) {}
+  /** Only the runtime wrapper supplies owner; it is never read from plugin command/context data. */
+  async executeOwned(owner: string, raw: HistoryCommand, context: ToolContext): Promise<unknown> {
+    context.signal.throwIfAborted();
+    if (!context.projectId) throw new Error("History requires a selected project");
+    const command = commandSchema.parse(raw);
+    if (command.action !== "material") return this.execute(raw, context);
+    if (!owner) throw new Error("Material history capability unavailable");
+    if (command.mode === "metadata") {
+      if (!this.attachments?.resolveMaterials) throw new Error("Material history capability unavailable");
+      const [attachment] = await this.attachments.resolveMaterials({ owner, projectId: context.projectId }, [command.attachmentId]);
+      context.signal.throwIfAborted();
+      if (!attachment) throw new Error("Material source unavailable");
+      return { ...attachment, name: redact(attachment.name), ...(attachment.previewText ? { previewText: redact(attachment.previewText) } : {}) };
+    }
+    if (!this.attachments?.extractMaterial) throw new Error("Material history capability unavailable");
+    const result = await this.attachments.extractMaterial({ owner, projectId: context.projectId }, command.attachmentId, context.signal);
+    context.signal.throwIfAborted();
+    return { ...result, text: redact(result.text) };
+  }
   async execute(raw: HistoryCommand, context: ToolContext): Promise<unknown> {
     context.signal.throwIfAborted();
     if (!context.projectId) throw new Error("History requires a selected project");
     const command = commandSchema.parse(raw);
+    if (command.action === "material") throw new Error("Material history requires host-bound plugin ownership");
     if (command.action === "attachment") {
       const validate = async () => {
         context.signal.throwIfAborted();

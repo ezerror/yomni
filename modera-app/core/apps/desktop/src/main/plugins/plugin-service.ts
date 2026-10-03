@@ -100,7 +100,7 @@ export class PluginService {
     context: import("@modera/contracts").ToolContext,
     selection: import("@modera/contracts").ModelSelection,
   ) => Promise<void>;
-  history: import("@modera/contracts").PluginHistoryApi | undefined;
+  history: import("@modera/contracts").PluginHistoryHost | undefined;
   setCleanupPending(owners: readonly string[]) {
     this.runtime.setCleanupPending(owners);
   }
@@ -441,6 +441,10 @@ export class PluginService {
         execute: (command, context) => {
           if (!this.history) throw new Error("History host unavailable");
           return this.history.execute(command, context);
+        },
+        executeOwned: (owner, command, context) => {
+          if (!this.history?.executeOwned) throw new Error("Material history host unavailable");
+          return this.history.executeOwned(owner, command, context);
         },
       },
       (owner, context, selection) => {

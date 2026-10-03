@@ -5,6 +5,7 @@ export type HistoryCommand =
   | { readonly action: "conversation"; readonly sessionId: string; readonly cursor?: string }
   | { readonly action: "search"; readonly query: string; readonly cursor?: string }
   | { readonly action: "attachment"; readonly sessionId: string; readonly messageId: string; readonly attachmentId: string }
+  | { readonly action: "material"; readonly attachmentId: string; readonly mode?: "metadata" }
   | { readonly action: "read"; readonly sessionId: string; readonly messageId: string; readonly offset?: number };
 
 export interface HistoryConversationCatalog {
@@ -37,4 +38,9 @@ export interface HistoryConversationPage {
 /** Read-only history. Project scope always comes from the calling context. */
 export interface PluginHistoryApi {
   execute(command: HistoryCommand, context: ToolContext): Promise<unknown>;
+}
+
+/** Host adapter only. PluginContext receives execute, never this ownership entry point. */
+export interface PluginHistoryHost extends PluginHistoryApi {
+  executeOwned?(owner: string, command: HistoryCommand, context: ToolContext): Promise<unknown>;
 }

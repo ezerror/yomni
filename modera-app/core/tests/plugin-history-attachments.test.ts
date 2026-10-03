@@ -31,3 +31,26 @@ test("deletion or cancellation during extraction rejects instead of releasing st
   const controller = new AbortController(); controller.abort();
   await expect(f.history.execute(command, { ...context, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
 });
+
+test("independent materials require host-bound ownership and keep project, cancellation and redaction", async () => {
+  const attachment = { id: attachmentId, name: "Source.txt", size: 100, mimeType: "text/plain" };
+  const extractMaterial = vi.fn(async () => ({ attachment, text: "token sk-" + "x".repeat(24), revision: "raw-source-hash", format: "text" as const, truncated: false, warnings: [] }));
+  const resolveMaterials = vi.fn(async () => [attachment]);
+  const history = new PluginHistoryService({ get: async () => null, list: async () => [] }, undefined, { extract: vi.fn(), extractMaterial, resolveMaterials });
+  const material = { action: "material" as const, attachmentId };
+  await expect(history.execute(material, context)).rejects.toThrow("host-bound");
+  expect(extractMaterial).not.toHaveBeenCalled();
+  const result = await history.executeOwned("modera.canvas", material, context) as { text: string; revision: string };
+  expect(extractMaterial).toHaveBeenCalledWith({ owner: "modera.canvas", projectId: "project" }, attachmentId, context.signal);
+  expect(result.text).not.toContain("sk-" + "x".repeat(24));
+  expect(result.revision).toBe("raw-source-hash");
+  expect(await history.executeOwned("modera.canvas", { ...material, mode: "metadata" }, context)).toEqual(attachment);
+  expect(resolveMaterials).toHaveBeenCalledWith({ owner: "modera.canvas", projectId: "project" }, [attachmentId]);
+  expect(extractMaterial).toHaveBeenCalledOnce();
+  await expect(history.executeOwned("modera.canvas", { ...material, owner: "foreign" } as typeof material, context)).rejects.toThrow();
+  await expect(history.executeOwned("modera.canvas", material, { ...context, projectId: "" })).rejects.toThrow("selected project");
+  const controller = new AbortController(); controller.abort();
+  await expect(history.executeOwned("modera.canvas", material, { ...context, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  extractMaterial.mockImplementationOnce(async () => { throw new Error("Material source unavailable"); });
+  await expect(history.executeOwned("modera.canvas", material, context)).rejects.toThrow("source unavailable");
+});

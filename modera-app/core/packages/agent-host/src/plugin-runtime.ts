@@ -6,7 +6,7 @@ import type {
   WebPagesApi,
   PluginPanelsApi,
   PluginContext,
-  PluginHistoryApi,
+  PluginHistoryHost,
   ToolContext,
   ModelSelection,
   PluginRevisionsApi,
@@ -26,7 +26,7 @@ export class AgentPluginRuntime extends PluginRuntime {
       id: string,
       signal: AbortSignal,
     ) => NonNullable<PluginContext["localData"]>,
-    history?: PluginHistoryApi,
+    history?: PluginHistoryHost,
     requestObservation?: (
       owner: string,
       context: ToolContext,
