@@ -12,8 +12,9 @@ export interface NativeConversationRequest extends NativeConversationInput {
 }
 /** Current native transcript projection. Read-only; never an execution input. */
 export interface ConversationViewState {
+  run?: Pick<import("./session").RunLifecycle, "startMessageId" | "status">;
   sessionId: string;
-  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; truncated?: boolean }[];
+  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; truncated?: boolean; outcome?: import("./session").ChatMessage["outcome"] }[];
   live?: { text: string; thinking: string; runId: string };
   omittedMessages: number;
 }

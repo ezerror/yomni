@@ -10,6 +10,16 @@ const id = "11111111-1111-4111-8111-111111111111" as SessionId;
 const other = "22222222-2222-4222-8222-222222222222" as SessionId;
 const context = { projectId: "p", sessionId: "current", runId: "r", signal: new AbortController().signal };
 const conversation = (sessionId: SessionId, projectId: string, content: string): Conversation => ({ id: sessionId, projectId, title: "history", createdAt: "2026-09-14", updatedAt: "2026-09-14", messages: [{ id: "u", role: "user", content, createdAt: "2026-09-14", thinking: "private reasoning" }] });
+
+it("exports durable question-bound outcomes without exposing private run content", async () => {
+  const value = conversation(id, "p", "Question");
+  const { history } = setup([{ ...value, run: { version: 1, runId: "run" as import("@modera/contracts").RunId, startMessageId: "u", status: "cancelled", phase: "model", startedAt: "now", updatedAt: "now", error: "PRIVATE_ERROR", thinking: "PRIVATE_THOUGHT" }, messages: [...value.messages, { id: "a", role: "assistant", content: "Partial", createdAt: "now", outcome: "cancelled" }] }]);
+  const result = await history.execute({ action: "conversation", sessionId: id }, context) as import("@modera/contracts").HistoryConversationPage;
+  expect(result.run).toEqual({ startMessageId: "u", status: "cancelled" });
+  expect(result.messages[1]?.outcome).toBe("cancelled");
+  expect(JSON.stringify(result)).not.toContain("PRIVATE_");
+  await expect(history.execute({ action: "conversation", sessionId: id }, { ...context, projectId: "other" })).rejects.toThrow("unavailable");
+});
 function setup(values: Conversation[]) {
   const records = new Map(values.map(value => [value.id, value]));
   const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });

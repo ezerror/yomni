@@ -476,7 +476,7 @@ export function ChatWorkspace({
           ...(liveMetrics ? { metrics: liveMetrics } : {}),
         }
       : undefined;
-  const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined), [conversation?.id, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
+  const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined, conversation?.run), [conversation?.id, conversation?.run, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
   const centered = !activeConversationView && !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
   const nativeEmpty = !!activeConversationView && (workbenchView ? !workbenchHasContent && !pending : !conversation?.messages.length && !running && !pending);
   const previewSource = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;

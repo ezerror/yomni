@@ -1,7 +1,8 @@
 import { z } from "zod";
 export const conversationViewStateSchema = z.object({
+  run: z.object({ startMessageId: z.string().min(1).max(200).optional(), status: z.enum(["starting", "running", "pause-requested", "paused", "completed", "cancelled", "failed", "interrupted"]) }).strict().optional(),
   sessionId: z.string().max(200),
-  messages: z.array(z.object({ id: z.string().min(1).max(200), role: z.enum(["user", "assistant", "tool"]), text: z.string().max(100000), truncated: z.boolean().optional() }).strict()).max(1000),
+  messages: z.array(z.object({ id: z.string().min(1).max(200), role: z.enum(["user", "assistant", "tool"]), text: z.string().max(100000), outcome: z.enum(["completed", "cancelled", "failed"]).optional(), truncated: z.boolean().optional() }).strict()).max(1000),
   live: z.object({ text: z.string().max(100000), thinking: z.string().max(100000), runId: z.string().min(1).max(200) }).strict().optional(),
   omittedMessages: z.number().int().nonnegative(),
 }).strict().refine(state => state.messages.reduce((sum, message) => sum + message.text.length, 0) <= 2000000, "Transcript presentation exceeds budget");

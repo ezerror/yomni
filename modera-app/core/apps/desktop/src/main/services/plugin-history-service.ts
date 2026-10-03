@@ -167,7 +167,7 @@ export class PluginHistoryService implements PluginHistoryApi {
     const source = await this.conversations.get(command.sessionId as SessionId);
     context.signal.throwIfAborted();
     if (!source || source.deletedAt || source.projectId !== context.projectId) throw new Error("History source unavailable");
-    const revision = fingerprint([source.id, source.title, source.messages]);
+    const revision = fingerprint([source.id, source.title, source.messages, source.run?.startMessageId, source.run?.status]);
     const cursor = command.cursor ? exportCursorSchema.parse(decodeCursor(command.cursor)) : undefined;
     if (cursor && (cursor.projectId !== context.projectId || cursor.sessionId !== source.id || cursor.revision !== revision))
       throw new Error("History changed or cursor scope mismatch; restart history loading");
@@ -186,6 +186,7 @@ export class PluginHistoryService implements PluginHistoryApi {
       // Large tool arguments are represented by an explicit unavailable fact, never silent truncation.
       const boundedTools = tools && JSON.stringify(tools).length > 10000 ? tools.map(call => ({ ...call, input: { unavailable: "Tool arguments exceed export budget" } })) : tools;
       messages.push({ id: message.id, role: message.role, text: part, createdAt: message.createdAt, offset, nextOffset,
+        ...(message.outcome ? { outcome: message.outcome } : {}),
         ...(message.toolCallId ? { toolCallId: message.toolCallId } : {}),
         ...(boundedTools ? { tools: boundedTools } : {}),
         ...(offset === 0 && message.attachments ? { attachments: message.attachments.map(file => ({ id: file.id, name: redact(file.name), mimeType: file.mimeType, size: file.size })) } : {}),
@@ -197,8 +198,9 @@ export class PluginHistoryService implements PluginHistoryApi {
     const current = await this.conversations.get(source.id);
     context.signal.throwIfAborted();
     if (!current || current.deletedAt || current.projectId !== context.projectId) throw new Error("History source unavailable");
-    if (fingerprint([current.id, current.title, current.messages]) !== revision) throw new Error("History changed; restart history loading");
+    if (fingerprint([current.id, current.title, current.messages, current.run?.startMessageId, current.run?.status]) !== revision) throw new Error("History changed; restart history loading");
     return { sessionId: source.id, title: redact(source.title), revision, messages, historical: true,
+      ...(source.run?.startMessageId ? { run: { startMessageId: source.run.startMessageId, status: source.run.status } } : {}),
       ...(source.branchedFrom ? { branchedFrom: { sessionId: source.branchedFrom.sessionId, messageId: source.branchedFrom.messageId, inheritedUserMessageIds: source.messages.slice(0, source.branchedFrom.inheritedMessageCount ?? 0).filter(message => message.role === "user").map(message => message.id) } } : {}),
       nextCursor: index < source.messages.length ? encodeCursor({ projectId: context.projectId, sessionId: source.id, revision, index, offset }) : null };
   }

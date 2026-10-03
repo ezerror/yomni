@@ -16,6 +16,7 @@ export interface HistoryConversationCatalog {
 
 /** Bounded text parts, not executable/provider-native history. Consume all pages before importing. */
 export interface HistoryConversationPage {
+  readonly run?: Pick<import("./session").RunLifecycle, "startMessageId" | "status">;
   readonly branchedFrom?: { readonly sessionId: string; readonly messageId: string; readonly inheritedUserMessageIds: readonly string[] };
   readonly sessionId: string;
   readonly title: string;
@@ -23,6 +24,7 @@ export interface HistoryConversationPage {
   readonly messages: readonly {
     readonly id: string;
     readonly role: "user" | "assistant" | "tool";
+    readonly outcome?: import("./session").ChatMessage["outcome"];
     readonly text: string;
     readonly createdAt: string;
     readonly offset: number;

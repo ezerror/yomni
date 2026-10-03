@@ -34,3 +34,11 @@ test("native view limits are explicit and do not mutate authoritative messages",
   expect(messages[1000]?.content).toHaveLength(3000);
   expect(() => conversationViewStateSchema.parse(state)).not.toThrow();
 });
+
+test("native display retains terminal outcomes and only exposes the scoped run identity and status", () => {
+  const state = conversationViewState("session", [{ ...message("answer", "assistant", "Partial"), outcome: "cancelled" }], undefined, { startMessageId: "question", status: "cancelled" });
+  expect(state.messages[0]?.outcome).toBe("cancelled");
+  expect(state.run).toEqual({ startMessageId: "question", status: "cancelled" });
+  expect(() => conversationViewStateSchema.parse(state)).not.toThrow();
+  expect(() => conversationViewStateSchema.parse({ ...state, run: { startMessageId: "question", status: "invented" } })).toThrow();
+});
