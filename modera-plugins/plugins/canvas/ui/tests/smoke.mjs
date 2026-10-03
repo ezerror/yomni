@@ -18,6 +18,13 @@ const selectionOptions = { conversations: [], models: [{ profileId: "fixture", n
 const requests = [], runs = new Map();
 const evidence = "VERIFIED_EVIDENCE: branches select the next request's context.\n" + "Long source content. ".repeat(100);
 let count = 0, rejectActions = false;
+let nativePresentation = false;
+const nativeTranscript = { sessionId: "native-session", omittedMessages: 0, messages: [
+  { id: "u1", role: "user", text: "Can context be polluted?" },
+  { id: "a1", role: "assistant", text: "Yes. Select the relevant context for the next request." },
+  { id: "u2", role: "user", text: "How can I verify the sources?" },
+  { id: "a2", role: "assistant", text: "Inspect the original conversation and source material." },
+] };
 const api = {
   options: async () => selectionOptions,
   target: async (projectId, sessionId, selection) => ({ projectId, sessionId, selection }),
@@ -42,9 +49,14 @@ const contribution = await activate({ storagePath: storage, signal: controller.s
     ] } },
   services: { "modera.subagents.roles": { call: async () => ({ roles: [role] }) } }, invalidateUi() {},
 });
-const ui = contribution.ui[0], context = { projectId: "project", sessionId: "", runId: "ui", signal: controller.signal };
+const ui = contribution.ui.find(item => item.id === "modera.canvas.workbench"), context = { projectId: "project", sessionId: "", runId: "ui", signal: controller.signal };
 const request = { id: "modera.canvas.workbench", projectId: "project", locale: "en" };
-const snapshot = async () => ({ locale: "en", slot: "workbench", view: await ui.render(request, context) });
+const nativeUi = contribution.ui.find(item => item.id === "modera.canvas.conversation");
+const nativeContext = { ...context, sessionId: nativeTranscript.sessionId };
+const nativeRequest = { ...request, id: nativeUi.id, sessionId: nativeTranscript.sessionId };
+const snapshot = async () => nativePresentation
+  ? { locale: "en", slot: "workbench", view: await nativeUi.render(nativeRequest, nativeContext), conversation: nativeTranscript }
+  : { locale: "en", slot: "workbench", view: await ui.render(request, context) };
 const act = async (id, payload = {}) => ui.act({ id, value: JSON.stringify(payload) }, context, request);
 await act("create", { title: "Context research" });
 let document = (await snapshot()).view.data.documents[0];
@@ -65,7 +77,9 @@ const server = createServer(async (req, res) => {
     if (pathname === "/api/action") {
       if (rejectActions) throw Error("Fixture action failure");
       let body = ""; for await (const chunk of req) { body += chunk; if (body.length > 2000000) throw Error("Request too large"); }
-      const input = JSON.parse(body); await act(input.id, input.payload);
+      const input = JSON.parse(body);
+      if (nativePresentation) await nativeUi.act({ id: input.id, value: JSON.stringify(input.payload) }, nativeContext, nativeRequest);
+      else await act(input.id, input.payload);
       res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(await snapshot())); return;
     }
     const path = resolve(root, `.${decodeURIComponent(pathname === "/" ? "/index.html" : pathname)}`);
@@ -93,12 +107,13 @@ async function load(width, height, theme = "light", locale = "en") {
       onThemeChanged: listener => { themeListeners.add(listener); return () => themeListeners.delete(listener); },
       action: async (id, value) => { const snapshot = await fetchJson("/api/action", { method: "POST", body: JSON.stringify({ id, payload: JSON.parse(value ?? "{}") }) }); listeners.forEach(listener => listener()); return snapshot; },
       openConversation: async sessionId => { window.__navigation.push(sessionId); },
+      focusConversationMessage: async messageId => { window.__navigation.push(messageId); },
       openSettings: async () => { window.__navigation.push("settings"); },
     };
     setInterval(() => listeners.forEach(listener => listener()), 1000);
   }, { theme, locale });
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  await expect(page.locator(".react-flow__node")).toHaveCount(3);
+  await expect(page.locator(".react-flow__node")).toHaveCount(nativePresentation ? 2 : 3);
 }
 async function shot(name) { await page.screenshot({ path: resolve(artifacts, name + ".png"), fullPage: true }); }
 async function layout() {
@@ -235,6 +250,22 @@ try {
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Fixture action failure"); checks.push("action failure stays editable");
   await shot("mobile-error");
+  rejectActions = false;
+  nativePresentation = true;
+  for (const [width, height, theme, locale] of [[1440, 1000, "light", "en"], [1440, 1000, "dark", "zh-CN"], [390, 844, "light", "zh-CN"]]) {
+    await load(width, height, theme, locale);
+    await page.waitForTimeout(400);
+    await expect(page.locator(".cv-native-map")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await page.locator(".react-flow__node[data-id='u2']").click();
+    assert.deepEqual(await page.evaluate(() => window.__navigation), ["u2"]);
+    const frames = await page.locator(".react-flow__node").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    assert.ok(frames.every(rect => rect.left >= 0 && rect.right <= width && rect.top >= 0 && rect.bottom <= height));
+    await layout();
+    await shot(`native-${width}-${theme}`);
+    checks.push(`native transcript projection and focus ${width}/${theme}`);
+  }
   assert.deepEqual(failures, []);
   await writeFile(resolve(artifacts, "result.json"), JSON.stringify({ checks, requests: requests.map(({ prompt, options }) => ({ prompt, context: options.context })), failures, simulatedModel: true }, null, 2));
   process.stdout.write(`Canvas UI checks passed: ${checks.length}. Evidence: ${artifacts}\n`);

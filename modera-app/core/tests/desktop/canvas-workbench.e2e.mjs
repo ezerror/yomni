@@ -44,6 +44,9 @@ try {
   await expect(page.locator(".workspace")).toBeVisible(); await enableDefaultAgent(application, page);
   stage = "plugins"; console.log("Canvas desktop: native Agent enabled");
   const profile = await page.evaluate(async baseUrl => window.modera.models.saveProfile({ name: "Canvas fixture", protocol: "openai-chat", baseUrl, defaultModel: "test", models: ["test"], apiKey: "test-only" }), `http://127.0.0.1:${server.address().port}/v1`);
+  // IPC fixture setup bypasses the settings form's profile refresh callback.
+  await page.reload();
+  await expect(page.locator(".workspace")).toBeVisible();
   await page.evaluate(async () => {
     for (const id of ["modera.interaction", "modera.subagents", "modera.canvas"]) {
       const projectId = id === "modera.subagents" ? "default" : null;
@@ -113,9 +116,96 @@ try {
   await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "思维画布", exact: true }).click();
   await expect.poll(async () => (await canvas())?.nodes.find(node => node.id === "question")?.answer ?? "").toContain("natural-language answer");
   await page.screenshot({ path: join(artifacts, "canvas-result.png") });
+  stage = "native-map";
+  await inspect(`window.moderaPlugin.openConversation(${JSON.stringify(run.target.sessionId)})`);
+  await page.getByRole("group", { name: "会话视图" }).getByRole("button", { name: "画布", exact: true }).click();
+  await expect(page.locator(".workspace.native-conversation-view")).toBeVisible();
+  await writeFile(join(artifacts, "native-ancestors.json"), JSON.stringify(await page.evaluate(() => { const rows = []; for (let element = document.querySelector('.native-conversation-graph .plugin-frontend-surface'); element; element = element.parentElement) rows.push({ name: element.className, bounds: element.getBoundingClientRect().toJSON(), overflow: getComputedStyle(element).overflow, viewport: [innerWidth, innerHeight] }); return rows; }), null, 2));
+  await writeFile(join(artifacts, "native-layout.json"), JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.native-conversation-graph, .native-conversation-graph .plugin-frontend, .native-conversation-graph .plugin-frontend-surface')].map(element => ({ name: element.className, bounds: element.getBoundingClientRect().toJSON(), hidden: element.hidden, text: element.textContent, hit: document.elementFromPoint(element.getBoundingClientRect().x + 10, element.getBoundingClientRect().y + 10)?.className }))), null, 2));
+  const inspectNative = code => application.evaluate(async ({ BrowserWindow }, script) => {
+    const guests = BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:"));
+    for (const view of guests) {
+      const state = await view.webContents.executeJavaScript("window.moderaPlugin?.snapshot()").catch(() => null);
+      if (state?.view.data?.nativeConversation) return view.webContents.executeJavaScript(script);
+    }
+    return null;
+  }, code);
+  await expect.poll(() => inspectNative("document.querySelectorAll('.react-flow__node').length")).toBe(1);
+  const initialNative = await inspectNative("window.moderaPlugin.snapshot()");
+  assert.equal(initialNative.conversation.sessionId, run.target.sessionId);
+  assert.equal(initialNative.conversation.messages[0].id, stored.value.messages[0].id);
+  await inspectNative("document.querySelector('.react-flow__node').click()");
+  await page.screenshot({ path: join(artifacts, "native-map-sidebar.png") });
+  await page.locator(".composer-with-accessory textarea").fill("Continue this same native conversation.");
+  await page.getByRole("button", { name: "发送", exact: true }).click();
+  await expect.poll(() => inspectNative("document.querySelectorAll('.react-flow__node').length"), { timeout: 20000 }).toBe(2);
+  const continued = await page.evaluate(id => window.modera.conversations.get(id), run.target.sessionId);
+  assert.ok(continued.value.messages.some(message => message.role === "user" && message.content === "Continue this same native conversation."));
+  await page.screenshot({ path: join(artifacts, "native-map-followup.png") });
+  const nativeImage = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      const state = await view.webContents.executeJavaScript("window.moderaPlugin?.snapshot()").catch(() => null);
+      if (state?.view.data?.nativeConversation) return (await view.webContents.capturePage()).toPNG().toString("base64");
+    }
+    return null;
+  });
+  assert.ok(nativeImage);
+  await writeFile(join(artifacts, "native-map-guest.png"), Buffer.from(nativeImage, "base64"));
+  await expect.poll(async () => (await page.evaluate(id => window.modera.conversations.get(id), run.target.sessionId)).value.run.status).toBe("completed");
+  stage = "selection-branch";
+  await page.evaluate(() => {
+    const element = document.querySelector('[data-message-role="assistant"] .message-content');
+    const range = document.createRange(); range.selectNodeContents(element);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  });
+  await page.getByRole("menuitem", { name: "解释选区", exact: true }).click();
+  await expect(page.locator(".composer-with-accessory textarea")).toHaveValue(/请解释这段内容/);
+  await page.getByRole("button", { name: "发送", exact: true }).click();
+  await expect.poll(async () => {
+    const id = (await inspectNative("window.moderaPlugin.snapshot()"))?.conversation?.sessionId;
+    return !!id && id !== run.target.sessionId;
+  }).toBe(true);
+  const branchState = await inspectNative("window.moderaPlugin.snapshot()");
+  const branchRecord = await page.evaluate(id => window.modera.conversations.get(id), branchState.conversation.sessionId);
+  assert.equal(branchRecord.value.branchedFrom.sessionId, run.target.sessionId);
+  assert.deepEqual(branchRecord.value.delegateExecution, stored.value.delegateExecution);
+  assert.ok(branchRecord.value.messages.some(message => message.role === "user" && message.content.includes("请解释这段内容")));
+  const originalAfterBranch = await page.evaluate(id => window.modera.conversations.get(id), run.target.sessionId);
+  assert.equal(originalAfterBranch.value.messages.filter(message => message.role === "user").length, 2);
+  await page.getByRole("group", { name: "会话视图" }).getByRole("button", { name: "对话", exact: true }).click();
+  await expect(page.locator(".workspace.native-conversation-view")).toHaveCount(0);
+  await expect(page.locator('[data-message-role="user"]').last()).toContainText("请解释这段内容");
+  stage = "native-entrance";
+  await page.getByRole("button", { name: "新对话", exact: true }).first().click();
+  await page.getByRole("group", { name: "会话视图" }).getByRole("button", { name: "画布", exact: true }).click();
+  await expect(page.locator(".workspace.native-conversation-empty")).toBeVisible();
+  await page.locator(".composer-with-accessory textarea").fill("Start from the native canvas entrance.");
+  await page.getByRole("button", { name: "发送", exact: true }).click();
+  await expect.poll(() => inspectNative("document.querySelectorAll('.react-flow__node').length"), { timeout: 20000 }).toBe(1);
+  const entrance = await inspectNative("window.moderaPlugin.snapshot()");
+  const entranceRecord = await page.evaluate(id => window.modera.conversations.get(id), entrance.conversation.sessionId);
+  assert.equal(entranceRecord.value.messages[0].content, "Start from the native canvas entrance.");
+  assert.equal(entranceRecord.value.scheduledSource, undefined);
+  await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
+  await page.getByText("Keep", { exact: true }).click();
+  await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
+  await expect.poll(async () => (await page.evaluate(id => window.modera.conversations.get(id), entrance.conversation.sessionId)).value.run.status).toBe("completed");
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, requests, sessionId: run.target.sessionId, runId: run.runId }, null, 2));
   console.log(`Canvas native desktop verification passed: ${artifacts}`);
 } catch (error) {
+  if (application) {
+    const surfaces = await application.evaluate(async ({ BrowserWindow }) => {
+      const values = [];
+      for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+        if (!view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+        values.push({ visible: view.getVisible(), snapshot: await view.webContents.executeJavaScript("window.moderaPlugin?.snapshot()").catch(cause => String(cause)), body: await view.webContents.executeJavaScript("document.body.innerText").catch(() => "") });
+      }
+      return values;
+    }).catch(() => []);
+    await writeFile(join(artifacts, "failure-surfaces.json"), JSON.stringify(surfaces, null, 2));
+  }
   const page = application?.windows()[0];
   if (page) await page.screenshot({ path: join(artifacts, "failure.png"), timeout: 5000 }).catch(() => {});
   await writeFile(join(artifacts, "failure.json"), JSON.stringify({ stage, error: String(error), requests }, null, 2)); throw error;
