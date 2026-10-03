@@ -1,8 +1,12 @@
-import { dialog, ipcMain, nativeImage } from "electron";
+import { BrowserWindow, dialog, ipcMain, nativeImage } from "electron";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
 import { AttachmentService, MAX_ATTACHMENT_BYTES } from "./attachment-service";
 export function registerAttachmentIpc(service: AttachmentService) {
+  ipcMain.handle("attachments:extract", (event, input: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame || !BrowserWindow.fromWebContents(event.sender)) throw new Error("Host renderer required");
+    return service.extract(z.string().uuid().parse(input));
+  });
   ipcMain.handle("attachments:resolve", (_event, input: unknown) => service.resolve(z.array(z.string().uuid()).max(8).parse(input)));
   ipcMain.handle("attachments:thumbnail", async (_event, input: unknown) => {
     const item = await service.get(z.string().uuid().parse(input));

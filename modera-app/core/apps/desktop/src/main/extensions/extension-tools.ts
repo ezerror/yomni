@@ -98,7 +98,7 @@ export class ExtensionTools {
         id: "attachment_read",
         title: "读取对话附件",
         description:
-          "Read a user attachment by ID from the current conversation. Returns bounded UTF-8 text and a managed local path (binary files should be inspected with suitable tools).",
+          "Read a user attachment by ID from the current conversation. Extracts text, PDF and DOCX; returns bounded text, source revision and a managed local path. Offsets are UTF-16 text units; use nextOffset to continue. Images require visual recognition and unsupported binary formats are rejected.",
         requiredPermissions: ["storage.read"],
         inputSchema: {
           type: "object",

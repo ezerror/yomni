@@ -41,6 +41,17 @@ export interface Attachment {
   readonly previewText?: string;
 }
 
+/** Host-derived text; never a model summary or an execution instruction. */
+export interface AttachmentExtraction {
+  readonly attachment: Attachment;
+  readonly revision: string;
+  readonly text: string;
+  readonly format: "text" | "pdf" | "docx";
+  readonly truncated: boolean;
+  readonly pages?: number;
+  readonly warnings: readonly string[];
+}
+
 export interface ChatMessage {
   /** Host-generated selected-context audit; metadata is not injected into the model. */
   readonly selectedContext?: import("./plugin-scheduling").ScheduledContextManifest;

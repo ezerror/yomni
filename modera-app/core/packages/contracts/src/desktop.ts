@@ -46,6 +46,7 @@ export interface DesktopApi {
     cancel(requestId: string): Promise<void>;
   };
   readonly attachments: {
+    extract(id: string): Promise<import("./session").AttachmentExtraction>;
     resolve(
       ids: readonly string[],
     ): Promise<readonly import("./session").Attachment[]>;

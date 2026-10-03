@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, stat, open, rm } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
-import type { Attachment, ToolImage } from "@modera/contracts";
+import type { Attachment, AttachmentExtraction, ToolImage } from "@modera/contracts";
+import { attachmentTextRevision, extractAttachmentText } from "./attachment-text";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { readExactFile } from "../infrastructure/read-exact-file";
 
@@ -17,8 +18,11 @@ const types: Record<string, string> = {
   webp: "image/webp",
   gif: "image/gif",
   pdf: "application/pdf",
+  csv: "text/csv",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
 export class AttachmentService {
+  private extracted = new Map<string, AttachmentExtraction>();
   constructor(private readonly root: string) {}
   async uploadMany(files: readonly { name: string; bytes: Uint8Array; previewText?: string | undefined }[]): Promise<Attachment[]> {
     return this.collectBatch(files, (file) => this.upload(file.name, file.bytes, file.previewText));
@@ -50,6 +54,7 @@ export class AttachmentService {
       if (relative(resolve(this.root), directory) !== id)
         throw new Error("Invalid attachment path");
       await rm(directory, { recursive: true, force: true });
+      for (const key of this.extracted.keys()) if (key.startsWith(`${id}:`)) this.extracted.delete(key);
     }
   }
   async upload(
@@ -159,24 +164,33 @@ export class AttachmentService {
       await handle.close();
     }
   }
+  async extract(id: string): Promise<AttachmentExtraction> {
+    const { path, ...metadata } = await this.get(id);
+    const file = await open(path, "r");
+    try {
+      const info = await file.stat();
+      if (!info.isFile() || info.size !== metadata.size || info.size > MAX_ATTACHMENT_BYTES) throw new Error("Attachment data changed");
+      const bytes = await readExactFile(file, metadata.size, "Attachment changed while extracting text");
+      const key = `${id}:${metadata.mimeType}:${attachmentTextRevision(bytes)}`;
+      let result = this.extracted.get(key);
+      this.extracted.delete(key);
+      if (!result) result = await extractAttachmentText(metadata, bytes);
+      this.extracted.set(key, result);
+      while (this.extracted.size > 4) this.extracted.delete(this.extracted.keys().next().value!);
+      return structuredClone({ ...result, attachment: metadata });
+    } finally { await file.close(); }
+  }
   async read(id: string, offset = 0): Promise<unknown> {
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid attachment text offset");
     const item = await this.get(id);
     if (item.mimeType.startsWith("image/"))
       throw new Error(
         "图片不能作为文本附件读取；请直接查看消息中提供的图像内容",
       );
-    const file = await open(item.path, "r");
-    try {
-      const buffer = Buffer.alloc(16_000);
-      const { bytesRead } = await file.read(buffer, 0, buffer.length, offset);
-      return {
-        ...item,
-        content: buffer.subarray(0, bytesRead).toString("utf8"),
-        offset,
-        nextOffset: offset + bytesRead < item.size ? offset + bytesRead : null,
-      };
-    } finally {
-      await file.close();
-    }
+    const result = await this.extract(id);
+    if (offset > 0 && /[\uDC00-\uDFFF]/.test(result.text[offset] ?? "") && /[\uD800-\uDBFF]/.test(result.text[offset - 1]!)) throw new Error("Attachment offset splits a Unicode character");
+    let end = Math.min(offset + 16_000, result.text.length);
+    if (end > offset && /[\uD800-\uDBFF]/.test(result.text[end - 1]!) && /[\uDC00-\uDFFF]/.test(result.text[end] ?? "")) end--;
+    return { ...item, content: result.text.slice(offset, end), offset, offsetUnit: "utf16-code-units", nextOffset: end < result.text.length ? end : null, revision: result.revision, format: result.format, truncated: result.truncated, ...(result.pages !== undefined ? { pages: result.pages } : {}), warnings: result.warnings };
   }
 }

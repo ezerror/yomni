@@ -46,6 +46,7 @@ const api: DesktopApi = {
     cancel: (requestId) => ipcRenderer.invoke("composer:cancel", requestId),
   },
   attachments: {
+    extract: (id) => ipcRenderer.invoke("attachments:extract", id),
     resolve: (ids) => ipcRenderer.invoke("attachments:resolve", ids),
     thumbnail: (id) => ipcRenderer.invoke("attachments:thumbnail", id),
     preview: (id) => ipcRenderer.invoke("attachments:preview", id),
