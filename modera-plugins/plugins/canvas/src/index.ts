@@ -139,7 +139,7 @@ export const activate: PluginModule["activate"] = async host => {
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
     conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate"],
-    actionLimits: { maxValueChars: 400000 }, actions: ["materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["materials.skip", "materials.auto", "materials.claim", "materials.attention", "materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
       let saved = await store.read();
@@ -194,10 +194,34 @@ export const activate: PluginModule["activate"] = async host => {
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: nativeTurnTitle(turn) || "Canvas node", revision: "unavailable" } });
         }
       }
-      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { autoSummarize: map.autoSummarize !== false, materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
+      if (["materials.skip", "materials.auto", "materials.claim", "materials.attention"].includes(action.id)) {
+        const materialAction = z.object({ canvasId: z.string().min(1).max(200), attachmentId: z.string().uuid() });
+        const schema = action.id === "materials.auto" ? z.object({ canvasId: z.string().min(1).max(200), enabled: z.boolean() }).strict() : action.id === "materials.attention" ? materialAction.extend({ error: z.string().min(1).max(2000) }).strict() : materialAction.strict();
+        const input = schema.parse(JSON.parse(action.value ?? "{}"));
+        await store.update(state => {
+          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId && !item.archived);
+          if (!canvas) throw new Error("Canvas not found in this project");
+          if ("enabled" in input) canvas.autoSummarize = input.enabled;
+          else {
+            const material = canvas.materials?.find(item => item.attachmentId === input.attachmentId);
+            if (!material) throw new Error("Material source unavailable");
+            if (action.id === "materials.claim") {
+              if (canvas.autoSummarize === false || state.activeCanvases?.find(item => item.projectId === context.projectId)?.canvasId !== canvas.id || material.summary?.state !== "queued" || canvas.materials?.some(item => item.summary?.state === "claimed" || item.summary?.state === "attention")) throw new Error("Material summary not available");
+              material.summary = { state: "claimed" };
+            } else if (action.id === "materials.skip") {
+              if (material.summary?.state === "claimed") throw new Error("Summary startup already claimed; review its execution first");
+              if (material.summary?.state !== "queued" && material.summary?.state !== "attention") throw new Error("No pending automatic summary");
+              delete material.summary;
+            } else if (material.summary?.state === "claimed" && "error" in input && typeof input.error === "string") material.summary = { state: "attention", error: input.error };
+          }
+          canvas.updatedAt = Date.now();
+        });
+        host.invalidateUi?.(); return;
+      }
       if (action.id === "materials.link") {
         const input = materialSourceSchema.extend({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
         await host.history!.execute({ action: "material", attachmentId: input.attachmentId, mode: "metadata" }, context);
@@ -213,6 +237,20 @@ export const activate: PluginModule["activate"] = async host => {
           if (sources.length >= 2000 || (!canvas.sessionIds.includes(input.sessionId) && canvas.sessionIds.length >= 100)) throw new Error("Canvas source limit reached");
           if (!canvas.sessionIds.includes(input.sessionId)) canvas.sessionIds.push(input.sessionId);
           sources.push({ attachmentId: input.attachmentId, sessionId: input.sessionId, messageId: input.messageId, revision: input.revision });
+          const material = canvas.materials.find(material => material.attachmentId === input.attachmentId)!;
+          const targetId = `${input.sessionId}:${input.messageId}`;
+          if (!canvas.positions.some(position => position.id === targetId) && canvas.positions.length < 1000) {
+            const origin = canvas.positions.find(position => position.id === `standalone:${input.attachmentId}`) ?? material;
+            const position = { id: targetId, x: origin.x, y: origin.y + 230 };
+            const occupied = [...canvas.positions.map(item => ({ ...item, height: item.id.startsWith("standalone:") ? 200 : 440 })), ...canvas.materials.map(item => ({ ...(canvas.positions.find(position => position.id === `standalone:${item.attachmentId}`) ?? item), height: 200 }))];
+            for (let attempt = 0; attempt < 1000; attempt++) {
+              const collision = occupied.find(item => Math.abs(item.x - position.x) < 430 && position.y < item.y + item.height && position.y + 440 > item.y);
+              if (!collision) break;
+              position.x = collision.x + 430;
+            }
+            if (position.x <= 100000 && position.y <= 100000) canvas.positions.push(position);
+          }
+          if (material.summary?.state === "claimed") material.summary = { state: "started", sessionId: input.sessionId, messageId: input.messageId };
           canvas.updatedAt = Date.now();
         });
         host.invalidateUi?.();
@@ -242,7 +280,7 @@ export const activate: PluginModule["activate"] = async host => {
           const materials = canvas.materials ??= [];
           const newIds = input.attachmentIds.filter(id => !materials.some(item => item.attachmentId === id));
           if (materials.length + newIds.length > 1000) throw new Error("Maximum canvas materials reached");
-          newIds.forEach((attachmentId, index) => materials.push({ attachmentId, x: input.x + index * 340, y: input.y }));
+          newIds.forEach((attachmentId, index) => materials.push({ attachmentId, x: input.x + index * 340, y: input.y, ...(canvas.autoSummarize !== false ? { summary: { state: "queued" as const } } : {}) }));
           if (newIds.length) canvas.updatedAt = Date.now();
         });
         host.invalidateUi?.();

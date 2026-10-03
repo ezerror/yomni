@@ -50,11 +50,14 @@ test("material provenance links persist exact native questions, deduplicate and 
     return readHistory(command, context);
   });
   await act("materials.add", { canvasId: initial.canvasId, attachmentIds: [attachmentId], x: 100, y: 200 });
+  await act("materials.claim", { canvasId: initial.canvasId, attachmentId });
   const link = { canvasId: initial.canvasId, attachmentId, sessionId: "one", messageId: "u1", revision };
   await act("materials.link", link); await act("materials.link", link);
   expect(((await f.render("one")).data as any).materialSources).toEqual([{ attachmentId, sessionId: "one", messageId: "u1", revision }]);
   const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
   expect((await reopened.read()).nativeCanvases?.[0]?.materialSources).toHaveLength(1);
+  expect((await reopened.read()).nativeCanvases?.[0]?.materials?.[0]?.summary).toEqual({ state: "started", sessionId: "one", messageId: "u1" });
+  expect((await reopened.read()).nativeCanvases?.[0]?.positions).toContainEqual({ id: "one:u1", x: 100, y: 430 });
   await expect(act("materials.link", { ...link, revision: "b".repeat(64) })).rejects.toThrow("revision conflict");
   await expect(act("materials.link", { ...link, messageId: "a1" })).rejects.toThrow("question unavailable");
   await expect(act("materials.link", { ...link, sessionId: "unknown" })).rejects.toThrow("source unavailable");
@@ -70,6 +73,23 @@ test("material provenance links persist exact native questions, deduplicate and 
   expect((await refreshed.read()).nativeCanvases?.[0]?.materialSources).toEqual([]);
   expect(f.records.get("one")?.messages).toHaveLength(2);
   expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("new material questions land below their source without overlapping or overwriting manual positions", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const attachmentId = "22222222-2222-4222-8222-222222222222", revision = "a".repeat(64), canvasId = initial.canvasId;
+  const readHistory = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? { id: attachmentId, name: "Source.txt", mimeType: "text/plain", size: 10 } as never : readHistory(command, context));
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 100, y: 200 });
+  const link = { canvasId, attachmentId, sessionId: "one", messageId: "u1", revision };
+  await act("materials.link", link);
+  await act("materials.link", { ...link, messageId: "u2", sessionId: "two" });
+  expect(((await f.render()).data as any).positions).toEqual([{ id: "one:u1", x: 100, y: 430 }, { id: "two:u2", x: 530, y: 430 }]);
+  await act("positions.scoped", { canvasId, value: [{ id: "one:u1", x: 900, y: 800 }] });
+  await act("materials.link", link);
+  expect(((await f.render()).data as any).positions).toEqual([{ id: "one:u1", x: 900, y: 800 }]);
 });
 
 test("registered display actions restore persisted layout without changing native sessions", async () => {
@@ -104,12 +124,12 @@ test("standalone materials make an empty canvas visible without creating session
   await f.ui.act!(action, f.context, request);
   const next = await f.render();
   expect(next.conversationView?.hasContent).toBe(true);
-  expect((next.data as any).materials).toEqual([{ attachmentId: ids[0], x: 120, y: 210 }, { attachmentId: ids[1], x: 460, y: 210 }]);
+  expect((next.data as any).materials).toEqual([{ attachmentId: ids[0], x: 120, y: 210, summary: { state: "queued" } }, { attachmentId: ids[1], x: 460, y: 210, summary: { state: "queued" } }]);
   const restarted = await activate(f.host), restored = await restarted!.ui![0]!.render(request, f.context);
   expect((restored.data as any).materials).toEqual((next.data as any).materials);
   const saved = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8"));
   expect(saved.nativeCanvases[0].sessionIds).toEqual([]);
-  expect(Object.keys(saved.nativeCanvases[0].materials[0]).sort()).toEqual(["attachmentId", "x", "y"]);
+  expect(Object.keys(saved.nativeCanvases[0].materials[0]).sort()).toEqual(["attachmentId", "summary", "x", "y"]);
   expect(f.scheduling.startRole).not.toHaveBeenCalled();
   await expect(f.ui.act!(action, { ...f.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("this project");
   await f.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "Other canvas" }) }, f.context, request);
@@ -120,6 +140,41 @@ test("standalone materials make an empty canvas visible without creating session
   for (const attachmentId of ids) await f.ui.act!({ id: "materials.remove", value: JSON.stringify({ canvasId: data.canvasId, attachmentId }) }, f.context, request);
   expect((await f.render()).conversationView?.hasContent).toBe(false);
   expect(((await f.render()).data as any).materials).toEqual([]);
+});
+
+test("automatic material summaries are opt-out, claimed once, and never restarted after reload", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const canvasId = initial.canvasId;
+  const ids = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"];
+  expect(initial.autoSummarize).toBe(true);
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: [ids[0]], x: 0, y: 0 });
+  await act("materials.auto", { canvasId, enabled: true });
+  expect(((await f.render()).data as any).materials[0].summary).toBeUndefined();
+  await act("materials.add", { canvasId, attachmentIds: ids.slice(1), x: 340, y: 0 });
+  await act("materials.claim", { canvasId, attachmentId: ids[1] });
+  await expect(act("materials.claim", { canvasId, attachmentId: ids[1] })).rejects.toThrow("not available");
+  await expect(act("materials.claim", { canvasId, attachmentId: ids[2] })).rejects.toThrow("not available");
+  await expect(act("materials.skip", { canvasId, attachmentId: ids[1] })).rejects.toThrow("already claimed");
+  const restarted = await activate(f.host);
+  const restored = (await restarted!.ui![0]!.render(request, f.context)).data as any;
+  expect(restored.materials[1].summary).toEqual({ state: "claimed" });
+  await act("materials.attention", { canvasId, attachmentId: ids[1], error: "Startup result uncertain" });
+  await expect(act("materials.claim", { canvasId, attachmentId: ids[2] })).rejects.toThrow("not available");
+  await act("materials.skip", { canvasId, attachmentId: ids[1] });
+  await act("materials.auto", { canvasId, enabled: false });
+  await expect(act("materials.claim", { canvasId, attachmentId: ids[2] })).rejects.toThrow("not available");
+  await act("materials.auto", { canvasId, enabled: true });
+  await act("canvas.create", { title: "Other" });
+  await expect(act("materials.claim", { canvasId, attachmentId: ids[2] })).rejects.toThrow("not available");
+  await act("canvas.select", { canvasId });
+  await act("materials.claim", { canvasId, attachmentId: ids[2] });
+  expect(((await f.render()).data as any).materials[1].summary).toBeUndefined();
+  expect(((await f.render()).data as any).materials[2].summary).toEqual({ state: "claimed" });
+  await expect(f.ui.act!({ id: "materials.claim", value: JSON.stringify({ canvasId, attachmentId: ids[2] }) }, { ...f.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("this project");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
 });
 
 test("native material metadata survives paginated history without becoming plugin-owned content", async () => {
