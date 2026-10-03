@@ -184,6 +184,7 @@ export interface DesktopApi {
     setTheme(theme: "system" | "light" | "dark"): Promise<void>;
   };
   readonly conversations: {
+    workspace(projectId: string, sessionId?: string): Promise<HostResult<import("./projects").ConversationWorkspace>>;
     setBookmark(
       id: SessionId,
       projectId: string,

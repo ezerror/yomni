@@ -233,6 +233,7 @@ const api: DesktopApi = {
     setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),
   },
   conversations: {
+    workspace: (projectId, sessionId) => ipcRenderer.invoke("conversations:workspace", { projectId, ...(sessionId ? { sessionId } : {}) }),
     setBookmark: (id, projectId, messageId, bookmarked) =>
       ipcRenderer.invoke("conversations:set-bookmark", {
         id,

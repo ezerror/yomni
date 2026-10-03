@@ -37,7 +37,7 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X, RotateCcw } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X, RotateCcw, FolderOpen } from "lucide-react";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -111,6 +111,21 @@ export function ChatWorkspace({
   const modelKey = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id ? workbenchModelKey(projectId, workbenchView.id, workbenchBinding.workspaceKey) : undefined;
   const workbenchModel = modelKey ? readWorkbenchModel(modelKey) : undefined;
   const nextModel = workbenchModel ?? selectedModel;
+  const [workspaceLocation, setWorkspaceLocation] = useState<import("@modera/contracts").ConversationWorkspace>();
+  const [workspaceFailure, setWorkspaceFailure] = useState("");
+  useEffect(() => {
+    if (!workbenchView) return;
+    let alive = true;
+    setWorkspaceFailure("");
+    void window.modera.conversations.workspace(projectId, conversation?.id).then(result => {
+      if (!alive) return;
+      if (!result.ok) { setWorkspaceLocation(undefined); setWorkspaceFailure(result.error.message); return; }
+      setWorkspaceLocation(result.value);
+    }).catch(cause => { if (alive) { setWorkspaceLocation(undefined); setWorkspaceFailure(String(cause)); } });
+    return () => { alive = false; };
+  }, [workbenchView?.id, projectId, conversation?.id, conversation?.scheduledSource?.workspace?.path]);
+  const visibleWorkspace = workspaceLocation?.projectId === projectId && workspaceLocation.sessionId === conversation?.id ? workspaceLocation : undefined;
+  const directoryLabel = i18n.language.startsWith("zh") ? (visibleWorkspace?.source === "task" ? "任务目录" : visibleWorkspace?.source === "session" ? "会话目录" : "项目目录") : (visibleWorkspace?.source === "task" ? "Task directory" : visibleWorkspace?.source === "session" ? "Session directory" : "Project directory");
   const changeSelection = (value: ModelSelection) => {
     if (!workbenchView) { onSelection(value); return; }
     if (!modelKey) return;
@@ -547,6 +562,7 @@ export function ChatWorkspace({
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
       </>} actions={<>
           {conversationViewSwitch}
+          {workbenchView && <span className="native-workbench-directory" title={workspaceFailure || visibleWorkspace?.path || (visibleWorkspace?.source === "session" ? (i18n.language.startsWith("zh") ? "独立会话目录尚未分配" : "Independent session directory not allocated") : "")} aria-label={`${directoryLabel}: ${workspaceFailure || visibleWorkspace?.path || ""}`}><FolderOpen size={15} /><span>{workspaceFailure ? (i18n.language.startsWith("zh") ? "目录不可用" : "Directory unavailable") : visibleWorkspace ? directoryLabel : (i18n.language.startsWith("zh") ? "读取目录…" : "Loading directory…")}</span></span>}
           {workbenchView && !nativeEmpty && <div className="native-workbench-model" aria-label={i18n.language.startsWith("zh") ? "画布执行模型" : "Canvas execution model"}>
             <span>{i18n.language.startsWith("zh") ? (workbenchModel ? "画布模型" : "默认模型") : (workbenchModel ? "Canvas model" : "Default model")}</span>
             <ModelMenu profiles={profiles} selection={nextModel} disabled={!modelKey || running || workbenchBusy || pending} onChange={changeSelection} onSettings={onOpenSettings} />
@@ -563,7 +579,7 @@ export function ChatWorkspace({
             setDetailOpen(true);
             requestAnimationFrame(() => composerRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
           }}><Plus size={16} /></ChatToolbarButton>}
-          {workbenchView && !nativeEmpty && <ChatToolbarButton aria-pressed={detailOpen} onClick={() => setDetailOpen(value => !value)}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "会话记录" : "Conversation"}</ChatToolbarButton>}
+          {workbenchView && !nativeEmpty && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "会话记录" : "Conversation"} aria-label={i18n.language.startsWith("zh") ? "会话记录" : "Conversation"} aria-pressed={detailOpen} onClick={() => setDetailOpen(value => !value)}><MessagesSquare size={16} /><span className="native-record-label">{i18n.language.startsWith("zh") ? "会话记录" : "Conversation"}</span></ChatToolbarButton>}
           {taskSource && taskFrontend && <ChatToolbarButton onClick={() => setTaskTranscript(false)}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "任务对话" : "Task conversation"}</ChatToolbarButton>}
           <PluginHeaderSlot />
           <PluginOverlaySlot />

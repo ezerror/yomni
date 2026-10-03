@@ -8,6 +8,7 @@ import {
   type IpcMainInvokeEvent,
 } from "electron";
 import { z } from "zod";
+import { conversationWorkspace } from "../services/conversation-workspace";
 import type { ProjectService } from "../projects/project-service";
 import type {
   ConversationPatch,
@@ -193,6 +194,11 @@ export function registerIpc(
   ipcMain.handle("conversations:list", (_event, input: unknown) =>
     hostIpcResult(() => conversations.list(projectId(input))),
   );
+  ipcMain.handle("conversations:workspace", (event, input: unknown) => hostIpcResult(async () => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new HostError("INVALID_STATE", "conversation-workspace", "Conversation workspace requires the host window", false);
+    const value = z.object({ projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional() }).strict().parse(input);
+    return conversationWorkspace(projects, conversations, projectId(value.projectId), value.sessionId);
+  }));
   ipcMain.handle("conversations:update", (_event, input: unknown) => {
     return hostIpcResult(() => {
       const parsed = conversationUpdateSchema.safeParse(input);

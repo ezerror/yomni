@@ -198,10 +198,21 @@ select:focus-visible {
 .native-conversation-empty > .composer-with-accessory { grid-column: 1 / -1; grid-row: 2 / 4; align-self: center; justify-self: center; width: min(680px, 100%); }
 .workspace.native-workbench { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr) auto; }
 .native-workbench-model { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.native-workbench-directory { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: 11px; }
+.native-workbench-directory > svg { flex: none; }
+.native-workbench-directory > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 650px) { .native-workbench-directory > span { display: none; } }
 .native-workbench-model > span { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .native-workbench-model .mu-model-selector-trigger { max-width: 200px; }
 .native-workbench-model .mu-model-selector-popover { top: calc(100% + 8px); bottom: auto; }
 @media (max-width: 650px) { .native-workbench-model > span { display: none; } }
+@media (max-width: 650px) {
+  .native-workbench .topbar .mu-chat-toolbar-button { white-space: nowrap; flex-shrink: 0; }
+  .native-workbench .native-record-label { display: none; }
+  .native-workbench-model .mu-model-selector-trigger { max-width: 140px; white-space: nowrap; }
+  .native-workbench-model .mu-model-selector-divider,
+  .native-workbench-model .mu-model-selector-divider ~ span { display: none; }
+}
 body:has(.native-workbench) { min-width: 360px; }
 .native-workbench > .native-conversation-graph { grid-column: 1; grid-row: 2; border: 0; }
 .native-workbench > .composer-with-accessory { grid-column: 1; grid-row: 3; width: min(760px, calc(100% - 40px)); }
