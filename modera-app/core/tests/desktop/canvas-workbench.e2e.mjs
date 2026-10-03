@@ -569,6 +569,28 @@ try {
   await expect.poll(()=>displayedPositionMatches(movedPosition)).toBe(true);
   assert.equal(requests.length,requestsBeforeChangedSource);
   await expect.poll(nodes).toBe(12);
+  stage = "standalone-material-service";
+  const standaloneFiles = [
+    { name: "Independent material.txt", bytes: Buffer.from("Independent material evidence.") },
+    { name: "Independent material.pdf", bytes: makePdf("Independent PDF material") },
+    { name: "Independent material.docx", bytes: await makeDocx("Independent DOCX material") },
+  ];
+  const standalone = await inspect(`window.moderaPlugin.materials.upload([${standaloneFiles.map(file => `{name:${JSON.stringify(file.name)},bytes:new Uint8Array(${JSON.stringify([...file.bytes])})}`).join(",")}])`);
+  assert.equal(standalone.length,3);
+  const resolvedStandalone = await inspect(`window.moderaPlugin.materials.resolve(${JSON.stringify(standalone.map(file=>file.id))})`);
+  assert.deepEqual(resolvedStandalone,standalone);
+  for (const [index,expected] of ["Independent material evidence.","Independent PDF material","Independent DOCX material"].entries()) {
+    const result = await inspect(`window.moderaPlugin.materials.extract(${JSON.stringify(standalone[index].id)})`);
+    assert.ok(result.text.includes(expected));
+    assert.match(result.revision,/^[a-f0-9]{64}$/);
+    assert.equal(Object.hasOwn(result.attachment,"path"),false);
+  }
+  const foreignMaterialError = await inspect(`window.moderaPlugin.materials.extract(${JSON.stringify(droppedUser.attachments[0].id)}).then(()=>null,error=>String(error))`);
+  assert.ok(foreignMaterialError.includes("scope"));
+  const forgedScopeError = await inspect(`window.moderaPlugin.materials.upload([{name:'forged.txt',bytes:new Uint8Array([65]),projectId:'foreign'}]).then(()=>null,error=>String(error))`);
+  assert.ok(forgedScopeError.includes("Unrecognized"));
+  assert.equal(requests.length,requestsBeforeChangedSource);
+  await expect.poll(nodes).toBe(12);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
