@@ -10,6 +10,7 @@ import { nativeTurnTitle, type NativeTranscript, type NativeTurn, type NativeAtt
 import { projectMap, turnKey } from "../src/project-map";
 import type { NativeReference, NativeMaterial, NativeMaterialSource } from "../src/types";
 import { materialSummaryPrompt, nextMaterialSummary } from "../src/native-material-summary";
+import { searchNativeTurns } from "../src/native-search";
 
 type TurnNode = Node<{ turn: NativeTurn; zh: boolean; branch: boolean; collapsed: boolean; focus(): void; toggle(): void }, "turn">;
 type MaterialNode = Node<{ zh: boolean; summary?: NativeMaterial["summary"]; skipSummary?: () => void; canvasId?: string; attachmentId: string; attachment?: NativeAttachment; sessionId?: string; messageId?: string; remove?: () => void }, "material">;
@@ -149,6 +150,9 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryArchived, setLibraryArchived] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const search = useMemo(() => searchNativeTurns(graph.turns, searchQuery), [graph.turns, searchQuery]);
   const [rename, setRename] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -239,6 +243,15 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     void saveDisplay("collapsed", next);
   }, [turnIds]);
   const focus = (turn: NativeTurn) => void frontend().focusConversationMessage(turn.id, turn.sessionId).catch(cause => setError(String(cause)));
+  const locateSearchResult = (turn: NativeTurn) => {
+    const id = turnKey(turn);
+    if (!flow.getNode(id)) { setError(zh ? "节点已不在当前画布中。" : "Node is no longer in this canvas."); return; }
+    setSearchOpen(false);
+    setNodes(current => current.map(node => ({ ...node, selected: node.id === id })));
+    void flow.fitView({ nodes: [{ id }], padding: 0.35, minZoom: 0.5, maxZoom: 1 }).then(() => {
+      if (summaryAlive.current) return frontend().focusConversationMessage(turn.id, turn.sessionId);
+    }).catch(cause => setError(String(cause)));
+  };
   const saveDisplay = (id: string, value: unknown) => frontend().action(data.canvasId ? `${id}.scoped` : id, JSON.stringify(data.canvasId ? { canvasId: data.canvasId, value } : value)).catch(cause => setError(String(cause)));
   const toggle = (id: string) => {
     const next = collapsed.includes(id) ? collapsed.filter(value => value !== id) : [...collapsed, id];
@@ -293,6 +306,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     {data.canvasId && <div className="cv-canvas-manager" ref={managerRef}>
       <button type="button" disabled={busy} onClick={() => setManaging(value => !value)} aria-expanded={managing}><MessageSquare size={15} /><span>{data.canvasTitle}</span><ChevronDown size={14} /></button>
       <button type="button" disabled={busy} title={zh ? "新建画布" : "New canvas"} aria-label={zh ? "新建画布" : "New canvas"} onClick={() => void manage("canvas.create", { title: zh ? "未命名画布" : "Untitled" })}><Plus size={16} /></button>
+      <button type="button" disabled={busy} title={zh ? "搜索节点" : "Search nodes"} aria-label={zh ? "搜索节点" : "Search nodes"} onClick={() => { setSearchQuery(""); setSearchOpen(true); }}><Search size={16} /></button>
       <button type="button" disabled={busy || !history.undoDepth} title={zh ? "撤销布局" : "Undo layout"} aria-label={zh ? "撤销布局" : "Undo layout"} onClick={() => void manage("display.undo", { canvasId: data.canvasId })}><Undo2 size={16} /></button>
       <button type="button" disabled={busy || !history.redoDepth} title={zh ? "重做布局" : "Redo layout"} aria-label={zh ? "重做布局" : "Redo layout"} onClick={() => void manage("display.redo", { canvasId: data.canvasId })}><Redo2 size={16} /></button>
       {data.pendingContinuation && <button type="button" disabled={busy} title={zh ? "取消接续落点" : "Cancel continuation placement"} aria-label={zh ? "取消接续落点" : "Cancel continuation placement"} onClick={() => void manage("continuation.cancel", { canvasId: data.canvasId })}><X size={16} /></button>}
@@ -320,6 +334,28 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
         {!libraryCanvases.length && <p className="cv-library-empty">{zh ? (libraryQuery.trim() ? "没有匹配的画布" : libraryArchived ? "暂无归档画布" : "暂无画布") : (libraryQuery.trim() ? "No matching canvases" : libraryArchived ? "No archived canvases" : "No canvases")}</p>}
       </div>
       {error && <p role="alert" className="cv-error">{error}</p>}
+    </Dialog>
+    <Dialog open={searchOpen} onOpenChange={setSearchOpen} title={zh ? "搜索节点" : "Search nodes"} icon={<Search size={18} />} className="cv-node-search">
+      <div className="cv-library-filter"><Search size={15} /><input autoFocus maxLength={200} aria-label={zh ? "搜索当前画布" : "Search this canvas"} value={searchQuery} onChange={event => setSearchQuery(event.target.value)} onKeyDown={event => {
+        if (event.isDefaultPrevented() || event.nativeEvent.isComposing) return;
+        if (event.key === "ArrowDown") { event.preventDefault(); document.querySelector<HTMLButtonElement>(".cv-node-search-results button")?.focus(); }
+        if (event.key === "Enter" && search.results[0]) { event.preventDefault(); locateSearchResult(search.results[0].turn); }
+      }} /></div>
+      <p className="cv-search-count" role="status">{zh ? `${search.results.length} / ${search.total} 个节点` : `${search.results.length} / ${search.total} nodes`}</p>
+      {((data.transcripts ?? []).some(item => item.omittedMessages > 0) || !!transcript?.omittedMessages || graph.turns.some(turn => turn.truncated)) && <p className="cv-warning">{zh ? "搜索范围不含未载入的历史。" : "Unloaded history is not included in search."}</p>}
+      <ul className="cv-node-search-results" onKeyDown={event => {
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        const buttons = Array.from(event.currentTarget.querySelectorAll("button")), index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        if (index < 0) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+      }}>{search.results.map(result => <li key={turnKey(result.turn)}><button type="button" disabled={busy} onClick={() => locateSearchResult(result.turn)}>
+        {result.turn.running ? <LoaderCircle size={16} className="cv-spin" /> : <MessageSquare size={16} />}
+        <span><strong>{result.title || (zh ? "附件问题" : "Attachment question")}</strong><small>{result.excerpt}</small></span>
+        <ChevronRight size={16} />
+      </button></li>)}</ul>
+      {!search.total && <p className="cv-library-empty">{zh ? "没有匹配的节点" : "No matching nodes"}</p>}
     </Dialog>
     {error && <div role="alert" className="cv-error">{error}</div>}
     {busy && uploading.current && <div role="status" className="cv-warning">{zh ? "正在导入材料…" : "Importing materials…"}</div>}

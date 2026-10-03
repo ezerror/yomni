@@ -161,5 +161,17 @@ body { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
 .cv-material footer span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-material footer span:last-child { flex-shrink: 0; white-space: nowrap; }
 .cv-material header .cv-icon:last-child:not(:only-of-type) { margin-left: 0; }
+.cv-node-search { width: min(620px, calc(100vw - 24px)); }
+.cv-search-count { font-size: 12px; color: var(--mu-muted); margin: 10px 0; }
+.cv-node-search-results { list-style: none; margin: 0; padding: 0; max-height: min(420px, 50vh); overflow: auto; }
+.cv-node-search-results li { border-bottom: 1px solid var(--mu-line); }
+.cv-node-search-results button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px; border: 0; background: transparent; color: var(--mu-ink); text-align: left; font: inherit; cursor: pointer; }
+.cv-node-search-results button:hover { background: var(--mu-soft); }
+.cv-node-search-results button:focus-visible { outline: 2px solid var(--mu-accent); outline-offset: -2px; }
+.cv-node-search-results button > svg { flex: none; }
+.cv-node-search-results button > span { min-width: 0; flex: 1; }
+.cv-node-search-results strong, .cv-node-search-results small { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cv-node-search-results strong { font-size: 13px; -webkit-line-clamp: 2; }
+.cv-node-search-results small { font-size: 12px; font-weight: 400; color: var(--mu-muted); -webkit-line-clamp: 2; margin-top: 4px; }
 .cv-material-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; }
 .cv-material-actions .mu-button { min-width: 104px; min-height: 32px; }
