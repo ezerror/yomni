@@ -285,7 +285,7 @@ app.whenReady().then(async () => {
       for (const item of next.items) if (obsolete.some(old => old.id === item.id)) { item.pending = false; item.body = "此请求已结束或来源插件已停用。"; }
     }).catch(error => console.warn("Notification source cleanup failed", error));
   });
-  plugins.history = new PluginHistoryService(conversations, historyIndex);
+  plugins.history = new PluginHistoryService(conversations, historyIndex, attachments);
   plugins.setCleanupPending(
     (await conversations.pendingPluginCleanups()).flatMap(
       (event) => event.owners,

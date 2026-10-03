@@ -10,6 +10,7 @@ const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("conversation"), sessionId: z.string().uuid(), cursor: z.string().max(2000).optional() }).strict(),
   z.object({ action: z.literal("search"), query: z.string().trim().min(1).max(200), cursor: z.string().max(2000).optional() }).strict(),
   z.object({ action: z.literal("read"), sessionId: z.string().uuid(), messageId: z.string().min(1).max(200), offset: z.number().int().min(0).optional() }).strict(),
+  z.object({ action: z.literal("attachment"), sessionId: z.string().uuid(), messageId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict(),
 ]);
 const cursorSchema = z.object({ projectId: z.string(), query: z.string(), sessionId: z.string(), updatedAt: z.string(), messageIndex: z.number().int().min(-1) }).strict();
 const indexedCursorSchema = z.object({ projectId: z.string(), query: z.string(), generation: z.string().min(1).max(100), offset: z.number().int().min(0) }).strict();
@@ -23,11 +24,25 @@ const decodeCursor = (value: string) => JSON.parse(Buffer.from(value, "base64url
 export class PluginHistoryService implements PluginHistoryApi {
   constructor(private readonly conversations: Pick<ConversationService, "list" | "get">,
     private readonly index?: { search(project: string, query: string, offset: number): Promise<HistoryIndexPage | null> },
+    private readonly attachments?: Pick<import("../extensions/attachment-service").AttachmentService, "extract">,
   ) {}
   async execute(raw: HistoryCommand, context: ToolContext): Promise<unknown> {
     context.signal.throwIfAborted();
     if (!context.projectId) throw new Error("History requires a selected project");
     const command = commandSchema.parse(raw);
+    if (command.action === "attachment") {
+      const validate = async () => {
+        context.signal.throwIfAborted();
+        const conversation = await this.conversations.get(command.sessionId as SessionId);
+        context.signal.throwIfAborted();
+        if (!conversation || conversation.deletedAt || conversation.projectId !== context.projectId || !conversation.messages.find(item => item.id === command.messageId)?.attachments?.some(item => item.id === command.attachmentId)) throw new Error("History attachment source unavailable");
+      };
+      await validate();
+      if (!this.attachments) throw new Error("History attachment extraction unavailable");
+      const result = await this.attachments.extract(command.attachmentId, context.signal);
+      await validate();
+      return { ...result, text: redact(result.text) };
+    }
     if (command.action === "conversations") {
       const sessions = (await this.conversations.list(context.projectId)).filter(item => !item.deletedAt);
       context.signal.throwIfAborted();

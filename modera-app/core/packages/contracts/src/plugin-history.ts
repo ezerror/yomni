@@ -4,6 +4,7 @@ export type HistoryCommand =
   | { readonly action: "conversations"; readonly cursor?: string }
   | { readonly action: "conversation"; readonly sessionId: string; readonly cursor?: string }
   | { readonly action: "search"; readonly query: string; readonly cursor?: string }
+  | { readonly action: "attachment"; readonly sessionId: string; readonly messageId: string; readonly attachmentId: string }
   | { readonly action: "read"; readonly sessionId: string; readonly messageId: string; readonly offset?: number };
 
 export interface HistoryConversationCatalog {
