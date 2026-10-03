@@ -311,7 +311,7 @@ try {
   assert.ok(requests.some(request => request.messages.some(message => message.role === "user" && typeof message.content === "string" && message.content.includes("Use the connected evidence") && message.content.includes("Question:\nCan context be polluted?"))));
   stage = "reference-settings";
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
-  await inspect("document.querySelector('.react-flow__edge-interaction').dispatchEvent(new MouseEvent('click', {bubbles:true}))");
+  await expect.poll(() => inspect("Array.from(document.querySelectorAll('.react-flow__edge')).some(element => element.getAttribute('data-id')?.startsWith('reference:') && element.querySelector('.react-flow__edge-interaction'))")).toBe(true);
   await inspect("(() => {const edge=Array.from(document.querySelectorAll('.react-flow__edge')).find(element => element.getAttribute('data-id')?.startsWith('reference:'));if(!edge)throw Error('Reference edge missing');edge.querySelector('.react-flow__edge-interaction').dispatchEvent(new MouseEvent('click',{bubbles:true}));})()");
   await expect.poll(() => inspect("!!document.querySelector('select[aria-label=\"引用范围\"]')")).toBe(true);
   await inspect("(() => {const select=document.querySelector('select[aria-label=\"引用范围\"]');select.value='full';select.dispatchEvent(new Event('change',{bubbles:true}));})()");
@@ -591,6 +591,66 @@ try {
   assert.ok(forgedScopeError.includes("Unrecognized"));
   assert.equal(requests.length,requestsBeforeChangedSource);
   await expect.poll(nodes).toBe(12);
+  stage = "empty-canvas-material-drop";
+  const emptyMaterialCanvas = await page.evaluate(projectId => window.modera.plugins.uiRequest({ id: "modera.canvas.workbench", projectId, sessionId: "", locale: "zh-CN", action: { id: "canvas.create", value: JSON.stringify({ title: "Material canvas" }) } }), rootState.view.data.projectId);
+  await expect(page.locator(".workspace.native-conversation-empty")).toBeVisible();
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["Empty canvas material evidence."], "Start from material.txt", { type: "text/plain" }));
+    document.querySelector(".workspace.native-workbench").dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator(".workspace.native-conversation-empty")).toHaveCount(0);
+  await expect.poll(nodes).toBe(1);
+  await expect.poll(() => inspect("document.querySelector('.cv-material h3')?.textContent")).toBe("Start from material.txt");
+  const firstMaterialState = await snapshot();
+  assert.equal(firstMaterialState.view.data.canvasId,emptyMaterialCanvas.data.canvasId);
+  assert.equal(firstMaterialState.view.data.transcripts.length,0);
+  assert.deepEqual(firstMaterialState.view.data.materials.map(item=>({x:item.x,y:item.y})),[{x:0,y:0}]);
+  await inspect("document.querySelector('.cv-material button[aria-label=\"阅读材料\"]').click()");
+  await expect.poll(() => inspect("document.querySelector('.cv-material-reader pre')?.textContent")).toBe("Empty canvas material evidence.");
+  await inspect("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await expect.poll(() => inspect("document.querySelector('.cv-material-reader') === null")).toBe(true);
+  stage = "populated-canvas-material-drop";
+  await inspect(`(() => {const transfer=new DataTransfer();${standaloneFiles.slice(1).map(file=>`transfer.items.add(new File([new Uint8Array(${JSON.stringify([...file.bytes])})],${JSON.stringify(file.name)}));`).join("")}document.querySelector('.react-flow__pane').dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true,cancelable:true,clientX:700,clientY:600}));})()`);
+  await expect.poll(nodes).toBe(3);
+  await expect.poll(() => inspect("Array.from(document.querySelectorAll('.cv-material h3')).map(node=>node.textContent).join('|')")).toContain("Independent material.docx");
+  const materialCanvasState = await snapshot();
+  assert.equal(materialCanvasState.view.data.materials.length,3);
+  assert.equal(materialCanvasState.view.data.transcripts.length,0);
+  assert.ok(Math.abs(materialCanvasState.view.data.materials[2].x-materialCanvasState.view.data.materials[1].x-340)<0.000001);
+  for (const material of materialCanvasState.view.data.materials) await expect.poll(() => inspect(`(() => {const node=document.querySelector('[data-id="standalone:${material.attachmentId}"]'),m=new DOMMatrixReadOnly(getComputedStyle(node).transform);return Math.abs(m.m41-${material.x})<0.02 && Math.abs(m.m42-${material.y})<0.02;})()`)).toBe(true);
+  for (const [name,expected] of [["Independent material.pdf","Independent PDF material"],["Independent material.docx","Independent DOCX material"]]) {
+    await inspect(`Array.from(document.querySelectorAll('.cv-material')).find(card=>card.querySelector('h3').textContent===${JSON.stringify(name)}).querySelector('button').click()`);
+    await expect.poll(() => inspect("document.querySelector('.cv-material-reader pre')?.textContent")).toContain(expected);
+    await inspect("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+    await expect.poll(() => inspect("document.querySelector('.cv-material-reader') === null")).toBe(true);
+  }
+  await page.evaluate(({projectId,canvasId}) => window.modera.plugins.uiRequest({ id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN",action:{id:"canvas.select",value:JSON.stringify({canvasId})} }),{projectId:rootState.view.data.projectId,canvasId:originalCanvas});
+  await expect.poll(nodes).toBe(12);
+  await page.evaluate(({projectId,canvasId}) => window.modera.plugins.uiRequest({ id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN",action:{id:"canvas.select",value:JSON.stringify({canvasId})} }),{projectId:rootState.view.data.projectId,canvasId:materialCanvasState.view.data.canvasId});
+  await expect.poll(nodes).toBe(3);
+  assert.deepEqual((await snapshot()).view.data.materials,materialCanvasState.view.data.materials);
+  assert.equal(requests.length,requestsBeforeChangedSource);
+  await inspect("document.querySelector('.react-flow__controls-fitview').click()");
+  await expect.poll(() => inspect("(() => {const nodes=Array.from(document.querySelectorAll('.react-flow__node'));return nodes.length===3 && nodes.every(node=>{const r=node.getBoundingClientRect();return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight;});})()")).toBe(true);
+  await inspect("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+  const materialCanvasImage = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (view.getVisible() && view.webContents?.getURL().startsWith('df-plugin-ui:') && await view.webContents.executeJavaScript("document.querySelectorAll('.cv-material').length === 3")) {
+        await view.webContents.capturePage();
+        await new Promise(resolve=>setTimeout(resolve,250));
+        return (await view.webContents.capturePage()).toPNG().toString('base64');
+      }
+    }
+  });
+  assert.ok(materialCanvasImage);
+  await writeFile(join(artifacts,"standalone-material-canvas.png"),Buffer.from(materialCanvasImage,"base64"));
+  const removedMaterialId = materialCanvasState.view.data.materials[0].attachmentId;
+  await inspect(`document.querySelector('[data-id="standalone:${removedMaterialId}"] button[aria-label="移出画布"]').click()`);
+  await expect.poll(nodes).toBe(2);
+  const preservedSource = await inspect(`window.moderaPlugin.materials.extract(${JSON.stringify(removedMaterialId)})`);
+  assert.equal(preservedSource.text,"Empty canvas material evidence.");
+  assert.equal(requests.length,requestsBeforeChangedSource);
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
