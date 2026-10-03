@@ -36,3 +36,17 @@ test("attachment-bearing evidence cannot silently become a text-only reference",
   expect(() => compileNativeContext(turns, [], [], "s:file")).toThrow("Native attachment context");
   expect(compileNativeContext(turns, [], [{ ...reference("s:file", "s:target"), excluded: true }], "s:target").nodeIds).toEqual(["s:target"]);
 });
+
+test("native materials include authoritative text and raw revision, while stale or partial evidence rejects", () => {
+  const attachment = { id: "file", name: "Evidence.txt", mimeType: "text/plain", size: 10 };
+  const turn = { id: "user", sessionId: "s", question: "Read evidence", answer: "Answer", messageIds: ["user"], running: false, truncated: false, attachments: [attachment] };
+  const key = JSON.stringify(["s", "user", "file"]), revision = "a".repeat(64);
+  const evidence = { id: "file", name: "Evidence.txt", text: "Actual material contents", revision, truncated: false };
+  const compiled = compileNativeContext([turn], [], [], "s:user", new Map([[key, evidence]]));
+  expect(compiled.text).toContain("Actual material contents");
+  expect(compiled.text).toContain(`Source revision: ${revision}`);
+  for (const patch of [{ id: "foreign" }, { name: "Renamed.txt" }, { revision: "invalid" }, { truncated: true }, { text: "" }]) {
+    expect(() => compileNativeContext([turn], [], [], "s:user", new Map([[key, { ...evidence, ...patch }]]))).toThrow("incomplete or changed");
+  }
+  expect(compileNativeContext([turn], [], [], "s:user", new Map([[key, { ...evidence, revision: "b".repeat(64) }]])).text).not.toBe(compiled.text);
+});

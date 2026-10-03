@@ -32,7 +32,7 @@ export function validateNativeReferences(nodeIds: readonly string[], structural:
   if (visited !== known.size) throw new Error("Context references must not create a cycle");
 }
 
-export function compileNativeContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], targetId: string): { text: string; nodeIds: string[] } {
+export function selectNativeContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], targetId: string): string[] {
   const byId = new Map(turns.map(turn => [turnKey(turn), turn]));
   validateNativeReferences([...byId.keys()], structural, references);
   if (!byId.has(targetId)) throw new Error("Node source no longer exists");
@@ -53,11 +53,23 @@ export function compileNativeContext(turns: readonly NativeTurn[], structural: r
     emitted.add(id); ordered.push(id);
   };
   for (const id of selected) emit(id);
+  return ordered;
+}
+
+export interface NativeAttachmentEvidence { id: string; name: string; text: string; revision: string; truncated: boolean }
+export function compileNativeContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], targetId: string, attachments?: ReadonlyMap<string, NativeAttachmentEvidence>): { text: string; nodeIds: string[] } {
+  const ordered = selectNativeContext(turns, structural, references, targetId);
+  const byId = new Map(turns.map(turn => [turnKey(turn), turn]));
   const text = ordered.map(id => {
     const turn = byId.get(id)!;
     if (turn.truncated || turn.running) throw new Error("Node evidence is incomplete");
-    if (turn.attachments?.length) throw new Error("Native attachment context is not available yet; file contents cannot be silently omitted");
-    return `Question:\n${turn.question}\n\nAnswer:\n${turn.answer}`;
+    const materials = (turn.attachments ?? []).map(attachment => {
+      const evidence = attachments?.get(JSON.stringify([turn.sessionId, turn.id, attachment.id]));
+      if (!evidence) throw new Error("Native attachment context is not available yet; file contents cannot be silently omitted");
+      if (evidence.id !== attachment.id || evidence.name !== attachment.name || !/^[0-9a-f]{64}$/.test(evidence.revision) || evidence.truncated || !evidence.text.trim()) throw new Error("Native attachment evidence is incomplete or changed");
+      return `Material: ${evidence.name}\nSource revision: ${evidence.revision}\n${evidence.text}`;
+    });
+    return `Question:\n${turn.question}\n\nAnswer:\n${turn.answer}${materials.length ? "\n\n" + materials.join("\n\n") : ""}`;
   }).join("\n\n---\n\n");
   if (text.length > 40000) throw new Error("Node context exceeds budget");
   return { text, nodeIds: ordered };

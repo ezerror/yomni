@@ -505,6 +505,22 @@ try {
   await expect(composer).toHaveValue("Unsent parent exploration");
   assert.equal(requests.length, requestCountBeforeDrafts);
   await expect.poll(nodes).toBe(11);
+  stage = "attachment-linked-followup";
+  const materialTarget = historical.messages.filter(message => message.role === "user").at(-1);
+  const materialTargetKey = `${historical.id}:${materialTarget.id}`;
+  await inspect(`window.moderaPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},references:[{source:${JSON.stringify(droppedKey)},target:${JSON.stringify(materialTargetKey)},depth:'node',excluded:false}]}))`);
+  await inspect(`document.querySelector('[data-id="${materialTargetKey}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(page.locator(`[data-message-id="${materialTarget.id}"]`)).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(projectId => window.modera.plugins.uiRequest({id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN"}), rootState.view.data.projectId)).conversationView.followupContexts?.some(item=>item.messageId===materialTarget.id && item.reference.revision!=="unavailable")).toBe(true);
+  await composer.fill("Use the actual linked material contents");
+  await composer.press("Enter");
+  await expect.poll(nodes,{timeout:20000}).toBe(12);
+  await expect.poll(async () => (await record(historical.id)).value.run.status).toBe("completed");
+  const materialPrompt = (await record(historical.id)).value.messages.filter(message=>message.role==="user").at(-1).content;
+  assert.match(materialPrompt,/Material: Canvas evidence.txt/);
+  assert.match(materialPrompt,/Verified canvas evidence\./);
+  assert.match(materialPrompt,new RegExp(`Source revision: ${extracted.revision}`));
+  assert.ok(JSON.stringify(requests.at(-1)).includes("Verified canvas evidence."));
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {

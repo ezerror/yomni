@@ -6,7 +6,7 @@ import { CanvasStore } from "./store";
 import type { NativeTranscript } from "./native-turns";
 import { nativeTurns } from "./native-turns";
 import { projectMap, turnKey } from "./project-map";
-import { compileNativeContext, validateNativeReferences } from "./native-references";
+import { compileNativeContext, selectNativeContext, validateNativeReferences, type NativeAttachmentEvidence } from "./native-references";
 import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
 
 export const activate: PluginModule["activate"] = async host => {
@@ -46,7 +46,20 @@ export const activate: PluginModule["activate"] = async host => {
     const transcripts: NativeTranscript[] = [];
     for (const sessionId of canvas.references?.length ? canvas.sessionIds : [source.sessionId]) transcripts.push(await readTranscript(sessionId, context));
     const graph = projectMap(transcripts);
-    const { text } = compileNativeContext(graph.turns, graph.edges, canvas.references ?? [], `${source.sessionId}:${source.messageId}`);
+    const targetId = `${source.sessionId}:${source.messageId}`;
+    const selected = new Set(selectNativeContext(graph.turns, graph.edges, canvas.references ?? [], targetId));
+    const attachments = new Map<string, NativeAttachmentEvidence>();
+    const evidenceSchema = z.object({ attachment: z.object({ id: z.string(), name: z.string() }), text: z.string().max(1000000), revision: z.string().regex(/^[0-9a-f]{64}$/), truncated: z.boolean() });
+    for (const turn of graph.turns.filter(turn => selected.has(turnKey(turn)))) {
+      for (const attachment of turn.attachments ?? []) {
+        context.signal.throwIfAborted();
+        const parsed = evidenceSchema.safeParse(await host.history!.execute({ action: "attachment", sessionId: turn.sessionId, messageId: turn.id, attachmentId: attachment.id }, context));
+        if (!parsed.success) throw new Error("Native attachment context is unavailable or invalid; file contents cannot be silently omitted");
+        const result = parsed.data;
+        attachments.set(JSON.stringify([turn.sessionId, turn.id, attachment.id]), { ...result.attachment, text: result.text, revision: result.revision, truncated: result.truncated });
+      }
+    }
+    const { text } = compileNativeContext(graph.turns, graph.edges, canvas.references ?? [], targetId, attachments);
     return { text, title: graph.turns.find(turn => turn.sessionId === source.sessionId && turn.id === source.messageId)!.question.slice(0, 200), revision: createHash("sha256").update(text).digest("hex"), truncated: false };
   }
   return { composer: [{
@@ -129,8 +142,9 @@ export const activate: PluginModule["activate"] = async host => {
         const turn = graph.turns.find(item => turnKey(item) === target);
         if (!turn) { warnings.push("Reference target unavailable"); continue; }
         try {
-          const compiled = compileNativeContext(graph.turns, graph.edges, map.references ?? [], target);
-          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: turn.question.slice(0, 200) || "Canvas node", revision: createHash("sha256").update(compiled.text).digest("hex") } });
+          const resourceId = JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id });
+          const compiled = await resolveNode(resourceId, context);
+          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId, title: turn.question.slice(0, 200) || "Canvas node", revision: compiled.revision } });
         } catch (cause) {
           warnings.push(String(cause));
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: turn.question.slice(0, 200) || "Canvas node", revision: "unavailable" } });
