@@ -1,8 +1,13 @@
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { HistoryConversationPage, PluginModule, ToolContext } from "@modera/plugin-sdk";
 import { CanvasStore } from "./store";
 import type { NativeTranscript } from "./native-turns";
+import { nativeTurns } from "./native-turns";
+import { projectMap, turnKey } from "./project-map";
+import { compileNativeContext, validateNativeReferences } from "./native-references";
+import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
 
 export const activate: PluginModule["activate"] = async host => {
   if (!host.history) throw new Error("Native history capability required");
@@ -24,7 +29,8 @@ export const activate: PluginModule["activate"] = async host => {
         const previous = messages.get(part.id);
         if ((previous?.text.length ?? 0) !== part.offset) throw new Error("History segment missing");
         const text = (previous?.text ?? "") + part.text;
-        messages.set(part.id, { id: part.id, role: part.role, text });
+        const attachments = part.attachments ?? previous?.attachments;
+        messages.set(part.id, { id: part.id, role: part.role, text, ...(attachments?.length ? { attachments } : {}) });
         bytes += part.text.length;
       }
       if (++pages > 100 || bytes > 1000000 || messages.size > 1000) throw new Error("Canvas history display exceeds budget");
@@ -33,31 +39,67 @@ export const activate: PluginModule["activate"] = async host => {
     return { sessionId, messages: [...messages.values()], omittedMessages: 0, ...(branch ? { branchedFrom: branch } : {}) };
   }
 
-  return { ui: [{
+  async function resolveNode(resourceId: string | undefined, context: ToolContext) {
+    const source = z.object({ canvasId: z.string().min(1).max(200), sessionId: z.string().min(1).max(200), messageId: z.string().min(1).max(200) }).strict().parse(JSON.parse(resourceId ?? "{}"));
+    const canvas = (await store.read()).nativeCanvases?.find(item => item.id === source.canvasId && item.projectId === context.projectId);
+    if (!canvas?.sessionIds.includes(source.sessionId)) throw new Error("Node source unavailable in this project");
+    const transcripts: NativeTranscript[] = [];
+    for (const sessionId of canvas.references?.length ? canvas.sessionIds : [source.sessionId]) transcripts.push(await readTranscript(sessionId, context));
+    const graph = projectMap(transcripts);
+    const { text } = compileNativeContext(graph.turns, graph.edges, canvas.references ?? [], `${source.sessionId}:${source.messageId}`);
+    return { text, title: graph.turns.find(turn => turn.sessionId === source.sessionId && turn.id === source.messageId)!.question.slice(0, 200), revision: createHash("sha256").update(text).digest("hex"), truncated: false };
+  }
+  return { composer: [{
+    id: "modera.canvas.nodes", title: "Canvas nodes", kind: "mentionProvider", aliases: ["canvas", "node"], requiredPermissions: ["history.read", "storage.read"],
+    async search(request, context) {
+      const state = await store.read();
+      const active = state.activeCanvases?.find(item => item.projectId === context.projectId);
+      const canvas = state.nativeCanvases?.find(item => item.id === active?.canvasId && item.projectId === context.projectId);
+      const items: { id: string; title: string; description: string }[] = [];
+      if (!canvas) return { items };
+      const query = request.query.toLocaleLowerCase();
+      for (const sessionId of canvas.sessionIds) {
+        const transcript = await readTranscript(sessionId, context);
+        for (const turn of nativeTurns(transcript)) {
+          if (transcript.branchedFrom?.inheritedUserMessageIds.includes(turn.id)) continue;
+          if (!turn.question.toLocaleLowerCase().includes(query)) continue;
+          items.push({ id: JSON.stringify({ canvasId: canvas.id, sessionId, messageId: turn.id }), title: turn.question.slice(0, 200), description: canvas.title });
+          if (items.length >= 50) return { items };
+        }
+      }
+      return { items };
+    },
+    async execute(request, context) {
+      const resolved = await resolveNode(request.resourceId, context);
+      return [{ type: "context", reference: { providerId: "modera.canvas.nodes", resourceId: request.resourceId!, title: resolved.title || "Canvas node", revision: resolved.revision } }];
+    },
+    async resolve(request, context) {
+      const { text, revision, truncated } = await resolveNode(request.resourceId, context);
+      return { text, revision, truncated };
+    },
+  }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
     conversationView: { title: "Canvas", placement: "workbench", locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write"],
-    actionLimits: { maxValueChars: 400000 }, actions: ["positions", "collapsed"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["positions", "collapsed", "positions.scoped", "collapsed.scoped", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
-      let map = (await store.read()).projectMaps?.find(item => item.projectId === context.projectId);
-      if (!map || (request.sessionId && !map.sessionIds.includes(request.sessionId))) {
+      let saved = await store.read();
+      let map = saved.nativeCanvases?.find(item => item.projectId === context.projectId && item.id === saved.activeCanvases?.find(entry => entry.projectId === context.projectId)?.canvasId);
+      const ownedElsewhere = saved.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== map?.id && item.sessionIds.includes(request.sessionId ?? ""));
+      if (!map || (request.sessionId && !map.sessionIds.includes(request.sessionId) && !ownedElsewhere)) {
         await store.update(state => {
-          const maps = state.projectMaps ??= [];
-          let current = maps.find(item => item.projectId === context.projectId);
-          if (!current) {
-            if (maps.length >= 100) throw new Error("Maximum project maps reached");
-            current = { projectId: context.projectId!, sessionIds: [], positions: [] }; maps.push(current);
-          }
-          if (request.sessionId && !current.sessionIds.includes(request.sessionId)) {
+          const current = ensureNativeCanvas(state, context.projectId!);
+          if (request.sessionId && !current.sessionIds.includes(request.sessionId) && !state.nativeCanvases?.some(item => item.id !== current.id && item.projectId === context.projectId && item.sessionIds.includes(request.sessionId!))) {
             if (current.sessionIds.length >= 100) throw new Error("Maximum canvas conversations reached");
             current.sessionIds.push(request.sessionId);
             for (const position of state.nativeLayouts?.find(layout => layout.projectId === context.projectId && layout.sessionId === request.sessionId)?.positions ?? [])
               current.positions.push({ ...position, id: `${request.sessionId}:${position.id}` });
           }
         });
-        map = (await store.read()).projectMaps!.find(item => item.projectId === context.projectId)!;
+        saved = await store.read();
+        map = saved.nativeCanvases!.find(item => item.id === saved.activeCanvases!.find(entry => entry.projectId === context.projectId)!.canvasId)!;
       }
       const transcripts: NativeTranscript[] = [], warnings: string[] = [];
       let budget = 0;
@@ -69,24 +111,123 @@ export const activate: PluginModule["activate"] = async host => {
           transcripts.push(transcript);
         } catch (cause) { warnings.push(`${sessionId}: ${String(cause)}`); }
       }
-      return { title: "Thought canvas", conversationView: { hasContent: transcripts.some(transcript => transcript.messages.some(message => message.role === "user")) }, data: { nativeConversation: true, projectId: context.projectId, positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      const followupContexts: { sessionId: string; messageId: string; reference: { providerId: string; resourceId: string; title: string; revision: string } }[] = [];
+      const graph = projectMap(transcripts);
+      if (map.pendingContinuation) {
+        const pending = map.pendingContinuation;
+        const child = graph.edges.find(edge => edge.source === pending.source && !pending.knownNodeIds.includes(edge.target));
+        if (child) map = await store.update(state => {
+          const current = state.nativeCanvases!.find(item => item.id === map!.id && item.projectId === context.projectId)!;
+          if (JSON.stringify(current.pendingContinuation) === JSON.stringify(pending)) {
+            current.positions = [...current.positions.filter(position => position.id !== child.target), { id: child.target, x: pending.x, y: pending.y }];
+            delete current.pendingContinuation;
+          }
+          return current;
+        });
+      }
+      for (const target of new Set((map.references ?? []).filter(edge => !edge.excluded).map(edge => edge.target))) {
+        const turn = graph.turns.find(item => turnKey(item) === target);
+        if (!turn) { warnings.push("Reference target unavailable"); continue; }
+        try {
+          const compiled = compileNativeContext(graph.turns, graph.edges, map.references ?? [], target);
+          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: turn.question.slice(0, 200) || "Canvas node", revision: createHash("sha256").update(compiled.text).digest("hex") } });
+        } catch (cause) {
+          warnings.push(String(cause));
+          followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: turn.question.slice(0, 200) || "Canvas node", revision: "unavailable" } });
+        }
+      }
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
-      if (!context.projectId || !["positions", "collapsed"].includes(action.id)) throw new Error("Project canvas required");
-      if (action.id === "collapsed") {
-        const ids = z.array(z.string().min(1).max(400)).max(1000).parse(JSON.parse(action.value ?? "[]"));
+      if (!context.projectId) throw new Error("Project canvas required");
+      if (action.id === "continuation.cancel") {
+        const input = z.object({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
         await store.update(state => {
-          const map = state.projectMaps?.find(item => item.projectId === context.projectId);
+          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!canvas) throw new Error("Canvas not found in this project");
+          delete canvas.pendingContinuation;
+        });
+        host.invalidateUi?.(); return;
+      }
+      if (action.id === "continuation.stage") {
+        const input = z.object({ canvasId: z.string().min(1).max(200), source: z.string().min(1).max(400), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        const canvas = (await store.read()).nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+        if (!canvas) throw new Error("Canvas not found in this project");
+        const transcripts: NativeTranscript[] = [];
+        for (const sessionId of canvas.sessionIds) transcripts.push(await readTranscript(sessionId, context));
+        const graph = projectMap(transcripts), knownNodeIds = graph.turns.map(turnKey);
+        if (!knownNodeIds.includes(input.source)) throw new Error("Continuation source unavailable");
+        await store.update(state => {
+          const current = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!current) throw new Error("Canvas not found in this project");
+          current.pendingContinuation = { source: input.source, x: input.x, y: input.y, knownNodeIds };
+        });
+        host.invalidateUi?.(); return;
+      }
+      if (action.id === "references.set") {
+        const input = z.object({ canvasId: z.string().min(1).max(200), references: z.array(z.object({ source: z.string().min(1).max(400), target: z.string().min(1).max(400), depth: z.enum(["node", "full"]), excluded: z.boolean() }).strict()).max(2000) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        const canvas = (await store.read()).nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+        if (!canvas) throw new Error("Canvas not found in this project");
+        const transcripts: NativeTranscript[] = [];
+        for (const sessionId of canvas.sessionIds) transcripts.push(await readTranscript(sessionId, context));
+        const graph = projectMap(transcripts);
+        validateNativeReferences(graph.turns.map(turnKey), graph.edges, input.references);
+        await store.update(state => {
+          const target = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!target || JSON.stringify(target.sessionIds) !== JSON.stringify(canvas.sessionIds)) throw new Error("Canvas changed; refresh and retry");
+          target.references = input.references;
+          target.updatedAt = Date.now();
+        });
+        host.invalidateUi?.(); return;
+      }
+      if (action.id.startsWith("canvas.")) {
+        const input = z.object({ canvasId: z.string().min(1).max(200).optional(), title: z.string().min(1).max(200).optional(), archived: z.boolean().optional() }).strict().parse(JSON.parse(action.value ?? "{}"));
+        await store.update(state => {
+          ensureNativeCanvas(state, context.projectId!);
+          if (action.id === "canvas.create") { createNativeCanvas(state, context.projectId!, input.title); return; }
+          if (!input.canvasId) throw new Error("Canvas identity required");
+          if (action.id === "canvas.select") selectNativeCanvas(state, context.projectId!, input.canvasId);
+          else if (action.id === "canvas.rename" && input.title) renameNativeCanvas(state, context.projectId!, input.canvasId, input.title);
+          else if (action.id === "canvas.archive" && input.archived !== undefined) archiveNativeCanvas(state, context.projectId!, input.canvasId, input.archived);
+          else if (action.id === "canvas.delete") deleteNativeCanvas(state, context.projectId!, input.canvasId);
+          else throw new Error("Invalid canvas action");
+        });
+        host.invalidateUi?.();
+        return;
+      }
+      if (action.id === "viewport.scoped") {
+        const input = z.object({ canvasId: z.string().min(1).max(200), value: z.object({ x: z.number().finite().min(-1000000).max(1000000), y: z.number().finite().min(-1000000).max(1000000), zoom: z.number().finite().min(0.2).max(2) }).strict() }).strict().parse(JSON.parse(action.value ?? "{}"));
+        await store.update(state => {
+          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!canvas) throw new Error("Canvas not found in this project");
+          canvas.viewport = input.value;
+        });
+        return;
+      }
+      if (!["positions", "collapsed", "positions.scoped", "collapsed.scoped"].includes(action.id)) throw new Error("Invalid canvas action");
+      const scoped = action.id.endsWith(".scoped");
+      const parsed = JSON.parse(action.value ?? "[]");
+      const envelope = scoped ? z.object({ canvasId: z.string().min(1).max(200), value: z.unknown() }).strict().parse(parsed) : undefined;
+      const target = (state: Awaited<ReturnType<CanvasStore["read"]>>) => {
+        if (!envelope) return ensureNativeCanvas(state, context.projectId!);
+        const map = state.nativeCanvases?.find(item => item.id === envelope.canvasId && item.projectId === context.projectId);
+        if (!map) throw new Error("Canvas not found in this project");
+        return map;
+      };
+      if (action.id.startsWith("collapsed")) {
+        const ids = z.array(z.string().min(1).max(400)).max(1000).parse(envelope ? envelope.value : parsed);
+        await store.update(state => {
+          const map = target(state);
           if (!map) throw new Error("Project canvas unavailable");
           map.collapsedNodeIds = [...new Set(ids)];
         });
         host.invalidateUi?.();
         return;
       }
-      const positions = positionsSchema.parse(JSON.parse(action.value ?? "[]"));
+      const positions = positionsSchema.parse(envelope ? envelope.value : parsed);
       if (new Set(positions.map(position => position.id)).size !== positions.length) throw new Error("Duplicate node identity");
       await store.update(state => {
-        const map = state.projectMaps?.find(item => item.projectId === context.projectId);
+        const map = target(state);
         if (!map) throw new Error("Project canvas unavailable");
         map.positions = positions;
       });

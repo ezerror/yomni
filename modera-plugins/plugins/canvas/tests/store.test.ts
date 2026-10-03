@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { CanvasStore } from "../src/store";
 import { document, node } from "./fixtures";
+import { createNativeCanvas } from "../src/native-canvases";
+import type { CanvasState } from "../src/types";
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "modera-canvas-store-")), path = join(root, "canvas.json");
@@ -22,6 +24,18 @@ test("corrupt graph history, execution records and duplicate documents fail clos
     await expect(h.store.initialize()).rejects.toThrow();
     expect(await readFile(h.path, "utf8")).toBe(content);
   }
+});
+
+test("independent canvases persist and corrupt active bindings fail without rewriting", async () => {
+  const h = await fixture(); await h.store.initialize();
+  await h.store.update(state => { createNativeCanvas(state, "p", "One"); createNativeCanvas(state, "p", "Two"); });
+  const restored = new CanvasStore(h.path); await restored.initialize();
+  expect((await restored.read()).nativeCanvases?.map(canvas => canvas.title)).toEqual(["One", "Two"]);
+  const saved: CanvasState = await restored.read();
+  saved.activeCanvases![0]!.projectId = "other";
+  const encoded = JSON.stringify(saved); await writeFile(h.path, encoded);
+  await expect(new CanvasStore(h.path).initialize()).rejects.toThrow("binding");
+  expect(await readFile(h.path, "utf8")).toBe(encoded);
 });
 
 test("serialized mutations persist independent snapshots and failed writes never commit partial state", async () => {

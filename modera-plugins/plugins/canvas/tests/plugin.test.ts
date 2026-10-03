@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
-import type { PluginContext, ToolContext } from "@modera/plugin-sdk";
+import type { PluginContext, ToolContext, HistoryConversationPage } from "@modera/plugin-sdk";
 import { activate } from "../src/index";
 import { CanvasStore } from "../src/store";
 
@@ -14,7 +14,7 @@ async function setup() {
     ["one", { projectId: "p", messages: [{ id: "u1", role: "user", text: "First question" }, { id: "a1", role: "assistant", text: "Original answer" }] }],
     ["two", { projectId: "p", messages: [{ id: "u2", role: "user", text: "Branch question" }] }],
   ]);
-  const history = { execute: vi.fn(async (command, context) => {
+  const history = { execute: vi.fn(async (command, context): Promise<HistoryConversationPage> => {
     const record = records.get(command.sessionId);
     if (!record || record.projectId !== context.projectId) throw new Error("History source unavailable");
     return { sessionId: command.sessionId, title: command.sessionId, revision: "v1", messages: record.messages.map(message => ({ ...message, createdAt: "now", offset: 0, nextOffset: null })), nextCursor: null, historical: true };
@@ -34,6 +34,108 @@ test("has one project workbench and no conversation-topbar entry or separate exe
   await fixture.render(); await fixture.render("one");
   expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
 });
+
+test("native material metadata survives paginated history without becoming plugin-owned content", async () => {
+  const fixture = await setup();
+  const attachment = { id: "native-file", name: "Evidence.txt", mimeType: "text/plain", size: 25 };
+  fixture.history.execute.mockImplementation(async command => ({ sessionId: "one", title: "one", revision: "v1", messages: [{ id: "u1", role: "user", text: command.cursor ? "question" : "First ", createdAt: "now", offset: command.cursor ? 6 : 0, nextOffset: command.cursor ? null : 6, ...(!command.cursor ? { attachments: [attachment] } : {}) }], nextCursor: command.cursor ? null : "page2", historical: true }));
+  const data = (await fixture.render("one")).data as any;
+  expect(data.transcripts[0].messages[0]).toMatchObject({ text: "First question", attachments: [attachment] });
+  expect(await readFile(join(fixture.path, "canvas.json"), "utf8")).not.toContain("Evidence.txt");
+  expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("a continuation drop positions the next real child without creating a synthetic session or question", async () => {
+  const fixture = await setup();
+  const initial = (await fixture.render("one")).data as any;
+  await fixture.ui.act!({ id: "continuation.stage", value: JSON.stringify({ canvasId: initial.canvasId, source: "one:u1", x: 900, y: 600 }) }, fixture.context, { id: fixture.ui.id, projectId: "p", sessionId: "one", locale: "en" });
+  expect(((await fixture.render()).data as any).transcripts[0].messages).toHaveLength(2);
+  fixture.records.get("one")!.messages.push({ id: "u-new", role: "user", text: "Real follow-up" });
+  const next = (await fixture.render()).data as any;
+  expect(next.positions).toContainEqual({ id: "one:u-new", x: 900, y: 600 });
+  const saved = JSON.parse(await readFile(join(fixture.path, "canvas.json"), "utf8"));
+  expect(saved.nativeCanvases[0].pendingContinuation).toBeUndefined();
+});
+
+test("canceling a continuation drop prevents later questions from consuming the abandoned position", async () => {
+  const fixture = await setup();
+  const data = (await fixture.render("one")).data as any;
+  const request = { id: fixture.ui.id, projectId: "p", sessionId: "one", locale: "en" };
+  await fixture.ui.act!({ id: "continuation.stage", value: JSON.stringify({ canvasId: data.canvasId, source: "one:u1", x: 900, y: 600 }) }, fixture.context, request);
+  expect(((await fixture.render()).data as any).pendingContinuation).toBeDefined();
+  await fixture.ui.act!({ id: "continuation.cancel", value: JSON.stringify({ canvasId: data.canvasId }) }, fixture.context, request);
+  fixture.records.get("one")!.messages.push({ id: "u-new", role: "user", text: "Later question" });
+  expect(((await fixture.render()).data as any).positions).toEqual([]);
+});
+
+test("node references resolve native evidence with revision changes and project scope enforcement", async () => {
+  const fixture = await setup(); await fixture.render("one");
+  const provider = fixture.module!.composer![0]!;
+  const result = await provider.search!({ locale: "en", query: "First" }, fixture.context);
+  expect(result.items).toHaveLength(1);
+  const request = { locale: "en", query: "", resourceId: result.items[0]!.id };
+  const edits = await provider.execute!(request, fixture.context);
+  expect(edits[0]).toMatchObject({ type: "context", reference: { providerId: "modera.canvas.nodes" } });
+  const original = await provider.resolve!(request, fixture.context);
+  expect(Object.keys(original).sort()).toEqual(["revision", "text", "truncated"]);
+  expect(original.text).toContain("Original answer");
+  fixture.records.get("one")!.messages[1]!.text = "Changed evidence";
+  expect((await provider.resolve!(request, fixture.context)).revision).not.toBe(original.revision);
+  await expect(provider.resolve!(request, { ...fixture.context, projectId: "other" })).rejects.toThrow("this project");
+  fixture.records.delete("one");
+  await expect(provider.resolve!(request, fixture.context)).rejects.toThrow("unavailable");
+});
+
+test("persisted reference lines change resolved request context and exclusions change its revision", async () => {
+  const fixture = await setup(); await fixture.render("one");
+  const data = (await fixture.render("two")).data as any;
+  const request = { id: fixture.ui.id, sessionId: "", projectId: "p", locale: "en" };
+  const edge = { source: "one:u1", target: "two:u2", depth: "node", excluded: false };
+  await fixture.ui.act!({ id: "references.set", value: JSON.stringify({ canvasId: data.canvasId, references: [edge] }) }, fixture.context, request);
+  expect(((await fixture.render()).data as any).references).toEqual([edge]);
+  expect((await fixture.render()).conversationView).toMatchObject({ followupContexts: [{ sessionId: "two", messageId: "u2", reference: { providerId: "modera.canvas.nodes" } }] });
+  const provider = fixture.module!.composer![0]!;
+  const source = { locale: "en", query: "", resourceId: JSON.stringify({ canvasId: data.canvasId, sessionId: "two", messageId: "u2" }) };
+  const included = await provider.resolve!(source, fixture.context);
+  expect(included.text).toContain("Original answer");
+  expect(included.text).toContain("Branch question");
+  await fixture.ui.act!({ id: "references.set", value: JSON.stringify({ canvasId: data.canvasId, references: [{ ...edge, excluded: true }] }) }, fixture.context, request);
+  const excluded = await provider.resolve!(source, fixture.context);
+  expect(excluded.text).not.toContain("Original answer");
+  expect(excluded.revision).not.toBe(included.revision);
+});
+
+test("missing connected evidence remains a blocking follow-up reference instead of silently dropping context", async () => {
+  const fixture = await setup(); await fixture.render("one");
+  const data = (await fixture.render("two")).data as any;
+  await fixture.ui.act!({ id: "references.set", value: JSON.stringify({ canvasId: data.canvasId, references: [{ source: "one:u1", target: "two:u2", depth: "full", excluded: false }] }) }, fixture.context, { id: fixture.ui.id, sessionId: "", projectId: "p", locale: "en" });
+  fixture.records.delete("one");
+  const view = await fixture.render();
+  expect(view.conversationView).toMatchObject({ followupContexts: [{ sessionId: "two", messageId: "u2", reference: { revision: "unavailable" } }] });
+  expect((view.data as any).warnings.length).toBeGreaterThan(0);
+  const context = view.conversationView!.followupContexts![0]!.reference;
+  await expect(fixture.module!.composer![0]!.resolve!({ locale: "en", query: "", resourceId: context.resourceId }, fixture.context)).rejects.toThrow("unavailable");
+});
+
+test("canvas actions expose an independent catalog and stale selected sessions do not contaminate a new canvas", async () => {
+  const fixture = await setup();
+  const initial = (await fixture.render("one")).data as any;
+  const act = (id: string, value: unknown) => fixture.ui.act!({ id, value: JSON.stringify(value) }, fixture.context, { id: fixture.ui.id, sessionId: "one", projectId: "p", locale: "en" });
+  await act("canvas.create", { title: "Second topic" });
+  const second = (await fixture.render("one")).data as any;
+  expect(second.canvasId).not.toBe(initial.canvasId);
+  expect(second.canvasTitle).toBe("Second topic");
+  expect(second.transcripts).toEqual([]);
+  expect(second.canvases).toHaveLength(2);
+  await fixture.render("two");
+  await act("canvas.select", { canvasId: initial.canvasId });
+  expect(((await fixture.render("two")).data as any).transcripts.map((item: any) => item.sessionId)).toEqual(["one"]);
+  await act("canvas.rename", { canvasId: initial.canvasId, title: "First topic" });
+  expect(((await fixture.render()).data as any).canvasTitle).toBe("First topic");
+  await expect(fixture.ui.act!({ id: "canvas.delete", value: JSON.stringify({ canvasId: initial.canvasId }) }, { ...fixture.context, projectId: "other" }, { id: fixture.ui.id, sessionId: "", projectId: "other", locale: "en" })).rejects.toThrow("this project");
+  await act("canvas.archive", { canvasId: initial.canvasId, archived: true });
+  expect(((await fixture.render()).data as any).canvasId).toBe(second.canvasId);
+});
 test("retains both real sessions in one project graph across selection and reopen", async () => {
   const fixture = await setup();
   await fixture.render("one");
@@ -46,7 +148,7 @@ test("retains both real sessions in one project graph across selection and reope
   expect((restored.data as any).transcripts).toHaveLength(2);
   const disk = await readFile(join(fixture.path, "canvas.json"), "utf8");
   expect(disk).not.toContain("Original answer");
-  expect(JSON.parse(disk).projectMaps[0].sessionIds).toEqual(["one", "two"]);
+  expect(JSON.parse(disk).nativeCanvases[0].sessionIds).toEqual(["one", "two"]);
 });
 test("persists qualified positions without replacing other session identities", async () => {
   const fixture = await setup();
@@ -55,6 +157,36 @@ test("persists qualified positions without replacing other session identities", 
   const data = (await fixture.render()).data as any;
   expect(data.positions).toHaveLength(2);
   expect(data.transcripts).toHaveLength(2);
+});
+
+test("delayed display writes target their originating canvas, not the newly active canvas", async () => {
+  const fixture = await setup();
+  const original = (await fixture.render("one")).data as any;
+  const request = { id: fixture.ui.id, sessionId: "", projectId: "p", locale: "en" };
+  await fixture.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "New" }) }, fixture.context, request);
+  await fixture.ui.act!({ id: "positions.scoped", value: JSON.stringify({ canvasId: original.canvasId, value: [{ id: "one:u1", x: 70, y: 90 }] }) }, fixture.context, request);
+  await fixture.ui.act!({ id: "collapsed.scoped", value: JSON.stringify({ canvasId: original.canvasId, value: ["one:u1"] }) }, fixture.context, request);
+  const current = (await fixture.render()).data as any;
+  expect(current.positions).toEqual([]);
+  expect(current.collapsedNodeIds).toEqual([]);
+  await fixture.ui.act!({ id: "canvas.select", value: JSON.stringify({ canvasId: original.canvasId }) }, fixture.context, request);
+  expect(((await fixture.render()).data as any).positions).toEqual([{ id: "one:u1", x: 70, y: 90 }]);
+  expect(((await fixture.render()).data as any).collapsedNodeIds).toEqual(["one:u1"]);
+});
+
+test("restores scoped viewport across activation without leaking into another canvas", async () => {
+  const fixture = await setup();
+  const original = (await fixture.render("one")).data as any;
+  const request = { id: fixture.ui.id, sessionId: "", projectId: "p", locale: "en" };
+  const value = { x: 21, y: -37, zoom: 0.75 };
+  await fixture.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "New" }) }, fixture.context, request);
+  await fixture.ui.act!({ id: "viewport.scoped", value: JSON.stringify({ canvasId: original.canvasId, value }) }, fixture.context, request);
+  expect(((await fixture.render()).data as any).viewport).toBeUndefined();
+  await fixture.ui.act!({ id: "canvas.select", value: JSON.stringify({ canvasId: original.canvasId }) }, fixture.context, request);
+  const reopened = await activate(fixture.host);
+  expect((await reopened!.ui![0]!.render(request, fixture.context)).data).toMatchObject({ viewport: value });
+  await expect(fixture.ui.act!({ id: "viewport.scoped", value: JSON.stringify({ canvasId: original.canvasId, value: { ...value, zoom: 0 } }) }, fixture.context, request)).rejects.toThrow();
+  await expect(fixture.ui.act!({ id: "viewport.scoped", value: JSON.stringify({ canvasId: original.canvasId, value }) }, { ...fixture.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("Canvas not found");
 });
 
 test("persists folding as display state without copying native answers", async () => {
@@ -69,10 +201,10 @@ test("persists folding as display state without copying native answers", async (
 
 test("reports empty canvas independently of conversation membership", async () => {
   const fixture = await setup();
-  expect((await fixture.render() as any).conversationView).toEqual({ hasContent: false });
-  expect((await fixture.render("one") as any).conversationView).toEqual({ hasContent: true });
+  expect((await fixture.render() as any).conversationView).toMatchObject({ hasContent: false });
+  expect((await fixture.render("one") as any).conversationView).toMatchObject({ hasContent: true });
   fixture.records.delete("one");
-  expect((await fixture.render() as any).conversationView).toEqual({ hasContent: false });
+  expect((await fixture.render() as any).conversationView).toMatchObject({ hasContent: false });
 });
 test("deleted sources are visibly unavailable, not stale copied answers", async () => {
   const fixture = await setup();

@@ -25,7 +25,9 @@ const documentSchema = graphSchema.extend({
 }).strict();
 const nativeLayoutSchema = z.object({ projectId: identity, sessionId: identity, positions: z.array(z.object({ id: identity, x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict()).max(1000) }).strict();
 const projectMapSchema = z.object({ projectId: identity, sessionIds: z.array(identity).max(100), positions: z.array(z.object({ id: z.string().min(1).max(400), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict()).max(1000), collapsedNodeIds: z.array(z.string().min(1).max(400)).max(1000).optional() }).strict();
-const stateSchema = z.object({ version: z.literal(1), documents: z.array(documentSchema).max(100), nativeLayouts: z.array(nativeLayoutSchema).max(1000).optional(), projectMaps: z.array(projectMapSchema).max(100).optional() }).strict();
+const nativeCanvasSchema = projectMapSchema.extend({ id: identity, title: identity.refine(value => !/[\r\n]/.test(value)), createdAt: z.number().finite().nonnegative(), updatedAt: z.number().finite().nonnegative(), archived: z.boolean(), references: z.array(z.object({ source: z.string().min(1).max(400), target: z.string().min(1).max(400), depth: z.enum(["node", "full"]), excluded: z.boolean() }).strict()).max(2000).optional(), pendingContinuation: z.object({ source: z.string().min(1).max(400), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000), knownNodeIds: z.array(z.string().min(1).max(400)).max(1000) }).strict().optional() }).strict();
+const viewportSchema = z.object({ x: z.number().finite().min(-1000000).max(1000000), y: z.number().finite().min(-1000000).max(1000000), zoom: z.number().finite().min(0.2).max(2) }).strict();
+const stateSchema = z.object({ version: z.literal(1), documents: z.array(documentSchema).max(100), nativeLayouts: z.array(nativeLayoutSchema).max(1000).optional(), projectMaps: z.array(projectMapSchema).max(100).optional(), nativeCanvases: z.array(nativeCanvasSchema.extend({ viewport: viewportSchema.optional() })).max(1000).optional(), activeCanvases: z.array(z.object({ projectId: identity, canvasId: identity }).strict()).max(100).optional() }).strict();
 
 export class CanvasStore {
   private state: CanvasState = { version: 1, documents: [] };
@@ -37,6 +39,10 @@ export class CanvasStore {
       const text = await readFile(this.path, "utf8");
       if (text.length > 50000000) throw new Error("Canvas storage exceeds budget");
       const saved = stateSchema.parse(JSON.parse(text));
+      const canvases = saved.nativeCanvases ?? [];
+      if (new Set(canvases.map(canvas => canvas.id)).size !== canvases.length) throw new Error("Duplicate canvas identity");
+      const active = saved.activeCanvases ?? [];
+      if (new Set(active.map(entry => entry.projectId)).size !== active.length || active.some(entry => !canvases.some(canvas => canvas.id === entry.canvasId && canvas.projectId === entry.projectId && !canvas.archived))) throw new Error("Invalid active canvas binding");
       const ids = new Set<string>();
       for (const document of saved.documents) {
         if (ids.has(document.id) || new Set(document.runs.map(run => run.id)).size !== document.runs.length || document.runs.filter(run => ["starting", "running"].includes(run.state)).length > 1) throw new Error("Invalid canvas storage");

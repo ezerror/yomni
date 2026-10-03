@@ -5,21 +5,28 @@ export function projectMap(transcripts: readonly NativeTranscript[], current?: N
   const sessions = new Map(transcripts.map(transcript => [transcript.sessionId, transcript]));
   if (current?.sessionId) {
     const saved = sessions.get(current.sessionId);
-    sessions.set(current.sessionId, { ...saved, ...current });
+    sessions.set(current.sessionId, { ...saved, ...current, messages: current.messages.map(message => {
+      const attachments = message.attachments ?? saved?.messages.find(item => item.id === message.id)?.attachments;
+      return attachments?.length ? { ...message, attachments } : message;
+    }) });
   }
   const turns: NativeTurn[] = [], edges: { id: string; source: string; target: string; branch: boolean }[] = [];
   const positions = new Map<string, { x: number; y: number }>();
-  for (const [lane, transcript] of [...sessions.values()].entries()) {
+  let laneX = 80;
+  for (const transcript of sessions.values()) {
     const inherited = new Set(transcript.branchedFrom?.inheritedUserMessageIds ?? []);
     const chain = nativeTurns(transcript).filter(turn => !inherited.has(turn.id));
+    let rowY = 80;
     for (const [index, turn] of chain.entries()) {
       turns.push(turn);
-      positions.set(turnKey(turn), { x: 80 + lane * 430, y: 80 + index * 440 });
+      positions.set(turnKey(turn), { x: laneX, y: rowY });
+      rowY += Math.max(440, (turn.attachments?.length ?? 0) * 190);
       if (index) {
         const source = turnKey(chain[index - 1]!), target = turnKey(turn);
         edges.push({ id: `${source}>${target}`, source, target, branch: false });
       }
     }
+    laneX += chain.some(turn => turn.attachments?.length) ? 780 : 430;
   }
   for (const transcript of sessions.values()) {
     const origin = transcript.branchedFrom;
@@ -31,7 +38,11 @@ export function projectMap(transcripts: readonly NativeTranscript[], current?: N
       edges.push({ id: `${source}>${target}`, source, target, branch: true });
       const parentPosition = positions.get(source)!;
       const laneX = positions.get(target)!.x;
-      turns.filter(turn => turn.sessionId === first.sessionId).forEach((turn, index) => positions.set(turnKey(turn), { x: laneX, y: parentPosition.y + (index + 1) * 440 }));
+      let rowY = parentPosition.y + Math.max(440, (parent.attachments?.length ?? 0) * 190);
+      turns.filter(turn => turn.sessionId === first.sessionId).forEach(turn => {
+        positions.set(turnKey(turn), { x: laneX, y: rowY });
+        rowY += Math.max(440, (turn.attachments?.length ?? 0) * 190);
+      });
     }
   }
   return { turns, edges, positions };

@@ -28,3 +28,15 @@ test("current live projection updates its node, retaining the other session's gr
   expect(graph.turns[1]?.running).toBe(true);
   expect(graph.turns[1]?.answer).toContain("Live");
 });
+
+test("live text preserves authoritative attachment metadata and material layout reserves a separate lane", () => {
+  const attachments = Array.from({ length: 4 }, (_, index) => ({ id: `file-${index}`, name: `Evidence ${index}.txt`, mimeType: "text/plain", size: 20 }));
+  const saved: NativeTranscript = { ...source, messages: source.messages.map(message => message.id === "u1" ? { ...message, attachments } : message) };
+  const other: NativeTranscript = { sessionId: "s2", omittedMessages: 0, messages: [{ id: "u3", role: "user", text: "Other" }] };
+  const graph = projectMap([saved, other], source);
+  expect(graph.turns[0]!.attachments).toEqual(attachments);
+  expect(graph.positions.get("s1:u2")!.y - graph.positions.get("s1:u1")!.y).toBeGreaterThanOrEqual(4 * 190);
+  expect(graph.positions.get("s2:u3")!.x - graph.positions.get("s1:u1")!.x).toBe(780);
+  const removed = { ...source, messages: source.messages.map(message => ({ ...message, attachments: [] })) };
+  expect(projectMap([saved], removed).turns[0]!.attachments).toBeUndefined();
+});

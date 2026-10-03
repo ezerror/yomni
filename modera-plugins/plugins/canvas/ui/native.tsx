@@ -1,15 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ReactFlow, ReactFlowProvider, Background, Controls, Handle, Position, applyNodeChanges, useReactFlow, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { frontend } from "@modera/plugin-sdk/react";
-import { ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check } from "lucide-react";
-import { UiProvider } from "@modera/ui";
+import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText } from "lucide-react";
+import { Dialog, UiProvider } from "@modera/ui";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { PluginSurfaceSnapshot } from "@modera/plugin-sdk";
-import { type NativeTranscript, type NativeTurn } from "../src/native-turns";
+import { type NativeTranscript, type NativeTurn, type NativeAttachment } from "../src/native-turns";
 import { projectMap, turnKey } from "../src/project-map";
+import type { NativeReference } from "../src/types";
 
 type TurnNode = Node<{ turn: NativeTurn; zh: boolean; branch: boolean; collapsed: boolean; focus(): void; toggle(): void }, "turn">;
+type MaterialNode = Node<TurnNode["data"] & { attachment: NativeAttachment }, "material">;
+type DisplayNode = TurnNode | MaterialNode;
+function MaterialCard({ data, selected }: NodeProps<MaterialNode>) {
+  return <article className={`cv-material${selected ? " selected" : ""}`}>
+    <header><FileText size={15} /><span>{data.zh ? "材料" : "Material"}</span><button type="button" className="cv-icon nodrag" title={data.zh ? "查看原生附件" : "Open native attachment"} aria-label={data.zh ? "查看原生附件" : "Open native attachment"} onClick={data.focus}><Maximize2 size={14} /></button></header>
+    <h3 title={data.attachment.name}>{data.attachment.name}</h3>
+    {data.attachment.previewText && <p>{data.attachment.previewText}</p>}
+    <footer><span>{data.attachment.mimeType}</span><span>{data.attachment.size < 1024 ? `${data.attachment.size} B` : data.attachment.size < 1048576 ? `${(data.attachment.size / 1024).toFixed(1)} KB` : `${(data.attachment.size / 1048576).toFixed(1)} MB`}</span></footer>
+  </article>;
+}
 function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const flow = useReactFlow();
   const compact = useStore(state => state.transform[2] < 0.65);
@@ -32,21 +43,64 @@ function TurnCard({ data, selected }: NodeProps<TurnNode>) {
     <Handle type="source" position={Position.Bottom} />
   </article>;
 }
-const nodeTypes = { turn: TurnCard };
+const nodeTypes = { turn: TurnCard, material: MaterialCard };
 export function NativeCanvas({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
-  return <ReactFlowProvider><NativeMap snapshot={snapshot} /></ReactFlowProvider>;
+  const canvasId = (snapshot.view.data as { canvasId?: string }).canvasId;
+  return <ReactFlowProvider key={canvasId}><NativeMap snapshot={snapshot} /></ReactFlowProvider>;
 }
 function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   useEffect(() => { void frontend().ready().catch(() => {}); }, []);
   const transcript = (snapshot as PluginSurfaceSnapshot & { conversation?: NativeTranscript }).conversation;
-  const data = snapshot.view.data as { positions?: { id: string; x: number; y: number }[]; collapsedNodeIds?: string[]; transcripts?: NativeTranscript[]; warnings?: string[] };
+  const data = snapshot.view.data as { canvasId?: string; canvasTitle?: string; pendingContinuation?: { source: string }; references?: NativeReference[]; canvases?: { id: string; title: string; archived: boolean; updatedAt: number }[]; positions?: { id: string; x: number; y: number }[]; collapsedNodeIds?: string[]; transcripts?: NativeTranscript[]; warnings?: string[] };
   const positions = data.positions ?? [];
-  const graph = useMemo(() => projectMap(data.transcripts ?? [], transcript), [data.transcripts, transcript]);
-  const [nodes, setNodes] = useState<TurnNode[]>([]);
+  const viewport = (snapshot.view.data as { viewport?: { x: number; y: number; zoom: number } }).viewport;
+  const positionSignature = JSON.stringify(positions);
+  const appliedPositions = useRef("");
+  const graph = useMemo(() => projectMap(data.transcripts ?? [], !data.canvasId || data.transcripts?.some(item => item.sessionId === transcript?.sessionId) ? transcript : undefined), [data.canvasId, data.transcripts, transcript]);
+  const [nodes, setNodes] = useState<DisplayNode[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>(data.collapsedNodeIds ?? []);
   const [error, setError] = useState("");
+  const [managing, setManaging] = useState(false);
+  const managerRef = useRef<HTMLDivElement>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryQuery, setLibraryQuery] = useState("");
+  const [libraryArchived, setLibraryArchived] = useState(false);
+  const [rename, setRename] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [selectedReference, setSelectedReference] = useState<string | null>(null);
+  const references = data.references ?? [];
+  const referenceKey = (edge: NativeReference) => JSON.stringify([edge.source, edge.target]);
+  const selectedEdge = references.find(edge => referenceKey(edge) === selectedReference);
+  const referenceBusy = busy || graph.turns.some(turn => turn.running);
+  const saveReferences = async (next: NativeReference[]) => {
+    if (!data.canvasId || referenceBusy) return;
+    setBusy(true); setError("");
+    try { await frontend().action("references.set", JSON.stringify({ canvasId: data.canvasId, references: next })); }
+    catch (cause) { setError(String(cause)); }
+    finally { setBusy(false); }
+  };
   const flow = useReactFlow();
   const zh = snapshot.locale.startsWith("zh");
+  const catalog = (data.canvases ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
+  const recentCanvases = catalog.filter(canvas => !canvas.archived).slice(0, 7);
+  const libraryCanvases = catalog.filter(canvas => canvas.archived === libraryArchived && canvas.title.toLocaleLowerCase().includes(libraryQuery.trim().toLocaleLowerCase()));
+  useEffect(() => {
+    if (!managing) return;
+    const dismiss = () => { setManaging(false); setRename(null); setDeleting(false); };
+    const outside = (event: PointerEvent) => { if (!managerRef.current?.contains(event.target as Element)) dismiss(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); dismiss(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [managing]);
+  const manage = async (id: string, value: object) => {
+    if (busy) return;
+    setBusy(true); setError("");
+    try { await frontend().action(id, JSON.stringify(value)); setManaging(false); setRename(null); setDeleting(false); if (id === "canvas.select" || id === "canvas.create") setLibraryOpen(false); }
+    catch (cause) { setError(String(cause)); }
+    finally { setBusy(false); }
+  };
   const savedCollapse = JSON.stringify(data.collapsedNodeIds ?? []);
   useEffect(() => setCollapsed(JSON.parse(savedCollapse)), [savedCollapse]);
   const previousTurns = useRef<Set<string> | undefined>(undefined);
@@ -59,35 +113,100 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     const next = [...new Set([...collapsed, ...parents])];
     if (next.length === collapsed.length) return;
     setCollapsed(next);
-    void frontend().action("collapsed", JSON.stringify(next)).catch(cause => setError(String(cause)));
+    void saveDisplay("collapsed", next);
   }, [turnIds]);
   const focus = (turn: NativeTurn) => void frontend().focusConversationMessage(turn.id, turn.sessionId).catch(cause => setError(String(cause)));
+  const saveDisplay = (id: string, value: unknown) => frontend().action(data.canvasId ? `${id}.scoped` : id, JSON.stringify(data.canvasId ? { canvasId: data.canvasId, value } : value)).catch(cause => setError(String(cause)));
   const toggle = (id: string) => {
     const next = collapsed.includes(id) ? collapsed.filter(value => value !== id) : [...collapsed, id];
     setCollapsed(next);
-    void frontend().action("collapsed", JSON.stringify(next)).catch(cause => setError(String(cause)));
+    void saveDisplay("collapsed", next);
   };
   useEffect(() => {
-    setNodes(current => graph.turns.map(turn => {
+    const positionsChanged = appliedPositions.current !== positionSignature;
+    appliedPositions.current = positionSignature;
+    setNodes(current => graph.turns.flatMap<DisplayNode>(turn => {
       const id = turnKey(turn), saved = positions.find(position => position.id === id), existing = current.find(node => node.id === id);
-      return { id, type: "turn", position: existing?.position ?? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!), data: { turn, zh, branch: graph.edges.some(edge => edge.target === id && edge.branch), collapsed: collapsed.includes(id), focus: () => focus(turn), toggle: () => toggle(id) }, ...(existing?.selected ? { selected: true } : {}) };
+      const position = saved && positionsChanged ? { x: saved.x, y: saved.y } : existing?.position ?? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!);
+      const display = { turn, zh, branch: graph.edges.some(edge => edge.target === id && edge.branch), collapsed: collapsed.includes(id), focus: () => focus(turn), toggle: () => toggle(id) };
+      const materials: MaterialNode[] = (turn.attachments ?? []).map((attachment, index) => {
+        const materialId = `material:${id}:${attachment.id}`, savedMaterial = positions.find(item => item.id === materialId), existingMaterial = current.find(item => item.id === materialId);
+        return { id: materialId, type: "material", position: savedMaterial && positionsChanged ? savedMaterial : existingMaterial?.position ?? savedMaterial ?? { x: position.x + 420, y: position.y + index * 190 }, data: { ...display, attachment }, ...(existingMaterial?.selected ? { selected: true } : {}) };
+      });
+      return [{ id, type: "turn", position, data: display, ...(existing?.selected ? { selected: true } : {}) }, ...materials];
     }));
-  }, [graph, zh, collapsed]);
+  }, [graph, zh, collapsed, positionSignature]);
   const nodeKey = nodes.map(node => node.id).join(":");
+  const initialFraming = useRef(!!viewport);
   useEffect(() => {
-    if (!nodeKey) return;
-    const timer = setTimeout(() => void flow.fitView({ padding: 0.2, maxZoom: 1, duration: 180 }), 100);
+    if (!nodeKey || initialFraming.current) return;
+    const timer = setTimeout(() => {
+      initialFraming.current = true;
+      void flow.fitView({ padding: 0.2, maxZoom: 1, duration: 180 });
+    }, 100);
     return () => clearTimeout(timer);
   }, [nodeKey, flow]);
-  const edges = graph.edges.map(edge => ({ ...edge, type: "smoothstep", style: { stroke: edge.branch ? "#b2832e" : "#5d7bb3", strokeWidth: 1.6 } }));
+  const edges = [...graph.edges.map(edge => ({ ...edge, type: "smoothstep", style: { stroke: edge.branch ? "#b2832e" : "#5d7bb3", strokeWidth: 1.6 } })), ...references.map(edge => ({ id: `reference:${referenceKey(edge)}`, source: edge.source, target: edge.target, type: "smoothstep", label: zh ? (edge.excluded ? "已排除" : "引用") : (edge.excluded ? "Excluded" : "Reference"), style: { stroke: edge.excluded ? "#8a8d94" : "#288b73", strokeWidth: 2, strokeDasharray: "6 4", opacity: edge.excluded ? 0.5 : 1 } }))];
   const style = Object.fromEntries(Object.entries(snapshot.theme?.colors ?? {}).filter(([, value]) => value !== undefined).map(([key, value]) => [`--mu-${key}`, value])) as CSSProperties;
   return <UiProvider className="cv-scope" density="compact" theme={snapshot.theme?.mode ?? "light"} accent={snapshot.theme?.accent ?? "#3978f6"} locale={zh ? "zh-CN" : "en"} style={style}><div className="cv-native-map cv-flow">
+    {data.canvasId && <div className="cv-canvas-manager" ref={managerRef}>
+      <button type="button" disabled={busy} onClick={() => setManaging(value => !value)} aria-expanded={managing}><MessageSquare size={15} /><span>{data.canvasTitle}</span><ChevronDown size={14} /></button>
+      <button type="button" disabled={busy} title={zh ? "新建画布" : "New canvas"} aria-label={zh ? "新建画布" : "New canvas"} onClick={() => void manage("canvas.create", { title: zh ? "未命名画布" : "Untitled" })}><Plus size={16} /></button>
+      {data.pendingContinuation && <button type="button" disabled={busy} title={zh ? "取消接续落点" : "Cancel continuation placement"} aria-label={zh ? "取消接续落点" : "Cancel continuation placement"} onClick={() => void manage("continuation.cancel", { canvasId: data.canvasId })}><X size={16} /></button>}
+      {managing && <div className="cv-canvas-menu">
+        {recentCanvases.map(canvas => <button key={canvas.id} type="button" disabled={busy} onClick={() => void manage("canvas.select", { canvasId: canvas.id })}><span>{canvas.title}</span>{canvas.id === data.canvasId ? <Check size={14} /> : null}</button>)}
+        <button type="button" onClick={() => { setManaging(false); setLibraryQuery(""); setLibraryArchived(false); setLibraryOpen(true); }}><LayoutGrid size={14} />{zh ? "全部画布" : "All canvases"}</button>
+        <button type="button" disabled={busy} onClick={() => setRename(data.canvasTitle ?? "")}><Pencil size={14} />{zh ? "重命名" : "Rename"}</button>
+        <button type="button" disabled={busy} onClick={() => void manage("canvas.archive", { canvasId: data.canvasId, archived: true })}><Archive size={14} />{zh ? "归档" : "Archive"}</button>
+        <button type="button" disabled={busy} onClick={() => setDeleting(true)}><Trash2 size={14} />{zh ? "删除画布" : "Delete canvas"}</button>
+        {rename !== null && <form onSubmit={event => { event.preventDefault(); void manage("canvas.rename", { canvasId: data.canvasId, title: rename }); }}><input aria-label={zh ? "画布名称" : "Canvas name"} autoFocus maxLength={200} value={rename} onChange={event => setRename(event.target.value)} /><button type="submit" disabled={busy || !rename.trim()} aria-label={zh ? "保存名称" : "Save name"}><Check size={15} /></button><button type="button" aria-label={zh ? "取消" : "Cancel"} onClick={() => setRename(null)}><X size={15} /></button></form>}
+        {deleting && <div><p>{zh ? "删除画布与布局？原生会话仍会保留。" : "Delete this canvas and layout? Native conversations remain."}</p><button disabled={busy} type="button" onClick={() => void manage("canvas.delete", { canvasId: data.canvasId })}><Trash2 size={14} />{zh ? "确认删除" : "Confirm deletion"}</button><button type="button" onClick={() => setDeleting(false)}>{zh ? "取消" : "Cancel"}</button></div>}
+      </div>}
+    </div>}
+    <Dialog open={libraryOpen} onOpenChange={setLibraryOpen} title={zh ? "全部画布" : "All canvases"} icon={<LayoutGrid size={18} />} className="cv-canvas-library" footer={<button className="cv-library-command" type="button" disabled={busy} onClick={() => void manage("canvas.create", { title: zh ? "未命名画布" : "Untitled" })}><Plus size={15} />{zh ? "新建画布" : "New canvas"}</button>}>
+      <div className="cv-library-filter"><Search size={15} /><input autoFocus aria-label={zh ? "搜索画布" : "Search canvases"} placeholder={zh ? "搜索画布" : "Search canvases"} value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} /></div>
+      <div className="cv-library-tabs" role="tablist" aria-label={zh ? "画布状态" : "Canvas status"}>
+        {[false, true].map(archived => <button type="button" role="tab" id={`cv-library-tab-${archived}`} aria-controls="cv-library-results" tabIndex={libraryArchived === archived ? 0 : -1} aria-selected={libraryArchived === archived} key={String(archived)} onClick={() => setLibraryArchived(archived)} onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Home" || event.key === "End") { event.preventDefault(); const next = event.key === "Home" ? false : event.key === "End" ? true : !archived; setLibraryArchived(next); document.getElementById(`cv-library-tab-${next}`)?.focus(); } }}>{zh ? (archived ? "已归档" : "使用中") : (archived ? "Archived" : "Active")}<span>{catalog.filter(canvas => canvas.archived === archived).length}</span></button>)}
+      </div>
+      <div className="cv-library-list" role="tabpanel" id="cv-library-results" aria-labelledby={`cv-library-tab-${libraryArchived}`}>
+        {libraryCanvases.map(canvas => <div className="cv-library-row" key={canvas.id}>
+          <button className="cv-library-open" type="button" disabled={busy} title={canvas.title} onClick={() => void manage("canvas.select", { canvasId: canvas.id })}><MessageSquare size={15} /><span>{canvas.title}<small>{new Date(canvas.updatedAt).toLocaleString(zh ? "zh-CN" : "en")}</small></span>{canvas.id === data.canvasId && <Check size={14} />}</button>
+          <button type="button" className="cv-library-command" disabled={busy} title={zh ? (canvas.archived ? "恢复画布" : "归档画布") : (canvas.archived ? "Restore canvas" : "Archive canvas")} aria-label={zh ? (canvas.archived ? "恢复画布" : "归档画布") : (canvas.archived ? "Restore canvas" : "Archive canvas")} onClick={() => void manage("canvas.archive", { canvasId: canvas.id, archived: !canvas.archived })}>{canvas.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}</button>
+        </div>)}
+        {!libraryCanvases.length && <p className="cv-library-empty">{zh ? (libraryQuery.trim() ? "没有匹配的画布" : libraryArchived ? "暂无归档画布" : "暂无画布") : (libraryQuery.trim() ? "No matching canvases" : libraryArchived ? "No archived canvases" : "No canvases")}</p>}
+      </div>
+      {error && <p role="alert" className="cv-error">{error}</p>}
+    </Dialog>
     {error && <div role="alert" className="cv-error">{error}</div>}
+    {selectedEdge && <div className="cv-reference-tools">
+      <select aria-label={zh ? "引用范围" : "Reference scope"} value={selectedEdge.depth} disabled={referenceBusy} onChange={event => void saveReferences(references.map(edge => edge === selectedEdge ? { ...edge, depth: event.target.value as "node" | "full" } : edge))}><option value="node">{zh ? "仅该节点" : "This node"}</option><option value="full">{zh ? "完整上游" : "Full ancestry"}</option></select>
+      <label><input type="checkbox" disabled={referenceBusy} checked={!selectedEdge.excluded} onChange={event => void saveReferences(references.map(edge => edge === selectedEdge ? { ...edge, excluded: !event.target.checked } : edge))} />{zh ? "参与上下文" : "Include in context"}</label>
+      <button type="button" disabled={referenceBusy} title={zh ? "删除引用" : "Delete reference"} aria-label={zh ? "删除引用" : "Delete reference"} onClick={() => { void saveReferences(references.filter(edge => edge !== selectedEdge)); setSelectedReference(null); }}><Trash2 size={15} /></button>
+      <button type="button" aria-label={zh ? "关闭引用设置" : "Close reference settings"} onClick={() => setSelectedReference(null)}><X size={15} /></button>
+    </div>}
     {data.warnings?.map(warning => <div role="status" className="cv-warning" key={warning}>{warning}</div>)}
     {!!transcript?.omittedMessages && <div role="status" className="cv-warning">{zh ? "部分历史未在画布展示，请查看原生会话。" : "Some history is not shown; consult the native conversation."}</div>}
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} nodesConnectable={false} onNodeClick={(_event, node) => focus(node.data.turn)} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} nodesConnectable={!!data.canvasId && !referenceBusy} onConnectEnd={(event, connection) => {
+      if (connection.isValid || referenceBusy || !data.canvasId || connection.fromHandle?.type !== "source" || !connection.fromNode) return;
+      const target = event.target as HTMLElement;
+      const targetNode = target.closest?.(".react-flow__node");
+      if (targetNode) {
+        const targetId = targetNode.getAttribute("data-id");
+        if (targetId && targetId !== connection.fromNode.id && graph.turns.some(turn => turnKey(turn) === targetId)) {
+          void saveReferences([...references, { source: connection.fromNode.id, target: targetId, depth: "node", excluded: false }]);
+        }
+        return;
+      }
+      if (!target.closest?.(".react-flow__pane")) return;
+      const turn = graph.turns.find(item => turnKey(item) === connection.fromNode!.id);
+      if (!turn) return;
+      const point = "changedTouches" in event ? event.changedTouches[0]! : event;
+      const position = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
+      setBusy(true);
+      void frontend().action("continuation.stage", JSON.stringify({ canvasId: data.canvasId, source: turnKey(turn), ...position })).then(() => frontend().focusConversationMessage(turn.id, turn.sessionId)).catch(cause => setError(String(cause))).finally(() => setBusy(false));
+    }} onConnect={connection => { if (connection.source && connection.target) void saveReferences([...references, { source: connection.source, target: connection.target, depth: "node", excluded: false }]); }} onEdgeClick={(_event, edge) => setSelectedReference(edge.id.startsWith("reference:") ? edge.id.slice(10) : null)} onPaneClick={() => setSelectedReference(null)} onNodeDoubleClick={(_event, node) => focus(node.data.turn)} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
       const next = nodes.map(item => item.id === node.id ? node : item);
-      void frontend().action("positions", JSON.stringify(next.map(item => ({ id: item.id, x: item.position.x, y: item.position.y })))).catch(cause => setError(String(cause)));
-    }} fitView fitViewOptions={{ maxZoom: 1 }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}><Background gap={24} size={1} /><Controls showInteractive={false} /></ReactFlow>
+      void saveDisplay("positions", next.map(item => ({ id: item.id, x: item.position.x, y: item.position.y })));
+    }} defaultViewport={viewport} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}><Background gap={24} size={1} /><Controls showInteractive={false} /></ReactFlow>
   </div></UiProvider>;
 }

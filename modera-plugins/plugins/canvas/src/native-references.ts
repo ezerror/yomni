@@ -1,0 +1,63 @@
+import type { NativeReference } from "./types";
+import type { NativeTurn } from "./native-turns";
+import { turnKey } from "./project-map";
+
+export function validateNativeReferences(nodeIds: readonly string[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[]): void {
+  if (references.length > 2000) throw new Error("Reference limit exceeded");
+  const known = new Set(nodeIds), identities = new Set<string>();
+  for (const edge of references) {
+    if (!known.has(edge.source) || !known.has(edge.target)) throw new Error("Reference source or target unavailable");
+    if (edge.source === edge.target) throw new Error("Self reference is not allowed");
+    const identity = JSON.stringify([edge.source, edge.target]);
+    if (identities.has(identity)) throw new Error("Duplicate reference");
+    identities.add(identity);
+  }
+  const outgoing = new Map<string, string[]>();
+  for (const edge of [...structural, ...references.filter(edge => !edge.excluded)]) {
+    if (!known.has(edge.source) || !known.has(edge.target)) continue;
+    outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), edge.target]);
+  }
+  const indegrees = new Map(nodeIds.map(id => [id, 0]));
+  for (const targets of outgoing.values()) for (const target of targets) indegrees.set(target, indegrees.get(target)! + 1);
+  const queue = nodeIds.filter(id => indegrees.get(id) === 0);
+  let visited = 0;
+  for (let index = 0; index < queue.length; index++) {
+    const id = queue[index]!; visited++;
+    for (const target of outgoing.get(id) ?? []) {
+      const remaining = indegrees.get(target)! - 1;
+      indegrees.set(target, remaining);
+      if (!remaining) queue.push(target);
+    }
+  }
+  if (visited !== known.size) throw new Error("Context references must not create a cycle");
+}
+
+export function compileNativeContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], targetId: string): { text: string; nodeIds: string[] } {
+  const byId = new Map(turns.map(turn => [turnKey(turn), turn]));
+  validateNativeReferences([...byId.keys()], structural, references);
+  if (!byId.has(targetId)) throw new Error("Node source no longer exists");
+  const selected = new Set<string>(), expanded = new Set<string>();
+  const visit = (id: string, full: boolean) => {
+    selected.add(id);
+    if (!full || expanded.has(id)) return;
+    expanded.add(id);
+    for (const edge of structural.filter(edge => edge.target === id)) visit(edge.source, true);
+    for (const edge of references.filter(edge => edge.target === id && !edge.excluded)) visit(edge.source, edge.depth === "full");
+  };
+  selected.add(targetId);
+  for (const edge of references.filter(edge => edge.target === targetId && !edge.excluded)) visit(edge.source, edge.depth === "full");
+  const ordered: string[] = [], emitted = new Set<string>();
+  const emit = (id: string) => {
+    if (emitted.has(id) || !selected.has(id)) return;
+    for (const edge of [...structural, ...references.filter(edge => !edge.excluded)].filter(edge => edge.target === id)) emit(edge.source);
+    emitted.add(id); ordered.push(id);
+  };
+  for (const id of selected) emit(id);
+  const text = ordered.map(id => {
+    const turn = byId.get(id)!;
+    if (turn.truncated || turn.running) throw new Error("Node evidence is incomplete");
+    return `Question:\n${turn.question}\n\nAnswer:\n${turn.answer}`;
+  }).join("\n\n---\n\n");
+  if (text.length > 40000) throw new Error("Node context exceeds budget");
+  return { text, nodeIds: ordered };
+}
