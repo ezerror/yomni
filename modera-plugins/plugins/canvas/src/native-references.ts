@@ -56,6 +56,7 @@ export function compileNativeContext(turns: readonly NativeTurn[], structural: r
   const text = ordered.map(id => {
     const turn = byId.get(id)!;
     if (turn.truncated || turn.running) throw new Error("Node evidence is incomplete");
+    if (turn.attachments?.length) throw new Error("Native attachment context is not available yet; file contents cannot be silently omitted");
     return `Question:\n${turn.question}\n\nAnswer:\n${turn.answer}`;
   }).join("\n\n---\n\n");
   if (text.length > 40000) throw new Error("Node context exceeds budget");

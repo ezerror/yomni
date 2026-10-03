@@ -45,6 +45,18 @@ test("native material metadata survives paginated history without becoming plugi
   expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
 });
 
+test("automatic linked follow-up retains a blocking reference when attachment evidence is unresolved", async () => {
+  const fixture = await setup();
+  Object.assign(fixture.records.get("one")!.messages[0]!, { attachments: [{ id: "native-file", name: "Evidence.pdf", mimeType: "application/pdf", size: 100 }] });
+  await fixture.render("one");
+  const data = (await fixture.render("two")).data as any;
+  await fixture.ui.act!({ id: "references.set", value: JSON.stringify({ canvasId: data.canvasId, references: [{ source: "one:u1", target: "two:u2", depth: "node", excluded: false }] }) }, fixture.context, { id: fixture.ui.id, projectId: "p", sessionId: "two", locale: "en" });
+  const view = await fixture.render("two");
+  expect(view.conversationView!.followupContexts![0]!.reference.revision).toBe("unavailable");
+  expect((view.data as any).warnings.join(" ")).toContain("file contents cannot be silently omitted");
+  await expect(fixture.module!.composer![0]!.resolve!({ locale: "en", query: "", resourceId: JSON.stringify({ canvasId: data.canvasId, sessionId: "two", messageId: "u2" }) }, fixture.context)).rejects.toThrow("Native attachment context");
+});
+
 test("a continuation drop positions the next real child without creating a synthetic session or question", async () => {
   const fixture = await setup();
   const initial = (await fixture.render("one")).data as any;
