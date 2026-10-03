@@ -115,6 +115,7 @@ const api: DesktopApi = {
     updateStage: (id, state) =>
       ipcRenderer.invoke("surfaces:update-stage", id, state),
     updateConversation: (id, state) => ipcRenderer.invoke("surfaces:update-conversation", id, state),
+    rebindConversation: (id, sessionId) => ipcRenderer.invoke("surfaces:rebind-conversation", id, sessionId),
     onFocusConversationMessage: listener => {
       const handler = (_event: Electron.IpcRendererEvent, value: { projectId: string; sessionId: string; messageId: string }) => listener(value);
       ipcRenderer.on("surfaces:focus-conversation-message", handler);

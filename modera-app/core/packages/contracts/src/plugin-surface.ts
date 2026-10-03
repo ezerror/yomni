@@ -115,6 +115,7 @@ export interface PluginSurfaceApi {
   importMaterials(request: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void>;
   onFocusConversationMessage(listener: (value: { projectId: string; sessionId: string; messageId: string; mode?: "open" | "select" }) => void): () => void;
   updateConversation(id: string, state: ConversationViewState): Promise<void>;
+  rebindConversation(id: string, sessionId: string): Promise<void>;
   onOpenConversation(listener: (value: { projectId: string; sessionId: string }) => void): () => void;
   stageDocument(request: { id: string; projectId: string }): Promise<string>;
   document(html: string): Promise<string>;

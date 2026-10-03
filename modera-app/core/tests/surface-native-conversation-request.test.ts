@@ -5,7 +5,7 @@ import { NativeConversationRequests } from "../apps/desktop/src/main/plugin-surf
 
 function fixture() {
   const service = Object.create(SurfaceService.prototype);
-  const sender = {}, send = vi.fn();
+  const sender = { isDestroyed: vi.fn(() => false), send: vi.fn() }, send = vi.fn();
   const parent = { id: 1, isDestroyed: vi.fn(() => false), webContents: { send } };
   const entry = { id: "surface", owner: "plugin", projectId: "project", visible: true, slot: "workbench", request: { id: "plugin.canvas", projectId: "project", sessionId: "session", locale: "en" }, view: { webContents: sender }, parent };
   const descriptor = { id: "plugin.canvas", owner: "plugin", conversationView: { placement: "workbench", nativeRequests: true } };
@@ -40,6 +40,20 @@ test("startup receipts require authoritative same-project native run and user me
   await expect(f.service.completeConversationRequest(f.parent as never, id, undefined, { sessionId: "native", runId: "accepted" })).rejects.toThrow("identity unavailable");
   await f.service.completeConversationRequest(f.parent as never, id, "finish test");
   await rejected;
+});
+
+test("workbench conversation rebinding retains the surface and rejects foreign projects", async () => {
+  const f = fixture();
+  await f.service.rebindConversation(f.parent as never, f.entry.id, "native");
+  expect(f.entry.request.sessionId).toBe("native");
+  expect(f.entries.get(f.entry.id)).toBe(f.entry);
+  await f.service.rebindConversation(f.parent as never, f.entry.id, "");
+  expect(f.entry.request.sessionId).toBe("");
+  f.conversations.get.mockResolvedValueOnce({ id: "foreign", projectId: "other", run: { runId: "accepted", startMessageId: "question" }, messages: [{ id: "question", role: "user" }] });
+  await expect(f.service.rebindConversation(f.parent as never, f.entry.id, "foreign")).rejects.toThrow("outside workbench project");
+  expect(f.entry.request.sessionId).toBe("");
+  f.plugins.canReadHistory.mockReturnValue(false);
+  await expect(f.service.rebindConversation(f.parent as never, f.entry.id, "native")).rejects.toThrow("binding required");
 });
 test("unknown/hidden guests, undeclared capability and foreign references cannot request native execution", async () => {
   for (const reason of ["unknown", "hidden", "capability", "grant", "reference", "workspace"] as const) {

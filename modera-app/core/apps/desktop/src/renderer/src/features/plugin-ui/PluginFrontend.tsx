@@ -12,19 +12,23 @@ export function PluginFrontend({
   prewarm = false,
   stage,
   conversation,
+  retainConversation = false,
 }: {
   request: PluginUiRequest | import("@modera/contracts").PluginSettingsRequest;
   panel?: boolean;
   prewarm?: boolean;
   stage?: import("@modera/contracts").ConversationStageState;
   conversation?: import("@modera/contracts").ConversationViewState;
+  retainConversation?: boolean;
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const key = JSON.stringify(request);
+  const key = JSON.stringify(retainConversation && !("kind" in request) ? { ...request, sessionId: "" } : request);
+  const requestRef = useRef(request);
+  requestRef.current = request;
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const conversationRef = useRef(conversation);
@@ -43,6 +47,7 @@ export function PluginFrontend({
       hiddenSince = 0;
     let previousStage = "";
     let previousConversation = "";
+    let boundSession = "";
     let theme = pluginThemeSnapshot();
     let updating = false;
     let queued = false;
@@ -67,12 +72,14 @@ export function PluginFrontend({
       if (!id) {
         mounting = true;
         try {
-          const created = await window.modera.surfaces.mount(JSON.parse(key));
+          const mountRequest = requestRef.current;
+          const created = await window.modera.surfaces.mount(mountRequest);
           if (!alive) {
             await window.modera.surfaces.close(created);
             return;
           }
           id = created;
+          boundSession = "kind" in mountRequest ? "" : mountRequest.sessionId;
           previousStage = "";
           previousConversation = "";
           setError("");
@@ -86,6 +93,10 @@ export function PluginFrontend({
           }
           const mountedConversation = conversationRef.current;
           if (mountedConversation) {
+            if (retainConversation && mountedConversation.sessionId !== boundSession) {
+              await window.modera.surfaces.rebindConversation(created, mountedConversation.sessionId);
+              boundSession = mountedConversation.sessionId;
+            }
             await window.modera.surfaces.updateConversation(created, mountedConversation);
             previousConversation = JSON.stringify(mountedConversation);
           }
@@ -99,6 +110,11 @@ export function PluginFrontend({
       }
       const stageState = stageRef.current;
       const nativeState = conversationRef.current;
+      if (retainConversation && nativeState && nativeState.sessionId !== boundSession) {
+        await window.modera.surfaces.rebindConversation(id, nativeState.sessionId);
+        boundSession = nativeState.sessionId;
+        previousConversation = "";
+      }
       const nativeSignature = JSON.stringify(nativeState);
       if (nativeState && nativeSignature !== previousConversation) {
         await window.modera.surfaces.updateConversation(id, nativeState);
@@ -205,7 +221,7 @@ export function PluginFrontend({
       document.removeEventListener("scroll", onScroll, true);
       if (id) void window.modera.surfaces.close(id).catch(() => {});
     };
-  }, [key, retry, panel, prewarm]);
+  }, [key, retry, panel, prewarm, retainConversation]);
   return (
     <div
       className={[

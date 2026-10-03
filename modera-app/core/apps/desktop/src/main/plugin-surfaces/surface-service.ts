@@ -658,6 +658,23 @@ export class SurfaceService {
     entry.conversation = { ...state, messages: state.messages.map(message => ({ ...message, text: redactHistory(message.text) })), ...(state.live ? { live: { ...state.live, text: redactHistory(state.live.text), thinking: redactHistory(state.live.thinking) } } : {}) };
     entry.view.webContents.send("frontend:changed");
   }
+  async rebindConversation(parent: BrowserWindow, id: string, sessionId: string): Promise<void> {
+    const entry = this.owned(parent, id);
+    const validate = () => {
+      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+      if (this.owned(parent, id) !== entry || "kind" in entry.request || descriptor?.conversationView?.placement !== "workbench" || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench binding required");
+    };
+    validate();
+    if (sessionId) {
+      const source = await this.conversations.get(sessionId as import("@modera/contracts").SessionId);
+      if (!source || source.deletedAt || source.projectId !== entry.projectId) throw new Error("Native conversation outside workbench project");
+    }
+    validate();
+    if ("kind" in entry.request) throw new Error("Native conversation workbench binding required");
+    entry.request = { ...entry.request, sessionId };
+    delete entry.conversation;
+    entry.view.webContents.send("frontend:changed");
+  }
   close(parent: BrowserWindow, id: string): void {
     const entry = this.entries.get(id);
     if (!entry || entry.parent !== parent) return;

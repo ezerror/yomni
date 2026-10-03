@@ -12,6 +12,7 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("surfaces:rebind-conversation", (event, id: unknown, sessionId: unknown) => service.rebindConversation(parent(event), z.string().uuid().parse(id), z.union([z.literal(""), z.string().uuid()]).parse(sessionId)));
   ipcMain.handle("frontend:request-conversation", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
     const input = z.object({ workspaceKey: z.string().min(1).max(200), content: z.string().trim().min(1).max(20000), sourceMaterial: z.object({ id: z.string().uuid(), revision: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(), references: z.array(z.object({ providerId: z.string().min(1).max(200), resourceId: z.string().min(1).max(200), title: z.string().min(1).max(200), revision: z.string().min(1).max(200).optional() }).strict()).max(8) }).strict().parse(value);
