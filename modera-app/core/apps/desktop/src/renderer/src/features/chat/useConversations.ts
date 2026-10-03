@@ -135,14 +135,14 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     content: string,
     selection: ModelSelection,
     attachmentIds: readonly string[] = [],
-  ): Promise<void> {
+  ): Promise<{ sessionId: string; runId: string }> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
     const newSession = !activeRef.current;
     const target =
       activeRef.current ??
       (await conversationApi.create(projectId));
-    await runApi.start({
+    const started = await runApi.start({
       projectId,
       sessionId: target.id,
       content,
@@ -159,6 +159,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     }
     // The run was accepted. A refresh failure must not restore an already sent request.
     await refresh().catch((cause: unknown) => setError(String(cause)));
+    return { sessionId: target.id, runId: started.runId };
   }
   async function ensureSession(): Promise<void> {
     if (activeRef.current) return;

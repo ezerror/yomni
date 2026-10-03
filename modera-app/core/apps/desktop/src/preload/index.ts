@@ -60,7 +60,7 @@ const api: DesktopApi = {
       return () => ipcRenderer.removeListener("surfaces:conversation-request", handler);
     },
     claimConversationRequest: id => ipcRenderer.invoke("surfaces:claim-conversation-request", id),
-    completeConversationRequest: (id, error) => ipcRenderer.invoke("surfaces:complete-conversation-request", id, error),
+    completeConversationRequest: (id, error, started) => ipcRenderer.invoke("surfaces:complete-conversation-request", id, error, started),
     importMaterials: request => ipcRenderer.invoke("surfaces:import-materials", request),
     stageDocument: (request) =>
       ipcRenderer.invoke("surfaces:stage-document", request),

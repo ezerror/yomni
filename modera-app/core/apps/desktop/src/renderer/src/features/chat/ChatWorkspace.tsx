@@ -71,7 +71,7 @@ interface Props {
     content: string,
     selection: ModelSelection,
     attachmentIds?: readonly string[],
-  ) => Promise<void>;
+  ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
   readonly onOpenSettings: () => void;
@@ -369,8 +369,8 @@ export function ChatWorkspace({
       nativeRequestGuard.current(request);
       onNewConversation();
       setFocusedNativeMessage(""); setDetailOpen(true);
-      await onSend(content, nativeRequestSelection.current, []);
-      await window.modera.surfaces.completeConversationRequest(request.requestId);
+      const started = await onSend(content, nativeRequestSelection.current, []);
+      await window.modera.surfaces.completeConversationRequest(request.requestId, undefined, started);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       setError(message);

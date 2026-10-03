@@ -1,4 +1,5 @@
 import type { PluginUiRequest, PluginUiView } from "./plugin-ui";
+export interface NativeConversationReceipt { sessionId: string; runId: string; messageId: string }
 export interface NativeConversationInput {
   workspaceKey: string;
   content: string;
@@ -54,7 +55,7 @@ export interface PluginSurfaceTheme {
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
   /** Request a new standard native conversation using the host's current model and execution controls. */
-  requestConversation(input: NativeConversationInput): Promise<void>;
+  requestConversation(input: NativeConversationInput): Promise<NativeConversationReceipt>;
   /** Host-owned independent materials. Requires a conversation workbench with history.read and storage.write. */
   materials: {
     upload(files: readonly { name: string; bytes: Uint8Array }[]): Promise<readonly import("./session").Attachment[]>;
@@ -109,7 +110,7 @@ export interface PluginResizeGuideBounds {
 export interface PluginSurfaceApi {
   onConversationRequest(listener: (request: NativeConversationRequest) => void): () => void;
   claimConversationRequest(requestId: string): Promise<void>;
-  completeConversationRequest(requestId: string, error?: string): Promise<void>;
+  completeConversationRequest(requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void>;
   /** Deliver files dropped on the host's empty workbench to its declared material action. */
   importMaterials(request: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void>;
   onFocusConversationMessage(listener: (value: { projectId: string; sessionId: string; messageId: string; mode?: "open" | "select" }) => void): () => void;

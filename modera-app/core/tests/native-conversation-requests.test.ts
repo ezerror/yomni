@@ -8,12 +8,17 @@ test("native handoff validates twice, requires same-parent claim and acknowledge
   await vi.waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
   const request = dispatch.mock.calls[0]![0];
   expect(request).toMatchObject(input);
+  expect(() => broker.claimedRequest(1, request.requestId)).toThrow("unavailable");
   expect(() => broker.complete(1, request.requestId)).toThrow("not claimed");
   await expect(broker.claim(2, request.requestId)).rejects.toThrow("unavailable");
   await broker.claim(1, request.requestId);
+  expect(broker.claimedRequest(1, request.requestId)).toEqual(request);
+  expect(() => broker.claimedRequest(2, request.requestId)).toThrow("unavailable");
   expect(validate).toHaveBeenCalledTimes(2);
   await expect(broker.claim(1, request.requestId)).rejects.toThrow("unavailable");
-  broker.complete(1, request.requestId); await result;
+  const receipt = { sessionId: "native", runId: "accepted", messageId: "question" };
+  broker.complete(1, request.requestId, undefined, receipt);
+  expect(await result).toEqual(receipt);
   expect(() => broker.complete(1, request.requestId)).toThrow("unavailable");
 });
 test("native handoff rejects overlap, revocation and wrong-parent completion without sending", async () => {

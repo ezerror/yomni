@@ -57,7 +57,7 @@ export interface Surface {
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
   private nativeRequests = new NativeConversationRequests();
-  async requestConversation(sender: WebContents, input: import("@modera/contracts").NativeConversationInput): Promise<void> {
+  async requestConversation(sender: WebContents, input: import("@modera/contracts").NativeConversationInput): Promise<import("@modera/contracts").NativeConversationReceipt> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request) throw new Error("Native conversation workbench unavailable");
     const sourceRequest = entry.request;
@@ -79,10 +79,19 @@ export class SurfaceService {
       validateScope();
       if (view.conversationView?.workspaceKey !== input.workspaceKey) throw new Error("Native conversation workspace changed");
     };
-    return this.nativeRequests.request(entry.parent.id, { ...input, projectId: entry.projectId, workbenchId: entry.request.id }, validate, request => entry.parent.webContents.send("surfaces:conversation-request", request));
+    const receipt = await this.nativeRequests.request(entry.parent.id, { ...input, projectId: entry.projectId, workbenchId: entry.request.id }, validate, request => entry.parent.webContents.send("surfaces:conversation-request", request));
+    if (!receipt) throw new Error("Native conversation startup identity unavailable; do not automatically retry");
+    return receipt;
   }
   claimConversationRequest(parent: BrowserWindow, requestId: string): Promise<void> { return this.nativeRequests.claim(parent.id, requestId); }
-  completeConversationRequest(parent: BrowserWindow, requestId: string, error?: string): void { this.nativeRequests.complete(parent.id, requestId, error); }
+  async completeConversationRequest(parent: BrowserWindow, requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void> {
+    if (error) { this.nativeRequests.complete(parent.id, requestId, error); return; }
+    const request = this.nativeRequests.claimedRequest(parent.id, requestId);
+    if (!started) throw new Error("Native conversation startup identity required");
+    const source = await this.conversations.get(started.sessionId as import("@modera/contracts").SessionId);
+    if (!source || source.deletedAt || source.projectId !== request.projectId || source.run?.runId !== started.runId || !source.run.startMessageId || !source.messages.some(message => message.id === source.run!.startMessageId && message.role === "user")) throw new Error("Native conversation startup identity unavailable");
+    this.nativeRequests.complete(parent.id, requestId, undefined, { sessionId: source.id, runId: started.runId, messageId: source.run.startMessageId });
+  }
   private materialDrops = new Set<number>();
   async importMaterials(parent: BrowserWindow, input: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void> {
     this.validateProject(input.projectId);

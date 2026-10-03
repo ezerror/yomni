@@ -18,7 +18,7 @@ export function registerSurfaces(service: SurfaceService): void {
     return service.requestConversation(event.sender, { workspaceKey: input.workspaceKey, content: input.content, ...(input.sourceMaterial ? { sourceMaterial: input.sourceMaterial } : {}), references: input.references.map(reference => ({ providerId: reference.providerId, resourceId: reference.resourceId, title: reference.title, ...(reference.revision ? { revision: reference.revision } : {}) })) });
   });
   ipcMain.handle("surfaces:claim-conversation-request", (event, id: unknown) => service.claimConversationRequest(parent(event), z.string().uuid().parse(id)));
-  ipcMain.handle("surfaces:complete-conversation-request", (event, id: unknown, error: unknown) => service.completeConversationRequest(parent(event), z.string().uuid().parse(id), z.string().min(1).max(2000).optional().parse(error)));
+  ipcMain.handle("surfaces:complete-conversation-request", (event, id: unknown, error: unknown, started: unknown) => service.completeConversationRequest(parent(event), z.string().uuid().parse(id), z.string().min(1).max(2000).optional().parse(error), z.object({ sessionId: z.string().uuid(), runId: z.string().uuid() }).strict().optional().parse(started)));
   const materialFiles = z.array(z.object({ name: z.string().min(1).max(255), bytes: z.instanceof(Uint8Array).refine(bytes => bytes.byteLength <= MAX_ATTACHMENT_BYTES) }).strict()).min(1).max(8);
   ipcMain.handle("surfaces:import-materials", (event, value: unknown) => {
     const input = z.object({ id: z.string().min(1).max(200), projectId: z.string().min(1).max(200), locale: z.string().min(1).max(40), files: materialFiles }).strict().parse(value);
