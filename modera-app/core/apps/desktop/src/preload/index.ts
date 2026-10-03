@@ -105,6 +105,12 @@ const api: DesktopApi = {
     layout: (id, bounds) => ipcRenderer.invoke("surfaces:layout", id, bounds),
     updateStage: (id, state) =>
       ipcRenderer.invoke("surfaces:update-stage", id, state),
+    updateConversation: (id, state) => ipcRenderer.invoke("surfaces:update-conversation", id, state),
+    onFocusConversationMessage: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, value: { projectId: string; sessionId: string; messageId: string }) => listener(value);
+      ipcRenderer.on("surfaces:focus-conversation-message", handler);
+      return () => ipcRenderer.removeListener("surfaces:focus-conversation-message", handler);
+    },
     resizeGuide: (bounds) => ipcRenderer.send("surfaces:resize-guide", bounds),
     close: (id) => ipcRenderer.invoke("surfaces:close", id),
   },

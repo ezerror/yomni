@@ -18,6 +18,7 @@ import type { PluginService } from "../plugins/plugin-service";
 import type { ConversationService } from "../services/conversation-service";
 import { createFrontendView } from "./create-frontend-view";
 import { ResizeGuideService } from "./resize-guide";
+import { redactHistory } from "../services/history-redaction";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
 // Real-time terminal input/output uses the ownership-checked terminal port instead.
@@ -25,6 +26,7 @@ const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
+  conversation?: import("@modera/contracts").ConversationViewState;
   visible?: boolean;
   disposeVisibility?: () => void;
   stage?: import("@modera/contracts").ConversationStageState;
@@ -580,6 +582,14 @@ export class SurfaceService {
     entry.stage = state;
     entry.view.webContents.send("frontend:changed");
   }
+  updateConversation(parent: BrowserWindow, id: string, state: import("@modera/contracts").ConversationViewState): void {
+    const entry = this.owned(parent, id);
+    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView);
+    if (!descriptor || "kind" in entry.request || state.sessionId !== entry.request.sessionId)
+      throw new Error("Native conversation view binding required");
+    entry.conversation = { ...state, messages: state.messages.map(message => ({ ...message, text: redactHistory(message.text) })), ...(state.live ? { live: { ...state.live, text: redactHistory(state.live.text), thinking: redactHistory(state.live.thinking) } } : {}) };
+    entry.view.webContents.send("frontend:changed");
+  }
   close(parent: BrowserWindow, id: string): void {
     const entry = this.entries.get(id);
     if (!entry || entry.parent !== parent) return;
@@ -632,6 +642,7 @@ export class SurfaceService {
         view,
         ...(entry.pendingBounds ? { theme: { mode: entry.pendingBounds.mode ?? "light", accent: entry.pendingBounds.accent ?? "#3978f6", colors: entry.pendingBounds.colors ?? {}, ...(entry.pendingBounds.themePluginId ? { pluginId: entry.pendingBounds.themePluginId } : {}), ...(entry.pendingBounds.components ? { components: entry.pendingBounds.components } : {}) } } : {}),
         ...(entry.stage ? { stage: entry.stage } : {}),
+        ...(entry.conversation ? { conversation: entry.conversation } : {}),
         ...(entry.visible === undefined ? {} : { visible: entry.visible }),
       };
     } finally {
@@ -653,6 +664,17 @@ export class SurfaceService {
       ? !this.plugins.canSchedule(entry.owner, entry.projectId)
       : !this.plugins.canSchedule(entry.owner, conversation.projectId) || !this.plugins.uiList(conversation.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner))) throw new Error("Conversation outside workbench scope");
     entry.parent.webContents.send("surfaces:open-conversation", { projectId: conversation.projectId, sessionId });
+  }
+  async focusConversationMessage(sender: WebContents, messageId: string): Promise<void> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || "kind" in entry.request || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))
+      throw new Error("Native conversation view unavailable");
+    const conversation = await this.conversations.get(entry.request.sessionId as import("@modera/contracts").SessionId);
+    if (!conversation || conversation.deletedAt || conversation.projectId !== entry.projectId || !conversation.messages.some(message => message.id === messageId))
+      throw new Error("Native message unavailable");
+    if (!this.entries.has(entry.id) || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))
+      throw new Error("Native conversation view revoked");
+    entry.parent.webContents.send("surfaces:focus-conversation-message", { projectId: entry.projectId, sessionId: conversation.id, messageId });
   }
   openSettings(sender: WebContents, page = ""): void {
     const entry = [...this.entries.values()].find(

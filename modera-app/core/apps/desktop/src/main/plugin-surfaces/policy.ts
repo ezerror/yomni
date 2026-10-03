@@ -1,4 +1,10 @@
 import { z } from "zod";
+export const conversationViewStateSchema = z.object({
+  sessionId: z.string().max(200),
+  messages: z.array(z.object({ id: z.string().min(1).max(200), role: z.enum(["user", "assistant", "tool"]), text: z.string().max(100000), truncated: z.boolean().optional() }).strict()).max(1000),
+  live: z.object({ text: z.string().max(100000), thinking: z.string().max(100000), runId: z.string().min(1).max(200) }).strict().optional(),
+  omittedMessages: z.number().int().nonnegative(),
+}).strict().refine(state => state.messages.reduce((sum, message) => sum + message.text.length, 0) <= 2000000, "Transcript presentation exceeds budget");
 export const stageStateSchema = z
   .object({
     phase: z.enum([

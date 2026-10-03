@@ -3,6 +3,21 @@ import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
 import { actionSchema } from "../apps/desktop/src/main/plugin-surfaces/policy";
 
 const context = { projectId: "project", sessionId: "", runId: "ui", signal: new AbortController().signal };
+test("conversation views are frontend workbench opt-ins with copied metadata", () => {
+  const registry = new UiRegistry(() => true);
+  const metadata = { title: "Graph", locales: { "zh-CN": { title: "图" } } };
+  const contribution = { id: "example.graph.workbench", slot: "workbench" as const, frontend: "graph", workbench: { title: "Graph" }, conversationView: metadata, requiredPermissions: ["history.read" as const], render: async () => ({ title: "Graph", children: [] }) };
+  registry.register("example.graph", contribution, context.signal);
+  metadata.locales["zh-CN"].title = "Changed";
+  const listed = registry.list("project")[0]!;
+  expect(listed.conversationView?.locales?.["zh-CN"]?.title).toBe("图");
+  listed.conversationView!.title = "Mutated";
+  expect(registry.list("project")[0]!.conversationView?.title).toBe("Graph");
+  const { frontend: _frontend, ...withoutFrontend } = contribution;
+  expect(() => new UiRegistry(() => true).register("example.graph", withoutFrontend, context.signal)).toThrow("workbench frontend");
+  expect(() => new UiRegistry(() => true).register("example.graph", { ...contribution, slot: "conversation.header" }, context.signal)).toThrow();
+  expect(() => new UiRegistry(() => true).register("example.graph", { ...contribution, requiredPermissions: [] }, context.signal)).toThrow("history.read");
+});
 test("action transport accepts bounded documents, but only the registered owner contribution can opt in", async () => {
   const registry = new UiRegistry(() => true), act = vi.fn(async () => {});
   const contribution = { id: "example.editor.workbench", slot: "workbench" as const, frontend: "editor", workbench: { title: "Editor" }, requiredPermissions: [], actions: ["save"], act, render: async () => ({ title: "Editor", children: [] }) };

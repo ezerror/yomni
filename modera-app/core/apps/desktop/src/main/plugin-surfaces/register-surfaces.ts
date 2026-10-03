@@ -8,8 +8,19 @@ import {
   surfaceRequestSchema,
   settingsRequestSchema,
   stageStateSchema,
+  conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("surfaces:update-conversation", (event, id: unknown, state: unknown) => {
+    const parsed = conversationViewStateSchema.parse(state);
+    service.updateConversation(parent(event), z.string().uuid().parse(id), { sessionId: parsed.sessionId, omittedMessages: parsed.omittedMessages,
+      messages: parsed.messages.map(message => ({ id: message.id, role: message.role, text: message.text, ...(message.truncated !== undefined ? { truncated: message.truncated } : {}) })),
+      ...(parsed.live ? { live: parsed.live } : {}) });
+  });
+  ipcMain.handle("frontend:focus-conversation-message", (event, messageId: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    return service.focusConversationMessage(event.sender, z.string().min(1).max(200).parse(messageId));
+  });
   ipcMain.handle("frontend:notification", (event, operation, input) => {
     if (event.senderFrame !== event.sender.mainFrame) throw Error("Top frame required");
     const op = z.enum(["publish", "update"]).parse(operation);

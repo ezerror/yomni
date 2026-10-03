@@ -129,19 +129,28 @@ export function registerPluginUiIpc(
       const project = projects.get(request.projectId);
       const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
       const projectComposer = contribution?.slot === "conversation.composer" && !!contribution.audioInput;
-      if ((!projectComposer && contribution?.slot !== "workbench") || request.sessionId || request.tool || request.toolCallId || request.approvalId)
+      const conversationView = contribution?.slot === "workbench" && !!contribution.conversationView && !!contribution.frontend;
+      if ((!projectComposer && contribution?.slot !== "workbench") || (request.sessionId && !conversationView) || request.tool || request.toolCallId || request.approvalId)
         throw new Error("Invalid project workbench request");
-      return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: "", projectId: project.id, ...(projects.workspacePath(project.id) ? { workspacePath: projects.workspacePath(project.id)! } : {}), runId: "user-interface", signal: AbortSignal.timeout(5000) });
+      if (request.sessionId) {
+        const conversation = await conversations.get(request.sessionId as SessionId);
+        if (!conversation || conversation.deletedAt || conversation.projectId !== project.id)
+          throw new Error("Conversation unavailable in this project");
+      }
+      return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: request.sessionId, projectId: project.id, ...(projects.workspacePath(project.id) ? { workspacePath: projects.workspacePath(project.id)! } : {}), runId: "user-interface", signal: AbortSignal.timeout(5000) });
     }
     const conversation = await conversations.get(
       request.sessionId as SessionId,
     );
-    if (!conversation) throw new Error("Conversation unavailable");
+    if (!conversation || conversation.deletedAt) throw new Error("Conversation unavailable");
     const project = projects.get(conversation.projectId);
     const contribution = plugins
       .uiList(project.id)
       .find((item) => item.id === request.id);
-    if (contribution?.slot === "workbench") {
+    if (contribution?.slot === "workbench" && contribution.conversationView) {
+      if (!contribution.frontend || request.tool || request.toolCallId || request.approvalId)
+        throw new Error("Invalid conversation view request");
+    } else if (contribution?.slot === "workbench") {
       const source = conversation.scheduledSource;
       if (!conversation.delegateExecution || conversation.delegationSource || source?.owner !== contribution.owner || source.workbenchId !== contribution.id || source.projectId !== project.id || request.tool || request.toolCallId || request.approvalId)
         throw new Error("Invalid task conversation workbench request");

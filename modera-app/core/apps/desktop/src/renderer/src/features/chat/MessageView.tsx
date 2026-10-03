@@ -37,7 +37,7 @@ export const MessageView = memo(function MessageView({
   readonly reasoningOpen?: boolean | undefined;
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
-  readonly onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate") => void | Promise<void>) | undefined;
+  readonly onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain", passage?: string) => unknown | Promise<unknown>) | undefined;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const thinkingActive = live && !message.content;
@@ -53,16 +53,32 @@ export const MessageView = memo(function MessageView({
   const actionsMenu = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const [passage, setPassage] = useState<{ text: string; top: number; left: number }>();
+  const selectionMenu = useRef<HTMLDivElement>(null);
+  const selectPassage = () => {
+    const selection = window.getSelection();
+    if (!onQuote || live || message.role !== "assistant" || !selection?.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    if (!contentElement.current?.contains(range.startContainer) || !contentElement.current.contains(range.endContainer)) return;
+    const text = selection.toString().trim();
+    if (!text || text.length > 16000) return;
+    const bounds = range.getBoundingClientRect();
+    setPassage({ text, top: Math.max(8, Math.min(bounds.bottom + 8, innerHeight - 48)), left: Math.max(8, Math.min(bounds.left, innerWidth - 260)) });
+  };
   useEffect(() => {
     const close = (event: PointerEvent) => {
       const target = event.target as Node;
+      if (!selectionMenu.current?.contains(target)) setPassage(undefined);
       if (moreActions.current && !moreActions.current.contains(target) && !actionsMenu.current?.contains(target)) {
         moreActions.current.open = false;
         setMenuOpen(false);
       }
     };
     document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
+    const dismiss = () => setPassage(undefined);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("scroll", dismiss, true); window.removeEventListener("resize", dismiss); };
   }, []);
   useLayoutEffect(() => {
     if (!menuOpen) return;
@@ -135,6 +151,13 @@ export const MessageView = memo(function MessageView({
           ref={contentElement}
           className={`message-content${message.role === "assistant" ? " markdown" : ""}`}
           dir="auto"
+          onPointerUp={selectPassage}
+          onContextMenu={event => {
+            if (onQuote && !live && message.role === "assistant" && window.getSelection()?.toString().trim()) {
+              selectPassage();
+              event.preventDefault();
+            }
+          }}
         >
           {editing ? <div className="message-inline-edit">
             <textarea autoFocus aria-label={t("conversation.editResend")} value={editText} maxLength={100000} disabled={editBusy}
@@ -165,6 +188,12 @@ export const MessageView = memo(function MessageView({
           )}
         </div>
       )}
+      {passage && createPortal(<div ref={selectionMenu} role="menu" aria-label={i18n.language.startsWith("zh") ? "选区操作" : "Passage actions"} className="message-actions-menu message-selection-menu" style={{ top: passage.top, left: passage.left }}>
+        {(["ask", "explain"] as const).map(mode => <button key={mode} role="menuitem" type="button" disabled={editBusy} onClick={() => {
+          setEditBusy(true);
+          void Promise.resolve(onQuote?.(message, mode, passage.text)).catch(cause => setEditError(String(cause))).finally(() => { setEditBusy(false); setPassage(undefined); });
+        }}><GitBranch size={15} />{i18n.language.startsWith("zh") ? mode === "ask" ? "从选区提问" : "解释选区" : mode === "ask" ? "Ask about selection" : "Explain selection"}</button>)}
+      </div>, document.body)}
       {!editing && !live &&
         !intermediate &&
         (message.content || !!message.attachments?.length) &&

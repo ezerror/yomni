@@ -142,7 +142,7 @@ function ProjectApp({
     let alive = true, generation = 0;
     const refresh = () => { const version = ++generation; void window.modera.plugins.workbenches(projectId).then(items => {
       if (!alive || version !== generation) return;
-      const available = items.filter(item => item.slot === "workbench").sort((a, b) => (a.workbench?.order ?? 0) - (b.workbench?.order ?? 0) || a.id.localeCompare(b.id));
+      const available = items.filter(item => item.slot === "workbench" && !item.conversationView).sort((a, b) => (a.workbench?.order ?? 0) - (b.workbench?.order ?? 0) || a.id.localeCompare(b.id));
       setWorkbenches(available);
       setWorkbench(current => current === "home" || current === "plugins" || available.some(item => item.id === current) ? current : "home");
     }).catch(() => { if (alive && version === generation) { setWorkbenches([]); setWorkbench("home"); } }); };

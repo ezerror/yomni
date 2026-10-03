@@ -185,6 +185,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
         try { await runApi.retryQueued({ sessionId: branch.id, projectId, selection }); }
         finally { await refresh(); }
       }
+      return projectRef.current === projectId && activeRef.current?.id === branch.id ? branch.id : undefined;
     },
     ensureSession,
     items,

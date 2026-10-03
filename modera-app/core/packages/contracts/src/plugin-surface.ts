@@ -1,4 +1,11 @@
 import type { PluginUiRequest, PluginUiView } from "./plugin-ui";
+/** Current native transcript projection. Read-only; never an execution input. */
+export interface ConversationViewState {
+  sessionId: string;
+  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; truncated?: boolean }[];
+  live?: { text: string; thinking: string; runId: string };
+  omittedMessages: number;
+}
 /** Read-only presentation data; no prompts, tool arguments, credentials or execution authority. */
 export interface ConversationStageState {
   phase:
@@ -18,6 +25,7 @@ export interface PluginSurfaceSnapshot {
   /** Native stage visibility; Electron child views do not reliably change document.hidden. */
   visible?: boolean;
   stage?: ConversationStageState;
+  conversation?: ConversationViewState;
   locale: string;
   slot: string;
   view: PluginUiView;
@@ -41,6 +49,8 @@ export interface PluginFrontendApi {
   openSettings(page?: string): Promise<void>;
   /** User navigation only; host validates the destination belongs to this surface's project. */
   openConversation(sessionId: string): Promise<void>;
+  /** Focus a saved message in the host's native transcript beside this view. */
+  focusConversationMessage(messageId: string): Promise<void>;
   ready(): Promise<void>;
   settings: import("./plugin-settings").PluginSettingsApi;
   openPanel(id: string, resource?: string): Promise<void>;
@@ -75,6 +85,8 @@ export interface PluginResizeGuideBounds {
   height: number;
 }
 export interface PluginSurfaceApi {
+  onFocusConversationMessage(listener: (value: { projectId: string; sessionId: string; messageId: string }) => void): () => void;
+  updateConversation(id: string, state: ConversationViewState): Promise<void>;
   onOpenConversation(listener: (value: { projectId: string; sessionId: string }) => void): () => void;
   stageDocument(request: { id: string; projectId: string }): Promise<string>;
   document(html: string): Promise<string>;

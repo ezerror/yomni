@@ -8,6 +8,7 @@ const api: PluginFrontendApi = {
   },
   openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
   openConversation: (sessionId) => ipcRenderer.invoke("frontend:open-conversation", sessionId),
+  focusConversationMessage: messageId => ipcRenderer.invoke("frontend:focus-conversation-message", messageId),
   ready: () => ipcRenderer.invoke("frontend:ready"),
   settings: {
     read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),

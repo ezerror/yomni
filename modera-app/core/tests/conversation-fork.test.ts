@@ -6,6 +6,23 @@ import type { Conversation, SessionId } from "@modera/contracts";
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 import { AttachmentService } from "../apps/desktop/src/main/extensions/attachment-service";
 
+it("preserves native role restrictions and host provenance when branching", async () => {
+  const id = "source" as SessionId;
+  const source: Conversation = {
+    id, projectId: "p", title: "source", createdAt: "now", updatedAt: "now",
+    messages: [{ id: "u", role: "user", content: "question", createdAt: "now" }],
+    delegateExecution: { roleName: "Reader", prompt: "Read only", selection: { profileId: "profile", model: "test", reasoningEffort: "medium" }, toolIds: [], limits: {} },
+    scheduledSource: { owner: "canvas", taskId: "task", workbenchId: "canvas", projectId: "p", conversationMode: "native" },
+  };
+  const records = new Map([[id, source]]);
+  const service = new ConversationService({ list: async () => [...records.values()], get: async key => records.get(key) ?? null, save: async value => { records.set(value.id, value); } });
+  const branch = await service.fork(id, "p", "u", vi.fn(), async () => {});
+  expect(branch.delegateExecution).toEqual(source.delegateExecution);
+  expect(branch.scheduledSource).toEqual(source.scheduledSource);
+  expect(branch.run).toBeUndefined();
+  expect(records.get(id)).toEqual(source);
+});
+
 it("branches a prefix with independent attachments and no live state", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-fork-test-"));
   try {

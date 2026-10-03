@@ -277,6 +277,14 @@ export class UiRegistry {
     if (contribution.slot === "workbench") {
       z.object({ title: z.string().min(1).max(200), icon: z.enum(["box", "calendar", "clock", "files"]).optional(), order: z.number().int().min(-1000).max(1000).optional(), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.workbench);
     } else if (contribution.workbench) throw new Error("Workbench metadata requires workbench slot");
+    if (contribution.conversationView) {
+      if (contribution.slot !== "workbench" || !contribution.frontend)
+        throw new Error("Conversation view requires a workbench frontend");
+      if (!contribution.requiredPermissions.includes("history.read"))
+        throw new Error("Conversation view requires history.read");
+      const metadata = z.object({ title: z.string().min(1).max(200), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.conversationView);
+      contribution.conversationView = Object.freeze({ title: metadata.title, ...(metadata.locales ? { locales: Object.fromEntries(Object.entries(metadata.locales).map(([locale, value]) => [locale, value.title !== undefined ? { title: value.title } : {}])) } : {}) });
+    }
     if (
       contribution.stageId &&
       (contribution.slot !== "panel" ||
@@ -414,6 +422,7 @@ export class UiRegistry {
             stage,
             stageId,
             workbench,
+            conversationView,
             actionLimits,
             viewLimits,
           },
@@ -422,6 +431,7 @@ export class UiRegistry {
           ...(actionLimits ? { actionLimits: { ...actionLimits } } : {}),
           ...(viewLimits ? { viewLimits: { ...viewLimits } } : {}),
           ...(workbench ? { workbench } : {}),
+          ...(conversationView ? { conversationView: structuredClone(conversationView) } : {}),
           ...(launcher ? { launcher } : {}),
           ...(persistentSession ? { persistentSession } : {}),
           ...(stage ? { stage } : {}),

@@ -187,6 +187,9 @@ export class ConversationService {
         id: branchId, projectId, title: source.title,
         branchedFrom: { sessionId: id, messageId: throughMessageId },
         createdAt: now, updatedAt: now, messages,
+        ...(source.delegateExecution && !source.delegationSource && source.scheduledSource?.conversationMode === "native"
+          ? { delegateExecution: source.delegateExecution, scheduledSource: source.scheduledSource }
+          : {}),
         ...(edited ? { pendingInputs: [edited] } : {}),
       };
       await this.repository.save(branch);

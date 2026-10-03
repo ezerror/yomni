@@ -11,11 +11,13 @@ export function PluginFrontend({
   panel = false,
   prewarm = false,
   stage,
+  conversation,
 }: {
   request: PluginUiRequest | import("@modera/contracts").PluginSettingsRequest;
   panel?: boolean;
   prewarm?: boolean;
   stage?: import("@modera/contracts").ConversationStageState;
+  conversation?: import("@modera/contracts").ConversationViewState;
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
@@ -25,6 +27,13 @@ export function PluginFrontend({
   const key = JSON.stringify(request);
   const stageRef = useRef(stage);
   stageRef.current = stage;
+  const conversationRef = useRef(conversation);
+  conversationRef.current = conversation;
+  const updateRef = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    const timer = setTimeout(() => updateRef.current?.(), 200);
+    return () => clearTimeout(timer);
+  }, [conversation]);
   useEffect(() => {
     const element = ref.current!;
     let alive = true,
@@ -33,6 +42,7 @@ export function PluginFrontend({
       previous = "",
       hiddenSince = 0;
     let previousStage = "";
+    let previousConversation = "";
     let theme = pluginThemeSnapshot();
     let updating = false;
     let queued = false;
@@ -64,6 +74,7 @@ export function PluginFrontend({
           }
           id = created;
           previousStage = "";
+          previousConversation = "";
           setError("");
           const mountedBounds = frontendBounds(element, theme);
           await window.modera.surfaces.layout(created, mountedBounds);
@@ -72,6 +83,10 @@ export function PluginFrontend({
           if (stageState) {
             await window.modera.surfaces.updateStage(created, stageState);
             previousStage = JSON.stringify(stageState);
+          }
+          if (conversationRef.current) {
+            await window.modera.surfaces.updateConversation(created, conversationRef.current);
+            previousConversation = JSON.stringify(conversationRef.current);
           }
         } catch (cause) {
           if (alive) setError(String(cause));
@@ -82,6 +97,12 @@ export function PluginFrontend({
         return;
       }
       const stageState = stageRef.current;
+      const nativeState = conversationRef.current;
+      const nativeSignature = JSON.stringify(nativeState);
+      if (nativeState && nativeSignature !== previousConversation) {
+        await window.modera.surfaces.updateConversation(id, nativeState);
+        previousConversation = nativeSignature;
+      }
       if (stageState && JSON.stringify(stageState) !== previousStage) {
         try {
           await window.modera.surfaces.updateStage(id, stageState);
@@ -110,11 +131,13 @@ export function PluginFrontend({
       if (updating) { queued = true; return; }
       updating = true;
       try { await updateOnce(); }
+      catch (cause) { if (alive) setError(String(cause)); }
       finally {
         updating = false;
         if (queued && alive) { queued = false; queueMicrotask(() => void update()); }
       }
     };
+    updateRef.current = () => void update().catch(cause => { if (alive) setError(String(cause)); });
     // Resize, scroll and DOM observers handle normal changes immediately.
     // Keep a slower fallback for native-window visibility changes they miss.
     const timer = setInterval(() => void update(), 1500);
@@ -167,6 +190,7 @@ export function PluginFrontend({
     void update();
     return () => {
       alive = false;
+      updateRef.current = undefined;
       clearInterval(timer);
       clearTimeout(recoveryTimer);
       unsubscribe();

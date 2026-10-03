@@ -4,8 +4,8 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme):
   const rect = element.getBoundingClientRect();
   const x = Math.ceil(rect.x),
     y = Math.ceil(rect.y),
-    width = Math.floor(rect.width),
-    height = Math.floor(rect.height);
+    width = Math.max(0, Math.floor(rect.right) - x),
+    height = Math.max(0, Math.floor(rect.bottom) - y);
   let visible =
     width > 0 &&
     height > 0 &&
@@ -23,12 +23,12 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme):
     const bounds = parent.getBoundingClientRect();
     if (
       /(auto|scroll|hidden|clip)/.test(style.overflowY) &&
-      (rect.top < bounds.top || rect.bottom > bounds.bottom)
+      (y < bounds.top || y + height > bounds.bottom)
     )
       visible = false;
     if (
       /(auto|scroll|hidden|clip)/.test(style.overflowX) &&
-      (rect.left < bounds.left || rect.right > bounds.right)
+      (x < bounds.left || x + width > bounds.right)
     )
       visible = false;
   }
