@@ -1,0 +1,38 @@
+import type { DelegateDefinition, HistoryConversationCatalog, ScheduledContextInput, ScheduledContextManifest, ScheduledRunTarget } from "@modera/plugin-sdk";
+
+export interface CanvasNode {
+  id: string; kind: "question" | "note" | "material"; title: string; body: string; answer: string;
+  position: { x: number; y: number }; collapsed: boolean; excluded: boolean;
+  roleId: string; selection?: ScheduledRunTarget["selection"]; generatedHash?: string;
+  answerTruncated?: boolean;
+  origin?: { sessionId: string; messageIds: string[]; revision: string; missingAttachments?: string[] };
+}
+export interface CanvasEdge { id: string; source: string; target: string; kind: "structure" | "reference"; depth: "node" | "full"; order: number; excluded: boolean }
+export interface CanvasGraph { nodes: CanvasNode[]; edges: CanvasEdge[] }
+export interface CanvasExecution {
+  id: string; nodeId: string; graphHash: string; input: ScheduledContextInput; prompt: string;
+  roleId: string; roleName: string; target?: ScheduledRunTarget; runId?: string;
+  state: "starting" | "running" | "completed" | "failed" | "cancelled" | "interrupted";
+  text: string; error?: string; waitingForInput?: boolean; truncated?: boolean;
+  context?: ScheduledContextManifest; sequence?: number; tools: { id: string; name: string; title: string }[];
+  startedAt: number; finishedAt?: number;
+}
+export interface CanvasDocument extends CanvasGraph {
+  id: string; projectId: string; title: string; revision: number; updatedAt: number;
+  roleId: string; selection?: ScheduledRunTarget["selection"];
+  undo: CanvasGraph[]; redo: CanvasGraph[]; runs: CanvasExecution[];
+}
+export interface CanvasState { version: 1; documents: CanvasDocument[] }
+export interface CanvasPreview { prompt: string; context: ScheduledContextInput; hash: string; estimatedTokens: number; warnings: string[] }
+export interface CanvasExecutionView extends Omit<CanvasExecution, "input" | "prompt"> {}
+export interface CanvasDocumentView extends Omit<CanvasDocument, "undo" | "redo" | "runs"> {
+  undoDepth: number; redoDepth: number; runs: CanvasExecutionView[];
+}
+export interface CanvasData {
+  projectId: string; canvases: { id: string; title: string }[]; documents: CanvasDocumentView[];
+  focusedNode?: CanvasNode; exportPart?: { canvasId: string; revision: number; offset: number; text: string; nextOffset: number | null };
+  roles: (Pick<DelegateDefinition, "id" | "name" | "selection"> & { enabled: boolean })[];
+  models: { profileId: string; name: string; models: readonly string[]; efforts?: Readonly<Record<string, readonly ScheduledRunTarget["selection"]["reasoningEffort"][]>> }[];
+  previews: Record<string, CanvasPreview>; staleNodeIds: string[]; executionAvailable: boolean;
+  history?: HistoryConversationCatalog; error?: string;
+}

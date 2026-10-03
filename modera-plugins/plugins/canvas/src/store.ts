@@ -1,0 +1,67 @@
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { CanvasDocument, CanvasState } from "./types";
+import { graphSchema, selectionSchema, validateGraph } from "./graph";
+
+const identity = z.string().min(1).max(200);
+const sourceKind = z.enum(["conversation", "reference", "material"]);
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const targetSchema = z.object({ projectId: identity, sessionId: identity, selection: selectionSchema, authorizationProjectId: identity.optional() }).strict();
+const executionSchema = z.object({
+  id: identity, nodeId: identity, graphHash: digest,
+  input: z.object({ version: z.literal(1), revision: identity, sources: z.array(z.object({ id: identity, title: identity, text: z.string().max(40000), kind: sourceKind }).strict()).max(200) }).strict(),
+  prompt: z.string().max(100000), roleId: identity, roleName: identity,
+  target: targetSchema.optional(), runId: identity.optional(), state: z.enum(["starting", "running", "completed", "failed", "cancelled", "interrupted"]),
+  text: z.string().max(100000), error: z.string().max(4000).optional(), waitingForInput: z.boolean().optional(), truncated: z.boolean().optional(),
+  context: z.object({ version: z.literal(1), revision: identity, hash: digest, sources: z.array(z.object({ id: identity, title: identity, kind: sourceKind, hash: digest }).strict()).max(200) }).strict().optional(),
+  sequence: z.number().int().nonnegative().optional(), tools: z.array(z.object({ id: identity, name: identity, title: z.string().max(2000) }).strict()),
+  startedAt: z.number().finite().nonnegative(), finishedAt: z.number().finite().nonnegative().optional(),
+}).strict();
+const documentSchema = graphSchema.extend({
+  id: identity, projectId: identity, title: identity.refine(value => !/[\r\n]/.test(value)), revision: z.number().int().nonnegative(), updatedAt: z.number().finite().nonnegative(),
+  roleId: identity, selection: selectionSchema.optional(), undo: z.array(graphSchema).max(20), redo: z.array(graphSchema).max(20), runs: z.array(executionSchema),
+}).strict();
+const stateSchema = z.object({ version: z.literal(1), documents: z.array(documentSchema).max(100) }).strict();
+
+export class CanvasStore {
+  private state: CanvasState = { version: 1, documents: [] };
+  private queue: Promise<unknown> = Promise.resolve();
+  constructor(private readonly path: string) {}
+  async initialize() {
+    await mkdir(dirname(this.path), { recursive: true });
+    try {
+      const text = await readFile(this.path, "utf8");
+      if (text.length > 50000000) throw new Error("Canvas storage exceeds budget");
+      const saved = stateSchema.parse(JSON.parse(text));
+      const ids = new Set<string>();
+      for (const document of saved.documents) {
+        if (ids.has(document.id) || new Set(document.runs.map(run => run.id)).size !== document.runs.length || document.runs.filter(run => ["starting", "running"].includes(run.state)).length > 1) throw new Error("Invalid canvas storage");
+        validateGraph({ nodes: document.nodes, edges: document.edges });
+        for (const graph of [...document.undo, ...document.redo]) validateGraph(graph);
+        ids.add(document.id);
+      }
+      this.state = saved;
+    } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  }
+  async read(): Promise<CanvasState> { await this.queue; return structuredClone(this.state); }
+  update<T>(change: (state: CanvasState) => T): Promise<T> {
+    const operation = this.queue.then(async () => {
+      const next = structuredClone(this.state), result = change(next), encoded = JSON.stringify(next);
+      if (encoded.length > 50000000) throw new Error("Canvas storage exceeds budget");
+      const temporary = `${this.path}.${randomUUID()}.tmp`;
+      try { await writeFile(temporary, encoded, "utf8"); await rename(temporary, this.path); }
+      catch (error) { await rm(temporary, { force: true }).catch(() => {}); throw error; }
+      this.state = next; return structuredClone(result);
+    });
+    this.queue = operation.catch(() => {}); return operation;
+  }
+}
+
+export function documentById(state: CanvasState, projectId: string, id: unknown, revision?: unknown): CanvasDocument {
+  const document = state.documents.find(item => item.id === id && item.projectId === projectId);
+  if (!document) throw new Error("Canvas not found in this project");
+  if (revision !== undefined && document.revision !== revision) throw new Error("Canvas changed; refresh and retry");
+  return document;
+}
