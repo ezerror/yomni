@@ -8,6 +8,7 @@ import {
 } from "react";
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
+import { resolveContextReferences } from "./resolve-context-references";
 import {
   ChatComposerDock,
   ChatEmptyState,
@@ -337,6 +338,13 @@ export function ChatWorkspace({
     [conversation],
   );
 
+  async function resolveReferences(content: string, values: readonly import("@modera/contracts").ComposerContextReference[]): Promise<string> {
+    return resolveContextReferences(content, values, async reference => {
+      const result = await window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: reference.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: reference.resourceId } });
+      if (Array.isArray(result) || !("text" in result)) throw new Error(t("conversation.contextUnavailable"));
+      return result;
+    }, { unavailable: t("conversation.contextUnavailable"), changed: reference => t("conversation.contextChanged", { name: reference.title }), limit: t("conversation.contextLimit") });
+  }
   async function send(override?: string, timing: "after-turn" | "steer" = "after-turn"): Promise<void> {
     if (workbenchView && (running || workbenchBusy)) return;
     const content = override ?? input;
@@ -362,14 +370,7 @@ export function ChatWorkspace({
     stickToBottom.current = true;
     readingHistory.current = false;
     try {
-      let resolvedContent = content;
-      for (const reference of sendingReferences) {
-        const result = await window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: reference.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: reference.resourceId } });
-        if (Array.isArray(result) || !("text" in result)) throw new Error(t("conversation.contextUnavailable"));
-        if (reference.revision && reference.revision !== result.revision) throw new Error(t("conversation.contextChanged", { name: reference.title }));
-        if (result.truncated || resolvedContent.length + result.text.length > 100000) throw new Error(t("conversation.contextLimit"));
-        resolvedContent += `\n\n[Context: ${reference.title}]\n${result.text}`;
-      }
+      const resolvedContent = await resolveReferences(content, sendingReferences);
       if (workbenchView && conversation && focusedNativeMessage) {
         const history = conversation.messages;
         const index = history.findIndex(message => message.id === focusedNativeMessage);
@@ -658,17 +659,22 @@ export function ChatWorkspace({
                   const prompt = mode === "explore" ? passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n" : (i18n.language.startsWith("zh")
                     ? mode === "explain" ? "请解释这段内容：" : "针对这段内容提问："
                     : mode === "explain" ? "Explain this passage:" : "Ask about this passage:") + "\n\n" + passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n";
-                  return onBranch(message.id).then(async id => {
+                  const sourceIndex = conversation?.messages.findIndex(item => item.id === message.id) ?? -1;
+                  const sourceUser = sourceIndex < 0 ? undefined : conversation?.messages.slice(0, sourceIndex + 1).reverse().find(item => item.role === "user");
+                  const graphReference = workbenchView && conversation && sourceUser ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceUser.id)?.reference : undefined;
+                  const branchReferences = graphReference ? [graphReference] : [];
+                  return (mode === "explore" ? Promise.resolve(prompt) : resolveReferences(prompt, branchReferences)).then(async resolvedPrompt => {
+                    const id = await onBranch(message.id);
                     if (id) {
                       setFocusedNativeMessage("");
                       if (mode === "explore") {
                         if (workbenchView) setDetailOpen(true);
-                        updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
+                        updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [], references: branchReferences });
                       } else if (workbenchView) {
                         setDetailOpen(true);
-                        try { await onSend(prompt, selection, []); }
+                        try { await onSend(resolvedPrompt, selection, []); }
                         catch (cause) {
-                          updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
+                          updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [], references: branchReferences });
                           throw cause;
                         }
                       } else updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });

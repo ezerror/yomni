@@ -446,6 +446,28 @@ try {
   await expect.poll(nodes).toBe(10);
   assert.equal((await snapshot()).view.data.canvases.find(canvas=>canvas.id===originalCanvas).archived,false);
   assert.ok((await record(sourceId)).value.messages.length > 0);
+  stage = "selection-linked-context";
+  await inspect(`window.moderaPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(originalCanvas)},references:[{source:${JSON.stringify(endpoints[0])},target:${JSON.stringify(endpoints[1])},depth:'node',excluded:false}]}))`);
+  await inspect(`document.querySelector('[data-id="${endpoints[1]}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(composer).toBeEnabled();
+  await expect(page.locator(`[data-message-id="${endpoints[1].slice(independentId.length + 1)}"]`)).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(projectId => window.modera.plugins.uiRequest({id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN"}), rootState.view.data.projectId)).conversationView.followupContexts?.length).toBe(1);
+  await page.locator('[data-message-role="assistant"] .message-content').first().scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const element = document.querySelector('[data-message-role="assistant"] .message-content');
+    const range = document.createRange(); range.selectNodeContents(element);
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  });
+  await page.getByRole("menuitem", { name: "解释选区", exact: true }).click();
+  await expect.poll(nodes, {timeout:20000}).toBe(11);
+  const selectedBranch = (await snapshot()).conversation.sessionId;
+  await expect.poll(async () => (await record(selectedBranch)).value.run.status).toBe("completed");
+  const selectedPrompt = (await record(selectedBranch)).value.messages.filter(message => message.role === "user").at(-1).content;
+  assert.match(selectedPrompt, /请解释这段内容/);
+  assert.match(selectedPrompt, /\[Context: An independent root/);
+  assert.match(selectedPrompt, /Question:\nCan context be polluted\?/);
+  assert.ok(JSON.stringify(requests.at(-1)).includes("[Context: An independent root"));
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
