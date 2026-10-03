@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
 import { SurfaceService } from "./surface-service";
+import { MAX_ATTACHMENT_BYTES } from "../extensions/attachment-service";
 import {
   actionSchema,
   boundsSchema,
@@ -11,6 +12,19 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("frontend:materials-upload", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    const files = z.array(z.object({ name: z.string().min(1).max(255), bytes: z.instanceof(Uint8Array).refine(bytes => bytes.byteLength <= MAX_ATTACHMENT_BYTES) }).strict()).min(1).max(8).parse(value);
+    return service.uploadMaterials(event.sender, files);
+  });
+  ipcMain.handle("frontend:materials-resolve", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    return service.resolveMaterials(event.sender, z.array(z.string().uuid()).max(8).parse(value));
+  });
+  ipcMain.handle("frontend:materials-extract", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    return service.extractMaterial(event.sender, z.string().uuid().parse(value));
+  });
   ipcMain.handle("frontend:extract-conversation-attachment", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
     const input = z.object({ sessionId: z.string().uuid(), messageId: z.string().min(1).max(200), attachmentId: z.string().uuid() }).strict().parse(value);

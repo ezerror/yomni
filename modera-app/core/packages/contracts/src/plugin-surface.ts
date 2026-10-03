@@ -41,6 +41,12 @@ export interface PluginSurfaceTheme {
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
+  /** Host-owned independent materials. Requires a conversation workbench with history.read and storage.write. */
+  materials: {
+    upload(files: readonly { name: string; bytes: Uint8Array }[]): Promise<readonly import("./session").Attachment[]>;
+    resolve(ids: readonly string[]): Promise<readonly import("./session").Attachment[]>;
+    extract(id: string): Promise<import("./session").AttachmentExtraction>;
+  };
   /** Owner and project are derived by the host from the current surface. */
   notifications: {
     publish(input: import("./notifications").NotificationInput): Promise<import("./notifications").NotificationRecord>;

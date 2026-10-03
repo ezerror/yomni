@@ -283,8 +283,9 @@ export class UiRegistry {
         throw new Error("Conversation view requires a workbench frontend");
       if (!contribution.requiredPermissions.includes("history.read"))
         throw new Error("Conversation view requires history.read");
-      const metadata = z.object({ title: z.string().min(1).max(200), placement: z.enum(["conversation", "workbench"]).optional(), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.conversationView);
-      contribution.conversationView = Object.freeze({ title: metadata.title, ...(metadata.placement ? { placement: metadata.placement } : {}), ...(metadata.locales ? { locales: Object.fromEntries(Object.entries(metadata.locales).map(([locale, value]) => [locale, value.title !== undefined ? { title: value.title } : {}])) } : {}) });
+      const metadata = z.object({ title: z.string().min(1).max(200), placement: z.enum(["conversation", "workbench"]).optional(), materials: z.boolean().optional(), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.conversationView);
+      if (metadata.materials && (metadata.placement !== "workbench" || !contribution.requiredPermissions.includes("storage.write"))) throw new Error("Independent materials require a conversation workbench and storage.write");
+      contribution.conversationView = Object.freeze({ title: metadata.title, ...(metadata.placement ? { placement: metadata.placement } : {}), ...(metadata.materials !== undefined ? { materials: metadata.materials } : {}), ...(metadata.locales ? { locales: Object.fromEntries(Object.entries(metadata.locales).map(([locale, value]) => [locale, value.title !== undefined ? { title: value.title } : {}])) } : {}) });
     }
     if (
       contribution.stageId &&

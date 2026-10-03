@@ -682,6 +682,49 @@ export class SurfaceService {
     await validate();
     return result;
   }
+  private materialGuest(sender: WebContents): Surface {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    const descriptor = entry && this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+    if (!entry || "kind" in entry.request || entry.slot !== "workbench" || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.materials || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Material workbench unavailable");
+    return entry;
+  }
+  async uploadMaterials(sender: WebContents, files: readonly { name: string; bytes: Uint8Array }[]): Promise<import("@modera/contracts").Attachment[]> {
+    const entry = this.materialGuest(sender);
+    if (!this.attachmentFiles) throw new Error("Material storage unavailable");
+    const release = await this.beginRequest(entry);
+    let uploaded: import("@modera/contracts").Attachment[] = [];
+    try {
+      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      uploaded = await this.attachmentFiles.uploadMaterials({ owner: entry.owner, projectId: entry.projectId }, files);
+      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      return uploaded;
+    } catch (cause) {
+      if (uploaded.length) await this.attachmentFiles.remove(uploaded.map(item => item.id));
+      throw cause;
+    } finally { release(); }
+  }
+  async resolveMaterials(sender: WebContents, ids: readonly string[]): Promise<import("@modera/contracts").Attachment[]> {
+    const entry = this.materialGuest(sender);
+    if (!this.attachmentFiles) throw new Error("Material storage unavailable");
+    const release = await this.beginRequest(entry);
+    try {
+      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      const result = await this.attachmentFiles.resolveMaterials({ owner: entry.owner, projectId: entry.projectId }, ids);
+      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      return result;
+    } finally { release(); }
+  }
+  async extractMaterial(sender: WebContents, id: string): Promise<import("@modera/contracts").AttachmentExtraction> {
+    const entry = this.materialGuest(sender);
+    if (!this.attachmentFiles) throw new Error("Material extraction unavailable");
+    const release = await this.beginRequest(entry);
+    try {
+      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      const result = await this.attachmentFiles.extractMaterial({ owner: entry.owner, projectId: entry.projectId }, id);
+      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      return result;
+    } finally { release(); }
+  }
   async focusConversationMessage(sender: WebContents, messageId: string, sessionId?: string, mode: "open" | "select" = "open"): Promise<void> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))

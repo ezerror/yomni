@@ -21,11 +21,45 @@ const types: Record<string, string> = {
   csv: "text/csv",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
+export interface MaterialScope { owner: string; projectId: string }
 export class AttachmentService {
   private extracted = new Map<string, AttachmentExtraction>();
   constructor(private readonly root: string, private readonly extractor: (metadata: Attachment, bytes: Buffer, signal?: AbortSignal) => Promise<AttachmentExtraction> = extractAttachmentText) {}
   async uploadMany(files: readonly { name: string; bytes: Uint8Array; previewText?: string | undefined }[]): Promise<Attachment[]> {
     return this.collectBatch(files, (file) => this.upload(file.name, file.bytes, file.previewText));
+  }
+
+  async uploadMaterials(scope: MaterialScope, files: readonly { name: string; bytes: Uint8Array }[]): Promise<Attachment[]> {
+    this.validateMaterialScope(scope);
+    return this.collectBatch(files, async file => {
+      const attachment = await this.upload(file.name, file.bytes);
+      try {
+        await writeJson(join(this.root, attachment.id, "material-source.json"), { version: 1, ...scope });
+        return attachment;
+      } catch (cause) {
+        await this.remove([attachment.id]);
+        throw cause;
+      }
+    });
+  }
+  async resolveMaterials(scope: MaterialScope, ids: readonly string[]): Promise<Attachment[]> {
+    this.validateMaterialScope(scope);
+    if (ids.length > 8 || new Set(ids).size !== ids.length) throw new Error("Choose at most 8 different materials");
+    return Promise.all(ids.map(async id => {
+      const { path: _path, ...metadata } = await this.get(id);
+      const source = await readJson<{ version: number; owner: string; projectId: string } | null>(join(this.root, id, "material-source.json"), null);
+      if (source?.version !== 1 || source.owner !== scope.owner || source.projectId !== scope.projectId) throw new Error("Material outside source scope");
+      return metadata;
+    }));
+  }
+  async extractMaterial(scope: MaterialScope, id: string, signal?: AbortSignal): Promise<AttachmentExtraction> {
+    await this.resolveMaterials(scope, [id]);
+    const result = await this.extract(id, signal);
+    await this.resolveMaterials(scope, [id]);
+    return result;
+  }
+  private validateMaterialScope(scope: MaterialScope): void {
+    if (![scope.owner, scope.projectId].every(value => typeof value === "string" && value.length > 0 && value.length <= 200 && !/[\x00-\x1f]/.test(value))) throw new Error("Invalid material scope");
   }
 
   async importFiles(paths: readonly string[]): Promise<Attachment[]> {

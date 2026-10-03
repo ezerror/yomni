@@ -14,6 +14,25 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+it("independent material workbenches explicitly require history and storage grants", () => {
+  let available = true;
+  const registry = new UiRegistry(() => available);
+  const contribution = {
+    id: "example.canvas.home", slot: "workbench" as const, frontend: "home",
+    workbench: { title: "Canvas" },
+    conversationView: { title: "Canvas", placement: "workbench" as const, materials: true },
+    requiredPermissions: ["history.read" as const, "storage.write" as const],
+    render: async () => ({ title: "Canvas", children: [] }),
+  };
+  registry.register("example.canvas", contribution, context.signal);
+  expect(registry.list("p")[0]?.conversationView?.materials).toBe(true);
+  available = false; expect(registry.list("p")).toEqual([]);
+  for (const invalid of [
+    { ...contribution, requiredPermissions: ["history.read" as const] },
+    { ...contribution, requiredPermissions: ["storage.write" as const] },
+    { ...contribution, conversationView: { ...contribution.conversationView, placement: "conversation" as const } },
+  ]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow();
+});
 it("terminal bindings require a declared native panel and enforce revocation on every operation", () => {
   let enabled = true, writes = 0;
   const registry = new UiRegistry(() => enabled);
