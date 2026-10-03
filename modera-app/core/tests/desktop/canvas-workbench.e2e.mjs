@@ -201,6 +201,26 @@ try {
     }
   });
   assert.ok(nativeImage); await writeFile(join(artifacts, "project-map-guest.png"), Buffer.from(nativeImage, "base64"));
+  stage = "minimap-navigation";
+  await expect.poll(() => inspect("document.querySelectorAll('.react-flow__minimap-node').length")).toBe(4);
+  const beforeMinimap = await inspect("document.querySelector('.react-flow__viewport').style.transform");
+  const beforeMinimapRequests = requests.length;
+  await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      const point = await view.webContents.executeJavaScript("(() => { const element=document.querySelector('.cv-native-map .react-flow__minimap svg'); if(!element)return null; const r=element.getBoundingClientRect(); return {x:Math.round(r.left+12),y:Math.round(r.top+12)}; })()");
+      if (!point) continue;
+      view.webContents.sendInputEvent({type:"mouseMove",...point});
+      view.webContents.sendInputEvent({type:"mouseDown",...point,button:"left",clickCount:1});
+      view.webContents.sendInputEvent({type:"mouseUp",...point,button:"left",clickCount:1});
+      return;
+    }
+    throw Error("Minimap surface unavailable");
+  });
+  await expect.poll(async () => { const value=await inspect("document.querySelector('.react-flow__viewport').style.transform"); return !!value && value!==beforeMinimap; }).toBe(true);
+  await expect.poll(nodes).toBe(4);
+  assert.equal(requests.length,beforeMinimapRequests);
+  await inspect("document.querySelector('.react-flow__controls-fitview').click()");
   stage = "narrow-details";
   const originalBounds = await application.evaluate(({ BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; const bounds = window.getBounds(); window.setMinimumSize(360, 600); window.setSize(560, 900); return bounds; });
   await expect(composer).toBeHidden();
