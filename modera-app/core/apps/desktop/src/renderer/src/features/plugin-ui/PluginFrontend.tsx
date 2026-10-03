@@ -84,9 +84,10 @@ export function PluginFrontend({
             await window.modera.surfaces.updateStage(created, stageState);
             previousStage = JSON.stringify(stageState);
           }
-          if (conversationRef.current) {
-            await window.modera.surfaces.updateConversation(created, conversationRef.current);
-            previousConversation = JSON.stringify(conversationRef.current);
+          const mountedConversation = conversationRef.current;
+          if (mountedConversation) {
+            await window.modera.surfaces.updateConversation(created, mountedConversation);
+            previousConversation = JSON.stringify(mountedConversation);
           }
         } catch (cause) {
           if (alive) setError(String(cause));
