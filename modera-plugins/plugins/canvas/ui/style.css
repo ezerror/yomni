@@ -121,6 +121,7 @@ body { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
 @media (max-width: 650px) { .cv-header { flex-wrap: wrap; gap: 6px; padding: 8px 10px; } .cv-header-actions { margin-left: 0; } .cv-canvas-picker { flex: 1; width: auto; } .cv-toolbar { padding: 5px 8px; gap: 3px; } .cv-toolbar-spacer { display: none; } .cv-divider { margin: 0 1px; } .cv-inspector { position: absolute; top: 0; right: 0; bottom: 0; width: min(340px, 100%); z-index: 5; box-shadow: -5px 0 20px #00000012; } .react-flow__minimap { display: none; } .cv-status { padding: 5px 10px; gap: 8px; } }
 @media (prefers-reduced-motion: reduce) { .cv-spin { animation: none; } }
 .cv-native-map { position: relative; width: 100%; height: 100%; min-height: 0; }
+.cv-native-map .react-flow__minimap { border: 1px solid var(--mu-line); border-radius: 4px; box-shadow: none; background: var(--mu-card); }
 .cv-reference-tools { position: absolute; bottom: 14px; left: 64px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100% - 80px); padding: 8px; border: 1px solid var(--mu-border, #ddd); border-radius: 6px; background: var(--mu-surface, #fff); color: var(--mu-text, #25272b); font-size: 12px; }
 .cv-reference-tools label { display: flex; align-items: center; gap: 4px; }
 .cv-reference-tools button { display: flex; padding: 5px; color: inherit; background: transparent; border: 0; }

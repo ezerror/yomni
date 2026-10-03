@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ReactFlow, ReactFlowProvider, Background, Controls, Handle, Position, applyNodeChanges, useReactFlow, useStore, type Node, type NodeProps } from "@xyflow/react";
+import { ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, Handle, Position, applyNodeChanges, useReactFlow, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { frontend } from "@modera/plugin-sdk/react";
 import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText, Undo2, Redo2, Sparkles, Cpu, UserRound } from "lucide-react";
 import { Button, Dialog, UiProvider } from "@modera/ui";
@@ -354,6 +354,6 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     }} onConnect={connection => { if (connection.source && connection.target) void saveReferences([...references, { source: connection.source, target: connection.target, depth: "node", excluded: false }]); }} onEdgeClick={(_event, edge) => setSelectedReference(edge.id.startsWith("reference:") ? edge.id.slice(10) : null)} onPaneClick={() => setSelectedReference(null)} onNodeDoubleClick={(_event, node) => { if (node.type === "turn") focus(node.data.turn); }} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
       const next = nodes.map(item => item.id === node.id ? node : item);
       void saveDisplay("positions", next.map(item => ({ id: item.id, x: item.position.x, y: item.position.y })));
-    }} defaultViewport={viewport} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}><Background gap={24} size={1} /><Controls showInteractive={false} /></ReactFlow>
+    }} defaultViewport={viewport} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}><Background gap={24} size={1} /><Controls showInteractive={false} /><MiniMap pannable zoomable onClick={(_event, point) => { void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() }); }} ariaLabel={zh ? "画布缩略图" : "Canvas minimap"} nodeColor={node => node.type === "material" ? "#16a085" : "#6686d9"} maskColor={snapshot.theme?.mode === "dark" ? "#10121499" : "#e8ebef99"} style={{ width: 160, height: 110 }} /></ReactFlow>
   </div></UiProvider>;
 }
