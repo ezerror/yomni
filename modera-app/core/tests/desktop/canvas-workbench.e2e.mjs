@@ -74,12 +74,17 @@ try {
   await action("settings", { canvasId: document.id, revision: document.revision, roleId: "explorer", selection: { profileId: profile.id, model: "test", reasoningEffort: "medium" } });
   for (const node of [
     { id: "source", kind: "material", title: "Evidence", body: "INCLUDED_CANVAS_EVIDENCE\n" + "x".repeat(8000), position: { x: 0, y: 0 } },
+    { id: "removed", kind: "material", title: "Removed route", body: "EXCLUDED_CANVAS_ROUTE", position: { x: 0, y: 260 } },
     { id: "question", kind: "question", title: "Native question", body: "Compare the selected source", position: { x: 370, y: 0 } },
   ]) {
     document = await canvas(); await action("node", { canvasId: document.id, revision: document.revision, node: { ...node, answer: "", collapsed: false, excluded: false, roleId: "" } });
   }
   document = await canvas();
   await action("edge", { canvasId: document.id, revision: document.revision, edge: { id: "source-question", source: "source", target: "question", kind: "reference", depth: "node", order: 0, excluded: false } });
+  document = await canvas();
+  await action("edge", { canvasId: document.id, revision: document.revision, edge: { id: "removed-question", source: "removed", target: "question", kind: "structure", depth: "node", order: 1, excluded: false } });
+  document = await canvas();
+  await action("removeEdge", { canvasId: document.id, revision: document.revision, edgeId: "removed-question" });
   await action("focus", { canvasId: document.id, nodeId: "question" });
   let snapshot = await inspect("window.moderaPlugin.snapshot()"), preview = snapshot.view.data.previews.question;
   document = await canvas();
@@ -88,6 +93,7 @@ try {
   await expect.poll(async () => (await canvas())?.runs[0]?.waitingForInput, { timeout: 20000 }).toBe(true);
   const run = (await canvas()).runs[0];
   assert.ok(JSON.stringify(requests[0].messages).includes("INCLUDED_CANVAS_EVIDENCE"));
+  assert.equal(JSON.stringify(requests[0].messages).includes("EXCLUDED_CANVAS_ROUTE"), false);
   assert.ok(requests[0].tools.some(tool => tool.function.name === "ask_user_question"));
   await inspect(`window.moderaPlugin.openConversation(${JSON.stringify(run.target.sessionId)})`);
   await expect(page.locator(".workspace")).toBeVisible();
