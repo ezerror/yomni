@@ -521,6 +521,7 @@ try {
   await expect(page.locator(".native-detail-shell")).toBeHidden();
   await expect.poll(nodes).toBe(11);
   await inspect(`document.querySelector('[data-id="${selectedBranch}:${selectedUser.id}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
   await expect(composer).toHaveValue("Unsent branch exploration");
   await expect.poll(nodes).toBe(11);
   await inspect(`document.querySelector('[data-id="${sourceId}:${rootUser.id}"] h3').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
@@ -737,6 +738,8 @@ try {
   assert.equal(summaryNative.scheduledSource,undefined);
   const summaryPrompt = summaryNative.messages.filter(message=>message.role==="user").at(-1).content;
   const summaryTurnKey = `${summarySessionId}:${summaryNative.messages.filter(message=>message.role==="user").at(-1).id}`;
+  await expect.poll(async ()=>(await snapshot()).view.data.materialSources?.some(source=>source.attachmentId===summaryMaterialId && `${source.sessionId}:${source.messageId}`===summaryTurnKey)).toBe(true);
+  await expect.poll(() => inspect(`document.querySelector(${JSON.stringify(`[data-id="material-source:standalone:${summaryMaterialId}:${summaryTurnKey}"]`)}) !== null`)).toBe(true);
   assert.ok(summaryPrompt.includes("请总结材料"));
   assert.ok(summaryPrompt.includes("Independent DOCX material"));
   assert.ok(JSON.stringify(requests.at(-1)).includes("请总结材料"));
@@ -802,6 +805,7 @@ try {
   await page.getByText("Keep",{exact:true}).click();
   await page.getByRole("button",{name:/提交|确认|Submit|Confirm/}).last().click();
   await expect.poll(async ()=>(await record(selectionSessionId)).value.run.status).toBe("completed");
+  await expect.poll(async ()=>(await snapshot()).view.data.materialSources?.filter(source=>source.attachmentId===summaryMaterialId).length).toBe(2);
   stage = "native-startup-receipt";
   await expect(composer).toBeEnabled();
   const receipt = await inspect(`window.moderaPlugin.requestConversation({workspaceKey:${JSON.stringify(materialCanvasState.view.data.canvasId)},content:'Verify native startup identity',references:[]})`);
@@ -815,6 +819,23 @@ try {
   await expect(page.getByRole("region",{name:"Keep the selected evidence?",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"停止",exact:true}).click();
   await expect.poll(async ()=>(await record(receipt.sessionId)).value.run.status).toBe("cancelled");
+  stage = "material-source-canvas-restore";
+  await inspect(`window.moderaPlugin.action('canvas.create',JSON.stringify({title:'Source links isolation'}))`);
+  await expect.poll(async ()=>(await snapshot()).view.data.materialSources?.length).toBe(0);
+  await inspect(`window.moderaPlugin.action('canvas.select',JSON.stringify({canvasId:${JSON.stringify(materialCanvasState.view.data.canvasId)}}))`);
+  await expect.poll(async ()=>(await snapshot()).view.data.materialSources?.length).toBe(2);
+  await expect.poll(() => inspect("document.querySelectorAll('.react-flow__edge[data-id^=\"material-source:\"]').length")).toBe(2);
+  await expect.poll(() => inspect("Array.from(document.querySelectorAll('.react-flow__edge[data-id^=\"material-source:\"] .react-flow__edge-path')).every(path=>path.getTotalLength()>0)")).toBe(true);
+  await inspect("document.querySelector('.react-flow__controls-fitview').click()");
+  await new Promise(resolve=>setTimeout(resolve,250));
+  const sourceGraphImage = await application.evaluate(async ({BrowserWindow}) => {
+    for(const window of BrowserWindow.getAllWindows()) for(const view of window.contentView.children) if(view.getVisible() && view.webContents?.getURL().startsWith('df-plugin-ui:') && await view.webContents.executeJavaScript("document.querySelectorAll('.react-flow__edge[data-id^=\"material-source:\"]').length===2")) {
+      await view.webContents.capturePage(); await new Promise(resolve=>setTimeout(resolve,250));
+      return (await view.webContents.capturePage()).toPNG({scaleFactor:1}).toString('base64');
+    }
+  });
+  assert.ok(sourceGraphImage);
+  await writeFile(join(artifacts,"material-source-canvas.png"),Buffer.from(sourceGraphImage,"base64"));
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
