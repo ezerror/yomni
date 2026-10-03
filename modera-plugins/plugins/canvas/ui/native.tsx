@@ -5,7 +5,7 @@ import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSqu
 import { Dialog, UiProvider } from "@modera/ui";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { PluginSurfaceSnapshot } from "@modera/plugin-sdk";
+import type { PluginSurfaceSnapshot, AttachmentExtraction } from "@modera/plugin-sdk";
 import { type NativeTranscript, type NativeTurn, type NativeAttachment } from "../src/native-turns";
 import { projectMap, turnKey } from "../src/project-map";
 import type { NativeReference } from "../src/types";
@@ -14,12 +14,36 @@ type TurnNode = Node<{ turn: NativeTurn; zh: boolean; branch: boolean; collapsed
 type MaterialNode = Node<TurnNode["data"] & { attachment: NativeAttachment }, "material">;
 type DisplayNode = TurnNode | MaterialNode;
 function MaterialCard({ data, selected }: NodeProps<MaterialNode>) {
-  return <article className={`cv-material${selected ? " selected" : ""}`}>
-    <header><FileText size={15} /><span>{data.zh ? "材料" : "Material"}</span><button type="button" className="cv-icon nodrag" title={data.zh ? "查看原生附件" : "Open native attachment"} aria-label={data.zh ? "查看原生附件" : "Open native attachment"} onClick={data.focus}><Maximize2 size={14} /></button></header>
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<AttachmentExtraction | null>(null);
+  const [failure, setFailure] = useState("");
+  const [loading, setLoading] = useState(false);
+  const request = useRef(0);
+  useEffect(() => () => { request.current++; }, []);
+  const read = async () => {
+    const id = ++request.current;
+    setOpen(true); setLoading(true); setFailure(""); setResult(null);
+    try {
+      const value = await frontend().extractConversationAttachment(data.turn.sessionId, data.turn.id, data.attachment.id);
+      if (id === request.current) setResult(value);
+    } catch (cause) { if (id === request.current) setFailure(String(cause)); }
+    finally { if (id === request.current) setLoading(false); }
+  };
+  return <><article className={`cv-material${selected ? " selected" : ""}`} onDoubleClick={event => { event.stopPropagation(); void read(); }}>
+    <header><FileText size={15} /><span>{data.zh ? "材料" : "Material"}</span><button type="button" className="cv-icon nodrag" title={data.zh ? "阅读材料" : "Read material"} aria-label={data.zh ? "阅读材料" : "Read material"} onClick={event => { event.stopPropagation(); void read(); }}><Maximize2 size={14} /></button></header>
     <h3 title={data.attachment.name}>{data.attachment.name}</h3>
     {data.attachment.previewText && <p>{data.attachment.previewText}</p>}
     <footer><span>{data.attachment.mimeType}</span><span>{data.attachment.size < 1024 ? `${data.attachment.size} B` : data.attachment.size < 1048576 ? `${(data.attachment.size / 1024).toFixed(1)} KB` : `${(data.attachment.size / 1048576).toFixed(1)} MB`}</span></footer>
-  </article>;
+  </article><Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) request.current++; }} title={data.attachment.name} icon={<FileText size={18} />}>
+    {loading && <p role="status">{data.zh ? "正在解析材料…" : "Extracting material…"}</p>}
+    {failure && <div role="alert"><p>{failure}</p><button type="button" onClick={() => void read()}>{data.zh ? "重试" : "Retry"}</button></div>}
+    {result && <div className="cv-material-reader" data-source-revision={result.revision}>
+      <p>{result.format.toUpperCase()}{result.pages ? ` · ${result.pages} ${data.zh ? "页" : "pages"}` : ""}</p>
+      {result.truncated && <p role="status">{data.zh ? "正文超过解析上限，仅展示已提取部分。" : "Only the extracted portion is available; the text exceeds the extraction limit."}</p>}
+      {result.warnings.map((warning, index) => <p role="status" key={index}>{warning}</p>)}
+      <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "60vh", overflow: "auto", fontFamily: "inherit", fontSize: 14, lineHeight: 1.6 }}>{result.text}</pre>
+    </div>}
+  </Dialog></>;
 }
 function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const flow = useReactFlow();

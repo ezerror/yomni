@@ -369,6 +369,13 @@ try {
   assert.equal(parsedDocuments[0].pages,1);
   assert.equal(parsedDocuments[1].text,"Verified Word evidence\n\n");
   await expect.poll(() => inspect("document.querySelector('.cv-material h3')?.textContent")).toBe("Canvas evidence.txt");
+  stage = "native-material-reader";
+  await inspect("document.querySelector('.cv-material button[aria-label=\"阅读材料\"]').click()");
+  await expect.poll(() => inspect("document.querySelector('.cv-material-reader pre')?.textContent")).toBe("Verified canvas evidence.");
+  assert.equal(await inspect("document.querySelector('.cv-material-reader')?.dataset.sourceRevision"), extracted.revision);
+  assert.equal(await inspect("document.querySelector('.cv-material-reader textarea') !== null"), false);
+  await inspect("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  await expect.poll(() => inspect("document.querySelector('.cv-material-reader') === null")).toBe(true);
   const droppedKey = `${independentId}:${droppedUser.id}`;
   await expect.poll(async () => (await snapshot()).view.data.positions.find(position => position.id === droppedKey)).toEqual({id:droppedKey,x:pendingDrop.x,y:pendingDrop.y});
   assert.equal((await snapshot()).view.data.pendingContinuation, undefined);
