@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ReactFlow, ReactFlowProvider, Background, Controls, Handle, Position, applyNodeChanges, useReactFlow, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { frontend } from "@modera/plugin-sdk/react";
-import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText, Undo2, Redo2, Sparkles } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText, Undo2, Redo2, Sparkles, Cpu, UserRound } from "lucide-react";
 import { Button, Dialog, UiProvider } from "@modera/ui";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -113,6 +113,10 @@ function TurnCard({ data, selected }: NodeProps<TurnNode>) {
       <span className={`cv-turn-status${data.turn.running ? " active" : ""}`}>{data.turn.running ? <LoaderCircle size={12} className="cv-spin" /> : data.turn.outcome && data.turn.outcome !== "completed" ? <X size={12} /> : <Check size={12} />}{status}</span>
       <button type="button" className="cv-icon nodrag" title={data.zh ? "查看完整会话" : "Open conversation details"} aria-label={data.zh ? "查看完整会话" : "Open conversation details"} onClick={event => { event.stopPropagation(); data.focus(); }}><Maximize2 size={14} /></button>
     </header>
+    {(data.turn.models?.length || data.turn.actor) && <div className="cv-turn-execution">
+      {!!data.turn.models?.length && <span className="cv-turn-model" title={data.turn.models.join(", ")} aria-label={`${data.zh ? "执行模型" : "Execution model"}: ${data.turn.models.join(", ")}`}><Cpu size={12} /><span>{data.turn.models.join(", ")}</span></span>}
+      {data.turn.actor && <span className="cv-turn-actor" title={data.turn.actor.name} aria-label={`${data.zh ? (data.turn.actor.kind === "delegate" ? "子智能体" : "执行角色") : (data.turn.actor.kind === "delegate" ? "Delegate" : "Execution role")}: ${data.turn.actor.name}`}><UserRound size={12} /><span>{data.turn.actor.name}</span></span>}
+    </div>}
     <h3 title={nativeTurnTitle(data.turn)}>{nativeTurnTitle(data.turn)}</h3>
     {folded ? <p className="cv-turn-excerpt">{data.turn.answer.replace(/[#*`>]/g, "").slice(0, 260) || (data.zh ? "暂无回答" : "No response yet")}</p> : <div className="cv-turn-reading nodrag nopan nowheel">
       {data.turn.thinking && <details className="cv-turn-thinking"><summary>{data.zh ? "思考过程" : "Reasoning"}</summary><p>{data.turn.thinking.slice(0, 1600)}</p></details>}

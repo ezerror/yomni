@@ -21,6 +21,7 @@ export const activate: PluginModule["activate"] = async host => {
     let cursor: string | undefined, revision = "", bytes = 0, pages = 0;
     let branch: NativeTranscript["branchedFrom"];
     let run: NativeTranscript["run"];
+    let actor: NativeTranscript["actor"];
     do {
       context.signal.throwIfAborted();
       const page = await host.history!.execute({ action: "conversation", sessionId, ...(cursor ? { cursor } : {}) }, context) as HistoryConversationPage;
@@ -28,18 +29,20 @@ export const activate: PluginModule["activate"] = async host => {
       revision = page.revision;
       branch = page.branchedFrom;
       run = page.run;
+      actor = page.actor;
       for (const part of page.messages) {
         const previous = messages.get(part.id);
         if ((previous?.text.length ?? 0) !== part.offset) throw new Error("History segment missing");
         const text = (previous?.text ?? "") + part.text;
         const attachments = part.attachments ?? previous?.attachments;
-        messages.set(part.id, { id: part.id, role: part.role, text, ...(part.outcome ? { outcome: part.outcome } : {}), ...(attachments?.length ? { attachments } : {}) });
+        const model = part.model ?? previous?.model;
+        messages.set(part.id, { id: part.id, role: part.role, text, ...(model ? { model } : {}), ...(part.outcome ? { outcome: part.outcome } : {}), ...(attachments?.length ? { attachments } : {}) });
         bytes += part.text.length;
       }
       if (++pages > 100 || bytes > 1000000 || messages.size > 1000) throw new Error("Canvas history display exceeds budget");
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
-    return { sessionId, messages: [...messages.values()], omittedMessages: 0, ...(run ? { run } : {}), ...(branch ? { branchedFrom: branch } : {}) };
+    return { sessionId, messages: [...messages.values()], omittedMessages: 0, ...(actor ? { actor } : {}), ...(run ? { run } : {}), ...(branch ? { branchedFrom: branch } : {}) };
   }
 
   async function resolveNode(resourceId: string | undefined, context: ToolContext) {

@@ -7,7 +7,8 @@ export function projectMap(transcripts: readonly NativeTranscript[], current?: N
     const saved = sessions.get(current.sessionId);
     sessions.set(current.sessionId, { ...saved, ...current, messages: current.messages.map(message => {
       const attachments = message.attachments ?? saved?.messages.find(item => item.id === message.id)?.attachments;
-      return attachments?.length ? { ...message, attachments } : message;
+      const model = message.model ?? saved?.messages.find(item => item.id === message.id)?.model;
+      return { ...message, ...(model ? { model } : {}), ...(attachments?.length ? { attachments } : {}) };
     }) });
   }
   const turns: NativeTurn[] = [], edges: { id: string; source: string; target: string; branch: boolean }[] = [];

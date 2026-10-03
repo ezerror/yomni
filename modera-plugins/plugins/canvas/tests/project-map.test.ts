@@ -40,3 +40,11 @@ test("live text preserves authoritative attachment metadata and material layout 
   const removed = { ...source, messages: source.messages.map(message => ({ ...message, attachments: [] })) };
   expect(projectMap([saved], removed).turns[0]!.attachments).toBeUndefined();
 });
+
+test("live display merging retains saved model metadata by exact assistant message identity", () => {
+  const saved: NativeTranscript = { ...source, messages: source.messages.map(message => message.id === "a1" ? { ...message, model: "saved-model" } : message) };
+  expect(projectMap([saved], source).turns[0]?.models).toEqual(["saved-model"]);
+  const changed: NativeTranscript = { ...source, messages: source.messages.map(message => message.id === "a1" ? { ...message, model: "current-model" } : message) };
+  expect(projectMap([saved], changed).turns[0]?.models).toEqual(["current-model"]);
+  expect(projectMap([saved], { ...source, messages: source.messages.slice(2) }).turns[0]?.models).toBeUndefined();
+});

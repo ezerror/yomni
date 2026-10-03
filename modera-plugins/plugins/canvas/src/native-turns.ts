@@ -1,9 +1,10 @@
 export interface NativeAttachment { id: string; name: string; mimeType: string; size: number; previewText?: string }
 export interface NativeTranscript {
-  run?: { startMessageId?: string; status: "starting" | "running" | "pause-requested" | "paused" | "completed" | "cancelled" | "failed" | "interrupted" };
+  actor?: { name: string; kind: "role" | "delegate" };
+  run?: { startMessageId?: string; model?: string; status: "starting" | "running" | "pause-requested" | "paused" | "completed" | "cancelled" | "failed" | "interrupted" };
   branchedFrom?: { sessionId: string; messageId: string; inheritedUserMessageIds: readonly string[] };
   sessionId: string;
-  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; outcome?: "completed" | "cancelled" | "failed"; truncated?: boolean; attachments?: readonly NativeAttachment[] }[];
+  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; model?: string; outcome?: "completed" | "cancelled" | "failed"; truncated?: boolean; attachments?: readonly NativeAttachment[] }[];
   live?: { text: string; thinking: string; runId: string };
   omittedMessages: number;
 }
@@ -13,6 +14,8 @@ export interface NativeTurn {
   outcome?: "completed" | "cancelled" | "failed" | "interrupted" | "paused";
   thinking?: string;
   attachments?: readonly NativeAttachment[];
+  models?: readonly string[];
+  actor?: NativeTranscript["actor"];
 }
 
 /** Compact label only; never replace the full question used by native context compilation. */
@@ -29,15 +32,18 @@ export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
     if (message.role === "user") {
       current = { id: message.id, sessionId: transcript.sessionId, question: message.text, answer: "", messageIds: [message.id], running: false, truncated: !!message.truncated };
       if (message.attachments?.length) current.attachments = message.attachments;
+      if (transcript.actor) current.actor = transcript.actor;
       turns.push(current);
     } else if (current) {
       current.messageIds.push(message.id);
       if (message.role === "assistant" && message.text) current.answer += `${current.answer ? "\n\n" : ""}${message.text}`;
       if (message.role === "assistant" && message.outcome) current.outcome = message.outcome;
+      if (message.role === "assistant" && message.model) current.models = [...new Set([...(current.models ?? []), message.model])];
       current.truncated ||= !!message.truncated;
     }
   }
   const runTurn = transcript.run?.startMessageId ? turns.find(turn => turn.id === transcript.run!.startMessageId) : undefined;
+  if (runTurn && !runTurn.models?.length && transcript.run?.model) runTurn.models = [transcript.run.model];
   if (runTurn && transcript.run && ["completed", "cancelled", "failed", "interrupted", "paused"].includes(transcript.run.status)) runTurn.outcome = transcript.run.status as NonNullable<NativeTurn["outcome"]>;
   if (current && transcript.live) { current.running = true; current.thinking = transcript.live.thinking; current.answer += `${current.answer ? "\n\n" : ""}${transcript.live.text}`; }
   return turns;

@@ -46,3 +46,14 @@ test("native terminal outcomes stay bound to their question and preserve partial
   expect(nativeTurns({ sessionId: "real", omittedMessages: 0, messages, run: { status: "failed" } })[0]?.outcome).toBe("completed");
   expect(nativeTurns({ sessionId: "real", omittedMessages: 0, messages, run: { startMessageId: "missing", status: "failed" } })[1]?.outcome).toBe("cancelled");
 });
+
+test("execution models stay bound to their own turn and authoritative metrics win over startup fallback", () => {
+  const messages = [{ id: "q1", role: "user" as const, text: "First" }, { id: "a1", role: "assistant" as const, text: "Answer", model: "first-model" }, { id: "a1b", role: "assistant" as const, text: "More", model: "first-model" }, { id: "q2", role: "user" as const, text: "Second" }];
+  const turns = nativeTurns({ sessionId: "s", omittedMessages: 0, messages, actor: { name: "Reviewer", kind: "role" }, run: { startMessageId: "q2", status: "running", model: "second-model" } });
+  expect(turns[0]?.models).toEqual(["first-model"]);
+  expect(turns[1]?.models).toEqual(["second-model"]);
+  expect(turns[0]?.actor).toEqual({ name: "Reviewer", kind: "role" });
+  const answered = nativeTurns({ sessionId: "s", omittedMessages: 0, messages: [...messages, { id: "a2", role: "assistant", text: "Done", model: "reported-model" }], run: { startMessageId: "q2", status: "completed", model: "second-model" } });
+  expect(answered[1]?.models).toEqual(["reported-model"]);
+  expect(nativeTurns({ sessionId: "s", omittedMessages: 0, messages: messages.slice(3), run: { status: "running", model: "unbound-model" } })[0]?.models).toBeUndefined();
+});
