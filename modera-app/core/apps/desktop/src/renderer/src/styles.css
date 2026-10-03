@@ -203,6 +203,10 @@ select:focus-visible {
 .native-execution-directory > span { min-width: 0; overflow-wrap: anywhere; }
 .native-execution-settings .mu-dialog-body { overflow: visible; }
 .native-execution-settings .native-workbench-model { flex-wrap: wrap; position: relative; }
+.native-execution-role, .native-execution-role-model { display: flex; align-items: center; gap: 8px; }
+.native-execution-role { margin-bottom: 12px; }
+.native-execution-role svg, .native-execution-role-model svg { flex: none; }
+.native-execution-role span, .native-execution-role-model span { min-width: 0; overflow-wrap: anywhere; }
 .native-execution-settings .mu-model-selector { position: static; }
 .native-execution-settings .mu-model-selector-popover { left: 0; right: auto; width: min(310px, 100%); }
 .native-execution-settings .mu-model-selector-trigger { max-width: min(360px, 100%); white-space: nowrap; }

@@ -564,7 +564,7 @@ export function ChatWorkspace({
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
       </>} actions={<>
           {conversationViewSwitch}
-          {workbenchView && <WorkbenchExecutionSettings key={modelKey ?? `${projectId}:${workbenchView.id}`} profiles={profiles} selection={nextModel} overridden={!!workbenchModel} available={!!modelKey} disabled={!modelKey || running || workbenchBusy || pending} modelFailure={workbenchModelFailure} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
+          {workbenchView && <WorkbenchExecutionSettings key={modelKey ?? `${projectId}:${workbenchView.id}`} profiles={profiles} selection={nextModel} overridden={!!workbenchModel} available={!!modelKey} disabled={!modelKey || running || workbenchBusy || pending} modelFailure={workbenchModelFailure} {...(roleExecution ? { currentRole: { name: conversationActor(conversation!)?.name ?? (i18n.language.startsWith("zh") ? "角色任务" : "Role task"), selection: roleExecution.selection } } : {})} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
               if (!modelKey) return;
               try { writeWorkbenchModel(modelKey); setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1); }
               catch (cause) { setWorkbenchModelFailure(String(cause)); setError(String(cause)); }

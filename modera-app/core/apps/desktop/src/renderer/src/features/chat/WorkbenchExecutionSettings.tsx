@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, RotateCcw, Settings2 } from "lucide-react";
+import { Cpu, FolderOpen, RotateCcw, Settings2, UserRound } from "lucide-react";
 import { ChatToolbarButton, Dialog, DialogSection } from "@modera/ui";
 import type { ConversationWorkspace, ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
@@ -14,6 +14,7 @@ interface Props {
   readonly modelFailure: string;
   readonly workspace?: ConversationWorkspace;
   readonly workspaceFailure: string;
+  readonly currentRole?: { readonly name: string; readonly selection: ModelSelection };
   readonly onChange: (value: ModelSelection) => void;
   readonly onReset: () => void;
   readonly onSettings: () => void;
@@ -28,7 +29,11 @@ export function WorkbenchExecutionSettings(props: Props): React.JSX.Element {
   return <>
     <ChatToolbarButton title={title} aria-label={title} disabled={!props.available} onClick={() => setOpen(true)}><Settings2 size={16} /></ChatToolbarButton>
     <Dialog open={open} onOpenChange={setOpen} title={title} icon={<Settings2 size={19} />} className="native-execution-settings">
-      <DialogSection title={zh ? "后续任务模型" : "Model for subsequent tasks"}>
+      {props.currentRole && <DialogSection title={zh ? "当前角色会话" : "Current role conversation"}>
+        <div className="native-execution-role"><UserRound size={16} /><span>{props.currentRole.name}</span></div>
+        <div className="native-execution-role-model" aria-label={zh ? "角色固定模型" : "Locked role model"}><Cpu size={16} /><span title={props.currentRole.selection.model}>{props.currentRole.selection.model}</span></div>
+      </DialogSection>}
+      <DialogSection title={zh ? (props.currentRole ? "新独立任务模型" : "后续任务模型") : (props.currentRole ? "Model for new independent tasks" : "Model for subsequent tasks")}>
         <div className="native-workbench-model" aria-label={zh ? "画布执行模型" : "Canvas execution model"}>
           <span>{zh ? (props.overridden ? "画布覆盖" : "应用默认") : (props.overridden ? "Canvas override" : "Application default")}</span>
           <ModelMenu profiles={props.profiles} selection={props.selection} disabled={props.disabled} onChange={props.onChange} onSettings={() => { setOpen(false); props.onSettings(); }} />
