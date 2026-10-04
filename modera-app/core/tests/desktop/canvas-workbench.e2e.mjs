@@ -22,7 +22,7 @@ const server = createServer(async (req, res) => {
   const fileMessage = request.messages.find(message => message.role === "user" && typeof message.content === "string" && message.content.includes("Role evidence.txt"));
   const files = readFile && fileMessage ? JSON.parse(fileMessage.content.slice(fileMessage.content.lastIndexOf("\n") + 1)) : [];
   const delta = files.length ? { tool_calls: [{ index: 0, id: "role-file-read", type: "function", function: { name: "attachment_read", arguments: JSON.stringify({ attachmentId: files[0].id }) } }] } : hasAnswer ? { content: "The selected evidence is verified. This is a natural-language answer." } : {
-    tool_calls: [{ index: 0, id: "canvas-question", type: "function", function: { name: "ask_user_question", arguments: JSON.stringify({ question: "Keep the selected evidence?", options: ["Keep", "Revise"] }) } }],
+    tool_calls: [{ index: 0, id: `canvas-question-${requests.length}`, type: "function", function: { name: "ask_user_question", arguments: JSON.stringify({ question: "Keep the selected evidence?", options: ["Keep", "Revise"] }) } }],
   };
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   res.end(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`);
@@ -68,6 +68,18 @@ try {
   }, script);
   const snapshot = () => inspect("window.moderaPlugin.snapshot()");
   const record = id => page.evaluate(value => window.modera.conversations.get(value), id);
+  const finishRun = async id => {
+    const question = page.getByRole("region", { name: "Keep the selected evidence?", exact: true });
+    await expect.poll(async () => {
+      const status = (await record(id)).value.run.status;
+      return status === "running" && await question.isVisible() ? "question" : status;
+    }).toMatch(/^(completed|question)$/);
+    if (await question.isVisible()) {
+      await question.getByText("Keep", { exact: true }).click();
+      await question.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
+    }
+    await expect.poll(async () => (await record(id)).value.run.status).toBe("completed");
+  };
   const nodes = () => application.evaluate(async ({ BrowserWindow }) => {
     for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
       if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
@@ -558,9 +570,17 @@ try {
   await composer.fill("Use the connected evidence in this follow-up");
   await composer.press("Enter");
   await expect.poll(nodes, { timeout: 20000 }).toBe(8);
+  await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
+  assert.equal(requests.at(-1).messages.filter(message => message.role === "user").length, 1);
+  assert.equal(requests.at(-1).messages.filter(message => message.role === "tool").length, 0);
+  await page.getByText("Keep", { exact: true }).click();
+  await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
   await expect.poll(async () => (await record(independentId)).value.run.status).toBe("completed");
   await expect.poll(viewportTransform, { message: "A follow-up must not reframe the canvas" }).toBe(viewportBeforeFollowup);
   const connected = (await record(independentId)).value.messages.filter(message => message.role === "user").at(-1).content;
+  const connectedMessage = (await record(independentId)).value.messages.filter(message => message.role === "user").at(-1);
+  assert.equal(connectedMessage.contextMode, "compiled");
+  assert.equal(connectedMessage.contextInput, "Use the connected evidence in this follow-up");
   assert.match(connected, /\[Context: An independent root/);
   assert.match(connected, /Question:\nCan context be polluted\?/);
   assert.ok(requests.some(request => request.messages.some(message => message.role === "user" && typeof message.content === "string" && message.content.includes("Use the connected evidence") && message.content.includes("Question:\nCan context be polluted?"))));
@@ -622,7 +642,7 @@ try {
   await expect(page.getByRole("button", { name: "移除 Canvas evidence.txt", exact: true })).toBeVisible();
   await composer.fill("Continue at the dropped position"); await composer.press("Enter");
   await expect.poll(nodes, {timeout:20000}).toBe(10);
-  await expect.poll(async () => (await record(independentId)).value.run.status).toBe("completed");
+  await finishRun(independentId);
   const droppedUser = (await record(independentId)).value.messages.filter(message => message.role === "user").at(-1);
   assert.equal(droppedUser.attachments[0].name, "Canvas evidence.txt");
   const extracted = await page.evaluate(id => window.modera.attachments.extract(id), droppedUser.attachments[0].id);
@@ -746,7 +766,8 @@ try {
   await inspect(`document.querySelector('[data-id="${endpoints[1]}"] button[aria-label="查看完整会话"]').click()`);
   await expect(composer).toBeEnabled();
   await expect(page.locator(`[data-message-id="${endpoints[1].slice(independentId.length + 1)}"]`)).toBeVisible();
-  await expect.poll(async () => (await page.evaluate(projectId => window.modera.plugins.uiRequest({id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN"}), rootState.view.data.projectId)).conversationView.followupContexts?.length).toBe(1);
+  const expectedGraphTurns = (await record(independentId)).value.messages.filter(message => message.role === "user").map(message => message.id).sort();
+  await expect.poll(async () => (await page.evaluate(projectId => window.modera.plugins.uiRequest({id:"modera.canvas.workbench",projectId,sessionId:"",locale:"zh-CN"}), rootState.view.data.projectId)).conversationView.followupContexts?.filter(item => item.sessionId === independentId).map(item => item.messageId).sort()).toEqual(expectedGraphTurns);
   await page.locator('[data-message-role="assistant"] .message-content').first().scrollIntoViewIfNeeded();
   await page.evaluate(() => {
     const element = document.querySelector('[data-message-role="assistant"] .message-content');
@@ -771,6 +792,10 @@ try {
   await page.getByRole("menuitem", { name: "解释选区", exact: true }).click();
   await expect.poll(nodes, {timeout:20000}).toBe(11);
   const selectedBranch = (await snapshot()).conversation.sessionId;
+  await expect(page.getByRole("region", { name: "Keep the selected evidence?", exact: true })).toBeVisible();
+  assert.equal(requests.at(-1).messages.filter(message => message.role === "user").length, 1);
+  await page.getByText("Keep", { exact: true }).click();
+  await page.getByRole("button", { name: /提交|确认|Submit|Confirm/ }).last().click();
   await expect.poll(async () => (await record(selectedBranch)).value.run.status).toBe("completed");
   const selectedPrompt = (await record(selectedBranch)).value.messages.filter(message => message.role === "user").at(-1).content;
   assert.match(selectedPrompt, /请解释这段内容/);
@@ -811,7 +836,7 @@ try {
   await composer.fill("Use the actual linked material contents");
   await composer.press("Enter");
   await expect.poll(nodes,{timeout:20000}).toBe(12);
-  await expect.poll(async () => (await record(historical.id)).value.run.status).toBe("completed");
+  await finishRun(historical.id);
   const materialPrompt = (await record(historical.id)).value.messages.filter(message=>message.role==="user").at(-1).content;
   assert.match(materialPrompt,/Material: Canvas evidence.txt/);
   assert.match(materialPrompt,/Verified canvas evidence\./);
@@ -1351,6 +1376,37 @@ try {
   assert.equal((await record(roleSessionId)).value.delegateExecution.roleName,"画布审阅者");
   assert.equal(requests.at(-1).model,"canvas-model");
   assert.ok(JSON.stringify(requests.at(-1).messages).includes("CANVAS_ROLE_POLICY"));
+  stage = "graph-history-exclusion";
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await inspect("window.moderaPlugin.action('canvas.create', JSON.stringify({title:'Graph history boundary'}))");
+  await expect(page.locator(".native-conversation-empty")).toBeVisible();
+  await composer.fill("EXCLUDED_GRAPH_HISTORY"); await composer.press("Enter");
+  await expect.poll(nodes).toBe(1);
+  const graphSession = (await snapshot()).conversation.sessionId;
+  await finishRun(graphSession);
+  await composer.fill("SELECTED_GRAPH_QUESTION"); await composer.press("Enter");
+  await expect.poll(async () => (await record(graphSession)).value.messages.filter(message => message.role === "user").at(-1)?.content).toBe("SELECTED_GRAPH_QUESTION");
+  await finishRun(graphSession);
+  const graphUsers = (await record(graphSession)).value.messages.filter(message => message.role === "user");
+  const graphCanvas = (await snapshot()).view.data.canvasId;
+  await inspect(`window.moderaPlugin.action('references.set', JSON.stringify({canvasId:${JSON.stringify(graphCanvas)},references:[{source:${JSON.stringify(`${graphSession}:${graphUsers[0].id}`)},target:${JSON.stringify(`${graphSession}:${graphUsers[1].id}`)},depth:'full',excluded:true}]}))`);
+  await expect.poll(async () => (await snapshot()).view.conversationView.followupContexts?.some(item => item.sessionId === graphSession && item.messageId === graphUsers[1].id)).toBe(true);
+  for (const question of ["First graph-controlled followup", "Second graph-controlled followup"]) {
+    const before = requests.length;
+    await composer.fill(question); await composer.press("Enter");
+    await expect.poll(async () => (await record(graphSession)).value.messages.filter(message => message.role === "user").at(-1)?.contextInput).toBe(question);
+    await finishRun(graphSession);
+    for (const request of requests.slice(before)) {
+      assert.equal(request.messages.filter(message => message.role === "user").length, 1);
+      const sent = JSON.stringify(request.messages);
+      assert.ok(sent.includes("SELECTED_GRAPH_QUESTION"));
+      assert.equal(sent.includes("EXCLUDED_GRAPH_HISTORY"), false);
+    }
+    const user = (await record(graphSession)).value.messages.filter(message => message.role === "user").at(-1);
+    assert.equal(user.contextMode, "compiled"); assert.equal(user.contextInput, question);
+  }
+  assert.ok((await record(graphSession)).value.messages.some(message => message.content === "EXCLUDED_GRAPH_HISTORY"));
+  await page.screenshot({ path: join(artifacts, "graph-context-native-detail.png") });
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, mountedCanvasId:mounted.canvasId, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
