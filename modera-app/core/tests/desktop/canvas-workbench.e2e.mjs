@@ -262,6 +262,8 @@ try {
   await nav.getByRole("button", { name: "思维画布", exact: true }).click();
   await expect.poll(nodes).toBe(4);
   await expect(page.locator(".native-detail-shell")).toBeHidden();
+  await inspect("document.querySelector('.react-flow__controls-fitview').click()");
+  await new Promise(resolve => setTimeout(resolve, 500));
   await page.screenshot({ path: join(artifacts, "workbench-native-process.png") });
   const nativeImage = await application.evaluate(async ({ BrowserWindow }) => {
     for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
