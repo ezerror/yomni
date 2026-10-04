@@ -372,6 +372,90 @@ test("persisted reference lines change resolved request context and exclusions c
   expect(excluded.revision).not.toBe(included.revision);
 });
 
+test("reference undo and redo persist, restore compiler input, and remain canvas/project scoped", async () => {
+  const f = await setup(); await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "two", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const edge = { source: "one:u1", target: "two:u2", depth: "node", excluded: false };
+  const source = { locale: "en", query: "", resourceId: JSON.stringify({ canvasId: data.canvasId, sessionId: "two", messageId: "u2" }) };
+  const resolve = () => f.module!.composer![0]!.resolve!(source, f.context);
+  await act("references.set", { canvasId: data.canvasId, references: [edge] });
+  const included = await resolve();
+  await act("references.set", { canvasId: data.canvasId, references: [] });
+  await act("display.undo", { canvasId: data.canvasId });
+  expect((await resolve()).revision).toBe(included.revision);
+  expect((await resolve()).text).toContain("Original answer");
+  await act("display.redo", { canvasId: data.canvasId });
+  expect((await resolve()).text).not.toContain("Original answer");
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  const canvas = (await reopened.read()).nativeCanvases!.find(item => item.id === data.canvasId)!;
+  expect(canvas.undoDisplay!.at(-1)!.references).toEqual([edge]);
+  expect(canvas.sessionIds).toEqual(["one", "two"]);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+  await expect(f.ui.act!({ id: "display.undo", value: JSON.stringify({ canvasId: data.canvasId }) }, { ...f.context, projectId: "other" }, { ...request, projectId: "other" })).rejects.toThrow("this project");
+});
+
+test("reference restore rejects missing sources without consuming its history", async () => {
+  const f = await setup(); await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "two", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  await act("references.set", { canvasId: data.canvasId, references: [{ source: "one:u1", target: "two:u2", depth: "full", excluded: false }] });
+  await act("references.set", { canvasId: data.canvasId, references: [] });
+  const saved = await readFile(join(f.path, "canvas.json"), "utf8");
+  f.records.delete("one");
+  await expect(act("display.undo", { canvasId: data.canvasId })).rejects.toThrow("unavailable");
+  expect(await readFile(join(f.path, "canvas.json"), "utf8")).toBe(saved);
+});
+
+test("reference restore rejects concurrent layout changes without overwriting the newer edit", async () => {
+  const f = await setup(); await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "two", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  await act("references.set", { canvasId: data.canvasId, references: [{ source: "one:u1", target: "two:u2", depth: "node", excluded: false }] });
+  const original = f.history.execute.getMockImplementation()!;
+  let changed = false;
+  f.history.execute.mockImplementation(async (command, context) => {
+    if (!changed) { changed = true; await act("positions.scoped", { canvasId: data.canvasId, value: [{ id: "one:u1", x: 30, y: 40 }] }); }
+    return original(command, context);
+  });
+  await expect(act("display.undo", { canvasId: data.canvasId })).rejects.toThrow("Canvas changed");
+  const latest = (await f.render()).data as any;
+  expect(latest.references).toHaveLength(1);
+  expect(latest.positions).toEqual([{ id: "one:u1", x: 30, y: 40 }]);
+});
+
+test.each(["starting", "running", "pause-requested", "paused"] as const)("reference edits and restore wait for %s native execution", async status => {
+  const f = await setup(); await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "two", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const edge = { source: "one:u1", target: "two:u2", depth: "node", excluded: false };
+  await act("references.set", { canvasId: data.canvasId, references: [edge] });
+  const original = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => ({ ...await original(command, context), run: { status, startMessageId: "u1" } }));
+  const saved = await readFile(join(f.path, "canvas.json"), "utf8");
+  await expect(act("display.undo", { canvasId: data.canvasId })).rejects.toThrow("Wait for native execution");
+  await expect(act("references.set", { canvasId: data.canvasId, references: [] })).rejects.toThrow("Wait for native execution");
+  expect(await readFile(join(f.path, "canvas.json"), "utf8")).toBe(saved);
+});
+
+test("reference restore validates new native structural edges and rejects a cycle atomically", async () => {
+  const f = await setup(); await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "two", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  await act("references.set", { canvasId: data.canvasId, references: [{ source: "one:u1", target: "two:u2", depth: "node", excluded: false }] });
+  await act("references.set", { canvasId: data.canvasId, references: [] });
+  const original = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => ({ ...await original(command, context), ...(command.sessionId === "one" ? { branchedFrom: { sessionId: "two", messageId: "u2", inheritedUserMessageIds: [] } } : {}) }));
+  const saved = await readFile(join(f.path, "canvas.json"), "utf8");
+  await expect(act("display.undo", { canvasId: data.canvasId })).rejects.toThrow("cycle");
+  expect(await readFile(join(f.path, "canvas.json"), "utf8")).toBe(saved);
+});
+
 test("missing connected evidence remains a blocking follow-up reference instead of silently dropping context", async () => {
   const fixture = await setup(); await fixture.render("one");
   const data = (await fixture.render("two")).data as any;

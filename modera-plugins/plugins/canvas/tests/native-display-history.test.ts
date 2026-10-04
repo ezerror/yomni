@@ -21,3 +21,35 @@ test("display undo is bounded, isolated and does not rewind native conversations
   for (let x = 40; x < 70; x++) updateNativeDisplay(a, { positions: [{ id: "node", x, y: 20 }] });
   expect(a.undoDisplay).toHaveLength(20);
 });
+
+test("reference edits share chronological undo with layout and preserve native execution membership", () => {
+  const state: CanvasState = { version: 1, documents: [] };
+  const canvas = createNativeCanvas(state, "project");
+  canvas.sessionIds = ["real-session"];
+  const edge = { source: "a", target: "b", depth: "node" as const, excluded: false };
+  updateNativeDisplay(canvas, { references: [edge] });
+  updateNativeDisplay(canvas, { references: [{ ...edge, depth: "full", excluded: true }] });
+  updateNativeDisplay(canvas, { positions: [{ id: "a", x: 10, y: 20 }] });
+  restoreNativeDisplay(canvas, "undo");
+  expect(canvas.positions).toEqual([]);
+  expect(canvas.references).toEqual([{ ...edge, depth: "full", excluded: true }]);
+  restoreNativeDisplay(canvas, "undo"); expect(canvas.references).toEqual([edge]);
+  restoreNativeDisplay(canvas, "undo"); expect(canvas.references).toEqual([]);
+  restoreNativeDisplay(canvas, "redo"); expect(canvas.references).toEqual([edge]);
+  expect(canvas.sessionIds).toEqual(["real-session"]);
+  updateNativeDisplay(canvas, { references: [] });
+  expect(canvas.redoDisplay).toEqual([]);
+  restoreNativeDisplay(canvas, "undo"); expect(canvas.references).toEqual([edge]);
+});
+
+test("legacy layout history without references preserves current references when restored", () => {
+  const state: CanvasState = { version: 1, documents: [] };
+  const canvas = createNativeCanvas(state, "project");
+  canvas.references = [{ source: "a", target: "b", depth: "full", excluded: true }];
+  canvas.undoDisplay = [{ positions: [], collapsedNodeIds: [] }];
+  const original = structuredClone(canvas.references);
+  restoreNativeDisplay(canvas, "undo");
+  expect(canvas.references).toEqual(original);
+  restoreNativeDisplay(canvas, "redo");
+  expect(canvas.references).toEqual(original);
+});

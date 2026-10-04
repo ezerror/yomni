@@ -1,6 +1,6 @@
 import type { NativeCanvas, NativeDisplayState } from "./types";
 
-const snapshot = (canvas: NativeCanvas): NativeDisplayState => structuredClone({ positions: canvas.positions, collapsedNodeIds: canvas.collapsedNodeIds ?? [] });
+const snapshot = (canvas: NativeCanvas): NativeDisplayState => structuredClone({ positions: canvas.positions, collapsedNodeIds: canvas.collapsedNodeIds ?? [], references: canvas.references ?? [] });
 export function updateNativeDisplay(canvas: NativeCanvas, next: Partial<NativeDisplayState>): void {
   const previous = snapshot(canvas), value = { ...previous, ...structuredClone(next) };
   if (JSON.stringify(previous) === JSON.stringify(value)) return;

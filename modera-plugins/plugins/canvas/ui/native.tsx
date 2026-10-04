@@ -158,15 +158,21 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   const [busy, setBusy] = useState(false);
   const uploading = useRef(false);
   const [selectedReference, setSelectedReference] = useState<string | null>(null);
+  const pendingReferences = useRef<string | undefined>(undefined);
+  const [referenceSaving, setReferenceSaving] = useState(false);
   const references = data.references ?? [];
   const referenceKey = (edge: NativeReference) => JSON.stringify([edge.source, edge.target]);
   const selectedEdge = references.find(edge => referenceKey(edge) === selectedReference);
-  const referenceBusy = busy || graph.turns.some(turn => turn.running);
+  const referenceBusy = busy || referenceSaving || graph.turns.some(turn => turn.running) || [...(data.transcripts ?? []), ...(transcript ? [transcript] : [])].some(item => item.run && ["starting", "running", "pause-requested", "paused"].includes(item.run.status));
+  useEffect(() => {
+    if (pendingReferences.current === JSON.stringify(references)) { pendingReferences.current = undefined; setReferenceSaving(false); }
+  }, [data.references]);
   const saveReferences = async (next: NativeReference[]) => {
     if (!data.canvasId || referenceBusy) return;
+    pendingReferences.current = JSON.stringify(next); setReferenceSaving(true);
     setBusy(true); setError("");
     try { await frontend().action("references.set", JSON.stringify({ canvasId: data.canvasId, references: next })); }
-    catch (cause) { setError(String(cause)); }
+    catch (cause) { pendingReferences.current = undefined; setReferenceSaving(false); setError(String(cause)); }
     finally { setBusy(false); }
   };
   const flow = useReactFlow();
@@ -219,7 +225,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, [contenteditable]:not([contenteditable='false']), [role='dialog']") || document.querySelector("[role='dialog']") || !data.canvasId || busy) return;
+      if (target?.closest("input, textarea, [contenteditable]:not([contenteditable='false']), [role='dialog']") || document.querySelector("[role='dialog']") || !data.canvasId || referenceBusy) return;
       const direction = event.shiftKey ? "redo" : "undo";
       if (!(direction === "undo" ? history.undoDepth : history.redoDepth)) return;
       event.preventDefault();
@@ -227,7 +233,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     };
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
-  }, [data.canvasId, busy, history.undoDepth, history.redoDepth]);
+  }, [data.canvasId, referenceBusy, history.undoDepth, history.redoDepth]);
   const savedCollapse = JSON.stringify(data.collapsedNodeIds ?? []);
   useEffect(() => setCollapsed(JSON.parse(savedCollapse)), [savedCollapse]);
   const previousTurns = useRef<Set<string> | undefined>(undefined);
@@ -307,8 +313,8 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
       <button type="button" disabled={busy} onClick={() => setManaging(value => !value)} aria-expanded={managing}><MessageSquare size={15} /><span>{data.canvasTitle}</span><ChevronDown size={14} /></button>
       <button type="button" disabled={busy} title={zh ? "新建画布" : "New canvas"} aria-label={zh ? "新建画布" : "New canvas"} onClick={() => void manage("canvas.create", { title: zh ? "未命名画布" : "Untitled" })}><Plus size={16} /></button>
       <button type="button" disabled={busy} title={zh ? "搜索节点" : "Search nodes"} aria-label={zh ? "搜索节点" : "Search nodes"} onClick={() => { setSearchQuery(""); setSearchOpen(true); }}><Search size={16} /></button>
-      <button type="button" disabled={busy || !history.undoDepth} title={zh ? "撤销布局" : "Undo layout"} aria-label={zh ? "撤销布局" : "Undo layout"} onClick={() => void manage("display.undo", { canvasId: data.canvasId })}><Undo2 size={16} /></button>
-      <button type="button" disabled={busy || !history.redoDepth} title={zh ? "重做布局" : "Redo layout"} aria-label={zh ? "重做布局" : "Redo layout"} onClick={() => void manage("display.redo", { canvasId: data.canvasId })}><Redo2 size={16} /></button>
+      <button type="button" disabled={referenceBusy || !history.undoDepth} title={zh ? "撤销" : "Undo"} aria-label={zh ? "撤销" : "Undo"} onClick={() => void manage("display.undo", { canvasId: data.canvasId })}><Undo2 size={16} /></button>
+      <button type="button" disabled={referenceBusy || !history.redoDepth} title={zh ? "重做" : "Redo"} aria-label={zh ? "重做" : "Redo"} onClick={() => void manage("display.redo", { canvasId: data.canvasId })}><Redo2 size={16} /></button>
       {data.pendingContinuation && <button type="button" disabled={busy} title={zh ? "取消接续落点" : "Cancel continuation placement"} aria-label={zh ? "取消接续落点" : "Cancel continuation placement"} onClick={() => void manage("continuation.cancel", { canvasId: data.canvasId })}><X size={16} /></button>}
       {managing && <div className="cv-canvas-menu">
         <label><input type="checkbox" checked={data.autoSummarize !== false} disabled={busy} onChange={event => void manage("materials.auto", { canvasId: data.canvasId, enabled: event.target.checked })} />{zh ? "自动摘要" : "Automatic summaries"}</label>

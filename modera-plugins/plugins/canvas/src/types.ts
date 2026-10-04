@@ -25,7 +25,7 @@ export interface CanvasDocument extends CanvasGraph {
 export interface NativeLayout { projectId: string; sessionId: string; positions: { id: string; x: number; y: number }[] }
 export interface ProjectMap { projectId: string; sessionIds: string[]; positions: { id: string; x: number; y: number }[]; collapsedNodeIds?: string[] }
 export interface NativeReference { source: string; target: string; depth: "node" | "full"; excluded: boolean }
-export interface NativeDisplayState { positions: ProjectMap["positions"]; collapsedNodeIds: string[] }
+export interface NativeDisplayState { positions: ProjectMap["positions"]; collapsedNodeIds: string[]; references?: NativeReference[] }
 export type NativeMaterialSummary = { state: "queued" | "claimed" } | { state: "started"; sessionId: string; messageId: string } | { state: "attention"; error: string; source?: NativeMaterialSource };
 export interface NativeMaterial { attachmentId: string; x: number; y: number; summary?: NativeMaterialSummary }
 export interface NativeMaterialSource { attachmentId: string; sessionId: string; messageId: string; revision: string }

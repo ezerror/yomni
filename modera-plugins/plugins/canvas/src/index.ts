@@ -310,10 +310,23 @@ export const activate: PluginModule["activate"] = async host => {
       }
       if (action.id === "display.undo" || action.id === "display.redo") {
         const input = z.object({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        const canvas = (await store.read()).nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+        if (!canvas || canvas.archived) throw new Error("Canvas not found in this project");
+        const direction = action.id === "display.undo" ? "undo" : "redo";
+        const next = (direction === "undo" ? canvas.undoDisplay : canvas.redoDisplay)?.at(-1);
+        if (!next) return;
+        const revision = JSON.stringify([canvas.sessionIds, canvas.positions, canvas.collapsedNodeIds, canvas.references, canvas.undoDisplay, canvas.redoDisplay]);
+        if (next.references !== undefined && JSON.stringify(next.references) !== JSON.stringify(canvas.references ?? [])) {
+          const transcripts: NativeTranscript[] = [];
+          for (const sessionId of canvas.sessionIds) transcripts.push(await readTranscript(sessionId, context));
+          if (transcripts.some(item => item.run && ["starting", "running", "pause-requested", "paused"].includes(item.run.status))) throw new Error("Wait for native execution to finish before restoring context references");
+          const graph = projectMap(transcripts);
+          validateNativeReferences(graph.turns.map(turnKey), graph.edges, next.references);
+        }
         await store.update(state => {
-          const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
-          if (!canvas) throw new Error("Canvas not found in this project");
-          restoreNativeDisplay(canvas, action.id === "display.undo" ? "undo" : "redo");
+          const current = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
+          if (!current || current.archived || JSON.stringify([current.sessionIds, current.positions, current.collapsedNodeIds, current.references, current.undoDisplay, current.redoDisplay]) !== revision) throw new Error("Canvas changed; refresh and retry");
+          restoreNativeDisplay(current, direction);
         });
         host.invalidateUi?.();
         return;
@@ -349,12 +362,13 @@ export const activate: PluginModule["activate"] = async host => {
         const transcripts: NativeTranscript[] = [];
         for (const sessionId of canvas.sessionIds) transcripts.push(await readTranscript(sessionId, context));
         const graph = projectMap(transcripts);
+        if (transcripts.some(item => item.run && ["starting", "running", "pause-requested", "paused"].includes(item.run.status))) throw new Error("Wait for native execution to finish before editing context references");
         validateNativeReferences(graph.turns.map(turnKey), graph.edges, input.references);
         await store.update(state => {
           const target = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
           if (!target || JSON.stringify(target.sessionIds) !== JSON.stringify(canvas.sessionIds)) throw new Error("Canvas changed; refresh and retry");
-          target.references = input.references;
-          target.updatedAt = Date.now();
+          if (target.archived) throw new Error("Canvas not found in this project");
+          updateNativeDisplay(target, { references: input.references });
         });
         host.invalidateUi?.(); return;
       }
