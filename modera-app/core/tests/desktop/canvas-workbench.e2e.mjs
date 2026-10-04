@@ -313,6 +313,8 @@ try {
   await composer.fill("");
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
+  await expect(page.getByRole('button',{name:'添加已有会话',exact:true})).toHaveCount(1);
+  assert.equal(await page.locator('.workspace.native-workbench').evaluate(element => element.scrollLeft), 0);
   await expect.poll(nodes).toBe(4);
   stage = "multiple-canvases";
   const nodeModel = (sessionId,messageId) => inspect(`document.querySelector(${JSON.stringify(`[data-id="${sessionId}:${messageId}"] .cv-turn-model`)})?.textContent`);
@@ -1167,7 +1169,33 @@ try {
   await expect.poll(async ()=>(await snapshot())?.view.data.canvasId).toBe(recoveryCanvas.data.canvasId);
   assert.deepEqual((await snapshot()).view.data.materialSources,[recoverySource]);
   assert.equal(requests.length,requestsBeforeRecovery+1);
-  await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, requests }, null, 2));
+  stage = "mount-existing-native-session";
+  const requestsBeforeMount = requests.length;
+  const nativeSource = await page.evaluate(async ({id,projectId}) => {
+    const result = await window.modera.conversations.list(projectId);
+    if (!result.ok) throw Error(result.error.message);
+    return result.value.find(item => item.id === id);
+  }, {id:recoveryReceipt.sessionId,projectId:rootState.view.data.projectId});
+  assert.ok(nativeSource);
+  await inspect("window.moderaPlugin.action('canvas.create',JSON.stringify({title:'Existing conversation mount'}))");
+  await expect(page.locator(".native-conversation-empty")).toBeVisible();
+  await page.getByRole("button", {name:"添加已有会话",exact:true}).click();
+  const picker = page.locator(".native-session-picker");
+  await expect(picker).toBeVisible();
+  await picker.getByRole("textbox", {name:"搜索原生会话"}).fill(nativeSource.title.replace(/\s+/g, " "));
+  await expect(picker.locator("label")).toHaveCount(1);
+  await picker.locator("label").getByRole("checkbox").check();
+  await page.getByRole("button", {name:"添加 1",exact:true}).click();
+  await expect(picker).toBeHidden();
+  await expect.poll(nodes).toBe(1);
+  const mounted = (await snapshot()).view.data;
+  assert.ok(mounted.transcripts.some(transcript => transcript.sessionId === recoveryReceipt.sessionId && transcript.messages.some(message => message.id === recoveryReceipt.messageId && message.role === "user")));
+  assert.equal(requests.length,requestsBeforeMount);
+  await inspect(`document.querySelector('[data-id="${recoveryReceipt.sessionId}:${recoveryReceipt.messageId}"] button[aria-label="查看完整会话"]').click()`);
+  await expect(page.locator(".native-detail-shell")).toBeVisible();
+  await page.screenshot({path:join(artifacts,"mounted-native-detail.png")});
+  assert.equal(requests.length,requestsBeforeMount);
+  await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, mountedCanvasId:mounted.canvasId, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {
   if (application) {
@@ -1182,6 +1210,14 @@ try {
     await writeFile(join(artifacts, "failure-surfaces.json"), JSON.stringify(surfaces, null, 2));
   }
   const page = application?.windows()[0];
+  if (page) {
+    const layout = await page.evaluate(() => ({
+      viewport: { width: innerWidth, height: innerHeight },
+      surfaces: Array.from(document.querySelectorAll('.plugin-frontend-surface')).map(element => ({ rect: element.getBoundingClientRect().toJSON(), hidden: element.hasAttribute('hidden'), ancestors: Array.from((function* () { for (let parent = element.parentElement; parent; parent = parent.parentElement) yield parent; })()).map(parent => ({ className: parent.className, rect: parent.getBoundingClientRect().toJSON(), overflow: getComputedStyle(parent).overflow, display: getComputedStyle(parent).display })) })),
+      overlays: Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [aria-modal="true"]')).map(element => ({text:element.textContent?.slice(0,200),rect:element.getBoundingClientRect().toJSON()})),
+    })).catch(cause => String(cause));
+    await writeFile(join(artifacts, "failure-host-layout.json"), JSON.stringify(layout, null, 2));
+  }
   if (page) await page.screenshot({ path: join(artifacts, "failure.png"), timeout: 5000 }).catch(() => {});
   await writeFile(join(artifacts, "failure.json"), JSON.stringify({ stage, error: String(error), requests }, null, 2)); throw error;
 } finally {
