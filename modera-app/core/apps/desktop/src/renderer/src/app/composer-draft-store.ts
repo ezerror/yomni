@@ -5,6 +5,7 @@ const cache = new Map<string, ComposerDraft>();
 const revisions = new Map<string, number>();
 const deleted = new Set<string>();
 const removedProjectPrefixes = new Set<string>();
+const removedSessionPrefixes = new Set<string>();
 const listeners = new Map<string, Set<() => void>>();
 export function subscribeComposerDraft(key: string, listener: () => void): () => void {
   const group = listeners.get(key) ?? new Set<() => void>();
@@ -13,6 +14,9 @@ export function subscribeComposerDraft(key: string, listener: () => void): () =>
 }
 export const composerDraftKey = (projectId: string, sessionId?: string) =>
   `modera.composer.draft.v1:${encodeURIComponent(projectId)}:${sessionId ?? "new"}`;
+export interface ComposerNodeDraftScope { contributionId: string; workspaceKey: string; messageId: string }
+export const composerNodeDraftKey = (projectId: string, sessionId: string, scope: ComposerNodeDraftScope) =>
+  `${composerDraftKey(projectId, sessionId)}:node:${[scope.contributionId, scope.workspaceKey, scope.messageId].map(encodeURIComponent).join(":")}`;
 const empty = (): ComposerDraft => ({ input: "", attachments: [] });
 
 function discardKey(key: string): void {
@@ -22,7 +26,17 @@ function discardKey(key: string): void {
 }
 
 export function removeComposerDraft(projectId: string, sessionId: string): void {
-  discardKey(composerDraftKey(projectId, sessionId));
+  const base = composerDraftKey(projectId, sessionId), prefix = `${base}:node:`;
+  removedSessionPrefixes.add(prefix);
+  const keys = new Set([base]);
+  for (const key of cache.keys()) if (key.startsWith(prefix)) keys.add(key);
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(prefix)) keys.add(key);
+    }
+  } catch { /* In-memory drafts are still discarded. */ }
+  for (const key of keys) discardKey(key);
 }
 
 /** A new conversation starts blank; callbacks from its previous composer cannot restore old text. */
@@ -54,6 +68,7 @@ const belongsToRemovedProject = (key: string): boolean => {
   const separator = key.indexOf(":", "modera.composer.draft.v1:".length);
   return separator >= 0 && removedProjectPrefixes.has(key.slice(0, separator + 1));
 };
+const unavailableDraft = (key: string): boolean => deleted.has(key) || belongsToRemovedProject(key) || [...removedSessionPrefixes].some(prefix => key.startsWith(prefix));
 
 export function restoreFailedDraft(current: ComposerDraft, failed: ComposerDraft): ComposerDraft {
   return {
@@ -64,7 +79,7 @@ export function restoreFailedDraft(current: ComposerDraft, failed: ComposerDraft
 }
 
 export function readComposerDraft(key: string): ComposerDraft {
-  if (belongsToRemovedProject(key)) return empty();
+  if (unavailableDraft(key)) return empty();
   const cached = cache.get(key);
   if (cached) return cached;
   let draft = empty();
@@ -83,7 +98,7 @@ export function readComposerDraft(key: string): ComposerDraft {
 }
 
 export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>, expectedRevision = composerDraftRevision(key)): boolean {
-  if (deleted.has(key) || belongsToRemovedProject(key) || expectedRevision !== composerDraftRevision(key)) return false;
+  if (unavailableDraft(key) || expectedRevision !== composerDraftRevision(key)) return false;
   const next = { ...readComposerDraft(key), ...patch };
   cache.set(key, next);
   listeners.get(key)?.forEach(listener => listener());
@@ -95,9 +110,9 @@ export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>, 
 }
 
 /** Persist before removing queued originals. Failure leaves cache and queue untouched. */
-export function persistQueueDraft(projectId: string, sessionId: string, messages: readonly ChatMessage[]): void {
-  const key = composerDraftKey(projectId, sessionId);
-  if (deleted.has(key) || belongsToRemovedProject(key)) throw new Error("Conversation unavailable");
+export function persistQueueDraft(projectId: string, sessionId: string, messages: readonly ChatMessage[], scope?: ComposerNodeDraftScope): void {
+  const key = scope ? composerNodeDraftKey(projectId, sessionId, scope) : composerDraftKey(projectId, sessionId);
+  if (unavailableDraft(key)) throw new Error("Conversation unavailable");
   const next = restoreFailedDraft(readComposerDraft(key), {
     input: messages.map(message => message.content).filter(Boolean).join("\n\n"),
     attachments: messages.flatMap(message => message.attachments ?? []),

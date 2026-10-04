@@ -2,6 +2,7 @@ import { useEffect, useReducer } from "react";
 import type { Attachment, ChatMessage, ComposerContextReference } from "@modera/contracts";
 import {
   composerDraftKey,
+  composerNodeDraftKey,
   composerDraftRevision,
   persistQueueDraft,
   readComposerDraft,
@@ -9,11 +10,12 @@ import {
   updateComposerDraft,
   subscribeComposerDraft,
   type ComposerDraft,
+  type ComposerNodeDraftScope,
 } from "../../app/composer-draft-store";
 
 /** Callbacks retain their original key so late uploads cannot overwrite another chat. */
-export function useComposerDraft(projectId: string, sessionId?: string) {
-  const key = composerDraftKey(projectId, sessionId);
+export function useComposerDraft(projectId: string, sessionId?: string, scope?: ComposerNodeDraftScope) {
+  const key = sessionId && scope ? composerNodeDraftKey(projectId, sessionId, scope) : composerDraftKey(projectId, sessionId);
   const revision = composerDraftRevision(key);
   const [, render] = useReducer((value: number) => value + 1, 0);
   useEffect(() => subscribeComposerDraft(key, render), [key]);
@@ -30,7 +32,7 @@ export function useComposerDraft(projectId: string, sessionId?: string) {
     restore: (failed: ComposerDraft) => update(restoreFailedDraft(readComposerDraft(key), failed)),
     restoreQueue: (messages: readonly ChatMessage[]) => {
       if (!sessionId) throw new Error("Conversation unavailable");
-      persistQueueDraft(projectId, sessionId, messages);
+      persistQueueDraft(projectId, sessionId, messages, scope);
       render();
     },
   };

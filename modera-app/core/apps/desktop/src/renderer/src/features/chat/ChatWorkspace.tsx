@@ -53,7 +53,7 @@ import { ToolTimeline } from "./ToolTimeline";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { conversationViewState } from "./conversation-view-state";
 import { conversationActor } from "../../../../shared/conversation-identity";
-import { composerDraftKey, updateComposerDraft } from "../../app/composer-draft-store";
+import { composerDraftKey, composerNodeDraftKey, updateComposerDraft } from "../../app/composer-draft-store";
 
 interface Props {
   readonly workbenchView?: import("@modera/contracts").PluginUiDescriptor | undefined;
@@ -257,8 +257,14 @@ export function ChatWorkspace({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const [focusedNativeMessage, setFocusedNativeMessage] = useState("");
+  const pendingFocus = useRef<{ sessionId: string; messageId: string } | undefined>(undefined);
+  const draftMessageId = conversation?.messages.some(message => message.id === focusedNativeMessage && message.role === "user") && (!pendingFocus.current || pendingFocus.current.sessionId === conversation.id)
+    ? focusedNativeMessage : conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
+  const nodeDraftScope = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id && draftMessageId
+    ? { contributionId: workbenchView.id, workspaceKey: workbenchBinding.workspaceKey, messageId: draftMessageId } : undefined;
   const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences } =
-    useComposerDraft(projectId, conversation?.id);
+    useComposerDraft(projectId, conversation?.id, nodeDraftScope);
   const [error, setError] = useState("");
   const detailLayout = useWorkbenchDetailLayout(workbenchView ? detailWidthKey(projectId, workbenchView.id) : undefined, i18n.language.startsWith("zh"), setError);
   const [stageWaiting, setStageWaiting] = useState(false);
@@ -267,11 +273,9 @@ export function ChatWorkspace({
   const messagesRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const readingHistory = useRef(false);
-  const [focusedNativeMessage, setFocusedNativeMessage] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailComposerHost, setDetailComposerHost] = useState<HTMLDivElement | null>(null);
   useEffect(() => { setDetailOpen(false); pendingFocus.current = undefined; }, [projectId, workbenchView?.id]);
-  const pendingFocus = useRef<{ sessionId: string; messageId: string } | undefined>(undefined);
   useEffect(() => { const target = pendingFocus.current; setFocusedNativeMessage(target && target.sessionId === conversation?.id ? target.messageId : ""); }, [projectId, conversation?.id]);
   useEffect(() => window.modera.surfaces.onFocusConversationMessage(value => {
     if (value.projectId !== projectId || !activeConversationView) return;
@@ -381,6 +385,18 @@ export function ChatWorkspace({
       if (Array.isArray(result) || !("text" in result)) throw new Error(t("conversation.contextUnavailable"));
       return result;
     }, { unavailable: t("conversation.contextUnavailable"), changed: reference => t("conversation.contextChanged", { name: reference.title }), limit: t("conversation.contextLimit") });
+  }
+  async function saveBranchDraft(sessionId: string, draft: import("../../app/composer-draft-store").ComposerDraft): Promise<void> {
+    let key = composerDraftKey(projectId, sessionId);
+    if (workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id) {
+      const result = await window.modera.conversations.get(sessionId as import("@modera/contracts").SessionId);
+      if (!result.ok) throw new Error(result.error.message);
+      if (!result.value) throw new Error("Branch conversation unavailable");
+      if (result.value.projectId !== projectId) throw new Error("Branch project changed");
+      const messageId = result.value.messages.filter(message => message.role === "user").at(-1)?.id;
+      if (messageId) key = composerNodeDraftKey(projectId, sessionId, { contributionId: workbenchView.id, workspaceKey: workbenchBinding.workspaceKey, messageId });
+    }
+    if (!updateComposerDraft(key, draft)) throw new Error("Branch draft unavailable");
   }
   const nativeRequestGuard = useRef<(request: import("@modera/contracts").NativeConversationRequest) => void>(() => {});
   const nativeRequestSelection = useRef(nextModel);
@@ -763,12 +779,12 @@ export function ChatWorkspace({
                       setFocusedNativeMessage("");
                       if (mode === "explore") {
                         if (workbenchView) setDetailOpen(true);
-                        updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [], references: branchReferences });
+                        await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
                       } else if (workbenchView) {
                         setDetailOpen(true);
                         try { await onSend(resolvedPrompt, selection, []); }
                         catch (cause) {
-                          updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [], references: branchReferences });
+                          await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
                           throw cause;
                         }
                       } else updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
