@@ -205,6 +205,10 @@ select:focus-visible {
 .native-execution-settings .native-workbench-model { flex-wrap: wrap; position: relative; }
 .native-execution-role, .native-execution-role-model { display: flex; align-items: center; gap: 8px; }
 .native-execution-role { margin-bottom: 12px; }
+.native-workbench-role { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.native-workbench-role label { display: grid; gap: 8px; flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
+.native-workbench-role select { width: 100%; min-width: 0; height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
+.native-workbench-role p { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; color: var(--muted); }
 .native-execution-role svg, .native-execution-role-model svg { flex: none; }
 .native-execution-role span, .native-execution-role-model span { min-width: 0; overflow-wrap: anywhere; }
 .native-session-picker { width: min(620px, calc(100vw - 24px)); }

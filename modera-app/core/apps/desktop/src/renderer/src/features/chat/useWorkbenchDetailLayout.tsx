@@ -24,6 +24,34 @@ export function useWorkbenchDetailLayout(key: string | undefined, zh: boolean, o
     setPreference(value);
     try { saveDetailWidth(key, value); } catch (cause) { onFailure(String(cause)); }
   };
+  // Hiding an Electron child view may release capture; window listeners finish the drag.
+  useEffect(() => {
+    if (!resizing) return;
+    const move = (event: PointerEvent) => {
+      const active = drag.current;
+      if (!active || active.key !== key || active.pointerId !== event.pointerId || !ref.current) return;
+      const rect = ref.current.getBoundingClientRect();
+      active.width = clampDetailWidth(rect.right - 12 - event.clientX, rect.width);
+      setPreference(active.width);
+    };
+    const finish = (event: PointerEvent) => {
+      const active = drag.current;
+      if (!active || active.pointerId !== event.pointerId) return;
+      drag.current = undefined; setResizing(false);
+      if (active.key === key) {
+        if (event.type === "pointercancel") setPreference(active.initial);
+        else commit(active.width);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+    };
+  }, [resizing, key, bounds.narrow]);
   const resizeHandle = key && !bounds.narrow ? <PanelResizeHandle
     className="native-detail-resize"
     role="separator" tabIndex={0} aria-orientation="vertical"
@@ -52,7 +80,6 @@ export function useWorkbenchDetailLayout(key: string | undefined, zh: boolean, o
       if (active.key === key) commit(active.width);
     }}
     onPointerCancel={() => { const active = drag.current; if (active?.key === key) setPreference(active.initial); drag.current = undefined; setResizing(false); }}
-    onLostPointerCapture={() => { const active = drag.current; if (active?.key === key) setPreference(active.initial); drag.current = undefined; setResizing(false); }}
     onDoubleClick={() => commit(clampDetailWidth(DEFAULT_DETAIL_WIDTH, containerWidth))}
     onKeyDown={event => {
       let next: number;

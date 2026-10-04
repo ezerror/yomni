@@ -31,6 +31,7 @@ import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
 import { useWorkbenchDetailLayout } from "./useWorkbenchDetailLayout";
 import { detailWidthKey } from "./workbench-detail-layout";
 import { readWorkbenchModel, workbenchModelKey, writeWorkbenchModel } from "./workbench-model";
+import { readWorkbenchRole, workbenchRoleKey, writeWorkbenchRole } from "./workbench-role";
 import { QueuedInputs } from "./QueuedInputs";
 import { useComposerDraft } from "./useComposerDraft";
 import { modelAvailable } from "./model-availability";
@@ -117,6 +118,16 @@ export function ChatWorkspace({
   const workbenchModel = modelKey ? readWorkbenchModel(modelKey) : undefined;
   useEffect(() => setWorkbenchModelFailure(""), [modelKey]);
   const nextModel = workbenchModel ?? selectedModel;
+  const roleKey = workbenchView?.conversationView?.roleTasks && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id
+    ? workbenchRoleKey(projectId, workbenchView.id, workbenchBinding.workspaceKey) : undefined;
+  const workbenchRole = roleKey ? readWorkbenchRole(roleKey) : undefined;
+  const [workbenchRoleFailure, setWorkbenchRoleFailure] = useState("");
+  useEffect(() => setWorkbenchRoleFailure(""), [roleKey]);
+  const changeRole = (roleId?: string) => {
+    if (!roleKey) return;
+    try { writeWorkbenchRole(roleKey, roleId); setWorkbenchRoleFailure(""); refreshWorkbenchModel(value => value + 1); }
+    catch (cause) { setWorkbenchRoleFailure(String(cause)); }
+  };
   const [workspaceLocation, setWorkspaceLocation] = useState<import("@modera/contracts").ConversationWorkspace>();
   const [workspaceFailure, setWorkspaceFailure] = useState("");
   useEffect(() => {
@@ -410,6 +421,24 @@ export function ChatWorkspace({
     if (!modelAvailable(profiles, currentModel)) throw new Error(i18n.language.startsWith("zh") ? "请先选择可用的执行模型。" : "Select an available execution model first.");
   };
   const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
+  const activeRoleScope = useRef(workbenchBinding);
+  activeRoleScope.current = workbenchBinding;
+  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean) {
+    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds), roleTask: false };
+    const binding = workbenchBinding;
+    if (!binding || !workbenchView?.conversationView?.roleTasks || binding.projectId !== projectId || binding.contributionId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) throw new Error("Role task workspace changed");
+    const receipt = await window.modera.plugins.startRoleTask({ id: binding.contributionId, projectId, sessionId: "", locale: i18n.language }, {
+      workspaceKey: binding.workspaceKey, roleId: workbenchRole, content, selection: selected, ...(attachmentIds.length ? { attachmentIds } : {}),
+    });
+    return { ...receipt, roleTask: true, roleScope: binding };
+  }
+  async function openStartedRole(sessionId: string, scope: typeof workbenchBinding): Promise<void> {
+    const active = activeRoleScope.current;
+    if (!scope || !active || active.projectId !== scope.projectId || active.contributionId !== scope.contributionId || active.workspaceKey !== scope.workspaceKey) return;
+    await onOpenConversation(sessionId as import("@modera/contracts").SessionId);
+    setDetailOpen(true);
+    setFocusedNativeMessage("");
+  }
   nativeRequestHandler.current = async request => {
     let reserved = false;
     try {
@@ -422,8 +451,9 @@ export function ChatWorkspace({
       nativeRequestGuard.current(request);
       onNewConversation();
       setFocusedNativeMessage(""); setDetailOpen(true);
-      const started = await onSend(content, nativeRequestSelection.current, []);
-      await window.modera.surfaces.completeConversationRequest(request.requestId, undefined, started);
+      const started = await startWorkbenchConversation(content, nativeRequestSelection.current, [], true);
+      await window.modera.surfaces.completeConversationRequest(request.requestId, undefined, { sessionId: started.sessionId, runId: started.runId });
+      if (started.roleTask && "roleScope" in started) await openStartedRole(started.sessionId, started.roleScope);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       setError(message);
@@ -455,6 +485,7 @@ export function ChatWorkspace({
     }
     stickToBottom.current = true;
     readingHistory.current = false;
+    let startedRoleSession: string | undefined;
     try {
       const resolvedContent = await resolveReferences(content, sendingReferences);
       if (workbenchView && conversation && focusedNativeMessage) {
@@ -475,17 +506,20 @@ export function ChatWorkspace({
           attachmentIds: sendingAttachments.map((item) => item.id),
           timing,
         });
-      } else
-        await onSend(
+      } else {
+        const started = await startWorkbenchConversation(
           resolvedContent,
           selection,
           sendingAttachments.map((item) => item.id),
+          !conversation,
         );
+        if (started.roleTask && "roleScope" in started) { startedRoleSession = started.sessionId; await openStartedRole(started.sessionId, started.roleScope); }
+      }
     } catch (cause) {
-      if (override === undefined) {
+      if (override === undefined && !startedRoleSession) {
         restore({ input: content, attachments: sendingAttachments, references: sendingReferences });
       }
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(`${startedRoleSession ? (i18n.language.startsWith("zh") ? "角色任务已启动，请勿重复发送。" : "Role task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`);
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -589,7 +623,7 @@ export function ChatWorkspace({
       </>} actions={<>
           {conversationViewSwitch}
           {workbenchView?.conversationView?.sessionMountAction && modelKey && workbenchBinding && <WorkbenchSessionPicker key={`sessions:${modelKey}`} projectId={projectId} contributionId={workbenchView.id} workspaceKey={workbenchBinding.workspaceKey} actionId={workbenchView.conversationView.sessionMountAction} disabled={running || workbenchBusy || pending} onMounted={view => setWorkbenchHasContent(view.conversationView?.hasContent ?? true)} />}
-          {workbenchView && <WorkbenchExecutionSettings key={modelKey ?? `${projectId}:${workbenchView.id}`} profiles={profiles} selection={nextModel} overridden={!!workbenchModel} available={!!modelKey} disabled={!modelKey || running || workbenchBusy || pending} modelFailure={workbenchModelFailure} {...(roleExecution ? { currentRole: { name: conversationActor(conversation!)?.name ?? (i18n.language.startsWith("zh") ? "角色任务" : "Role task"), selection: roleExecution.selection } } : {})} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
+          {workbenchView && <WorkbenchExecutionSettings key={modelKey ?? `${projectId}:${workbenchView.id}`} profiles={profiles} selection={nextModel} overridden={!!workbenchModel} available={!!modelKey} disabled={!modelKey || running || workbenchBusy || pending} modelFailure={workbenchModelFailure} {...(roleKey && workbenchBinding ? { roleRequest: { id: workbenchView.id, projectId, sessionId: "", locale: i18n.language }, ...(workbenchRole ? { roleId: workbenchRole } : {}), roleFailure: workbenchRoleFailure, onRoleChange: changeRole } : {})} {...(roleExecution ? { currentRole: { name: conversationActor(conversation!)?.name ?? (i18n.language.startsWith("zh") ? "角色任务" : "Role task"), selection: roleExecution.selection } } : {})} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
               if (!modelKey) return;
               try { writeWorkbenchModel(modelKey); setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1); }
               catch (cause) { setWorkbenchModelFailure(String(cause)); setError(String(cause)); }

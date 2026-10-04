@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Cpu, FolderOpen, RotateCcw, Settings2, UserRound } from "lucide-react";
 import { ChatToolbarButton, Dialog, DialogSection } from "@modera/ui";
-import type { ConversationWorkspace, ModelProfile, ModelSelection } from "@modera/contracts";
+import type { ConversationWorkspace, ModelProfile, ModelSelection, PluginUiRequest } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
+import { WorkbenchRolePicker } from "./WorkbenchRolePicker";
 
 interface Props {
   readonly profiles: readonly ModelProfile[];
@@ -18,6 +19,10 @@ interface Props {
   readonly onChange: (value: ModelSelection) => void;
   readonly onReset: () => void;
   readonly onSettings: () => void;
+  readonly roleRequest?: PluginUiRequest;
+  readonly roleId?: string;
+  readonly roleFailure?: string;
+  readonly onRoleChange?: (roleId?: string) => void;
 }
 
 export function WorkbenchExecutionSettings(props: Props): React.JSX.Element {
@@ -29,6 +34,10 @@ export function WorkbenchExecutionSettings(props: Props): React.JSX.Element {
   return <>
     <ChatToolbarButton title={title} aria-label={title} disabled={!props.available} onClick={() => setOpen(true)}><Settings2 size={16} /></ChatToolbarButton>
     <Dialog open={open} onOpenChange={setOpen} title={title} icon={<Settings2 size={19} />} className="native-execution-settings">
+      {open && props.roleRequest && props.onRoleChange && <DialogSection title={zh ? "智能体角色" : "Agent role"}>
+        <WorkbenchRolePicker request={props.roleRequest} roleId={props.roleId} disabled={props.disabled} zh={zh} onChange={props.onRoleChange} />
+        {props.roleFailure && <p role="alert" className="run-error">{props.roleFailure}</p>}
+      </DialogSection>}
       {props.currentRole && <DialogSection title={zh ? "当前角色会话" : "Current role conversation"}>
         <div className="native-execution-role"><UserRound size={16} /><span>{props.currentRole.name}</span></div>
         <div className="native-execution-role-model" aria-label={zh ? "角色固定模型" : "Locked role model"}><Cpu size={16} /><span title={props.currentRole.selection.model}>{props.currentRole.selection.model}</span></div>

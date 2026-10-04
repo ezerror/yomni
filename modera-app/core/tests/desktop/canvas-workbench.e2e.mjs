@@ -17,7 +17,11 @@ const server = createServer(async (req, res) => {
   let body = ""; for await (const chunk of req) body += chunk;
   const request = JSON.parse(body); requests.push(request);
   const hasAnswer = request.messages.some(message => message.role === "tool");
-  const delta = hasAnswer ? { content: "The selected evidence is verified. This is a natural-language answer." } : {
+  const roleRequest = JSON.stringify(request.messages).includes("CANVAS_ROLE_POLICY");
+  const readFile = roleRequest && hasAnswer && !request.messages.some(message => message.role === "tool" && message.tool_call_id === "role-file-read");
+  const fileMessage = request.messages.find(message => message.role === "user" && typeof message.content === "string" && message.content.includes("Role evidence.txt"));
+  const files = readFile && fileMessage ? JSON.parse(fileMessage.content.slice(fileMessage.content.lastIndexOf("\n") + 1)) : [];
+  const delta = files.length ? { tool_calls: [{ index: 0, id: "role-file-read", type: "function", function: { name: "attachment_read", arguments: JSON.stringify({ attachmentId: files[0].id }) } }] } : hasAnswer ? { content: "The selected evidence is verified. This is a natural-language answer." } : {
     tool_calls: [{ index: 0, id: "canvas-question", type: "function", function: { name: "ask_user_question", arguments: JSON.stringify({ question: "Keep the selected evidence?", options: ["Keep", "Revise"] }) } }],
   };
   res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -25,7 +29,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let application, stage = "launch";
-const watchdog = setTimeout(() => { application?.process().kill(); console.error(`Timeout at ${stage}`); process.exit(1); }, 90000);
+const watchdog = setTimeout(() => { application?.process().kill(); console.error(`Timeout at ${stage}`); process.exit(1); }, 120000);
 watchdog.unref();
 try {
   application = await electron.launch({ args: [...(process.env.MODERA_CANVAS_SOFTWARE === "1" ? ["--disable-gpu"] : []), resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env,
@@ -35,7 +39,7 @@ try {
   application.process().stdout?.on("data", log); application.process().stderr?.on("data", log);
   const page = await application.firstWindow({ timeout: 20000 }); page.setDefaultTimeout(15000);
   await expect(page.locator(".workspace")).toBeVisible(); await enableDefaultAgent(application, page);
-  await page.evaluate(baseUrl => window.modera.models.saveProfile({ name: "Canvas fixture", protocol: "openai-chat", baseUrl, defaultModel: "test", models: ["test", "canvas-model"], apiKey: "test-only" }), `http://127.0.0.1:${server.address().port}/v1`);
+  const fixtureProfile = await page.evaluate(baseUrl => window.modera.models.saveProfile({ name: "Canvas fixture", protocol: "openai-chat", baseUrl, defaultModel: "test", models: ["test", "canvas-model"], apiKey: "test-only" }), `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload(); await expect(page.locator(".workspace")).toBeVisible();
   await page.evaluate(async () => {
     for (const id of ["modera.interaction", "modera.canvas"]) {
@@ -143,10 +147,22 @@ try {
   await expect(handle).toBeVisible();
   const oldWidth = (await detail.boundingBox()).width;
   const grip = await handle.boundingBox();
+  await handle.evaluate(element => {
+    window.__canvasResizeEvents = [];
+    for (const name of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"]) element.addEventListener(name, event => window.__canvasResizeEvents.push({ name, x: event.clientX, primary: event.isPrimary, button: event.button }));
+  });
+  await expect.poll(() => application.evaluate(({ BrowserWindow }, point) =>
+    BrowserWindow.getAllWindows().every(window => window.contentView.children.every(view => {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) return true;
+      const rect = view.getBounds();
+      return point.x < rect.x || point.x >= rect.x + rect.width || point.y < rect.y || point.y >= rect.y + rect.height;
+    })), { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 })).toBe(true);
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
+  await expect.poll(() => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().every(window => window.contentView.children.every(view => !view.webContents?.getURL().startsWith("df-plugin-ui:") || !view.getVisible())))).toBe(true);
   await page.mouse.move(grip.x - 45, grip.y + grip.height / 2, { steps: 8 });
   await page.mouse.up();
+  await writeFile(join(artifacts, "resize-events.json"), JSON.stringify(await page.evaluate(() => window.__canvasResizeEvents), null, 2));
   await expect.poll(async () => (await detail.boundingBox()).width).toBeGreaterThan(oldWidth + 20);
   const draggedWidth = (await detail.boundingBox()).width;
   await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
@@ -1267,6 +1283,74 @@ try {
   await expect(page.locator(".native-detail-shell")).toBeVisible();
   await page.screenshot({path:join(artifacts,"mounted-native-detail.png")});
   assert.equal(requests.length,requestsBeforeMount);
+  stage = "canvas-role-settings";
+  await inspect("window.moderaPlugin.action('canvas.create',JSON.stringify({title:'Native role execution'}))");
+  await expect(page.locator(".native-conversation-empty")).toBeVisible();
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "子智能体配置", exact: true }).click();
+  const settingsGuest = code => application.evaluate(async ({webContents}, code) => {
+    const wc = webContents.getAllWebContents().find(wc => wc.getURL().includes("settings.html"));
+    if (!wc) return null;
+    return wc.executeJavaScript(code);
+  }, code);
+  await expect.poll(() => settingsGuest("!!window.moderaPlugin?.settings")).toBe(true);
+  await settingsGuest(`(async () => { const catalog=await window.moderaPlugin.settings.action('catalog'); return window.moderaPlugin.settings.action('saveRole',JSON.stringify({revision:catalog.revision,role:{id:'canvas_reviewer',name:'画布审阅者',description:'验证材料与来源',prompt:'CANVAS_ROLE_POLICY',enabled:true,tools:['attachment_read'],selection:{profileId:${JSON.stringify(fixtureProfile.id)},model:'canvas-model',reasoningEffort:'medium'}}})); })()`);
+  await nav.getByRole("button", { name: "思维画布", exact: true }).click();
+  await expect(page.locator(".native-conversation-empty")).toBeVisible();
+  await page.getByRole("button", { name: "执行设置", exact: true }).click();
+  const rolePicker = page.getByRole("combobox", { name: "新独立问题的角色" });
+  await expect(rolePicker.locator('option[value="canvas_reviewer"]')).toHaveCount(1);
+  await rolePicker.selectOption("canvas_reviewer");
+  await page.screenshot({path:join(artifacts,"canvas-role-settings.png")});
+  await closeExecutionSettings();
+  await composer.fill("Verify role evidence");
+  await composer.evaluate(element => {
+    const transfer = new DataTransfer(); transfer.items.add(new File(["ROLE_ATTACHMENT_EVIDENCE"], "Role evidence.txt", {type:"text/plain"}));
+    element.dispatchEvent(new ClipboardEvent("paste", {clipboardData:transfer,bubbles:true,cancelable:true}));
+  });
+  await expect(page.getByRole("button", {name:"移除 Role evidence.txt",exact:true})).toBeVisible();
+  stage = "canvas-role-native-question";
+  await composer.press("Enter");
+  await expect(page.getByRole("region", {name:"Keep the selected evidence?",exact:true})).toBeVisible();
+  const roleState = await snapshot();
+  const roleSessionId = roleState.conversation.sessionId;
+  const roleRecord = (await record(roleSessionId)).value;
+  assert.equal(roleRecord.delegateExecution.roleName,"画布审阅者");
+  assert.equal(roleRecord.delegateExecution.selection.model,"canvas-model");
+  assert.equal(roleRecord.messages[0].attachments[0].name,"Role evidence.txt");
+  assert.ok(JSON.stringify(requests.at(-1).messages).includes("CANVAS_ROLE_POLICY"));
+  assert.ok(JSON.stringify(requests.at(-1).messages).includes("Role evidence.txt"));
+  assert.ok(requests.at(-1).tools.some(tool=>tool.function.name==="attachment_read"));
+  assert.equal(requests.at(-1).model,"canvas-model");
+  await page.locator(".native-detail-shell").getByText("Keep",{exact:true}).click();
+  await page.locator(".native-detail-shell").getByRole("button",{name:/提交|确认|Submit|Confirm/}).last().click();
+  await expect(page.locator(".native-detail-shell").getByRole("button", { name: "允许", exact: true })).toBeVisible();
+  await page.locator(".native-detail-shell").getByRole("button", { name: "允许", exact: true }).click();
+  await expect.poll(async () => (await record(roleSessionId)).value.run.status).toBe("completed");
+  assert.ok(JSON.stringify(requests.at(-1).messages).includes("ROLE_ATTACHMENT_EVIDENCE"));
+  await expect.poll(() => inspect("document.querySelector('.cv-turn-actor')?.textContent")).toContain("画布审阅者");
+  const roleCanvasImage = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
+      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
+      if (!await view.webContents.executeJavaScript("document.querySelector('.cv-turn-actor')?.textContent.includes('画布审阅者')")) continue;
+      await view.webContents.capturePage(); await new Promise(resolve => setTimeout(resolve, 250));
+      return (await view.webContents.capturePage()).toPNG({ scaleFactor: 1 }).toString("base64");
+    }
+  });
+  assert.ok(roleCanvasImage);
+  await writeFile(join(artifacts, "canvas-role-node.png"), Buffer.from(roleCanvasImage, "base64"));
+  await page.screenshot({path:join(artifacts,"canvas-role-native-detail.png")});
+  await page.getByRole("button", { name: "执行设置", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "新独立问题的角色" })).toHaveValue("canvas_reviewer");
+  await page.getByRole("combobox", { name: "新独立问题的角色" }).selectOption("");
+  await closeExecutionSettings();
+  await composer.fill("Follow up with the same role");
+  await composer.press("Enter");
+  await expect.poll(async () => (await record(roleSessionId)).value.messages.filter(message=>message.role==="user").length).toBe(2);
+  await expect.poll(async () => (await record(roleSessionId)).value.run.status).toBe("completed");
+  assert.equal((await record(roleSessionId)).value.delegateExecution.roleName,"画布审阅者");
+  assert.equal(requests.at(-1).model,"canvas-model");
+  assert.ok(JSON.stringify(requests.at(-1).messages).includes("CANVAS_ROLE_POLICY"));
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, actualHost: true, projectId: rootState.view.data.projectId, sourceId, branchId, historicalId: historical.id, mountedCanvasId:mounted.canvasId, requests }, null, 2));
   console.log(`Project canvas desktop passed: ${artifacts}`);
 } catch (error) {

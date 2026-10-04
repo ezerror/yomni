@@ -13,6 +13,8 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme):
     y >= 0 &&
     x + width <= innerWidth &&
     y + height <= innerHeight;
+  // Native child views can steal pointer capture from the host resize handle.
+  visible &&= !element.closest('[data-panel-resizing="true"]');
   // 原生视图在 DOM 之上：任何遮挡、滚动裁切都应隐藏它，而不是覆盖主体控件。
   for (
     let parent = element.parentElement;
