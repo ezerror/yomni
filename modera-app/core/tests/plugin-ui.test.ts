@@ -14,6 +14,18 @@ const context = {
   runId: "ui",
   signal: new AbortController().signal,
 };
+it("native session mount requires a declared workbench action and revocable grants", () => {
+  let granted = true;
+  const contribution = { id: "example.canvas.home", slot: "workbench" as const, frontend: "home", workbench: { title: "Canvas" }, conversationView: { title: "Canvas", placement: "workbench" as const, sessionMountAction: "sessions.mount" }, requiredPermissions: ["history.read" as const, "storage.write" as const], actions: ["sessions.mount"], act: async () => {}, render: async () => ({ title: "Canvas", children: [] }) };
+  const registry = new UiRegistry(() => granted);
+  registry.register("example.canvas", contribution, context.signal);
+  expect(registry.list("p")[0]?.conversationView?.sessionMountAction).toBe("sessions.mount");
+  granted = false; expect(registry.list("p")).toEqual([]);
+  const { act: _act, ...withoutAct } = contribution;
+  for (const invalid of [withoutAct, { ...contribution, actions: [] }, { ...contribution, requiredPermissions: ["history.read" as const] }, { ...contribution, requiredPermissions: ["storage.write" as const] }, { ...contribution, conversationView: { ...contribution.conversationView, placement: "conversation" as const } }]) {
+    expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow();
+  }
+});
 it("native conversation requests require an explicit workbench and model generation grant", () => {
   const contribution = { id: "example.canvas.home", slot: "workbench" as const, frontend: "home", workbench: { title: "Canvas" }, conversationView: { title: "Canvas", placement: "workbench" as const, nativeRequests: true }, requiredPermissions: ["history.read" as const, "models.generate" as const], render: async () => ({ title: "Canvas", children: [] }) };
   const registry = new UiRegistry(() => true);

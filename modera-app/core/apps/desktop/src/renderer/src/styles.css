@@ -196,7 +196,7 @@ select:focus-visible {
 .native-conversation-empty > .native-conversation-graph,
 .native-conversation-empty > .conversation-scroller { display: none; }
 .native-conversation-empty > .composer-with-accessory { grid-column: 1 / -1; grid-row: 2 / 4; align-self: center; justify-self: center; width: min(680px, 100%); }
-.workspace.native-workbench { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr) auto; }
+.workspace.native-workbench { position: relative; overflow: clip; grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr) auto; }
 .native-workbench-model { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .native-execution-directory { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
 .native-execution-directory > svg { flex: none; }
@@ -207,6 +207,16 @@ select:focus-visible {
 .native-execution-role { margin-bottom: 12px; }
 .native-execution-role svg, .native-execution-role-model svg { flex: none; }
 .native-execution-role span, .native-execution-role-model span { min-width: 0; overflow-wrap: anywhere; }
+.native-session-picker { width: min(620px, calc(100vw - 24px)); }
+.native-session-filter { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; }
+.native-session-filter input { min-width: 0; width: 100%; border: 0; background: transparent; color: inherit; font: inherit; outline: none; }
+.native-session-count { font-size: 12px; color: var(--muted); }
+.native-session-list { max-height: min(420px, 50vh); overflow: auto; }
+.native-session-list label { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding: 10px 2px; cursor: pointer; }
+.native-session-list label > input { flex: none; }
+.native-session-list label > span { min-width: 0; flex: 1; }
+.native-session-list strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.native-session-list small { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
 .native-execution-settings .mu-model-selector { position: static; }
 .native-execution-settings .mu-model-selector-popover { left: 0; right: auto; width: min(310px, 100%); }
 .native-execution-settings .mu-model-selector-trigger { max-width: min(360px, 100%); white-space: nowrap; }
@@ -214,6 +224,8 @@ select:focus-visible {
 .native-workbench-model .mu-model-selector-trigger { max-width: 200px; }
 .native-workbench-model .mu-model-selector-popover { top: calc(100% + 8px); bottom: auto; }
 @media (max-width: 650px) {
+  .native-workbench > .topbar { padding-inline: 10px; gap: 6px; }
+  .native-workbench > .topbar .mu-chat-topbar-actions { gap: 4px; }
   .native-workbench .topbar .mu-chat-toolbar-button { white-space: nowrap; flex-shrink: 0; }
   .native-workbench .native-record-label { display: none; }
   .native-workbench-model .mu-model-selector-trigger { max-width: 140px; white-space: nowrap; }

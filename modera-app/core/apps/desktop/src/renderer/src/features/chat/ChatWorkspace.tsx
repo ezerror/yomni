@@ -27,6 +27,7 @@ import type {
 import { localizeMetadata } from "@modera/contracts";
 import { ChatComposer } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
+import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
 import { readWorkbenchModel, workbenchModelKey, writeWorkbenchModel } from "./workbench-model";
 import { QueuedInputs } from "./QueuedInputs";
 import { useComposerDraft } from "./useComposerDraft";
@@ -158,7 +159,7 @@ export function ChatWorkspace({
       }
     }).catch(() => { if (alive) setWorkbenchHasContent(true); });
     return () => { alive = false; };
-  }, [workbenchView?.id, projectId, conversation?.id, i18n.language, revisions[workbenchView?.owner ?? ""], revisions["*"]]);
+  }, [workbenchView?.id, projectId, conversation?.id, conversation?.messages.length, conversation?.run?.status, i18n.language, revisions[workbenchView?.owner ?? ""], revisions["*"]]);
   const [conversationViewId, setConversationViewId] = useState("");
   useEffect(() => setConversationViewId(""), [projectId]);
   const conversationViews = descriptors.filter(item => item.conversationView && item.conversationView.placement !== "workbench" && item.slot === "workbench" && item.frontend);
@@ -564,6 +565,7 @@ export function ChatWorkspace({
         }}><GitBranch size={12} />{t("conversation.branchSource")}</button>}
       </>} actions={<>
           {conversationViewSwitch}
+          {workbenchView?.conversationView?.sessionMountAction && modelKey && workbenchBinding && <WorkbenchSessionPicker key={`sessions:${modelKey}`} projectId={projectId} contributionId={workbenchView.id} workspaceKey={workbenchBinding.workspaceKey} actionId={workbenchView.conversationView.sessionMountAction} disabled={running || workbenchBusy || pending} onMounted={view => setWorkbenchHasContent(view.conversationView?.hasContent ?? true)} />}
           {workbenchView && <WorkbenchExecutionSettings key={modelKey ?? `${projectId}:${workbenchView.id}`} profiles={profiles} selection={nextModel} overridden={!!workbenchModel} available={!!modelKey} disabled={!modelKey || running || workbenchBusy || pending} modelFailure={workbenchModelFailure} {...(roleExecution ? { currentRole: { name: conversationActor(conversation!)?.name ?? (i18n.language.startsWith("zh") ? "角色任务" : "Role task"), selection: roleExecution.selection } } : {})} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
               if (!modelKey) return;
               try { writeWorkbenchModel(modelKey); setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1); }
