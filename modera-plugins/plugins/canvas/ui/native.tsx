@@ -173,7 +173,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
   const pendingReferences = useRef<string | undefined>(undefined);
   const [referenceSaving, setReferenceSaving] = useState(false);
   const references = data.references ?? [];
-  const referenceKey = (edge: NativeReference) => JSON.stringify([edge.source, edge.target]);
+  const referenceKey = (edge: Pick<NativeReference, "source" | "target">) => JSON.stringify([edge.source, edge.target]);
   const selectedEdge = references.find(edge => referenceKey(edge) === selectedReference);
   const referenceBusy = busy || referenceSaving || graph.turns.some(turn => turn.running) || [...(data.transcripts ?? []), ...(transcript ? [transcript] : [])].some(item => item.run && ["starting", "running", "pause-requested", "paused"].includes(item.run.status));
   useEffect(() => {
@@ -305,7 +305,8 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     }, 100);
     return () => clearTimeout(timer);
   }, [nodeKey, flow]);
-  const edges = [...graph.edges.map(edge => ({ ...edge, type: "smoothstep", style: { stroke: edge.branch ? "#b2832e" : "#5d7bb3", strokeWidth: 1.6 } })), ...references.map(edge => ({ id: `reference:${referenceKey(edge)}`, source: edge.source, target: edge.target, type: "smoothstep", label: zh ? (edge.excluded ? "已排除" : "引用") : (edge.excluded ? "Excluded" : "Reference"), style: { stroke: edge.excluded ? "#8a8d94" : "#288b73", strokeWidth: 2, strokeDasharray: "6 4", opacity: edge.excluded ? 0.5 : 1 } }))];
+  const overriddenEdges = new Set(references.map(referenceKey));
+  const edges = [...graph.edges.filter(edge => !overriddenEdges.has(referenceKey(edge))).map(edge => ({ ...edge, type: "smoothstep", style: { stroke: edge.branch ? "#b2832e" : "#5d7bb3", strokeWidth: 1.6 } })), ...references.map(edge => ({ id: `reference:${referenceKey(edge)}`, source: edge.source, target: edge.target, type: "smoothstep", label: zh ? (edge.excluded ? "已排除" : "引用") : (edge.excluded ? "Excluded" : "Reference"), style: { stroke: edge.excluded ? "#8a8d94" : "#288b73", strokeWidth: 2, strokeDasharray: "6 4", opacity: edge.excluded ? 0.5 : 1 } }))];
   const style = Object.fromEntries(Object.entries(snapshot.theme?.colors ?? {}).filter(([, value]) => value !== undefined).map(([key, value]) => [`--mu-${key}`, value])) as CSSProperties;
   for (const source of data.materialSources ?? []) {
     const materialId = `standalone:${source.attachmentId}`, target = `${source.sessionId}:${source.messageId}`;

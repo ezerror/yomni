@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { compileNativeContext, validateNativeReferences } from "../src/native-references";
+import { compileNativeContext, validateNativeReferences, graphContextTargets } from "../src/native-references";
 import type { NativeReference } from "../src/types";
 const reference = (source: string, target: string): NativeReference => ({ source, target, depth: "node", excluded: false });
 
@@ -24,6 +24,25 @@ test("reference cycles include native structural ancestry; exclusion removes con
   expect(() => validateNativeReferences(["a", "b"], chain, [reference("b", "a")])).toThrow("cycle");
   expect(() => validateNativeReferences(["a", "b"], chain, [{ ...reference("b", "a"), excluded: true }])).not.toThrow();
   expect(() => validateNativeReferences(["a", "b"], [], [reference("a", "b"), reference("a", "b")])).toThrow("Duplicate");
+});
+
+test("native ancestry is selected explicitly and a reference can exclude or shorten a chain", () => {
+  const turns = ["a", "b", "c"].map(id => ({ id, sessionId: "s", question: `Question ${id}`, answer: `Answer ${id}`, messageIds: [id], running: false, truncated: false }));
+  const chain = [{ source: "s:a", target: "s:b" }, { source: "s:b", target: "s:c" }];
+  expect(compileNativeContext(turns, chain, [], "s:c").nodeIds).toEqual(["s:a", "s:b", "s:c"]);
+  expect(compileNativeContext(turns, chain, [{ ...reference("s:b", "s:c"), excluded: true }], "s:c").nodeIds).toEqual(["s:c"]);
+  expect(compileNativeContext(turns, chain, [reference("s:b", "s:c")], "s:c").nodeIds).toEqual(["s:b", "s:c"]);
+});
+
+test("compiled descendants retain graph control after references are removed", () => {
+  const turns = ["a", "b", "c"].map(id => ({ id, sessionId: "s", question: id, answer: id, messageIds: [id], running: false, truncated: false, ...(id === "b" ? { compiled: true } : {}) }));
+  expect(graphContextTargets(turns, [{ source: "s:b", target: "s:c" }], [])).toEqual(["s:b", "s:c"]);
+  expect(graphContextTargets(turns.map(turn => ({ ...turn, compiled: false })), [{ source: "s:b", target: "s:c" }], [{ ...reference("s:a", "s:b"), excluded: true }])).toEqual(["s:b", "s:c"]);
+});
+
+test("selected tool evidence is retained as data, never silently dropped from a full turn", () => {
+  const turn = { id: "user", sessionId: "s", question: "Read evidence", answer: "Conclusion", messageIds: ["user", "tool"], running: false, truncated: false, toolEvidence: [{ messageId: "tool", text: "AUTHORITATIVE_TOOL_FACT" }] };
+  expect(compileNativeContext([turn], [], [], "s:user").text).toContain("Tool evidence (tool):\nAUTHORITATIVE_TOOL_FACT");
 });
 
 test("attachment-bearing evidence cannot silently become a text-only reference", () => {

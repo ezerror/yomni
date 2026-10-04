@@ -2,6 +2,21 @@ import type { NativeReference } from "./types";
 import type { NativeTurn } from "./native-turns";
 import { turnKey } from "./project-map";
 
+function contextEdges(structural: readonly { source: string; target: string }[], references: readonly NativeReference[]) {
+  const overrides = new Set(references.map(edge => JSON.stringify([edge.source, edge.target])));
+  return [...structural.filter(edge => !overrides.has(JSON.stringify([edge.source, edge.target]))).map(edge => ({ ...edge, depth: "full" as const })), ...references.filter(edge => !edge.excluded)];
+}
+
+/** Keep descendants on the graph path, including after a reference is removed. */
+export function graphContextTargets(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[]): string[] {
+  const targets = new Set([...references.map(edge => edge.target), ...turns.filter(turn => turn.compiled).map(turnKey)]);
+  const queue = [...targets];
+  for (let index = 0; index < queue.length; index++) for (const edge of structural.filter(edge => edge.source === queue[index])) {
+    if (!targets.has(edge.target)) { targets.add(edge.target); queue.push(edge.target); }
+  }
+  return [...targets];
+}
+
 export function validateNativeReferences(nodeIds: readonly string[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[]): void {
   if (references.length > 2000) throw new Error("Reference limit exceeded");
   const known = new Set(nodeIds), identities = new Set<string>();
@@ -13,7 +28,7 @@ export function validateNativeReferences(nodeIds: readonly string[], structural:
     identities.add(identity);
   }
   const outgoing = new Map<string, string[]>();
-  for (const edge of [...structural, ...references.filter(edge => !edge.excluded)]) {
+  for (const edge of contextEdges(structural, references)) {
     if (!known.has(edge.source) || !known.has(edge.target)) continue;
     outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), edge.target]);
   }
@@ -37,19 +52,18 @@ export function selectNativeContext(turns: readonly NativeTurn[], structural: re
   validateNativeReferences([...byId.keys()], structural, references);
   if (!byId.has(targetId)) throw new Error("Node source no longer exists");
   const selected = new Set<string>(), expanded = new Set<string>();
+  const edges = contextEdges(structural, references);
   const visit = (id: string, full: boolean) => {
     selected.add(id);
     if (!full || expanded.has(id)) return;
     expanded.add(id);
-    for (const edge of structural.filter(edge => edge.target === id)) visit(edge.source, true);
-    for (const edge of references.filter(edge => edge.target === id && !edge.excluded)) visit(edge.source, edge.depth === "full");
+    for (const edge of edges.filter(edge => edge.target === id)) visit(edge.source, edge.depth === "full");
   };
-  selected.add(targetId);
-  for (const edge of references.filter(edge => edge.target === targetId && !edge.excluded)) visit(edge.source, edge.depth === "full");
+  visit(targetId, true);
   const ordered: string[] = [], emitted = new Set<string>();
   const emit = (id: string) => {
     if (emitted.has(id) || !selected.has(id)) return;
-    for (const edge of [...structural, ...references.filter(edge => !edge.excluded)].filter(edge => edge.target === id)) emit(edge.source);
+    for (const edge of edges.filter(edge => edge.target === id)) emit(edge.source);
     emitted.add(id); ordered.push(id);
   };
   for (const id of selected) emit(id);
@@ -69,7 +83,8 @@ export function compileNativeContext(turns: readonly NativeTurn[], structural: r
       if (evidence.id !== attachment.id || evidence.name !== attachment.name || !/^[0-9a-f]{64}$/.test(evidence.revision) || evidence.truncated || !evidence.text.trim()) throw new Error("Native attachment evidence is incomplete or changed");
       return `Material: ${evidence.name}\nSource revision: ${evidence.revision}\n${evidence.text}`;
     });
-    return `Question:\n${turn.question}\n\nAnswer:\n${turn.answer}${materials.length ? "\n\n" + materials.join("\n\n") : ""}`;
+    const tools = turn.toolEvidence?.map(evidence => `Tool evidence (${evidence.messageId}):\n${evidence.text}`).join("\n\n");
+    return `Question:\n${turn.question}\n\nAnswer:\n${turn.answer}${tools ? "\n\n" + tools : ""}${materials.length ? "\n\n" + materials.join("\n\n") : ""}`;
   }).join("\n\n---\n\n");
   if (text.length > 40000) throw new Error("Node context exceeds budget");
   return { text, nodeIds: ordered };

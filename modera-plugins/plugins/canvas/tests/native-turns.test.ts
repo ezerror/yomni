@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import { nativeTurns, nativeTurnTitle } from "../src/native-turns";
 
+test("compiled input projects the original question rather than recursively copying prior context", () => {
+  const turns = nativeTurns({ sessionId: "s", omittedMessages: 0, messages: [
+    { id: "user", role: "user", text: "New question\n\n[Context: old parent]\nEXCLUDED_EVIDENCE", inputText: "New question" },
+    { id: "answer", role: "assistant", text: "Complete answer" },
+  ] });
+  expect(turns[0]?.question).toBe("New question");
+  expect(turns[0]?.answer).toBe("Complete answer");
+});
+
 test("persisted active runs mark only their exact question even without a live stream", () => {
   const messages = [{ id: "first", role: "user" as const, text: "First" }, { id: "next", role: "user" as const, text: "Next" }];
   for (const status of ["starting", "running", "pause-requested"] as const) {

@@ -4,7 +4,7 @@ export interface NativeTranscript {
   run?: { startMessageId?: string; model?: string; status: "starting" | "running" | "pause-requested" | "paused" | "completed" | "cancelled" | "failed" | "interrupted" };
   branchedFrom?: { sessionId: string; messageId: string; inheritedUserMessageIds: readonly string[] };
   sessionId: string;
-  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; model?: string; outcome?: "completed" | "cancelled" | "failed"; truncated?: boolean; attachments?: readonly NativeAttachment[] }[];
+  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; inputText?: string; model?: string; outcome?: "completed" | "cancelled" | "failed"; truncated?: boolean; attachments?: readonly NativeAttachment[] }[];
   live?: { text: string; thinking: string; runId: string };
   omittedMessages: number;
 }
@@ -16,7 +16,9 @@ export interface NativeTurn {
   attachments?: readonly NativeAttachment[];
   models?: readonly string[];
   toolCount?: number;
+  toolEvidence?: { messageId: string; text: string }[];
   actor?: NativeTranscript["actor"];
+  compiled?: boolean;
 }
 
 /** Compact label only; never replace the full question used by native context compilation. */
@@ -31,13 +33,17 @@ export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
   let current: NativeTurn | undefined;
   for (const message of transcript.messages) {
     if (message.role === "user") {
-      current = { id: message.id, sessionId: transcript.sessionId, question: message.text, answer: "", messageIds: [message.id], running: false, truncated: !!message.truncated };
+      current = { id: message.id, sessionId: transcript.sessionId, question: message.inputText ?? message.text, answer: "", messageIds: [message.id], running: false, truncated: !!message.truncated };
+      if (message.inputText !== undefined) current.compiled = true;
       if (message.attachments?.length) current.attachments = message.attachments;
       if (transcript.actor) current.actor = transcript.actor;
       turns.push(current);
     } else if (current) {
       current.messageIds.push(message.id);
-      if (message.role === "tool") current.toolCount = (current.toolCount ?? 0) + 1;
+      if (message.role === "tool") {
+        current.toolCount = (current.toolCount ?? 0) + 1;
+        if (message.text) (current.toolEvidence ??= []).push({ messageId: message.id, text: message.text });
+      }
       if (message.role === "assistant" && message.text) current.answer += `${current.answer ? "\n\n" : ""}${message.text}`;
       if (message.role === "assistant" && message.outcome) current.outcome = message.outcome;
       if (message.role === "assistant" && message.model) current.models = [...new Set([...(current.models ?? []), message.model])];

@@ -7,7 +7,7 @@ import { restoreNativeDisplay, updateNativeDisplay } from "./native-display-hist
 import type { NativeTranscript } from "./native-turns";
 import { nativeTurns, nativeTurnTitle } from "./native-turns";
 import { projectMap, turnKey } from "./project-map";
-import { compileNativeContext, selectNativeContext, validateNativeReferences, type NativeAttachmentEvidence } from "./native-references";
+import { compileNativeContext, selectNativeContext, validateNativeReferences, graphContextTargets, type NativeAttachmentEvidence } from "./native-references";
 import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
 import { NativeRoleTasks, type NativeRole } from "./native-role-tasks";
 
@@ -37,7 +37,8 @@ export const activate: PluginModule["activate"] = async host => {
         const text = (previous?.text ?? "") + part.text;
         const attachments = part.attachments ?? previous?.attachments;
         const model = part.model ?? previous?.model;
-        messages.set(part.id, { id: part.id, role: part.role, text, ...(model ? { model } : {}), ...(part.outcome ? { outcome: part.outcome } : {}), ...(attachments?.length ? { attachments } : {}) });
+        const inputText = part.inputText ?? previous?.inputText;
+        messages.set(part.id, { id: part.id, role: part.role, text, ...(inputText !== undefined ? { inputText } : {}), ...(part.inputTruncated || previous?.truncated ? { truncated: true } : {}), ...(model ? { model } : {}), ...(part.outcome ? { outcome: part.outcome } : {}), ...(attachments?.length ? { attachments } : {}) });
         bytes += part.text.length;
       }
       if (++pages > 100 || bytes > 1000000 || messages.size > 1000) throw new Error("Canvas history display exceeds budget");
@@ -49,7 +50,7 @@ export const activate: PluginModule["activate"] = async host => {
   async function resolveNode(resourceId: string | undefined, context: ToolContext) {
     const source = z.object({ canvasId: z.string().min(1).max(200), sessionId: z.string().min(1).max(200), messageId: z.string().min(1).max(200) }).strict().parse(JSON.parse(resourceId ?? "{}"));
     const canvas = (await store.read()).nativeCanvases?.find(item => item.id === source.canvasId && item.projectId === context.projectId);
-    if (!canvas?.sessionIds.includes(source.sessionId)) throw new Error("Node source unavailable in this project");
+    if (!canvas?.sessionIds.includes(source.sessionId) || canvas.archived) throw new Error("Node source unavailable in this project");
     const transcripts: NativeTranscript[] = [];
     for (const sessionId of canvas.references?.length ? canvas.sessionIds : [source.sessionId]) transcripts.push(await readTranscript(sessionId, context));
     const graph = projectMap(transcripts);
@@ -67,6 +68,9 @@ export const activate: PluginModule["activate"] = async host => {
       }
     }
     const { text } = compileNativeContext(graph.turns, graph.edges, canvas.references ?? [], targetId, attachments);
+    context.signal.throwIfAborted();
+    const current = (await store.read()).nativeCanvases?.find(item => item.id === canvas.id && item.projectId === context.projectId && !item.archived);
+    if (!current || JSON.stringify(current.sessionIds) !== JSON.stringify(canvas.sessionIds) || JSON.stringify(current.references ?? []) !== JSON.stringify(canvas.references ?? [])) throw new Error("Canvas context changed while compiling");
     return { text, title: nativeTurnTitle(graph.turns.find(turn => turn.sessionId === source.sessionId && turn.id === source.messageId)!), revision: createHash("sha256").update(text).digest("hex"), truncated: false };
   }
   async function resolveMaterial(resourceId: string | undefined, context: ToolContext) {
@@ -200,12 +204,17 @@ export const activate: PluginModule["activate"] = async host => {
           return current;
         });
       }
-      for (const target of new Set((map.references ?? []).filter(edge => !edge.excluded).map(edge => edge.target))) {
+      for (const target of graphContextTargets(graph.turns, graph.edges, map.references ?? [])) {
         const turn = graph.turns.find(item => turnKey(item) === target);
         if (!turn) { warnings.push("Reference target unavailable"); continue; }
         try {
           const resourceId = JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id });
-          const compiled = await resolveNode(resourceId, context);
+          const selected = new Set(selectNativeContext(graph.turns, graph.edges, map.references ?? [], target));
+          const needsFiles = graph.turns.some(item => selected.has(turnKey(item)) && item.attachments?.length);
+          const compiled = needsFiles ? await resolveNode(resourceId, context) : (() => {
+            const { text } = compileNativeContext(graph.turns, graph.edges, map.references ?? [], target);
+            return { revision: createHash("sha256").update(text).digest("hex") };
+          })();
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId, title: nativeTurnTitle(turn) || "Canvas node", revision: compiled.revision } });
         } catch (cause) {
           warnings.push(String(cause));

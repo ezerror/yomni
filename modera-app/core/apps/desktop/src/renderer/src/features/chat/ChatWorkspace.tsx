@@ -78,6 +78,8 @@ interface Props {
     content: string,
     selection: ModelSelection,
     attachmentIds?: readonly string[],
+    contextMode?: import("@modera/contracts").StartRunInput["contextMode"],
+    contextInput?: string,
   ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
@@ -423,8 +425,8 @@ export function ChatWorkspace({
   const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
   const activeRoleScope = useRef(workbenchBinding);
   activeRoleScope.current = workbenchBinding;
-  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean) {
-    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds), roleTask: false };
+  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string) {
+    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput), roleTask: false };
     const binding = workbenchBinding;
     if (!binding || !workbenchView?.conversationView?.roleTasks || binding.projectId !== projectId || binding.contributionId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) throw new Error("Role task workspace changed");
     const receipt = await window.modera.plugins.startRoleTask({ id: binding.contributionId, projectId, sessionId: "", locale: i18n.language }, {
@@ -512,6 +514,8 @@ export function ChatWorkspace({
           selection,
           sendingAttachments.map((item) => item.id),
           !conversation,
+          graphReference ? "compiled" : undefined,
+          graphReference ? content : undefined,
         );
         if (started.roleTask && "roleScope" in started) { startedRoleSession = started.sessionId; await openStartedRole(started.sessionId, started.roleScope); }
       }
@@ -816,7 +820,7 @@ export function ChatWorkspace({
                         await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
                       } else if (workbenchView) {
                         setDetailOpen(true);
-                        try { await onSend(resolvedPrompt, selection, []); }
+                        try { await onSend(resolvedPrompt, selection, [], graphReference ? "compiled" : undefined, graphReference ? prompt : undefined); }
                         catch (cause) {
                           await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
                           throw cause;

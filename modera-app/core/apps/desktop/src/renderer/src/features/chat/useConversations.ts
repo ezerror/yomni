@@ -135,6 +135,8 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     content: string,
     selection: ModelSelection,
     attachmentIds: readonly string[] = [],
+    contextMode?: import("@modera/contracts").StartRunInput["contextMode"],
+    contextInput?: string,
   ): Promise<{ sessionId: string; runId: string }> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
@@ -148,6 +150,8 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
       content,
       selection,
       attachmentIds,
+      ...(contextMode ? { contextMode } : {}),
+      ...(contextInput !== undefined ? { contextInput } : {}),
     });
     if (
       version === selectionVersion.current &&
