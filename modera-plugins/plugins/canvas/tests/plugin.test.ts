@@ -6,7 +6,7 @@ import type { PluginContext, ToolContext, HistoryConversationPage } from "@moder
 import { activate } from "../src/index";
 import { CanvasStore } from "../src/store";
 
-async function setup() {
+async function setup(withRoles = false) {
   const path = await mkdtemp(join(tmpdir(), "modera-project-canvas-"));
   const controller = new AbortController();
   onTestFinished(async () => { controller.abort(); await rm(path, { recursive: true, force: true }); });
@@ -19,13 +19,41 @@ async function setup() {
     if (!record || record.projectId !== context.projectId) throw new Error("History source unavailable");
     return { sessionId: command.sessionId, title: command.sessionId, revision: "v1", messages: record.messages.map(message => ({ ...message, createdAt: "now", offset: 0, nextOffset: null })), nextCursor: null, historical: true };
   }) };
-  const scheduling = { startRole: vi.fn() };
-  const host = { storagePath: path, history, scheduling, signal: controller.signal, invalidateUi: vi.fn() } as unknown as PluginContext;
+  const selection = { profileId: "profile", model: "model", reasoningEffort: "medium" as const };
+  const scheduling = { startRole: vi.fn(async () => {
+    records.set("role-session", { projectId: "p", messages: [{ id: "role-question", role: "user", text: "Implement task" }] });
+    return { runId: "role-run" };
+  }), ...(withRoles ? {
+    target: vi.fn(async () => ({ projectId: "p", sessionId: "", selection })),
+    prepare: vi.fn(async () => ({ projectId: "p", sessionId: "role-session", selection })),
+    inspect: vi.fn(async () => ({ busy: false, outcome: "completed" })),
+  } : {}) };
+  if (withRoles) {
+    const original = history.execute.getMockImplementation()!;
+    history.execute.mockImplementation(async (command, context) => ({ ...await original(command, context), ...(command.sessionId === "role-session" ? { run: { status: "running" as const, startMessageId: "role-question" } } : {}) }));
+  }
+  const roleCatalog = vi.fn(async () => ({ roles: [{ id: "worker", name: "Worker", description: "Implementation", enabled: true, prompt: "Private policy" }, { id: "off", name: "Disabled", description: "Hidden", enabled: false, prompt: "Hidden policy" }] }));
+  const host = { storagePath: path, history, scheduling, signal: controller.signal, invalidateUi: vi.fn(), ...(withRoles ? { services: { "modera.subagents.roles": { call: roleCatalog } } } : {}) } as unknown as PluginContext;
   const module = await activate(host), ui = module!.ui![0]!;
   const context = { projectId: "p", sessionId: "", runId: "ui", signal: controller.signal } as ToolContext;
   const render = (sessionId = "", projectId = "p") => ui.render({ id: ui.id, projectId, sessionId, locale: "en" }, { ...context, projectId, sessionId });
-  return { path, host, module, ui, render, context, records, history, scheduling };
+  return { path, host, module, ui, render, context, records, history, scheduling, roleCatalog, selection };
 }
+
+test("public workbench role hooks use the shared catalog and mount the real native session", async () => {
+  const f = await setup(true), initial = await f.render();
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  expect(f.ui.conversationView?.roleTasks).toBe(true);
+  expect(f.ui.requiredPermissions).toEqual(expect.arrayContaining(["runs.schedule", "runs.delegate"]));
+  expect(await f.ui.roleTasks!.catalog(request, f.context)).toEqual([{ id: "worker", name: "Worker", description: "Implementation" }]);
+  const receipt = await f.ui.roleTasks!.start({ workspaceKey: initial.conversationView!.workspaceKey!, roleId: "worker", content: "Implement task", selection: f.selection }, request, f.context);
+  expect(receipt).toEqual({ sessionId: "role-session", runId: "role-run", messageId: "role-question" });
+  expect(f.roleCatalog).toHaveBeenCalledWith("catalog", {}, { projectId: "p", signal: f.context.signal });
+  expect(f.scheduling.startRole).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "role-session" }), expect.objectContaining({ prompt: "Private policy" }), "Implement task", expect.any(AbortSignal), { workflowTools: ["ask_user_question"] });
+  const refreshed = await f.render();
+  expect((refreshed.data as any).transcripts[0].sessionId).toBe("role-session");
+  expect(JSON.stringify(refreshed)).not.toContain("Private policy");
+});
 test("has one project workbench and no conversation-topbar entry or separate executor", async () => {
   const fixture = await setup();
   expect(fixture.module!.ui).toHaveLength(1);

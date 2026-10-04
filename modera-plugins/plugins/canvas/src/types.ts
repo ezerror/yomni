@@ -29,8 +29,9 @@ export interface NativeDisplayState { positions: ProjectMap["positions"]; collap
 export type NativeMaterialSummary = { state: "queued" | "claimed" } | { state: "started"; sessionId: string; messageId: string } | { state: "attention"; error: string; source?: NativeMaterialSource };
 export interface NativeMaterial { attachmentId: string; x: number; y: number; summary?: NativeMaterialSummary }
 export interface NativeMaterialSource { attachmentId: string; sessionId: string; messageId: string; revision: string }
+export interface NativeRoleStartup { id: string; roleId: string; roleName: string; state: "preparing" | "prepared" | "started" | "attention"; createdAt: number; target?: ScheduledRunTarget; runId?: string; messageId?: string; error?: string }
 export interface NativeCanvas extends ProjectMap { id: string; title: string; createdAt: number; updatedAt: number; archived: boolean; autoSummarize?: boolean; materials?: NativeMaterial[]; materialSources?: NativeMaterialSource[]; undoDisplay?: NativeDisplayState[]; redoDisplay?: NativeDisplayState[]; viewport?: { x: number; y: number; zoom: number }; references?: NativeReference[]; pendingContinuation?: { source: string; x: number; y: number; knownNodeIds: string[] } }
-export interface CanvasState { version: 1; documents: CanvasDocument[]; nativeLayouts?: NativeLayout[]; projectMaps?: ProjectMap[]; nativeCanvases?: NativeCanvas[]; activeCanvases?: { projectId: string; canvasId: string }[] }
+export interface CanvasState { version: 1; documents: CanvasDocument[]; nativeLayouts?: NativeLayout[]; projectMaps?: ProjectMap[]; nativeCanvases?: NativeCanvas[]; activeCanvases?: { projectId: string; canvasId: string }[]; roleStartups?: { canvasId: string; projectId: string; startup: NativeRoleStartup }[] }
 export interface CanvasPreview { prompt: string; context: ScheduledContextInput; hash: string; estimatedTokens: number; warnings: string[] }
 export interface CanvasExecutionView extends Omit<CanvasExecution, "input" | "prompt"> {}
 export interface CanvasDocumentView extends Omit<CanvasDocument, "undo" | "redo" | "runs"> {

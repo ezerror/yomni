@@ -9,6 +9,7 @@ import { nativeTurns, nativeTurnTitle } from "./native-turns";
 import { projectMap, turnKey } from "./project-map";
 import { compileNativeContext, selectNativeContext, validateNativeReferences, type NativeAttachmentEvidence } from "./native-references";
 import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
+import { NativeRoleTasks, type NativeRole } from "./native-role-tasks";
 
 export const activate: PluginModule["activate"] = async host => {
   if (!host.history) throw new Error("Native history capability required");
@@ -83,6 +84,14 @@ export const activate: PluginModule["activate"] = async host => {
     if (text.length > 40000) throw new Error("Material context exceeds budget");
     return { title: evidence.attachment.name, text, revision: createHash("sha256").update(text).digest("hex"), truncated: false };
   }
+  const roleService = host.services?.["modera.subagents.roles"];
+  const roleTasks = roleService && host.scheduling?.target && host.scheduling.prepare && host.scheduling.startRole
+    ? new NativeRoleTasks(store, host.scheduling, async context => {
+      const result = await roleService.call("catalog", {}, { projectId: context.projectId!, signal: context.signal }) as { roles: readonly NativeRole[] };
+      context.signal.throwIfAborted();
+      if (!Array.isArray(result.roles) || result.roles.length > 100) throw new Error("Agent role catalog unavailable");
+      return result.roles;
+    }, readTranscript, () => host.invalidateUi?.()) : undefined;
   return { composer: [{
     id: "modera.canvas.nodes", title: "Canvas nodes", kind: "mentionProvider", aliases: ["canvas", "node"], requiredPermissions: ["history.read", "storage.read"],
     async search(request, context) {
@@ -140,8 +149,12 @@ export const activate: PluginModule["activate"] = async host => {
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
-    conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", sessionMountAction: "sessions.mount", locales: { "zh-CN": { title: "画布" } } },
-    requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate"],
+    conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", sessionMountAction: "sessions.mount", ...(roleTasks ? { roleTasks: true } : {}), locales: { "zh-CN": { title: "画布" } } },
+    requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate", ...(roleTasks ? ["runs.schedule" as const, "runs.delegate" as const] : [])],
+    ...(roleTasks ? { roleTasks: {
+      catalog: (_request, context) => roleTasks.catalog(context),
+      start: (input, _request, context) => roleTasks.start(input, context),
+    } } : {}),
     actionLimits: { maxValueChars: 400000 }, actions: ["sessions.mount", "materials.skip", "materials.auto", "materials.claim", "materials.attention", "materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
@@ -162,6 +175,8 @@ export const activate: PluginModule["activate"] = async host => {
         map = saved.nativeCanvases!.find(item => item.id === saved.activeCanvases!.find(entry => entry.projectId === context.projectId)!.canvasId)!;
       }
       const transcripts: NativeTranscript[] = [], warnings: string[] = [];
+      const roleStartup = saved.roleStartups?.find(item => item.canvasId === map!.id && item.projectId === context.projectId)?.startup;
+      if (roleStartup?.state === "attention") warnings.push(`Role startup requires review: ${roleStartup.roleName}. ${roleStartup.error ?? ""}`);
       let budget = 0;
       for (const sessionId of map.sessionIds) {
         try {
@@ -201,6 +216,11 @@ export const activate: PluginModule["activate"] = async host => {
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
+      if (action.id === "roles.recover") {
+        if (!roleTasks) throw new Error("Native role execution unavailable");
+        const input = z.object({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        await roleTasks.recover(input.canvasId, context); return;
+      }
       if (action.id === "sessions.mount") {
         const input = z.object({ canvasId: z.string().min(1).max(200), sessionIds: z.array(z.string().min(1).max(200)).min(1).max(8) }).strict().parse(JSON.parse(action.value ?? "{}"));
         if (new Set(input.sessionIds).size !== input.sessionIds.length) throw new Error("Duplicate conversation identity");
