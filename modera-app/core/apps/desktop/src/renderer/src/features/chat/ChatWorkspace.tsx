@@ -261,10 +261,10 @@ export function ChatWorkspace({
   const pendingFocus = useRef<{ sessionId: string; messageId: string } | undefined>(undefined);
   const draftMessageId = conversation?.messages.some(message => message.id === focusedNativeMessage && message.role === "user") && (!pendingFocus.current || pendingFocus.current.sessionId === conversation.id)
     ? focusedNativeMessage : conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
-  const nodeDraftScope = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id && draftMessageId
-    ? { contributionId: workbenchView.id, workspaceKey: workbenchBinding.workspaceKey, messageId: draftMessageId } : undefined;
+  const nodeDraftScope = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id
+    ? { contributionId: workbenchView.id, workspaceKey: workbenchBinding.workspaceKey, ...(draftMessageId ? { messageId: draftMessageId } : {}) } : undefined;
   const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences } =
-    useComposerDraft(projectId, conversation?.id, nodeDraftScope);
+    useComposerDraft(projectId, conversation?.id, nodeDraftScope, draftGeneration);
   const [error, setError] = useState("");
   const detailLayout = useWorkbenchDetailLayout(workbenchView ? detailWidthKey(projectId, workbenchView.id) : undefined, i18n.language.startsWith("zh"), setError);
   const [stageWaiting, setStageWaiting] = useState(false);

@@ -1,23 +1,32 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import type { Attachment, ChatMessage, ComposerContextReference } from "@modera/contracts";
 import {
-  composerDraftKey,
-  composerNodeDraftKey,
+  composerScopedDraftKey,
   composerDraftRevision,
   persistQueueDraft,
   readComposerDraft,
+  resetNewComposerDraft,
   restoreFailedDraft,
   updateComposerDraft,
   subscribeComposerDraft,
   type ComposerDraft,
-  type ComposerNodeDraftScope,
+  type ComposerWorkspaceDraftScope,
 } from "../../app/composer-draft-store";
 
 /** Callbacks retain their original key so late uploads cannot overwrite another chat. */
-export function useComposerDraft(projectId: string, sessionId?: string, scope?: ComposerNodeDraftScope) {
-  const key = sessionId && scope ? composerNodeDraftKey(projectId, sessionId, scope) : composerDraftKey(projectId, sessionId);
+export function useComposerDraft(projectId: string, sessionId?: string, scope?: ComposerWorkspaceDraftScope, draftGeneration = 0) {
+  const key = composerScopedDraftKey(projectId, sessionId, scope);
   const revision = composerDraftRevision(key);
   const [, render] = useReducer((value: number) => value + 1, 0);
+  const previousGeneration = useRef({ projectId, draftGeneration });
+  useLayoutEffect(() => {
+    const previous = previousGeneration.current;
+    previousGeneration.current = { projectId, draftGeneration };
+    if (previous.projectId === projectId && previous.draftGeneration !== draftGeneration && !sessionId && scope) {
+      resetNewComposerDraft(projectId, scope);
+      render();
+    }
+  }, [projectId, sessionId, scope?.contributionId, scope?.workspaceKey, draftGeneration]);
   useEffect(() => subscribeComposerDraft(key, render), [key]);
   const draft = readComposerDraft(key);
   const update = (patch: Partial<ComposerDraft>) => {

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { composerDraftKey, composerNodeDraftKey, composerDraftRevision, discardProjectComposerDrafts, persistQueueDraft, readComposerDraft, removeComposerDraft, updateComposerDraft } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
+import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, composerDraftRevision, discardProjectComposerDrafts, persistQueueDraft, readComposerDraft, removeComposerDraft, resetNewComposerDraft, updateComposerDraft } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
 
 function storage() {
   const data = new Map<string, string>();
@@ -7,6 +7,34 @@ function storage() {
   return data;
 }
 const scope = { contributionId: "canvas", workspaceKey: "one", messageId: "u1" };
+
+test("empty canvas drafts stay separate from other canvases and the ordinary home", () => {
+  storage();
+  try {
+    const canvas = { contributionId: "canvas", workspaceKey: "one" };
+    const first = composerScopedDraftKey("empty-canvas", undefined, canvas);
+    const second = composerScopedDraftKey("empty-canvas", undefined, { ...canvas, workspaceKey: "two" });
+    updateComposerDraft(first, { input: "first question" });
+    expect(readComposerDraft(second).input).toBe("");
+    expect(readComposerDraft(composerDraftKey("empty-canvas")).input).toBe("");
+    updateComposerDraft(first, { input: "late completion" });
+    expect(readComposerDraft(second).input).toBe("");
+    const revision = composerDraftRevision(first);
+    updateComposerDraft(second, { input: "keep other canvas" });
+    resetNewComposerDraft("empty-canvas", canvas);
+    expect(readComposerDraft(first).input).toBe("");
+    expect(updateComposerDraft(first, { input: "stale upload" }, revision)).toBe(false);
+    expect(readComposerDraft(second).input).toBe("keep other canvas");
+    expect(composerScopedDraftKey("empty-canvas", "s", scope)).toBe(composerNodeDraftKey("empty-canvas", "s", scope));
+    const sessionDraft = composerScopedDraftKey("empty-canvas", "s", canvas);
+    updateComposerDraft(sessionDraft, { input: "before first turn" });
+    removeComposerDraft("empty-canvas", "s");
+    expect(updateComposerDraft(sessionDraft, { input: "late" })).toBe(false);
+    expect(readComposerDraft(first).input).toBe("");
+    discardProjectComposerDrafts("empty-canvas");
+    expect(updateComposerDraft(first, { input: "late" })).toBe(false);
+  } finally { vi.unstubAllGlobals(); }
+});
 
 test("node drafts isolate canvas and source without changing ordinary conversation drafts", () => {
   storage();
