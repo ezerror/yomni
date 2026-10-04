@@ -34,6 +34,8 @@ export interface HistoryConversationPage {
     readonly outcome?: import("./session").ChatMessage["outcome"];
     readonly model?: string;
     readonly text: string;
+    readonly inputText?: string;
+    readonly inputTruncated?: boolean;
     readonly createdAt: string;
     readonly offset: number;
     readonly nextOffset: number | null;

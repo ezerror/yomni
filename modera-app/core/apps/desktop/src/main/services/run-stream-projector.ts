@@ -36,6 +36,7 @@ export class RunStreamProjector {
     private readonly acceptExternalTool: (
       event: Extract<AgentEvent, { type: "external-tool" }>,
     ) => Promise<void>,
+    private readonly persistContextCheckpoint = true,
   ) {
     this.metrics = new RunMetricsTracker(
       model,
@@ -105,7 +106,7 @@ export class RunStreamProjector {
         runId: this.runId,
       });
     } else if (event.type === "context-compacted") {
-      await this.store.saveContextCheckpoint(this.sessionId, event.checkpoint);
+      if (this.persistContextCheckpoint) await this.store.saveContextCheckpoint(this.sessionId, event.checkpoint);
       await this.publish({
         type: "run.compaction",
         state: "completed",

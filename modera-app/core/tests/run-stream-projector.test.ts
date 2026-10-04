@@ -11,7 +11,7 @@ const user = {
   createdAt: new Date(0).toISOString(),
 } satisfies ChatMessage;
 
-function harness(external = false) {
+function harness(external = false, persistCheckpoint = true) {
   const order: string[] = [];
   const store = {
     updateRunDraft: vi.fn(async () => {
@@ -42,11 +42,18 @@ function harness(external = false) {
     store as never,
     publish,
     acceptExternalTool,
+    persistCheckpoint,
   );
   return { projector, order, store, publish, acceptExternalTool };
 }
 
 describe("RunStreamProjector", () => {
+  it("compiled-run compaction cannot overwrite the native-history checkpoint", async () => {
+    const { projector, store, publish } = harness(false, false);
+    await projector.accept({ type: "context-compacted", checkpoint: { version: 1, throughMessageId: "user", summary: "Selected graph only", createdAt: "now" } });
+    expect(store.saveContextCheckpoint).not.toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ type: "run.compaction", state: "completed" }));
+  });
   it("persists step messages before publishing and resets the visible draft", async () => {
     const { projector, order, store } = harness();
     await projector.accept({ type: "message-phase", phase: "commentary" });

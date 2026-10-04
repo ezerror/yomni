@@ -15,6 +15,7 @@ import type { RunEventPublisher } from "./run-event-publisher";
 import type { RunObservationService } from "./run-observation-service";
 import type { RunRegistry } from "./run-registry";
 import { RunStreamProjector } from "./run-stream-projector";
+import { selectRunContext } from "./run-context";
 import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
 
@@ -55,6 +56,7 @@ export class RunExecutionService {
     controller: AbortController,
     workspacePath?: string,
   ): Promise<void> {
+    const context = selectRunContext(messages);
     const cliTools = new CliToolProjection(
       input.sessionId,
       runId,
@@ -67,11 +69,12 @@ export class RunExecutionService {
       input.sessionId,
       runId,
       input.selection.model,
-      messages,
+      context.messages,
       profile.connection?.kind === "agent",
       this.conversations,
       (event) => this.events.publish(event),
       (event) => cliTools.accept(event),
+      !context.compiled,
     );
     let changes:
       | Awaited<ReturnType<import("@modera/contracts").BeginRunChanges>>
@@ -139,11 +142,11 @@ export class RunExecutionService {
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
       for await (const event of loop.run({
-        ...(checkpoint ? { contextCheckpoint: checkpoint } : {}),
+        ...(checkpoint && !context.compiled ? { contextCheckpoint: checkpoint } : {}),
         projectId: input.projectId,
         sessionId: input.sessionId,
         runId,
-        messages,
+        messages: context.messages,
         tools: [],
         ...(workspacePath ? { workspacePath } : {}),
         signal: controller.signal,

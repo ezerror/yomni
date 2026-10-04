@@ -53,6 +53,9 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  /** Persisted input boundary, separate from the retained conversation history. */
+  readonly contextMode?: "compiled";
+  readonly contextInput?: string;
   /** Host-generated selected-context audit; metadata is not injected into the model. */
   readonly selectedContext?: import("./plugin-scheduling").ScheduledContextManifest;
   readonly delegationReport?: import("./plugin-delegation").DelegationReportSource;

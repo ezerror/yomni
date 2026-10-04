@@ -15,6 +15,8 @@ export const conversationUpdateSchema = z.object({
 export { saveModelProfileSchema, profileEnabledSchema, duplicateProfileSchema, discoverModelsSchema } from "./model-schemas";
 
 export const startRunSchema = z.object({
+  contextMode: z.literal("compiled").optional(),
+  contextInput: z.string().max(100000).optional(),
   attachmentIds: z.array(idSchema).max(8).default([]),
   projectId: z.string().min(1).max(80),
   sessionId: idSchema,

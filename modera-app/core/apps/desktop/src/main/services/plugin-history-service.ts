@@ -189,13 +189,14 @@ export class PluginHistoryService implements PluginHistoryApi {
       // Large tool arguments are represented by an explicit unavailable fact, never silent truncation.
       const boundedTools = tools && JSON.stringify(tools).length > 10000 ? tools.map(call => ({ ...call, input: { unavailable: "Tool arguments exceed export budget" } })) : tools;
       messages.push({ id: message.id, role: message.role, text: part, createdAt: message.createdAt, offset, nextOffset,
+        ...(offset === 0 && message.role === "user" && message.contextInput !== undefined ? { inputText: redact(message.contextInput).slice(0, 4000), inputTruncated: redact(message.contextInput).length > 4000 } : {}),
         ...(message.outcome ? { outcome: message.outcome } : {}),
         ...(offset === 0 && message.role === "assistant" && displayModel(message.metrics?.model) ? { model: redact(displayModel(message.metrics?.model)!) } : {}),
         ...(message.toolCallId ? { toolCallId: message.toolCallId } : {}),
         ...(boundedTools ? { tools: boundedTools } : {}),
         ...(offset === 0 && message.attachments ? { attachments: message.attachments.map(file => ({ id: file.id, name: redact(file.name), mimeType: file.mimeType, size: file.size })) } : {}),
       });
-      budget += part.length + JSON.stringify(boundedTools ?? []).length;
+      budget += part.length + JSON.stringify(boundedTools ?? []).length + (offset === 0 ? Math.min(message.contextInput?.length ?? 0, 4000) : 0);
       if (nextOffset !== null) { offset = nextOffset; break; }
       offset = 0;
     }

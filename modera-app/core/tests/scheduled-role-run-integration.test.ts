@@ -144,6 +144,46 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
   };
 }
 
+test("compiled role followups exclude old history and checkpoints but retain native records and role policy", async () => {
+  const h = await harness();
+  try {
+    const seed = await h.api.startRole(h.target, role, "UNSELECTED_HISTORY", h.lifetime.signal);
+    await h.settle(seed.runId);
+    const previous = (await h.conversations.get(h.target.sessionId as SessionId))!;
+    await h.conversations.saveContextCheckpoint(previous.id, { version: 1, throughMessageId: previous.messages.at(-1)!.id, summary: "UNSELECTED_CHECKPOINT", createdAt: new Date().toISOString() });
+    const before = h.requests.length;
+    const content = "Graph question\n\n[Context: chosen parent]\nSELECTED_EVIDENCE";
+    const followup = await h.service.start({ projectId: h.target.projectId, sessionId: previous.id, selection, content, contextMode: "compiled", contextInput: "Graph question" });
+    await h.settle(followup.runId);
+    const requests = h.requests.slice(before);
+    expect(requests.length).toBeGreaterThan(1);
+    for (const request of requests) {
+      const serialized = JSON.stringify(request.messages);
+      expect(serialized).toContain("SELECTED_EVIDENCE");
+      expect(serialized).toContain("ROLE_POLICY_MARKER");
+      expect(serialized).not.toContain("UNSELECTED_HISTORY");
+      expect(serialized).not.toContain("UNSELECTED_CHECKPOINT");
+      expect(request.messages.filter(message => message.role === "user")).toHaveLength(1);
+    }
+    const persisted = (await h.repository.get(previous.id))!;
+    expect(persisted.messages.some(message => message.content === "UNSELECTED_HISTORY")).toBe(true);
+    expect(persisted.messages.find(message => message.content === content)).toMatchObject({ contextMode: "compiled", contextInput: "Graph question" });
+    expect(persisted.contextCheckpoint?.summary).toBe("UNSELECTED_CHECKPOINT");
+  } finally { await h.dispose(); }
+});
+
+test("external agents and mismatched original input cannot silently bypass compiled context", async () => {
+  const h = await harness();
+  try {
+    const conversation = await h.conversations.create("project");
+    const input = { projectId: "project", sessionId: conversation.id, selection, content: "Graph question", contextMode: "compiled" as const };
+    await expect(h.service.start({ ...input, contextInput: "Different question" })).rejects.toThrow("original input");
+    await expect(h.service.start({ ...input, selection: { ...selection, profileId: "external" } })).rejects.toThrow("compiled context boundaries");
+    expect((await h.conversations.get(conversation.id))?.messages).toHaveLength(0);
+    expect(h.requests).toHaveLength(0);
+  } finally { await h.dispose(); }
+});
+
 test("parentless role launches enforce a persisted model/prompt/tools snapshot and retrieve only its terminal text after restart", async () => {
   const h = await harness();
   try {

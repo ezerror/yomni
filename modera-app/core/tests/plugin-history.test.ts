@@ -26,6 +26,16 @@ function setup(values: Conversation[]) {
   return { records, history: new PluginHistoryService(service) };
 }
 
+it("exports original compiled input separately, redacted and explicitly bounded", async () => {
+  const value = conversation(id, "p", "Question\n\n[Context: parent]\nEvidence");
+  const { history } = setup([{ ...value, messages: [{ ...value.messages[0]!, contextMode: "compiled", contextInput: "Original question " + "x".repeat(4500) }] }]);
+  const page = await history.execute({ action: "conversation", sessionId: id }, context) as import("@modera/contracts").HistoryConversationPage;
+  expect(page.messages[0]?.text).toContain("[Context: parent]");
+  expect(page.messages[0]?.inputText).toHaveLength(4000);
+  expect(page.messages[0]?.inputText).toMatch(/^Original question/);
+  expect(page.messages[0]?.inputTruncated).toBe(true);
+});
+
 it("exports exact native execution labels without role policy and invalidates identity-changing cursors", async () => {
   const value = conversation(id, "p", "x".repeat(4500));
   const metrics = { model: "actual-model", durationMs: 1, thinkingDurationMs: 0, thinkingTokens: 0, thinkingTokensEstimated: false, usage: { inputTokens: 1, outputTokens: 1 }, usageSource: "provider" as const };

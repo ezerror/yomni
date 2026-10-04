@@ -72,6 +72,9 @@ export class RunStartService {
     if (current?.delegateExecution && (input.selection.profileId !== current.delegateExecution.selection.profileId || input.selection.model !== current.delegateExecution.selection.model || input.selection.reasoningEffort !== current.delegateExecution.selection.reasoningEffort || input.selection.cliReasoning !== current.delegateExecution.selection.cliReasoning))
       throw new Error("Role model selection differs from its persisted execution snapshot");
     const { profile, attachments } = await this.inputs.prepare(input);
+    if (input.contextMode !== undefined && input.contextMode !== "compiled") throw new Error("Invalid run context mode");
+    if (input.contextInput !== undefined && (input.contextMode !== "compiled" || typeof input.contextInput !== "string" || input.contextInput.length > 100000 || !(content === input.contextInput.trim() || content.startsWith(input.contextInput.trim() + "\n\n")))) throw new Error("Invalid compiled context original input");
+    if ((input.contextMode === "compiled" || queued?.contextMode === "compiled") && profile.connection?.kind === "agent") throw new Error("External Agent connections cannot enforce compiled context boundaries");
     if (current?.delegateExecution && profile.connection?.kind === "agent") throw new Error("External Agent connections cannot enforce role restrictions");
     await this.conversations.recoverToolExecution(
       input.sessionId,
@@ -86,6 +89,8 @@ export class RunStartService {
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);
     const message: ChatMessage = queued ?? {
       id: randomUUID(), role: "user", content, createdAt: now,
+      ...(input.contextMode ? { contextMode: input.contextMode } : {}),
+      ...(input.contextInput !== undefined ? { contextInput: input.contextInput.trim() } : {}),
       ...(attachments.length ? { attachments } : {}),
     };
     let conversation;

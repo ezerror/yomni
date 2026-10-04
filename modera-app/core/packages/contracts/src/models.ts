@@ -79,6 +79,10 @@ export interface ModelSelection {
 }
 
 export interface StartRunInput {
+  /** The content already contains selected evidence; do not append native history. */
+  readonly contextMode?: "compiled" | undefined;
+  /** Original question before appending compiled evidence; presentation/provenance only. */
+  readonly contextInput?: string | undefined;
   readonly attachmentIds?: readonly string[];
   readonly projectId: string;
   readonly sessionId: SessionId;
