@@ -9,6 +9,9 @@ const root = fileURLToPath(new URL("../../dist/ui/", import.meta.url));
 const artifacts = fileURLToPath(new URL(`../../../../artifacts/canvas-ui/${new Date().toISOString().replace(/[:.]/g, "-")}/`, import.meta.url));
 await mkdir(artifacts, { recursive: true });
 const source = { sessionId: "source", messages: [{ id: "u1", role: "user", text: "Can context be polluted?" }, { id: "a1", role: "assistant", text: "Select **relevant context** and verify original evidence.\n\n- Keep the source traceable.\n- Exclude unrelated history.\n\n```ts\nconst context = selectedSources;\n```\n\n| Source | Status |\n| --- | --- |\n| Original paper | Verified |" }, { id: "u2", role: "user", text: "How can I verify the sources?" }, { id: "a2", role: "assistant", text: "Inspect the original source material." }] };
+source.actor = { name: "Research reviewer with a deliberately long role name", kind: "role" };
+source.messages[1].model = "research-model-with-a-deliberately-long-identifier";
+source.messages.splice(2, 0, { id: "tool1", role: "tool", text: "Verified source" });
 const branch = { sessionId: "branch", branchedFrom: { sessionId: "source", messageId: "a1", inheritedUserMessageIds: ["copy-u1"] }, messages: [{ id: "copy-u1", role: "user", text: source.messages[0].text }, { id: "copy-a1", role: "assistant", text: source.messages[1].text }, { id: "u3", role: "user", text: "Explain this selected passage." }, { id: "a3", role: "assistant", text: "This is an independent branch, within the same project graph." }] };
 const server = createServer(async (req, res) => {
   try {
@@ -55,6 +58,23 @@ try {
     await expect(page.locator('[data-id="source:u1"] .cv-turn-prose strong')).toHaveText("relevant context");
     await expect(page.locator('[data-id="source:u1"] pre')).toContainText("selectedSources");
     await expect(page.locator('[data-id="source:u1"] table')).toHaveCount(1);
+    const card = page.locator('[data-id="source:u1"]');
+    await expect(card.locator(".cv-turn-model")).toHaveAttribute("title", source.messages[1].model);
+    await expect(card.locator(".cv-turn-actor")).toHaveAttribute("title", source.actor.name);
+    await expect(card.locator(".cv-turn-tools")).toHaveText("1");
+    assert.equal(await card.evaluate(element => {
+      const header = element.querySelector(".cv-turn-meta").getBoundingClientRect();
+      return [...element.querySelectorAll(".cv-turn-meta > *")].some(child => { const r = child.getBoundingClientRect(); return r.left < header.left - 1 || r.right > header.right + 1; });
+    }), false);
+    await card.locator('button[aria-label="Node actions"]').click();
+    await expect(page.getByRole("menu", { name: "Node actions" })).toBeVisible();
+    await page.screenshot({ path: resolve(artifacts, `${name}-node-menu.png`) });
+    await page.getByRole("menuitem", { name: "Collapse node", exact: true }).click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await card.locator('button[aria-label="View tool activity"]').click();
+    await expect.poll(() => page.evaluate(() => window.navigation.at(-1))).toEqual({ messageId: "u1", sessionId: "source" });
     await fold.click();
     await expect(fold).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator(".react-flow__node")).toHaveCount(3);

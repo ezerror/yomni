@@ -15,6 +15,7 @@ export interface NativeTurn {
   thinking?: string;
   attachments?: readonly NativeAttachment[];
   models?: readonly string[];
+  toolCount?: number;
   actor?: NativeTranscript["actor"];
 }
 
@@ -36,6 +37,7 @@ export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
       turns.push(current);
     } else if (current) {
       current.messageIds.push(message.id);
+      if (message.role === "tool") current.toolCount = (current.toolCount ?? 0) + 1;
       if (message.role === "assistant" && message.text) current.answer += `${current.answer ? "\n\n" : ""}${message.text}`;
       if (message.role === "assistant" && message.outcome) current.outcome = message.outcome;
       if (message.role === "assistant" && message.model) current.models = [...new Set([...(current.models ?? []), message.model])];

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, Handle, Position, applyNodeChanges, useReactFlow, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { frontend } from "@modera/plugin-sdk/react";
-import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText, Undo2, Redo2, Sparkles, Cpu, UserRound } from "lucide-react";
-import { Button, Dialog, UiProvider } from "@modera/ui";
+import { Archive, ChevronDown, ChevronRight, GitBranch, LoaderCircle, MessageSquare, Maximize2, Check, Plus, Pencil, Trash2, X, LayoutGrid, Search, ArchiveRestore, FileText, Undo2, Redo2, Sparkles, Cpu, UserRound, Circle, AlertTriangle, Pause, Wrench } from "lucide-react";
+import { Button, Dialog, Menu, UiProvider } from "@modera/ui";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { PluginSurfaceSnapshot, AttachmentExtraction } from "@modera/plugin-sdk";
@@ -106,24 +106,36 @@ function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const folded = (data.collapsed || compact) && !data.turn.running;
   const outcomes = { completed: data.zh ? "已完成" : "Completed", cancelled: data.zh ? "已停止" : "Stopped", failed: data.zh ? "执行失败" : "Failed", interrupted: data.zh ? "执行中断" : "Interrupted", paused: data.zh ? "已暂停" : "Paused" };
   const status = data.turn.running ? (data.zh ? "执行中" : "Running") : data.turn.outcome ? outcomes[data.turn.outcome] : data.turn.answer ? (data.zh ? "已回答" : "Answered") : (data.zh ? "暂无回答" : "No response");
-  return <article className={`cv-turn${selected ? " selected" : ""}${folded ? " folded" : ""}${data.turn.running ? " running" : ""}`}>
+  const failed = data.turn.outcome === "failed" || data.turn.outcome === "interrupted";
+  const StatusIcon = data.turn.running ? LoaderCircle : failed ? AlertTriangle : data.turn.outcome === "paused" ? Pause : data.turn.outcome === "cancelled" ? X : data.turn.answer || data.turn.outcome === "completed" ? Check : Circle;
+  const toggle = () => {
+    if (compact && folded) {
+      const node = flow.getNode(turnKey(data.turn));
+      if (node) void flow.setCenter(node.position.x + 190, node.position.y + 120, { zoom: 1, duration: 180 });
+      if (data.collapsed) data.toggle();
+    } else data.toggle();
+  };
+  return <article className={`cv-turn${selected ? " selected" : ""}${folded ? " folded" : ""}${data.turn.running ? " running" : ""}${failed ? " failed" : ""}`} aria-label={nativeTurnTitle(data.turn)}>
     <Handle type="target" position={Position.Top} />
     <header className="cv-turn-meta">
-      <button type="button" className="cv-icon nodrag" title={data.zh ? (folded ? "展开节点" : "折叠节点") : (folded ? "Expand node" : "Collapse node")} aria-label={data.zh ? "切换节点折叠" : "Toggle node collapse"} aria-expanded={!folded} onClick={event => { event.stopPropagation(); if (compact && folded) { const node = flow.getNode(turnKey(data.turn)); if (node) void flow.setCenter(node.position.x + 190, node.position.y + 120, { zoom: 1, duration: 180 }); if (data.collapsed) data.toggle(); } else data.toggle(); }}>{folded ? <ChevronRight size={15} /> : <ChevronDown size={15} />}</button>
-      <span className="cv-turn-kind">{data.branch ? <GitBranch size={13} /> : <MessageSquare size={13} />}{data.zh ? (data.branch ? "分支" : "对话") : (data.branch ? "Branch" : "Conversation")}</span>
-      <span className={`cv-turn-status${data.turn.running ? " active" : ""}`}>{data.turn.running ? <LoaderCircle size={12} className="cv-spin" /> : data.turn.outcome && data.turn.outcome !== "completed" ? <X size={12} /> : <Check size={12} />}{status}</span>
+      <button type="button" className="cv-icon nodrag" title={data.zh ? (folded ? "展开节点" : "折叠节点") : (folded ? "Expand node" : "Collapse node")} aria-label={data.zh ? "切换节点折叠" : "Toggle node collapse"} aria-expanded={!folded} onClick={event => { event.stopPropagation(); toggle(); }}>{folded ? <ChevronRight size={15} /> : <ChevronDown size={15} />}</button>
+      <span className={`cv-turn-status${data.turn.running ? " active" : ""}${failed ? " error" : ""}`} title={status}><StatusIcon size={12} className={data.turn.running ? "cv-spin" : undefined} /><span>{status}</span></span>
+      <div className="cv-turn-execution">
+        {!!data.turn.models?.length && <span className="cv-turn-model" title={data.turn.models.join(", ")} aria-label={`${data.zh ? "执行模型" : "Execution model"}: ${data.turn.models.join(", ")}`}><Cpu size={12} /><span>{data.turn.models.join(", ")}</span></span>}
+        {data.turn.actor && <span className="cv-turn-actor" title={data.turn.actor.name} aria-label={`${data.zh ? (data.turn.actor.kind === "delegate" ? "子智能体" : "执行角色") : (data.turn.actor.kind === "delegate" ? "Delegate" : "Execution role")}: ${data.turn.actor.name}`}><UserRound size={12} /><span>{data.turn.actor.name}</span></span>}
+      </div>
       <button type="button" className="cv-icon nodrag" title={data.zh ? "查看完整会话" : "Open conversation details"} aria-label={data.zh ? "查看完整会话" : "Open conversation details"} onClick={event => { event.stopPropagation(); data.focus(); }}><Maximize2 size={14} /></button>
+      <Menu className="cv-turn-menu nodrag nopan" label={data.zh ? "节点操作" : "Node actions"} items={[
+        { label: data.zh ? "查看完整会话" : "Open conversation details", icon: Maximize2, onSelect: data.focus },
+        { label: data.zh ? (folded ? "展开节点" : "折叠节点") : (folded ? "Expand node" : "Collapse node"), icon: folded ? ChevronDown : ChevronRight, onSelect: toggle },
+      ]}>{null}</Menu>
     </header>
-    {(data.turn.models?.length || data.turn.actor) && <div className="cv-turn-execution">
-      {!!data.turn.models?.length && <span className="cv-turn-model" title={data.turn.models.join(", ")} aria-label={`${data.zh ? "执行模型" : "Execution model"}: ${data.turn.models.join(", ")}`}><Cpu size={12} /><span>{data.turn.models.join(", ")}</span></span>}
-      {data.turn.actor && <span className="cv-turn-actor" title={data.turn.actor.name} aria-label={`${data.zh ? (data.turn.actor.kind === "delegate" ? "子智能体" : "执行角色") : (data.turn.actor.kind === "delegate" ? "Delegate" : "Execution role")}: ${data.turn.actor.name}`}><UserRound size={12} /><span>{data.turn.actor.name}</span></span>}
-    </div>}
     <h3 title={nativeTurnTitle(data.turn)}>{nativeTurnTitle(data.turn)}</h3>
     {folded ? <p className="cv-turn-excerpt">{data.turn.answer.replace(/[#*`>]/g, "").slice(0, 260) || (data.zh ? "暂无回答" : "No response yet")}</p> : <div className="cv-turn-reading nodrag nopan nowheel">
       {data.turn.thinking && <details className="cv-turn-thinking"><summary>{data.zh ? "思考过程" : "Reasoning"}</summary><p>{data.turn.thinking.slice(0, 1600)}</p></details>}
       {data.turn.answer ? <div className="cv-turn-prose"><ReactMarkdown remarkPlugins={[remarkGfm]}>{data.turn.answer.slice(0, 5000)}</ReactMarkdown></div> : <p className="cv-turn-placeholder">{data.zh ? (data.turn.running ? "正在处理…" : "暂无回答") : (data.turn.running ? "Working…" : "No response yet")}</p>}
     </div>}
-    <footer><span>{data.zh ? `${data.turn.messageIds.length} 条消息` : `${data.turn.messageIds.length} messages`}</span>{data.turn.truncated && <span>{data.zh ? "部分内容" : "Partial content"}</span>}</footer>
+    <footer><span className="cv-turn-kind">{data.branch ? <GitBranch size={12} /> : <MessageSquare size={12} />}{data.zh ? (data.branch ? "分支" : "对话") : (data.branch ? "Branch" : "Conversation")}</span><span>{data.zh ? `${data.turn.messageIds.length} 条消息` : `${data.turn.messageIds.length} messages`}</span>{!!data.turn.toolCount && <button type="button" className="cv-turn-tools nodrag nopan" title={data.zh ? "查看工具过程" : "View tool activity"} aria-label={data.zh ? "查看工具过程" : "View tool activity"} onClick={event => { event.stopPropagation(); data.focus(); }}><Wrench size={12} />{data.turn.toolCount}</button>}{data.turn.truncated && <span>{data.zh ? "部分内容" : "Partial content"}</span>}</footer>
     <Handle type="source" position={Position.Bottom} />
   </article>;
 }
@@ -396,6 +408,10 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     }} onConnect={connection => { if (connection.source && connection.target) void saveReferences([...references, { source: connection.source, target: connection.target, depth: "node", excluded: false }]); }} onEdgeClick={(_event, edge) => setSelectedReference(edge.id.startsWith("reference:") ? edge.id.slice(10) : null)} onPaneClick={() => setSelectedReference(null)} onNodeDoubleClick={(_event, node) => { if (node.type === "turn") focus(node.data.turn); }} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
       const next = nodes.map(item => item.id === node.id ? node : item);
       void saveDisplay("positions", next.map(item => ({ id: item.id, x: item.position.x, y: item.position.y })));
-    }} defaultViewport={viewport} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}><Background gap={24} size={1} /><Controls showInteractive={false} /><MiniMap pannable zoomable onClick={(_event, point) => { void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() }); }} ariaLabel={zh ? "画布缩略图" : "Canvas minimap"} nodeColor={node => node.type === "material" ? "#16a085" : "#6686d9"} maskColor={snapshot.theme?.mode === "dark" ? "#10121499" : "#e8ebef99"} style={{ width: 160, height: 110 }} /></ReactFlow>
+    }} defaultViewport={viewport} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}>
+      <Background gap={24} size={1} />
+      <Controls showInteractive={false} fitViewOptions={{ padding: 0.35, maxZoom: 1 }} />
+      <MiniMap pannable zoomable onClick={(_event, point) => { void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() }); }} ariaLabel={zh ? "画布缩略图" : "Canvas minimap"} nodeColor={node => node.type === "material" ? "#16a085" : "#6686d9"} maskColor={snapshot.theme?.mode === "dark" ? "#10121499" : "#e8ebef99"} style={{ width: 160, height: 110 }} />
+    </ReactFlow>
   </div></UiProvider>;
 }

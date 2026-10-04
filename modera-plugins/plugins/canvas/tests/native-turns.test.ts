@@ -24,6 +24,8 @@ test("native user messages automatically become nodes and assistant/tool activit
   expect(turns.map(turn => turn.id)).toEqual(["q1", "q2"]);
   expect(turns[0]?.messageIds).toEqual(["q1", "a1", "t1", "a2"]);
   expect(turns[0]?.answer).toBe("Progress\n\nAnswer");
+  expect(turns[0]?.toolCount).toBe(1);
+  expect(turns[1]?.toolCount).toBeUndefined();
   expect(turns[1]).toMatchObject({ sessionId: "real", running: true, answer: "Streaming" });
   expect(transcript.messages).toHaveLength(5);
 });
