@@ -86,6 +86,50 @@ test("mounting a branch includes its native ancestors and rejects ancestry cycle
   expect(f.scheduling.startRole).not.toHaveBeenCalled();
 });
 
+test("mount rejects membership changed while reading without overwriting the newer conversation", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const original = f.history.execute.getMockImplementation()!;
+  let release!: () => void, entered!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  f.history.execute.mockImplementation(async (command, context) => {
+    if (command.sessionId === "one") { entered(); await gate; }
+    return original(command, context);
+  });
+  const operation = f.ui.act!({ id: "sessions.mount", value: JSON.stringify({ canvasId: initial.canvasId, sessionIds: ["one"] }) }, f.context, request);
+  const rejected = expect(operation).rejects.toThrow("Canvas changed");
+  try { await started; await f.render("two"); } finally { release(); }
+  await rejected;
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  expect((await reopened.read()).nativeCanvases?.[0]?.sessionIds).toEqual(["two"]);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("switching canvases during a mount keeps the fixed target and does not redirect membership", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const original = f.history.execute.getMockImplementation()!;
+  let release!: () => void, entered!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  f.history.execute.mockImplementation(async (command, context) => { entered(); await gate; return original(command, context); });
+  const operation = f.ui.act!({ id: "sessions.mount", value: JSON.stringify({ canvasId: initial.canvasId, sessionIds: ["one"] }) }, f.context, request);
+  let next: any;
+  try {
+    await started;
+    await f.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "Switched" }) }, f.context, request);
+    next = (await f.render()).data;
+  } finally { release(); }
+  await operation;
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  const state = await reopened.read();
+  expect(state.nativeCanvases?.find(canvas => canvas.id === initial.canvasId)?.sessionIds).toEqual(["one"]);
+  expect(state.nativeCanvases?.find(canvas => canvas.id === next.canvasId)?.sessionIds).toEqual([]);
+  expect(state.activeCanvases?.[0]?.canvasId).toBe(next.canvasId);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
 test("material provenance links persist exact native questions, deduplicate and remain canvas scoped", async () => {
   const f = await setup(), initial = (await f.render("one")).data as any;
   const request = { id: f.ui.id, projectId: "p", sessionId: "one", locale: "en" };
