@@ -1,6 +1,19 @@
 import { expect, test } from "vitest";
 import { nativeTurns, nativeTurnTitle } from "../src/native-turns";
 
+test("persisted active runs mark only their exact question even without a live stream", () => {
+  const messages = [{ id: "first", role: "user" as const, text: "First" }, { id: "next", role: "user" as const, text: "Next" }];
+  for (const status of ["starting", "running", "pause-requested"] as const) {
+    const turns = nativeTurns({ sessionId: "s", messages, omittedMessages: 0, run: { startMessageId: "first", status } });
+    expect(turns.map(turn => turn.running)).toEqual([true, false]);
+  }
+  for (const startMessageId of [undefined, "missing"]) {
+    const turns = nativeTurns({ sessionId: "s", messages, omittedMessages: 0, run: { ...(startMessageId ? { startMessageId } : {}), status: "running" } });
+    expect(turns.every(turn => !turn.running)).toBe(true);
+  }
+  expect(nativeTurns({ sessionId: "s", messages, omittedMessages: 0, run: { startMessageId: "first", status: "paused" } })[0]).toMatchObject({ running: false, outcome: "paused" });
+});
+
 test("native user messages automatically become nodes and assistant/tool activity stays in its turn", () => {
   const transcript = { sessionId: "real", omittedMessages: 0, messages: [
     { id: "q1", role: "user" as const, text: "First" }, { id: "a1", role: "assistant" as const, text: "Progress" },

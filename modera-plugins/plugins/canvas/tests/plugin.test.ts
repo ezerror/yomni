@@ -36,6 +36,56 @@ test("has one project workbench and no conversation-topbar entry or separate exe
   expect(fixture.scheduling.startRole).not.toHaveBeenCalled();
 });
 
+test("mounting native sessions shares identities across canvases without copying history or executing", async () => {
+  const f = await setup(), first = (await f.render("one")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  expect(f.ui.conversationView?.sessionMountAction).toBe("sessions.mount");
+  const before = JSON.stringify([...f.records]);
+  await act("canvas.create", { title: "Mounted" });
+  const second = (await f.render()).data as any;
+  await act("sessions.mount", { canvasId: second.canvasId, sessionIds: ["one", "two"] });
+  await act("sessions.mount", { canvasId: second.canvasId, sessionIds: ["one"] });
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  const state = await reopened.read();
+  expect(state.nativeCanvases?.find(canvas => canvas.id === first.canvasId)?.sessionIds).toEqual(["one"]);
+  expect(state.nativeCanvases?.find(canvas => canvas.id === second.canvasId)?.sessionIds).toEqual(["one", "two"]);
+  expect(JSON.stringify(state)).not.toContain("Original answer");
+  expect(JSON.stringify([...f.records])).toBe(before);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("mount failures reject the whole batch and cannot cross project boundaries", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const mount = (sessionIds: string[], context = f.context) => f.ui.act!({ id: "sessions.mount", value: JSON.stringify({ canvasId: initial.canvasId, sessionIds }) }, context, request);
+  await expect(mount(["one", "missing"])).rejects.toThrow("source unavailable");
+  await expect(mount(["one", "one"])).rejects.toThrow("Duplicate");
+  await expect(mount(["one"], { ...f.context, projectId: "other" })).rejects.toThrow("this project");
+  const controller = new AbortController(); controller.abort();
+  await expect(mount(["one"], { ...f.context, signal: controller.signal })).rejects.toThrow();
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  expect((await reopened.read()).nativeCanvases?.[0]?.sessionIds).toEqual([]);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("mounting a branch includes its native ancestors and rejects ancestry cycles", async () => {
+  const f = await setup(), initial = (await f.render()).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  const original = f.history.execute.getMockImplementation()!;
+  let cycle = false;
+  f.history.execute.mockImplementation(async (command, context) => ({ ...await original(command, context), ...(command.sessionId === "two" ? { branchedFrom: { sessionId: "one", messageId: "u1", inheritedUserMessageIds: [] } } : cycle ? { branchedFrom: { sessionId: "two", messageId: "u2", inheritedUserMessageIds: [] } } : {}) }));
+  const mount = () => f.ui.act!({ id: "sessions.mount", value: JSON.stringify({ canvasId: initial.canvasId, sessionIds: ["two"] }) }, f.context, request);
+  await mount();
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  expect((await reopened.read()).nativeCanvases?.[0]?.sessionIds).toEqual(["one", "two"]);
+  cycle = true;
+  await expect(mount()).rejects.toThrow("cycle");
+  const refreshed = new CanvasStore(join(f.path, "canvas.json")); await refreshed.initialize();
+  expect((await refreshed.read()).nativeCanvases?.[0]?.sessionIds).toEqual(["one", "two"]);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
 test("material provenance links persist exact native questions, deduplicate and remain canvas scoped", async () => {
   const f = await setup(), initial = (await f.render("one")).data as any;
   const request = { id: f.ui.id, projectId: "p", sessionId: "one", locale: "en" };
@@ -67,6 +117,10 @@ test("material provenance links persist exact native questions, deduplicate and 
   await act("canvas.create", { title: "Other" });
   await f.render("two");
   await expect(act("materials.link", { ...link, sessionId: "two", messageId: "u2" })).rejects.toThrow("another canvas");
+  await act("sessions.mount", { canvasId: initial.canvasId, sessionIds: ["two"] });
+  await act("materials.link", { ...link, sessionId: "two", messageId: "u2" });
+  const shared = new CanvasStore(join(f.path, "canvas.json")); await shared.initialize();
+  expect((await shared.read()).nativeCanvases?.find(canvas => canvas.id === initial.canvasId)?.materialSources).toHaveLength(2);
   await act("materials.remove", { canvasId: initial.canvasId, attachmentId });
   expect((await reopened.read()).nativeCanvases?.[0]?.materialSources).toHaveLength(1);
   const refreshed = new CanvasStore(join(f.path, "canvas.json")); await refreshed.initialize();

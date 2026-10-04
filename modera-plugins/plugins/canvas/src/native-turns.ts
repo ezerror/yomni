@@ -43,6 +43,7 @@ export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
     }
   }
   const runTurn = transcript.run?.startMessageId ? turns.find(turn => turn.id === transcript.run!.startMessageId) : undefined;
+  if (runTurn && transcript.run && ["starting", "running", "pause-requested"].includes(transcript.run.status)) runTurn.running = true;
   if (runTurn && !runTurn.models?.length && transcript.run?.model) runTurn.models = [transcript.run.model];
   if (runTurn && transcript.run && ["completed", "cancelled", "failed", "interrupted", "paused"].includes(transcript.run.status)) runTurn.outcome = transcript.run.status as NonNullable<NativeTurn["outcome"]>;
   if (current && transcript.live) { current.running = true; current.thinking = transcript.live.thinking; current.answer += `${current.answer ? "\n\n" : ""}${transcript.live.text}`; }

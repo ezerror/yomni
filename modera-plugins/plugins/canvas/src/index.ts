@@ -140,9 +140,9 @@ export const activate: PluginModule["activate"] = async host => {
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
     workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
-    conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", locales: { "zh-CN": { title: "画布" } } },
+    conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", sessionMountAction: "sessions.mount", locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate"],
-    actionLimits: { maxValueChars: 400000 }, actions: ["materials.skip", "materials.auto", "materials.claim", "materials.attention", "materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["sessions.mount", "materials.skip", "materials.auto", "materials.claim", "materials.attention", "materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
       let saved = await store.read();
@@ -201,6 +201,35 @@ export const activate: PluginModule["activate"] = async host => {
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
+      if (action.id === "sessions.mount") {
+        const input = z.object({ canvasId: z.string().min(1).max(200), sessionIds: z.array(z.string().min(1).max(200)).min(1).max(8) }).strict().parse(JSON.parse(action.value ?? "{}"));
+        if (new Set(input.sessionIds).size !== input.sessionIds.length) throw new Error("Duplicate conversation identity");
+        const canvas = (await store.read()).nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId && !item.archived);
+        if (!canvas) throw new Error("Canvas not found in this project");
+        const loaded = new Map<string, NativeTranscript>(), visiting = new Set<string>();
+        const collect = async (sessionId: string): Promise<void> => {
+          context.signal.throwIfAborted();
+          if (visiting.has(sessionId)) throw new Error("Native conversation ancestry contains a cycle");
+          if (loaded.has(sessionId)) return;
+          if (loaded.size + visiting.size >= 100) throw new Error("Maximum canvas conversations reached");
+          visiting.add(sessionId);
+          const transcript = await readTranscript(sessionId, context);
+          if (!transcript.messages.some(message => message.role === "user")) throw new Error("Conversation has no native user messages");
+          if (transcript.branchedFrom) await collect(transcript.branchedFrom.sessionId);
+          visiting.delete(sessionId); loaded.set(sessionId, transcript);
+        };
+        for (const id of [...canvas.sessionIds, ...input.sessionIds]) await collect(id);
+        const graph = projectMap([...loaded.values()]);
+        validateNativeReferences(graph.turns.map(turnKey), graph.edges, canvas.references ?? []);
+        context.signal.throwIfAborted();
+        await store.update(state => {
+          context.signal.throwIfAborted();
+          const current = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId && !item.archived);
+          if (!current || JSON.stringify([current.sessionIds, current.references]) !== JSON.stringify([canvas.sessionIds, canvas.references])) throw new Error("Canvas changed; refresh and retry");
+          current.sessionIds = [...loaded.keys()]; current.updatedAt = Date.now();
+        });
+        host.invalidateUi?.(); return;
+      }
       if (["materials.skip", "materials.auto", "materials.claim", "materials.attention"].includes(action.id)) {
         const materialAction = z.object({ canvasId: z.string().min(1).max(200), attachmentId: z.string().uuid() });
         const schema = action.id === "materials.auto" ? z.object({ canvasId: z.string().min(1).max(200), enabled: z.boolean() }).strict() : action.id === "materials.attention" ? materialAction.extend({ error: z.string().min(1).max(2000), source: materialSourceSchema.optional() }).strict() : materialAction.strict();
@@ -228,7 +257,7 @@ export const activate: PluginModule["activate"] = async host => {
               if (material.summary?.state !== "queued" && material.summary?.state !== "attention") throw new Error("No pending automatic summary");
               delete material.summary;
             } else if ("error" in input && typeof input.error === "string") {
-              if (source && state.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== canvas.id && item.sessionIds.includes(source.sessionId))) throw new Error("Native question belongs to another canvas");
+              if (source && !canvas.sessionIds.includes(source.sessionId) && state.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== canvas.id && item.sessionIds.includes(source.sessionId))) throw new Error("Native question belongs to another canvas");
               const previous = material.summary;
               if (previous?.state === "attention" && previous.source) {
                 if (!source || previous.source.sessionId !== source.sessionId || previous.source.messageId !== source.messageId || previous.source.revision !== source.revision) throw new Error("Material recovery already pending");
@@ -248,7 +277,7 @@ export const activate: PluginModule["activate"] = async host => {
         await store.update(state => {
           const canvas = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId);
           if (!canvas || canvas.archived || !canvas.materials?.some(material => material.attachmentId === input.attachmentId)) throw new Error("Material source unavailable in this project canvas");
-          if (state.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== canvas.id && item.sessionIds.includes(input.sessionId))) throw new Error("Native question belongs to another canvas");
+          if (!canvas.sessionIds.includes(input.sessionId) && state.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== canvas.id && item.sessionIds.includes(input.sessionId))) throw new Error("Native question belongs to another canvas");
           const sources = canvas.materialSources ??= [];
           const material = canvas.materials.find(material => material.attachmentId === input.attachmentId)!;
           const recovery = material.summary?.state === "attention" ? material.summary.source : undefined;
