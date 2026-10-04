@@ -28,6 +28,8 @@ import { localizeMetadata } from "@modera/contracts";
 import { ChatComposer } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
+import { useWorkbenchDetailLayout } from "./useWorkbenchDetailLayout";
+import { detailWidthKey } from "./workbench-detail-layout";
 import { readWorkbenchModel, workbenchModelKey, writeWorkbenchModel } from "./workbench-model";
 import { QueuedInputs } from "./QueuedInputs";
 import { useComposerDraft } from "./useComposerDraft";
@@ -258,6 +260,7 @@ export function ChatWorkspace({
   const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences } =
     useComposerDraft(projectId, conversation?.id);
   const [error, setError] = useState("");
+  const detailLayout = useWorkbenchDetailLayout(workbenchView ? detailWidthKey(projectId, workbenchView.id) : undefined, i18n.language.startsWith("zh"), setError);
   const [stageWaiting, setStageWaiting] = useState(false);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
@@ -528,6 +531,9 @@ export function ChatWorkspace({
   </section>;
   return (
     <section
+      ref={detailLayout.ref}
+      data-native-detail-narrow={workbenchView ? detailLayout.narrow : undefined}
+      data-panel-resizing={detailLayout.resizing || undefined}
       onDragOverCapture={event => {
         if (nativeEmpty && workbenchView?.conversationView?.materialDropAction && event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "copy"; }
       }}
@@ -543,6 +549,7 @@ export function ChatWorkspace({
       className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${workbenchView && detailOpen ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
+          "--native-detail-width": `${detailLayout.width}px`,
           "--stage-composer-width": `${stageDescriptor?.stage?.composerLayout?.width ?? 800}px`,
           "--stage-composer-compact-bottom": `${stageDescriptor?.stage?.composerLayout?.compactBottom ?? 18}px`,
           ...Object.fromEntries(
@@ -661,6 +668,7 @@ export function ChatWorkspace({
       {materialImporting && <div className="native-material-import-status" role="status">{i18n.language.startsWith("zh") ? "正在导入材料…" : "Importing materials…"}</div>}
       {activeConversationView && <div className="native-conversation-graph"><PluginFrontend panel retainConversation={!!workbenchView} conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} /></div>}
       <div className={workbenchView ? "native-detail-shell" : "native-records-inline"} hidden={!!workbenchView && !detailOpen}>
+      {workbenchView && detailOpen && detailLayout.resizeHandle}
       {workbenchView && <header className="native-detail-header"><strong>{conversation?.title ?? t("conversation.new")}</strong><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "关闭会话详情" : "Close conversation details"} onClick={() => setDetailOpen(false)}><X size={16} /></ChatToolbarButton></header>}
       <MessageScroller
         key={conversation?.id ?? "draft"}
