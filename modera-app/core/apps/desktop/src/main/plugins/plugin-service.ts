@@ -360,6 +360,16 @@ export class PluginService {
       }
     }
   }
+  roleTaskCatalog(request: import("@modera/contracts").PluginUiRequest, context: import("@modera/contracts").ToolContext) {
+    return this.runtime.ui.roleTaskCatalog(request, context);
+  }
+  async startRoleTask(request: import("@modera/contracts").PluginUiRequest, input: Parameters<NonNullable<import("@modera/contracts").PluginUiContribution["roleTasks"]>["start"]>[0], context: import("@modera/contracts").ToolContext) {
+    try { return await this.runtime.ui.startRoleTask(request, input, context); }
+    finally {
+      const owner = this.runtime.ui.list(context.projectId ?? "").find(item => item.id === request.id)?.owner;
+      this.notify({ ...(owner ? { owner } : {}) });
+    }
+  }
   private prefs: Preferences = { installed: [] };
   private readonly runtime: PluginRuntime;
   private readonly discoveryErrors = new Map<string, string>();

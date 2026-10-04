@@ -43,6 +43,36 @@ export function registerPluginUiIpc(
   executor: ToolExecutor,
 ): (input: unknown) => Promise<import("@modera/contracts").PluginUiView> {
   const composerCalls = new Map<string, AbortController>();
+  const roleStarts = new Map<number, AbortController>();
+  const roleRequest = (input: unknown) => {
+    const request = requestSchema.parse(input);
+    if (!request.projectId || request.sessionId || request.action || request.tool || request.toolCallId || request.approvalId || request.resource) throw new Error("Role tasks require a fresh project workbench request");
+    const project = projects.get(request.projectId);
+    const descriptor = plugins.uiList(project.id).find(item => item.id === request.id);
+    if (descriptor?.slot !== "workbench" || !descriptor.frontend || descriptor.conversationView?.placement !== "workbench" || !descriptor.conversationView.roleTasks) throw new Error("Role task workbench unavailable");
+    return { request: { id: request.id, projectId: project.id, sessionId: "", locale: request.locale }, context: { projectId: project.id, sessionId: "", runId: "user-interface" } };
+  };
+  ipcMain.handle("plugins:role-task-catalog", (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    const { request, context } = roleRequest(input);
+    return plugins.roleTaskCatalog(request, { ...context, signal: AbortSignal.timeout(5000) });
+  });
+  ipcMain.handle("plugins:role-task-start", async (event, raw: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    const value = z.object({ request: requestSchema, input: z.unknown() }).strict().parse(raw);
+    const { request, context } = roleRequest(value.request);
+    if (roleStarts.has(event.sender.id)) throw new Error("Role task startup already pending");
+    const controller = new AbortController();
+    roleStarts.set(event.sender.id, controller);
+    const destroyed = () => controller.abort(new Error("Host renderer closed"));
+    event.sender.once("destroyed", destroyed);
+    try {
+      return await plugins.startRoleTask(request, value.input as Parameters<PluginService["startRoleTask"]>[1], { ...context, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) });
+    } finally {
+      event.sender.removeListener("destroyed", destroyed);
+      if (roleStarts.get(event.sender.id) === controller) roleStarts.delete(event.sender.id);
+    }
+  });
   const composerCallKey = (sender: number, requestId: string) => `${sender}:${requestId}`;
   ipcMain.handle("composer:cancel", (event, input: unknown) => {
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");

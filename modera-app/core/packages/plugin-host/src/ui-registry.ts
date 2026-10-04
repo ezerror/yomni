@@ -283,12 +283,16 @@ export class UiRegistry {
         throw new Error("Conversation view requires a workbench frontend");
       if (!contribution.requiredPermissions.includes("history.read"))
         throw new Error("Conversation view requires history.read");
-      const metadata = z.object({ title: z.string().min(1).max(200), placement: z.enum(["conversation", "workbench"]).optional(), materials: z.boolean().optional(), nativeRequests: z.boolean().optional(), materialDropAction: z.string().min(1).max(120).optional(), sessionMountAction: z.string().min(1).max(120).optional(), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.conversationView);
+      const metadata = z.object({ title: z.string().min(1).max(200), placement: z.enum(["conversation", "workbench"]).optional(), materials: z.boolean().optional(), nativeRequests: z.boolean().optional(), roleTasks: z.boolean().optional(), materialDropAction: z.string().min(1).max(120).optional(), sessionMountAction: z.string().min(1).max(120).optional(), locales: z.record(z.object({ title: z.string().max(200).optional() }).strict()).optional() }).strict().parse(contribution.conversationView);
       if (metadata.nativeRequests && (metadata.placement !== "workbench" || !contribution.requiredPermissions.includes("models.generate"))) throw new Error("Native requests require a conversation workbench and models.generate");
       if (metadata.materials && (metadata.placement !== "workbench" || !contribution.requiredPermissions.includes("storage.write"))) throw new Error("Independent materials require a conversation workbench and storage.write");
       if (metadata.materialDropAction && (!metadata.materials || !contribution.actions?.includes(metadata.materialDropAction) || !contribution.act)) throw new Error("Material drop requires a declared materials action");
       if (metadata.sessionMountAction && (metadata.placement !== "workbench" || !contribution.requiredPermissions.includes("storage.write") || !contribution.actions?.includes(metadata.sessionMountAction) || !contribution.act)) throw new Error("Session mounting requires a declared workbench storage action");
-      contribution.conversationView = Object.freeze({ title: metadata.title, ...(metadata.placement ? { placement: metadata.placement } : {}), ...(metadata.materials !== undefined ? { materials: metadata.materials } : {}), ...(metadata.nativeRequests !== undefined ? { nativeRequests: metadata.nativeRequests } : {}), ...(metadata.materialDropAction ? { materialDropAction: metadata.materialDropAction } : {}), ...(metadata.sessionMountAction ? { sessionMountAction: metadata.sessionMountAction } : {}), ...(metadata.locales ? { locales: Object.fromEntries(Object.entries(metadata.locales).map(([locale, value]) => [locale, value.title !== undefined ? { title: value.title } : {}])) } : {}) });
+      contribution.conversationView = Object.freeze({ title: metadata.title, ...(metadata.placement ? { placement: metadata.placement } : {}), ...(metadata.materials !== undefined ? { materials: metadata.materials } : {}), ...(metadata.nativeRequests !== undefined ? { nativeRequests: metadata.nativeRequests } : {}), ...(metadata.roleTasks !== undefined ? { roleTasks: metadata.roleTasks } : {}), ...(metadata.materialDropAction ? { materialDropAction: metadata.materialDropAction } : {}), ...(metadata.sessionMountAction ? { sessionMountAction: metadata.sessionMountAction } : {}), ...(metadata.locales ? { locales: Object.fromEntries(Object.entries(metadata.locales).map(([locale, value]) => [locale, value.title !== undefined ? { title: value.title } : {}])) } : {}) });
+    }
+    if (contribution.roleTasks || contribution.conversationView?.roleTasks) {
+      if (!contribution.conversationView?.roleTasks || contribution.conversationView.placement !== "workbench" || !contribution.frontend || contribution.slot !== "workbench" || !contribution.roleTasks || typeof contribution.roleTasks.catalog !== "function" || typeof contribution.roleTasks.start !== "function" || !["runs.schedule", "runs.delegate", "storage.read", "storage.write"].every(permission => contribution.requiredPermissions.includes(permission as import("@modera/contracts").PluginPermission))) throw new Error("Role tasks require an explicitly authorized native workbench");
+      contribution.roleTasks = Object.freeze({ ...contribution.roleTasks });
     }
     if (
       contribution.stageId &&
@@ -482,6 +486,47 @@ export class UiRegistry {
         return () => {signal.removeEventListener("abort",unsubscribe);unsubscribe();};
       },
     };
+  }
+  private async withRoleTasks<T>(request: PluginUiRequest, context: ToolContext, operation: (hooks: NonNullable<PluginUiContribution["roleTasks"]>, current: ToolContext, check: () => void) => Promise<T>): Promise<T> {
+    const entry = this.entries.get(request.id);
+    const check = () => {
+      context.signal.throwIfAborted();
+      if (!entry || this.entries.get(request.id) !== entry || entry.signal.aborted || !this.available(entry.owner, context.projectId) || !entry.contribution.conversationView?.roleTasks || !entry.contribution.roleTasks) throw new Error("Role task contribution unavailable");
+      if (!context.projectId || request.projectId !== context.projectId || request.sessionId || context.sessionId || request.action || request.tool) throw new Error("Role tasks require a project-scoped fresh conversation request");
+    };
+    check();
+    const controller = new AbortController();
+    const call = { owner: entry!.owner, context, controller };
+    this.calls.add(call);
+    const signal = AbortSignal.any([context.signal, entry!.signal, controller.signal, AbortSignal.timeout(30000)]);
+    const current = { ...context, signal };
+    const active = () => { signal.throwIfAborted(); check(); };
+    try {
+      const result = await cancellable(operation(entry!.contribution.roleTasks!, current, active), signal);
+      active(); return result;
+    } finally { this.calls.delete(call); }
+  }
+  async roleTaskCatalog(request: PluginUiRequest, context: ToolContext): Promise<readonly { id: string; name: string; description: string }[]> {
+    return this.withRoleTasks(request, context, async (hooks, current, check) => {
+      const catalog = z.array(z.object({ id: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/), name: z.string().trim().min(1).max(120), description: z.string().max(2000) }).strict()).max(100).parse(await hooks.catalog(structuredClone(request), current));
+      check();
+      if (new Set(catalog.map(role => role.id)).size !== catalog.length) throw new Error("Duplicate role identity");
+      return catalog;
+    });
+  }
+  async startRoleTask(request: PluginUiRequest, input: Parameters<NonNullable<PluginUiContribution["roleTasks"]>["start"]>[0], context: ToolContext): Promise<import("@modera/contracts").NativeConversationReceipt> {
+    const selected = z.object({ workspaceKey: z.string().min(1).max(200), roleId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/), content: z.string().trim().min(1).max(100000), attachmentIds: z.array(z.string().uuid()).max(8).refine(ids => new Set(ids).size === ids.length).optional(), selection: z.object({ profileId: z.string().min(1).max(200), model: z.string().min(1).max(400), reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]), cliReasoning: z.string().max(200).optional() }).strict() }).strict().parse(input);
+    return this.withRoleTasks(request, context, async (hooks, current, check) => {
+      const view = await this.request(structuredClone(request), current);
+      check();
+      if (view.conversationView?.workspaceKey !== selected.workspaceKey) throw new Error("Role task canvas changed");
+      const catalog = await this.roleTaskCatalog(request, current);
+      check();
+      if (!catalog.some(role => role.id === selected.roleId)) throw new Error("Selected role unavailable");
+      const receipt = await hooks.start({ workspaceKey: selected.workspaceKey, roleId: selected.roleId, content: selected.content, selection: { profileId: selected.selection.profileId, model: selected.selection.model, reasoningEffort: selected.selection.reasoningEffort, ...(selected.selection.cliReasoning !== undefined ? { cliReasoning: selected.selection.cliReasoning } : {}) }, ...(selected.attachmentIds ? { attachmentIds: selected.attachmentIds } : {}) }, structuredClone(request), current);
+      check();
+      return z.object({ sessionId: z.string().min(1).max(200), runId: z.string().min(1).max(200), messageId: z.string().min(1).max(200) }).strict().parse(receipt);
+    });
   }
   async request(
     request: PluginUiRequest,

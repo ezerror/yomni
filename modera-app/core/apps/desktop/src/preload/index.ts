@@ -163,6 +163,8 @@ const api: DesktopApi = {
     workbenches: (projectId) => ipcRenderer.invoke("plugins:workbenches", projectId),
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
+    roleTaskCatalog: (request) => ipcRenderer.invoke("plugins:role-task-catalog", request),
+    startRoleTask: (request, input) => ipcRenderer.invoke("plugins:role-task-start", { request, input }),
     onUiChanged: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

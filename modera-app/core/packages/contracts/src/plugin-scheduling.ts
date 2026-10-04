@@ -40,6 +40,8 @@ export interface ScheduledRunSnapshot extends ScheduledRunResult {
 
 /** Extra workflow tools do not modify the user's saved role definition. */
 export interface ScheduledRoleOptions {
+  /** Resolved and checked through the same host input pipeline as native chat. */
+  readonly attachmentIds?: readonly string[];
   /** Host validates permission-free interaction tools or tools owned by the caller.
    * Forbidden delegation, scheduling, plugin-management and injection permissions remain excluded. */
   readonly workflowTools: readonly string[];

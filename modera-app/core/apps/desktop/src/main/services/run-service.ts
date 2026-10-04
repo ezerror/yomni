@@ -95,6 +95,8 @@ export class RunService {
     const options = optionsInput === undefined ? undefined : structuredClone(optionsInput);
     if (options !== undefined && (!options || typeof options !== "object" || !Array.isArray(options.workflowTools)))
       throw new Error("Invalid scheduled role options");
+    if (options?.attachmentIds !== undefined && (!Array.isArray(options.attachmentIds) || options.attachmentIds.length > 8 || options.attachmentIds.some(id => typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) || new Set(options.attachmentIds).size !== options.attachmentIds.length))
+      throw new Error("Invalid role attachment identities");
     const scope = target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
     const sessionId = target.sessionId as SessionId;
     const authorize = () => {
@@ -115,8 +117,8 @@ export class RunService {
         projectId: target.projectId, sessionId, runId: "", signal,
         ...(workspacePath ? { workspacePath } : {}),
       }, { owner, ...(options ? { tools: options.workflowTools } : {}) });
-      const input: StartRunInput = { projectId: target.projectId, sessionId, content: selected.content, selection: execution.selection };
-      await this.runInputs.prepare(input);
+      const input: StartRunInput = { projectId: target.projectId, sessionId, content: selected.content, selection: execution.selection, ...(options?.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}) };
+      const preparedInput = await this.runInputs.prepare(input);
       authorize();
       await this.conversations.setScheduledRoleExecution(sessionId, target.projectId, owner, scope, { ...execution, roleName: role.name.trim() });
       authorize();
@@ -124,6 +126,7 @@ export class RunService {
       try {
         const message: ChatMessage | undefined = selected.manifest ? {
           id: randomUUID(), role: "user", content: selected.content, createdAt: new Date().toISOString(), selectedContext: selected.manifest,
+          ...(preparedInput.attachments.length ? { attachments: preparedInput.attachments } : {}),
         } : undefined;
         return await this.startReserved(input, message, token, true, signal, authorize);
       } catch (error) {

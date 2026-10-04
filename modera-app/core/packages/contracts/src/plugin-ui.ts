@@ -140,7 +140,7 @@ export interface PluginUiDescriptor {
   workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files"; order?: number; locales?: import("./localization").MetadataLocales };
   /** Opt-in alternate view of the current native conversation. Workbench frontend only.
    * The host owns the view switch and passes the same project/session identity. */
-  conversationView?: { title: string; placement?: "conversation" | "workbench"; materials?: boolean; materialDropAction?: string; sessionMountAction?: string; nativeRequests?: boolean; locales?: import("./localization").MetadataLocales };
+  conversationView?: { title: string; placement?: "conversation" | "workbench"; materials?: boolean; materialDropAction?: string; sessionMountAction?: string; nativeRequests?: boolean; roleTasks?: boolean; locales?: import("./localization").MetadataLocales };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */
   stageId?: string;
   /** Plugin-owned immersive conversation presentation. */
@@ -238,6 +238,11 @@ export interface PluginUiContribution extends Omit<
 > {
   requiredPermissions: readonly PluginPermission[];
   actions?: readonly string[];
+  /** Host-only hooks for fresh native role tasks. No policy or owner comes from the renderer. */
+  roleTasks?: {
+    catalog(request: PluginUiRequest, context: ToolContext): Promise<readonly { id: string; name: string; description: string }[]>;
+    start(input: { workspaceKey: string; roleId: string; content: string; selection: import("./models").ModelSelection; attachmentIds?: readonly string[] }, request: PluginUiRequest, context: ToolContext): Promise<import("./plugin-surface").NativeConversationReceipt>;
+  };
   /** Real-time PTY binding; requires panel + terminal native capability. */
   bindTerminal?(request: PluginUiRequest, context: ToolContext): import("./terminal").PluginTerminalPort;
   render(request: PluginUiRequest, context: ToolContext): Promise<PluginUiView>;

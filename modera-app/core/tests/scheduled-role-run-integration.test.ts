@@ -91,11 +91,16 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
     ...(id === "external" ? { connection: { kind: "agent" } } : {}),
   })) };
   const createAdapter = vi.fn((_profile: unknown, _input: StartRunInput) => adapter);
+  const attachment = { id: "12222222-2222-4222-8222-222222222222", name: "Evidence.txt", mimeType: "text/plain", size: 8 };
+  const attachmentPort = {
+    resolve: async (ids: readonly string[]) => ids.map(id => { if (id !== attachment.id) throw new Error("Attachment unavailable"); return attachment; }),
+    image: async () => { throw new Error("Fixture has no image"); },
+  };
   const service = new RunService(conversations, models as never,
     new SessionEventJournal({ list: async id => journal.filter(event => event.sessionId === id), append: async event => { journal.push(event); } }),
     event => { events.push(event); }, createAdapter, executor,
     async (projectId, sessionId) => (await conversations.scheduledWorkspace(sessionId, projectId))?.path ?? join(directory, await conversations.workspaceSession(sessionId, projectId)),
-    undefined, undefined, undefined, undefined, undefined, undefined, undefined, available, available);
+    attachmentPort, undefined, undefined, undefined, undefined, undefined, undefined, available, available);
   const backend: PluginSchedulingHostApi = {
     target: async (projectId, sessionId, chosen, authorizationProjectId) => ({ projectId, sessionId, selection: chosen, ...(authorizationProjectId ? { authorizationProjectId } : {}) }),
     prepare: async (target, title, fresh, source) => {
@@ -122,7 +127,7 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
   const roleApi = { ...api, startRole: api.startRole, stop: api.stop, result: api.result };
   const target = await api.prepare!({ projectId: isolated ? "project" : "independent", sessionId: "", selection, ...(!isolated ? { authorizationProjectId: "project" } : {}) }, "Task title", true,
     { taskId: "task", workbenchId: "modera.kanban.workbench", owner: "forged", ...(nativeMode ? { conversationMode: "native" as const } : {}), ...(isolated ? { workspace: "git-worktree" } : {}) });
-  return { directory, repository, conversations, service, api: roleApi, target, requests, events, models, createAdapter, read, write, report, runtime, executor, registry, unregisterReport, approvals, lifetime, available,
+  return { directory, repository, conversations, service, api: roleApi, target, requests, events, models, createAdapter, attachment, read, write, report, runtime, executor, registry, unregisterReport, approvals, lifetime, available,
     disable: () => { enabled = false; service.delegation.stopUnavailable(); },
     async settle(runId: string) {
       await vi.waitFor(async () => expect((await service.inspectScheduledTarget(target, runId, owner)).busy).toBe(false));
@@ -144,6 +149,7 @@ test("parentless role launches enforce a persisted model/prompt/tools snapshot a
   try {
     const chosen = { ...role, selection: { ...selection, model: "role-model" }, limits: { maxSteps: 3, maxTokens: 10000, maxDurationMs: 30000 } };
     const starting = h.api.startRole(h.target, chosen, "Task input", h.lifetime.signal);
+    chosen.name = "Renamed after launch";
     chosen.prompt = "MUTATED_POLICY";
     chosen.selection.model = "test";
     chosen.tools = ["write_fixture"];
@@ -201,6 +207,27 @@ test("selected context reaches the actual model request without changing role po
     expect(await h.api.snapshot!(h.target, started.runId)).toMatchObject({ outcome: "completed", text: "Exact final role report.", context: { revision: "graph-revision" } });
     expect(await h.api.snapshot!(h.target, "replaced")).toEqual({ outcome: "unknown", text: "", tools: [] });
     await expect(h.service.scheduledRunSnapshot("different-plugin", h.target, started.runId)).rejects.toThrow("owned");
+  } finally { await h.dispose(); }
+});
+
+test("role tasks preserve native attachments alongside selected context through the actual model request", async () => {
+  const h = await harness();
+  try {
+    const context = { version: 1 as const, revision: "graph", sources: [{ id: "source", title: "Source", kind: "material" as const, text: "EVIDENCE" }] };
+    const started = await h.api.startRole(h.target, role, "Read the attachment", h.lifetime.signal, { workflowTools: [], context, attachmentIds: [h.attachment.id] });
+    await h.settle(started.runId);
+    expect(h.requests[0]?.messages.find(message => message.role === "user")?.attachments).toEqual([h.attachment]);
+    expect((await h.conversations.get(h.target.sessionId as SessionId))?.messages[0]).toMatchObject({ attachments: [h.attachment], selectedContext: { revision: "graph" } });
+  } finally { await h.dispose(); }
+});
+
+test("role startup rejects duplicate or unavailable attachments before binding execution", async () => {
+  const h = await harness();
+  try {
+    await expect(h.api.startRole(h.target, role, "Task", h.lifetime.signal, { workflowTools: [], attachmentIds: [h.attachment.id, h.attachment.id] })).rejects.toThrow("attachment identities");
+    await expect(h.api.startRole(h.target, role, "Task", h.lifetime.signal, { workflowTools: [], attachmentIds: ["33333333-3333-4333-8333-333333333333"] })).rejects.toThrow("unavailable");
+    expect((await h.conversations.get(h.target.sessionId as SessionId))?.delegateExecution).toBeUndefined();
+    expect(h.requests).toEqual([]);
   } finally { await h.dispose(); }
 });
 

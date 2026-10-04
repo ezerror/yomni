@@ -106,6 +106,8 @@ export interface DesktopApi {
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<import("./plugin-ui").PluginUiView>;
+    roleTaskCatalog(request: import("./plugin-ui").PluginUiRequest): Promise<readonly { id: string; name: string; description: string }[]>;
+    startRoleTask(request: import("./plugin-ui").PluginUiRequest, input: Parameters<NonNullable<import("./plugin-ui").PluginUiContribution["roleTasks"]>["start"]>[0]): Promise<import("./plugin-surface").NativeConversationReceipt>;
     onUiChanged(
       listener: (event: import("./plugin-ui").PluginUiChange) => void,
     ): () => void;
