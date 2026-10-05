@@ -1,6 +1,22 @@
 import { expect, test } from "vitest";
 import { nativeTurns, nativeTurnTitle } from "../src/native-turns";
 
+test("turn identity stays separate from session identity and preserves branch anchors", () => {
+  const origin = { sessionId: "parent", messageId: "anchor", inheritedUserMessageIds: ["first"] };
+  const turns = nativeTurns({ sessionId: "branch", omittedMessages: 0, branchedFrom: origin, messages: [
+    { id: "first", role: "user", text: "Inherited" },
+    { id: "second", role: "user", text: "New turn" },
+  ] });
+  expect(turns.map(turn => [turn.sessionId, turn.id, turn.sessionTurn])).toEqual([["branch", "first", 1], ["branch", "second", 2]]);
+  expect(turns[1]?.sessionOrigin).toEqual(origin);
+});
+
+test("partially loaded transcripts do not invent absolute turn numbers", () => {
+  const turns = nativeTurns({ sessionId: "s", omittedMessages: 5, messages: [{ id: "later", role: "user", text: "Later" }] });
+  expect(turns[0]?.sessionTurn).toBeUndefined();
+  expect(turns[0]?.sessionId).toBe("s");
+});
+
 test("compiled input projects the original question rather than recursively copying prior context", () => {
   const turns = nativeTurns({ sessionId: "s", omittedMessages: 0, messages: [
     { id: "user", role: "user", text: "New question\n\n[Context: old parent]\nEXCLUDED_EVIDENCE", inputText: "New question" },

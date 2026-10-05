@@ -19,6 +19,8 @@ export interface NativeTurn {
   toolEvidence?: { messageId: string; text: string }[];
   actor?: NativeTranscript["actor"];
   compiled?: boolean;
+  sessionTurn?: number;
+  sessionOrigin?: NativeTranscript["branchedFrom"];
 }
 
 /** Compact label only; never replace the full question used by native context compilation. */
@@ -34,6 +36,8 @@ export function nativeTurns(transcript: NativeTranscript): NativeTurn[] {
   for (const message of transcript.messages) {
     if (message.role === "user") {
       current = { id: message.id, sessionId: transcript.sessionId, question: message.inputText ?? message.text, answer: "", messageIds: [message.id], running: false, truncated: !!message.truncated };
+      if (!transcript.omittedMessages) current.sessionTurn = turns.length + 1;
+      if (transcript.branchedFrom) current.sessionOrigin = transcript.branchedFrom;
       if (message.inputText !== undefined) current.compiled = true;
       if (message.attachments?.length) current.attachments = message.attachments;
       if (transcript.actor) current.actor = transcript.actor;
