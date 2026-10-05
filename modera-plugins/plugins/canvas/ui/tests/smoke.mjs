@@ -11,6 +11,8 @@ await mkdir(artifacts, { recursive: true });
 const source = { sessionId: "source", messages: [{ id: "u1", role: "user", text: "Can context be polluted?" }, { id: "a1", role: "assistant", text: "Select **relevant context** and verify original evidence.\n\n- Keep the source traceable.\n- Exclude unrelated history.\n\n```ts\nconst context = selectedSources;\n```\n\n| Source | Status |\n| --- | --- |\n| Original paper | Verified |" }, { id: "u2", role: "user", text: "How can I verify the sources?" }, { id: "a2", role: "assistant", text: "Inspect the original source material." }] };
 source.actor = { name: "Research reviewer with a deliberately long role name", kind: "role" };
 source.messages[1].model = "research-model-with-a-deliberately-long-identifier";
+source.messages[1].text += "\n\nThe conclusion separates display summaries from authoritative source evidence. ".repeat(5);
+const summary = { topic: "Context boundaries", takeaway: "Use only selected evidence in model requests.", brief: "Use only selected evidence in model requests.\n\nThe complete conversation remains available for verification.", abstract: "Select relevant context and verify original evidence. Keep the source traceable. Exclude unrelated history.", kind: "generated" };
 source.messages.splice(2, 0, { id: "tool1", role: "tool", text: "Verified source" });
 const branch = { sessionId: "branch", branchedFrom: { sessionId: "source", messageId: "a1", inheritedUserMessageIds: ["copy-u1"] }, messages: [{ id: "copy-u1", role: "user", text: source.messages[0].text }, { id: "copy-a1", role: "assistant", text: source.messages[1].text }, { id: "u3", role: "user", text: "Explain this selected passage." }, { id: "a3", role: "assistant", text: "This is an independent branch, within the same project graph." }] };
 const server = createServer(async (req, res) => {
@@ -30,19 +32,19 @@ try {
   for (const [name, width, height, mode] of [["desktop-light", 1440, 1000, "light"], ["desktop-dark", 1440, 1000, "dark"], ["mobile", 390, 844, "light"]]) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
     page.on("pageerror", error => errors.push(String(error)));
-    await page.addInitScript(({ source, branch, mode }) => {
+    await page.addInitScript(({ source, branch, mode, summary }) => {
       window.navigation = [];
       let current = branch;
       const listeners = new Set();
       window.moderaPlugin = {
         ready: async () => {},
-        snapshot: async () => ({ locale: "en", theme: { mode, accent: "#3978f6", colors: {} }, conversation: current, view: { data: { nativeConversation: true, transcripts: [source, branch], positions: [], warnings: [] } } }),
+        snapshot: async () => ({ locale: "en", theme: { mode, accent: "#3978f6", colors: {} }, conversation: current, view: { data: { nativeConversation: true, nodeSummaries: [{ id: "source:u1", summary }], transcripts: [source, branch], positions: [], warnings: [] } } }),
         onChanged: listener => { listeners.add(listener); return () => listeners.delete(listener); },
         onThemeChanged: () => () => {},
         action: async () => {},
         focusConversationMessage: async (messageId, sessionId) => { window.navigation.push({ messageId, sessionId }); current = sessionId === "source" ? source : branch; listeners.forEach(listener => listener()); },
       };
-    }, { source, branch, mode });
+    }, { source, branch, mode, summary });
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await expect(page.locator(".react-flow__node")).toHaveCount(3);
     await expect(page.locator(".react-flow__edge")).toHaveCount(2);
@@ -53,8 +55,11 @@ try {
     await expect(page.locator("textarea")).toHaveCount(0);
     await page.screenshot({ path: resolve(artifacts, `${name}.png`) });
     const fold = page.locator('[data-id="source:u1"] button[aria-label="Toggle node collapse"]');
-    if (width < 760) await fold.click();
+    if (await fold.getAttribute("aria-expanded") === "false") await fold.click();
     await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator('[data-id="source:u1"] .cv-turn-summary')).toContainText(summary.takeaway);
+    await page.screenshot({ path: resolve(artifacts, `${name}-summary.png`) });
+    await page.locator('[data-id="source:u1"]').getByRole("button", { name: "Answer", exact: true }).click();
     await expect(page.locator('[data-id="source:u1"] .cv-turn-prose strong')).toHaveText("relevant context");
     await expect(page.locator('[data-id="source:u1"] pre')).toContainText("selectedSources");
     await expect(page.locator('[data-id="source:u1"] table')).toHaveCount(1);
