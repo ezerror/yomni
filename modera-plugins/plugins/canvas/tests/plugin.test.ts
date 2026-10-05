@@ -89,6 +89,42 @@ test("draft creation rechecks active canvas after asynchronous history reads", a
   expect((await reopened.read()).nativeCanvases!.every(canvas => !canvas.drafts?.length)).toBe(true);
 });
 
+test("draft context resolves multi-source original evidence without opening a conversation", async () => {
+  const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId;
+  await f.render("two");
+  const draftId = randomUUID();
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId, draftId, x: 0, y: 0, sources: [{ source: "one:u1", depth: "node", excluded: false }, { source: "two:u2", depth: "node", excluded: true }] }) }, f.context);
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const request = { resourceId: JSON.stringify({ canvasId, draftId, revision: 0 }) };
+  const result = await provider.resolve!(request as never, f.context);
+  expect(result.text).toContain("First question");
+  expect(result.text).toContain("Original answer");
+  expect(result.text).not.toContain("Branch question");
+  expect(result.revision).toMatch(/^[0-9a-f]{64}$/);
+  expect(await provider.resolve!(request as never, f.context)).toEqual(result);
+  expect(f.records.size).toBe(2);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+  await expect(provider.resolve!(request as never, { ...f.context, projectId: "foreign" })).rejects.toThrow("Draft context changed");
+  await f.ui.act!({ id: "drafts.patch", value: JSON.stringify({ canvasId, draftId, revision: 0, sources: [{ source: "one:u1", depth: "node", excluded: false }, { source: "two:u2", depth: "node", excluded: false }] }) }, f.context);
+  await expect(provider.resolve!(request as never, f.context)).rejects.toThrow("Draft context changed");
+  const updated = { resourceId: JSON.stringify({ canvasId, draftId, revision: 1 }) };
+  expect((await provider.resolve!(updated as never, f.context)).text).toContain("Branch question");
+  await f.ui.act!({ id: "drafts.cancel", value: JSON.stringify({ canvasId, draftId, revision: 1 }) }, f.context);
+  await expect(provider.resolve!(updated as never, f.context)).rejects.toThrow("Draft context changed");
+});
+
+test("draft context refuses a canvas switch during history resolution", async () => {
+  const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId, draftId = randomUUID();
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId, draftId, x: 0, y: 0, sources: [{ source: "one:u1", depth: "full", excluded: false }] }) }, f.context);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementationOnce(async (command, context) => {
+    await f.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "Other" }) }, f.context);
+    return read(command, context);
+  });
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  await expect(provider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId, revision: 0 }) } as never, f.context)).rejects.toThrow("Draft context changed");
+});
+
 test("public workbench role hooks use the shared catalog and mount the real native session", async () => {
   const f = await setup(true), initial = await f.render();
   const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };

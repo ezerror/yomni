@@ -7,7 +7,7 @@ import { restoreNativeDisplay, updateNativeDisplay } from "./native-display-hist
 import type { NativeTranscript } from "./native-turns";
 import { nativeTurns, nativeTurnTitle } from "./native-turns";
 import { projectMap, turnKey } from "./project-map";
-import { compileNativeContext, selectNativeContext, validateNativeReferences, graphContextTargets, type NativeAttachmentEvidence } from "./native-references";
+import { compileNativeContext, selectNativeContext, compileNativeDraftContext, selectNativeDraftContext, validateNativeReferences, graphContextTargets, type NativeAttachmentEvidence } from "./native-references";
 import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
 import { NativeRoleTasks, type NativeRole } from "./native-role-tasks";
 import { extractiveSummary, summaryPrompt, parseNodeSummary } from "./native-node-summary";
@@ -97,6 +97,51 @@ export const activate: PluginModule["activate"] = async host => {
     const text = `Material: ${evidence.attachment.name}\nSource revision: ${evidence.revision}\n${evidence.text}`;
     if (text.length > 40000) throw new Error("Material context exceeds budget");
     return { title: evidence.attachment.name, text, revision: createHash("sha256").update(text).digest("hex"), truncated: false };
+  }
+  async function resolveDraft(resourceId: string | undefined, context: ToolContext) {
+    const source = z.object({ canvasId: z.string().min(1).max(200), draftId: z.string().uuid(), revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict().parse(JSON.parse(resourceId ?? "{}"));
+    const read = async () => {
+      context.signal.throwIfAborted();
+      const state = await store.read();
+      const canvas = state.nativeCanvases?.find(item => item.id === source.canvasId && item.projectId === context.projectId && !item.archived);
+      const draft = canvas?.drafts?.find(item => item.id === source.draftId);
+      if (!canvas || state.activeCanvases?.find(item => item.projectId === context.projectId)?.canvasId !== canvas.id || !draft || draft.revision !== source.revision) throw new Error("Draft context changed; refresh and retry");
+      return { canvas, draft };
+    };
+    const { canvas, draft } = await read();
+    const snapshot = JSON.stringify([canvas.sessionIds, canvas.references ?? [], canvas.materials ?? [], draft]);
+    const transcripts: NativeTranscript[] = [];
+    let budget = 0;
+    for (const sessionId of canvas.sessionIds) {
+      const transcript = await readTranscript(sessionId, context);
+      budget += transcript.messages.reduce((sum, message) => sum + message.text.length, 0);
+      if (budget > 2000000) throw new Error("Draft context exceeds history budget");
+      transcripts.push(transcript);
+    }
+    const graph = projectMap(transcripts);
+    const roots = draft.sources.filter(item => !item.source.startsWith("standalone:"));
+    const selected = new Set(selectNativeDraftContext(graph.turns, graph.edges, canvas.references ?? [], roots));
+    const attachments = new Map<string, NativeAttachmentEvidence>();
+    const evidenceSchema = z.object({ attachment: z.object({ id: z.string(), name: z.string() }), text: z.string().max(1000000), revision: z.string().regex(/^[0-9a-f]{64}$/), truncated: z.boolean() });
+    for (const turn of graph.turns.filter(item => selected.has(turnKey(item)))) {
+      for (const attachment of turn.attachments ?? []) {
+        context.signal.throwIfAborted();
+        const evidence = evidenceSchema.parse(await host.history!.execute({ action: "attachment", sessionId: turn.sessionId, messageId: turn.id, attachmentId: attachment.id }, context));
+        if (evidence.attachment.id !== attachment.id) throw new Error("Draft attachment identity changed");
+        attachments.set(JSON.stringify([turn.sessionId, turn.id, attachment.id]), { ...evidence.attachment, text: evidence.text, revision: evidence.revision, truncated: evidence.truncated });
+      }
+    }
+    const parts = [compileNativeDraftContext(graph.turns, graph.edges, canvas.references ?? [], roots, attachments).text];
+    for (const material of draft.sources.filter(item => item.source.startsWith("standalone:"))) {
+      const attachmentId = material.source.slice("standalone:".length);
+      if (!canvas.materials?.some(item => item.attachmentId === attachmentId)) throw new Error("Draft material source unavailable");
+      if (!material.excluded) parts.push((await resolveMaterial(JSON.stringify({ canvasId: canvas.id, attachmentId }), context)).text);
+    }
+    const text = parts.filter(Boolean).join("\n\n");
+    if (text.length > 40000) throw new Error("Draft context exceeds budget");
+    const current = await read();
+    if (snapshot !== JSON.stringify([current.canvas.sessionIds, current.canvas.references ?? [], current.canvas.materials ?? [], current.draft])) throw new Error("Draft context changed while compiling");
+    return { text, revision: createHash("sha256").update(text).digest("hex"), truncated: false };
   }
   const roleService = host.services?.["modera.subagents.roles"];
   const roleTasks = roleService && host.scheduling?.target && host.scheduling.prepare && host.scheduling.startRole
@@ -198,6 +243,14 @@ export const activate: PluginModule["activate"] = async host => {
       const { text, revision, truncated } = await resolveMaterial(request.resourceId, context);
       return { text, revision, truncated };
     },
+  }, {
+    id: "modera.canvas.drafts", title: "Canvas draft context", kind: "mentionProvider", requiredPermissions: ["history.read", "storage.read"],
+    async search() { return { items: [] }; },
+    async execute(request, context) {
+      const resolved = await resolveDraft(request.resourceId, context);
+      return [{ type: "context", reference: { providerId: "modera.canvas.drafts", resourceId: request.resourceId!, title: "Canvas draft context", revision: resolved.revision } }];
+    },
+    async resolve(request, context) { return resolveDraft(request.resourceId, context); },
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
     workbench: { title: "Thought canvas", icon: "network", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
@@ -273,7 +326,8 @@ export const activate: PluginModule["activate"] = async host => {
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: nativeTurnTitle(turn) || "Canvas node", revision: "unavailable" } });
         }
       }
-      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { drafts: map.drafts ?? [], nodeSummaries, autoSummarize: map.autoSummarize !== false, materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      const composerDrafts = (map.drafts ?? []).map(draft => ({ id: draft.id, revision: draft.revision, reference: { providerId: "modera.canvas.drafts", resourceId: JSON.stringify({ canvasId: map.id, draftId: draft.id, revision: draft.revision }), title: "Canvas draft context" } }));
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, composerDrafts, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { drafts: map.drafts ?? [], nodeSummaries, autoSummarize: map.autoSummarize !== false, materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
