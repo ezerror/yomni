@@ -146,7 +146,7 @@ function ProjectApp({
       setWorkbenches(available);
       setWorkbench(current => current === "home" || current === "plugins" || available.some(item => item.id === current) ? current : "home");
     }).catch(() => { if (alive && version === generation) { setWorkbenches([]); setWorkbench("home"); } }); };
-    setWorkbench("home"); setWorkbenches([]); refresh();
+    setWorkbenchResource(undefined); setWorkbenches([]); refresh();
     const unsubscribe = window.modera.plugins.onUiChanged(event => { if (!event.sessionId) refresh(); });
     return () => { alive = false; unsubscribe(); };
   }, [projectId]);
@@ -345,7 +345,7 @@ function ProjectApp({
                     setSettingsPage("");
                     setSettings("plugins");
                   }}
-                  onNewConversation={newDraft}
+                  onNewConversation={activeWorkbench?.conversationView?.placement === "workbench" ? conversations.newDraft : newDraft}
                   projectId={projectId}
                   projectSelector={projectSelector}
                   sourceTarget={sourceTarget}

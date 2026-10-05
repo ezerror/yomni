@@ -137,7 +137,7 @@ export interface PluginUiDescriptor {
   /** Host-owned microphone control routed to a same-owner composer action. */
   audioInput?: { contributionId: string; prepareAction?: string };
   /** Full application workbench; its frontend owns optional sidebar and main content. */
-  workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files"; order?: number; locales?: import("./localization").MetadataLocales };
+  workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files" | "network"; order?: number; locales?: import("./localization").MetadataLocales };
   /** Opt-in alternate view of the current native conversation. Workbench frontend only.
    * The host owns the view switch and passes the same project/session identity. */
   conversationView?: { title: string; placement?: "conversation" | "workbench"; materials?: boolean; materialDropAction?: string; sessionMountAction?: string; nativeRequests?: boolean; roleTasks?: boolean; locales?: import("./localization").MetadataLocales };

@@ -26,6 +26,11 @@ it("native session mount requires a declared workbench action and revocable gran
     expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow();
   }
 });
+it("workbench network icons remain a validated public descriptor", () => {
+  const registry = new UiRegistry(() => true);
+  registry.register("example.canvas", { id: "example.canvas.home", slot: "workbench", frontend: "home", requiredPermissions: [], workbench: { title: "Canvas", icon: "network" }, render: async () => ({ title: "Canvas", children: [] }) }, context.signal);
+  expect(registry.list("p")[0]?.workbench?.icon).toBe("network");
+});
 it("native conversation requests require an explicit workbench and model generation grant", () => {
   const contribution = { id: "example.canvas.home", slot: "workbench" as const, frontend: "home", workbench: { title: "Canvas" }, conversationView: { title: "Canvas", placement: "workbench" as const, nativeRequests: true }, requiredPermissions: ["history.read" as const, "models.generate" as const], render: async () => ({ title: "Canvas", children: [] }) };
   const registry = new UiRegistry(() => true);

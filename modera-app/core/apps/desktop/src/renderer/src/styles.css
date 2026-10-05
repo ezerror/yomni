@@ -292,10 +292,11 @@ body:has(.native-workbench) { min-width: 360px; }
   font-size: 13px;
   font-weight: 600;
 }
-.workspace.new-conversation { display: flex; flex-direction: column; overflow: auto; }
+.workspace.new-conversation { display: grid; grid-template-rows: 52px minmax(0, 1fr); overflow: auto; }
 .workspace.new-conversation > .topbar { flex: 0 0 52px; }
 .workspace.new-conversation > .messages { display: none; }
-.workspace.new-conversation > .composer-with-accessory { flex: none; margin-block: auto; overflow: visible; padding-block: 16px; }
+.workspace.new-conversation > .native-records-inline { display: none; }
+.workspace.new-conversation > .composer-with-accessory { grid-row: 2; align-self: center; margin-block: 0; overflow: visible; padding-block: 16px; }
 .workspace.new-conversation .empty-state { min-height: 0; margin: 0 0 28px; }
 .run-error,
 .form-status.error {
