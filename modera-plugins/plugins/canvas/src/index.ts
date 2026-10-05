@@ -52,7 +52,13 @@ export const activate: PluginModule["activate"] = async host => {
     const canvas = (await store.read()).nativeCanvases?.find(item => item.id === source.canvasId && item.projectId === context.projectId);
     if (!canvas?.sessionIds.includes(source.sessionId) || canvas.archived) throw new Error("Node source unavailable in this project");
     const transcripts: NativeTranscript[] = [];
-    for (const sessionId of canvas.references?.length ? canvas.sessionIds : [source.sessionId]) transcripts.push(await readTranscript(sessionId, context));
+    let budget = 0;
+    for (const sessionId of canvas.sessionIds) {
+      const transcript = await readTranscript(sessionId, context);
+      budget += transcript.messages.reduce((sum, message) => sum + message.text.length, 0);
+      if (budget > 2000000) throw new Error("Project canvas context exceeds budget");
+      transcripts.push(transcript);
+    }
     const graph = projectMap(transcripts);
     const targetId = `${source.sessionId}:${source.messageId}`;
     const selected = new Set(selectNativeContext(graph.turns, graph.edges, canvas.references ?? [], targetId));
@@ -204,7 +210,7 @@ export const activate: PluginModule["activate"] = async host => {
           return current;
         });
       }
-      for (const target of graphContextTargets(graph.turns, graph.edges, map.references ?? [])) {
+      for (const target of graphContextTargets(graph.turns)) {
         const turn = graph.turns.find(item => turnKey(item) === target);
         if (!turn) { warnings.push("Reference target unavailable"); continue; }
         try {

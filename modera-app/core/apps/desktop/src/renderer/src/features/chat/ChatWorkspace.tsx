@@ -153,6 +153,7 @@ export function ChatWorkspace({
   const followupContexts = useRef<NonNullable<NonNullable<import("@modera/contracts").PluginUiView["conversationView"]>["followupContexts"]>>([]);
   const [visibleFollowupContexts, setVisibleFollowupContexts] = useState(followupContexts.current);
   const [contextPreview, setContextPreview] = useState<{ key: string; text: string; error: string; loading: boolean }>();
+  const [contextPreviewOpen, setContextPreviewOpen] = useState(false);
   const importingMaterials = useRef(false);
   const [materialImporting, setMaterialImporting] = useState(false);
   useEffect(() => {
@@ -572,7 +573,22 @@ export function ChatWorkspace({
   const nativeEmpty = !!activeConversationView && (workbenchView ? !workbenchHasContent && !pending : !conversation?.messages.length && !running && !pending);
   const previewSource = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
   const automaticContext = workbenchView && conversation ? visibleFollowupContexts.find(item => item.sessionId === conversation.id && item.messageId === previewSource)?.reference : undefined;
-  const previewKey = automaticContext ? JSON.stringify([automaticContext.providerId, automaticContext.resourceId, automaticContext.revision]) : "";
+  const previewScope = automaticContext ? JSON.stringify([projectId, conversation?.id, automaticContext.providerId, automaticContext.resourceId]) : "";
+  const previewKey = automaticContext ? JSON.stringify([previewScope, i18n.language, input, references, automaticContext.revision]) : "";
+  const previewResolver = useRef<() => Promise<string>>(async () => "");
+  previewResolver.current = () => resolveReferences(input, automaticContext ? [...references, automaticContext] : references);
+  useEffect(() => {
+    if (!contextPreviewOpen || !previewKey) return;
+    let current = true;
+    setContextPreview({ key: previewKey, text: "", error: "", loading: true });
+    void previewResolver.current().then(text => {
+      if (current) setContextPreview({ key: previewKey, text, error: "", loading: false });
+    }).catch(cause => {
+      if (current) setContextPreview({ key: previewKey, text: "", error: String(cause), loading: false });
+    });
+    return () => { current = false; };
+  }, [contextPreviewOpen, previewKey]);
+  useEffect(() => setContextPreviewOpen(false), [previewScope]);
   const conversationViewSwitch = !workbenchView && conversationViews.length > 0 ? <div role="group" aria-label={i18n.language.startsWith("zh") ? "会话视图" : "Conversation view"}>
     <ChatToolbarButton aria-pressed={!activeConversationView} onClick={() => setConversationViewId("")}><MessagesSquare size={16} />{i18n.language.startsWith("zh") ? "对话" : "Chat"}</ChatToolbarButton>
     {conversationViews.map(item => <ChatToolbarButton key={item.id} aria-pressed={activeConversationView?.id === item.id} onClick={() => setConversationViewId(item.id)}><GitBranch size={16} />{localizeMetadata(item.conversationView!, i18n.language).title}</ChatToolbarButton>)}
@@ -976,16 +992,7 @@ export function ChatWorkspace({
           {projectSelector}
         </>}
         {workbenchView && !nativeEmpty && focusedNativeMessage && <div className="native-follow-source"><GitBranch size={14} /><span>{i18n.language.startsWith("zh") ? "追问来源：" : "Follow-up from: "}{conversation?.messages.find(message => message.id === focusedNativeMessage)?.content.slice(0, 100)}</span><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "清除追问来源" : "Clear follow-up source"} disabled={running || workbenchBusy} onClick={() => setFocusedNativeMessage("")}><X size={14} /></ChatToolbarButton></div>}
-        {automaticContext && <details key={previewKey} className="native-context-preview" onToggle={event => {
-          if (!event.currentTarget.open) return;
-          const key = previewKey;
-          setContextPreview({ key, text: "", error: "", loading: true });
-          void window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: automaticContext.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: automaticContext.resourceId } }).then(result => {
-            if (Array.isArray(result) || !("text" in result) || result.truncated) throw new Error(t("conversation.contextUnavailable"));
-            if (automaticContext.revision && automaticContext.revision !== result.revision) throw new Error(t("conversation.contextChanged", { name: automaticContext.title }));
-            setContextPreview({ key, text: result.text, error: "", loading: false });
-          }).catch(cause => setContextPreview({ key, text: "", error: String(cause), loading: false }));
-        }}><summary>{i18n.language.startsWith("zh") ? "连线上下文" : "Connected context"}</summary>{contextPreview?.key === previewKey && (contextPreview.loading ? <span role="status">{t("conversation.contextSearching")}</span> : contextPreview.error ? <p role="alert">{contextPreview.error}</p> : <pre>{contextPreview.text}</pre>)}</details>}
+        {automaticContext && <details key={previewScope} className="native-context-preview" onToggle={event => setContextPreviewOpen(event.currentTarget.open)}><summary>{i18n.language.startsWith("zh") ? "本次问题与上下文" : "Question and context"}</summary>{contextPreview?.key === previewKey && (contextPreview.loading ? <span role="status">{t("conversation.contextSearching")}</span> : contextPreview.error ? <p role="alert">{contextPreview.error}</p> : <pre>{contextPreview.text}</pre>)}</details>}
         <PluginComposerSlot
           selection={selection}
           disabled={running || pending}

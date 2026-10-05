@@ -7,14 +7,9 @@ function contextEdges(structural: readonly { source: string; target: string }[],
   return [...structural.filter(edge => !overrides.has(JSON.stringify([edge.source, edge.target]))).map(edge => ({ ...edge, depth: "full" as const })), ...references.filter(edge => !edge.excluded)];
 }
 
-/** Keep descendants on the graph path, including after a reference is removed. */
-export function graphContextTargets(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[]): string[] {
-  const targets = new Set([...references.map(edge => edge.target), ...turns.filter(turn => turn.compiled).map(turnKey)]);
-  const queue = [...targets];
-  for (let index = 0; index < queue.length; index++) for (const edge of structural.filter(edge => edge.source === queue[index])) {
-    if (!targets.has(edge.target)) { targets.add(edge.target); queue.push(edge.target); }
-  }
-  return [...targets];
+/** Every canvas follow-up uses explicit graph evidence, even without custom edges. */
+export function graphContextTargets(turns: readonly NativeTurn[]): string[] {
+  return turns.map(turnKey);
 }
 
 export function validateNativeReferences(nodeIds: readonly string[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[]): void {

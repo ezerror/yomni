@@ -34,10 +34,11 @@ test("native ancestry is selected explicitly and a reference can exclude or shor
   expect(compileNativeContext(turns, chain, [reference("s:b", "s:c")], "s:c").nodeIds).toEqual(["s:b", "s:c"]);
 });
 
-test("compiled descendants retain graph control after references are removed", () => {
+test("all canvas turns use graph control, including roots and uncompiled descendants", () => {
   const turns = ["a", "b", "c"].map(id => ({ id, sessionId: "s", question: id, answer: id, messageIds: [id], running: false, truncated: false, ...(id === "b" ? { compiled: true } : {}) }));
-  expect(graphContextTargets(turns, [{ source: "s:b", target: "s:c" }], [])).toEqual(["s:b", "s:c"]);
-  expect(graphContextTargets(turns.map(turn => ({ ...turn, compiled: false })), [{ source: "s:b", target: "s:c" }], [{ ...reference("s:a", "s:b"), excluded: true }])).toEqual(["s:b", "s:c"]);
+  expect(graphContextTargets(turns)).toEqual(["s:a", "s:b", "s:c"]);
+  expect(graphContextTargets(turns.map(turn => ({ ...turn, compiled: false })))).toEqual(["s:a", "s:b", "s:c"]);
+  expect(graphContextTargets([])).toEqual([]);
 });
 
 test("selected tool evidence is retained as data, never silently dropped from a full turn", () => {

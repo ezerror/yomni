@@ -479,6 +479,25 @@ test("node references resolve native evidence with revision changes and project 
   await expect(provider.resolve!(request, fixture.context)).rejects.toThrow("unavailable");
 });
 
+test("unwired cross-session branches resolve the same ancestry as their follow-up reference", async () => {
+  const f = await setup();
+  const original = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => ({
+    ...await original(command, context),
+    ...(command.sessionId === "two" ? { branchedFrom: { sessionId: "one", messageId: "u1", inheritedUserMessageIds: [] } } : {}),
+  }));
+  await f.render("one");
+  const view = await f.render("two");
+  const contexts = view.conversationView!.followupContexts!;
+  expect(contexts.map(item => [item.sessionId, item.messageId])).toEqual([["one", "u1"], ["two", "u2"]]);
+  const reference = contexts.find(item => item.sessionId === "two")!.reference;
+  const result = await f.module!.composer![0]!.resolve!({ locale: "en", query: "", resourceId: reference.resourceId }, f.context);
+  expect(result.text).toContain("Original answer");
+  expect(result.text).toContain("Branch question");
+  expect(result.revision).toBe(reference.revision);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
 test("persisted reference lines change resolved request context and exclusions change its revision", async () => {
   const fixture = await setup(); await fixture.render("one");
   const data = (await fixture.render("two")).data as any;
@@ -486,7 +505,10 @@ test("persisted reference lines change resolved request context and exclusions c
   const edge = { source: "one:u1", target: "two:u2", depth: "node", excluded: false };
   await fixture.ui.act!({ id: "references.set", value: JSON.stringify({ canvasId: data.canvasId, references: [edge] }) }, fixture.context, request);
   expect(((await fixture.render()).data as any).references).toEqual([edge]);
-  expect((await fixture.render()).conversationView).toMatchObject({ followupContexts: [{ sessionId: "two", messageId: "u2", reference: { providerId: "modera.canvas.nodes" } }] });
+  expect((await fixture.render()).conversationView).toMatchObject({ followupContexts: [
+    { sessionId: "one", messageId: "u1", reference: { providerId: "modera.canvas.nodes" } },
+    { sessionId: "two", messageId: "u2", reference: { providerId: "modera.canvas.nodes" } },
+  ] });
   const provider = fixture.module!.composer![0]!;
   const source = { locale: "en", query: "", resourceId: JSON.stringify({ canvasId: data.canvasId, sessionId: "two", messageId: "u2" }) };
   const included = await provider.resolve!(source, fixture.context);
