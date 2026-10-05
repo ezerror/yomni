@@ -11,6 +11,7 @@ import { compileNativeContext, selectNativeContext, validateNativeReferences, gr
 import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
 import { NativeRoleTasks, type NativeRole } from "./native-role-tasks";
 import { extractiveSummary, summaryPrompt, parseNodeSummary } from "./native-node-summary";
+import { createDraftSchema, patchDraftSchema, cancelDraftSchema, createNativeDraft, editNativeDraft, cancelNativeDraft } from "./native-drafts";
 
 export const activate: PluginModule["activate"] = async host => {
   if (!host.history) throw new Error("Native history capability required");
@@ -206,7 +207,7 @@ export const activate: PluginModule["activate"] = async host => {
       catalog: (_request, context) => roleTasks.catalog(context),
       start: (input, _request, context) => roleTasks.start(input, context),
     } } : {}),
-    actionLimits: { maxValueChars: 400000 }, actions: ["sessions.mount", "materials.skip", "materials.auto", "materials.claim", "materials.attention", "materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
+    actionLimits: { maxValueChars: 400000 }, actions: ["drafts.create", "drafts.patch", "drafts.cancel", "sessions.mount", "materials.skip", "materials.auto", "materials.claim", "materials.attention", "materials.link", "materials.add", "materials.remove", "positions", "collapsed", "positions.scoped", "collapsed.scoped", "display.undo", "display.redo", "viewport.scoped", "references.set", "continuation.stage", "continuation.cancel", "canvas.create", "canvas.select", "canvas.rename", "canvas.archive", "canvas.delete"],
     async render(request, context) {
       if (!context.projectId) throw new Error("Select a project");
       let saved = await store.read();
@@ -272,10 +273,33 @@ export const activate: PluginModule["activate"] = async host => {
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: nativeTurnTitle(turn) || "Canvas node", revision: "unavailable" } });
         }
       }
-      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { nodeSummaries, autoSummarize: map.autoSummarize !== false, materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { drafts: map.drafts ?? [], nodeSummaries, autoSummarize: map.autoSummarize !== false, materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
+      if (["drafts.create", "drafts.patch", "drafts.cancel"].includes(action.id)) {
+        const value = JSON.parse(action.value ?? "{}");
+        const input = action.id === "drafts.create" ? createDraftSchema.parse(value) : action.id === "drafts.patch" ? patchDraftSchema.parse(value) : cancelDraftSchema.parse(value);
+        const saved = await store.read();
+        const canvas = saved.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId && !item.archived);
+        if (!canvas || !saved.activeCanvases?.some(item => item.projectId === context.projectId && item.canvasId === canvas.id)) throw new Error("Active canvas required for draft editing");
+        const transcripts: NativeTranscript[] = [];
+        if (action.id !== "drafts.cancel") for (const sessionId of canvas.sessionIds) transcripts.push(await readTranscript(sessionId, context));
+        const available = new Set(projectMap(transcripts).turns.map(turnKey));
+        for (const material of canvas.materials ?? []) available.add(`standalone:${material.attachmentId}`);
+        const members = JSON.stringify([canvas.sessionIds, canvas.materials?.map(material => material.attachmentId) ?? []]);
+        context.signal.throwIfAborted();
+        await store.update(state => {
+          context.signal.throwIfAborted();
+          const current = state.nativeCanvases?.find(item => item.id === input.canvasId && item.projectId === context.projectId && !item.archived);
+          if (!current || !state.activeCanvases?.some(item => item.projectId === context.projectId && item.canvasId === current.id) || JSON.stringify([current.sessionIds, current.materials?.map(material => material.attachmentId) ?? []]) !== members) throw new Error("Canvas changed; refresh and retry");
+          if (action.id === "drafts.create") createNativeDraft(current, createDraftSchema.parse(value), available);
+          else if (action.id === "drafts.patch") editNativeDraft(current, patchDraftSchema.parse(value), available);
+          else cancelNativeDraft(current, cancelDraftSchema.parse(value));
+          current.updatedAt = Date.now();
+        });
+        host.invalidateUi?.(); return;
+      }
       if (action.id === "roles.recover") {
         if (!roleTasks) throw new Error("Native role execution unavailable");
         const input = z.object({ canvasId: z.string().min(1).max(200) }).strict().parse(JSON.parse(action.value ?? "{}"));

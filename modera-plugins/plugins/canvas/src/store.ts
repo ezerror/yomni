@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { CanvasDocument, CanvasState } from "./types";
 import { graphSchema, selectionSchema, validateGraph } from "./graph";
+import { nativeDraftsSchema, cancelledDraftsSchema } from "./native-drafts";
 
 const identity = z.string().min(1).max(200);
 export const materialSourceSchema = z.object({ attachmentId: z.string().uuid(), sessionId: identity, messageId: identity, revision: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
@@ -26,7 +27,7 @@ const documentSchema = graphSchema.extend({
 }).strict();
 const nativeLayoutSchema = z.object({ projectId: identity, sessionId: identity, positions: z.array(z.object({ id: identity, x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict()).max(1000) }).strict();
 const projectMapSchema = z.object({ projectId: identity, sessionIds: z.array(identity).max(100), positions: z.array(z.object({ id: z.string().min(1).max(400), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict()).max(1000), collapsedNodeIds: z.array(z.string().min(1).max(400)).max(1000).optional() }).strict();
-const nativeCanvasSchema = projectMapSchema.extend({ id: identity, title: identity.refine(value => !/[\r\n]/.test(value)), createdAt: z.number().finite().nonnegative(), updatedAt: z.number().finite().nonnegative(), archived: z.boolean(), references: z.array(z.object({ source: z.string().min(1).max(400), target: z.string().min(1).max(400), depth: z.enum(["node", "full"]), excluded: z.boolean() }).strict()).max(2000).optional(), pendingContinuation: z.object({ source: z.string().min(1).max(400), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000), knownNodeIds: z.array(z.string().min(1).max(400)).max(1000) }).strict().optional() }).strict();
+const nativeCanvasSchema = projectMapSchema.extend({ id: identity, title: identity.refine(value => !/[\r\n]/.test(value)), createdAt: z.number().finite().nonnegative(), updatedAt: z.number().finite().nonnegative(), archived: z.boolean(), drafts: nativeDraftsSchema.optional(), cancelledDraftIds: cancelledDraftsSchema.optional(), references: z.array(z.object({ source: z.string().min(1).max(400), target: z.string().min(1).max(400), depth: z.enum(["node", "full"]), excluded: z.boolean() }).strict()).max(2000).optional(), pendingContinuation: z.object({ source: z.string().min(1).max(400), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000), knownNodeIds: z.array(z.string().min(1).max(400)).max(1000) }).strict().optional() }).strict();
 const viewportSchema = z.object({ x: z.number().finite().min(-1000000).max(1000000), y: z.number().finite().min(-1000000).max(1000000), zoom: z.number().finite().min(0.2).max(2) }).strict();
 const displayHistorySchema = z.array(projectMapSchema.pick({ positions: true }).extend({ collapsedNodeIds: z.array(z.string().min(1).max(400)).max(1000), references: nativeCanvasSchema.shape.references }).strict()).max(20);
 const summarySchema = z.discriminatedUnion("state", [z.object({ state: z.literal("queued") }).strict(), z.object({ state: z.literal("claimed") }).strict(), z.object({ state: z.literal("started"), sessionId: identity, messageId: identity }).strict(), z.object({ state: z.literal("attention"), error: z.string().min(1).max(2000), source: materialSourceSchema.optional() }).strict()]);
@@ -47,6 +48,7 @@ export class CanvasStore {
       const canvases = saved.nativeCanvases ?? [];
       if (new Set(canvases.map(canvas => canvas.id)).size !== canvases.length) throw new Error("Duplicate canvas identity");
       if (canvases.some(canvas => new Set(canvas.materials?.map(item => item.attachmentId)).size !== (canvas.materials?.length ?? 0))) throw new Error("Duplicate material identity");
+      if (canvases.some(canvas => canvas.drafts?.some(draft => canvas.cancelledDraftIds?.includes(draft.id)))) throw new Error("Cancelled draft cannot remain active");
       const active = saved.activeCanvases ?? [];
       if (new Set(active.map(entry => entry.projectId)).size !== active.length || active.some(entry => !canvases.some(canvas => canvas.id === entry.canvasId && canvas.projectId === entry.projectId && !canvas.archived))) throw new Error("Invalid active canvas binding");
       const ids = new Set<string>();

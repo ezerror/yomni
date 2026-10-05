@@ -43,9 +43,15 @@ export function validateNativeReferences(nodeIds: readonly string[], structural:
 }
 
 export function selectNativeContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], targetId: string): string[] {
+  return selectNativeDraftContext(turns, structural, references, [{ source: targetId, depth: "full", excluded: false }]);
+}
+
+/** Unsent nodes have incoming sources, not a fabricated native session/message. */
+export function selectNativeDraftContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], sources: readonly Omit<NativeReference, "target">[]): string[] {
   const byId = new Map(turns.map(turn => [turnKey(turn), turn]));
   validateNativeReferences([...byId.keys()], structural, references);
-  if (!byId.has(targetId)) throw new Error("Node source no longer exists");
+  if (sources.length > 16 || new Set(sources.map(source => source.source)).size !== sources.length) throw new Error("Invalid draft context sources");
+  if (sources.some(source => !byId.has(source.source))) throw new Error("Node source no longer exists");
   const selected = new Set<string>(), expanded = new Set<string>();
   const edges = contextEdges(structural, references);
   const visit = (id: string, full: boolean) => {
@@ -54,7 +60,7 @@ export function selectNativeContext(turns: readonly NativeTurn[], structural: re
     expanded.add(id);
     for (const edge of edges.filter(edge => edge.target === id)) visit(edge.source, edge.depth === "full");
   };
-  visit(targetId, true);
+  for (const source of sources) if (!source.excluded) visit(source.source, source.depth === "full");
   const ordered: string[] = [], emitted = new Set<string>();
   const emit = (id: string) => {
     if (emitted.has(id) || !selected.has(id)) return;
@@ -68,6 +74,14 @@ export function selectNativeContext(turns: readonly NativeTurn[], structural: re
 export interface NativeAttachmentEvidence { id: string; name: string; text: string; revision: string; truncated: boolean }
 export function compileNativeContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], targetId: string, attachments?: ReadonlyMap<string, NativeAttachmentEvidence>): { text: string; nodeIds: string[] } {
   const ordered = selectNativeContext(turns, structural, references, targetId);
+  return compileSelectedNativeContext(turns, ordered, attachments);
+}
+
+export function compileNativeDraftContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], sources: readonly Omit<NativeReference, "target">[], attachments?: ReadonlyMap<string, NativeAttachmentEvidence>): { text: string; nodeIds: string[] } {
+  return compileSelectedNativeContext(turns, selectNativeDraftContext(turns, structural, references, sources), attachments);
+}
+
+function compileSelectedNativeContext(turns: readonly NativeTurn[], ordered: readonly string[], attachments?: ReadonlyMap<string, NativeAttachmentEvidence>): { text: string; nodeIds: string[] } {
   const byId = new Map(turns.map(turn => [turnKey(turn), turn]));
   const text = ordered.map(id => {
     const turn = byId.get(id)!;
@@ -82,5 +96,5 @@ export function compileNativeContext(turns: readonly NativeTurn[], structural: r
     return `Question:\n${turn.question}\n\nAnswer:\n${turn.answer}${tools ? "\n\n" + tools : ""}${materials.length ? "\n\n" + materials.join("\n\n") : ""}`;
   }).join("\n\n---\n\n");
   if (text.length > 40000) throw new Error("Node context exceeds budget");
-  return { text, nodeIds: ordered };
+  return { text, nodeIds: [...ordered] };
 }

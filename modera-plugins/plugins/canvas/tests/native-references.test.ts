@@ -1,7 +1,32 @@
 import { expect, test } from "vitest";
-import { compileNativeContext, validateNativeReferences, graphContextTargets } from "../src/native-references";
+import { compileNativeContext, compileNativeDraftContext, selectNativeDraftContext, validateNativeReferences, graphContextTargets } from "../src/native-references";
 import type { NativeReference } from "../src/types";
 const reference = (source: string, target: string): NativeReference => ({ source, target, depth: "node", excluded: false });
+
+test("unsent multi-source context preserves exact depths and deduplicates real ancestors without a fake turn", () => {
+  const turns = ["a", "b", "c"].map(id => ({ id, sessionId: "s", question: `Question ${id}`, answer: `Answer ${id}`, messageIds: [id], running: false, truncated: false }));
+  const edges = [{ source: "s:a", target: "s:b" }];
+  const sources = [{ source: "s:b", depth: "full" as const, excluded: false }, { source: "s:a", depth: "node" as const, excluded: false }, { source: "s:c", depth: "node" as const, excluded: true }];
+  const compiled = compileNativeDraftContext(turns, edges, [], sources);
+  expect(compiled.nodeIds).toEqual(["s:a", "s:b"]);
+  expect(compiled.text.match(/Answer a/g)).toHaveLength(1);
+  expect(compiled.text).not.toContain("Question c");
+  expect(compiled.text).not.toContain("draft");
+  expect(compileNativeDraftContext(turns, edges, [], [{ source: "s:b", depth: "node", excluded: false }]).nodeIds).toEqual(["s:b"]);
+  expect(turns).toHaveLength(3);
+});
+
+test("draft compilation uses the same exclusion, incomplete evidence and budget safeguards as native turns", () => {
+  const turns = ["a", "b"].map(id => ({ id, sessionId: "s", question: id, answer: `Evidence ${id}`, messageIds: [id], running: false, truncated: false }));
+  const sources = [{ source: "s:b", depth: "full" as const, excluded: false }], edge = { source: "s:a", target: "s:b" };
+  expect(compileNativeDraftContext(turns, [edge], [{ ...edge, depth: "full", excluded: true }], sources).nodeIds).toEqual(["s:b"]);
+  expect(() => compileNativeDraftContext([{ ...turns[1]!, running: true }], [], [], sources)).toThrow("incomplete");
+  expect(() => compileNativeDraftContext([{ ...turns[1]!, truncated: true }], [], [], sources)).toThrow("incomplete");
+  expect(() => compileNativeDraftContext([{ ...turns[1]!, answer: "x".repeat(40001) }], [], [], sources)).toThrow("budget");
+  expect(() => selectNativeDraftContext(turns, [], [], [...sources, ...sources])).toThrow("Invalid draft");
+  expect(() => selectNativeDraftContext(turns, [], [], [{ source: "missing", depth: "node", excluded: true }])).toThrow("no longer exists");
+  expect(compileNativeDraftContext(turns, [], [], [])).toEqual({ text: "", nodeIds: [] });
+});
 
 test("allows multiple independent parents and rejects references to absent nodes", () => {
   expect(() => validateNativeReferences(["a", "b", "c"], [], [reference("a", "c"), reference("b", "c")])).not.toThrow();

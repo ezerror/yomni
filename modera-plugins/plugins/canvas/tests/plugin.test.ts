@@ -5,6 +5,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import type { PluginContext, ToolContext, HistoryConversationPage } from "@modera/plugin-sdk";
 import { activate } from "../src/index";
 import { CanvasStore } from "../src/store";
+import { randomUUID } from "node:crypto";
 
 async function setup(withRoles = false) {
   const path = await mkdtemp(join(tmpdir(), "modera-project-canvas-"));
@@ -39,6 +40,54 @@ async function setup(withRoles = false) {
   const render = (sessionId = "", projectId = "p") => ui.render({ id: ui.id, projectId, sessionId, locale: "en" }, { ...context, projectId, sessionId });
   return { path, host, module, ui, render, context, records, history, scheduling, roleCatalog, selection };
 }
+
+test("public draft actions persist independent multi-source graph metadata without execution", async () => {
+  const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId;
+  await f.render("two");
+  const draftId = randomUUID();
+  const input = { canvasId, draftId, x: 430, y: 520, sources: [{ source: "one:u1", depth: "full", excluded: false }] };
+  expect(f.ui.actions).toEqual(expect.arrayContaining(["drafts.create", "drafts.patch", "drafts.cancel"]));
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify(input) }, f.context);
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify(input) }, f.context);
+  await f.ui.act!({ id: "drafts.patch", value: JSON.stringify({ canvasId, draftId, revision: 0, sources: [...input.sources, { source: "two:u2", depth: "node", excluded: true }] }) }, f.context);
+  const view = (await f.render()).data as any;
+  expect(view.drafts).toEqual([{ id: draftId, x: 430, y: 520, revision: 1, sources: [...input.sources, { source: "two:u2", depth: "node", excluded: true }] }]);
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  expect((await reopened.read()).nativeCanvases![0]!.drafts).toEqual(view.drafts);
+  expect(f.records.size).toBe(2);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+  await f.ui.act!({ id: "drafts.cancel", value: JSON.stringify({ canvasId, draftId, revision: 1 }) }, f.context);
+  await expect(f.ui.act!({ id: "drafts.create", value: JSON.stringify(input) }, f.context)).rejects.toThrow("cancelled");
+  const cancelled = new CanvasStore(join(f.path, "canvas.json")); await cancelled.initialize();
+  expect((await cancelled.read()).nativeCanvases![0]!.cancelledDraftIds).toEqual([draftId]);
+});
+
+test("draft actions reject stale graphs, foreign projects and inactive canvases", async () => {
+  const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId;
+  const draftId = randomUUID(), input = { canvasId, draftId, x: 0, y: 0, sources: [{ source: "one:u1", depth: "full", excluded: false }] };
+  await expect(f.ui.act!({ id: "drafts.create", value: JSON.stringify(input) }, { ...f.context, projectId: "foreign" })).rejects.toThrow("Active canvas");
+  await expect(f.ui.act!({ id: "drafts.create", value: JSON.stringify({ ...input, sources: [{ source: "two:u2", depth: "full", excluded: false }] }) }, f.context)).rejects.toThrow("source unavailable");
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify(input) }, f.context);
+  const patch = { canvasId, draftId, revision: 0, x: 900 };
+  await f.ui.act!({ id: "drafts.patch", value: JSON.stringify(patch) }, f.context);
+  await expect(f.ui.act!({ id: "drafts.patch", value: JSON.stringify(patch) }, f.context)).rejects.toThrow("Draft changed");
+  await f.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "Other" }) }, f.context);
+  await expect(f.ui.act!({ id: "drafts.patch", value: JSON.stringify({ ...patch, revision: 1 }) }, f.context)).rejects.toThrow("Active canvas");
+  await f.ui.act!({ id: "canvas.select", value: JSON.stringify({ canvasId }) }, f.context);
+  expect(((await f.render()).data as any).drafts[0].x).toBe(900);
+});
+
+test("draft creation rechecks active canvas after asynchronous history reads", async () => {
+  const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId;
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementationOnce(async (command, context) => {
+    await f.ui.act!({ id: "canvas.create", value: JSON.stringify({ title: "Switched during read" }) }, f.context);
+    return read(command, context);
+  });
+  await expect(f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId, draftId: randomUUID(), x: 1, y: 2, sources: [{ source: "one:u1", depth: "full", excluded: false }] }) }, f.context)).rejects.toThrow("Canvas changed");
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  expect((await reopened.read()).nativeCanvases!.every(canvas => !canvas.drafts?.length)).toBe(true);
+});
 
 test("public workbench role hooks use the shared catalog and mount the real native session", async () => {
   const f = await setup(true), initial = await f.render();
