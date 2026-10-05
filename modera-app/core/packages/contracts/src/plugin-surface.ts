@@ -1,5 +1,10 @@
 import type { PluginUiRequest, PluginUiView } from "./plugin-ui";
 export interface NativeConversationReceipt { sessionId: string; runId: string; messageId: string }
+export interface NativeComposerDraftInput { workspaceKey: string; draftId: string; revision: number }
+export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
+  projectId: string; workbenchId: string; surfaceId: string;
+  reference: import("./composer").ComposerContextReference;
+}
 export interface NativeConversationInput {
   workspaceKey: string;
   content: string;
@@ -57,6 +62,8 @@ export interface PluginSurfaceTheme {
 export interface PluginFrontendApi {
   /** Request a new standard native conversation using the host's current model and execution controls. */
   requestConversation(input: NativeConversationInput): Promise<NativeConversationReceipt>;
+  /** Bind host input to an existing unsent node; no session creation or execution. */
+  focusComposerDraft(input: NativeComposerDraftInput): Promise<void>;
   /** Host-owned independent materials. Requires a conversation workbench with history.read and storage.write. */
   materials: {
     upload(files: readonly { name: string; bytes: Uint8Array }[]): Promise<readonly import("./session").Attachment[]>;
@@ -109,6 +116,7 @@ export interface PluginResizeGuideBounds {
   height: number;
 }
 export interface PluginSurfaceApi {
+  onFocusComposerDraft(listener: (binding: NativeComposerDraftBinding) => void): () => void;
   onConversationRequest(listener: (request: NativeConversationRequest) => void): () => void;
   claimConversationRequest(requestId: string): Promise<void>;
   completeConversationRequest(requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void>;

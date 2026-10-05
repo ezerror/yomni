@@ -121,6 +121,11 @@ const api: DesktopApi = {
       ipcRenderer.on("surfaces:focus-conversation-message", handler);
       return () => ipcRenderer.removeListener("surfaces:focus-conversation-message", handler);
     },
+    onFocusComposerDraft: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, binding: import("@modera/contracts").NativeComposerDraftBinding) => listener(binding);
+      ipcRenderer.on("surfaces:focus-composer-draft", handler);
+      return () => ipcRenderer.removeListener("surfaces:focus-composer-draft", handler);
+    },
     resizeGuide: (bounds) => ipcRenderer.send("surfaces:resize-guide", bounds),
     close: (id) => ipcRenderer.invoke("surfaces:close", id),
   },

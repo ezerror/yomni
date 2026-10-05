@@ -3,6 +3,7 @@ import type { PluginFrontendApi } from "@modera/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
 const api: PluginFrontendApi = {
   requestConversation: input => ipcRenderer.invoke("frontend:request-conversation", input),
+  focusComposerDraft: input => ipcRenderer.invoke("frontend:focus-composer-draft", input),
   materials: {
     upload: files => ipcRenderer.invoke("frontend:materials-upload", files),
     resolve: ids => ipcRenderer.invoke("frontend:materials-resolve", ids),

@@ -105,7 +105,7 @@ export type PluginUiNode =
 
 export interface PluginUiView {
   /** Read-only content presence for a host-owned conversation workbench empty state. */
-  conversationView?: { hasContent: boolean; workspaceKey?: string; followupContexts?: readonly { sessionId: string; messageId: string; reference: import("./composer").ComposerContextReference }[] };
+  conversationView?: { hasContent: boolean; workspaceKey?: string; composerDrafts?: readonly { id: string; revision: number; reference: import("./composer").ComposerContextReference }[]; followupContexts?: readonly { sessionId: string; messageId: string; reference: import("./composer").ComposerContextReference }[] };
   /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
   audioInput?: {
     ready: boolean;

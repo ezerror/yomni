@@ -12,6 +12,11 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("frontend:focus-composer-draft", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    const input = z.object({ workspaceKey: z.string().min(1).max(200), draftId: z.string().uuid(), revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict().parse(value);
+    return service.focusComposerDraft(event.sender, input);
+  });
   ipcMain.handle("surfaces:rebind-conversation", (event, id: unknown, sessionId: unknown) => service.rebindConversation(parent(event), z.string().uuid().parse(id), z.union([z.literal(""), z.string().uuid()]).parse(sessionId)));
   ipcMain.handle("frontend:request-conversation", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");

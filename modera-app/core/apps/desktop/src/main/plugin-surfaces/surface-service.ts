@@ -57,6 +57,28 @@ export interface Surface {
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
   private nativeRequests = new NativeConversationRequests();
+  async focusComposerDraft(sender: WebContents, input: import("@modera/contracts").NativeComposerDraftInput): Promise<void> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || "kind" in entry.request) throw new Error("Native composer workbench unavailable");
+    const sourceRequest = entry.request;
+    const valid = () => {
+      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === sourceRequest.id && item.owner === entry.owner);
+      if (this.entries.get(entry.id) !== entry || entry.request !== sourceRequest || entry.visible === false || entry.parent.isDestroyed() || sender.isDestroyed() || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native composer workbench unavailable");
+    };
+    valid();
+    const read = async () => {
+      const view = await this.requestUi({ ...sourceRequest, projectId: entry.projectId });
+      valid();
+      const draft = view.conversationView?.composerDrafts?.find(item => item.id === input.draftId);
+      if (view.conversationView?.workspaceKey !== input.workspaceKey || !draft || draft.revision !== input.revision) throw new Error("Composer draft changed; refresh and retry");
+      if (!this.plugins.composerList(entry.projectId).some(provider => provider.id === draft.reference.providerId && provider.owner === entry.owner)) throw new Error("Composer draft reference outside plugin scope");
+      return draft;
+    };
+    const draft = await read(), current = await read();
+    if (JSON.stringify(draft) !== JSON.stringify(current)) throw new Error("Composer draft changed; refresh and retry");
+    valid();
+    entry.parent.webContents.send("surfaces:focus-composer-draft", { ...input, projectId: entry.projectId, workbenchId: sourceRequest.id, surfaceId: entry.id, reference: current.reference } satisfies import("@modera/contracts").NativeComposerDraftBinding);
+  }
   async requestConversation(sender: WebContents, input: import("@modera/contracts").NativeConversationInput): Promise<import("@modera/contracts").NativeConversationReceipt> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request) throw new Error("Native conversation workbench unavailable");
