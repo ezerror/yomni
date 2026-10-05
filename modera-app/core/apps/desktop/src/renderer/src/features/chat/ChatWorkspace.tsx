@@ -9,6 +9,7 @@ import {
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
 import { resolveContextReferences } from "./resolve-context-references";
+import { nativeDetailTurn } from "./native-detail-turn";
 import {
   ChatComposerDock,
   ChatEmptyState,
@@ -288,6 +289,7 @@ export function ChatWorkspace({
   const stickToBottom = useRef(true);
   const readingHistory = useRef(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailFullConversation, setDetailFullConversation] = useState(false);
   const [detailComposerHost, setDetailComposerHost] = useState<HTMLDivElement | null>(null);
   useEffect(() => { setDetailOpen(false); pendingFocus.current = undefined; }, [projectId, workbenchView?.id]);
   useEffect(() => { const target = pendingFocus.current; setFocusedNativeMessage(target && target.sessionId === conversation?.id ? target.messageId : ""); }, [projectId, conversation?.id]);
@@ -295,6 +297,7 @@ export function ChatWorkspace({
     if (value.projectId !== projectId || !activeConversationView) return;
     if (value.mode === "select" && !detailOpen) return;
     setDetailOpen(true);
+    setDetailFullConversation(false);
     if (value.sessionId !== conversation?.id) {
       if (!workbenchView) return;
       pendingFocus.current = value;
@@ -350,6 +353,10 @@ export function ChatWorkspace({
       ...(stream.savedMessages ?? []).filter((m) => !ids.has(m.id)),
     ];
   }, [conversation?.messages, stream.savedMessages]);
+  const scopedDetail = useMemo(() => workbenchView && focusedNativeMessage && !detailFullConversation
+    ? nativeDetailTurn(visibleMessages, focusedNativeMessage) : undefined,
+  [workbenchView, focusedNativeMessage, detailFullConversation, visibleMessages]);
+  const detailRunning = running && (!scopedDetail || scopedDetail.latest);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     if (!running) return;
@@ -739,7 +746,7 @@ export function ChatWorkspace({
       {activeConversationView && <div className="native-conversation-graph"><PluginFrontend panel retainConversation={!!workbenchView} conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} /></div>}
       <div className={workbenchView ? "native-detail-shell" : "native-records-inline"} hidden={!!workbenchView && !detailOpen}>
       {workbenchView && detailOpen && detailLayout.resizeHandle}
-      {workbenchView && <header className="native-detail-header"><strong>{conversation?.title ?? t("conversation.new")}</strong><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "关闭会话详情" : "Close conversation details"} onClick={() => setDetailOpen(false)}><X size={16} /></ChatToolbarButton></header>}
+      {workbenchView && <header className="native-detail-header"><strong>{conversation?.title ?? t("conversation.new")}</strong>{focusedNativeMessage && <ChatToolbarButton aria-pressed={detailFullConversation} aria-label={i18n.language.startsWith("zh") ? "切换完整会话" : "Toggle full conversation"} onClick={() => setDetailFullConversation(value => !value)}><MessagesSquare size={16} /><span>{i18n.language.startsWith("zh") ? detailFullConversation ? "当前轮次" : "完整会话" : detailFullConversation ? "This turn" : "Full conversation"}</span></ChatToolbarButton>}<ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "关闭会话详情" : "Close conversation details"} onClick={() => setDetailOpen(false)}><X size={16} /></ChatToolbarButton></header>}
       <MessageScroller
         key={conversation?.id ?? "draft"}
         className="conversation-scroller"
@@ -793,7 +800,7 @@ export function ChatWorkspace({
           />
         ) : !immersive ? (
           <ChatMessageList className="standard-conversation">
-            {conversation && <MessageBookmarkList conversation={conversation} onJump={id => {
+            {conversation && (!workbenchView || detailFullConversation || !focusedNativeMessage) && <MessageBookmarkList conversation={conversation} onJump={id => {
               const target = Array.from(messagesRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find(element => element.dataset.messageId === id);
               if (!target) { setError(t("conversation.bookmarkUnavailable")); return; }
               readingHistory.current = true;
@@ -875,20 +882,20 @@ export function ChatWorkspace({
                   ? sourceTarget?.messageId
                   : undefined)
               }
-              runMetrics={running ? liveMetrics : conversation?.run?.metrics}
-              stopped={conversation?.run?.status === "cancelled"}
-              messages={visibleMessages}
-              running={running}
+              runMetrics={scopedDetail && !scopedDetail.latest ? undefined : running ? liveMetrics : conversation?.run?.metrics}
+              stopped={(!scopedDetail || scopedDetail.latest) && conversation?.run?.status === "cancelled"}
+              messages={scopedDetail?.messages ?? visibleMessages}
+              running={detailRunning}
               liveResults={stream.toolResults}
               compaction={stream.compaction}
-              live={liveMessage}
+              live={scopedDetail && !scopedDetail.latest ? undefined : liveMessage}
             />
             <ToolApprovals
               onWaitingChange={setStageWaiting}
               {...(conversation ? { sessionId: conversation.id } : {})}
               onPendingChange={scrollToPending}
             />
-            {running &&
+            {detailRunning &&
               !stream.content &&
               !stream.thinking &&
               !stream.toolCalls.length && (
@@ -899,7 +906,7 @@ export function ChatWorkspace({
                 {t("conversation.error")}：{error || stream.error}
               </p>
             )}
-            {cumulative && !running && (
+            {cumulative && !running && !scopedDetail && (
               <RunStatistics metrics={cumulative} cumulative />
             )}
           </ChatMessageList>
