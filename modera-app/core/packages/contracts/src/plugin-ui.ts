@@ -241,7 +241,7 @@ export interface PluginUiContribution extends Omit<
   /** Host-only hooks for fresh native role tasks. No policy or owner comes from the renderer. */
   roleTasks?: {
     catalog(request: PluginUiRequest, context: ToolContext): Promise<readonly { id: string; name: string; description: string }[]>;
-    start(input: { workspaceKey: string; roleId: string; content: string; selection: import("./models").ModelSelection; attachmentIds?: readonly string[] }, request: PluginUiRequest, context: ToolContext): Promise<import("./plugin-surface").NativeConversationReceipt>;
+    start(input: { workspaceKey: string; roleId: string; content: string; selection: import("./models").ModelSelection; attachmentIds?: readonly string[]; contextMode?: "compiled"; contextInput?: string }, request: PluginUiRequest, context: ToolContext): Promise<import("./plugin-surface").NativeConversationReceipt>;
   };
   /** Real-time PTY binding; requires panel + terminal native capability. */
   bindTerminal?(request: PluginUiRequest, context: ToolContext): import("./terminal").PluginTerminalPort;

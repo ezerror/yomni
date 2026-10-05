@@ -97,6 +97,8 @@ export class RunService {
       throw new Error("Invalid scheduled role options");
     if (options?.attachmentIds !== undefined && (!Array.isArray(options.attachmentIds) || options.attachmentIds.length > 8 || options.attachmentIds.some(id => typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) || new Set(options.attachmentIds).size !== options.attachmentIds.length))
       throw new Error("Invalid role attachment identities");
+    if ((options?.contextMode !== undefined && options.contextMode !== "compiled") || (options?.contextInput !== undefined && options.contextMode !== "compiled") || (options?.contextMode === "compiled" && (typeof options.contextInput !== "string" || !options.contextInput.trim() || options.contextInput.length > 100000 || options.context !== undefined)))
+      throw new Error("Invalid compiled role context");
     const scope = target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
     const sessionId = target.sessionId as SessionId;
     const authorize = () => {
@@ -117,7 +119,7 @@ export class RunService {
         projectId: target.projectId, sessionId, runId: "", signal,
         ...(workspacePath ? { workspacePath } : {}),
       }, { owner, ...(options ? { tools: options.workflowTools } : {}) });
-      const input: StartRunInput = { projectId: target.projectId, sessionId, content: selected.content, selection: execution.selection, ...(options?.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}) };
+      const input: StartRunInput = { projectId: target.projectId, sessionId, content: selected.content, selection: execution.selection, ...(options?.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}), ...(options?.contextMode === "compiled" ? { contextMode: options.contextMode, contextInput: options.contextInput } : {}) };
       const preparedInput = await this.runInputs.prepare(input);
       authorize();
       await this.conversations.setScheduledRoleExecution(sessionId, target.projectId, owner, scope, { ...execution, roleName: role.name.trim() });

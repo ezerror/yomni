@@ -47,6 +47,9 @@ export interface ScheduledRoleOptions {
   readonly workflowTools: readonly string[];
   /** Frozen by the host and quoted as data in a fresh conversation's user input. */
   readonly context?: ScheduledContextInput;
+  /** Graph-compiled native input; incompatible with a second scheduled context envelope. */
+  readonly contextMode?: "compiled";
+  readonly contextInput?: string;
 }
 
 /** Allocated by the host; plugins may request isolation but cannot supply a path. */

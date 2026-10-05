@@ -49,6 +49,21 @@ test("native role inputs preserve attachments and CLI reasoning while rejecting 
   } finally { f.controller.abort(); }
 });
 
+test("role hooks preserve compiled original input and reject half-specified envelopes", async () => {
+  const f = fixture();
+  try {
+    const selected = { ...input, content: "Question\n\n[Context: parent]\nEvidence", contextMode: "compiled" as const, contextInput: "Question\n" };
+    const start = vi.fn(async (_input: typeof selected) => ({ sessionId: "s", runId: "r", messageId: "u" }));
+    const registry = new UiRegistry(() => true);
+    registry.register("example.canvas", { ...f.contribution, roleTasks: { ...f.contribution.roleTasks!, start } }, f.controller.signal);
+    await registry.startRoleTask(request, selected, f.context);
+    expect(start.mock.calls[0]?.[0]).toEqual(selected);
+    await expect(registry.startRoleTask(request, { ...input, contextMode: "compiled" }, f.context)).rejects.toThrow("original input required");
+    await expect(registry.startRoleTask(request, { ...input, contextInput: "Question" }, f.context)).rejects.toThrow("original input required");
+    expect(start).toHaveBeenCalledTimes(1);
+  } finally { f.controller.abort(); }
+});
+
 test("role launch rejects stale canvas, missing role, forged policies and nonfresh scope", async () => {
   const f = fixture();
   try {

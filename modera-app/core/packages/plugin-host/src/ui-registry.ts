@@ -515,7 +515,7 @@ export class UiRegistry {
     });
   }
   async startRoleTask(request: PluginUiRequest, input: Parameters<NonNullable<PluginUiContribution["roleTasks"]>["start"]>[0], context: ToolContext): Promise<import("@modera/contracts").NativeConversationReceipt> {
-    const selected = z.object({ workspaceKey: z.string().min(1).max(200), roleId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/), content: z.string().trim().min(1).max(100000), attachmentIds: z.array(z.string().uuid()).max(8).refine(ids => new Set(ids).size === ids.length).optional(), selection: z.object({ profileId: z.string().min(1).max(200), model: z.string().min(1).max(400), reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]), cliReasoning: z.string().max(200).optional() }).strict() }).strict().parse(input);
+    const selected = z.object({ workspaceKey: z.string().min(1).max(200), roleId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/), content: z.string().trim().min(1).max(100000), contextMode: z.literal("compiled").optional(), contextInput: z.string().min(1).max(100000).refine(value => !!value.trim()).optional(), attachmentIds: z.array(z.string().uuid()).max(8).refine(ids => new Set(ids).size === ids.length).optional(), selection: z.object({ profileId: z.string().min(1).max(200), model: z.string().min(1).max(400), reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]), cliReasoning: z.string().max(200).optional() }).strict() }).strict().refine(value => (value.contextMode === "compiled") === (value.contextInput !== undefined), "Compiled original input required").parse(input);
     return this.withRoleTasks(request, context, async (hooks, current, check) => {
       const view = await this.request(structuredClone(request), current);
       check();
@@ -523,7 +523,7 @@ export class UiRegistry {
       const catalog = await this.roleTaskCatalog(request, current);
       check();
       if (!catalog.some(role => role.id === selected.roleId)) throw new Error("Selected role unavailable");
-      const receipt = await hooks.start({ workspaceKey: selected.workspaceKey, roleId: selected.roleId, content: selected.content, selection: { profileId: selected.selection.profileId, model: selected.selection.model, reasoningEffort: selected.selection.reasoningEffort, ...(selected.selection.cliReasoning !== undefined ? { cliReasoning: selected.selection.cliReasoning } : {}) }, ...(selected.attachmentIds ? { attachmentIds: selected.attachmentIds } : {}) }, structuredClone(request), current);
+      const receipt = await hooks.start({ workspaceKey: selected.workspaceKey, roleId: selected.roleId, content: selected.content, selection: { profileId: selected.selection.profileId, model: selected.selection.model, reasoningEffort: selected.selection.reasoningEffort, ...(selected.selection.cliReasoning !== undefined ? { cliReasoning: selected.selection.cliReasoning } : {}) }, ...(selected.attachmentIds ? { attachmentIds: selected.attachmentIds } : {}), ...(selected.contextMode ? { contextMode: selected.contextMode, contextInput: selected.contextInput! } : {}) }, structuredClone(request), current);
       check();
       return z.object({ sessionId: z.string().min(1).max(200), runId: z.string().min(1).max(200), messageId: z.string().min(1).max(200) }).strict().parse(receipt);
     });

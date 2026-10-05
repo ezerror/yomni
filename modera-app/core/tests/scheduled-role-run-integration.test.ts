@@ -172,6 +172,34 @@ test("compiled role followups exclude old history and checkpoints but retain nat
   } finally { await h.dispose(); }
 });
 
+test("fresh role startup retains compiled original question through the native input pipeline", async () => {
+  const h = await harness();
+  try {
+    const content = "Graph question\n\n[Context: parents]\nSELECTED_PARENT_EVIDENCE";
+    const started = await h.api.startRole(h.target, role, content, h.lifetime.signal, { workflowTools: ["ask_user_question"], contextMode: "compiled", contextInput: "Graph question" });
+    await h.settle(started.runId);
+    const persisted = (await h.repository.get(h.target.sessionId as SessionId))!;
+    expect(persisted.messages.find(message => message.role === "user")).toMatchObject({ content, contextMode: "compiled", contextInput: "Graph question" });
+    expect(h.requests.length).toBeGreaterThan(0);
+    for (const request of h.requests) {
+      expect(JSON.stringify(request.messages)).toContain("SELECTED_PARENT_EVIDENCE");
+      expect(JSON.stringify(request.messages)).toContain("ROLE_POLICY_MARKER");
+      expect(request.messages.filter(message => message.role === "user")).toHaveLength(1);
+    }
+  } finally { await h.dispose(); }
+});
+
+test("fresh role startup rejects invalid compiled envelopes before persisting messages", async () => {
+  const h = await harness();
+  try {
+    await expect(h.api.startRole(h.target, role, "Question", h.lifetime.signal, { workflowTools: [], contextInput: "Question" })).rejects.toThrow("compiled role context");
+    await expect(h.api.startRole(h.target, role, "Question", h.lifetime.signal, { workflowTools: [], contextMode: "compiled" })).rejects.toThrow("compiled role context");
+    await expect(h.api.startRole(h.target, role, "Question", h.lifetime.signal, { workflowTools: [], contextMode: "compiled", contextInput: "Different" })).rejects.toThrow("original input");
+    expect((await h.repository.get(h.target.sessionId as SessionId))!.messages).toHaveLength(0);
+    expect(h.requests).toHaveLength(0);
+  } finally { await h.dispose(); }
+});
+
 test("external agents and mismatched original input cannot silently bypass compiled context", async () => {
   const h = await harness();
   try {

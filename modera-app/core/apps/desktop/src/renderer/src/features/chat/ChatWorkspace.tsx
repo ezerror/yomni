@@ -438,7 +438,7 @@ export function ChatWorkspace({
     const binding = workbenchBinding;
     if (!binding || !workbenchView?.conversationView?.roleTasks || binding.projectId !== projectId || binding.contributionId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) throw new Error("Role task workspace changed");
     const receipt = await window.modera.plugins.startRoleTask({ id: binding.contributionId, projectId, sessionId: "", locale: i18n.language }, {
-      workspaceKey: binding.workspaceKey, roleId: workbenchRole, content, selection: selected, ...(attachmentIds.length ? { attachmentIds } : {}),
+      workspaceKey: binding.workspaceKey, roleId: workbenchRole, content, selection: selected, ...(attachmentIds.length ? { attachmentIds } : {}), ...(contextMode === "compiled" ? { contextMode, ...(contextInput !== undefined ? { contextInput } : {}) } : {}),
     });
     return { ...receipt, roleTask: true, roleScope: binding };
   }
@@ -461,7 +461,7 @@ export function ChatWorkspace({
       nativeRequestGuard.current(request);
       onNewConversation();
       setFocusedNativeMessage(""); setDetailOpen(true);
-      const started = await startWorkbenchConversation(content, nativeRequestSelection.current, [], true);
+      const started = await startWorkbenchConversation(content, nativeRequestSelection.current, [], true, request.references.length ? "compiled" : undefined, request.references.length ? request.content : undefined);
       await window.modera.surfaces.completeConversationRequest(request.requestId, undefined, { sessionId: started.sessionId, runId: started.runId });
       if (started.roleTask && "roleScope" in started) await openStartedRole(started.sessionId, started.roleScope);
     } catch (cause) {
