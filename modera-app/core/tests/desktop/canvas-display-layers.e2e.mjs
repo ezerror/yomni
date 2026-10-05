@@ -99,8 +99,22 @@ try {
   const snapshot = await inspect("window.moderaPlugin.snapshot()");
   const original = await page.evaluate(id => window.modera.conversations.get(id), snapshot.conversation.sessionId);
   assert.equal(original.value.messages.find(message => message.role === "assistant").content, answer);
+  stage = "turn-session-semantics";
+  await page.locator(".native-detail-shell textarea").fill("SECOND_TURN_QUESTION");
+  await page.getByRole("button", { name: "发送", exact: true }).click();
+  await expect.poll(() => inspect("document.querySelectorAll('.cv-turn').length")).toBe(2);
+  await expect.poll(() => inspect("Array.from(document.querySelectorAll('.cv-turn')).some(n => n.innerText.includes('同会话接续') && n.innerText.includes('第 2 轮'))")).toBe(true);
+  await inspect("document.querySelector('[aria-label=\"查看完整会话\"]').click()");
+  await expect(page.locator(".native-detail-shell .conversation-turn")).toHaveCount(1);
+  await expect(page.locator(".native-detail-shell .standard-conversation")).not.toContainText("SECOND_TURN_QUESTION");
+  await page.getByRole("button", { name: "切换完整会话", exact: true }).click();
+  await expect(page.locator(".native-detail-shell .conversation-turn")).toHaveCount(2);
+  await expect(page.locator(".native-detail-shell .standard-conversation")).toContainText("SECOND_TURN_QUESTION");
+  await page.getByRole("button", { name: "切换完整会话", exact: true }).click();
+  await expect(page.locator(".native-detail-shell .conversation-turn")).toHaveCount(1);
+  await page.screenshot({ path: join(artifacts, "native-current-turn.png") });
   await writeFile(join(artifacts, "result.json"), JSON.stringify({ simulatedProvider: true, stage, requests: requests.length, checks: ["home centered", "canvas centered", "project selection retains workbench", "network icon", "generated summary", "verbatim overview", "full answer", "native details preserve content"] }, null, 2));
-  console.log(`Canvas display layers passed: ${artifacts}`);
+  console.log(`Canvas display layers and turn scope passed: ${artifacts}`);
 } catch (error) {
   await application?.windows()[0]?.screenshot({ path: join(artifacts, "failure.png") }).catch(() => {});
   await writeFile(join(artifacts, "failure.json"), JSON.stringify({ stage, error: String(error), requests }, null, 2));
