@@ -139,6 +139,14 @@ test("public workbench role hooks use the shared catalog and mount the real nati
   expect((refreshed.data as any).transcripts[0].sessionId).toBe("role-session");
   expect(JSON.stringify(refreshed)).not.toContain("Private policy");
 });
+
+test("canvas roles forward graph isolation and original input without modifying role policy", async () => {
+  const f = await setup(true), initial = await f.render();
+  const request = { id: f.ui.id, projectId: "p", sessionId: "", locale: "en" };
+  await f.ui.roleTasks!.start({ workspaceKey: initial.conversationView!.workspaceKey!, roleId: "worker", content: "Question\n\n[Context: parents]\nEvidence", selection: f.selection, ...{ contextMode: "compiled" as const, contextInput: "Question" } }, request, f.context);
+  expect(f.scheduling.prepare).toHaveBeenCalledWith(expect.anything(), "Question", true, expect.objectContaining({ conversationMode: "native" }));
+  expect(f.scheduling.startRole).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ prompt: "Private policy" }), "Question\n\n[Context: parents]\nEvidence", expect.any(AbortSignal), { workflowTools: ["ask_user_question"], contextMode: "compiled", contextInput: "Question" });
+});
 test("completed answers receive display-only summaries bound to their native revision", async () => {
   const f = await setup(); await f.render("one");
   const answer = "The original introduction describes the topic without making a conclusion. ".repeat(5) + "Therefore selected evidence must remain separate from unrelated history. The native conversation retains the full original response for verification.";

@@ -37,9 +37,10 @@ export class NativeRoleTasks {
     });
     this.changed();
   }
-  async start(input: { workspaceKey: string; roleId: string; content: string; selection: ScheduledRunTarget["selection"]; attachmentIds?: readonly string[] }, context: ToolContext) {
+  async start(input: { workspaceKey: string; roleId: string; content: string; selection: ScheduledRunTarget["selection"]; attachmentIds?: readonly string[]; contextMode?: "compiled"; contextInput?: string }, context: ToolContext) {
     context.signal.throwIfAborted();
     if (!context.projectId || !input.content.trim() || input.content.length > 100000 || !this.runtime.target || !this.runtime.prepare || !this.runtime.startRole) throw new Error("Native role execution unavailable");
+    if ((input.contextMode === "compiled") !== (input.contextInput !== undefined) || (input.contextInput !== undefined && (!input.contextInput.trim() || input.contextInput.length > 100000))) throw new Error("Compiled original input required");
     const projectId = context.projectId, state = await this.store.read();
     const canvas = state.nativeCanvases?.find(item => item.id === input.workspaceKey && item.projectId === projectId && !item.archived);
     if (!canvas || state.activeCanvases?.find(item => item.projectId === projectId)?.canvasId !== canvas.id) throw new Error("Role task canvas changed");
@@ -73,7 +74,7 @@ export class NativeRoleTasks {
     try {
       const target = await this.runtime.target(projectId, "", role.selection ?? input.selection);
       context.signal.throwIfAborted();
-      const prepared = await this.runtime.prepare(target, input.content.trim().split(/\r?\n/, 1)[0]!.slice(0, 200), true, { taskId: identity, workbenchId: "modera.canvas.workbench", conversationMode: "native" });
+      const prepared = await this.runtime.prepare(target, (input.contextInput ?? input.content).trim().split(/\r?\n/, 1)[0]!.slice(0, 200), true, { taskId: identity, workbenchId: "modera.canvas.workbench", conversationMode: "native" });
       await update(journal => { journal.target = prepared; journal.state = "prepared"; });
       await update((journal, current) => {
         const fixed = current.nativeCanvases?.find(item => item.id === canvas.id && item.projectId === projectId);
@@ -93,7 +94,7 @@ export class NativeRoleTasks {
       if (context.signal.aborted) abortStartup();
       let started: { runId: string };
       try {
-        started = await this.runtime.startRole(prepared, structuredClone(freshRole), input.content, execution.signal, { workflowTools: ["ask_user_question"], ...(input.attachmentIds?.length ? { attachmentIds: input.attachmentIds } : {}) });
+        started = await this.runtime.startRole(prepared, structuredClone(freshRole), input.content, execution.signal, { workflowTools: ["ask_user_question"], ...(input.attachmentIds?.length ? { attachmentIds: input.attachmentIds } : {}), ...(input.contextMode ? { contextMode: input.contextMode, contextInput: input.contextInput! } : {}) });
       } finally { context.signal.removeEventListener("abort", abortStartup); }
       await update(journal => { journal.runId = started.runId; journal.roleName = freshRole.name; });
       const transcript = await this.transcript(prepared.sessionId, context), messageId = transcript.run?.startMessageId;
