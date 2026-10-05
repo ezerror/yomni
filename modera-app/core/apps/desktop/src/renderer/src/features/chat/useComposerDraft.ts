@@ -22,11 +22,11 @@ export function useComposerDraft(projectId: string, sessionId?: string, scope?: 
   useLayoutEffect(() => {
     const previous = previousGeneration.current;
     previousGeneration.current = { projectId, draftGeneration };
-    if (previous.projectId === projectId && previous.draftGeneration !== draftGeneration && !sessionId && scope) {
+    if (previous.projectId === projectId && previous.draftGeneration !== draftGeneration && !sessionId && scope && !scope.draftId) {
       resetNewComposerDraft(projectId, scope);
       render();
     }
-  }, [projectId, sessionId, scope?.contributionId, scope?.workspaceKey, draftGeneration]);
+  }, [projectId, sessionId, scope?.contributionId, scope?.workspaceKey, scope?.draftId, draftGeneration]);
   useEffect(() => subscribeComposerDraft(key, render), [key]);
   const draft = readComposerDraft(key);
   const update = (patch: Partial<ComposerDraft>) => {

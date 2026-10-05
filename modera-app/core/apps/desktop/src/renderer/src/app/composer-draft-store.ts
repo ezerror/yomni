@@ -14,20 +14,34 @@ export function subscribeComposerDraft(key: string, listener: () => void): () =>
 }
 export const composerDraftKey = (projectId: string, sessionId?: string) =>
   `modera.composer.draft.v1:${encodeURIComponent(projectId)}:${sessionId ?? "new"}`;
-export interface ComposerWorkspaceDraftScope { contributionId: string; workspaceKey: string; messageId?: string }
+export interface ComposerWorkspaceDraftScope { contributionId: string; workspaceKey: string; messageId?: string; draftId?: string }
 export interface ComposerNodeDraftScope extends ComposerWorkspaceDraftScope { messageId: string }
 export const composerNodeDraftKey = (projectId: string, sessionId: string, scope: ComposerNodeDraftScope) =>
   `${composerDraftKey(projectId, sessionId)}:node:${[scope.contributionId, scope.workspaceKey, scope.messageId].map(encodeURIComponent).join(":")}`;
-export const composerScopedDraftKey = (projectId: string, sessionId?: string, scope?: ComposerWorkspaceDraftScope): string =>
-  scope ? sessionId && scope.messageId ? composerNodeDraftKey(projectId, sessionId, { ...scope, messageId: scope.messageId })
+export const composerScopedDraftKey = (projectId: string, sessionId?: string, scope?: ComposerWorkspaceDraftScope): string => {
+  if (scope?.draftId !== undefined) {
+    if (!scope.draftId || !scope.contributionId || !scope.workspaceKey || sessionId || scope.messageId !== undefined)
+      throw new Error("Unsent node draft cannot be bound to a native session or message");
+    return `${composerDraftKey(projectId)}:draft:${[scope.contributionId, scope.workspaceKey, scope.draftId].map(encodeURIComponent).join(":")}`;
+  }
+  return scope ? sessionId && scope.messageId ? composerNodeDraftKey(projectId, sessionId, { ...scope, messageId: scope.messageId })
     : `${composerDraftKey(projectId, sessionId)}:canvas:${[scope.contributionId, scope.workspaceKey].map(encodeURIComponent).join(":")}`
     : composerDraftKey(projectId, sessionId);
+};
 const empty = (): ComposerDraft => ({ input: "", attachments: [] });
 
 function discardKey(key: string): void {
   deleted.add(key);
   cache.delete(key);
   try { localStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
+  listeners.get(key)?.forEach(listener => listener());
+}
+
+/** Cancelling an unsent node never deletes its parent conversation or sibling drafts. */
+export function discardUnsentComposerDraft(projectId: string, scope: ComposerWorkspaceDraftScope & { draftId: string }): void {
+  const key = composerScopedDraftKey(projectId, undefined, scope);
+  revisions.set(key, composerDraftRevision(key) + 1);
+  discardKey(key);
 }
 
 export function removeComposerDraft(projectId: string, sessionId: string): void {

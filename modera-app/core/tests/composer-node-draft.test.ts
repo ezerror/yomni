@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, composerDraftRevision, discardProjectComposerDrafts, persistQueueDraft, readComposerDraft, removeComposerDraft, resetNewComposerDraft, updateComposerDraft } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
+import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, composerDraftRevision, discardProjectComposerDrafts, discardUnsentComposerDraft, persistQueueDraft, readComposerDraft, removeComposerDraft, resetNewComposerDraft, subscribeComposerDraft, updateComposerDraft } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
 
 function storage() {
   const data = new Map<string, string>();
@@ -7,6 +7,62 @@ function storage() {
   return data;
 }
 const scope = { contributionId: "canvas", workspaceKey: "one", messageId: "u1" };
+
+test("unsent nodes have independent host-owned input, attachments and references without fake sessions", () => {
+  storage();
+  try {
+    const draft = { contributionId: "canvas", workspaceKey: "one", draftId: "first" };
+    const first = composerScopedDraftKey("unsent", undefined, draft);
+    const second = composerScopedDraftKey("unsent", undefined, { ...draft, draftId: "second" });
+    const attachment = { id: "file", name: "evidence.txt", mimeType: "text/plain", size: 20 };
+    const reference = { providerId: "provider", resourceId: "source", title: "Evidence" };
+    updateComposerDraft(first, { input: "first", attachments: [attachment], references: [reference] });
+    updateComposerDraft(second, { input: "second" });
+    expect(readComposerDraft(first)).toEqual({ input: "first", attachments: [attachment], references: [reference] });
+    expect(readComposerDraft(composerScopedDraftKey("unsent", undefined, { ...draft, workspaceKey: "two" })).input).toBe("");
+    expect(readComposerDraft(composerScopedDraftKey("other-project", undefined, draft)).input).toBe("");
+    expect(readComposerDraft(composerScopedDraftKey("unsent", undefined, { ...draft, contributionId: "other" })).input).toBe("");
+    expect(readComposerDraft(composerScopedDraftKey("unsent", undefined, { contributionId: "canvas", workspaceKey: "one" })).input).toBe("");
+    const revision = composerDraftRevision(first), changed = vi.fn();
+    const unsubscribe = subscribeComposerDraft(first, changed);
+    discardUnsentComposerDraft("unsent", draft);
+    expect(changed).toHaveBeenCalledOnce(); unsubscribe();
+    expect(updateComposerDraft(first, { attachments: [attachment] }, revision)).toBe(false);
+    expect(updateComposerDraft(first, { input: "late restore" })).toBe(false);
+    expect(readComposerDraft(first).input).toBe("");
+    expect(readComposerDraft(second).input).toBe("second");
+    discardProjectComposerDrafts("unsent");
+    expect(updateComposerDraft(second, { input: "late" })).toBe(false);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("unsent identity cannot silently alias a session, a source message or encoded separators", () => {
+  const draft = { contributionId: "canvas", workspaceKey: "one", draftId: "new" };
+  expect(() => composerScopedDraftKey("p", "s", draft)).toThrow("Unsent node draft");
+  expect(() => composerScopedDraftKey("p", undefined, { ...draft, messageId: "u" })).toThrow("Unsent node draft");
+  expect(() => composerScopedDraftKey("p", undefined, { ...draft, draftId: "" })).toThrow("Unsent node draft");
+  expect(composerScopedDraftKey("p", undefined, { ...draft, workspaceKey: "a:b", draftId: "c" })).not.toBe(composerScopedDraftKey("p", undefined, { ...draft, workspaceKey: "a", draftId: "b:c" }));
+});
+
+test("unsent node contents survive a fresh store instance and cancellation removes only that node on disk", async () => {
+  const disk = storage();
+  try {
+    const draft = { contributionId: "canvas", workspaceKey: "restart", draftId: "keep" };
+    const key = composerScopedDraftKey("unsent-restart", undefined, draft);
+    const other = composerScopedDraftKey("unsent-restart", undefined, { ...draft, draftId: "cancel" });
+    const attachment = { id: "source-file", name: "notes.md", mimeType: "text/markdown", size: 30 };
+    const reference = { providerId: "canvas.nodes", resourceId: "source", title: "Source", revision: "pinned" };
+    updateComposerDraft(key, { input: "persist this question", attachments: [attachment], references: [reference] });
+    updateComposerDraft(other, { input: "cancel this question" });
+    discardUnsentComposerDraft("unsent-restart", { ...draft, draftId: "cancel" });
+    expect(disk.has(other)).toBe(false);
+    vi.resetModules();
+    const reopened = await import("../apps/desktop/src/renderer/src/app/composer-draft-store");
+    expect(reopened.readComposerDraft(key)).toEqual({ input: "persist this question", attachments: [attachment], references: [reference] });
+    expect(reopened.readComposerDraft(other).input).toBe("");
+    expect(disk.has(key)).toBe(true);
+  } finally { vi.unstubAllGlobals(); }
+});
 
 test("empty canvas drafts stay separate from other canvases and the ordinary home", () => {
   storage();
