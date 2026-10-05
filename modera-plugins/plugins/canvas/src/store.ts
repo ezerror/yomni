@@ -43,7 +43,7 @@ export class CanvasStore {
     try {
       const text = await readFile(this.path, "utf8");
       if (text.length > 50000000) throw new Error("Canvas storage exceeds budget");
-      const saved = stateSchema.parse(JSON.parse(text));
+      const saved = stateSchema.extend({ nodeSummaries: z.array(z.object({ projectId: identity, sessionId: identity, messageId: identity, revision: digest, summary: z.object({ topic: z.string().max(80), takeaway: z.string().max(1000), brief: z.string().max(16000), abstract: z.string().max(16000), kind: z.enum(["generated", "extractive"]) }).strict() }).strict()).max(2000).optional() }).parse(JSON.parse(text));
       const canvases = saved.nativeCanvases ?? [];
       if (new Set(canvases.map(canvas => canvas.id)).size !== canvases.length) throw new Error("Duplicate canvas identity");
       if (canvases.some(canvas => new Set(canvas.materials?.map(item => item.attachmentId)).size !== (canvas.materials?.length ?? 0))) throw new Error("Duplicate material identity");

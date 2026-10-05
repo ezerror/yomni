@@ -9,7 +9,7 @@
   "icon": "box",
   "activationScope": "global",
   "main": "dist/index.cjs",
-  "permissions": ["storage.read", "storage.write", "history.read", "models.generate", "runs.schedule", "runs.delegate"],
+  "permissions": ["storage.read", "storage.write", "history.read", "models.generate", "runs.observe", "runs.schedule", "runs.delegate"],
   "dependencies": [{"id": "modera.interaction", "version": "0.1.0"}, {"id": "modera.subagents", "version": "0.1.0"}],
   "consumes": {"modera.subagents.roles": {"apiVersion": 1}},
   "extensions": ["workbench"],

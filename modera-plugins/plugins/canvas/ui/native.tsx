@@ -11,8 +11,9 @@ import { projectMap, turnKey } from "../src/project-map";
 import type { NativeReference, NativeMaterial, NativeMaterialSource } from "../src/types";
 import { materialSummaryPrompt, nextMaterialSummary } from "../src/native-material-summary";
 import { searchNativeTurns } from "../src/native-search";
+import { extractiveSummary, type NodeSummary } from "../src/native-node-summary";
 
-type TurnNode = Node<{ turn: NativeTurn; zh: boolean; branch: boolean; collapsed: boolean; focus(): void; toggle(): void }, "turn">;
+type TurnNode = Node<{ turn: NativeTurn; summary?: NodeSummary; zh: boolean; branch: boolean; collapsed: boolean; focus(): void; toggle(): void }, "turn">;
 type MaterialNode = Node<{ zh: boolean; summary?: NativeMaterial["summary"]; skipSummary?: () => void; canvasId?: string; attachmentId: string; attachment?: NativeAttachment; sessionId?: string; messageId?: string; remove?: () => void }, "material">;
 type DisplayNode = TurnNode | MaterialNode;
 const materialFormats: Record<string, string> = { "text/plain": "TXT", "text/markdown": "Markdown", "text/csv": "CSV", "application/json": "JSON", "application/pdf": "PDF", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX", "image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WebP", "image/gif": "GIF" };
@@ -102,8 +103,12 @@ function MaterialCard({ data, selected }: NodeProps<MaterialNode>) {
 }
 function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const flow = useReactFlow();
+  const [reading, setReading] = useState(false);
+  const topicOnly = useStore(state => state.transform[2] < 0.4);
   const compact = useStore(state => state.transform[2] < 0.65);
   const folded = (data.collapsed || compact) && !data.turn.running;
+  const summary = !data.turn.running && data.turn.answer.length >= 400 ? data.summary ?? extractiveSummary(data.turn.question, data.turn.answer) : undefined;
+  const showSummary = summary && !reading;
   const outcomes = { completed: data.zh ? "已完成" : "Completed", cancelled: data.zh ? "已停止" : "Stopped", failed: data.zh ? "执行失败" : "Failed", interrupted: data.zh ? "执行中断" : "Interrupted", paused: data.zh ? "已暂停" : "Paused" };
   const status = data.turn.running ? (data.zh ? "执行中" : "Running") : data.turn.outcome ? outcomes[data.turn.outcome] : data.turn.answer ? (data.zh ? "已回答" : "Answered") : (data.zh ? "暂无回答" : "No response");
   const failed = data.turn.outcome === "failed" || data.turn.outcome === "interrupted";
@@ -111,7 +116,7 @@ function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const toggle = () => {
     if (compact && folded) {
       const node = flow.getNode(turnKey(data.turn));
-      if (node) void flow.setCenter(node.position.x + 190, node.position.y + 120, { zoom: 1, duration: 180 });
+      if (node) void flow.setCenter(node.position.x + 190, node.position.y + 120, { zoom: 1, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180 });
       if (data.collapsed) data.toggle();
     } else data.toggle();
   };
@@ -131,9 +136,10 @@ function TurnCard({ data, selected }: NodeProps<TurnNode>) {
       ]}>{null}</Menu>
     </header>
     <h3 title={nativeTurnTitle(data.turn)}>{nativeTurnTitle(data.turn)}</h3>
-    {folded ? <p className="cv-turn-excerpt">{data.turn.answer.replace(/[#*`>]/g, "").slice(0, 260) || (data.zh ? "暂无回答" : "No response yet")}</p> : <div className="cv-turn-reading nodrag nopan nowheel">
+    {folded ? <p className="cv-turn-excerpt" data-display-layer="overview">{summary ? topicOnly ? summary.topic : summary.abstract : data.turn.answer || (data.zh ? "暂无回答" : "No response yet")}</p> : <div className="cv-turn-reading nodrag nopan nowheel">
+      {summary && <div className="cv-turn-reading-tabs" role="group" aria-label={data.zh ? "节点内容" : "Node content"}><button type="button" aria-pressed={!reading} onClick={() => setReading(false)}>{data.zh ? summary.kind === "generated" ? "摘要" : "原文摘录" : summary.kind === "generated" ? "Summary" : "Extract"}</button><button type="button" aria-pressed={reading} onClick={() => setReading(true)}>{data.zh ? "正文" : "Answer"}</button></div>}
       {data.turn.thinking && <details className="cv-turn-thinking"><summary>{data.zh ? "思考过程" : "Reasoning"}</summary><p>{data.turn.thinking.slice(0, 1600)}</p></details>}
-      {data.turn.answer ? <div className="cv-turn-prose"><ReactMarkdown remarkPlugins={[remarkGfm]}>{data.turn.answer.slice(0, 5000)}</ReactMarkdown></div> : <p className="cv-turn-placeholder">{data.zh ? (data.turn.running ? "正在处理…" : "暂无回答") : (data.turn.running ? "Working…" : "No response yet")}</p>}
+      {showSummary ? <div className="cv-turn-summary" data-display-layer="summary"><strong>{summary.takeaway}</strong><p>{summary.brief.startsWith(summary.takeaway) ? summary.brief.slice(summary.takeaway.length).trim() : summary.brief}</p></div> : data.turn.answer ? <div className="cv-turn-prose" data-display-layer="answer"><ReactMarkdown remarkPlugins={[remarkGfm]}>{data.turn.answer}</ReactMarkdown></div> : <p className="cv-turn-placeholder">{data.zh ? (data.turn.running ? "正在处理…" : "暂无回答") : (data.turn.running ? "Working…" : "No response yet")}</p>}
     </div>}
     <footer><span className="cv-turn-kind">{data.branch ? <GitBranch size={12} /> : <MessageSquare size={12} />}{data.zh ? (data.branch ? "分支" : "对话") : (data.branch ? "Branch" : "Conversation")}</span><span>{data.zh ? `${data.turn.messageIds.length} 条消息` : `${data.turn.messageIds.length} messages`}</span>{!!data.turn.toolCount && <button type="button" className="cv-turn-tools nodrag nopan" title={data.zh ? "查看工具过程" : "View tool activity"} aria-label={data.zh ? "查看工具过程" : "View tool activity"} onClick={event => { event.stopPropagation(); data.focus(); }}><Wrench size={12} />{data.turn.toolCount}</button>}{data.turn.truncated && <span>{data.zh ? "部分内容" : "Partial content"}</span>}</footer>
     <Handle type="source" position={Position.Bottom} />
@@ -282,7 +288,8 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     setNodes(current => [...graph.turns.flatMap<DisplayNode>(turn => {
       const id = turnKey(turn), saved = positions.find(position => position.id === id), existing = current.find(node => node.id === id);
       const position = positionsChanged ? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!) : existing?.position ?? (saved ? { x: saved.x, y: saved.y } : graph.positions.get(id)!);
-      const display = { turn, zh, branch: graph.edges.some(edge => edge.target === id && edge.branch), collapsed: collapsed.includes(id), focus: () => focus(turn), toggle: () => toggle(id) };
+      const summary = (snapshot.view.data as { nodeSummaries?: { id: string; summary: NodeSummary }[] }).nodeSummaries?.find(item => item.id === id)?.summary;
+      const display = { turn, ...(summary ? { summary } : {}), zh, branch: graph.edges.some(edge => edge.target === id && edge.branch), collapsed: collapsed.includes(id), focus: () => focus(turn), toggle: () => toggle(id) };
       const materials: MaterialNode[] = (turn.attachments ?? []).map((attachment, index) => {
         const materialId = `material:${id}:${attachment.id}`, savedMaterial = positions.find(item => item.id === materialId), existingMaterial = current.find(item => item.id === materialId);
         const defaultPosition = { x: position.x + 420, y: position.y + index * 190 };
@@ -294,14 +301,15 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
       const position = positionsChanged ? saved ?? { x: material.x, y: material.y } : existing?.position ?? saved ?? { x: material.x, y: material.y };
       return { id, type: "material", position, data: { zh, summary: material.summary, skipSummary: () => void manage("materials.skip", { canvasId: data.canvasId, attachmentId: material.attachmentId }), ...(data.canvasId ? { canvasId: data.canvasId } : {}), attachmentId: material.attachmentId, remove: () => void manage("materials.remove", { canvasId: data.canvasId, attachmentId: material.attachmentId }) }, ...(existing?.selected ? { selected: true } : {}) };
     })]);
-  }, [graph, zh, collapsed, positionSignature, data.materials]);
+  }, [graph, zh, collapsed, positionSignature, data.materials, snapshot.view.data]);
   const nodeKey = nodes.map(node => node.id).join(":");
   const initialFraming = useRef(!!viewport);
   useEffect(() => {
     if (!nodeKey || initialFraming.current) return;
     const timer = setTimeout(() => {
+      if (initialFraming.current) return;
       initialFraming.current = true;
-      void flow.fitView({ padding: 0.2, maxZoom: 1, duration: 180 });
+      void flow.fitView({ padding: 0.2, maxZoom: 1, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180 });
     }, 100);
     return () => clearTimeout(timer);
   }, [nodeKey, flow]);
@@ -409,7 +417,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
     }} onConnect={connection => { if (connection.source && connection.target) void saveReferences([...references, { source: connection.source, target: connection.target, depth: "node", excluded: false }]); }} onEdgeClick={(_event, edge) => setSelectedReference(edge.id.startsWith("reference:") ? edge.id.slice(10) : null)} onPaneClick={() => setSelectedReference(null)} onNodeDoubleClick={(_event, node) => { if (node.type === "turn") focus(node.data.turn); }} onNodesChange={changes => setNodes(current => applyNodeChanges(changes, current))} onNodeDragStop={(_event, node) => {
       const next = nodes.map(item => item.id === node.id ? node : item);
       void saveDisplay("positions", next.map(item => ({ id: item.id, x: item.position.x, y: item.position.y })));
-    }} defaultViewport={viewport} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}>
+    }} defaultViewport={viewport} onMoveStart={() => { initialFraming.current = true; }} onMoveEnd={(_event, value) => { if (data.canvasId) void saveDisplay("viewport", value); }} minZoom={0.2} maxZoom={2} colorMode={snapshot.theme?.mode ?? "light"} deleteKeyCode={null}>
       <Background gap={24} size={1} />
       <Controls showInteractive={false} fitViewOptions={{ padding: 0.35, maxZoom: 1 }} />
       <MiniMap pannable zoomable onClick={(_event, point) => { void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() }); }} ariaLabel={zh ? "画布缩略图" : "Canvas minimap"} nodeColor={node => node.type === "material" ? "#16a085" : "#6686d9"} maskColor={snapshot.theme?.mode === "dark" ? "#10121499" : "#e8ebef99"} style={{ width: 160, height: 110 }} />

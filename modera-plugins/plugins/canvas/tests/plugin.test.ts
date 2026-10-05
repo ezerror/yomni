@@ -54,6 +54,64 @@ test("public workbench role hooks use the shared catalog and mount the real nati
   expect((refreshed.data as any).transcripts[0].sessionId).toBe("role-session");
   expect(JSON.stringify(refreshed)).not.toContain("Private policy");
 });
+test("completed answers receive display-only summaries bound to their native revision", async () => {
+  const f = await setup(); await f.render("one");
+  const answer = "The original introduction describes the topic without making a conclusion. ".repeat(5) + "Therefore selected evidence must remain separate from unrelated history. The native conversation retains the full original response for verification.";
+  f.records.get("one")!.messages[1]!.text = answer;
+  const generate = vi.fn(async () => JSON.stringify({ topic: "Context", takeaway: "Keep selected context isolated.", reason: "The original conversation is preserved.", evidence: [5, 6] }));
+  const event = { projectId: "p", sessionId: "one", runId: "run", outcome: "completed" as const, messages: f.records.get("one")!.messages };
+  await f.module!.runCompleted!(event, { signal: f.context.signal, generate });
+  await f.module!.runCompleted!(event, { signal: f.context.signal, generate });
+  expect(generate).toHaveBeenCalledTimes(1);
+  const view = (await f.render()).data as any;
+  expect(view.nodeSummaries[0].summary).toMatchObject({ kind: "generated", takeaway: "Keep selected context isolated." });
+  expect(view.nodeSummaries[0].summary.abstract).toContain("Therefore selected evidence");
+  const reference = (await f.render()).conversationView!.followupContexts![0]!.reference;
+  const resolved = await f.module!.composer![0]!.resolve!({ locale: "en", query: "", resourceId: reference.resourceId }, f.context);
+  expect(resolved.text).toContain(answer);
+  expect(resolved.text).not.toContain("Keep selected context isolated.");
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  expect((await reopened.read()).nodeSummaries).toHaveLength(1);
+  f.records.get("one")!.messages[1]!.text = answer.replace("Therefore", "Otherwise");
+  expect(((await f.render()).data as any).nodeSummaries[0].summary.kind).toBe("extractive");
+  await f.module!.sessionDeleted!({ projectId: "p", sessionId: "one", forgetDerivedData: true }, f.context.signal);
+  expect((await reopened.read()).nodeSummaries).toHaveLength(1);
+  const cleared = new CanvasStore(join(f.path, "canvas.json")); await cleared.initialize();
+  expect((await cleared.read()).nodeSummaries).toHaveLength(0);
+});
+
+test("summary generation cannot publish stale or failed evidence and invalid output falls back", async () => {
+  const f = await setup(); await f.render("one");
+  const answer = "This original sentence describes an authoritative piece of evidence. ".repeat(8);
+  f.records.get("one")!.messages[1]!.text = answer;
+  const event = { projectId: "p", sessionId: "one", runId: "run", outcome: "completed" as const, messages: f.records.get("one")!.messages.map(message => ({ ...message })) };
+  const output = JSON.stringify({ topic: "Evidence", takeaway: "Verified source.", reason: "Original evidence is retained.", evidence: [0, 1, 2] });
+  const generate = vi.fn(async () => { f.records.get("one")!.messages[1]!.text = answer.replace("original", "modified"); return output; });
+  await f.module!.runCompleted!(event, { signal: f.context.signal, generate });
+  const saved = new CanvasStore(join(f.path, "canvas.json")); await saved.initialize();
+  expect((await saved.read()).nodeSummaries ?? []).toEqual([]);
+  await f.module!.runCompleted!({ ...event, outcome: "failed" }, { signal: f.context.signal, generate });
+  expect(generate).toHaveBeenCalledTimes(1);
+  const broken = vi.fn(async () => "not valid JSON");
+  await f.module!.runCompleted!(event, { signal: f.context.signal, generate: broken });
+  expect(((await f.render()).data as any).nodeSummaries[0].summary.kind).toBe("extractive");
+});
+
+test("summary cancellation and canvas archival prevent background publication", async () => {
+  const f = await setup(); const view = await f.render("one");
+  const answer = "This original sentence describes an authoritative piece of evidence. ".repeat(8);
+  f.records.get("one")!.messages[1]!.text = answer;
+  const event = { projectId: "p", sessionId: "one", runId: "run", outcome: "completed" as const, messages: f.records.get("one")!.messages };
+  const controller = new AbortController();
+  await expect(f.module!.runCompleted!(event, { signal: controller.signal, generate: async () => { controller.abort(); throw new Error("Cancelled"); } })).rejects.toThrow();
+  await f.module!.runCompleted!(event, { signal: f.context.signal, generate: async () => {
+    await f.ui.act!({ id: "canvas.archive", value: JSON.stringify({ canvasId: view.conversationView!.workspaceKey, archived: true }) }, f.context, { id: f.ui.id, projectId: "p", sessionId: "one", locale: "en" });
+    return JSON.stringify({ topic: "Evidence", takeaway: "Verified source.", reason: "Original evidence is retained.", evidence: [0, 1, 2] });
+  } });
+  const saved = new CanvasStore(join(f.path, "canvas.json")); await saved.initialize();
+  expect((await saved.read()).nodeSummaries ?? []).toEqual([]);
+});
+
 test("has one project workbench and no conversation-topbar entry or separate executor", async () => {
   const fixture = await setup();
   expect(fixture.module!.ui).toHaveLength(1);

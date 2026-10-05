@@ -10,11 +10,14 @@ import { projectMap, turnKey } from "./project-map";
 import { compileNativeContext, selectNativeContext, validateNativeReferences, graphContextTargets, type NativeAttachmentEvidence } from "./native-references";
 import { archiveNativeCanvas, createNativeCanvas, deleteNativeCanvas, ensureNativeCanvas, renameNativeCanvas, selectNativeCanvas } from "./native-canvases";
 import { NativeRoleTasks, type NativeRole } from "./native-role-tasks";
+import { extractiveSummary, summaryPrompt, parseNodeSummary } from "./native-node-summary";
 
 export const activate: PluginModule["activate"] = async host => {
   if (!host.history) throw new Error("Native history capability required");
   const store = new CanvasStore(join(host.storagePath, "canvas.json"));
   await store.initialize();
+  const summaryRevision = (turn: { question: string; answer: string }) => createHash("sha256").update(JSON.stringify([turn.question, turn.answer])).digest("hex");
+  const summariesInFlight = new Set<string>();
   const positionsSchema = z.array(z.object({ id: z.string().min(1).max(400), x: z.number().finite().min(-100000).max(100000), y: z.number().finite().min(-100000).max(100000) }).strict()).max(1000);
 
   async function readTranscript(sessionId: string, context: ToolContext): Promise<NativeTranscript> {
@@ -102,7 +105,45 @@ export const activate: PluginModule["activate"] = async host => {
       if (!Array.isArray(result.roles) || result.roles.length > 100) throw new Error("Agent role catalog unavailable");
       return result.roles;
     }, readTranscript, () => host.invalidateUi?.()) : undefined;
-  return { composer: [{
+  return {
+    async sessionDeleted(event, signal) {
+      signal.throwIfAborted();
+      await store.update(state => { signal.throwIfAborted(); state.nodeSummaries = state.nodeSummaries?.filter(item => item.projectId !== event.projectId || item.sessionId !== event.sessionId) ?? []; });
+      host.invalidateUi?.();
+    },
+    async runCompleted(event, services) {
+      if (event.outcome && event.outcome !== "completed") return;
+      const signal = AbortSignal.any([host.signal, services.signal]);
+      const member = (state: Awaited<ReturnType<CanvasStore["read"]>>) => state.nativeCanvases?.some(canvas => canvas.projectId === event.projectId && !canvas.archived && canvas.sessionIds.includes(event.sessionId));
+      if (!member(await store.read())) return;
+      const context = { projectId: event.projectId, sessionId: event.sessionId, runId: event.runId, signal } as ToolContext;
+      const turn = nativeTurns(await readTranscript(event.sessionId, context)).at(-1);
+      if (!turn || turn.running || turn.truncated || turn.answer.length < 400 || turn.answer.length > 10000) return;
+      if (turn.outcome && turn.outcome !== "completed") return;
+      if ([...event.messages].reverse().find(message => message.role === "user")?.id !== turn.id) return;
+      const revision = summaryRevision(turn), key = JSON.stringify([event.projectId, event.sessionId, turn.id, revision]);
+      if (summariesInFlight.has(key) || (await store.read()).nodeSummaries?.some(item => item.projectId === event.projectId && item.sessionId === event.sessionId && item.messageId === turn.id && item.revision === revision)) return;
+      summariesInFlight.add(key);
+      try {
+        let summary = extractiveSummary(turn.question, turn.answer);
+        const prompt = summaryPrompt(turn.question, turn.answer);
+        if (prompt.length <= 16000) {
+          try { summary = parseNodeSummary(await services.generate(prompt), turn.answer); }
+          catch { signal.throwIfAborted(); }
+        }
+        signal.throwIfAborted();
+        const latest = nativeTurns(await readTranscript(event.sessionId, context)).find(item => item.id === turn.id);
+        if (!latest || latest.running || summaryRevision(latest) !== revision) return;
+        await store.update(state => {
+          signal.throwIfAborted();
+          if (!member(state)) return;
+          const remaining = (state.nodeSummaries ?? []).filter(item => item.projectId !== event.projectId || item.sessionId !== event.sessionId || item.messageId !== turn.id);
+          state.nodeSummaries = [...remaining.slice(-1999), { projectId: event.projectId, sessionId: event.sessionId, messageId: turn.id, revision, summary }];
+        });
+        host.invalidateUi?.(event.sessionId);
+      } finally { summariesInFlight.delete(key); }
+    },
+    composer: [{
     id: "modera.canvas.nodes", title: "Canvas nodes", kind: "mentionProvider", aliases: ["canvas", "node"], requiredPermissions: ["history.read", "storage.read"],
     async search(request, context) {
       const state = await store.read();
@@ -158,7 +199,7 @@ export const activate: PluginModule["activate"] = async host => {
     },
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
-    workbench: { title: "Thought canvas", icon: "box", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
+    workbench: { title: "Thought canvas", icon: "network", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
     conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, materialDropAction: "materials.add", sessionMountAction: "sessions.mount", ...(roleTasks ? { roleTasks: true } : {}), locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate", ...(roleTasks ? ["runs.schedule" as const, "runs.delegate" as const] : [])],
     ...(roleTasks ? { roleTasks: {
@@ -198,6 +239,10 @@ export const activate: PluginModule["activate"] = async host => {
       }
       const followupContexts: { sessionId: string; messageId: string; reference: { providerId: string; resourceId: string; title: string; revision: string } }[] = [];
       const graph = projectMap(transcripts);
+      const nodeSummaries = graph.turns.filter(turn => !turn.running && !turn.truncated && turn.answer.length >= 400).map(turn => ({
+        id: turnKey(turn),
+        summary: saved.nodeSummaries?.find(item => item.projectId === context.projectId && item.sessionId === turn.sessionId && item.messageId === turn.id && item.revision === summaryRevision(turn))?.summary ?? extractiveSummary(turn.question, turn.answer),
+      }));
       if (map.pendingContinuation) {
         const pending = map.pendingContinuation;
         const child = graph.edges.find(edge => edge.source === pending.source && !pending.knownNodeIds.includes(edge.target));
@@ -227,7 +272,7 @@ export const activate: PluginModule["activate"] = async host => {
           followupContexts.push({ sessionId: turn.sessionId, messageId: turn.id, reference: { providerId: "modera.canvas.nodes", resourceId: JSON.stringify({ canvasId: map.id, sessionId: turn.sessionId, messageId: turn.id }), title: nativeTurnTitle(turn) || "Canvas node", revision: "unavailable" } });
         }
       }
-      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { autoSummarize: map.autoSummarize !== false, materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
+      return { title: "Thought canvas", conversationView: { workspaceKey: map.id, hasContent: !!map.materials?.length || transcripts.some(transcript => transcript.messages.some(message => message.role === "user")), followupContexts }, data: { nodeSummaries, autoSummarize: map.autoSummarize !== false, materialSources: map.materialSources ?? [], materials: map.materials ?? [], undoDepth: map.undoDisplay?.length ?? 0, redoDepth: map.redoDisplay?.length ?? 0, nativeConversation: true, projectId: context.projectId, canvasId: map.id, canvasTitle: map.title, viewport: map.viewport, pendingContinuation: map.pendingContinuation, references: map.references ?? [], canvases: saved.nativeCanvases!.filter(item => item.projectId === context.projectId).map(({ id, title, archived, updatedAt }) => ({ id, title, archived, updatedAt })), positions: map.positions, collapsedNodeIds: map.collapsedNodeIds ?? [], transcripts, warnings }, children: [] };
     },
     async act(action, context) {
       if (!context.projectId) throw new Error("Project canvas required");
