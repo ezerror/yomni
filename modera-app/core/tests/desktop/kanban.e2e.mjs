@@ -349,15 +349,25 @@ try {
   await page.reload();
   await page.waitForFunction(() => !!window.modera);
   const plugins = await page.evaluate(id => window.modera.plugins.list(id), projectId);
-  for (const id of ["modera.default-agent", "modera.workspace", "modera.subagents", "modera.interaction", "modera.kanban"]) {
+  for (const id of ["modera.default-agent", "modera.workspace", "modera.subagents", "modera.interaction", "modera.kanban", "modera.worktree", "modera.workflow"]) {
     const plugin = plugins.plugins.find(plugin => plugin.manifest.id === id);
     assert.equal(plugin?.state, "active", JSON.stringify({ id, state: plugin?.state, error: plugin?.error, issues: plugin?.issues }));
   }
+  const newWorkbenches = await page.evaluate(async id => {
+    const request = pluginId => ({ id: pluginId, projectId: id, sessionId: "", locale: "zh-CN" });
+    const worktree = await window.modera.plugins.uiRequest(request("modera.worktree.workbench"));
+    const workflow = await window.modera.plugins.uiRequest(request("modera.workflow.workbench"));
+    const draft = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "create", value: "调查现状；实施修复；验证结果" } });
+    return { worktree, workflow, draft };
+  }, projectId);
+  assert.match(JSON.stringify(newWorkbenches.worktree), /不自动创建分支/);
+  assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
+  assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
   assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);
   assert.equal((await snapshot()).executionAvailable, true);
-  assert.equal((await snapshot()).isolatedWorkspaces, false, "Production host currently has no isolated task workspace allocator");
+  assert.equal((await snapshot()).isolatedWorkspaces, true, "Committed Git projects should offer isolated task workspaces");
   const selection = { profileId: setup.profile.id, model: "kanban-fixture", reasoningEffort: "medium" };
   await action("settings", { ...(await snapshot()).settings, selection, autoExecute: true, autoReview: true, maxConcurrent: 1 });
   assert.equal((await snapshot()).settings.maxConcurrent, 1);

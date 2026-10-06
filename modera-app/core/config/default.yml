@@ -19,6 +19,8 @@ profiles:
       modera.todo: { enabled: true }
       modera.subagents: { enabled: true }
       modera.kanban: { enabled: true }
+      modera.worktree: { enabled: true }
+      modera.workflow: { enabled: true }
       modera.canvas: { enabled: true }
       modera.usage: { enabled: true }
       modera.websearch: { enabled: true }

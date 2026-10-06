@@ -55,6 +55,7 @@ import {
 } from "./vendor-accounts/register-account-ipc";
 import { RunService } from "./services/run-service";
 import { ScheduledWorkspaceService } from "./services/scheduled-workspace-service";
+import { gitTaskWorkspaceAllocator } from "./services/git-task-workspace-allocator";
 import { SessionEventJournal } from "@modera/agent-host";
 import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
 import { McpService } from "./mcp/mcp-service";
@@ -540,6 +541,10 @@ app.whenReady().then(async () => {
   );
   plugins.delegation = runs.delegation;
   registerIpc(conversations, models, runs, projects, attachments, composerStartGuard);
+  plugins.scheduledWorkspaceAllocator = gitTaskWorkspaceAllocator(
+    join(app.getPath("userData"), "task-worktrees"),
+    projectId => projects.workspacePath(projectId),
+  );
   const scheduledWorkspaces = new ScheduledWorkspaceService(conversations, () => plugins.scheduledWorkspaceAllocator);
   plugins.scheduling = {
     options: async (projectId) => {

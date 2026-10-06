@@ -4,6 +4,8 @@
     "openers",
     "luca-stage",
     "evolution",
-    "voice-input"
+    "voice-input",
+    "worktree",
+    "workflow"
   ]
 }
