@@ -54,6 +54,15 @@ const api: DesktopApi = {
     upload: (files) => ipcRenderer.invoke("attachments:upload", files),
   },
   surfaces: {
+    composerWorkbenchDocument: id => ipcRenderer.invoke("surfaces:composer-workbench-document", id),
+    composerWorkbenchCall: (id, call) => ipcRenderer.invoke("surfaces:composer-workbench-call", id, call),
+    commitComposerDraft: (binding, started) => ipcRenderer.invoke("surfaces:commit-composer-draft", binding, started),
+    composerDraftReceipt: (binding) => ipcRenderer.invoke("surfaces:composer-draft-receipt", binding),
+    onFrontendChanged: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, id: string) => listener(id);
+      ipcRenderer.on("surfaces:frontend-changed", handler);
+      return () => ipcRenderer.removeListener("surfaces:frontend-changed", handler);
+    },
     onConversationRequest: listener => {
       const handler = (_event: Electron.IpcRendererEvent, request: import("@modera/contracts").NativeConversationRequest) => listener(request);
       ipcRenderer.on("surfaces:conversation-request", handler);
@@ -169,7 +178,7 @@ const api: DesktopApi = {
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     roleTaskCatalog: (request) => ipcRenderer.invoke("plugins:role-task-catalog", request),
-    startRoleTask: (request, input) => ipcRenderer.invoke("plugins:role-task-start", { request, input }),
+    startRoleTask: (request, input, draftBinding) => ipcRenderer.invoke("plugins:role-task-start", { request, input, ...(draftBinding ? { draftBinding } : {}) }),
     onUiChanged: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
@@ -352,7 +361,7 @@ const api: DesktopApi = {
     steerQueued: (input) => ipcRenderer.invoke("runs:steer-queued", input),
     list: () => ipcRenderer.invoke("runs:list"),
     enqueue: (input) => ipcRenderer.invoke("runs:enqueue", input),
-    start: (input: StartRunInput) => ipcRenderer.invoke("runs:start", input),
+    start: (input: StartRunInput, draftBinding) => ipcRenderer.invoke("runs:start", draftBinding ? { input, draftBinding } : input),
     cancel: (runId: RunId) => ipcRenderer.invoke("runs:cancel", runId),
     onEvent: (listener: (event: RunEvent) => void) => {
       const handler = (

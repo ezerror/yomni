@@ -16,6 +16,7 @@ import { PreviewLink } from "../panels/PreviewLink";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { SubagentReport } from "./SubagentReport";
+import { displayMessageContent } from "../../../../shared/conversation-identity";
 
 export interface MessageBookmarks {
   readonly ids: readonly string[];
@@ -40,6 +41,7 @@ export const MessageView = memo(function MessageView({
   readonly onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
+  const displayContent = displayMessageContent(message);
   const thinkingActive = live && !message.content;
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -121,7 +123,7 @@ export const MessageView = memo(function MessageView({
   }, [copied]);
   const copy = async (plain = false): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(plain && message.role === "assistant" && contentElement.current ? messagePlainText(contentElement.current) : message.content);
+      await navigator.clipboard.writeText(plain && message.role === "assistant" && contentElement.current ? messagePlainText(contentElement.current) : displayContent);
       setCopied(true);
       setCopyError(false);
     } catch {
@@ -158,7 +160,7 @@ export const MessageView = memo(function MessageView({
         } : {})}
         content={<div className="markdown" dir="auto"><Markdown remarkPlugins={[remarkGfm]} components={{ a: PreviewLink, pre: MarkdownCode, table: MarkdownTable }}>{message.thinking}</Markdown></div>}
       />}
-      {message.content && (
+      {displayContent && (
         <div
           ref={contentElement}
           className={`message-content${message.role === "assistant" ? " markdown" : ""}`}
@@ -193,7 +195,7 @@ export const MessageView = memo(function MessageView({
               {message.content}
             </Markdown>
           ) : (
-            message.content
+            displayContent
           )}
           {live && !message.toolCalls?.length && (
             <span className="stream-caret" />
@@ -220,7 +222,7 @@ export const MessageView = memo(function MessageView({
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
             </button></Tooltip>
-            {message.role === "user" && onQuote && <Tooltip content={t("conversation.editResend")}><button type="button"  aria-label={t("conversation.editResend")} disabled={editBusy} onClick={() => { setEditText(message.content); setEditing(true); setEditError(""); }}><Pencil size={14} /></button></Tooltip>}
+            {message.role === "user" && onQuote && <Tooltip content={t("conversation.editResend")}><button type="button"  aria-label={t("conversation.editResend")} disabled={editBusy} onClick={() => { setEditText(displayContent); setEditing(true); setEditError(""); }}><Pencil size={14} /></button></Tooltip>}
             <details ref={moreActions} className="message-actions-more" onToggle={event => setMenuOpen(event.currentTarget.open)}>
               <Tooltip content={t("conversation.moreActions")}><summary aria-label={t("conversation.moreActions")} ><Ellipsis size={18} /></summary></Tooltip>
               {menuOpen && createPortal(<div ref={actionsMenu} className="message-actions-menu" style={menuPosition} onClick={event => {

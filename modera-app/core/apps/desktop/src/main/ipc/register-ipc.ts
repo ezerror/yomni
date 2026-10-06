@@ -29,6 +29,7 @@ export function registerIpc(
   runs: RunService,
   projects: ProjectService,
   attachments: AttachmentService,
+  composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
 ): void {
   ipcMain.handle("app:get-version", () => app.getVersion());
   ipcMain.handle("app:set-theme", (event, input: unknown) => {
@@ -280,7 +281,15 @@ export function registerIpc(
       sessionId: input.sessionId as SessionId,
     });
   });
-  handleRun("runs:start", (_event, raw: unknown) => {
+  handleRun("runs:start", async (event, raw: unknown) => {
+    const envelope = z.object({ input: z.unknown(), draftBinding: z.unknown().optional() }).strict().safeParse(raw);
+    if (envelope.success) {
+      if (!composerStartGuard || envelope.data.draftBinding === undefined) throw new Error("Composer startup guard unavailable");
+      const input = startRunSchema.parse(envelope.data.input);
+      if (input.contextMode !== "compiled") throw new Error("Composer drafts require compiled native context");
+      const receipt = await composerStartGuard(event, envelope.data.draftBinding, input.projectId, undefined, async () => ({ ...await runs.start({ ...input, sessionId: input.sessionId as SessionId }), sessionId: input.sessionId }));
+      return { runId: receipt.runId as RunId };
+    }
     const input = startRunSchema.parse(raw);
     return runs.start({ ...input, sessionId: input.sessionId as SessionId });
   });

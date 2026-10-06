@@ -4,6 +4,7 @@ import type { PluginFrontendApi } from "@modera/contracts";
 const api: PluginFrontendApi = {
   requestConversation: input => ipcRenderer.invoke("frontend:request-conversation", input),
   focusComposerDraft: input => ipcRenderer.invoke("frontend:focus-composer-draft", input),
+  layoutComposerDraft: async () => { throw new Error("Native composer slots require an opaque workbench frame"); },
   materials: {
     upload: files => ipcRenderer.invoke("frontend:materials-upload", files),
     resolve: ids => ipcRenderer.invoke("frontend:materials-resolve", ids),

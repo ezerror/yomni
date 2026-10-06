@@ -2,6 +2,8 @@ import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
 import { SurfaceService } from "./surface-service";
 import { MAX_ATTACHMENT_BYTES } from "../extensions/attachment-service";
+import { composerWorkbenchCallSchema } from "./composer-workbench-policy";
+import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 import {
   actionSchema,
   boundsSchema,
@@ -75,6 +77,12 @@ export function registerSurfaces(service: SurfaceService): void {
       throw new Error("Host renderer required");
     return window;
   };
+  ipcMain.handle("surfaces:composer-workbench-call", (event, id: unknown, call: unknown) => service.composerWorkbenchCall(parent(event), z.string().uuid().parse(id), composerWorkbenchCallSchema.parse(call) as import("@modera/contracts").ComposerWorkbenchCall));
+  ipcMain.handle("surfaces:commit-composer-draft", (event, binding: unknown, started: unknown) => {
+    const value = composerDraftBindingSchema.parse(binding);
+    return service.commitComposerDraft(parent(event), value as import("@modera/contracts").NativeComposerDraftBinding, z.object({ sessionId: z.string().uuid(), runId: z.string().uuid() }).strict().parse(started));
+  });
+  ipcMain.handle("surfaces:composer-draft-receipt", (event, binding: unknown) => service.composerDraftReceipt(parent(event), composerDraftBindingSchema.parse(binding)));
   ipcMain.handle("surfaces:mount", (event, input: unknown) =>
     service.mount(
       parent(event),

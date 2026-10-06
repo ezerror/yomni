@@ -1,6 +1,9 @@
 import type { Attachment, ChatMessage, ComposerContextReference } from "@modera/contracts";
+import { z } from "zod";
+import { workbenchSelectionSchema } from "./model-selection-schema";
 
-export type ComposerDraft = { input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[] };
+const executionSchema = z.object({ selection: workbenchSelectionSchema, roleId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/).optional() }).strict();
+export type ComposerDraft = { input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[]; execution?: z.infer<typeof executionSchema> };
 const cache = new Map<string, ComposerDraft>();
 const revisions = new Map<string, number>();
 const deleted = new Set<string>();
@@ -42,6 +45,23 @@ export function discardUnsentComposerDraft(projectId: string, scope: ComposerWor
   const key = composerScopedDraftKey(projectId, undefined, scope);
   revisions.set(key, composerDraftRevision(key) + 1);
   discardKey(key);
+}
+
+/** Reconcile only an authoritative active workspace, never a hidden canvas or failed snapshot. */
+export function reconcileUnsentComposerDrafts(projectId: string, scope: Pick<ComposerWorkspaceDraftScope, "contributionId" | "workspaceKey">, activeIds: readonly string[]): void {
+  const prefix = `${composerDraftKey(projectId)}:draft:${[scope.contributionId, scope.workspaceKey].map(encodeURIComponent).join(":")}:`;
+  const active = new Set(activeIds.map(id => `${prefix}${encodeURIComponent(id)}`));
+  const keys = new Set([...cache.keys()].filter(key => key.startsWith(prefix)));
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(prefix)) keys.add(key);
+    }
+  } catch { /* Cached inputs can still be retired when storage is unavailable. */ }
+  for (const key of keys) if (!active.has(key)) {
+    revisions.set(key, composerDraftRevision(key) + 1);
+    discardKey(key);
+  }
 }
 
 export function removeComposerDraft(projectId: string, sessionId: string): void {
@@ -106,6 +126,7 @@ export function readComposerDraft(key: string): ComposerDraft {
     const value = JSON.parse(localStorage.getItem(key) ?? "null");
     if (value && typeof value.input === "string" && Array.isArray(value.attachments)) {
       draft = {
+        ...(executionSchema.safeParse(value.execution).success ? { execution: executionSchema.parse(value.execution) } : {}),
         references: Array.isArray(value.references) ? value.references.filter((item: ComposerContextReference) => item && typeof item.providerId === "string" && typeof item.resourceId === "string" && typeof item.title === "string" && (item.revision === undefined || typeof item.revision === "string")).slice(0, 16) : [],
         input: value.input,
         attachments: value.attachments.filter((item: Attachment) => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.mimeType === "string" && Number.isFinite(item.size) && item.size >= 0).slice(0, 8),
@@ -118,11 +139,12 @@ export function readComposerDraft(key: string): ComposerDraft {
 
 export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>, expectedRevision = composerDraftRevision(key)): boolean {
   if (unavailableDraft(key) || expectedRevision !== composerDraftRevision(key)) return false;
+  if (patch.execution !== undefined) patch = { ...patch, execution: executionSchema.parse(patch.execution) };
   const next = { ...readComposerDraft(key), ...patch };
   cache.set(key, next);
   listeners.get(key)?.forEach(listener => listener());
   try {
-    if (!next.input && !next.attachments.length && !next.references?.length) localStorage.removeItem(key);
+    if (!next.input && !next.attachments.length && !next.references?.length && !next.execution) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(next));
   } catch { /* Retain the in-memory draft when disk storage is unavailable. */ }
   return true;

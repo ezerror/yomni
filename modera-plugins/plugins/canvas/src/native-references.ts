@@ -1,10 +1,48 @@
 import type { NativeReference } from "./types";
-import type { NativeTurn } from "./native-turns";
+import type { NativeTurn, NativeTranscript } from "./native-turns";
 import { turnKey } from "./project-map";
 
 function contextEdges(structural: readonly { source: string; target: string }[], references: readonly NativeReference[]) {
   const overrides = new Set(references.map(edge => JSON.stringify([edge.source, edge.target])));
   return [...structural.filter(edge => !overrides.has(JSON.stringify([edge.source, edge.target]))).map(edge => ({ ...edge, depth: "full" as const })), ...references.filter(edge => !edge.excluded)];
+}
+
+export function nativeReferenceSignature(references: readonly NativeReference[]): string {
+  return JSON.stringify(references.map(edge => [edge.source, edge.target, edge.depth, edge.excluded]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
+}
+
+export function nativeExecutionLocks(turns: readonly NativeTurn[], transcripts: readonly NativeTranscript[]): string[] {
+  const locked = new Set(turns.filter(turn => turn.running).map(turnKey));
+  for (const transcript of transcripts) {
+    if (!transcript.run || !["starting", "running", "pause-requested", "paused"].includes(transcript.run.status)) continue;
+    const anchor = turns.find(turn => turn.sessionId === transcript.sessionId && turn.id === transcript.run!.startMessageId);
+    // Missing execution anchors must not turn an incomplete session into an editable one.
+    for (const turn of anchor ? [anchor] : turns.filter(turn => turn.sessionId === transcript.sessionId)) locked.add(turnKey(turn));
+  }
+  return [...locked];
+}
+
+/** Protect only running nodes and the full-ancestry paths feeding them. */
+export function validateNativeReferenceEdit(nodeIds: readonly string[], structural: readonly { source: string; target: string }[], before: readonly NativeReference[], next: readonly NativeReference[], lockedIds: readonly string[]): void {
+  validateNativeReferences(nodeIds, structural, next);
+  const identity = (edge: { source: string; target: string }) => JSON.stringify([edge.source, edge.target]);
+  const old = new Map(before.map(edge => [identity(edge), edge]));
+  const current = new Map(next.map(edge => [identity(edge), edge]));
+  const changed = [...new Set([...old.keys(), ...current.keys()])].filter(key => {
+    const a = old.get(key), b = current.get(key);
+    return !a || !b || a.depth !== b.depth || a.excluded !== b.excluded;
+  }).map(key => current.get(key) ?? old.get(key)!);
+  const locked = new Set(lockedIds);
+  if (changed.some(edge => locked.has(edge.source) || locked.has(edge.target))) throw new Error("Wait for native execution to finish before editing its context references");
+  const affected = new Set(changed.map(edge => edge.target)), queue = [...affected];
+  const edges = [...contextEdges(structural, before), ...contextEdges(structural, next)];
+  for (let index = 0; index < queue.length; index++) {
+    for (const edge of edges) {
+      if (edge.source !== queue[index] || edge.depth !== "full" || affected.has(edge.target)) continue;
+      affected.add(edge.target); queue.push(edge.target);
+    }
+  }
+  if ([...affected].some(id => locked.has(id))) throw new Error("Wait for native execution to finish before editing its context references");
 }
 
 /** Every canvas follow-up uses explicit graph evidence, even without custom edges. */
@@ -46,6 +84,20 @@ export function selectNativeContext(turns: readonly NativeTurn[], structural: re
   return selectNativeDraftContext(turns, structural, references, [{ source: targetId, depth: "full", excluded: false }]);
 }
 
+/** Only expanded ancestry contributes incoming edges; shallow roots do not inherit them. */
+export function nativeContextTopology(structural: readonly { source: string; target: string }[], references: readonly NativeReference[], sources: readonly Omit<NativeReference, "target">[]) {
+  const edges = contextEdges(structural, references), expanded = new Set<string>();
+  const queue = sources.filter(source => !source.excluded && source.depth === "full" && !source.source.startsWith("standalone:")).map(source => source.source);
+  for (let index = 0; index < queue.length; index++) {
+    const id = queue[index]!;
+    if (expanded.has(id)) continue;
+    expanded.add(id);
+    for (const edge of edges) if (edge.target === id && edge.depth === "full") queue.push(edge.source);
+  }
+  const sort = <T>(values: T[]): T[] => values.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return { roots: sort(sources.filter(source => !source.excluded).map(source => [source.source, source.source.startsWith("standalone:") ? "node" : source.depth])), edges: sort(edges.filter(edge => expanded.has(edge.target)).map(edge => [edge.source, edge.target, edge.depth])) };
+}
+
 /** Unsent nodes have incoming sources, not a fabricated native session/message. */
 export function selectNativeDraftContext(turns: readonly NativeTurn[], structural: readonly { source: string; target: string }[], references: readonly NativeReference[], sources: readonly Omit<NativeReference, "target">[]): string[] {
   const byId = new Map(turns.map(turn => [turnKey(turn), turn]));
@@ -85,7 +137,7 @@ function compileSelectedNativeContext(turns: readonly NativeTurn[], ordered: rea
   const byId = new Map(turns.map(turn => [turnKey(turn), turn]));
   const text = ordered.map(id => {
     const turn = byId.get(id)!;
-    if (turn.truncated || turn.running) throw new Error("Node evidence is incomplete");
+    if (turn.truncated || turn.running || turn.outcome === "paused") throw new Error("Node evidence is incomplete");
     const materials = (turn.attachments ?? []).map(attachment => {
       const evidence = attachments?.get(JSON.stringify([turn.sessionId, turn.id, attachment.id]));
       if (!evidence) throw new Error("Native attachment context is not available yet; file contents cannot be silently omitted");

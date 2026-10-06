@@ -6,6 +6,20 @@ import {
 } from "../apps/desktop/src/main/services/conversation-service";
 
 describe("conversation draft lifecycle", () => {
+  it("titles compiled conversations from the original question without changing model evidence", async () => {
+    const records = new Map<SessionId, Conversation>();
+    const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
+    const content = "Question\n\n[Context: Canvas draft context]\nPrivate evidence";
+    const message = { id: "question", role: "user" as const, content, contextMode: "compiled" as const, contextInput: "Question", createdAt: "now" };
+    const first = await service.create("default");
+    await service.appendMessage(first.id, message, "default");
+    expect((await service.get(first.id))?.title).toBe("Question");
+    expect((await service.get(first.id))?.messages[0]?.content).toBe(content);
+    const second = await service.create("default");
+    await service.beginRun(second.id, "default", message, { version: 1, runId: "title-run" as RunId, status: "starting", phase: "model", startedAt: "now", updatedAt: "now" });
+    expect((await service.get(second.id))?.title).toBe("Question");
+    expect((await service.get(second.id))?.messages[0]?.content).toBe(content);
+  });
   it("persists task provenance and rejects rebinding a conversation to another task", async () => {
     const records = new Map<SessionId, Conversation>();
     const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });

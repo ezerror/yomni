@@ -26,6 +26,7 @@ import {
   protocol,
 } from "electron";
 import { SurfaceService } from "./plugin-surfaces/surface-service";
+import { ComposerStartJournal, type ComposerDraftStartGuard } from "./plugin-surfaces/composer-start-journal";
 import { marketFetch } from "./plugins/market-fetch";
 import { registerDocumentProtocol } from "./plugin-surfaces/document-protocol";
 import { registerSurfaces } from "./plugin-surfaces/register-surfaces";
@@ -409,12 +410,18 @@ app.whenReady().then(async () => {
     ]),
   );
   registerToolIpc(mcp, approvals, toolSettings);
+  const composerStartGuard: ComposerDraftStartGuard = (event, binding, projectId, workbenchId, execute) => {
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    if (!parent || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    return surfaces.startComposerDraft(parent, binding, projectId, workbenchId, execute);
+  };
   const requestUi = registerPluginUiIpc(
     plugins,
     projects,
     conversations,
     approvals,
     executor,
+    composerStartGuard,
   );
   const surfaces = new SurfaceService(
     plugins,
@@ -424,6 +431,7 @@ app.whenReady().then(async () => {
       projects.get(id);
     },
     attachments,
+    new ComposerStartJournal(join(dataPath, "composer-start-journal.json")),
   );
   const notificationHost = new NotificationHost(notifications, async (window, notice) => {
     let target = notice.target!;
@@ -462,7 +470,7 @@ app.whenReady().then(async () => {
     async (id, sessionId) => (await conversations.scheduledWorkspace(sessionId, id))?.path ?? projects.workspacePath(id, await conversations.workspaceSession(sessionId, id))!,
   );
   registerTerminal(terminals);
-  registerDocumentProtocol(plugins);
+  registerDocumentProtocol(plugins, surfaces);
   const webPages = registerWebPreview(surfaces);
   plugins.webPages = (owner, command, context) =>
     webPages.execute(owner, command, context);
@@ -531,7 +539,7 @@ app.whenReady().then(async () => {
     (owner, projectId) => plugins.canSchedule(owner, projectId) && plugins.canDelegate(owner, projectId),
   );
   plugins.delegation = runs.delegation;
-  registerIpc(conversations, models, runs, projects, attachments);
+  registerIpc(conversations, models, runs, projects, attachments, composerStartGuard);
   const scheduledWorkspaces = new ScheduledWorkspaceService(conversations, () => plugins.scheduledWorkspaceAllocator);
   plugins.scheduling = {
     options: async (projectId) => {

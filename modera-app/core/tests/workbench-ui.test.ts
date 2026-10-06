@@ -1,5 +1,38 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
+import type { PluginUiContribution } from "@modera/contracts";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
+
+it.each(["draftStageAction", "draftReferencesAction"] as const)("%s requires an explicitly declared authorized native-composer storage action", async (actionKey) => {
+  let enabled = true;
+  const registry = new UiRegistry(() => enabled), signal = new AbortController().signal;
+  const act = vi.fn(async () => {});
+  const contribution: PluginUiContribution = { id: "example.canvas.workbench", slot: "workbench", frontend: "graph", workbench: { title: "Canvas" }, requiredPermissions: ["history.read", "models.generate", "storage.write"], conversationView: { title: "Canvas", placement: "workbench", nativeRequests: true, nativeComposer: true, draftStageAction: "stage" }, actions: ["stage"], act, render: async () => ({ title: "Canvas", children: [] }) };
+  delete contribution.conversationView!.draftStageAction;
+  contribution.conversationView![actionKey] = "stage";
+  registry.register("example.canvas", contribution, signal);
+  expect(registry.list("p")[0]!.conversationView![actionKey]).toBe("stage");
+  const withoutAct = { ...contribution }; delete withoutAct.act;
+  for (const invalid of [{ ...contribution, actions: [] }, withoutAct, { ...contribution, requiredPermissions: ["history.read", "models.generate"] as PluginUiContribution["requiredPermissions"] }, { ...contribution, conversationView: { ...contribution.conversationView!, nativeComposer: false } }]) {
+    expect(() => new UiRegistry(() => true).register("example.canvas", invalid, signal)).toThrow(actionKey === "draftStageAction" ? "Draft staging requires" : "Draft references require");
+  }
+  enabled = false;
+  await expect(registry.request({ id: contribution.id, projectId: "p", sessionId: "", locale: "en", action: { id: "stage", value: "{}" } }, { projectId: "p", sessionId: "", runId: "ui", signal })).rejects.toThrow();
+  expect(act).not.toHaveBeenCalled();
+});
+
+it("follow-up staging is explicit and requires native reference synchronization", async () => {
+  const signal = new AbortController().signal;
+  const contribution: PluginUiContribution = { id: "example.canvas.workbench", slot: "workbench", frontend: "graph", workbench: { title: "Canvas" }, requiredPermissions: ["history.read", "models.generate", "storage.write"], conversationView: { title: "Canvas", placement: "workbench", nativeRequests: true, nativeComposer: true, followupStageAction: "followup", draftReferencesAction: "sync" }, actions: ["followup", "sync"], act: async () => {}, render: async () => ({ title: "Canvas", children: [] }) };
+  const registry = new UiRegistry(() => true);
+  registry.register("example.canvas", contribution, signal);
+  expect(registry.list("p")[0]!.conversationView!.followupStageAction).toBe("followup");
+  const metadata = { ...contribution.conversationView! }; delete metadata.draftReferencesAction;
+  for (const invalid of [{ ...contribution, conversationView: metadata }, { ...contribution, actions: ["sync"] }, { ...contribution, conversationView: { ...contribution.conversationView!, nativeComposer: false } }, { ...contribution, requiredPermissions: ["history.read", "models.generate"] as PluginUiContribution["requiredPermissions"] }]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, signal)).toThrow(/require/);
+  const legacy = { ...contribution.conversationView! }; delete legacy.followupStageAction;
+  const legacyRegistry = new UiRegistry(() => true);
+  legacyRegistry.register("example.canvas", { ...contribution, conversationView: legacy }, signal);
+  expect(legacyRegistry.list("p")[0]!.conversationView!.followupStageAction).toBeUndefined();
+});
 
 it("workbench metadata is validated and unavailable contributions cannot render", async () => {
   let enabled = true;
@@ -14,4 +47,26 @@ it("workbench metadata is validated and unavailable contributions cannot render"
   enabled = false;
   expect(registry.list("p")).toHaveLength(0);
   await expect(registry.request({ id: contribution.id, projectId: "p", sessionId: "", locale: "en" }, context)).rejects.toThrow();
+});
+
+it("consumed graph references require the declared sync action, unique pinned identities and owning plugin scope", async () => {
+  const signal = new AbortController().signal;
+  const context = { projectId: "p", sessionId: "", runId: "ui", signal };
+  const reference = { providerId: "example.canvas.nodes", resourceId: "a", revision: "body-a" };
+  let consumed = [reference];
+  const contribution: PluginUiContribution = { id: "example.canvas.workbench", slot: "workbench", frontend: "graph", workbench: { title: "Canvas" }, requiredPermissions: ["history.read", "models.generate", "storage.write"], conversationView: { title: "Canvas", placement: "workbench", nativeRequests: true, nativeComposer: true, draftReferencesAction: "sync" }, actions: ["sync"], act: async () => {}, render: async () => ({ title: "Canvas", children: [], conversationView: { hasContent: true, workspaceKey: "canvas", composerDrafts: [{ id: "11111111-1111-4111-8111-111111111111", revision: 1, reference: { providerId: "example.canvas.drafts", resourceId: "draft", title: "Draft" }, consumedReferences: consumed }] } }) };
+  const registry = new UiRegistry(() => true);
+  registry.register("example.canvas", contribution, signal);
+  const request = { id: contribution.id, projectId: "p", sessionId: "", locale: "en" };
+  expect((await registry.request(request, context)).conversationView?.composerDrafts?.[0]?.consumedReferences).toEqual([reference]);
+  for (const invalid of [[{ ...reference, providerId: "foreign.nodes" }], [reference, reference], [{ ...reference, revision: "" }], Array.from({ length: 17 }, (_, i) => ({ ...reference, resourceId: `a-${i}` }))]) {
+    consumed = invalid;
+    await expect(registry.request(request, context)).rejects.toThrow();
+  }
+  consumed = [reference];
+  const undeclared = new UiRegistry(() => true);
+  const metadata = { ...contribution.conversationView! };
+  delete metadata.draftReferencesAction;
+  undeclared.register("example.canvas", { ...contribution, conversationView: metadata }, signal);
+  await expect(undeclared.request(request, context)).rejects.toThrow("declared plugin scope");
 });

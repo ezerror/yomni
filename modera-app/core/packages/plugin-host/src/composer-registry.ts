@@ -60,6 +60,7 @@ const outputs = {
       text: z.string().max(100000),
       revision: id.optional(),
       truncated: z.boolean(),
+      consumedReferences: z.array(z.object({ providerId: id, resourceId: z.string().min(1).max(2000), revision: id }).strict()).max(1000).refine(items => new Set(items.map(item => JSON.stringify([item.providerId, item.resourceId]))).size === items.length, "Duplicate consumed reference").optional(),
     })
     .strict(),
   execute: z
@@ -175,6 +176,8 @@ export class ComposerRegistry {
     );
     if (!this.available(entry.owner, context.projectId))
       throw new Error("Composer contribution disabled");
-    return outputs[operation].parse(result);
+    const output = outputs[operation].parse(result);
+    if (operation === "resolve" && "consumedReferences" in output && output.consumedReferences?.some(reference => reference.providerId !== id)) throw new Error("Resolved context cannot consume another provider's references");
+    return output;
   }
 }

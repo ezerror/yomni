@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { createNativeCanvas } from "../src/native-canvases";
-import { createNativeDraft, editNativeDraft, cancelNativeDraft, nativeDraftsSchema } from "../src/native-drafts";
+import { createNativeDraft, editNativeDraft, cancelNativeDraft, nativeDraftsSchema, syncNativeDraftMentions } from "../src/native-drafts";
 import type { CanvasState } from "../src/types";
 
 function fixture() {
@@ -51,4 +51,34 @@ test("schema rejects private prompt/model authority, invalid coordinates and rep
   const draft = createNativeDraft(f.canvas, f.input, f.available);
   expect(nativeDraftsSchema.safeParse([draft, draft]).success).toBe(false);
   expect(() => editNativeDraft(f.canvas, { canvasId: "other", draftId: draft.id, revision: 0, x: 1 }, f.available)).toThrow("canvas changed");
+});
+
+test("mention removal preserves manual roots and persists introduction ownership across reload", () => {
+  const f = fixture(), draft = createNativeDraft(f.canvas, f.input, f.available);
+  const mentions = ["one:u1", "two:u2"].map(source => ({ source, providerId: "modera.canvas.nodes", resourceId: source, revision: "a".repeat(64) }));
+  syncNativeDraftMentions(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 0, mentions });
+  expect(draft.mentions?.map(value => [value.source, value.introduced])).toEqual([["one:u1", false], ["two:u2", true]]);
+  const reloaded = nativeDraftsSchema.parse(JSON.parse(JSON.stringify(f.canvas.drafts)));
+  f.canvas.drafts = reloaded;
+  syncNativeDraftMentions(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 1, mentions: [] });
+  expect(f.canvas.drafts[0]).toMatchObject({ revision: 2, sources: f.input.sources, mentions: [] });
+  syncNativeDraftMentions(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 2, mentions: [] });
+  expect(f.canvas.drafts[0]?.revision).toBe(2);
+});
+
+test("mention scope edits remain graph-authoritative while stale sync and invalid origins cannot mutate", () => {
+  const f = fixture(), draft = createNativeDraft(f.canvas, f.input, f.available);
+  const mention = { source: "two:u2", providerId: "modera.canvas.nodes", resourceId: "two:u2", revision: "b".repeat(64) };
+  syncNativeDraftMentions(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 0, mentions: [mention] });
+  editNativeDraft(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 1, sources: draft.sources.map(value => ({ ...value, depth: "node", excluded: true })) }, f.available);
+  syncNativeDraftMentions(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 2, mentions: [mention] });
+  expect(draft.revision).toBe(2);
+  expect(draft.sources.every(value => value.depth === "node" && value.excluded)).toBe(true);
+  const before = structuredClone(draft);
+  expect(() => syncNativeDraftMentions(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 1, mentions: [] })).toThrow("Draft changed");
+  expect(() => syncNativeDraftMentions(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 2, mentions: [{ ...mention, revision: "invalid" }] })).toThrow();
+  expect(draft).toEqual(before);
+  expect(nativeDraftsSchema.safeParse([{ ...draft, mentions: [{ ...mention, source: "missing", introduced: true }] }]).success).toBe(false);
+  editNativeDraft(f.canvas, { canvasId: f.canvas.id, draftId: draft.id, revision: 2, sources: f.input.sources }, f.available);
+  expect(draft.mentions).toEqual([]);
 });

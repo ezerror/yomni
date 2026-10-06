@@ -3,8 +3,8 @@ import { RotateCcw } from "lucide-react";
 import { ChatToolbarButton } from "@modera/ui";
 import type { PluginUiRequest } from "@modera/contracts";
 
-export function WorkbenchRolePicker({ request, roleId, disabled, zh, onChange }: {
-  request: PluginUiRequest; roleId: string | undefined; disabled: boolean; zh: boolean; onChange(roleId?: string): void;
+export function WorkbenchRolePicker({ request, roleId, disabled, zh, draft, onChange }: {
+  request: PluginUiRequest; roleId: string | undefined; disabled: boolean; zh: boolean; draft?: boolean; onChange(roleId?: string): void;
 }): React.JSX.Element {
   const [roles, setRoles] = useState<readonly { id: string; name: string; description: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,7 +19,7 @@ export function WorkbenchRolePicker({ request, roleId, disabled, zh, onChange }:
     return () => { alive = false; };
   }, [request.id, request.projectId, request.locale, revision]);
   const selected = roles.find(role => role.id === roleId);
-  const label = zh ? "新独立问题的角色" : "Role for new independent questions";
+  const label = draft ? (zh ? "当前草稿角色" : "Current draft role") : (zh ? "新独立问题的角色" : "Role for new independent questions");
   return <div className="native-workbench-role">
     <label><span>{label}</span><select aria-label={label} value={roleId ?? ""} disabled={disabled || loading || !!error} onChange={event => onChange(event.target.value || undefined)}>
       <option value="">{zh ? "默认智能体" : "Default agent"}</option>

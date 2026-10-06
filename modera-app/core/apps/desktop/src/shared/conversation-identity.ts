@@ -1,4 +1,9 @@
-import type { Conversation, ConversationActor } from "@modera/contracts";
+import type { ChatMessage, Conversation, ConversationActor } from "@modera/contracts";
+
+/** Display the user's intent, not the compiled model payload kept in native history. */
+export function displayMessageContent(message: Pick<ChatMessage, "role" | "content" | "contextMode" | "contextInput">): string {
+  return message.role === "user" && message.contextMode === "compiled" && message.contextInput !== undefined ? message.contextInput : message.content;
+}
 
 export function displayModel(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() && value.length <= 400 ? value.trim() : undefined;

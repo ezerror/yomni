@@ -252,8 +252,19 @@ body:has(.native-workbench) { min-width: 360px; }
 .native-context-preview { margin-bottom: 6px; padding: 4px 8px; font-size: 12px; }
 .native-context-preview summary { cursor: pointer; color: var(--text-muted); }
 .native-context-preview pre { max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; font: inherit; }
+.composer-workbench-slot > .composer-with-accessory { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.composer-workbench-slot .native-context-preview { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.composer-workbench-slot .composer { flex: 0 0 auto; }
 .native-detail-shell .composer-with-accessory { width: 100%; margin: 0; }
 .native-detail-shell .composer { width: 100%; margin: 0; }
+.native-detail-shell .mu-prompt-input-toolbar,
+.composer-workbench-slot .mu-prompt-input-toolbar { flex-wrap: wrap; }
+.native-detail-shell .mu-prompt-input-options,
+.composer-workbench-slot .mu-prompt-input-options { flex-wrap: wrap; margin-left: auto; }
+.native-detail-shell .mu-model-selector-trigger,
+.composer-workbench-slot .mu-model-selector-trigger { white-space: nowrap; }
+.native-detail-shell .mu-model-selector-trigger svg,
+.composer-workbench-slot .mu-model-selector-trigger svg { flex-shrink: 0; }
 .native-detail-shell .native-follow-source { padding: 4px 8px; margin-bottom: 6px; }
 .native-workbench:not(.native-conversation-empty) { grid-template-rows: 52px minmax(0, 1fr); }
 .native-detail-shell > .conversation-scroller { flex: 1; min-height: 0; width: 100%; }
@@ -282,6 +293,7 @@ body:has(.native-workbench) { min-width: 360px; }
   .native-conversation-view > .composer-with-accessory { grid-column: 1; grid-row: 4; }
   .workspace.native-conversation-empty { grid-template-rows: 52px minmax(0, 1fr); }
   .native-conversation-empty > .composer-with-accessory { grid-row: 2; }
+  .workspace.native-workbench { grid-template-rows: 52px minmax(0, 1fr); }
 }
 .topbar {
   display: flex;

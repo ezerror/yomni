@@ -107,7 +107,7 @@ export interface DesktopApi {
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<import("./plugin-ui").PluginUiView>;
     roleTaskCatalog(request: import("./plugin-ui").PluginUiRequest): Promise<readonly { id: string; name: string; description: string }[]>;
-    startRoleTask(request: import("./plugin-ui").PluginUiRequest, input: Parameters<NonNullable<import("./plugin-ui").PluginUiContribution["roleTasks"]>["start"]>[0]): Promise<import("./plugin-surface").NativeConversationReceipt>;
+    startRoleTask(request: import("./plugin-ui").PluginUiRequest, input: Parameters<NonNullable<import("./plugin-ui").PluginUiContribution["roleTasks"]>["start"]>[0], draftBinding?: import("./plugin-surface").NativeComposerDraftBinding): Promise<import("./plugin-surface").NativeConversationReceipt>;
     onUiChanged(
       listener: (event: import("./plugin-ui").PluginUiChange) => void,
     ): () => void;
@@ -307,7 +307,7 @@ export interface DesktopApi {
       attachmentIds?: readonly string[];
       timing?: "after-turn" | "steer";
     }): Promise<HostResult<void>>;
-    start(input: StartRunInput): Promise<HostResult<StartedRun>>;
+    start(input: StartRunInput, draftBinding?: import("./plugin-surface").NativeComposerDraftBinding): Promise<HostResult<StartedRun>>;
     cancel(runId: RunId): Promise<HostResult<boolean>>;
     onEvent(listener: (event: RunEvent) => void): () => void;
   };

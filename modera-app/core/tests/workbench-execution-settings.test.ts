@@ -40,3 +40,14 @@ test("ordinary workbench has no invented role and running disables future model 
   expect(html).toContain('aria-label="后续任务模型"');
   expect(html).toContain('disabled="" data-model="canvas-default"');
 });
+
+test("draft settings identify the current draft rather than a canvas override or parent role", () => {
+  const html = renderToStaticMarkup(createElement(WorkbenchExecutionSettings, { ...props, draft: true, workspace: { projectId: "project", source: "session" } }));
+  expect(html).toContain('aria-label="当前草稿模型"');
+  expect(html).toContain('aria-label="草稿执行模型"');
+  expect(html).toContain("当前草稿");
+  expect(html).not.toContain("画布覆盖");
+  expect(html).not.toContain("当前角色会话");
+  expect(html).toContain("新会话目录");
+  expect(html).not.toContain("当前会话目录");
+});

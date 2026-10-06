@@ -1,11 +1,13 @@
 import type { ChatMessage } from "@modera/contracts";
+import { displayMessageContent } from "../../../../shared/conversation-identity";
 
 /** Export visible message content only; do not disclose internal reasoning or paths. */
 export function messageMarkdown(message: ChatMessage): string {
   const attachments = message.attachments ?? [];
-  if (!attachments.length) return message.content;
+  const content = displayMessageContent(message);
+  if (!attachments.length) return content;
   const names = attachments.map(file => `- ${file.name.replace(/[\\`*_{}\[\]<>#|]/g, "\\$&").replace(/[\r\n]+/g, " ")} (${file.size} bytes)`);
-  return `${message.content}${message.content ? "\n\n" : ""}---\n\nAttachments (files not included):\n\n${names.join("\n")}\n`;
+  return `${content}${content ? "\n\n" : ""}---\n\nAttachments (files not included):\n\n${names.join("\n")}\n`;
 }
 
 export function downloadMessage(message: ChatMessage): void {

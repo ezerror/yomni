@@ -3,9 +3,25 @@ import { conversationViewState } from "../apps/desktop/src/renderer/src/features
 import { conversationViewStateSchema } from "../apps/desktop/src/main/plugin-surfaces/policy";
 import type { ChatMessage } from "@modera/contracts";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
-import { conversationActor, displayModel } from "../apps/desktop/src/shared/conversation-identity";
+import { conversationActor, displayMessageContent, displayModel } from "../apps/desktop/src/shared/conversation-identity";
+import { messageMarkdown } from "../apps/desktop/src/renderer/src/features/chat/message-export";
 
 const message = (id: string, role: ChatMessage["role"], content: string): ChatMessage => ({ id, role, content, createdAt: "2026-10-03" });
+
+test("standard compiled user display and export retain original intent without changing execution history", () => {
+  const user: ChatMessage = { ...message("user", "user", "Original question\n\n[Context] internal model evidence"), contextMode: "compiled", contextInput: "Original question" };
+  const state = conversationViewState("session", [user]);
+  expect(displayMessageContent(user)).toBe("Original question");
+  expect(state.messages[0]!.text).toBe("Original question");
+  expect(state.messages[0]!.truncated).toBeUndefined();
+  expect(messageMarkdown(user)).toBe("Original question");
+  expect(user.content).toContain("internal model evidence");
+  expect(displayMessageContent({ ...user, contextInput: "" })).toBe("");
+  expect(displayMessageContent({ ...user, role: "assistant" })).toBe(user.content);
+  expect(displayMessageContent(message("ordinary", "user", "Ordinary question"))).toBe("Ordinary question");
+  const { contextInput: _input, ...legacy } = user;
+  expect(displayMessageContent(legacy)).toBe(user.content);
+});
 test("conversation workbenches validate read-only content presence", async () => {
   const registry = new UiRegistry(() => true);
   const context = { sessionId: "one", projectId: "p", runId: "ui", signal: new AbortController().signal };

@@ -1,9 +1,22 @@
 import type { PluginUiRequest, PluginUiView } from "./plugin-ui";
 export interface NativeConversationReceipt { sessionId: string; runId: string; messageId: string }
 export interface NativeComposerDraftInput { workspaceKey: string; draftId: string; revision: number }
+export interface NativeComposerDraftSlot { draftId: string; revision: number; x: number; y: number; width: number; height: number; scale?: number }
+/** Closed set for opaque workbench frames; never an IPC channel or arbitrary method name. */
+export type ComposerWorkbenchCall =
+  | { kind: "ready" | "snapshot" }
+  | { kind: "action"; id: string; value?: string }
+  | { kind: "focusDraft"; input: NativeComposerDraftInput }
+  | { kind: "focusMessage"; messageId: string; sessionId?: string; mode?: "open" | "select" }
+  | { kind: "requestConversation"; input: NativeConversationInput }
+  | { kind: "uploadMaterials"; files: readonly { name: string; bytes: Uint8Array }[] }
+  | { kind: "resolveMaterials"; ids: readonly string[] }
+  | { kind: "extractMaterial"; id: string }
+  | { kind: "extractAttachment"; sessionId: string; messageId: string; attachmentId: string };
 export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
   projectId: string; workbenchId: string; surfaceId: string;
   reference: import("./composer").ComposerContextReference;
+  consumedReferences?: readonly import("./composer").ComposerConsumedReference[];
 }
 export interface NativeConversationInput {
   workspaceKey: string;
@@ -64,6 +77,8 @@ export interface PluginFrontendApi {
   requestConversation(input: NativeConversationInput): Promise<NativeConversationReceipt>;
   /** Bind host input to an existing unsent node; no session creation or execution. */
   focusComposerDraft(input: NativeComposerDraftInput): Promise<void>;
+  /** Presentation-only input slot inside an opaque native-composer workbench frame. */
+  layoutComposerDraft(slot: NativeComposerDraftSlot | null): Promise<void>;
   /** Host-owned independent materials. Requires a conversation workbench with history.read and storage.write. */
   materials: {
     upload(files: readonly { name: string; bytes: Uint8Array }[]): Promise<readonly import("./session").Attachment[]>;
@@ -116,6 +131,11 @@ export interface PluginResizeGuideBounds {
   height: number;
 }
 export interface PluginSurfaceApi {
+  composerWorkbenchDocument(id: string): Promise<string>;
+  composerWorkbenchCall(id: string, call: ComposerWorkbenchCall): Promise<unknown>;
+  commitComposerDraft(binding: NativeComposerDraftBinding, started: { sessionId: string; runId: string }): Promise<NativeConversationReceipt>;
+  composerDraftReceipt(binding: NativeComposerDraftBinding): Promise<{ revision: number; receipt?: NativeConversationReceipt } | undefined>;
+  onFrontendChanged(listener: (id: string) => void): () => void;
   onFocusComposerDraft(listener: (binding: NativeComposerDraftBinding) => void): () => void;
   onConversationRequest(listener: (request: NativeConversationRequest) => void): () => void;
   claimConversationRequest(requestId: string): Promise<void>;

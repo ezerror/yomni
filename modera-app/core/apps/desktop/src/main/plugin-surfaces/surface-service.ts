@@ -20,6 +20,8 @@ import { createFrontendView } from "./create-frontend-view";
 import { ResizeGuideService } from "./resize-guide";
 import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
+import { ComposerStartJournal } from "./composer-start-journal";
+import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
 // Real-time terminal input/output uses the ownership-checked terminal port instead.
@@ -27,6 +29,10 @@ const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
+  /** No plugin code is loaded in the control view; actual frontend is an opaque frame. */
+  composerFrame?: boolean;
+  composerBindings?: Map<string, import("@modera/contracts").NativeComposerDraftBinding>;
+  composerFocusSequence?: number;
   conversation?: import("@modera/contracts").ConversationViewState;
   visible?: boolean;
   disposeVisibility?: () => void;
@@ -57,13 +63,47 @@ export interface Surface {
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
   private nativeRequests = new NativeConversationRequests();
+  private frontendChanged(entry: Surface): void {
+    if (entry.composerFrame) {
+      if (!entry.parent.isDestroyed()) entry.parent.webContents.send("surfaces:frontend-changed", entry.id);
+    } else entry.view.webContents.send("frontend:changed");
+  }
+  composerWorkbenchAssets(parent: BrowserWindow, id: string) {
+    const entry = this.composerWorkbench(parent, id);
+    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner)!;
+    return this.plugins.frontend(entry.owner, entry.projectId, descriptor.frontend!);
+  }
+  private composerWorkbench(parent: BrowserWindow, id: string): Surface {
+    const entry = this.owned(parent, id);
+    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+    if (!entry.composerFrame || "kind" in entry.request || !descriptor?.conversationView?.nativeComposer || !descriptor.conversationView.nativeRequests || descriptor.conversationView.placement !== "workbench" || !this.plugins.canReadHistory(entry.owner, entry.projectId) || entry.view.webContents.isDestroyed()) throw new Error("Native composer frame unavailable");
+    return entry;
+  }
+  async composerWorkbenchCall(parent: BrowserWindow, id: string, call: import("@modera/contracts").ComposerWorkbenchCall): Promise<unknown> {
+    const entry = this.composerWorkbench(parent, id);
+    if (entry.visible === false) throw new Error("Native composer frame hidden");
+    const sender = entry.view.webContents;
+    switch (call.kind) {
+      case "ready": this.ready(sender); return;
+      case "snapshot": return this.invoke(sender);
+      case "action": return this.invoke(sender, { id: call.id, ...(call.value !== undefined ? { value: call.value } : {}) });
+      case "focusDraft": return this.focusComposerDraft(sender, call.input);
+      case "focusMessage": return this.focusConversationMessage(sender, call.messageId, call.sessionId, call.mode ?? "open");
+      case "requestConversation": return this.requestConversation(sender, call.input);
+      case "uploadMaterials": return this.uploadMaterials(sender, call.files);
+      case "resolveMaterials": return this.resolveMaterials(sender, call.ids);
+      case "extractMaterial": return this.extractMaterial(sender, call.id);
+      case "extractAttachment": return this.extractConversationAttachment(sender, call.sessionId, call.messageId, call.attachmentId);
+    }
+  }
   async focusComposerDraft(sender: WebContents, input: import("@modera/contracts").NativeComposerDraftInput): Promise<void> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request) throw new Error("Native composer workbench unavailable");
     const sourceRequest = entry.request;
+    const sequence = entry.composerFocusSequence = (entry.composerFocusSequence ?? 0) + 1;
     const valid = () => {
       const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === sourceRequest.id && item.owner === entry.owner);
-      if (this.entries.get(entry.id) !== entry || entry.request !== sourceRequest || entry.visible === false || entry.parent.isDestroyed() || sender.isDestroyed() || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native composer workbench unavailable");
+      if (this.entries.get(entry.id) !== entry || entry.composerFocusSequence !== sequence || entry.request !== sourceRequest || entry.visible === false || entry.parent.isDestroyed() || sender.isDestroyed() || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native composer workbench unavailable");
     };
     valid();
     const read = async () => {
@@ -72,12 +112,72 @@ export class SurfaceService {
       const draft = view.conversationView?.composerDrafts?.find(item => item.id === input.draftId);
       if (view.conversationView?.workspaceKey !== input.workspaceKey || !draft || draft.revision !== input.revision) throw new Error("Composer draft changed; refresh and retry");
       if (!this.plugins.composerList(entry.projectId).some(provider => provider.id === draft.reference.providerId && provider.owner === entry.owner)) throw new Error("Composer draft reference outside plugin scope");
+      if (draft.consumedReferences?.some(reference => !this.plugins.composerList(entry.projectId).some(provider => provider.id === reference.providerId && provider.owner === entry.owner))) throw new Error("Consumed draft reference outside plugin scope");
       return draft;
     };
     const draft = await read(), current = await read();
     if (JSON.stringify(draft) !== JSON.stringify(current)) throw new Error("Composer draft changed; refresh and retry");
     valid();
-    entry.parent.webContents.send("surfaces:focus-composer-draft", { ...input, projectId: entry.projectId, workbenchId: sourceRequest.id, surfaceId: entry.id, reference: current.reference } satisfies import("@modera/contracts").NativeComposerDraftBinding);
+    const binding = { ...input, projectId: entry.projectId, workbenchId: sourceRequest.id, surfaceId: entry.id, reference: current.reference, ...(current.consumedReferences ? { consumedReferences: current.consumedReferences } : {}) } satisfies import("@modera/contracts").NativeComposerDraftBinding;
+    (entry.composerBindings ??= new Map()).set(input.draftId, structuredClone(binding));
+    entry.parent.webContents.send("surfaces:focus-composer-draft", binding);
+  }
+  private async validateComposerStartup(parent: BrowserWindow, raw: unknown) {
+    const binding = composerDraftBindingSchema.parse(raw) as import("@modera/contracts").NativeComposerDraftBinding;
+    const entry = this.composerWorkbench(parent, binding.surfaceId);
+    const valid = () => {
+      const providers = this.plugins.composerList(entry.projectId);
+      const available = (providerId: string) => providers.some(provider => provider.id === providerId && provider.owner === entry.owner);
+      if (entry.visible === false || entry.parent.isDestroyed() || binding.projectId !== entry.projectId || binding.workbenchId !== entry.request.id || this.composerWorkbench(parent, binding.surfaceId) !== entry || JSON.stringify(entry.composerBindings?.get(binding.draftId)) !== JSON.stringify(binding) || !available(binding.reference.providerId) || binding.consumedReferences?.some(reference => !available(reference.providerId))) throw new Error("Composer startup binding changed");
+    };
+    valid();
+    const view = await this.requestUi({ ...entry.request });
+    valid();
+    const draft = view.conversationView?.composerDrafts?.find(draft => draft.id === binding.draftId);
+    if (view.conversationView?.workspaceKey !== binding.workspaceKey || !draft || draft.revision !== binding.revision || JSON.stringify(draft.reference) !== JSON.stringify(binding.reference)) throw new Error("Composer startup draft changed");
+    if (JSON.stringify(draft.consumedReferences ?? []) !== JSON.stringify(binding.consumedReferences ?? [])) throw new Error("Composer startup consumed references changed");
+    return { binding, entry, scope: { owner: entry.owner, projectId: entry.projectId, workbenchId: binding.workbenchId, workspaceKey: binding.workspaceKey, draftId: binding.draftId, revision: binding.revision } };
+  }
+  async startComposerDraft(parent: BrowserWindow, raw: unknown, projectId: string, workbenchId: string | undefined, execute: () => Promise<{ sessionId: string; runId: string }>) {
+    if (!this.composerStartJournal) throw new Error("Composer startup journal unavailable");
+    const { binding, scope } = await this.validateComposerStartup(parent, raw);
+    if (projectId !== scope.projectId || (workbenchId !== undefined && workbenchId !== scope.workbenchId)) throw new Error("Composer startup execution scope changed");
+    return this.composerStartJournal.start(scope, async () => { await this.validateComposerStartup(parent, binding); }, async () => {
+      const started = await execute();
+      const conversation = await this.conversations.get(started.sessionId as import("@modera/contracts").SessionId);
+      const messageId = conversation?.run?.startMessageId;
+      if (!conversation || conversation.projectId !== scope.projectId || conversation.deletedAt || conversation.run?.runId !== started.runId || !messageId || !conversation.messages.some(message => message.id === messageId && message.role === "user" && message.contextMode === "compiled")) throw new Error("Exact native startup receipt unavailable; do not resend");
+      return { ...started, messageId };
+    });
+  }
+  async composerDraftReceipt(parent: BrowserWindow, raw: unknown) {
+    if (!this.composerStartJournal) throw new Error("Composer startup journal unavailable");
+    const { scope } = await this.validateComposerStartup(parent, raw);
+    const record = await this.composerStartJournal.lookup(scope);
+    await this.validateComposerStartup(parent, raw);
+    if (record && record.revision !== scope.revision) throw new Error("Draft sources changed after startup; inspect native conversations without resending");
+    return record;
+  }
+  async commitComposerDraft(parent: BrowserWindow, binding: import("@modera/contracts").NativeComposerDraftBinding, started: { sessionId: string; runId: string }): Promise<import("@modera/contracts").NativeConversationReceipt> {
+    const entry = this.composerWorkbench(parent, binding.surfaceId);
+    const validate = () => {
+      if (this.composerWorkbench(parent, binding.surfaceId) !== entry || JSON.stringify(entry.composerBindings?.get(binding.draftId)) !== JSON.stringify(binding)) throw new Error("Composer draft binding changed");
+      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === binding.workbenchId && item.owner === entry.owner);
+      if (!descriptor?.conversationView?.draftCommitAction) throw new Error("Composer draft commit action unavailable");
+      return descriptor.conversationView.draftCommitAction;
+    };
+    validate();
+    const record = this.composerStartJournal ? await this.composerStartJournal.lookup({ owner: entry.owner, projectId: entry.projectId, workbenchId: binding.workbenchId, workspaceKey: binding.workspaceKey, draftId: binding.draftId, revision: binding.revision }) : undefined;
+    validate();
+    if (this.composerStartJournal && (!record?.receipt || record.revision !== binding.revision || record.receipt.sessionId !== started.sessionId || record.receipt.runId !== started.runId)) throw new Error("Authoritative draft startup receipt unavailable; do not resend");
+    const conversation = await this.conversations.get(started.sessionId as import("@modera/contracts").SessionId);
+    const messageId = record?.receipt?.messageId ?? conversation?.run?.startMessageId;
+    if (!conversation || conversation.projectId !== entry.projectId || conversation.deletedAt || (!record?.receipt && conversation.run?.runId !== started.runId) || !messageId || !conversation.messages.some(message => message.id === messageId && message.role === "user" && message.contextMode === "compiled")) throw new Error("Exact native draft startup receipt unavailable; do not resend");
+    const action = validate();
+    await this.invoke(entry.view.webContents, { id: action, value: JSON.stringify({ canvasId: binding.workspaceKey, draftId: binding.draftId, revision: binding.revision, sessionId: started.sessionId, messageId }) });
+    validate();
+    entry.composerBindings?.delete(binding.draftId);
+    return { ...started, messageId };
   }
   async requestConversation(sender: WebContents, input: import("@modera/contracts").NativeConversationInput): Promise<import("@modera/contracts").NativeConversationReceipt> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
@@ -325,10 +425,12 @@ export class SurfaceService {
     private requestUi: (input: unknown) => Promise<PluginUiView>,
     private validateProject: (id: string) => void = () => {},
     private readonly attachmentFiles?: import("../extensions/attachment-service").AttachmentService,
+    private readonly composerStartJournal?: ComposerStartJournal,
   ) {
     this.watchdog = setInterval(() => {
       for (const entry of this.entries.values()) {
         if (entry.view.webContents.isDestroyed()) continue;
+        if (entry.composerFrame) continue;
         const active =
           !entry.parent.isDestroyed() &&
           entry.parent.isVisible() &&
@@ -367,7 +469,7 @@ export class SurfaceService {
               !entry.view.webContents.isDestroyed() &&
               (owners.has("*") || owners.has(entry.owner))
             )
-              entry.view.webContents.send("frontend:changed");
+              this.frontendChanged(entry);
         }, 150);
     });
   }
@@ -499,6 +601,7 @@ export class SurfaceService {
       owner: descriptor.owner,
       projectId,
       slot: descriptor.slot,
+      ...(!settings && "conversationView" in descriptor && descriptor.conversationView?.nativeComposer ? { composerFrame: true } : {}),
       persistentSession:
         "persistentSession" in descriptor &&
         descriptor.persistentSession === true,
@@ -523,7 +626,7 @@ export class SurfaceService {
       };
       this.notifyVisibility(entry);
     }
-    parent.contentView.addChildView(view);
+    if (!entry.composerFrame) parent.contentView.addChildView(view);
     this.onMounted?.(parent);
     const closed = () => this.dispose(entry);
     bindSurfaceParent(parent, view.webContents, closed);
@@ -543,7 +646,7 @@ export class SurfaceService {
         this.layout(entry.parent, entry.id, entry.pendingBounds);
     });
     // Loading errors stay local. No failed plugin promise may tear down the application window.
-    void view.webContents
+    if (!entry.composerFrame) void view.webContents
       .loadURL(
         url + ("kind" in request && request.page ? "#" + request.page : ""),
       )
@@ -563,6 +666,12 @@ export class SurfaceService {
   layout(parent: BrowserWindow, id: string, bounds: PluginSurfaceBounds): void {
     const entry = this.owned(parent, id);
     entry.pendingBounds = bounds;
+    if (entry.composerFrame) {
+      const [width = 0, height = 0] = parent.getContentSize();
+      const zoom = parent.webContents.getZoomFactor();
+      entry.visible = Number.isFinite(zoom) && zoom > 0 && bounds.visible && bounds.width > 0 && bounds.height > 0 && bounds.x >= 0 && bounds.y >= 0 && (bounds.x + bounds.width) * zoom <= width && (bounds.y + bounds.height) * zoom <= height;
+      return;
+    }
     if (entry.themeReady !== true && !entry.themeRetry && (entry.themeRetryCount ?? 0) < 30) {
       entry.themeRetryCount = (entry.themeRetryCount ?? 0) + 1;
       entry.themeRetry = setTimeout(() => {
@@ -659,7 +768,7 @@ export class SurfaceService {
       entry.view.getVisible();
     if (visible === entry.visible) return;
     entry.visible = visible;
-    entry.view.webContents.send("frontend:changed");
+    this.frontendChanged(entry);
   }
   updateStage(
     parent: BrowserWindow,
@@ -670,7 +779,7 @@ export class SurfaceService {
     if (entry.slot !== "conversation.stage")
       throw new Error("Stage surface required");
     entry.stage = state;
-    entry.view.webContents.send("frontend:changed");
+    this.frontendChanged(entry);
   }
   updateConversation(parent: BrowserWindow, id: string, state: import("@modera/contracts").ConversationViewState): void {
     const entry = this.owned(parent, id);
@@ -678,7 +787,7 @@ export class SurfaceService {
     if (!descriptor || "kind" in entry.request || state.sessionId !== entry.request.sessionId)
       throw new Error("Native conversation view binding required");
     entry.conversation = { ...state, messages: state.messages.map(message => ({ ...message, text: redactHistory(message.text) })), ...(state.live ? { live: { ...state.live, text: redactHistory(state.live.text), thinking: redactHistory(state.live.thinking) } } : {}) };
-    entry.view.webContents.send("frontend:changed");
+    this.frontendChanged(entry);
   }
   async rebindConversation(parent: BrowserWindow, id: string, sessionId: string): Promise<void> {
     const entry = this.owned(parent, id);
@@ -695,7 +804,7 @@ export class SurfaceService {
     if ("kind" in entry.request) throw new Error("Native conversation workbench binding required");
     entry.request = { ...entry.request, sessionId };
     delete entry.conversation;
-    entry.view.webContents.send("frontend:changed");
+    this.frontendChanged(entry);
   }
   close(parent: BrowserWindow, id: string): void {
     const entry = this.entries.get(id);
@@ -1023,7 +1132,7 @@ export class SurfaceService {
     entry.disposeVisibility?.();
     for (const attachment of this.attachments) attachment.close(entry);
     if (!entry.parent.isDestroyed()) {
-      entry.parent.contentView.removeChildView(entry.view);
+      if (!entry.composerFrame) entry.parent.contentView.removeChildView(entry.view);
       entry.parent.webContents.send("surfaces:closed", entry.id);
     }
     const contents = entry.view.webContents;

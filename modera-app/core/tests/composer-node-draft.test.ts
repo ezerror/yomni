@@ -8,6 +8,50 @@ function storage() {
 }
 const scope = { contributionId: "canvas", workspaceKey: "one", messageId: "u1" };
 
+test("unsent execution settings persist without text, isolate siblings and retain an explicit no-role choice", () => {
+  const disk = storage();
+  try {
+    const scope = { contributionId: "canvas", workspaceKey: "settings", draftId: "first" };
+    const key = composerScopedDraftKey("draft-settings", undefined, scope);
+    const sibling = composerScopedDraftKey("draft-settings", undefined, { ...scope, draftId: "second" });
+    const selection = { profileId: "profile", model: "model", reasoningEffort: "high" as const };
+    updateComposerDraft(key, { execution: { selection, roleId: "reviewer" } });
+    updateComposerDraft(sibling, { execution: { selection: { ...selection, model: "other" } } });
+    updateComposerDraft(key, { input: "question" });
+    updateComposerDraft(key, { execution: { selection }, input: "" });
+    expect(disk.has(key)).toBe(true);
+    const restoredKey = composerScopedDraftKey("draft-settings", undefined, { ...scope, draftId: "disk-only" });
+    disk.set(restoredKey, disk.get(key)!);
+    expect(readComposerDraft(restoredKey).execution).toEqual({ selection });
+    expect(readComposerDraft(sibling).execution?.selection.model).toBe("other");
+    expect(readComposerDraft(composerScopedDraftKey("draft-settings", undefined, { ...scope, workspaceKey: "elsewhere" })).execution).toBeUndefined();
+    expect(() => updateComposerDraft(key, { execution: { selection, roleId: "invalid role" } })).toThrow();
+    expect(readComposerDraft(key).execution).toEqual({ selection });
+    discardUnsentComposerDraft("draft-settings", scope);
+    expect(disk.has(key)).toBe(false);
+    expect(readComposerDraft(sibling).execution).toBeDefined();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("authoritative workspace reconciliation retires removed inputs without clearing other canvases", async () => {
+  const disk = storage();
+  try {
+    const store = await import("../apps/desktop/src/renderer/src/app/composer-draft-store");
+    const binding = { contributionId: "canvas", workspaceKey: "one", draftId: "cancelled" };
+    const removed = composerScopedDraftKey("reconcile", undefined, binding);
+    const kept = composerScopedDraftKey("reconcile", undefined, { ...binding, draftId: "keep" });
+    const elsewhere = composerScopedDraftKey("reconcile", undefined, { ...binding, workspaceKey: "two" });
+    const diskOnly = composerScopedDraftKey("reconcile", undefined, { ...binding, draftId: "disk-only" });
+    updateComposerDraft(removed, { input: "cancel" }); updateComposerDraft(kept, { input: "keep" }); updateComposerDraft(elsewhere, { input: "other" });
+    disk.set(diskOnly, JSON.stringify({ input: "not mounted", attachments: [] }));
+    const revision = composerDraftRevision(removed);
+    store.reconcileUnsentComposerDrafts("reconcile", binding, ["keep"]);
+    expect(disk.has(removed)).toBe(false); expect(disk.has(diskOnly)).toBe(false);
+    expect(updateComposerDraft(removed, { input: "late upload" }, revision)).toBe(false);
+    expect(readComposerDraft(kept).input).toBe("keep"); expect(readComposerDraft(elsewhere).input).toBe("other");
+  } finally { vi.unstubAllGlobals(); }
+});
+
 test("unsent nodes have independent host-owned input, attachments and references without fake sessions", () => {
   storage();
   try {
@@ -52,13 +96,14 @@ test("unsent node contents survive a fresh store instance and cancellation remov
     const other = composerScopedDraftKey("unsent-restart", undefined, { ...draft, draftId: "cancel" });
     const attachment = { id: "source-file", name: "notes.md", mimeType: "text/markdown", size: 30 };
     const reference = { providerId: "canvas.nodes", resourceId: "source", title: "Source", revision: "pinned" };
-    updateComposerDraft(key, { input: "persist this question", attachments: [attachment], references: [reference] });
+    const execution = { selection: { profileId: "fixture", model: "test", reasoningEffort: "high" as const }, roleId: "researcher" };
+    updateComposerDraft(key, { input: "persist this question", attachments: [attachment], references: [reference], execution });
     updateComposerDraft(other, { input: "cancel this question" });
     discardUnsentComposerDraft("unsent-restart", { ...draft, draftId: "cancel" });
     expect(disk.has(other)).toBe(false);
     vi.resetModules();
     const reopened = await import("../apps/desktop/src/renderer/src/app/composer-draft-store");
-    expect(reopened.readComposerDraft(key)).toEqual({ input: "persist this question", attachments: [attachment], references: [reference] });
+    expect(reopened.readComposerDraft(key)).toEqual({ input: "persist this question", attachments: [attachment], references: [reference], execution });
     expect(reopened.readComposerDraft(other).input).toBe("");
     expect(disk.has(key)).toBe(true);
   } finally { vi.unstubAllGlobals(); }

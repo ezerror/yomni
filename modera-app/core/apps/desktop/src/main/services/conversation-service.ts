@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { editedMessageContent } from "../../shared/edited-message-content";
+import { displayMessageContent } from "../../shared/conversation-identity";
 import { deletionHistory, messageHistoryRevision, planMessageDeletion } from "./message-deletion";
 import { conversationTombstone } from "./conversation-tombstone";
 import { archiveInterruptedOutput } from "./interrupted-output";
@@ -167,6 +169,7 @@ export class ConversationService {
         if (message.role === "tool" && message.toolCallId) pendingTools.delete(message.toolCallId);
       }
       if (pendingTools.size) throw new Error("Cannot branch inside an unfinished tool round");
+      const editedContent = editContent !== undefined ? editedMessageContent(selected, editContent) : undefined;
       const copies = new Map<string, import("@modera/contracts").Attachment>();
       const branchId = randomUUID() as SessionId;
       try {
@@ -182,7 +185,7 @@ export class ConversationService {
         messages.push({ ...content, id: randomUUID(), ...(attachments.length ? { attachments } : {}) });
       }
       const now = new Date().toISOString();
-      const edited = editContent !== undefined ? { ...messages.pop()!, content: editContent, createdAt: now } : undefined;
+      const edited = editedContent ? { ...messages.pop()!, ...editedContent, createdAt: now } : undefined;
       const branch: Conversation = {
         id: branchId, projectId, title: source.title,
         branchedFrom: { sessionId: id, messageId: throughMessageId, inheritedMessageCount: messages.length },
@@ -316,7 +319,7 @@ export class ConversationService {
         ...current,
         title: current.delegationSource || current.delegateExecution ? current.title : current.messages.length
           ? current.title
-          : message.content.trim().slice(0, 32) || current.title,
+          : displayMessageContent(message).trim().slice(0, 32) || current.title,
         run,
         updatedAt: message.createdAt,
         messages: [...archiveInterruptedOutput(current), message],
@@ -688,7 +691,7 @@ export class ConversationService {
       };
       const title =
         current.messages.length === 0 && message.role === "user"
-          ? message.content.trim().slice(0, 32) || current.title
+          ? displayMessageContent(message).trim().slice(0, 32) || current.title
           : current.title;
       const conversation: Conversation = {
         ...current,

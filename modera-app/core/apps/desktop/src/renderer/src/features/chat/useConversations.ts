@@ -137,6 +137,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     attachmentIds: readonly string[] = [],
     contextMode?: import("@modera/contracts").StartRunInput["contextMode"],
     contextInput?: string,
+    draftBinding?: import("@modera/contracts").NativeComposerDraftBinding,
   ): Promise<{ sessionId: string; runId: string }> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
@@ -152,7 +153,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
       attachmentIds,
       ...(contextMode ? { contextMode } : {}),
       ...(contextInput !== undefined ? { contextInput } : {}),
-    });
+    }, draftBinding);
     if (
       version === selectionVersion.current &&
       projectRef.current === projectId

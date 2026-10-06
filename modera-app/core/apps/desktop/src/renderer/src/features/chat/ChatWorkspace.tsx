@@ -8,7 +8,12 @@ import {
 } from "react";
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
+import { claimComposerDraftStart, composerDraftStartBlocked, readComposerDraftReceipt, recordComposerDraftReceipt } from "../../app/composer-draft-start";
 import { resolveContextReferences } from "./resolve-context-references";
+import { stageWorkbenchDraft } from "./stage-workbench-draft";
+import { followupNeedsDraft } from "./followup-reference-scope";
+import { workbenchContextReferences } from "./workbench-context-references";
+import { syncWorkbenchDraftReferences } from "./sync-workbench-draft-references";
 import { nativeDetailTurn } from "./native-detail-turn";
 import {
   ChatComposerDock,
@@ -53,9 +58,10 @@ import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
+import { ComposerWorkbenchFrontend } from "../plugin-ui/ComposerWorkbenchFrontend";
 import { conversationViewState } from "./conversation-view-state";
-import { conversationActor } from "../../../../shared/conversation-identity";
-import { composerDraftKey, composerNodeDraftKey, updateComposerDraft } from "../../app/composer-draft-store";
+import { conversationActor, displayMessageContent } from "../../../../shared/conversation-identity";
+import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, readComposerDraft, updateComposerDraft, reconcileUnsentComposerDrafts } from "../../app/composer-draft-store";
 
 interface Props {
   readonly workbenchView?: import("@modera/contracts").PluginUiDescriptor | undefined;
@@ -81,6 +87,7 @@ interface Props {
     attachmentIds?: readonly string[],
     contextMode?: import("@modera/contracts").StartRunInput["contextMode"],
     contextInput?: string,
+    draftBinding?: import("@modera/contracts").NativeComposerDraftBinding,
   ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
@@ -115,40 +122,64 @@ export function ChatWorkspace({
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
   const workbenchWorkspace = useRef<string | undefined>(undefined);
   const [workbenchBinding, setWorkbenchBinding] = useState<{ projectId: string; contributionId: string; workspaceKey: string }>();
+  const [activeComposerDraft, setActiveComposerDraft] = useState<import("@modera/contracts").NativeComposerDraftBinding>();
+  const activeComposerDraftRef = useRef(activeComposerDraft);
+  activeComposerDraftRef.current = activeComposerDraft;
+  const [draftComposerHost, setDraftComposerHost] = useState<{ surfaceId: string; draftId: string; revision: number; element: HTMLElement }>();
+  const startedComposerDrafts = useRef(new Set<string>());
   const [, refreshWorkbenchModel] = useState(0);
   const [workbenchModelFailure, setWorkbenchModelFailure] = useState("");
   const modelKey = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id ? workbenchModelKey(projectId, workbenchView.id, workbenchBinding.workspaceKey) : undefined;
   const workbenchModel = modelKey ? readWorkbenchModel(modelKey) : undefined;
   useEffect(() => setWorkbenchModelFailure(""), [modelKey]);
-  const nextModel = workbenchModel ?? selectedModel;
+  const executionDraftKey = activeComposerDraft && activeComposerDraft.projectId === projectId && activeComposerDraft.workbenchId === workbenchView?.id && activeComposerDraft.workspaceKey === workbenchBinding?.workspaceKey
+    ? composerScopedDraftKey(projectId, undefined, { contributionId: activeComposerDraft.workbenchId, workspaceKey: activeComposerDraft.workspaceKey, draftId: activeComposerDraft.draftId }) : undefined;
+  const draftExecution = executionDraftKey ? readComposerDraft(executionDraftKey).execution : undefined;
+  const nextModel = draftExecution?.selection ?? workbenchModel ?? selectedModel;
   const roleKey = workbenchView?.conversationView?.roleTasks && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id
     ? workbenchRoleKey(projectId, workbenchView.id, workbenchBinding.workspaceKey) : undefined;
-  const workbenchRole = roleKey ? readWorkbenchRole(roleKey) : undefined;
+  const defaultWorkbenchRole = roleKey ? readWorkbenchRole(roleKey) : undefined;
+  const workbenchRole = draftExecution ? draftExecution.roleId : defaultWorkbenchRole;
+  useLayoutEffect(() => {
+    if (!executionDraftKey || readComposerDraft(executionDraftKey).execution) return;
+    if (updateComposerDraft(executionDraftKey, { execution: { selection: workbenchModel ?? selectedModel, ...(defaultWorkbenchRole ? { roleId: defaultWorkbenchRole } : {}) } })) refreshWorkbenchModel(value => value + 1);
+  }, [executionDraftKey, workbenchModel, selectedModel, defaultWorkbenchRole]);
   const [workbenchRoleFailure, setWorkbenchRoleFailure] = useState("");
   useEffect(() => setWorkbenchRoleFailure(""), [roleKey]);
   const changeRole = (roleId?: string) => {
     if (!roleKey) return;
-    try { writeWorkbenchRole(roleKey, roleId); setWorkbenchRoleFailure(""); refreshWorkbenchModel(value => value + 1); }
+    try {
+      if (executionDraftKey) {
+        if (!updateComposerDraft(executionDraftKey, { execution: { selection: nextModel, ...(roleId ? { roleId } : {}) } })) throw new Error("Draft configuration unavailable");
+      } else writeWorkbenchRole(roleKey, roleId);
+      setWorkbenchRoleFailure(""); refreshWorkbenchModel(value => value + 1);
+    }
     catch (cause) { setWorkbenchRoleFailure(String(cause)); }
   };
   const [workspaceLocation, setWorkspaceLocation] = useState<import("@modera/contracts").ConversationWorkspace>();
   const [workspaceFailure, setWorkspaceFailure] = useState("");
+  const workspaceSessionId = activeComposerDraft ? undefined : conversation?.id;
   useEffect(() => {
     if (!workbenchView) return;
     let alive = true;
     setWorkspaceFailure("");
-    void window.modera.conversations.workspace(projectId, conversation?.id).then(result => {
+    void window.modera.conversations.workspace(projectId, workspaceSessionId).then(result => {
       if (!alive) return;
       if (!result.ok) { setWorkspaceLocation(undefined); setWorkspaceFailure(result.error.message); return; }
       setWorkspaceLocation(result.value);
     }).catch(cause => { if (alive) { setWorkspaceLocation(undefined); setWorkspaceFailure(String(cause)); } });
     return () => { alive = false; };
-  }, [workbenchView?.id, projectId, conversation?.id, conversation?.scheduledSource?.workspace?.path]);
-  const visibleWorkspace = workspaceLocation?.projectId === projectId && workspaceLocation.sessionId === conversation?.id ? workspaceLocation : undefined;
+  }, [workbenchView?.id, projectId, workspaceSessionId, conversation?.scheduledSource?.workspace?.path]);
+  const visibleWorkspace = workspaceLocation?.projectId === projectId && workspaceLocation.sessionId === workspaceSessionId ? workspaceLocation : undefined;
   const changeSelection = (value: ModelSelection) => {
     if (!workbenchView) { onSelection(value); return; }
     if (!modelKey) return;
-    try { writeWorkbenchModel(modelKey, value); setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1); }
+    try {
+      if (executionDraftKey) {
+        if (!updateComposerDraft(executionDraftKey, { execution: { selection: value, ...(workbenchRole ? { roleId: workbenchRole } : {}) } })) throw new Error("Draft configuration unavailable");
+      } else writeWorkbenchModel(modelKey, value);
+      setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1);
+    }
     catch (cause) { setWorkbenchModelFailure(String(cause)); setError(String(cause)); }
   };
   const followupContexts = useRef<NonNullable<NonNullable<import("@modera/contracts").PluginUiView["conversationView"]>["followupContexts"]>>([]);
@@ -166,6 +197,10 @@ export function ChatWorkspace({
         followupContexts.current = view.conversationView?.followupContexts ?? [];
         setVisibleFollowupContexts(followupContexts.current);
         const key = view.conversationView?.workspaceKey;
+        if (workbenchView.conversationView?.nativeComposer && key && view.conversationView?.composerDrafts) {
+          reconcileUnsentComposerDrafts(projectId, { contributionId: workbenchView.id, workspaceKey: key }, view.conversationView.composerDrafts.map(draft => draft.id));
+        }
+        setActiveComposerDraft(current => current && current.projectId === projectId && current.workbenchId === workbenchView.id && current.workspaceKey === key && view.conversationView?.composerDrafts?.some(item => item.id === current.draftId) ? current : undefined);
         if (key && workbenchWorkspace.current && key !== workbenchWorkspace.current) {
           setDetailOpen(false);
           setFocusedNativeMessage("");
@@ -182,7 +217,7 @@ export function ChatWorkspace({
   const conversationViews = descriptors.filter(item => item.conversationView && item.conversationView.placement !== "workbench" && item.slot === "workbench" && item.frontend);
   const activeConversationView = workbenchView ?? conversationViews.find(item => item.id === conversationViewId);
   const roleExecution = conversation?.delegateExecution;
-  const selection = roleExecution?.selection ?? (workbenchView ? nextModel : selectedModel);
+  const selection = !activeComposerDraft && roleExecution ? roleExecution.selection : (workbenchView ? nextModel : selectedModel);
   const nativeRoleTask = !!roleExecution && !conversation.delegationSource && conversation.scheduledSource?.conversationMode === "native";
   const roleName = roleExecution?.roleName?.trim();
   const sourceLabel = nativeRoleTask
@@ -277,25 +312,103 @@ export function ChatWorkspace({
   const draftMessageId = conversation?.messages.some(message => message.id === focusedNativeMessage && message.role === "user") && (!pendingFocus.current || pendingFocus.current.sessionId === conversation.id)
     ? focusedNativeMessage : conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
   const nodeDraftScope = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id
-    ? { contributionId: workbenchView.id, workspaceKey: workbenchBinding.workspaceKey, ...(draftMessageId ? { messageId: draftMessageId } : {}) } : undefined;
+    ? { contributionId: workbenchView.id, workspaceKey: workbenchBinding.workspaceKey, ...(activeComposerDraft ? { draftId: activeComposerDraft.draftId } : draftMessageId ? { messageId: draftMessageId } : {}) } : undefined;
   const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences } =
-    useComposerDraft(projectId, conversation?.id, nodeDraftScope, draftGeneration);
+    useComposerDraft(projectId, activeComposerDraft ? undefined : conversation?.id, nodeDraftScope, draftGeneration);
+  const followupDraftState = useRef({ input, attachments, sessionId: conversation?.id, messageId: draftMessageId });
+  followupDraftState.current = { input, attachments, sessionId: conversation?.id, messageId: draftMessageId };
   const [error, setError] = useState("");
   const detailLayout = useWorkbenchDetailLayout(workbenchView ? detailWidthKey(projectId, workbenchView.id) : undefined, i18n.language.startsWith("zh"), setError);
   const [stageWaiting, setStageWaiting] = useState(false);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
+  const followupStageAttempt = useRef("");
+  function followupStageKey(values: readonly import("@modera/contracts").ComposerContextReference[]) {
+    const source = followupDraftState.current;
+    const graph = followupContexts.current.find(item => item.sessionId === source.sessionId && item.messageId === source.messageId)?.reference;
+    return JSON.stringify([projectId, workbenchView?.id, workbenchBinding?.workspaceKey, source.sessionId, source.messageId, graph?.revision, values.filter(value => value.providerId.startsWith(workbenchView?.owner + ".")).map(({ providerId, resourceId, revision }) => ({ providerId, resourceId, revision }))]);
+  }
+  async function synchronizeDraftReferences(draft: import("@modera/contracts").NativeComposerDraftBinding, values: readonly import("@modera/contracts").ComposerContextReference[]) {
+    const actionId = workbenchView?.conversationView?.draftReferencesAction;
+    if (!actionId || !workbenchView) return draft;
+    const current = () => {
+      const scope = activeRoleScope.current, active = activeComposerDraftRef.current;
+      return scope?.projectId === draft.projectId && scope.contributionId === draft.workbenchId && scope.workspaceKey === draft.workspaceKey && active?.draftId === draft.draftId && active.surfaceId === draft.surfaceId;
+    };
+    const binding = await syncWorkbenchDraftReferences({ request: { id: draft.workbenchId, projectId: draft.projectId, sessionId: "", locale: i18n.language }, actionId, binding: draft, references: values.filter(value => value.providerId.startsWith(workbenchView.owner + ".")) }, { request: request => window.modera.plugins.uiRequest(request), current });
+    if (!current()) throw new Error("Draft workspace changed before rebinding references");
+    // Refresh the main-process binding through its existing authorized focus protocol.
+    await window.modera.surfaces.composerWorkbenchCall(binding.surfaceId, { kind: "focusDraft", input: { workspaceKey: binding.workspaceKey, draftId: binding.draftId, revision: binding.revision } });
+    if (!current()) throw new Error("Draft workspace changed while rebinding references");
+    setActiveComposerDraft(binding);
+    return binding;
+  }
+  async function changeReferences(values: readonly import("@modera/contracts").ComposerContextReference[]) {
+    if (pendingRef.current) return;
+    const draft = activeComposerDraft;
+    if (draft && composerDraftStartBlocked(draft)) return;
+    setReferences(values);
+    if (!draft) {
+      const stageAction = workbenchView?.conversationView?.followupStageAction;
+      const source = followupDraftState.current;
+      const graph = followupContexts.current.find(item => item.sessionId === source.sessionId && item.messageId === source.messageId)?.reference;
+      const graphReferences = values.filter(value => value.providerId.startsWith(workbenchView?.owner + "."));
+      if (!stageAction || !workbenchView || !workbenchBinding || !source.sessionId || !source.messageId || !graph || !graphReferences.length) return;
+      const scope = { ...workbenchBinding }, workbench = workbenchView;
+      const stageDraftId = crypto.randomUUID();
+      followupStageAttempt.current = followupStageKey(values);
+      const current = () => {
+        const active = activeRoleScope.current, latest = followupDraftState.current;
+        return active?.projectId === scope.projectId && active.contributionId === scope.contributionId && active.workspaceKey === scope.workspaceKey && latest.sessionId === source.sessionId && latest.messageId === source.messageId && (!activeComposerDraftRef.current || activeComposerDraftRef.current.draftId === stageDraftId);
+      };
+      pendingRef.current = true; setPending(true); setError("");
+      try {
+        const resolved = await window.modera.composer.call({ projectId, sessionId: source.sessionId, id: graph.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: graph.resourceId } });
+        if (!current()) throw new Error("Follow-up workspace changed while reading sources");
+        if (Array.isArray(resolved) || !("text" in resolved)) throw new Error("Follow-up graph context unavailable");
+        if (!followupNeedsDraft(graph, resolved, graphReferences)) return;
+        const pinned = graphReferences.map(reference => {
+          if (!reference.revision) throw new Error("Follow-up source must have a fixed revision");
+          return { providerId: reference.providerId, resourceId: reference.resourceId, revision: reference.revision };
+        });
+        const latest = followupDraftState.current;
+        await stageWorkbenchDraft({ request: { id: workbench.id, projectId, sessionId: source.sessionId, locale: i18n.language }, workspaceKey: scope.workspaceKey, actionId: stageAction, draftId: stageDraftId, source: { sessionId: source.sessionId, messageId: source.messageId }, references: pinned, draft: { input: latest.input, attachments: latest.attachments, references: values, execution: { selection, ...(workbenchRole ? { roleId: workbenchRole } : {}) } } }, {
+          request: request => window.modera.plugins.uiRequest(request), current,
+          persist: (draftId, value) => {
+            if (!updateComposerDraft(composerScopedDraftKey(projectId, undefined, { contributionId: workbench.id, workspaceKey: scope.workspaceKey, draftId }), value)) return false;
+            return updateComposerDraft(composerNodeDraftKey(projectId, source.sessionId!, { contributionId: workbench.id, workspaceKey: scope.workspaceKey, messageId: source.messageId! }), { input: "", attachments: [], references: [] });
+          },
+        });
+        setDetailOpen(false);
+      } catch (cause) { setError(String(cause)); }
+      finally { pendingRef.current = false; setPending(false); }
+      return;
+    }
+    if (!workbenchView?.conversationView?.draftReferencesAction) return;
+    pendingRef.current = true;
+    setPending(true);
+    setError("");
+    try { await synchronizeDraftReferences(draft, values); }
+    catch (cause) { setError(String(cause)); }
+    finally { pendingRef.current = false; setPending(false); }
+  }
   const messagesRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const readingHistory = useRef(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailFullConversation, setDetailFullConversation] = useState(false);
   const [detailComposerHost, setDetailComposerHost] = useState<HTMLDivElement | null>(null);
+  useEffect(() => { setActiveComposerDraft(undefined); setDraftComposerHost(undefined); }, [projectId, workbenchView?.id, workbenchBinding?.workspaceKey]);
+  useEffect(() => window.modera.surfaces.onFocusComposerDraft(binding => {
+    if (!workbenchView?.conversationView?.nativeComposer || binding.projectId !== projectId || binding.workbenchId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) return;
+    setActiveComposerDraft(binding);
+  }), [projectId, workbenchView?.id, workbenchView?.conversationView?.nativeComposer]);
   useEffect(() => { setDetailOpen(false); pendingFocus.current = undefined; }, [projectId, workbenchView?.id]);
   useEffect(() => { const target = pendingFocus.current; setFocusedNativeMessage(target && target.sessionId === conversation?.id ? target.messageId : ""); }, [projectId, conversation?.id]);
   useEffect(() => window.modera.surfaces.onFocusConversationMessage(value => {
     if (value.projectId !== projectId || !activeConversationView) return;
     if (value.mode === "select" && !detailOpen) return;
+    setActiveComposerDraft(undefined);
     setDetailOpen(true);
     setDetailFullConversation(false);
     if (value.sessionId !== conversation?.id) {
@@ -325,6 +438,11 @@ export function ChatWorkspace({
   }, []);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
   const running = Boolean(stream.runId);
+  const restoredFollowupKey = followupStageKey(references);
+  useEffect(() => {
+    // Rehydrated mentions use the same staging path once; failures never auto-retry.
+    if (!activeComposerDraft && !pending && !running && !workbenchBusy && references.length && followupStageAttempt.current !== restoredFollowupKey) void changeReferences(references);
+  }, [restoredFollowupKey, activeComposerDraft?.draftId, pending, running, workbenchBusy]);
   const interactions = running
     ? stream.toolCalls.filter(
         (call) =>
@@ -433,13 +551,13 @@ export function ChatWorkspace({
   const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
   const activeRoleScope = useRef(workbenchBinding);
   activeRoleScope.current = workbenchBinding;
-  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string) {
-    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput), roleTask: false };
+  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string, draftBinding?: import("@modera/contracts").NativeComposerDraftBinding) {
+    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput, draftBinding), roleTask: false };
     const binding = workbenchBinding;
     if (!binding || !workbenchView?.conversationView?.roleTasks || binding.projectId !== projectId || binding.contributionId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) throw new Error("Role task workspace changed");
     const receipt = await window.modera.plugins.startRoleTask({ id: binding.contributionId, projectId, sessionId: "", locale: i18n.language }, {
       workspaceKey: binding.workspaceKey, roleId: workbenchRole, content, selection: selected, ...(attachmentIds.length ? { attachmentIds } : {}), ...(contextMode === "compiled" ? { contextMode, ...(contextInput !== undefined ? { contextInput } : {}) } : {}),
-    });
+    }, draftBinding);
     return { ...receipt, roleTask: true, roleScope: binding };
   }
   async function openStartedRole(sessionId: string, scope: typeof workbenchBinding): Promise<void> {
@@ -472,23 +590,25 @@ export function ChatWorkspace({
   };
   useEffect(() => window.modera.surfaces.onConversationRequest(request => { void nativeRequestHandler.current(request); }), []);
   async function send(override?: string, timing: "after-turn" | "steer" = "after-turn"): Promise<void> {
-    if (workbenchView && (running || workbenchBusy)) return;
+    if (workbenchView && !activeComposerDraft && (running || workbenchBusy)) return;
+    let draft = activeComposerDraft;
+    if (draft && composerDraftStartBlocked(draft)) { setError("Draft startup is uncertain or already started; review native conversations without resending"); return; }
     const content = override ?? input;
     if (
-      (!running && !modelAvailable(profiles, selection)) ||
+      ((draft || !running) && !modelAvailable(profiles, selection)) ||
       (!content.trim() && !attachments.length && !references.length) ||
       pendingRef.current
     )
       return;
     pendingRef.current = true;
-    if (workbenchView) setDetailOpen(true);
+    if (workbenchView && !draft) setDetailOpen(true);
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
     const sourceMessageId = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
-    const graphReference = workbenchView && conversation ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceMessageId)?.reference : undefined;
-    const sendingReferences = [...(override === undefined ? references : []), ...(graphReference ? [graphReference] : [])];
-    if (override === undefined) {
+    const graphReference = draft?.reference ?? (workbenchView && conversation ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceMessageId)?.reference : undefined);
+    const sendingReferences = override === undefined ? references : [];
+    if (override === undefined && !draft) {
       setInput("");
       setAttachments([]);
       setReferences([]);
@@ -497,7 +617,28 @@ export function ChatWorkspace({
     readingHistory.current = false;
     let startedRoleSession: string | undefined;
     try {
-      const resolvedContent = await resolveReferences(content, sendingReferences);
+      if (draft) draft = await synchronizeDraftReferences(draft, sendingReferences);
+      if (!draft && graphReference && workbenchView?.conversationView?.followupStageAction) {
+        const graphReferences = sendingReferences.filter(reference => reference.providerId.startsWith(workbenchView.owner + "."));
+        if (graphReferences.length) {
+          const graph = await window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: graphReference.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: graphReference.resourceId } });
+          if (Array.isArray(graph) || !("text" in graph) || followupNeedsDraft(graphReference, graph, graphReferences)) throw new Error(i18n.language.startsWith("zh") ? "多来源追问尚未转为画布草稿，请重新添加引用后发送。" : "Multi-source follow-up is not staged; re-add its references before sending.");
+        }
+      }
+      const resolvedContent = await resolveReferences(content, workbenchContextReferences(sendingReferences, draft?.reference ?? graphReference, draft?.consumedReferences));
+      if (draft) {
+        const scope = activeRoleScope.current;
+        if (!scope || scope.projectId !== draft.projectId || scope.contributionId !== draft.workbenchId || scope.workspaceKey !== draft.workspaceKey) throw new Error("Draft workspace changed before sending");
+        claimComposerDraftStart(draft);
+        onNewConversation();
+        const started = await startWorkbenchConversation(resolvedContent, selection, sendingAttachments.map(item => item.id), true, "compiled", content, draft);
+        startedComposerDrafts.current.add(draft.draftId);
+        recordComposerDraftReceipt(draft, { sessionId: started.sessionId, runId: started.runId });
+        await window.modera.surfaces.commitComposerDraft(draft, { sessionId: started.sessionId, runId: started.runId });
+        const submittedDraftId = draft.draftId;
+        setActiveComposerDraft(current => current?.draftId === submittedDraftId ? undefined : current);
+        return;
+      }
       if (workbenchView && conversation && focusedNativeMessage) {
         const history = conversation.messages;
         const index = history.findIndex(message => message.id === focusedNativeMessage);
@@ -528,10 +669,10 @@ export function ChatWorkspace({
         if (started.roleTask && "roleScope" in started) { startedRoleSession = started.sessionId; await openStartedRole(started.sessionId, started.roleScope); }
       }
     } catch (cause) {
-      if (override === undefined && !startedRoleSession) {
-        restore({ input: content, attachments: sendingAttachments, references: sendingReferences });
+      if (override === undefined && !draft && !startedRoleSession) {
+        restore({ input: content, attachments: sendingAttachments, references: override === undefined ? references : [] });
       }
-      setError(`${startedRoleSession ? (i18n.language.startsWith("zh") ? "角色任务已启动，请勿重复发送。" : "Role task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`);
+      setError(`${startedRoleSession || (draft && startedComposerDrafts.current.has(draft.draftId)) ? (i18n.language.startsWith("zh") ? "任务已启动，请勿重复发送。" : "Task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`);
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -579,11 +720,12 @@ export function ChatWorkspace({
   const centered = !activeConversationView && !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
   const nativeEmpty = !!activeConversationView && (workbenchView ? !workbenchHasContent && !pending : !conversation?.messages.length && !running && !pending);
   const previewSource = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
-  const automaticContext = workbenchView && conversation ? visibleFollowupContexts.find(item => item.sessionId === conversation.id && item.messageId === previewSource)?.reference : undefined;
+  const focusedSourceMessage = conversation?.messages.find(message => message.id === focusedNativeMessage);
+  const automaticContext = activeComposerDraft?.reference ?? (workbenchView && conversation ? visibleFollowupContexts.find(item => item.sessionId === conversation.id && item.messageId === previewSource)?.reference : undefined);
   const previewScope = automaticContext ? JSON.stringify([projectId, conversation?.id, automaticContext.providerId, automaticContext.resourceId]) : "";
-  const previewKey = automaticContext ? JSON.stringify([previewScope, i18n.language, input, references, automaticContext.revision]) : "";
+  const previewKey = automaticContext ? JSON.stringify([previewScope, i18n.language, input, references, automaticContext.revision, activeComposerDraft?.consumedReferences]) : "";
   const previewResolver = useRef<() => Promise<string>>(async () => "");
-  previewResolver.current = () => resolveReferences(input, automaticContext ? [...references, automaticContext] : references);
+  previewResolver.current = async () => resolveReferences(input, workbenchContextReferences(references, automaticContext, activeComposerDraft?.consumedReferences));
   useEffect(() => {
     if (!contextPreviewOpen || !previewKey) return;
     let current = true;
@@ -623,7 +765,7 @@ export function ChatWorkspace({
         importingMaterials.current = true; setMaterialImporting(true); setError("");
         void Promise.all(files.map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))).then(files => window.modera.surfaces.importMaterials({ id, projectId, locale: i18n.language, files })).catch(cause => setError(String(cause))).finally(() => { importingMaterials.current = false; setMaterialImporting(false); });
       }}
-      className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${workbenchView && detailOpen ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--native-detail-width": `${detailLayout.width}px`,
@@ -650,9 +792,14 @@ export function ChatWorkspace({
       </>} actions={<>
           {conversationViewSwitch}
           {workbenchView?.conversationView?.sessionMountAction && modelKey && workbenchBinding && <WorkbenchSessionPicker key={`sessions:${modelKey}`} projectId={projectId} contributionId={workbenchView.id} workspaceKey={workbenchBinding.workspaceKey} actionId={workbenchView.conversationView.sessionMountAction} disabled={running || workbenchBusy || pending} onMounted={view => setWorkbenchHasContent(view.conversationView?.hasContent ?? true)} />}
-          {workbenchView && <WorkbenchExecutionSettings key={modelKey ?? `${projectId}:${workbenchView.id}`} profiles={profiles} selection={nextModel} overridden={!!workbenchModel} available={!!modelKey} disabled={!modelKey || running || workbenchBusy || pending} modelFailure={workbenchModelFailure} {...(roleKey && workbenchBinding ? { roleRequest: { id: workbenchView.id, projectId, sessionId: "", locale: i18n.language }, ...(workbenchRole ? { roleId: workbenchRole } : {}), roleFailure: workbenchRoleFailure, onRoleChange: changeRole } : {})} {...(roleExecution ? { currentRole: { name: conversationActor(conversation!)?.name ?? (i18n.language.startsWith("zh") ? "角色任务" : "Role task"), selection: roleExecution.selection } } : {})} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
+          {workbenchView && <WorkbenchExecutionSettings key={executionDraftKey ?? modelKey ?? `${projectId}:${workbenchView.id}`} draft={!!executionDraftKey} profiles={profiles} selection={nextModel} overridden={!!draftExecution || !!workbenchModel} available={!!modelKey} disabled={!modelKey || (!activeComposerDraft && (running || workbenchBusy)) || pending} modelFailure={workbenchModelFailure} {...(roleKey && workbenchBinding ? { roleRequest: { id: workbenchView.id, projectId, sessionId: "", locale: i18n.language }, ...(workbenchRole ? { roleId: workbenchRole } : {}), roleFailure: workbenchRoleFailure, onRoleChange: changeRole } : {})} {...(!activeComposerDraft && roleExecution ? { currentRole: { name: conversationActor(conversation!)?.name ?? (i18n.language.startsWith("zh") ? "角色任务" : "Role task"), selection: roleExecution.selection } } : {})} {...(visibleWorkspace ? { workspace: visibleWorkspace } : {})} workspaceFailure={workspaceFailure} onChange={changeSelection} onSettings={onOpenSettings} onReset={() => {
               if (!modelKey) return;
-              try { writeWorkbenchModel(modelKey); setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1); }
+              try {
+                if (executionDraftKey) {
+                  if (!updateComposerDraft(executionDraftKey, { execution: { selection: workbenchModel ?? selectedModel, ...(workbenchRole ? { roleId: workbenchRole } : {}) } })) throw new Error("Draft configuration unavailable");
+                } else writeWorkbenchModel(modelKey);
+                setWorkbenchModelFailure(""); refreshWorkbenchModel(value => value + 1);
+              }
               catch (cause) { setWorkbenchModelFailure(String(cause)); setError(String(cause)); }
             }} />}
           {workbenchView && !nativeEmpty && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} aria-label={i18n.language.startsWith("zh") ? "独立新问题" : "New independent question"} disabled={running || workbenchBusy || pending} onClick={() => {
@@ -743,7 +890,7 @@ export function ChatWorkspace({
         </aside>
       )}
       {materialImporting && <div className="native-material-import-status" role="status">{i18n.language.startsWith("zh") ? "正在导入材料…" : "Importing materials…"}</div>}
-      {activeConversationView && <div className="native-conversation-graph"><PluginFrontend panel retainConversation={!!workbenchView} conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} /></div>}
+      {activeConversationView && <div className="native-conversation-graph">{activeConversationView.conversationView?.nativeComposer ? <ComposerWorkbenchFrontend conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} onSlot={(surfaceId, slot, element) => setDraftComposerHost(slot && element ? { surfaceId, draftId: slot.draftId, revision: slot.revision, element } : undefined)} /> : <PluginFrontend panel retainConversation={!!workbenchView} conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} />}</div>}
       <div className={workbenchView ? "native-detail-shell" : "native-records-inline"} hidden={!!workbenchView && !detailOpen}>
       {workbenchView && detailOpen && detailLayout.resizeHandle}
       {workbenchView && <header className="native-detail-header"><strong>{conversation?.title ?? t("conversation.new")}</strong>{focusedNativeMessage && <ChatToolbarButton aria-pressed={detailFullConversation} aria-label={i18n.language.startsWith("zh") ? "切换完整会话" : "Toggle full conversation"} onClick={() => setDetailFullConversation(value => !value)}><MessagesSquare size={16} /><span>{i18n.language.startsWith("zh") ? detailFullConversation ? "当前轮次" : "完整会话" : detailFullConversation ? "This turn" : "Full conversation"}</span></ChatToolbarButton>}<ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "关闭会话详情" : "Close conversation details"} onClick={() => setDetailOpen(false)}><X size={16} /></ChatToolbarButton></header>}
@@ -834,6 +981,18 @@ export function ChatWorkspace({
                   const sourceUser = sourceIndex < 0 ? undefined : conversation?.messages.slice(0, sourceIndex + 1).reverse().find(item => item.role === "user");
                   const graphReference = workbenchView && conversation && sourceUser ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceUser.id)?.reference : undefined;
                   const branchReferences = graphReference ? [graphReference] : [];
+                  if ((mode === "ask" || mode === "explore") && workbenchView?.conversationView?.draftStageAction) {
+                    if (!workbenchBinding || !conversation || !sourceUser) {
+                      setError(i18n.language.startsWith("zh") ? "选区的原始问答尚未载入，请先载入历史。" : "The original question for this selection is not loaded; load its history first.");
+                      pendingRef.current = false; setPending(false); return;
+                    }
+                    const scope = { ...workbenchBinding };
+                    return stageWorkbenchDraft({ request: { id: workbenchView.id, projectId, sessionId: conversation.id, locale: i18n.language }, workspaceKey: scope.workspaceKey, actionId: workbenchView.conversationView.draftStageAction, draftId: crypto.randomUUID(), source: { sessionId: conversation.id, messageId: sourceUser.id }, draft: { input: prompt, attachments: [], references: [], execution: { selection: workbenchModel ?? selectedModel, ...(defaultWorkbenchRole ? { roleId: defaultWorkbenchRole } : {}) } } }, {
+                      request: request => window.modera.plugins.uiRequest(request),
+                      current: () => { const current = activeRoleScope.current; return current?.projectId === scope.projectId && current.contributionId === scope.contributionId && current.workspaceKey === scope.workspaceKey; },
+                      persist: (draftId, draft) => updateComposerDraft(composerScopedDraftKey(projectId, undefined, { contributionId: workbenchView.id, workspaceKey: scope.workspaceKey, draftId }), draft),
+                    }).then(() => { setDetailOpen(false); }).catch(cause => { setError(String(cause)); }).finally(() => { pendingRef.current = false; setPending(false); });
+                  }
                   return (mode === "explore" ? Promise.resolve(prompt) : resolveReferences(prompt, branchReferences)).then(async resolvedPrompt => {
                     const id = await onBranch(message.id);
                     if (id) {
@@ -861,7 +1020,7 @@ export function ChatWorkspace({
                   if (pendingRef.current) return;
                   pendingRef.current = true;
                   setPending(true);
-                  return onBranch(user.id, user.content).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
+                  return onBranch(user.id, displayMessageContent(user)).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
                 }
                 if (mode === "branch" || mode === "edit") {
                   if (pendingRef.current) return;
@@ -872,8 +1031,8 @@ export function ChatWorkspace({
                 if (mode === "restore") {
                   const ids = new Set([...attachments, ...(message.attachments ?? [])].map(file => file.id));
                   if (ids.size > 8) { setError(t("attachments.limit")); return; }
-                  restore({ input: message.content, attachments: message.attachments ?? [] });
-                } else restore({ input: message.content.split(/\r?\n/).map(line => `> ${line}`).join("\n") + (input ? "" : "\n\n"), attachments: [] });
+                  restore({ input: displayMessageContent(message), attachments: message.attachments ?? [] });
+                } else restore({ input: displayMessageContent(message).split(/\r?\n/).map(line => `> ${line}`).join("\n") + (input ? "" : "\n\n"), attachments: [] });
                 setComposerCollapsed(false);
                 requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
               }}
@@ -950,11 +1109,11 @@ export function ChatWorkspace({
           </button>
         </div>
       )}
-      {taskSource ? <div className="child-conversation-controls"><button type="button" onClick={() => taskFrontend ? setTaskTranscript(false) : onOpenScheduledTask(taskSource)}>{i18n.language.startsWith("zh") ? "返回任务问答" : "Return to task questions"}</button></div> : conversation?.delegationSource ? <div className="child-conversation-controls">
+      {taskSource && !activeComposerDraft ? <div className="child-conversation-controls"><button type="button" onClick={() => taskFrontend ? setTaskTranscript(false) : onOpenScheduledTask(taskSource)}>{i18n.language.startsWith("zh") ? "返回任务问答" : "Return to task questions"}</button></div> : conversation?.delegationSource && !activeComposerDraft ? <div className="child-conversation-controls">
         <p>{t("conversation.childManaged")}</p>
         {running && stream.runId && <button type="button" onClick={() => void runApi.cancel(stream.runId!).catch(cause => setError(String(cause)))}>{t("conversation.stopChild")}</button>}
-      </div> : <WorkbenchComposerPlacement enabled={!!workbenchView && !nativeEmpty} target={detailComposerHost}><ChatComposerDock
-        className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${running && liveMetrics ? " composer-run-panel-open" : ""}`}
+      </div> : <WorkbenchComposerPlacement enabled={!!workbenchView && !nativeEmpty} target={activeComposerDraft ? draftComposerHost?.surfaceId === activeComposerDraft.surfaceId && draftComposerHost.draftId === activeComposerDraft.draftId && draftComposerHost.revision === activeComposerDraft.revision ? draftComposerHost.element : null : detailComposerHost}><ChatComposerDock
+        className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${!activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
         ref={composerRef}
       >
         {immersive && (
@@ -987,7 +1146,7 @@ export function ChatWorkspace({
             )}
           </div>
         )}
-        {conversation && (
+        {conversation && !activeComposerDraft && (
           <QueuedInputs key={conversation.id} conversation={conversation} onRefresh={onRefresh}
             selection={selection} running={running} runId={stream.runId}
             steerAvailable={profiles.find(profile => profile.id === selection.profileId)?.connection?.kind !== "agent"}
@@ -998,41 +1157,62 @@ export function ChatWorkspace({
           <ChatEmptyState className="empty-state" icon={<AppMark />} title={t("conversation.emptyTitle")} description={t("conversation.emptyDescription")} />
           {projectSelector}
         </>}
-        {workbenchView && !nativeEmpty && focusedNativeMessage && <div className="native-follow-source"><GitBranch size={14} /><span>{i18n.language.startsWith("zh") ? "追问来源：" : "Follow-up from: "}{conversation?.messages.find(message => message.id === focusedNativeMessage)?.content.slice(0, 100)}</span><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "清除追问来源" : "Clear follow-up source"} disabled={running || workbenchBusy} onClick={() => setFocusedNativeMessage("")}><X size={14} /></ChatToolbarButton></div>}
+        {workbenchView && !activeComposerDraft && !nativeEmpty && focusedNativeMessage && <div className="native-follow-source"><GitBranch size={14} /><span>{i18n.language.startsWith("zh") ? "追问来源：" : "Follow-up from: "}{focusedSourceMessage ? displayMessageContent(focusedSourceMessage).slice(0, 100) : ""}</span><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "清除追问来源" : "Clear follow-up source"} disabled={running || workbenchBusy} onClick={() => setFocusedNativeMessage("")}><X size={14} /></ChatToolbarButton></div>}
+        {activeComposerDraft && (error || composerDraftStartBlocked(activeComposerDraft)) && <p role="alert" className="native-draft-error">{error || (readComposerDraftReceipt(activeComposerDraft) ? (i18n.language.startsWith("zh") ? "任务已启动，尚未绑定画布；请绑定已有会话，勿重复发送。" : "Task started but is not bound to the canvas. Bind the existing conversation; do not resend.") : (i18n.language.startsWith("zh") ? "此草稿的启动结果尚未确认，请检查原生会话，勿重复发送。" : "Draft startup is unconfirmed. Check native conversations; do not resend."))}</p>}
+        {activeComposerDraft && composerDraftStartBlocked(activeComposerDraft) && !readComposerDraftReceipt(activeComposerDraft) && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "查询启动结果" : "Check startup result"} aria-label={i18n.language.startsWith("zh") ? "查询启动结果" : "Check startup result"} disabled={pending} onClick={() => {
+          const draft = activeComposerDraft;
+          if (pendingRef.current) return;
+          pendingRef.current = true; setPending(true); setError("");
+          void window.modera.surfaces.composerDraftReceipt(draft).then(record => {
+            if (!record?.receipt) throw new Error(i18n.language.startsWith("zh") ? "尚无已确认的启动回执，请检查原生会话，勿重复发送。" : "No confirmed startup receipt. Check native conversations; do not resend.");
+            if (record.revision !== draft.revision) throw new Error("Draft changed after startup; do not resend");
+            recordComposerDraftReceipt(draft, { sessionId: record.receipt.sessionId, runId: record.receipt.runId });
+          }).catch(cause => setError(cause instanceof Error ? cause.message : String(cause))).finally(() => { pendingRef.current = false; setPending(false); });
+        }}><Clock size={14} /><span>{i18n.language.startsWith("zh") ? "查询启动结果" : "Check startup result"}</span></ChatToolbarButton>}
+        {activeComposerDraft && readComposerDraftReceipt(activeComposerDraft) && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "绑定已启动会话" : "Bind started conversation"} aria-label={i18n.language.startsWith("zh") ? "绑定已启动会话" : "Bind started conversation"} disabled={pending} onClick={() => {
+          const draft = activeComposerDraft;
+          const receipt = readComposerDraftReceipt(draft);
+          if (!receipt || pendingRef.current) return;
+          if (receipt.revision !== draft.revision) { setError(i18n.language.startsWith("zh") ? "草稿来源已变化，不能绑定旧启动结果；请检查原生会话，勿重复发送。" : "Draft sources changed; cannot bind the old startup. Check native conversations; do not resend."); return; }
+          pendingRef.current = true; setPending(true); setError("");
+          void window.modera.surfaces.commitComposerDraft(draft, { sessionId: receipt.sessionId, runId: receipt.runId }).then(() => {
+            setActiveComposerDraft(current => current?.draftId === draft.draftId && current.surfaceId === draft.surfaceId ? undefined : current);
+          }).catch(cause => setError(cause instanceof Error ? cause.message : String(cause))).finally(() => { pendingRef.current = false; setPending(false); });
+        }}><GitBranch size={14} /><span>{i18n.language.startsWith("zh") ? "绑定已启动会话" : "Bind started conversation"}</span></ChatToolbarButton>}
         {automaticContext && <details key={previewScope} className="native-context-preview" onToggle={event => setContextPreviewOpen(event.currentTarget.open)}><summary>{i18n.language.startsWith("zh") ? "本次问题与上下文" : "Question and context"}</summary>{contextPreview?.key === previewKey && (contextPreview.loading ? <span role="status">{t("conversation.contextSearching")}</span> : contextPreview.error ? <p role="alert">{contextPreview.error}</p> : <pre>{contextPreview.text}</pre>)}</details>}
         <PluginComposerSlot
           selection={selection}
-          disabled={running || pending}
+          disabled={(!activeComposerDraft && running) || pending}
         />
         <ChatComposer
           onPlugins={onPlugins}
           onNewConversation={onNewConversation}
           references={references}
-          onReferences={setReferences}
+          onReferences={values => { void changeReferences(values); }}
           projectId={projectId}
-          sessionId={conversation?.id}
-          inputHistory={(conversation?.messages ?? [])
+          sessionId={activeComposerDraft ? undefined : conversation?.id}
+          inputHistory={(activeComposerDraft ? [] : conversation?.messages ?? [])
             .filter((message) => message.role === "user" && !message.delegationReport && message.content)
-            .map((message) => message.content)
+            .map((message) => displayMessageContent(message))
             .reverse()}
-          key={`${conversation?.id ?? "draft"}:${draftGeneration}`}
+          key={activeComposerDraft?.draftId ?? `${conversation?.id ?? "draft"}:${draftGeneration}`}
           attachments={attachments}
           onAttachments={setAttachments}
           onAttachmentError={setError}
           input={input}
-          context={stream.metrics?.context ?? cumulative?.context}
-          liveMetrics={liveMetrics}
-          runKey={stream.runId ?? undefined}
+          context={activeComposerDraft ? undefined : stream.metrics?.context ?? cumulative?.context}
+          liveMetrics={activeComposerDraft ? undefined : liveMetrics}
+          runKey={activeComposerDraft ? undefined : stream.runId ?? undefined}
           runActivity={stream.toolCalls.some(call => !stream.toolResults.has(call.id)) ? "tool" : stream.content || stream.thinking ? "generating" : "waiting"}
-          runOutcome={stream.outcome}
-          compacting={running && stream.compaction === "running"}
+          runOutcome={activeComposerDraft ? undefined : stream.outcome}
+          compacting={!activeComposerDraft && running && stream.compaction === "running"}
           onInput={setInput}
           selection={selection}
           onSelection={changeSelection}
-          selectionLocked={!!roleExecution}
+          selectionLocked={!activeComposerDraft && !!roleExecution}
           profiles={profiles}
-          running={running}
-          pending={pending || (!!workbenchView && (workbenchBusy || running))}
+          running={!activeComposerDraft && running}
+          pending={pending || (!!workbenchView && !activeComposerDraft && (workbenchBusy || running)) || (!!activeComposerDraft && composerDraftStartBlocked(activeComposerDraft))}
           waitForCompletion={!!workbenchView}
           onSettings={onOpenSettings}
           onSend={() => void send()}

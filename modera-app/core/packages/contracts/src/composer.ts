@@ -13,6 +13,9 @@ export interface ComposerContextReference {
   readonly revision?: string;
 }
 
+/** A pinned reference represented by the workbench's compiled graph context. */
+export interface ComposerConsumedReference { readonly providerId: string; readonly resourceId: string; readonly revision: string }
+
 export interface ComposerContributionDescriptor {
   /** Globally namespaced with the owning plugin ID. */
   readonly id: string;
@@ -49,6 +52,8 @@ export interface ComposerResolvedContext {
   readonly text: string;
   readonly revision?: string;
   readonly truncated: boolean;
+  /** Same-provider pinned sources already represented by this resolved body. */
+  readonly consumedReferences?: readonly ComposerConsumedReference[];
 }
 
 export interface ComposerContribution extends ComposerContributionDescriptor {

@@ -1,7 +1,40 @@
 import { expect, test } from "vitest";
-import { compileNativeContext, compileNativeDraftContext, selectNativeDraftContext, validateNativeReferences, graphContextTargets } from "../src/native-references";
+import { compileNativeContext, compileNativeDraftContext, selectNativeDraftContext, validateNativeReferences, validateNativeReferenceEdit, nativeExecutionLocks, nativeReferenceSignature, graphContextTargets } from "../src/native-references";
 import type { NativeReference } from "../src/types";
 const reference = (source: string, target: string): NativeReference => ({ source, target, depth: "node", excluded: false });
+
+test("reference acknowledgement compares content, not object field or independent edge order", () => {
+  const first = reference("a", "b"), second = reference("c", "d");
+  const reordered = { excluded: first.excluded, depth: first.depth, target: first.target, source: first.source };
+  expect(nativeReferenceSignature([first, second])).toBe(nativeReferenceSignature([second, reordered]));
+  expect(nativeReferenceSignature([first])).not.toBe(nativeReferenceSignature([{ ...first, depth: "full" }]));
+  expect(nativeReferenceSignature([first])).not.toBe(nativeReferenceSignature([{ ...first, excluded: true }]));
+});
+
+test("reference editing locks affected running ancestry without locking independent branches", () => {
+  const ids = ["a", "b", "running", "c", "d"];
+  const structural = [{ source: "b", target: "running" }];
+  const before = [reference("a", "b")];
+  const edit = (next: NativeReference[]) => validateNativeReferenceEdit(ids, structural, before, next, ["running"]);
+  expect(() => edit([...before, reference("c", "d")])).not.toThrow();
+  expect(() => edit(before.map(edge => ({ ...edge, depth: "full" })))).toThrow("Wait for native execution");
+  expect(() => edit([])).toThrow("Wait for native execution");
+  expect(() => edit([...before, reference("running", "d")])).toThrow("Wait for native execution");
+  expect(() => edit([...before, reference("c", "running")])).toThrow("Wait for native execution");
+  expect(() => edit([...before].reverse())).not.toThrow();
+  expect(() => validateNativeReferenceEdit(ids, [], before, [], [])).not.toThrow();
+  expect(() => validateNativeReferenceEdit(ids, [], before, [reference("b", "running")], ["running"])).toThrow("Wait for native execution");
+  const shallow = [reference("b", "running")];
+  expect(() => validateNativeReferenceEdit(ids, [], [...before, ...shallow], shallow, ["running"])).not.toThrow();
+});
+
+test("paused execution uses its exact anchor and missing anchors protect only that session", () => {
+  const turns = ["a", "b"].map(id => ({ id, sessionId: "s", question: id, answer: id, messageIds: [id], running: false, truncated: false }));
+  const transcript = { sessionId: "s", messages: [], omittedMessages: 0, run: { status: "paused" as const, startMessageId: "b" } };
+  expect(nativeExecutionLocks(turns, [transcript])).toEqual(["s:b"]);
+  expect(nativeExecutionLocks(turns, [{ ...transcript, run: { status: "running", startMessageId: "missing" } }])).toEqual(["s:a", "s:b"]);
+  expect(nativeExecutionLocks(turns, [{ ...transcript, run: { status: "completed" } }])).toEqual([]);
+});
 
 test("unsent multi-source context preserves exact depths and deduplicates real ancestors without a fake turn", () => {
   const turns = ["a", "b", "c"].map(id => ({ id, sessionId: "s", question: `Question ${id}`, answer: `Answer ${id}`, messageIds: [id], running: false, truncated: false }));
@@ -31,6 +64,11 @@ test("draft compilation uses the same exclusion, incomplete evidence and budget 
 test("allows multiple independent parents and rejects references to absent nodes", () => {
   expect(() => validateNativeReferences(["a", "b", "c"], [], [reference("a", "c"), reference("b", "c")])).not.toThrow();
   expect(() => validateNativeReferences(["a"], [], [reference("missing", "a")])).toThrow("unavailable");
+});
+
+test("reference budget and self loops fail before graph traversal", () => {
+  expect(() => validateNativeReferences(["a"], [], [reference("a", "a")])).toThrow("Self reference");
+  expect(() => validateNativeReferences(["a", "b"], [], Array.from({ length: 2001 }, () => reference("a", "b")))).toThrow("Reference limit");
 });
 
 test("node and full references compile different ancestry, deduplicate parents and honor exclusions", () => {

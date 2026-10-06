@@ -1,6 +1,6 @@
 import type { PluginSurfaceBounds, PluginSurfaceTheme } from "@modera/contracts";
 
-export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme): PluginSurfaceBounds {
+export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme, ownedOverlay?: HTMLElement): PluginSurfaceBounds {
   const rect = element.getBoundingClientRect();
   const x = Math.ceil(rect.x),
     y = Math.ceil(rect.y),
@@ -53,7 +53,7 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme):
   ];
   visible &&= points.every(([px, py]) => {
     const top = document.elementFromPoint(px!, py!);
-    return top === element || !!(top && element.contains(top));
+    return top === element || !!(top && (element.contains(top) || ownedOverlay?.contains(top)));
   });
   return {
     ...(theme.pluginId ? { themePluginId: theme.pluginId } : {}),

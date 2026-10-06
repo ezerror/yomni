@@ -75,3 +75,19 @@ test("serialized mutations persist independent snapshots and failed writes never
   const reloaded = new CanvasStore(h.path); await reloaded.initialize();
   expect((await reloaded.read()).documents[0]!.nodes.map(node => node.body)).toEqual(["Question a", "Question b"]);
 });
+
+test("retired draft identities cannot be restored as active sendable nodes", async () => {
+  const h = await fixture(); await h.store.initialize();
+  await h.store.update(state => { createNativeCanvas(state, "p"); });
+  const original = await h.store.read();
+  const id = "22222222-2222-4222-8222-222222222222";
+  for (const kind of ["cancelled", "submitted"] as const) {
+    const saved = structuredClone(original), canvas = saved.nativeCanvases![0]!;
+    canvas.drafts = [{ id, revision: 0, x: 10, y: 20, sources: [] }];
+    if (kind === "cancelled") canvas.cancelledDraftIds = [id];
+    else canvas.draftReceipts = [{ draftId: id, sessionId: "native", messageId: "user", sources: [] }];
+    const encoded = JSON.stringify(saved); await writeFile(h.path, encoded);
+    await expect(new CanvasStore(h.path).initialize()).rejects.toThrow("draft cannot remain active");
+    expect(await readFile(h.path, "utf8")).toBe(encoded);
+  }
+});

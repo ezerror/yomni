@@ -9,7 +9,7 @@ import { enableDefaultAgent } from "./agent-runtime.mjs";
 const root = await mkdtemp(join(tmpdir(), "modera-canvas-layers-"));
 const data = join(root, "profile"), project = join(root, "project");
 const artifacts = resolve("artifacts/desktop/canvas-layers", new Date().toISOString().replace(/[:.]/g, "-"));
-await Promise.all([mkdir(data), mkdir(project), mkdir(artifacts, { recursive: true })]);
+await mkdir(data); await mkdir(project); await mkdir(artifacts, { recursive: true });
 await writeFile(join(data, "projects.json"), JSON.stringify({ activeId: "default", items: [{ id: "default", name: "Canvas fixture", path: project, source: "builtin" }] }));
 const answer = "This introduction describes the research question and its scope. The selected source provides evidence that can be independently checked. Context boundaries determine which upstream evidence enters the model request. Therefore unrelated history must remain outside the selected graph input. The original conversation retains all messages without rewriting the evidence. A separate display summary helps readers scan a large graph while preserving access to the complete response. Native tools and approvals continue to operate through the standard conversation workflow. FULL_END_MARKER remains available only in the original complete answer.";
 const requests = [];
@@ -62,49 +62,39 @@ try {
   await expect(page.locator(".composer-project-trigger")).toContainText("Canvas fixture");
   assert.ok(await centered() < 4);
   await page.screenshot({ path: join(artifacts, "canvas-project-centered.png") });
-  const inspect = script => application.evaluate(async ({ BrowserWindow }, code) => {
-    for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
-      if (!view.getVisible() || !view.webContents?.getURL().startsWith("df-plugin-ui:")) continue;
-      if (await view.webContents.executeJavaScript("!!document.querySelector('.cv-native-map')")) return view.webContents.executeJavaScript(code);
-    }
-    return null;
-  }, script);
-  const capture = async name => {
-    const bytes = await application.evaluate(async ({ BrowserWindow }) => {
-      for (const window of BrowserWindow.getAllWindows()) for (const view of window.contentView.children) {
-        if (view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:") && await view.webContents.executeJavaScript("!!document.querySelector('.cv-native-map')")) return (await view.webContents.capturePage()).toPNG().toString("base64");
-      }
-      return null;
-    });
-    assert.ok(bytes); await writeFile(join(artifacts, name), Buffer.from(bytes, "base64"));
-  };
+  const iframe = page.locator(".composer-workbench-frame > iframe");
+  await expect(iframe).toBeAttached();
+  const frame = await (await iframe.elementHandle()).contentFrame();
+  const capture = name => page.screenshot({ path: join(artifacts, name) });
   stage = "generated-layers";
   await page.locator(".composer-with-accessory textarea").fill("Which evidence should enter the model context?");
   await page.getByRole("button", { name: "发送", exact: true }).click();
-  await expect.poll(() => inspect("document.querySelectorAll('.react-flow__node').length")).toBe(1);
+  await expect(frame.locator(".cv-turn")).toHaveCount(1);
   // Existing durable observations are dispatched on the host's one-minute replay cadence.
-  await expect.poll(() => inspect("window.moderaPlugin.snapshot().then(s => s.view.data.nodeSummaries?.[0]?.summary.kind)"), { timeout: 80000 }).toBe("generated");
-  await expect.poll(() => inspect("document.querySelector('.cv-turn-summary')?.innerText")).toContain("Only selected graph evidence");
+  await expect.poll(() => frame.evaluate(async () => (await window.moderaPlugin.snapshot()).view.data.nodeSummaries?.[0]?.summary.kind), { timeout: 80000 }).toBe("generated");
+  await expect(frame.locator(".cv-turn-summary")).toContainText("Only selected graph evidence");
   await capture("node-summary.png");
-  await inspect("document.querySelectorAll('.cv-turn-reading-tabs button')[1].click()");
-  await expect.poll(() => inspect("document.querySelector('.cv-turn-prose')?.innerText")).toContain("FULL_END_MARKER");
+  await frame.locator(".cv-turn-reading-tabs button").nth(1).click();
+  await expect(frame.locator(".cv-turn-prose")).toContainText("FULL_END_MARKER");
   await capture("node-answer.png");
-  await inspect("document.querySelector('[aria-label=\"切换节点折叠\"]').click()");
-  await expect.poll(() => inspect("document.querySelector('.cv-turn-excerpt')?.innerText")).toContain("Context boundaries determine");
-  assert.ok(!(await inspect("document.querySelector('.cv-turn-excerpt').innerText")).includes("FULL_END_MARKER"));
+  await frame.getByRole("button", { name: "切换节点折叠", exact: true }).click();
+  await expect(frame.locator(".cv-turn-excerpt")).toContainText("Context boundaries determine");
+  await expect(frame.locator(".cv-turn-excerpt")).not.toContainText("FULL_END_MARKER");
   await capture("node-overview.png");
-  await inspect("document.querySelector('[aria-label=\"查看完整会话\"]').click()");
+  await frame.getByRole("button", { name: "查看完整会话", exact: true }).click();
   await expect(page.locator(".native-detail-shell")).toContainText("FULL_END_MARKER");
   await page.screenshot({ path: join(artifacts, "native-full-details.png") });
-  const snapshot = await inspect("window.moderaPlugin.snapshot()");
-  const original = await page.evaluate(id => window.modera.conversations.get(id), snapshot.conversation.sessionId);
+  const snapshot = await frame.evaluate(() => window.moderaPlugin.snapshot());
+  const original = await page.evaluate(id => window.modera.conversations.get(id), snapshot.view.data.transcripts[0].sessionId);
   assert.equal(original.value.messages.find(message => message.role === "assistant").content, answer);
   stage = "turn-session-semantics";
   await page.locator(".native-detail-shell textarea").fill("SECOND_TURN_QUESTION");
   await page.getByRole("button", { name: "发送", exact: true }).click();
-  await expect.poll(() => inspect("document.querySelectorAll('.cv-turn').length")).toBe(2);
-  await expect.poll(() => inspect("Array.from(document.querySelectorAll('.cv-turn')).some(n => n.innerText.includes('同会话接续') && n.innerText.includes('第 2 轮'))")).toBe(true);
-  await inspect("document.querySelector('[aria-label=\"查看完整会话\"]').click()");
+  await expect(frame.locator(".cv-turn")).toHaveCount(2);
+  await expect(frame.locator(".cv-turn").filter({ hasText: "SECOND_TURN_QUESTION" })).toContainText("同会话接续");
+  await expect(frame.locator(".cv-turn").filter({ hasText: "SECOND_TURN_QUESTION" })).toContainText("第 2 轮");
+  await page.getByRole("button", { name: "关闭会话详情", exact: true }).click();
+  await frame.getByRole("button", { name: "查看完整会话", exact: true }).first().click();
   await expect(page.locator(".native-detail-shell .conversation-turn")).toHaveCount(1);
   await expect(page.locator(".native-detail-shell .standard-conversation")).not.toContainText("SECOND_TURN_QUESTION");
   await page.getByRole("button", { name: "切换完整会话", exact: true }).click();

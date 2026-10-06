@@ -41,6 +41,7 @@ export function registerPluginUiIpc(
   conversations: ConversationService,
   approvals: ApprovalService,
   executor: ToolExecutor,
+  composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
 ): (input: unknown) => Promise<import("@modera/contracts").PluginUiView> {
   const composerCalls = new Map<string, AbortController>();
   const roleStarts = new Map<number, AbortController>();
@@ -59,7 +60,7 @@ export function registerPluginUiIpc(
   });
   ipcMain.handle("plugins:role-task-start", async (event, raw: unknown) => {
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    const value = z.object({ request: requestSchema, input: z.unknown() }).strict().parse(raw);
+    const value = z.object({ request: requestSchema, input: z.unknown(), draftBinding: z.unknown().optional() }).strict().parse(raw);
     const { request, context } = roleRequest(value.request);
     if (roleStarts.has(event.sender.id)) throw new Error("Role task startup already pending");
     const controller = new AbortController();
@@ -67,7 +68,13 @@ export function registerPluginUiIpc(
     const destroyed = () => controller.abort(new Error("Host renderer closed"));
     event.sender.once("destroyed", destroyed);
     try {
-      return await plugins.startRoleTask(request, value.input as Parameters<PluginService["startRoleTask"]>[1], { ...context, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) });
+      const execute = () => plugins.startRoleTask(request, value.input as Parameters<PluginService["startRoleTask"]>[1], { ...context, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) });
+      if (value.draftBinding !== undefined) {
+        if (!composerStartGuard) throw new Error("Composer startup guard unavailable");
+        if ((value.input as { contextMode?: unknown })?.contextMode !== "compiled") throw new Error("Composer drafts require compiled native context");
+        return await composerStartGuard(event, value.draftBinding, request.projectId, request.id, execute);
+      }
+      return await execute();
     } finally {
       event.sender.removeListener("destroyed", destroyed);
       if (roleStarts.get(event.sender.id) === controller) roleStarts.delete(event.sender.id);

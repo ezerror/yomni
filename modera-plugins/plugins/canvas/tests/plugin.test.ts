@@ -41,6 +41,126 @@ async function setup(withRoles = false) {
   return { path, host, module, ui, render, context, records, history, scheduling, roleCatalog, selection };
 }
 
+test("follow-up staging preserves the exact historical source in the active canvas without a native branch or execution", async () => {
+  const f = await setup();
+  f.records.get("one")!.messages.push({ id: "later", role: "user", text: "Later question" });
+  const canvasId = ((await f.render("one")).data as any).canvasId;
+  expect(f.ui.conversationView!.draftStageAction).toBe("drafts.stage");
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  const draftId = randomUUID();
+  await act("drafts.stage", { canvasId, draftId, sources: [{ sessionId: "one", messageId: "u1" }] });
+  await act("drafts.stage", { canvasId, draftId, sources: [{ sessionId: "one", messageId: "u1" }] });
+  const data = ((await f.render()).data as any);
+  expect(data.canvasId).toBe(canvasId);
+  expect(data.drafts).toEqual([{ id: draftId, revision: 0, x: 80, y: 960, sources: [{ source: "one:u1", depth: "full", excluded: false }] }]);
+  expect(f.records.size).toBe(2);
+  expect(f.records.get("one")!.messages).toHaveLength(3);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const evidence = await provider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId, revision: 0 }) } as never, f.context);
+  expect(evidence.text).toContain("Original answer");
+  expect(evidence.text).not.toContain("Later question");
+  await expect(act("drafts.stage", { canvasId, draftId: randomUUID(), sources: [{ sessionId: "two", messageId: "u2" }] })).rejects.toThrow("no longer exists");
+  await expect(act("drafts.stage", { canvasId, draftId: randomUUID(), sources: [{ sessionId: "one", messageId: "a1" }] })).rejects.toThrow("no longer exists");
+});
+
+test("follow-up staging captures independent node mentions and preserves manual root ownership without execution", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  await f.render("two");
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  const resourceId = JSON.stringify({ canvasId, sessionId: "two", messageId: "u2" });
+  const body = await provider.resolve!({ resourceId } as never, f.context);
+  const references = [{ providerId: provider.id, resourceId, revision: body.revision }];
+  const draftId = randomUUID();
+  await act("drafts.stage", { canvasId, draftId, sources: [{ sessionId: "one", messageId: "u1" }], references });
+  const draft = ((await f.render()).data as any).drafts[0];
+  expect(draft).toMatchObject({ id: draftId, revision: 1, sources: [{ source: "one:u1", depth: "full", excluded: false }, { source: "two:u2", depth: "full", excluded: false }], mentions: [{ source: "two:u2", ...references[0], introduced: true }] });
+  const draftProvider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const evidence = await draftProvider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId, revision: 1 }) } as never, f.context);
+  expect(evidence.text).toContain("First question");
+  expect(evidence.text).toContain("Branch question");
+  await act("drafts.references", { canvasId, draftId, revision: 1, references: [] });
+  expect(((await f.render()).data as any).drafts[0].sources).toEqual([{ source: "one:u1", depth: "full", excluded: false }]);
+  expect(f.records.size).toBe(2);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("follow-up staging captures a fixed standalone material together with its native source", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  const attachmentId = "33333333-3333-4333-8333-333333333333", revision = "a".repeat(64);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? ({ id: attachmentId, name: "Pinned.txt", attachment: { id: attachmentId, name: "Pinned.txt" }, text: "Independent material body", revision, truncated: false } as never) : read(command, context));
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 0, y: 0 });
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.materials")!;
+  const resourceId = JSON.stringify({ canvasId, attachmentId });
+  const pin = await provider.resolve!({ resourceId } as never, f.context);
+  const draftId = randomUUID();
+  await act("drafts.stage", { canvasId, draftId, sources: [{ sessionId: "one", messageId: "u1" }], references: [{ providerId: provider.id, resourceId, revision: pin.revision }] });
+  const draft = ((await f.render()).data as any).drafts[0];
+  expect(draft).toMatchObject({ revision: 1, sources: [{ source: "one:u1", depth: "full", excluded: false }, { source: `standalone:${attachmentId}`, depth: "full", excluded: false }] });
+  const draftProvider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const evidence = await draftProvider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId, revision: 1 }) } as never, f.context);
+  expect(evidence.text).toContain("Original answer");
+  expect(evidence.text).toContain("Independent material body");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("follow-up staging rejects stale, duplicate, foreign and running independent references atomically", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  await f.render("two");
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  const resourceId = JSON.stringify({ canvasId, sessionId: "two", messageId: "u2" });
+  const pin = await provider.resolve!({ resourceId } as never, f.context);
+  const reference = { providerId: provider.id, resourceId, revision: pin.revision };
+  const input = { canvasId, draftId: randomUUID(), sources: [{ sessionId: "one", messageId: "u1" }] };
+  await expect(act("drafts.stage", { ...input, references: [{ ...reference, revision: "0".repeat(64) }] })).rejects.toThrow("revision changed");
+  await expect(act("drafts.stage", { ...input, references: [reference, reference] })).rejects.toThrow("Duplicate");
+  await expect(act("drafts.stage", { ...input, references: [{ ...reference, providerId: "foreign.nodes" }] })).rejects.toThrow();
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => ({ ...await read(command, context), ...(command.sessionId === "two" ? { run: { status: "running", startMessageId: "u2" } } : {}) }));
+  await expect(act("drafts.stage", { ...input, references: [reference] })).rejects.toThrow("Wait for");
+  expect(((await f.render()).data as any).drafts).toEqual([]);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("follow-up staging reserves standalone materials and asymmetric draft widths while preserving repeat positions", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: ["22222222-2222-4222-8222-222222222222"], x: 80, y: 520 });
+  const obstacle = { canvasId, draftId: randomUUID(), x: 450, y: 700, sources: [] };
+  await act("drafts.create", obstacle);
+  const draftId = randomUUID(), input = { canvasId, draftId, sources: [{ sessionId: "one", messageId: "u1" }] };
+  await act("drafts.stage", input);
+  await act("drafts.stage", input);
+  const data = (await f.render()).data as any;
+  expect(data.drafts.find((item: { id: string }) => item.id === draftId)).toMatchObject({ x: 80, y: 1080, revision: 0 });
+  expect(data.drafts.find((item: { id: string }) => item.id === obstacle.draftId)).toMatchObject({ x: 450, y: 700 });
+  expect(data.materials[0]).toMatchObject({ x: 80, y: 520 });
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("follow-up staging rejects concurrent canvas changes and running sources without creating a draft", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  const value = { canvasId, draftId: randomUUID(), sources: [{ sessionId: "one", messageId: "u1" }] };
+  await expect(f.ui.act!({ id: "drafts.stage", value: JSON.stringify(value) }, { ...f.context, projectId: "foreign" })).rejects.toThrow("Active canvas");
+  const original = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementationOnce(async (command, context) => {
+    await act("canvas.create", { title: "Switch during staging" });
+    return original(command, context);
+  });
+  await expect(act("drafts.stage", value)).rejects.toThrow("Canvas changed");
+  await act("canvas.select", { canvasId });
+  f.history.execute.mockImplementation(async (command, context) => ({ ...await original(command, context), run: { status: "running", startMessageId: "u1" } }));
+  await expect(act("drafts.stage", value)).rejects.toThrow("Wait for native execution");
+  expect(((await f.render()).data as any).drafts).toEqual([]);
+});
+
 test("public draft actions persist independent multi-source graph metadata without execution", async () => {
   const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId;
   await f.render("two");
@@ -113,6 +233,159 @@ test("draft context resolves multi-source original evidence without opening a co
   await expect(provider.resolve!(updated as never, f.context)).rejects.toThrow("Draft context changed");
 });
 
+test("draft capture matches actual native text and retains original material revision across later changes", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId, draftId = randomUUID();
+  const attachmentId = "22222222-2222-4222-8222-222222222222";
+  let revision = "a".repeat(64);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? ({ id: attachmentId, name: "Source.txt", mimeType: "text/plain", size: 10, attachment: { id: attachmentId, name: "Source.txt" }, text: "Original material", revision, truncated: false } as never) : read(command, context));
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 0, y: 0 });
+  await act("drafts.create", { canvasId, draftId, x: 420, y: 510, sources: [{ source: `standalone:${attachmentId}`, depth: "full", excluded: false }, { source: "one:u1", depth: "node", excluded: false }] });
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const resourceId = JSON.stringify({ canvasId, draftId, revision: 0 });
+  const evidence = await provider.resolve!({ resourceId } as never, f.context);
+  expect((await f.render()).data).toMatchObject({ draftReceipts: [], materialSources: [] });
+  f.records.set("generated", { projectId: "p", messages: [Object.assign({ id: "user", role: "user" as const, text: "Question\n\n[Context: Canvas draft context]\nWrong evidence" }, { inputText: "Question" })] });
+  const receipt = { canvasId, draftId, revision: 0, sessionId: "generated", messageId: "user" };
+  await expect(act("drafts.commit", receipt)).rejects.toThrow("does not match captured");
+  f.records.get("generated")!.messages[0]!.text = `Question\n\n[Context: Canvas draft context]\n${evidence.text}`;
+  revision = "b".repeat(64);
+  await act("drafts.commit", receipt);
+  await act("drafts.commit", receipt);
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  const canvas = (await reopened.read()).nativeCanvases![0]!;
+  expect(canvas.contextCaptures).toEqual([]);
+  expect(canvas.draftReceipts![0]!.context!.sources).toContainEqual({ source: `standalone:${attachmentId}`, kind: "material", revision: "a".repeat(64) });
+  expect(canvas.draftReceipts![0]!.context!.sources.some(source => source.kind === "node" && source.source === "one:u1")).toBe(true);
+  expect(canvas.materialSources).toEqual([{ attachmentId, sessionId: "generated", messageId: "user", revision: "a".repeat(64) }]);
+  expect((await f.render()).data).toMatchObject({ materialDifferences: [{ attachmentId, target: "generated:user", generatedRevision: "a".repeat(64), currentRevision: revision, state: "changed" }] });
+  expect((await f.render()).data).toMatchObject({ contextDifferences: [] });
+  f.records.get("one")!.messages[1]!.text = "Changed original answer";
+  expect(((await f.render()).data as any).contextDifferences).toEqual([expect.objectContaining({ source: "one:u1", target: "generated:user", reason: "content", state: "changed" })]);
+  f.records.get("one")!.messages[1]!.text = "Original answer";
+  await act("references.set", { canvasId, references: [] });
+  expect(((await f.render()).data as any).contextDifferences).toEqual([expect.objectContaining({ target: "generated:user", reason: "topology", state: "changed", generatedRevision: canvas.draftReceipts![0]!.context!.topologyHash })]);
+  const originalSource = f.records.get("one")!;
+  f.records.delete("one");
+  const unavailableSource = ((await f.render()).data as any).contextDifferences.find((difference: { source: string; reason: string }) => difference.source === "one:u1" && difference.reason === "content");
+  expect(unavailableSource.state).toBe("unavailable");
+  f.records.set("one", originalSource);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("generated materials flow through full native follow-ups and drafts with exact deduplication and exclusion", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  const attachmentId = "33333333-3333-4333-8333-333333333333", draftId = randomUUID();
+  let revision = "a".repeat(64);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? ({ attachment: { id: attachmentId, name: "Evidence.txt" }, text: "INHERITED_MATERIAL_BODY", revision, truncated: false } as never) : read(command, context));
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 0, y: 0 });
+  await act("drafts.create", { canvasId, draftId, x: 420, y: 510, sources: [{ source: `standalone:${attachmentId}`, depth: "full", excluded: false }] });
+  const draftProvider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const initial = await draftProvider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId, revision: 0 }) } as never, f.context);
+  f.records.set("generated", { projectId: "p", messages: [Object.assign({ id: "user", role: "user" as const, text: `Summarize\n\n[Context: Canvas draft context]\n${initial.text}` }, { inputText: "Summarize" }), { id: "answer", role: "assistant", text: "Generated answer" }, { id: "next", role: "user", text: "Follow-up" }, { id: "next-answer", role: "assistant", text: "Follow-up answer" }] });
+  await act("drafts.commit", { canvasId, draftId, revision: 0, sessionId: "generated", messageId: "user" });
+  const node = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  const resourceId = JSON.stringify({ canvasId, sessionId: "generated", messageId: "next" });
+  let body = await node.resolve!({ resourceId } as never, f.context);
+  expect(body.text.split("INHERITED_MATERIAL_BODY")).toHaveLength(2);
+  const reference = (await f.render()).conversationView!.followupContexts!.find(item => item.sessionId === "generated" && item.messageId === "next")!.reference;
+  expect(reference.revision).toBe(body.revision);
+  const parentId = JSON.stringify({ canvasId, sessionId: "generated", messageId: "user" });
+  const parent = await node.resolve!({ resourceId: parentId } as never, f.context);
+  expect(body.consumedReferences).toContainEqual({ providerId: node.id, resourceId: parentId, revision: parent.revision });
+  await act("references.set", { canvasId, references: [{ source: "generated:user", target: "generated:next", depth: "node", excluded: false }] });
+  f.history.execute.mockClear();
+  body = await node.resolve!({ resourceId } as never, f.context);
+  expect(body.text).not.toContain("INHERITED_MATERIAL_BODY");
+  expect(body.consumedReferences).toBeUndefined();
+  expect(f.history.execute.mock.calls.filter(([command]) => command.action === "material")).toHaveLength(0);
+  await act("references.set", { canvasId, references: [] });
+  const nextDraftId = randomUUID();
+  await act("drafts.create", { canvasId, draftId: nextDraftId, x: 0, y: 1000, sources: [{ source: "generated:next", depth: "full", excluded: false }, { source: `standalone:${attachmentId}`, depth: "full", excluded: false }] });
+  f.history.execute.mockClear();
+  const combined = await draftProvider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId: nextDraftId, revision: 0 }) } as never, f.context);
+  expect(combined.text.split("INHERITED_MATERIAL_BODY")).toHaveLength(2);
+  expect(f.history.execute.mock.calls.filter(([command]) => command.action === "material")).toHaveLength(1);
+  const store = new CanvasStore(join(f.path, "canvas.json")); await store.initialize();
+  const capture = (await store.read()).nativeCanvases![0]!.contextCaptures!.find(item => item.draftId === nextDraftId)!;
+  expect(capture.sources.filter(source => source.kind === "material")).toEqual([{ source: `standalone:${attachmentId}`, kind: "material", revision }]);
+  await act("drafts.patch", { canvasId, draftId: nextDraftId, revision: 0, sources: [{ source: "generated:next", depth: "full", excluded: false }, { source: `standalone:${attachmentId}`, depth: "full", excluded: true }] });
+  f.history.execute.mockClear();
+  const excluded = await draftProvider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId: nextDraftId, revision: 1 }) } as never, f.context);
+  expect(excluded.text).not.toContain("INHERITED_MATERIAL_BODY");
+  expect(f.history.execute.mock.calls.filter(([command]) => command.action === "material")).toHaveLength(0);
+  const originalRevision = (await node.resolve!({ resourceId } as never, f.context)).revision;
+  revision = "b".repeat(64);
+  expect((await node.resolve!({ resourceId } as never, f.context)).revision).not.toBe(originalRevision);
+  await act("materials.remove", { canvasId, attachmentId });
+  await expect(node.resolve!({ resourceId } as never, f.context)).rejects.toThrow("Material source unavailable");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("inherited material reading rejects graph changes before returning a node context", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  await f.render("two");
+  const attachmentId = "33333333-3333-4333-8333-333333333333";
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 0, y: 0 });
+  const store = new CanvasStore(join(f.path, "canvas.json")); await store.initialize();
+  await store.update(state => { state.nativeCanvases![0]!.draftReceipts = [{ draftId: randomUUID(), sessionId: "one", messageId: "u1", sources: [{ source: `standalone:${attachmentId}`, depth: "full", excluded: false }] }]; });
+  const reopened = await activate(f.host);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => {
+    if (command.action !== "material") return read(command, context);
+    await reopened!.ui![0]!.act!({ id: "references.set", value: JSON.stringify({ canvasId, references: [{ source: "one:u1", target: "two:u2", depth: "node", excluded: true }] }) }, f.context);
+    return { attachment: { id: attachmentId, name: "Evidence.txt" }, text: "Captured material", revision: "a".repeat(64), truncated: false } as never;
+  });
+  const node = reopened!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  await expect(node.resolve!({ resourceId: JSON.stringify({ canvasId, sessionId: "one", messageId: "u1" }) } as never, f.context)).rejects.toThrow("Canvas context changed");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("inherited node context stops reading materials as soon as its combined prompt exceeds budget", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  const ids = ["22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"];
+  f.records.get("one")!.messages[0]!.text = "q".repeat(1000);
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: ids, x: 0, y: 0 });
+  const store = new CanvasStore(join(f.path, "canvas.json")); await store.initialize();
+  await store.update(state => { state.nativeCanvases![0]!.draftReceipts = [{ draftId: randomUUID(), sessionId: "one", messageId: "u1", sources: ids.map(id => ({ source: `standalone:${id}`, depth: "full", excluded: false })) }]; });
+  const reopened = await activate(f.host);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? ({ attachment: { id: command.attachmentId, name: "Evidence.txt" }, text: "x".repeat(39000), revision: "a".repeat(64), truncated: false } as never) : read(command, context));
+  f.history.execute.mockClear();
+  const node = reopened!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  await expect(node.resolve!({ resourceId: JSON.stringify({ canvasId, sessionId: "one", messageId: "u1" }) } as never, f.context)).rejects.toThrow("Node context exceeds budget");
+  expect(f.history.execute.mock.calls.filter(([command]) => command.action === "material")).toHaveLength(1);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("draft receipts bind the exact native question and persist layout and sources", async () => {
+  const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId, draftId = randomUUID();
+  const sources = [{ source: "one:u1", depth: "full", excluded: false }];
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId, draftId, x: 420, y: 510, sources }) }, f.context);
+  f.records.set("created", { projectId: "p", messages: [Object.assign({ id: "exact-question", role: "user" as const, text: "Original question\n\n[Context: graph]\nEvidence" }, { inputText: "Original question" })] });
+  const input = { canvasId, draftId, revision: 0, sessionId: "created", messageId: "exact-question" };
+  await expect(f.ui.act!({ id: "drafts.commit", value: JSON.stringify({ ...input, sessionId: "one", messageId: "u1" }) }, f.context)).rejects.toThrow("Exact compiled");
+  await f.ui.act!({ id: "drafts.commit", value: JSON.stringify(input) }, f.context);
+  await f.ui.act!({ id: "drafts.commit", value: JSON.stringify(input) }, f.context);
+  const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
+  const canvas = (await reopened.read()).nativeCanvases![0]!;
+  expect(canvas.drafts).toEqual([]);
+  expect(canvas.sessionIds).toEqual(["one", "created"]);
+  expect(canvas.positions).toContainEqual({ id: "created:exact-question", x: 420, y: 510 });
+  expect(canvas.references).toEqual([{ ...sources[0], target: "created:exact-question" }]);
+  expect(canvas.draftReceipts).toEqual([{ draftId, sessionId: "created", messageId: "exact-question", sources }]);
+  await expect(f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId, draftId, x: 420, y: 510, sources }) }, f.context)).rejects.toThrow("already submitted");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
 test("draft context refuses a canvas switch during history resolution", async () => {
   const f = await setup(), initial = await f.render("one"), canvasId = (initial.data as any).canvasId, draftId = randomUUID();
   await f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId, draftId, x: 0, y: 0, sources: [{ source: "one:u1", depth: "full", excluded: false }] }) }, f.context);
@@ -123,6 +396,25 @@ test("draft context refuses a canvas switch during history resolution", async ()
   });
   const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
   await expect(provider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId, revision: 0 }) } as never, f.context)).rejects.toThrow("Draft context changed");
+});
+
+test.each(["draft-source", "effective-reference"] as const)("draft compilation refuses %s edits during asynchronous history resolution", async edit => {
+  const f = await setup(); await f.render("one");
+  const canvasId = ((await f.render("two")).data as any).canvasId, draftId = randomUUID();
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("drafts.create", { canvasId, draftId, x: 0, y: 0, sources: [{ source: "two:u2", depth: "full", excluded: false }] });
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementationOnce(async (command, context) => {
+    if (edit === "draft-source") await act("drafts.patch", { canvasId, draftId, revision: 0, sources: [{ source: "one:u1", depth: "node", excluded: false }] });
+    else await act("references.set", { canvasId, references: [{ source: "one:u1", target: "two:u2", depth: "full", excluded: false }] });
+    return read(command, context);
+  });
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  await expect(provider.resolve!({ resourceId: JSON.stringify({ canvasId, draftId, revision: 0 }) } as never, f.context)).rejects.toThrow("Draft context changed");
+  const saved = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8")).nativeCanvases.find((canvas: { id: string }) => canvas.id === canvasId);
+  expect(saved.drafts).toHaveLength(1);
+  expect(saved.drafts[0].revision).toBe(edit === "draft-source" ? 1 : 0);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
 });
 
 test("public workbench role hooks use the shared catalog and mount the real native session", async () => {
@@ -314,11 +606,12 @@ test("material provenance links persist exact native questions, deduplicate and 
   const request = { id: f.ui.id, projectId: "p", sessionId: "one", locale: "en" };
   const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
   const attachmentId = "22222222-2222-4222-8222-222222222222", revision = "a".repeat(64);
+  let currentRevision = revision;
   const readHistory = f.history.execute.getMockImplementation()!;
   f.history.execute.mockImplementation(async (command, context) => {
     if (command.action === "material") {
       if (command.attachmentId !== attachmentId || context.projectId !== "p") throw new Error("Material source unavailable");
-      return { id: attachmentId, name: "Source.txt", mimeType: "text/plain", size: 10 } as never;
+      return { id: attachmentId, name: "Source.txt", mimeType: "text/plain", size: 10, attachment: { id: attachmentId }, text: "Original source", revision: currentRevision, truncated: false } as never;
     }
     return readHistory(command, context);
   });
@@ -327,6 +620,10 @@ test("material provenance links persist exact native questions, deduplicate and 
   const link = { canvasId: initial.canvasId, attachmentId, sessionId: "one", messageId: "u1", revision };
   await act("materials.link", link); await act("materials.link", link);
   expect(((await f.render("one")).data as any).materialSources).toEqual([{ attachmentId, sessionId: "one", messageId: "u1", revision }]);
+  expect(((await f.render("one")).data as any).materialDifferences).toEqual([]);
+  currentRevision = "b".repeat(64);
+  expect(((await f.render("one")).data as any).materialDifferences).toEqual([{ attachmentId, target: "one:u1", generatedRevision: revision, currentRevision, state: "changed" }]);
+  currentRevision = revision;
   const reopened = new CanvasStore(join(f.path, "canvas.json")); await reopened.initialize();
   expect((await reopened.read()).nativeCanvases?.[0]?.materialSources).toHaveLength(1);
   expect((await reopened.read()).nativeCanvases?.[0]?.materials?.[0]?.summary).toEqual({ state: "started", sessionId: "one", messageId: "u1" });
@@ -347,7 +644,12 @@ test("material provenance links persist exact native questions, deduplicate and 
   await act("materials.remove", { canvasId: initial.canvasId, attachmentId });
   expect((await reopened.read()).nativeCanvases?.[0]?.materialSources).toHaveLength(1);
   const refreshed = new CanvasStore(join(f.path, "canvas.json")); await refreshed.initialize();
-  expect((await refreshed.read()).nativeCanvases?.[0]?.materialSources).toEqual([]);
+  expect((await refreshed.read()).nativeCanvases?.[0]?.materialSources).toHaveLength(2);
+  await act("canvas.select", { canvasId: initial.canvasId });
+  expect(((await f.render("one")).data as any).materialDifferences).toEqual([
+    { attachmentId, target: "one:u1", generatedRevision: revision, state: "removed" },
+    { attachmentId, target: "two:u2", generatedRevision: revision, state: "removed" },
+  ]);
   expect(f.records.get("one")?.messages).toHaveLength(2);
   expect(f.scheduling.startRole).not.toHaveBeenCalled();
 });
@@ -536,24 +838,55 @@ test("independent material mentions resolve native evidence, revisions and canva
   const resource = { locale: "en", query: "", resourceId: found.items[0]!.id };
   const edits = await provider.execute!(resource, f.context);
   expect(edits[0]).toMatchObject({ type: "context", reference: { providerId: "modera.canvas.materials" } });
+  const equivalentMaterial = await provider.execute!({ ...resource, resourceId: JSON.stringify({ attachmentId, canvasId: data.canvasId }, null, 2) }, f.context);
+  expect(equivalentMaterial).toEqual(edits);
   const original = await provider.resolve!(resource, f.context);
   expect(Object.keys(original).sort()).toEqual(["revision", "text", "truncated"]);
   expect(original.text).toContain("Verified independent material.");
   expect(original.text).toContain(`Source revision: ${revision}`);
+  const draftId = randomUUID();
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId: data.canvasId, draftId, x: 10, y: 20, sources: [{ source: `standalone:${attachmentId}`, depth: "full", excluded: false }] }) }, f.context);
+  const draftProvider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const draftResource = { locale: "en", query: "", resourceId: JSON.stringify({ canvasId: data.canvasId, draftId, revision: 0 }) };
+  const compiledMaterial = await draftProvider.resolve!(draftResource, f.context);
+  expect(compiledMaterial.text).toContain("Verified independent material.");
+  expect(compiledMaterial.text).toContain(`Source revision: ${revision}`);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
   revision = "b".repeat(64);
+  expect((await draftProvider.resolve!(draftResource, f.context)).revision).not.toBe(compiledMaterial.revision);
   expect((await provider.resolve!(resource, f.context)).revision).not.toBe(original.revision);
   await expect(provider.resolve!(resource, { ...f.context, projectId: "other" })).rejects.toThrow("this project canvas");
   truncated = true;
+  await expect(draftProvider.resolve!(draftResource, f.context)).rejects.toThrow("incomplete");
   await expect(provider.resolve!(resource, f.context)).rejects.toThrow("incomplete");
   truncated = false; text = " ";
   await expect(provider.resolve!(resource, f.context)).rejects.toThrow("incomplete");
   text = "x".repeat(40000);
+  await expect(draftProvider.resolve!(draftResource, f.context)).rejects.toThrow("budget");
   await expect(provider.resolve!(resource, f.context)).rejects.toThrow("budget");
   text = "valid"; returnedId = "018e2264-2d1b-4cb7-b277-1e6132e800d1";
+  await expect(draftProvider.resolve!(draftResource, f.context)).rejects.toThrow("incomplete");
   await expect(provider.resolve!(resource, f.context)).rejects.toThrow("incomplete");
   returnedId = attachmentId;
+  await f.ui.act!({ id: "drafts.patch", value: JSON.stringify({ canvasId: data.canvasId, draftId, revision: 0, sources: [{ source: `standalone:${attachmentId}`, depth: "node", excluded: true }] }) }, f.context);
+  const readsBeforeExcluded = f.history.execute.mock.calls.length;
+  const excludedMaterial = await draftProvider.resolve!({ ...draftResource, resourceId: JSON.stringify({ canvasId: data.canvasId, draftId, revision: 1 }) }, f.context);
+  expect(excludedMaterial.text).toBe("");
+  expect(f.history.execute.mock.calls).toHaveLength(readsBeforeExcluded);
   await f.ui.act!({ id: "materials.remove", value: JSON.stringify({ canvasId: data.canvasId, attachmentId }) }, f.context, request);
   await expect(provider.resolve!(resource, f.context)).rejects.toThrow("unavailable");
+  const excludedAfterRemoval = await draftProvider.resolve!({ ...draftResource, resourceId: JSON.stringify({ canvasId: data.canvasId, draftId, revision: 1 }) }, f.context);
+  expect(excludedAfterRemoval.text).toBe("");
+  expect(f.history.execute.mock.calls).toHaveLength(readsBeforeExcluded);
+  const patch = (sources: unknown[], revision = 1) => f.ui.act!({ id: "drafts.patch", value: JSON.stringify({ canvasId: data.canvasId, draftId, revision, sources }) }, f.context);
+  await expect(patch([{ source: `standalone:${attachmentId}`, depth: "full", excluded: false }])).rejects.toThrow("source unavailable");
+  await expect(patch([{ source: `standalone:${randomUUID()}`, depth: "node", excluded: true }])).rejects.toThrow("source unavailable");
+  await patch([{ source: `standalone:${attachmentId}`, depth: "full", excluded: true }]);
+  const editedExcluded = await draftProvider.resolve!({ ...draftResource, resourceId: JSON.stringify({ canvasId: data.canvasId, draftId, revision: 2 }) }, f.context);
+  expect(editedExcluded.text).toBe("");
+  expect(f.history.execute.mock.calls).toHaveLength(readsBeforeExcluded);
+  await patch([], 2);
+  expect(((await f.render()).data as any).drafts.find((draft: { id: string }) => draft.id === draftId)).toMatchObject({ revision: 3, sources: [] });
   expect(await readFile(join(f.path, "canvas.json"), "utf8")).not.toContain("Verified independent");
   expect(f.scheduling.startRole).not.toHaveBeenCalled();
 });
@@ -589,6 +922,222 @@ test("automatic linked follow-up retains a blocking reference when attachment ev
   await expect(fixture.module!.composer![0]!.resolve!({ locale: "en", query: "", resourceId: JSON.stringify({ canvasId: data.canvasId, sessionId: "two", messageId: "u2" }) }, fixture.context)).rejects.toThrow("Native attachment context");
 });
 
+test("node mentions and follow-up context reject mismatched attachment identities", async () => {
+  const f = await setup();
+  const original = f.history.execute.getMockImplementation()!;
+  let returnedId = "wrong-file";
+  f.history.execute.mockImplementation(async (command, context) => {
+    if (command.action === "attachment") return { attachment: { id: returnedId, name: "Evidence.txt" }, text: "EXACT_ATTACHMENT_EVIDENCE", revision: "a".repeat(64), truncated: false } as unknown as HistoryConversationPage;
+    const page = await original(command, context);
+    return { ...page, messages: page.messages.map(message => message.id === "u1" ? { ...message, attachments: [{ id: "expected-file", name: "Evidence.txt" }] } : message) };
+  });
+  const view = await f.render("one");
+  expect(view.conversationView!.followupContexts![0]!.reference.revision).toBe("unavailable");
+  const request = { locale: "en", query: "", resourceId: JSON.stringify({ canvasId: (view.data as any).canvasId, sessionId: "one", messageId: "u1" }) };
+  const provider = f.module!.composer![0]!;
+  await expect(provider.execute!(request, f.context)).rejects.toThrow("identity changed");
+  await expect(provider.resolve!(request, f.context)).rejects.toThrow("identity changed");
+  returnedId = "expected-file";
+  expect((await provider.resolve!(request, f.context)).text).toContain("EXACT_ATTACHMENT_EVIDENCE");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("automatic layout persists missing native positions without overriding manual coordinates or adding undo entries", async () => {
+  const f = await setup();
+  const data = (await f.render("one")).data as any;
+  const act = (id: string, value: unknown) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("positions.scoped", { canvasId: data.canvasId, value: [{ id: "one:u1", x: 100, y: 200 }] });
+  const before = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8")).nativeCanvases[0];
+  await act("positions.ensure", { canvasId: data.canvasId, value: [{ id: "one:u1", x: 900, y: 900 }] });
+  let saved = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8")).nativeCanvases[0];
+  expect(saved.positions).toEqual(before.positions);
+  expect(saved.undoDisplay).toEqual(before.undoDisplay);
+  await expect(act("positions.ensure", { canvasId: data.canvasId, value: [{ id: "two:u2", x: 1, y: 2 }] })).rejects.toThrow("source unavailable");
+  await act("positions.scoped", { canvasId: data.canvasId, value: [] });
+  const undoBefore = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8")).nativeCanvases[0].undoDisplay;
+  await act("positions.ensure", { canvasId: data.canvasId, value: [{ id: "one:u1", x: 350, y: 640 }] });
+  saved = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8")).nativeCanvases[0];
+  expect(saved.positions).toEqual([{ id: "one:u1", x: 350, y: 640 }]);
+  expect(saved.undoDisplay).toEqual(undoBefore);
+  const restarted = await activate(f.host);
+  expect(((await restarted!.ui![0]!.render({ id: f.ui.id, projectId: "p", sessionId: "", locale: "en" }, f.context)).data as any).positions).toEqual(saved.positions);
+});
+
+test.each(["manual", "archive"] as const)("automatic layout respects concurrent %s changes during native history reads", async mode => {
+  const f = await setup();
+  const data = (await f.render("one")).data as any;
+  const original = f.history.execute.getMockImplementation()!;
+  let changed = false;
+  f.history.execute.mockImplementation(async (command, context) => {
+    const result = await original(command, context);
+    if (!changed) {
+      changed = true;
+      const value = mode === "manual" ? { canvasId: data.canvasId, value: [{ id: "one:u1", x: 750, y: 840 }] } : { canvasId: data.canvasId, archived: true };
+      await f.ui.act!({ id: mode === "manual" ? "positions.scoped" : "canvas.archive", value: JSON.stringify(value) }, f.context);
+    }
+    return result;
+  });
+  const write = f.ui.act!({ id: "positions.ensure", value: JSON.stringify({ canvasId: data.canvasId, value: [{ id: "one:u1", x: 80, y: 80 }] }) }, f.context);
+  if (mode === "manual") await write;
+  else await expect(write).rejects.toThrow("Canvas changed");
+  const canvas = JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8")).nativeCanvases.find((item: { id: string }) => item.id === data.canvasId);
+  expect(canvas.positions).toEqual(mode === "manual" ? [{ id: "one:u1", x: 750, y: 840 }] : []);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("node resolution covers only full ancestor bodies represented in the same captured graph", async () => {
+  const f = await setup();
+  f.records.set("three", { projectId: "p", messages: [{ id: "u3", role: "user", text: "Earlier ancestor" }] });
+  const canvasId = ((await f.render("one")).data as any).canvasId;
+  await f.render("two"); await f.render("three");
+  const node = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  const resolve = (sessionId: string, messageId: string) => node.resolve!({ locale: "en", query: "", resourceId: JSON.stringify({ canvasId, sessionId, messageId }) }, f.context);
+  const save = (depth: "full" | "node") => f.ui.act!({ id: "references.set", value: JSON.stringify({ canvasId, references: [{ source: "three:u3", target: "one:u1", depth: "full", excluded: false }, { source: "one:u1", target: "two:u2", depth, excluded: false }] }) }, f.context);
+  await save("node");
+  const shallow = await resolve("two", "u2") as import("@modera/contracts").ComposerResolvedContext;
+  expect(shallow.text).toContain("First question");
+  expect(shallow.text).not.toContain("Earlier ancestor");
+  expect(shallow.consumedReferences).toBeUndefined();
+  await save("full");
+  const ancestor = await resolve("one", "u1"), earlier = await resolve("three", "u3");
+  const full = await resolve("two", "u2") as import("@modera/contracts").ComposerResolvedContext;
+  expect(full.text).toContain("Earlier ancestor");
+  expect(full.consumedReferences).toHaveLength(2);
+  expect(full.consumedReferences).toEqual(expect.arrayContaining([
+    { providerId: node.id, resourceId: JSON.stringify({ canvasId, sessionId: "one", messageId: "u1" }), revision: ancestor.revision },
+    { providerId: node.id, resourceId: JSON.stringify({ canvasId, sessionId: "three", messageId: "u3" }), revision: earlier.revision },
+  ]));
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("mention merging deduplicates graph roots and preserves explicit edge scope", async () => {
+  const f = await setup();
+  await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const draftId = randomUUID();
+  const act = (id: string, value: unknown) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("drafts.create", { canvasId: data.canvasId, draftId, x: 100, y: 100, sources: [{ source: "one:u1", depth: "node", excluded: true }] });
+  const references = [];
+  for (const [sessionId, messageId] of [["one", "u1"], ["two", "u2"]]) {
+    const resourceId = JSON.stringify({ canvasId: data.canvasId, sessionId, messageId });
+    const value = await f.module!.composer![0]!.resolve!({ locale: "en", query: "", resourceId }, f.context);
+    references.push({ providerId: "modera.canvas.nodes", resourceId, revision: value.revision });
+  }
+  await act("drafts.references", { canvasId: data.canvasId, draftId, revision: 0, references: [...references, references[1]] });
+  const merged = ((await f.render()).data as any).drafts[0];
+  expect(merged).toMatchObject({ revision: 1, sources: [{ source: "one:u1", depth: "node", excluded: true }, { source: "two:u2", depth: "full", excluded: false }] });
+  await act("drafts.references", { canvasId: data.canvasId, draftId, revision: 1, references });
+  expect(((await f.render()).data as any).drafts[0]).toEqual(merged);
+  await expect(act("drafts.references", { canvasId: data.canvasId, draftId, revision: 1, references: [{ ...references[0], revision: "0".repeat(64) }] })).rejects.toThrow("revision changed");
+  expect(((await f.render()).data as any).drafts[0]).toEqual(merged);
+  await act("drafts.references", { canvasId: data.canvasId, draftId, revision: 1, references: [] });
+  expect(((await f.render()).data as any).drafts[0]).toMatchObject({ revision: 2, sources: [{ source: "one:u1", depth: "node", excluded: true }], mentions: [] });
+  await act("drafts.references", { canvasId: data.canvasId, draftId, revision: 2, references: [] });
+  expect(((await f.render()).data as any).drafts[0].revision).toBe(2);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("draft mention pins survive persistence and reject changed body before capture, while excluded sources stay editable", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  const draftId = randomUUID(), resourceId = JSON.stringify({ canvasId, sessionId: "one", messageId: "u1" });
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("drafts.create", { canvasId, draftId, x: 100, y: 100, sources: [] });
+  const node = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  const body = await node.resolve!({ locale: "en", query: "", resourceId }, f.context);
+  await act("drafts.references", { canvasId, draftId, revision: 0, references: [{ providerId: node.id, resourceId, revision: body.revision }] });
+  const restored = new CanvasStore(join(f.path, "canvas.json"));
+  await restored.initialize();
+  const stored = await restored.read();
+  expect(stored.nativeCanvases?.find(item => item.id === canvasId)?.drafts?.[0]?.mentions?.[0]).toMatchObject({ source: "one:u1", introduced: true, revision: body.revision });
+  f.records.get("one")!.messages[1]!.text = "Changed source body";
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  const beforeReads = f.history.execute.mock.calls.length;
+  await expect(provider.resolve!({ locale: "en", query: "", resourceId: JSON.stringify({ canvasId, draftId, revision: 1 }) }, f.context)).rejects.toThrow("Mention source revision changed");
+  expect(f.history.execute.mock.calls.length - beforeReads).toBe(1);
+  const afterFailure = new CanvasStore(join(f.path, "canvas.json"));
+  await afterFailure.initialize();
+  expect((await afterFailure.read()).nativeCanvases?.find(item => item.id === canvasId)?.contextCaptures ?? []).toEqual([]);
+  await act("drafts.patch", { canvasId, draftId, revision: 1, sources: [{ source: "one:u1", depth: "node", excluded: true }] });
+  const excluded = await provider.resolve!({ locale: "en", query: "", resourceId: JSON.stringify({ canvasId, draftId, revision: 2 }) }, f.context);
+  expect(excluded.text).toBe("");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test.each(["switch", "newer-draft", "cancel"])("mention sync rejects %s during native source reads without overwriting newer metadata", async mode => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId, draftId = randomUUID();
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("drafts.create", { canvasId, draftId, x: 100, y: 100, sources: [] });
+  const node = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  const resourceId = JSON.stringify({ canvasId, sessionId: "one", messageId: "u1" });
+  const pin = await node.resolve!({ locale: "en", query: "", resourceId }, f.context);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementationOnce(async (command, context) => {
+    if (mode === "switch") await act("canvas.create", { title: "Other" });
+    if (mode === "newer-draft") await act("drafts.patch", { canvasId, draftId, revision: 0, x: 200 });
+    if (mode === "cancel") await act("drafts.cancel", { canvasId, draftId, revision: 0 });
+    return read(command, context);
+  });
+  await expect(act("drafts.references", { canvasId, draftId, revision: 0, references: [{ providerId: node.id, resourceId, revision: pin.revision }] })).rejects.toThrow("Draft context changed while merging mentions");
+  const restored = new CanvasStore(join(f.path, "canvas.json"));
+  await restored.initialize();
+  const saved = await restored.read(), canvas = saved.nativeCanvases!.find(item => item.id === canvasId)!;
+  if (mode === "cancel") {
+    expect(canvas.drafts).toEqual([]);
+    expect(canvas.cancelledDraftIds).toContain(draftId);
+  } else expect(canvas.drafts).toEqual([{ id: draftId, x: mode === "newer-draft" ? 200 : 100, y: 100, revision: mode === "newer-draft" ? 1 : 0, sources: [] }]);
+  if (mode === "switch") {
+    expect(saved.activeCanvases!.find(item => item.projectId === "p")!.canvasId).not.toBe(canvasId);
+    expect(saved.nativeCanvases!.find(item => item.id !== canvasId)!.drafts ?? []).toEqual([]);
+  }
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("material mention raw revisions block draft capture and excluded references do not reread the file", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId, draftId = randomUUID();
+  const attachmentId = "33333333-3333-4333-8333-333333333333";
+  let revision = "a".repeat(64);
+  const read = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => command.action === "material" ? ({ id: attachmentId, name: "Pinned.txt", attachment: { id: attachmentId, name: "Pinned.txt" }, text: "Stable parsed material body", revision, truncated: false } as never) : read(command, context));
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("materials.auto", { canvasId, enabled: false });
+  await act("materials.add", { canvasId, attachmentIds: [attachmentId], x: 0, y: 0 });
+  await act("drafts.create", { canvasId, draftId, x: 100, y: 100, sources: [] });
+  const material = f.module!.composer!.find(item => item.id === "modera.canvas.materials")!;
+  const resourceId = JSON.stringify({ canvasId, attachmentId });
+  const pin = await material.resolve!({ locale: "en", query: "", resourceId }, f.context);
+  await act("drafts.references", { canvasId, draftId, revision: 0, references: [{ providerId: material.id, resourceId, revision: pin.revision }] });
+  revision = "b".repeat(64);
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  await expect(provider.resolve!({ locale: "en", query: "", resourceId: JSON.stringify({ canvasId, draftId, revision: 1 }) }, f.context)).rejects.toThrow("Mention source revision changed");
+  const afterFailure = new CanvasStore(join(f.path, "canvas.json"));
+  await afterFailure.initialize();
+  expect((await afterFailure.read()).nativeCanvases?.find(item => item.id === canvasId)?.contextCaptures ?? []).toEqual([]);
+  await act("drafts.patch", { canvasId, draftId, revision: 1, sources: [{ source: `standalone:${attachmentId}`, depth: "full", excluded: true }] });
+  const reads = f.history.execute.mock.calls.filter(([command]) => command.action === "material").length;
+  const excluded = await provider.resolve!({ locale: "en", query: "", resourceId: JSON.stringify({ canvasId, draftId, revision: 2 }) }, f.context);
+  expect(excluded.text).toBe("");
+  expect(f.history.execute.mock.calls.filter(([command]) => command.action === "material")).toHaveLength(reads);
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test("removing an unavailable mention does not reread its deleted native source or execute", async () => {
+  const f = await setup(), canvasId = ((await f.render("one")).data as any).canvasId;
+  const draftId = randomUUID(), resourceId = JSON.stringify({ canvasId, sessionId: "one", messageId: "u1" });
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  await act("drafts.create", { canvasId, draftId, x: 100, y: 100, sources: [] });
+  const node = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  const body = await node.resolve!({ locale: "en", query: "", resourceId }, f.context);
+  await act("drafts.references", { canvasId, draftId, revision: 0, references: [{ providerId: node.id, resourceId, revision: body.revision }] });
+  f.records.delete("one");
+  const beforeReads = f.history.execute.mock.calls.length;
+  await act("drafts.references", { canvasId, draftId, revision: 1, references: [] });
+  expect(f.history.execute.mock.calls.length).toBe(beforeReads);
+  const restored = new CanvasStore(join(f.path, "canvas.json"));
+  await restored.initialize();
+  expect((await restored.read()).nativeCanvases?.find(item => item.id === canvasId)?.drafts?.[0]).toMatchObject({ revision: 2, sources: [], mentions: [] });
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
 test("a continuation drop positions the next real child without creating a synthetic session or question", async () => {
   const fixture = await setup();
   const initial = (await fixture.render("one")).data as any;
@@ -620,6 +1169,9 @@ test("node references resolve native evidence with revision changes and project 
   const request = { locale: "en", query: "", resourceId: result.items[0]!.id };
   const edits = await provider.execute!(request, fixture.context);
   expect(edits[0]).toMatchObject({ type: "context", reference: { providerId: "modera.canvas.nodes" } });
+  const identity = JSON.parse(request.resourceId);
+  const equivalentNode = await provider.execute!({ ...request, resourceId: JSON.stringify({ messageId: identity.messageId, sessionId: identity.sessionId, canvasId: identity.canvasId }, null, 2) }, fixture.context);
+  expect(equivalentNode).toEqual(edits);
   const original = await provider.resolve!(request, fixture.context);
   expect(Object.keys(original).sort()).toEqual(["revision", "text", "truncated"]);
   expect(original.text).toContain("Original answer");
@@ -726,6 +1278,28 @@ test("reference restore rejects concurrent layout changes without overwriting th
   expect(latest.positions).toEqual([{ id: "one:u1", x: 30, y: 40 }]);
 });
 
+test.each(["switch", "archive", "newer-reference"] as const)("reference save rejects %s during native evidence reads", async reason => {
+  const f = await setup(); await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context);
+  const edge = { source: "one:u1", target: "two:u2", depth: "node", excluded: false };
+  const original = f.history.execute.getMockImplementation()!;
+  let changed = false;
+  f.history.execute.mockImplementation(async (command, context) => {
+    if (!changed) {
+      changed = true;
+      if (reason === "switch") await act("canvas.create", { title: "Other" });
+      if (reason === "archive") await act("canvas.archive", { canvasId: data.canvasId, archived: true });
+      if (reason === "newer-reference") await act("references.set", { canvasId: data.canvasId, references: [{ ...edge, depth: "full" }] });
+    }
+    return original(command, context);
+  });
+  await expect(act("references.set", { canvasId: data.canvasId, references: [edge] })).rejects.toThrow("Canvas changed");
+  const saved = new CanvasStore(join(f.path, "canvas.json")); await saved.initialize();
+  const canvas = (await saved.read()).nativeCanvases!.find(item => item.id === data.canvasId)!;
+  expect(canvas.references ?? []).toEqual(reason === "newer-reference" ? [{ ...edge, depth: "full" }] : []);
+});
+
 test.each(["starting", "running", "pause-requested", "paused"] as const)("reference edits and restore wait for %s native execution", async status => {
   const f = await setup(); await f.render("one");
   const data = (await f.render("two")).data as any;
@@ -739,6 +1313,44 @@ test.each(["starting", "running", "pause-requested", "paused"] as const)("refere
   await expect(act("display.undo", { canvasId: data.canvasId })).rejects.toThrow("Wait for native execution");
   await expect(act("references.set", { canvasId: data.canvasId, references: [] })).rejects.toThrow("Wait for native execution");
   expect(await readFile(join(f.path, "canvas.json"), "utf8")).toBe(saved);
+});
+
+test.each(["starting", "running", "pause-requested", "paused"] as const)("running context remains blocked without warning on independent branches during %s", async status => {
+  const f = await setup(); await f.render("one");
+  const data = (await f.render("two")).data as any;
+  const original = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => ({ ...await original(command, context), ...(command.sessionId === "one" ? { run: { status, startMessageId: "u1" } } : {}) }));
+  const view = await f.render();
+  expect((view.data as any).warnings).toEqual([]);
+  expect(view.conversationView!.followupContexts!.find(item => item.sessionId === "one")!.reference.revision).toBe("unavailable");
+  expect(view.conversationView!.followupContexts!.find(item => item.sessionId === "two")!.reference.revision).not.toBe("unavailable");
+  const provider = f.module!.composer!.find(item => item.id === "modera.canvas.nodes")!;
+  await expect(provider.resolve!({ resourceId: JSON.stringify({ canvasId: data.canvasId, sessionId: "one", messageId: "u1" }) } as never, f.context)).rejects.toThrow("Wait for native execution");
+  const draftId = randomUUID();
+  await f.ui.act!({ id: "drafts.create", value: JSON.stringify({ canvasId: data.canvasId, draftId, x: 0, y: 0, sources: [{ source: "one:u1", depth: "node", excluded: false }] }) }, f.context);
+  const draftProvider = f.module!.composer!.find(item => item.id === "modera.canvas.drafts")!;
+  await expect(draftProvider.resolve!({ resourceId: JSON.stringify({ canvasId: data.canvasId, draftId, revision: 0 }) } as never, f.context)).rejects.toThrow("Wait for native execution");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
+});
+
+test.each(["starting", "running", "pause-requested", "paused"] as const)("independent reference editing and restore remain available during %s execution", async status => {
+  const f = await setup(); await f.render("one"); await f.render("two");
+  f.records.set("three", { projectId: "p", messages: [{ id: "u3", role: "user", text: "Independent question" }] });
+  const data = (await f.render("three")).data as any;
+  const request = { id: f.ui.id, projectId: "p", sessionId: "three", locale: "en" };
+  const act = (id: string, value: object) => f.ui.act!({ id, value: JSON.stringify(value) }, f.context, request);
+  const original = f.history.execute.getMockImplementation()!;
+  f.history.execute.mockImplementation(async (command, context) => ({ ...await original(command, context), ...(command.sessionId === "one" ? { run: { status, startMessageId: "u1" } } : {}) }));
+  const edge = { source: "two:u2", target: "three:u3", depth: "node", excluded: false };
+  await act("references.set", { canvasId: data.canvasId, references: [edge] });
+  const references = async () => JSON.parse(await readFile(join(f.path, "canvas.json"), "utf8")).nativeCanvases.find((canvas: { id: string }) => canvas.id === data.canvasId).references;
+  expect(await references()).toEqual([edge]);
+  await act("display.undo", { canvasId: data.canvasId });
+  expect(await references()).toEqual([]);
+  await act("display.redo", { canvasId: data.canvasId });
+  expect(await references()).toEqual([edge]);
+  await expect(act("references.set", { canvasId: data.canvasId, references: [edge, { ...edge, source: "one:u1" }] })).rejects.toThrow("Wait for native execution");
+  expect(f.scheduling.startRole).not.toHaveBeenCalled();
 });
 
 test("reference restore validates new native structural edges and rejects a cycle atomically", async () => {

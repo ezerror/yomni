@@ -105,7 +105,7 @@ export type PluginUiNode =
 
 export interface PluginUiView {
   /** Read-only content presence for a host-owned conversation workbench empty state. */
-  conversationView?: { hasContent: boolean; workspaceKey?: string; composerDrafts?: readonly { id: string; revision: number; reference: import("./composer").ComposerContextReference }[]; followupContexts?: readonly { sessionId: string; messageId: string; reference: import("./composer").ComposerContextReference }[] };
+  conversationView?: { hasContent: boolean; workspaceKey?: string; composerDrafts?: readonly { id: string; revision: number; reference: import("./composer").ComposerContextReference; consumedReferences?: readonly import("./composer").ComposerConsumedReference[] }[]; followupContexts?: readonly { sessionId: string; messageId: string; reference: import("./composer").ComposerContextReference }[] };
   /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
   audioInput?: {
     ready: boolean;
@@ -140,7 +140,7 @@ export interface PluginUiDescriptor {
   workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files" | "network"; order?: number; locales?: import("./localization").MetadataLocales };
   /** Opt-in alternate view of the current native conversation. Workbench frontend only.
    * The host owns the view switch and passes the same project/session identity. */
-  conversationView?: { title: string; placement?: "conversation" | "workbench"; materials?: boolean; materialDropAction?: string; sessionMountAction?: string; nativeRequests?: boolean; roleTasks?: boolean; locales?: import("./localization").MetadataLocales };
+  conversationView?: { title: string; placement?: "conversation" | "workbench"; materials?: boolean; materialDropAction?: string; sessionMountAction?: string; nativeRequests?: boolean; nativeComposer?: boolean; draftCommitAction?: string; draftStageAction?: string; followupStageAction?: string; draftReferencesAction?: string; roleTasks?: boolean; locales?: import("./localization").MetadataLocales };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */
   stageId?: string;
   /** Plugin-owned immersive conversation presentation. */

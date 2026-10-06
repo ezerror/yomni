@@ -95,3 +95,36 @@ it("prepares an edited user turn without its old answer or later history", async
   await expect(service.fork(id, "p", "a1", clone, async () => {}, "invalid")).rejects.toThrow("Invalid edited");
   await expect(service.fork(id, "p", "u1", clone, async () => {}, " ")).rejects.toThrow("Invalid edited");
 });
+
+it.each(["mismatch", "budget"])("rejects invalid compiled edits before attachment side effects (%s)", async reason => {
+  const id = "source" as SessionId;
+  const source: Conversation = { id, projectId: "p", title: "source", createdAt: "now", updatedAt: "now",
+    messages: [{ id: "u", role: "user", contextMode: "compiled", contextInput: "Original",
+      content: reason === "mismatch" ? "Other original" : "Original\n\nEvidence", createdAt: "now",
+      attachments: [{ id: "attachment", name: "notes.txt", size: 1, mimeType: "text/plain" }] }] };
+  const save = vi.fn();
+  const clone = vi.fn();
+  const remove = vi.fn();
+  const service = new ConversationService({ list: async () => [source], get: async () => source, save });
+  await expect(service.fork(id, "p", "u", clone, remove, reason === "budget" ? "x".repeat(100000) : "New"))
+    .rejects.toThrow(reason === "budget" ? "budget" : "does not match");
+  expect(clone).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("native compiled edit queues new original input with exact generation evidence, without changing the source", async () => {
+  const id = "source" as SessionId;
+  const original: Conversation = { id, projectId: "p", title: "source", createdAt: "now", updatedAt: "now", messages: [
+    { id: "user", role: "user", content: "Original\n\n[Context: graph]\nSOURCE_EVIDENCE", contextMode: "compiled", contextInput: "Original", createdAt: "now" },
+    { id: "answer", role: "assistant", content: "Old answer", createdAt: "now" },
+  ] };
+  const records = new Map([[id, original]]);
+  const service = new ConversationService({ list: async () => [...records.values()], get: async key => records.get(key) ?? null, save: async value => { records.set(value.id, value); } });
+  const branch = await service.fork(id, "p", "user", vi.fn(), async () => {}, "Edited");
+  expect(branch.messages).toEqual([]);
+  expect(branch.pendingInputs![0]).toMatchObject({ content: "Edited\n\n[Context: graph]\nSOURCE_EVIDENCE", contextMode: "compiled", contextInput: "Edited" });
+  expect(branch.pendingInputs![0]!.id).not.toBe("user");
+  expect(branch.branchedFrom).toMatchObject({ sessionId: id, messageId: "user", inheritedMessageCount: 0 });
+  expect(records.get(id)).toEqual(original);
+});
