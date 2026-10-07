@@ -359,10 +359,13 @@ try {
     const worktree = await window.modera.plugins.uiRequest(request("modera.worktree.workbench"));
     const workflow = await window.modera.plugins.uiRequest(request("modera.workflow.workbench"));
     const draft = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "create", value: "调查现状；实施修复；验证结果" } });
-    const selector = draft.children.find(node => node.type === "select");
+    const selector = draft.children.find(node => node.type === "select" && node.action === "setModel");
     if (!selector?.options[1]) throw new Error("Workflow model selector missing");
     const selected = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "setModel", value: JSON.stringify({ context: selector.context, value: selector.options[1].value }) } });
-    return { worktree, workflow, draft, selected, selectedValue: selector.options[1].value };
+    const kindSelector = selected.children.filter(node => node.type === "select" && node.action === "setStepKind")[1];
+    if (!kindSelector) throw new Error("Workflow approval selector missing");
+    const approval = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "setStepKind", value: JSON.stringify({ context: kindSelector.context, value: "approval" }) } });
+    return { worktree, workflow, draft, selected, approval, selectedValue: selector.options[1].value };
   }, projectId);
   assert.match(JSON.stringify(newWorkbenches.worktree), /自动命名的本地任务分支/);
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
@@ -371,6 +374,7 @@ try {
   assert.match(JSON.stringify(newWorkbenches.draft), /下移/);
   assert.match(JSON.stringify(newWorkbenches.draft), /本步执行模型/);
   assert.ok(newWorkbenches.selected.children.some(node => node.type === "select" && node.value === newWorkbenches.selectedValue));
+  assert.match(JSON.stringify(newWorkbenches.approval), /保存确认条件/);
   await page.locator(".project-select").filter({ hasText: "kanban-fixture" }).click();
   await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作流", exact: true }).click();
   await expect(page.locator(".plugin-workbench .plugin-select select").first()).toBeVisible();
