@@ -215,8 +215,9 @@ const server = createServer(async (request, response) => {
       } else {
         assert.match(workflowInput, /WF_ALPHA_DONE/);
         assert.match(workflowInput, /WF_BETA_DONE/);
+        assert.doesNotMatch(workflowInput, /WF_ALPHA_REPORT|WF_BETA_REPORT/);
       }
-      const content = { alpha: "WF_ALPHA_DONE", beta: "WF_BETA_DONE", join: "WF_JOIN_DONE" }[workflowKind];
+      const content = { alpha: "WF_ALPHA_REPORT\n<handoff>WF_ALPHA_DONE</handoff>", beta: "WF_BETA_REPORT\n<handoff>WF_BETA_DONE</handoff>", join: "WF_JOIN_DONE" }[workflowKind];
       response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
       response.end(`data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
       return;
@@ -682,6 +683,8 @@ try {
   const nativeWorkflow = (await workflowView()).data.active;
   assert.deepEqual(nativeWorkflow.steps.map(step => step.state), ["completed", "completed", "completed"]);
   assert.deepEqual(workflowRequests.map(item => item.kind).sort(), ["alpha", "beta", "join"]);
+  assert.deepEqual(nativeWorkflow.steps.slice(0, 2).map(step => step.handoff), ["WF_ALPHA_DONE", "WF_BETA_DONE"]);
+  assert.ok(nativeWorkflow.steps[0].result.includes("WF_ALPHA_REPORT") && !nativeWorkflow.steps[0].result.includes("<handoff>"));
   for (const step of nativeWorkflow.steps) {
     assert.ok(step.target?.sessionId && step.runId, `Native Workflow step ${step.title} must keep its session and run`);
     const conversation = await page.evaluate(id => window.modera.conversations.get(id), step.target.sessionId);
@@ -1037,6 +1040,7 @@ try {
   await rm(join(worktreePath, "unfinished.txt"));
   const taskBranch = (await taskGit("branch", "--show-current")).stdout.trim();
   assert.match(taskBranch, /^modera\/task-[0-9a-f]{24}$/);
+  assert.equal(taskConversation.value.scheduledSource.workspace.branch, taskBranch);
   await page.getByRole("button", { name: "刷新任务状态" }).click();
   await expect(page.locator(".plugin-workbench")).toContainText(worktreeTitle);
   const worktreeAction = (id, value) => page.evaluate(({ projectId, id, value }) => window.modera.plugins.uiRequest({ id: "modera.worktree.workbench", projectId, sessionId: "", locale: "zh-CN", action: { id, value } }), { projectId, id, value });
