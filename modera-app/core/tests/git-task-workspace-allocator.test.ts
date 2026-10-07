@@ -10,7 +10,7 @@ const exec = promisify(execFile);
 const roots: string[] = [];
 afterEach(async () => { for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true }); });
 
-test("a task receives a detached checkout of the committed project without local changes", async () => {
+test("a task receives a named local branch at the committed project without local changes", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-worktree-test-"));
   roots.push(root);
   const source = join(root, "source");
@@ -30,5 +30,11 @@ test("a task receives a detached checkout of the committed project without local
   expect(await readFile(join(workspace.path, "file.txt"), "utf8")).toBe("committed");
   expect(await readFile(join(source, "file.txt"), "utf8")).toBe("local edit");
   const branch = await exec("git", ["-C", workspace.path, "branch", "--show-current"]);
-  expect(branch.stdout.trim()).toBe("");
+  expect(branch.stdout.trim()).toMatch(/^modera\/task-[0-9a-f]{24}$/);
+  const mainBranch = await git("branch", "--show-current");
+  expect(mainBranch.stdout.trim()).not.toBe(branch.stdout.trim());
+  const second = await allocator.allocate({ projectId: "project", owner: "modera.worktree", taskId: "two", workbenchId: "modera.worktree.workbench" });
+  const secondBranch = await exec("git", ["-C", second.path, "branch", "--show-current"]);
+  expect(secondBranch.stdout.trim()).toMatch(/^modera\/task-[0-9a-f]{24}$/);
+  expect(secondBranch.stdout.trim()).not.toBe(branch.stdout.trim());
 });

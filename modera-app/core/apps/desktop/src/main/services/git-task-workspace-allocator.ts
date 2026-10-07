@@ -30,10 +30,11 @@ export function gitTaskWorkspaceAllocator(
       const key = JSON.stringify([resolve(source), request.projectId, request.owner, request.taskId]);
       const id = createHash("sha256").update(key).digest("hex").slice(0, 24);
       const path = join(root, id);
+      const branch = `modera/task-${id}`;
       await mkdir(root, { recursive: true });
       if (await stat(path).then(() => true, () => false))
         throw new Error("Task worktree path already exists without a saved owner; inspect it before retrying");
-      await exec("git", ["-C", source, "worktree", "add", "--detach", path, "HEAD"], { timeout: 120_000 });
+      await exec("git", ["-C", source, "worktree", "add", "-b", branch, path, "HEAD"], { timeout: 120_000 });
       return { kind: "git-worktree", path };
     },
   };

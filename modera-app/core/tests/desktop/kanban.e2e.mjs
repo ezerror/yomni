@@ -364,7 +364,7 @@ try {
     const selected = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "setModel", value: JSON.stringify({ context: selector.context, value: selector.options[1].value }) } });
     return { worktree, workflow, draft, selected, selectedValue: selector.options[1].value };
   }, projectId);
-  assert.match(JSON.stringify(newWorkbenches.worktree), /不自动创建分支/);
+  assert.match(JSON.stringify(newWorkbenches.worktree), /自动命名的本地任务分支/);
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
   assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
   assert.match(JSON.stringify(newWorkbenches.draft), /在此步后添加/);
