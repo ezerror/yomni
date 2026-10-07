@@ -380,9 +380,43 @@ try {
   assert.match(JSON.stringify(newWorkbenches.approval), /保存确认条件/);
   await page.locator(".project-select").filter({ hasText: "kanban-fixture" }).click();
   await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作流", exact: true }).click();
-  await expect(page.locator(".plugin-workbench .plugin-select select").first()).toBeVisible();
-  await expect(page.locator(".plugin-workbench .plugin-form-multiline textarea").first()).toBeVisible();
-  await page.screenshot({ path: join(artifacts, "workflow-model-selector-desktop.png") });
+  await expect(page.locator(".plugin-workbench .plugin-frontend-surface")).toBeVisible();
+  await expect.poll(async () => application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot === "workbench" && state.view.title === "工作流" && state.view.data?.active)
+          return await view.executeJavaScript("document.querySelectorAll('.step-card').length === 3 && !!document.querySelector('.graph svg path') && !!document.querySelector('.inspector textarea')");
+      } catch { /* Wait for the workflow frontend to load. */ }
+    }
+    return false;
+  }), { timeout: 15000 }).toBe(true);
+  const graphAction = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot !== "workbench" || state.view.title !== "工作流" || !state.view.data?.active) continue;
+        return view.executeJavaScript(`(async () => {
+          const flow = (await window.moderaPlugin.snapshot()).view.data.active;
+          const before = flow.steps[1].dependsOn.includes(flow.steps[0].id);
+          const updated = await window.moderaPlugin.action("toggleDependency", JSON.stringify({ flowId: flow.id, stepId: flow.steps[1].id, prerequisiteId: flow.steps[0].id }));
+          return { before, after: updated.view.data.active.steps[1].dependsOn.includes(flow.steps[0].id) };
+        })()`);
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for action test");
+  });
+  assert.deepEqual(graphAction, { before: true, after: false });
+  const workflowPng = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot === "workbench" && state.view.title === "工作流" && state.view.data?.active) return (await view.capturePage()).toPNG().toString("base64");
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for screenshot");
+  });
+  await writeFile(join(artifacts, "workflow-graph.png"), Buffer.from(workflowPng, "base64"));
   assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);
