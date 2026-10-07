@@ -406,7 +406,7 @@ try {
       try {
         const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
         if (state?.slot === "workbench" && state.view.title === "工作流" && state.view.data?.active)
-          return await view.executeJavaScript("document.querySelectorAll('.step-card').length === 3 && !!document.querySelector('.graph svg path') && !!document.querySelector('.inspector textarea')");
+          return await view.executeJavaScript("document.querySelectorAll('.step-card').length === 3 && !!document.querySelector('.graph svg path') && !!document.querySelector('.inspector textarea') && document.querySelector('.guide')?.textContent.includes('共用当前项目目录')");
       } catch { /* Wait for the workflow frontend to load. */ }
     }
     return false;
