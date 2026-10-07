@@ -382,6 +382,10 @@ try {
   assert.ok(newWorkbenches.selected.children.some(node => node.type === "select" && node.value === newWorkbenches.selectedValue));
   assert.match(JSON.stringify(newWorkbenches.approval), /保存确认条件/);
   await page.locator(".project-select").filter({ hasText: "kanban-fixture" }).click();
+  await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作副本", exact: true }).click();
+  await expect(page.locator(".plugin-workbench")).toContainText("起点分支与提交");
+  await expect(page.locator(".plugin-workbench")).toContainText("创建并启动工作副本任务");
+  await page.screenshot({ path: join(artifacts, "worktree-draft-desktop.png") });
   await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作流", exact: true }).click();
   await expect(page.locator(".plugin-workbench .plugin-frontend-surface")).toBeVisible();
   await expect.poll(async () => application.evaluate(async ({ BrowserWindow }) => {
@@ -410,6 +414,28 @@ try {
     throw new Error("Workflow guest unavailable for action test");
   });
   assert.deepEqual(graphAction, { before: true, after: false });
+  const editedInstruction = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot !== "workbench" || state.view.title !== "工作流" || !state.view.data?.active) continue;
+        return view.executeJavaScript(`(async () => {
+          const form = document.querySelector('.inspector form[data-edit="editStep"]');
+          if (!form) throw new Error('Workflow instruction form missing');
+          form.querySelector('textarea').value = '桌面端已保存的验证要求';
+          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          for (let attempt = 0; attempt < 30; attempt++) {
+            const state = await window.moderaPlugin.snapshot();
+            if (state.view.data.active.steps.some(step => step.instruction === '桌面端已保存的验证要求')) return true;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          return false;
+        })()`);
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for form submission");
+  });
+  assert.equal(editedInstruction, true, "Workflow frontend form must save the edited instruction");
   const workflowPng = await application.evaluate(async ({ BrowserWindow }) => {
     for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
       try {
@@ -729,7 +755,7 @@ try {
   assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
-  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]);
+  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png");
   const report = {
     status: "passed", projectId, taskId, blockedTaskId,
     counts: {
