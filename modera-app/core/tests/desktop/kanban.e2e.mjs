@@ -372,6 +372,8 @@ try {
   }, projectId);
   assert.match(JSON.stringify(newWorkbenches.worktree), /自动命名的本地任务分支/);
   assert.ok(newWorkbenches.worktree.children.some(node => node.type === "select" && node.action === "setBase" && node.options.length), "Worktree must show a committed local base branch");
+  const worktreeCommand = await page.evaluate(projectId => window.modera.composer.call({ projectId, id: "modera.worktree.command", operation: "execute", request: { locale: "zh-CN", query: "修复登录页面" } }), projectId);
+  assert.match(JSON.stringify(worktreeCommand), /worktree_draft/);
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
   assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
   assert.match(JSON.stringify(newWorkbenches.draft), /在此步后添加/);
