@@ -488,9 +488,32 @@ try {
     throw new Error("Workflow guest unavailable for paged draft selection");
   });
   assert.equal(olderWorkflowOpened, true, "Workflow frontend must open a saved draft beyond the first page");
+  const quickDraftCreated = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot !== "workbench" || state.view.title !== "工作流") continue;
+        return view.executeJavaScript(`(async () => {
+          const form = document.querySelector('form[data-create]');
+          if (!form?.elements.title || !form.elements.steps) throw new Error('Named Workflow draft form missing');
+          form.elements.title.value = '发布检查';
+          form.elements.steps.value = '安全检查；产品检查';
+          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          for (let attempt = 0; attempt < 40; attempt++) {
+            const flow = (await window.moderaPlugin.snapshot()).view.data.active;
+            if (flow?.title === '发布检查') return flow.steps.map(step => step.title).join('；') === '安全检查；产品检查';
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          return false;
+        })()`);
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for named draft form");
+  });
+  assert.equal(quickDraftCreated, true, "Workflow quick draft must preserve its separate name and steps");
   const approvalFlow = await page.evaluate(async projectId => {
     const request = action => window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN", action });
-    const created = await request({ id: "create", value: "安全检查；产品检查" });
+    const created = await window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN" });
     const flow = created.data.active;
     if (!flow || flow.steps.length !== 2) throw new Error("Parallel approval draft missing");
     for (const step of flow.steps) await request({ id: "setStepKind", value: JSON.stringify({ context: JSON.stringify({ flowId: flow.id, stepId: step.id }), value: "approval" }) });
