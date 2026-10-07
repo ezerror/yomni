@@ -30,13 +30,19 @@ export function gitTaskWorkspaceAllocator(
     async allocate(request) {
       const source = await repository(request.projectId);
       if (!source) throw new Error("A Git project with a commit is required for a worktree");
+      if (request.baseCommit && !/^[0-9a-f]{40,64}$/i.test(request.baseCommit)) throw new Error("Invalid task base commit");
+      const base = request.baseCommit ?? "HEAD";
+      if (request.baseCommit) {
+        const verified = await exec("git", ["-C", source, "rev-parse", "--verify", `${base}^{commit}`], { timeout: 10_000 });
+        if (verified.stdout.trim().toLowerCase() !== base.toLowerCase()) throw new Error("Task base commit is unavailable in this repository");
+      }
       const id = taskId(source, request);
       const path = join(root, id);
       const branch = `modera/task-${id}`;
       await mkdir(root, { recursive: true });
       if (await stat(path).then(() => true, () => false))
         throw new Error("Task worktree path already exists without a saved owner; inspect it before retrying");
-      await exec("git", ["-C", source, "worktree", "add", "-b", branch, path, "HEAD"], { timeout: 120_000 });
+      await exec("git", ["-C", source, "worktree", "add", "-b", branch, path, base], { timeout: 120_000 });
       return { kind: "git-worktree", path };
     },
     async release(request, workspace) {

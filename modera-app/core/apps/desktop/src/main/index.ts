@@ -581,6 +581,7 @@ app.whenReady().then(async () => {
       const validated = await plugins.scheduling!.target!(target.projectId, fresh ? "" : target.sessionId, target.selection, target.authorizationProjectId);
       if (source && (typeof source.owner !== "string" || !source.owner || typeof source.taskId !== "string" || !source.taskId || source.taskId.length > 200 || typeof source.workbenchId !== "string" || !source.workbenchId || source.workbenchId.length > 200)) throw new Error("Invalid scheduled conversation source");
       if (source?.workspace !== undefined && source.workspace !== "git-worktree") throw new Error("Invalid task workspace request");
+      if (source?.baseCommit !== undefined && (source.workspace !== "git-worktree" || !/^[0-9a-f]{40,64}$/i.test(source.baseCommit))) throw new Error("Invalid task base commit");
       if (source?.conversationMode !== undefined && source.conversationMode !== "native") throw new Error("Invalid task conversation mode");
       const workspace = source?.workspace ? await scheduledWorkspaces.resolve(target.projectId, source) : undefined;
       if (workspace && workspace.path === projects.workspacePath(target.projectId)) throw new Error("Task worktree cannot be the shared project directory");
@@ -588,7 +589,7 @@ app.whenReady().then(async () => {
         if (!source?.owner) return;
         const current = await conversations.get(id);
         const retainedWorkspace = workspace ?? current?.scheduledSource?.workspace;
-        await runs.bindScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId, ...(retainedWorkspace ? { workspace: retainedWorkspace } : {}), ...(source.conversationMode ? { conversationMode: source.conversationMode } : {}) });
+        await runs.bindScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId, ...(retainedWorkspace ? { workspace: retainedWorkspace } : {}), ...(source.baseCommit ? { baseCommit: source.baseCommit } : {}), ...(source.conversationMode ? { conversationMode: source.conversationMode } : {}) });
       };
       if (validated.sessionId) { await markSource(validated.sessionId as import("@modera/contracts").SessionId); return validated; }
       const conversation = await conversations.create(target.projectId);

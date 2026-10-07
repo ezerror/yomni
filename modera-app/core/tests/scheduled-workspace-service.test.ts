@@ -24,6 +24,7 @@ test("task workspace allocation is deduplicated, persisted, reused after restart
     expect(allocate).toHaveBeenCalledWith({ projectId: "project", ...source });
     const conversation = await conversations.create("project");
     await conversations.setScheduledSource(conversation.id, { ...source, projectId: "project", workspace: first });
+    await expect(workspaces.resolve("project", { ...source, baseCommit: "a".repeat(40) })).rejects.toThrow("another base revision");
     expect(await conversations.scheduledWorkspace(conversation.id, "project")).toEqual(first);
     await expect(conversations.scheduledWorkspace(conversation.id, "other")).rejects.toThrow("another project");
     await expect(conversations.setScheduledSource(conversation.id, { ...source, projectId: "project", workspace: { ...first, path: directory } })).rejects.toThrow("another scheduled task");
@@ -97,5 +98,22 @@ test("archive keeps released task history and prevents allocation after restart"
     expect((await conversations.get(item.id))?.scheduledSource?.workspace?.released).toBe(true);
     await expect(new ScheduledWorkspaceService(conversations, backend).resolve("project", source)).rejects.toThrow("released");
     expect(release).toHaveBeenCalledOnce();
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("concurrent allocation cannot reuse one task identity with two base commits", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "modera-task-base-race-"));
+  try {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const allocate = vi.fn(async () => { await held; return { kind: "git-worktree" as const, path: directory }; });
+    const service = new ScheduledWorkspaceService({ list: async () => [], get: async () => null }, () => ({ available: () => true, allocate }));
+    const source = { owner: "plugin", taskId: "task", workbenchId: "plugin.board", baseCommit: "a".repeat(40) };
+    const first = service.resolve("project", source);
+    await expect(service.resolve("project", { ...source, baseCommit: "b".repeat(40) })).rejects.toThrow("another base revision");
+    release();
+    await first;
+    expect(allocate).toHaveBeenCalledOnce();
+    await expect(service.resolve("project", { ...source, baseCommit: "b".repeat(40) })).rejects.toThrow("another base revision");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

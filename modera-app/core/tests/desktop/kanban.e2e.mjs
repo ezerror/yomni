@@ -371,6 +371,7 @@ try {
     return { worktree, workflow, draft, selected, approval, selectedValue: selector.options[1].value };
   }, projectId);
   assert.match(JSON.stringify(newWorkbenches.worktree), /自动命名的本地任务分支/);
+  assert.ok(newWorkbenches.worktree.children.some(node => node.type === "select" && node.action === "setBase" && node.options.length), "Worktree must show a committed local base branch");
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
   assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
   assert.match(JSON.stringify(newWorkbenches.draft), /在此步后添加/);

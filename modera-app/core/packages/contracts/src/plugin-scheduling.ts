@@ -65,6 +65,8 @@ export interface ScheduledTaskSource {
   /** Ignored by the plugin API; bound to the calling plugin by the host. */
   readonly owner?: string;
   readonly workspace?: "git-worktree";
+  /** Pinned commit in the project repository to start an isolated task workspace from. */
+  readonly baseCommit?: string;
   /** Native chat and composer for task roles. An idle legacy source may be upgraded
    * with prepare(fresh=false); once native, it cannot be downgraded. */
   readonly conversationMode?: "native";

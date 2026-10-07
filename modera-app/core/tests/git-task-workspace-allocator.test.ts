@@ -54,3 +54,28 @@ test("a task receives a named local branch at the committed project without loca
   expect((await git("show-ref", "--verify", `refs/heads/${released.branch}`)).stdout.trim()).toContain(released.branch);
   expect(await readFile(join(source, "file.txt"), "utf8")).toBe("local edit");
 });
+
+test("a task can pin an existing project commit as its worktree starting point", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-worktree-base-test-"));
+  roots.push(root);
+  const source = join(root, "source");
+  await mkdir(source);
+  const git = (...args: string[]) => exec("git", ["-C", source, ...args]);
+  await git("init", "-q");
+  await git("config", "user.name", "Test");
+  await git("config", "user.email", "test@example.invalid");
+  await writeFile(join(source, "file.txt"), "first");
+  await git("add", "file.txt");
+  await git("commit", "-qm", "first");
+  const first = (await git("rev-parse", "HEAD")).stdout.trim();
+  await writeFile(join(source, "file.txt"), "second");
+  await git("add", "file.txt");
+  await git("commit", "-qm", "second");
+  const allocator = gitTaskWorkspaceAllocator(join(root, "tasks"), id => id === "project" ? source : undefined);
+  const request = { projectId: "project", owner: "modera.worktree", taskId: "old-base", workbenchId: "modera.worktree.workbench" };
+  await expect(allocator.allocate({ ...request, baseCommit: "not-a-commit" })).rejects.toThrow("Invalid task base commit");
+  await expect(allocator.allocate({ ...request, baseCommit: "0".repeat(40) })).rejects.toThrow();
+  const workspace = await allocator.allocate({ ...request, baseCommit: first });
+  expect(await readFile(join(workspace.path, "file.txt"), "utf8")).toBe("first");
+  expect((await exec("git", ["-C", workspace.path, "rev-parse", "HEAD"])).stdout.trim()).toBe(first);
+});

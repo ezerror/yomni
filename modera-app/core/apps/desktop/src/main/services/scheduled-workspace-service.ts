@@ -8,6 +8,7 @@ export interface ScheduledWorkspaceRequest {
   readonly owner: string;
   readonly taskId: string;
   readonly workbenchId: string;
+  readonly baseCommit?: string;
 }
 
 /** Host port only. A Git backend owns provisioning, revision choice, retention and cleanup. */
@@ -20,8 +21,8 @@ export interface ScheduledWorkspaceAllocator {
 
 /** Reuses task identity across fresh implementation/review/rework conversations. */
 export class ScheduledWorkspaceService {
-  private readonly pending = new Map<string, { workbenchId: string; promise: Promise<ScheduledTaskWorkspace> }>();
-  private readonly allocated = new Map<string, { workbenchId: string; workspace: ScheduledTaskWorkspace }>();
+  private readonly pending = new Map<string, { workbenchId: string; baseCommit: string | undefined; promise: Promise<ScheduledTaskWorkspace> }>();
+  private readonly allocated = new Map<string, { workbenchId: string; baseCommit: string | undefined; workspace: ScheduledTaskWorkspace }>();
   private readonly archiving = new Set<string>();
 
   constructor(
@@ -37,17 +38,19 @@ export class ScheduledWorkspaceService {
   async resolve(projectId: string, source: ScheduledTaskSource): Promise<ScheduledTaskWorkspace> {
     if (projectId === "independent" || !source.owner || !source.taskId || !source.workbenchId)
       throw new Error("Task worktree requires a project and host-bound task ownership");
-    const request: ScheduledWorkspaceRequest = { projectId, owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId };
+    const request: ScheduledWorkspaceRequest = { projectId, owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, ...(source.baseCommit ? { baseCommit: source.baseCommit } : {}) };
     const key = JSON.stringify([projectId, request.owner, request.taskId]);
     if (this.archiving.has(key)) throw new Error("Task workspace archive is in progress");
     const saved = await Promise.all((await this.conversations.list(projectId)).map(item => this.conversations.get(item.id)));
     const prior = saved.filter(item => item?.scheduledSource?.owner === request.owner && item.scheduledSource.taskId === request.taskId);
     if (prior.some(item => item!.scheduledSource!.workbenchId !== request.workbenchId)) throw new Error("Task workspace belongs to another workbench");
+    if (prior.some(item => item!.scheduledSource!.baseCommit !== request.baseCommit)) throw new Error("Task workspace belongs to another base revision");
     if (prior.some(item => item!.scheduledSource!.workspace?.released)) throw new Error("Task workspace was released and cannot be reused");
     const existing = this.pending.get(key) ?? this.allocated.get(key);
     if (existing && existing.workbenchId !== request.workbenchId) throw new Error("Task workspace belongs to another workbench");
+    if (existing && existing.baseCommit !== request.baseCommit) throw new Error("Task workspace belongs to another base revision");
     const operation = this.pending.get(key)?.promise ?? this.allocate(key, request);
-    this.pending.set(key, { workbenchId: request.workbenchId, promise: operation });
+    this.pending.set(key, { workbenchId: request.workbenchId, baseCommit: request.baseCommit, promise: operation });
     try {
       return structuredClone(await operation);
     } finally {
@@ -116,7 +119,7 @@ export class ScheduledWorkspaceService {
       (item.scheduledSource.owner !== request.owner || item.scheduledSource.taskId !== request.taskId));
     if (reused || [...this.allocated].some(([otherKey, other]) => otherKey !== key && other.workspace.path === workspace.path))
       throw new Error("Task worktree is already owned by another task");
-    this.allocated.set(key, { workbenchId: request.workbenchId, workspace });
+    this.allocated.set(key, { workbenchId: request.workbenchId, baseCommit: request.baseCommit, workspace });
     return workspace;
   }
 }
