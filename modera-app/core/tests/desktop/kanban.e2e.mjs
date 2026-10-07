@@ -363,6 +363,8 @@ try {
   assert.match(JSON.stringify(newWorkbenches.worktree), /不自动创建分支/);
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
   assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
+  assert.match(JSON.stringify(newWorkbenches.draft), /在此步后添加/);
+  assert.match(JSON.stringify(newWorkbenches.draft), /下移/);
   assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);
