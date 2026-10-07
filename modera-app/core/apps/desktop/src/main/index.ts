@@ -609,6 +609,7 @@ app.whenReady().then(async () => {
     },
     inspect: (target, runId, owner) => runs.inspectScheduledTarget(target, runId, owner),
     startRole: (owner, target, role, prompt, signal, options) => runs.startScheduledRole(owner, target, role, prompt, signal, options),
+    continueRole: (owner, target, previousRunId, prompt, signal) => runs.continueScheduledRole(owner, target, previousRunId, prompt, signal),
     stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),
     result: (owner, target, runId) => runs.scheduledRunResult(owner, target, runId),
     snapshot: (owner, target, runId) => runs.scheduledRunSnapshot(owner, target, runId),

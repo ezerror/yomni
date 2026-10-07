@@ -2,11 +2,12 @@ import type { PluginSchedulingApi } from "@modera/contracts";
 import type { PluginRuntimeExtension } from "@modera/plugin-host";
 
 /** Owner is supplied by the extension, never by a plugin or its frontend. */
-export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "snapshot" | "inspect" | "workspace" | "archiveWorkspace"> & {
+export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "continueRole" | "stop" | "result" | "snapshot" | "inspect" | "workspace" | "archiveWorkspace"> & {
   workspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined>;
   archiveWorkspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<{ branch: string }>;
   snapshot?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["snapshot"]>>): ReturnType<NonNullable<PluginSchedulingApi["snapshot"]>>;
   startRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["startRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["startRole"]>>;
+  continueRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["continueRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["continueRole"]>>;
   stop?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["stop"]>>): ReturnType<NonNullable<PluginSchedulingApi["stop"]>>;
   result?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["result"]>>): ReturnType<NonNullable<PluginSchedulingApi["result"]>>;
   inspect(target: import("@modera/contracts").ScheduledRunTarget, runId?: string, owner?: string): ReturnType<PluginSchedulingApi["inspect"]>;
@@ -79,6 +80,11 @@ export function schedulingExtension(
               AbortSignal.any([signal, entry.controller!.signal]),
               options,
             ); } } : {}),
+          ...(!capabilities || capabilities.continueRole ? { continueRole: (target: import("@modera/contracts").ScheduledRunTarget, previousRunId: string, prompt: string, signal: AbortSignal) => {
+            const api = check(authorizationScope(target));
+            if (!api.continueRole) throw new Error("Role continuation unavailable");
+            return api.continueRole(entry.source.manifest.id, target, previousRunId, prompt, AbortSignal.any([signal, entry.controller!.signal]));
+          } } : {}),
           ...(!capabilities || capabilities.stop ? { stop: (target: import("@modera/contracts").ScheduledRunTarget, runId: string) => {
             const api = check(authorizationScope(target));
             if (!api.stop) throw new Error("Scheduled run stopping unavailable");

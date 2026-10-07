@@ -127,6 +127,8 @@ export interface PluginSchedulingApi {
     signal: AbortSignal,
     options?: ScheduledRoleOptions,
   ): Promise<StartedRun>;
+  /** Continue an exact failed role run in its owner-bound task conversation, retaining history and role policy. */
+  continueRole?(target: ScheduledRunTarget, previousRunId: string, prompt: string, signal: AbortSignal): Promise<StartedRun>;
   /** Cancels only this owner's exact run in a prepared task-owned conversation. */
   stop?(target: ScheduledRunTarget, runId: string): Promise<void>;
   /** Unknown/replaced run IDs return unknown with empty text. */

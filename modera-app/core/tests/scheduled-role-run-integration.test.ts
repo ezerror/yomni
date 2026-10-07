@@ -15,7 +15,7 @@ const owner = "modera.kanban";
 const selection = { profileId: "profile", model: "test", reasoningEffort: "medium" as const };
 const role: DelegateDefinition = { id: "worker", name: "Worker", prompt: "ROLE_POLICY_MARKER", tools: ["read_fixture"] };
 
-async function harness(mode: "success" | "stall" | "denied" | "tokens" | "question" | "report" = "success", isolated = false, nativeMode = true) {
+async function harness(mode: "success" | "stall" | "denied" | "tokens" | "question" | "report" | "fail-once" = "success", isolated = false, nativeMode = true) {
   await builtPlugin("default-agent");
   const directory = await mkdtemp(join(tmpdir(), "modera-role-run-"));
   const repository = new JsonConversationRepository(directory);
@@ -68,6 +68,7 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
   const adapter: ModelAdapter = {
     async *stream(request) {
       requests.push(request);
+      if (mode === "fail-once" && requests.length === 1) throw new Error("Fixture transient model failure");
       if (mode === "stall") {
         await new Promise<void>(resolve => {
           if (request.signal.aborted) resolve();
@@ -118,6 +119,7 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
     },
     inspect: (target, runId, plugin) => service.inspectScheduledTarget(target, runId, plugin),
     startRole: (...args) => service.startScheduledRole(...args),
+    continueRole: (...args) => service.continueScheduledRole(...args),
     stop: (...args) => service.stopScheduledRun(...args),
     result: (...args) => service.scheduledRunResult(...args),
     snapshot: (...args) => service.scheduledRunSnapshot(...args),
@@ -143,6 +145,26 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
     },
   };
 }
+
+test("owner-bound role continuation keeps the failed conversation and rejects stale run identities", async () => {
+  const h = await harness("fail-once");
+  try {
+    const first = await h.api.startRole(h.target, role, "Original task", h.lifetime.signal);
+    expect((await h.settle(first.runId)).outcome).toBe("failed");
+    const before = (await h.conversations.get(h.target.sessionId as SessionId))!;
+    await expect(h.service.continueScheduledRole("other-plugin", h.target, first.runId, "Try again", h.lifetime.signal)).rejects.toThrow();
+    await expect(h.api.continueRole!(h.target, "wrong-run", "Try again", h.lifetime.signal)).rejects.toThrow("current failed role run");
+    const second = await h.api.continueRole!(h.target, first.runId, "Use the previous context and finish", h.lifetime.signal);
+    expect(second.runId).not.toBe(first.runId);
+    expect((await h.settle(second.runId)).outcome).toBe("completed");
+    const after = (await h.conversations.get(h.target.sessionId as SessionId))!;
+    expect(after.id).toBe(before.id);
+    expect(after.messages.some(message => message.content === "Original task")).toBe(true);
+    expect(after.messages.some(message => message.content === "Use the previous context and finish")).toBe(true);
+    expect(JSON.stringify(h.requests.at(-1)?.messages)).toContain("ROLE_POLICY_MARKER");
+    await expect(h.api.continueRole!(h.target, first.runId, "Try again", h.lifetime.signal)).rejects.toThrow("current failed role run");
+  } finally { await h.dispose(); }
+});
 
 test("compiled role followups exclude old history and checkpoints but retain native records and role policy", async () => {
   const h = await harness();

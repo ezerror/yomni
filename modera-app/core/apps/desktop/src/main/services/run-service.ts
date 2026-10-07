@@ -146,6 +146,42 @@ export class RunService {
       this.registry.release(sessionId, token);
     }
   }
+  async continueScheduledRole(
+    owner: string,
+    targetInput: import("@modera/contracts").ScheduledRunTarget,
+    previousRunId: string,
+    prompt: string,
+    signal: AbortSignal,
+  ): Promise<StartedRun> {
+    const target = structuredClone(targetInput);
+    const sessionId = target.sessionId as SessionId;
+    const scope = target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
+    const authorize = () => {
+      signal.throwIfAborted();
+      if (!this.canStartScheduledRole(owner, scope)) throw new Error("Scheduled role execution is unavailable in this scope");
+    };
+    authorize();
+    if (typeof previousRunId !== "string" || !previousRunId || typeof prompt !== "string" || !prompt.trim() || prompt.length > 100000)
+      throw new Error("Invalid role continuation");
+    const token = this.registry.reserve(sessionId, "continuing scheduled role");
+    if (!token) throw new HostError("CONFLICT", "run", "Role task is already starting", true);
+    try {
+      const conversation = await this.scheduling.owned(target, owner);
+      if (conversation.scheduledSource?.workspace?.released) throw new Error("Task workspace was released; this conversation cannot run again");
+      if (this.registry.hasActiveSession(sessionId) || conversation.run?.runId !== previousRunId || conversation.run.status !== "failed" || !conversation.delegateExecution)
+        throw new Error("Only the current failed role run can continue in this conversation");
+      const input: StartRunInput = {
+        projectId: target.projectId,
+        sessionId,
+        selection: conversation.delegateExecution.selection,
+        content: prompt.trim(),
+      };
+      authorize();
+      return await this.startReserved(input, undefined, token, true, signal, authorize);
+    } finally {
+      this.registry.release(sessionId, token);
+    }
+  }
   captureScheduledTarget(
     context: import("@modera/contracts").ToolContext,
   ): import("@modera/contracts").ScheduledRunTarget {
