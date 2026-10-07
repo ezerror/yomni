@@ -905,12 +905,19 @@ try {
   assert.equal(taskConversation.value.run.status, "completed");
   assert.equal(worktreeRequests.length, 1);
   await writeFile(join(worktreePath, worktreeFile), worktreeText);
+  await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作副本", exact: true }).click();
+  await page.getByRole("button", { name: "刷新任务状态" }).click();
+  const dirtyWorktreeView = await worktreeView();
+  assert.match(JSON.stringify(dirtyWorktreeView.children), /任务工作目录仍有未提交改动/);
+  assert.ok(!dirtyWorktreeView.children.some(node => node.type === "button" && node.action === "requestMerge"));
+  await expect(page.locator(".plugin-workbench")).toContainText("请打开任务会话检查并提交到当前任务分支");
+  await page.screenshot({ path: join(artifacts, "worktree-uncommitted-desktop.png") });
   const taskGit = (...args) => promisify(execFile)("git", args, { cwd: worktreePath, windowsHide: true });
   await taskGit("add", "--", worktreeFile);
   await taskGit("commit", "-m", "Fixture worktree delivery");
   const taskBranch = (await taskGit("branch", "--show-current")).stdout.trim();
   assert.match(taskBranch, /^modera\/task-[0-9a-f]{24}$/);
-  await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作副本", exact: true }).click();
+  await page.getByRole("button", { name: "刷新任务状态" }).click();
   await expect(page.locator(".plugin-workbench")).toContainText(worktreeTitle);
   const worktreeAction = (id, value) => page.evaluate(({ projectId, id, value }) => window.modera.plugins.uiRequest({ id: "modera.worktree.workbench", projectId, sessionId: "", locale: "zh-CN", action: { id, value } }), { projectId, id, value });
   const mergePreview = await worktreeAction("requestMerge", worktreeTask.value);
@@ -935,7 +942,7 @@ try {
   assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
-  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png", "workflow-parallel-approval-desktop.png", "worktree-merge-preview-desktop.png", "worktree-merged-desktop.png");
+  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png", "workflow-parallel-approval-desktop.png", "worktree-uncommitted-desktop.png", "worktree-merge-preview-desktop.png", "worktree-merged-desktop.png");
   const report = {
     status: "passed", projectId, taskId, blockedTaskId,
     counts: {
