@@ -11,6 +11,7 @@ const pluginsRoot = pluginPath("");
 /** The plugins that ship with the application. */
 const shipped = [
   "browser",
+  "canvas",
   "database",
   "default-agent",
   "luca-stage",

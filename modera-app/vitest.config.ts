@@ -10,6 +10,8 @@ if (
   );
 export default defineConfig({
   test: {
+    // Integration files build shared first-party dist/ directories in place.
+    fileParallelism: !withPlugins,
     include: withPlugins
       ? integration
       : ["core/tests/**/*.test.ts", "core/tests/**/*.test.mjs"],

@@ -23,6 +23,7 @@ async function setup(activationScope?: "global" | "scoped") {
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
+    tools: [{ id: "local_echo", title: "Echo", description: "Echo", inputSchema: { type: "object" }, requiredPermissions: [] }],
     ...(activationScope ? { activationScope } : {}),
   };
   await writeFile(join(directory, "plugin.json"), JSON.stringify(manifest));

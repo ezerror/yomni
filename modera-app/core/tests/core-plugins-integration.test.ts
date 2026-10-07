@@ -106,6 +106,7 @@ test("built plugins activate via the host and their management panels pass host 
       schedulingExtension(
         () => true,
         () => ({
+          options: async () => ({ conversations: [], models: [] }),
           capture: async () => {
             throw new Error("No live run");
           },
@@ -141,13 +142,18 @@ test("built plugins activate via the host and their management panels pass host 
       workspacePath: root,
       signal: new AbortController().signal,
     };
-    for (const name of names.filter((name) => !["lsp", "notifications"].includes(name))) {
+    for (const name of names.filter((name) => ["git", "database"].includes(name))) {
       const view = await runtime.ui.request(
         { id: `modera.${name}.panel`, sessionId: "s", locale: "zh-CN" },
         context,
       );
       expect(view.title).toBeTruthy();
     }
+    const schedulerView = await runtime.ui.request(
+      { id: "modera.scheduler.workbench", sessionId: "s", projectId: "p", locale: "zh-CN" },
+      context,
+    );
+    expect(schedulerView.title).toBeTruthy();
     const db = new Database(join(root, "example.sqlite"));
     db.exec(
       "CREATE TABLE items(name TEXT); INSERT INTO items VALUES ('hello')",

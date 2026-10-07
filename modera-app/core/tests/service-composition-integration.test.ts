@@ -18,7 +18,7 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
       const consumer = id === "example.consumer";
       const descriptor = { contract: "example.text", apiVersion: 1 };
       await writeFile(join(directory, "plugin.json"), JSON.stringify({ id, apiVersion: 1, version: "1.0.0", name: id, main: "index.cjs", permissions: [],
-        ...(consumer ? { consumes: { text: descriptor } } : { provides: { [id + ".text"]: descriptor } }) }));
+        ...(consumer ? { consumes: { text: descriptor }, tools: [{ id: "binding_echo", title: "Echo", description: "Echo", inputSchema: { type: "string" }, requiredPermissions: [] }] } : { provides: { [id + ".text"]: descriptor } }) }));
       await writeFile(join(directory, "index.cjs"), consumer ? `exports.activate = async host => ({tools:[{
         definition:{id:'binding_echo',title:'Echo',description:'Echo',inputSchema:{type:'string'},requiredPermissions:[]},
         execute:(input,context)=>host.services.text.call('run',input,context)

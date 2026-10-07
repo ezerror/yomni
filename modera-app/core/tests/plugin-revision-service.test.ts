@@ -23,6 +23,7 @@ const manifest = {
   version: "1.0.0",
   main: "dist/index.cjs",
   permissions: [],
+  tools: [{ id: "candidate_echo", title: "Echo", description: "Echo", inputSchema: { type: "object" }, requiredPermissions: [] }],
 };
 const sources = {
   "plugin.json": JSON.stringify(manifest),

@@ -115,6 +115,6 @@ describe("plugin directory scanning", () => {
       }
     }
     // Includes workbenches, role configuration and first-party theme frontends.
-    expect(frontends).toBe(16);
+    expect(frontends).toBe(17);
   }, 120_000);
 });

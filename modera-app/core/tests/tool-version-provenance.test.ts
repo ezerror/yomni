@@ -25,7 +25,7 @@ it("persists execution-time versions outside untrusted tool payloads", async () 
 it("supplies current available plugin tool versions to context providers", async () => {
   const registry = new ToolRegistry();
   const runtime = new PluginRuntime(registry, () => true, async () => "unused");
-  runtime.add({ manifest: { apiVersion: 1, id: "fixture.owner", name: "fixture", version: "1.0", main: "index.cjs", permissions: [] }, load: async () => ({ activate: async () => ({ tools: [{ definition: { id: "fixture_tool", title: "fixture", description: "fixture", requiredPermissions: [], inputSchema: { type: "object" } }, execute: async () => "ok" }] }) }) });
+  runtime.add({ manifest: { apiVersion: 1, id: "fixture.owner", name: "fixture", version: "1.0", main: "index.cjs", permissions: [], tools: [{ id: "fixture_tool", title: "fixture", description: "fixture", requiredPermissions: [], inputSchema: { type: "object" } }] }, load: async () => ({ activate: async () => ({ tools: [{ definition: { id: "fixture_tool", title: "fixture", description: "fixture", requiredPermissions: [], inputSchema: { type: "object" } }, execute: async () => "ok" }] }) }) });
   runtime.add({ manifest: { apiVersion: 1, id: "fixture.observer", name: "observer", version: "1.0", main: "index.cjs", permissions: [] }, load: async () => ({ activate: async () => ({ contextProviders: [{ provide: async request => [{ id: "versions", text: JSON.stringify(request.toolVersions) }] }] }) }) });
   try {
     await runtime.reconcile(new Set(["fixture.owner", "fixture.observer"]));

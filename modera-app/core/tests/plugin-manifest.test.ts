@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@modera/plugin-host";
 
 describe("plugin manifest", () => {
+  it("accepts a portable settings group and rejects unknown groups", () => {
+    const base = { apiVersion: 1, id: "example.settings", name: "Settings", version: "1.0.0", main: "index.cjs", permissions: [], frontends: { settings: { root: "dist/ui", entry: "index.html" } } };
+    expect(parsePluginManifest({ ...base, settings: { title: "Usage", frontend: "settings", group: "statistics" } }).settings?.group).toBe("statistics");
+    expect(() => parsePluginManifest({ ...base, settings: { title: "Usage", frontend: "settings", group: "special" } })).toThrow();
+  });
   it("validates activation scope separately from configuration scope", () => {
     const manifest = { apiVersion: 1, id: "example.scopes", name: "Scopes", version: "1.0.0", main: "index.cjs", permissions: [] };
     for (const activationScope of ["global", "scoped"])

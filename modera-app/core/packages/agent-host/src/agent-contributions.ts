@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type {
   ToolContext,
   ToolContribution,
@@ -364,6 +365,20 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
     if ((contributions?.tools?.length ?? 0) > 100)
       throw new Error("Too many plugin tools");
+    for (const tool of contributions?.tools ?? [])
+      if (!tool.definition.requiredPermissions.every((permission) =>
+        entry.source.manifest.permissions.includes(permission)))
+        throw new Error("Undeclared tool permission");
+    const declaredTools = entry.source.manifest.tools ?? [];
+    const activeTools = contributions?.tools ?? [];
+    if (
+      declaredTools.length !== activeTools.length ||
+      declaredTools.some((declared) => {
+        const matches = activeTools.filter((tool) => tool.definition.id === declared.id);
+        return matches.length !== 1 || !isDeepStrictEqual(matches[0]!.definition, declared);
+      })
+    )
+      throw new Error("Activated tools differ from manifest declarations");
     if (contributions?.runCompleted) {
       if (!entry.source.manifest.permissions.includes("runs.observe"))
         throw new Error("Undeclared run observation permission");

@@ -134,6 +134,7 @@ const manifestSchema = z.object({
     .optional(),
   settings: z
     .object({
+      group: z.enum(["workspace", "connections", "statistics"]).optional(),
       waitForReady: z.boolean().optional(),
       title: z.string().min(1).max(200),
       frontend: z.string().min(1).max(50),

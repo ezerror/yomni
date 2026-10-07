@@ -20,7 +20,7 @@ const tool: ToolContribution = {
   },
   execute: async (input) => input,
 };
-const source = (id: string, module: PluginModule): PluginSource => ({
+const source = (id: string, module: PluginModule, tools: PluginManifest["tools"] = []): PluginSource => ({
   manifest: {
     apiVersion: 1,
     id,
@@ -28,6 +28,7 @@ const source = (id: string, module: PluginModule): PluginSource => ({
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
+    tools,
   },
   load: async () => module,
 });
@@ -240,6 +241,17 @@ const service = (
   },
 });
 describe("PluginRuntime", () => {
+  it("rejects tools whose activated definitions differ from the manifest", async () => {
+    const registry = new ToolRegistry();
+    const runtime = new PluginRuntime(registry, () => true, async () => "storage");
+    runtime.add(source("example.changed", {
+      activate: async () => ({ tools: [{ ...tool, definition: { ...tool.definition, description: "Changed" } }] }),
+    }, [tool.definition]));
+    runtime.add(source("example.hidden", { activate: async () => ({ tools: [tool] }) }));
+    await runtime.reconcile(new Set(["example.changed", "example.hidden"]));
+    expect(runtime.list().every((entry) => entry.error?.includes("differ from manifest"))).toBe(true);
+    expect(registry.entries()).toHaveLength(0);
+  });
   it("loads lazily, applies project scope, and disposes tools and translations", async () => {
     const registry = new ToolRegistry();
     const dispose = vi.fn(async () => {});
@@ -258,7 +270,7 @@ describe("PluginRuntime", () => {
       async () => "storage",
     );
     runtime.add({
-      ...source("example.echo", { activate: async () => {} }),
+      ...source("example.echo", { activate: async () => {} }, [tool.definition]),
       load,
     });
     expect(load).not.toHaveBeenCalled();
@@ -351,7 +363,7 @@ describe("PluginRuntime", () => {
         activate: async () => ({
           tools: [{ ...tool, execute: async () => new Promise(() => {}) }],
         }),
-      }),
+      }, [tool.definition]),
     );
     await runtime.reconcile(new Set(["example.echo"]));
     const executor = new ToolExecutor(registry, async () => true);

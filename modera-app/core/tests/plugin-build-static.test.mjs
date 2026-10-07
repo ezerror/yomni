@@ -41,6 +41,7 @@ it("bundles worker dependencies instead of leaving them for the host", async () 
   await writeFile(join(root, "src/index.ts"), 'export const activate = () => ({});');
   await writeFile(join(root, "src/task.worker.ts"), 'import value from "worker-dep"; console.log(value);');
   await mkdir(join(root, "node_modules/worker-dep"), { recursive: true });
+  await writeFile(join(root, "node_modules/worker-dep/package.json"), '{"type":"commonjs"}');
   await writeFile(join(root, "node_modules/worker-dep/index.js"), 'module.exports = "WORKER_BUNDLED_MARKER";');
   await buildPlugin(root);
   const output = await readFile(join(root, "dist/task.worker.cjs"), "utf8");

@@ -166,14 +166,9 @@ export function SettingsPage({
       </AnimatedSidebarItem>
     );
   };
-  const workspacePages = pages.filter(
-    (page) =>
-      !["modera.usage", "modera.browser", "modera.websearch"].includes(page.id),
-  );
-  const connectionPages = pages.filter((page) =>
-    ["modera.browser", "modera.websearch"].includes(page.id),
-  );
-  const statisticsPages = pages.filter((page) => page.id === "modera.usage");
+  const workspacePages = pages.filter((page) => !page.group || page.group === "workspace");
+  const connectionPages = pages.filter((page) => page.group === "connections");
+  const statisticsPages = pages.filter((page) => page.group === "statistics");
 
   const sidebar = (
     <AnimatedSidebar className="settings-nav" aria-label={t("settings.sections")}>
