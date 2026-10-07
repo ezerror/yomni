@@ -592,7 +592,7 @@
 }
 .plugin-document.expandable:not(.expanded) .plugin-document-body {
   mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
-  white-space: normal;
+  white-space: pre-wrap;
 }
 .plugin-document.expanded .plugin-document-body {
   max-height: 320px;

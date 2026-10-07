@@ -127,7 +127,7 @@ const node: z.ZodType<unknown> = z.lazy(() =>
     z
       .object({
         type: z.literal("document"),
-        text: z.string().max(16000),
+        text: z.string().max(32000),
         previewText: z.string().max(4000).optional(),
         label: text.optional(),
         meta: text.optional(),

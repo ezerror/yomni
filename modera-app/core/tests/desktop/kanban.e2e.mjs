@@ -820,6 +820,9 @@ try {
   const mergePreview = await worktreeAction("requestMerge", worktreeTask.value);
   assert.match(JSON.stringify(mergePreview.children), /worktree-desktop-verified-delivery/);
   assert.match(JSON.stringify(mergePreview.children), /确认合并到项目分支/);
+  const previewDocument = mergePreview.children.find(node => node.type === "document" && node.label === "合并预览");
+  assert.match(previewDocument?.previewText ?? "", /展开查看任务提交、文件和完整差异/);
+  await page.locator(".plugin-document").filter({ hasText: "合并预览" }).getByRole("button", { name: "展开查看完整合并预览" }).click();
   await expect(page.locator(".plugin-workbench")).toContainText("worktree-desktop-verified-delivery");
   await page.screenshot({ path: join(artifacts, "worktree-merge-preview-desktop.png") });
   await worktreeAction("confirmMerge", worktreeTask.value);
