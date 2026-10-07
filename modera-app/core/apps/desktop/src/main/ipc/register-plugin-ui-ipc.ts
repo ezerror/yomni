@@ -109,6 +109,7 @@ export function registerPluginUiIpc(
       if (value.sessionId) {
         const conversation = await conversations.get(value.sessionId as SessionId);
         if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
+        if (conversation.scheduledSource?.workspace?.released) throw new Error("Task workspace was released; this conversation cannot use its composer");
         taskWorkspacePath = conversation.scheduledSource?.workspace?.path;
       }
       const workspacePath = taskWorkspacePath ?? projects.workspacePath(project.id, value.sessionId);
@@ -261,7 +262,7 @@ export function registerPluginUiIpc(
       {
         sessionId: conversation.id,
         projectId: project.id,
-        workspacePath: conversation.scheduledSource?.workspace?.path ?? await projects.ensureWorkspace(project.id, await conversations.workspaceSession(conversation.id, project.id)),
+        ...(!conversation.scheduledSource?.workspace?.released ? { workspacePath: conversation.scheduledSource?.workspace?.path ?? await projects.ensureWorkspace(project.id, await conversations.workspaceSession(conversation.id, project.id)) } : {}),
         runId: "user-interface",
         signal: AbortSignal.timeout(5000),
       },

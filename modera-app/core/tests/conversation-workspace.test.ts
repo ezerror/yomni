@@ -17,6 +17,8 @@ test("workspace projection distinguishes project, inherited independent and task
   expect(await f.read("independent", "session")).toEqual({ projectId: "independent", sessionId: "session", source: "session", path: "session/parent" });
   f.conversations.scheduledWorkspace.mockResolvedValue({ path: "task/worktree" } as never);
   expect(await f.read("independent", "session")).toEqual({ projectId: "independent", sessionId: "session", source: "task", path: "task/worktree" });
+  f.conversations.scheduledWorkspace.mockResolvedValue({ path: "task/worktree", released: true } as never);
+  expect(await f.read("independent", "session")).toEqual({ projectId: "independent", sessionId: "session", source: "task" });
 });
 
 test("unknown, deleted, cross-project and removed-during-read sessions cannot provide workspace paths", async () => {

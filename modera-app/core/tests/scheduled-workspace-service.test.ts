@@ -33,6 +33,12 @@ test("task workspace allocation is deduplicated, persisted, reused after restart
     await expect(restarted.resolve("project", { ...source, workbenchId: "plugin.other" })).rejects.toThrow("another workbench");
     await expect(restarted.resolve("project", { ...source, owner: "other" })).rejects.toThrow("unavailable");
     await expect(workspaces.resolve("project", { ...source, workbenchId: "plugin.other" })).rejects.toThrow("another workbench");
+    const released = { ...first, released: true as const };
+    await expect(conversations.setScheduledSource(conversation.id, { ...source, projectId: "project", workspace: released }, () => true)).rejects.toThrow("Stop the current run");
+    await conversations.setScheduledSource(conversation.id, { ...source, projectId: "project", workspace: released }, () => false);
+    expect(await conversations.scheduledWorkspace(conversation.id, "project")).toEqual(released);
+    await expect(workspaces.resolve("project", source)).rejects.toThrow("released");
+    await expect(restarted.resolve("project", source)).rejects.toThrow("released");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

@@ -19,7 +19,7 @@ export async function conversationWorkspace(
   if (!conversation || conversation.projectId !== projectId) throw new HostError("NOT_FOUND", "conversation-workspace", "Conversation workspace unavailable in this project", false);
   const task = await conversations.scheduledWorkspace(sessionId, projectId);
   const workspaceSession = await conversations.workspaceSession(sessionId, projectId);
-  const path = task?.path ?? projects.workspacePath(projectId, workspaceSession);
+  const path = task?.released ? undefined : task?.path ?? projects.workspacePath(projectId, workspaceSession);
   const current = await conversations.get(sessionId as SessionId);
   if (!current || current.projectId !== projectId) throw new HostError("INVALID_STATE", "conversation-workspace", "Conversation workspace changed", false);
   return { projectId, sessionId, source: task ? "task" : projectId === "independent" ? "session" : "project", ...(path ? { path } : {}) };

@@ -468,7 +468,11 @@ app.whenReady().then(async () => {
   const terminals = new TerminalService(
     surfaces,
     plugins,
-    async (id, sessionId) => (await conversations.scheduledWorkspace(sessionId, id))?.path ?? projects.workspacePath(id, await conversations.workspaceSession(sessionId, id))!,
+    async (id, sessionId) => {
+      const task = await conversations.scheduledWorkspace(sessionId, id);
+      if (task?.released) throw new Error("Task workspace was released; this conversation cannot run again");
+      return task?.path ?? projects.workspacePath(id, await conversations.workspaceSession(sessionId, id))!;
+    },
   );
   registerTerminal(terminals);
   registerDocumentProtocol(plugins, surfaces);
@@ -523,7 +527,11 @@ app.whenReady().then(async () => {
     },
     undefined,
     executor,
-    async (id, sessionId) => (await conversations.scheduledWorkspace(sessionId, id))?.path ?? projects.ensureWorkspace(id, await conversations.workspaceSession(sessionId, id)),
+    async (id, sessionId) => {
+      const task = await conversations.scheduledWorkspace(sessionId, id);
+      if (task?.released) throw new Error("Task workspace was released; this conversation cannot run again");
+      return task?.path ?? projects.ensureWorkspace(id, await conversations.workspaceSession(sessionId, id));
+    },
     attachments,
     (request) => plugins.collectContext(request),
     (request) => plugins.collectPromptSections(request),

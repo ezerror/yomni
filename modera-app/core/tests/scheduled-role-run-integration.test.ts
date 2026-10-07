@@ -564,6 +564,18 @@ test("role launch rejects unavailable policies, unowned sessions, and concurrent
   } finally { await h.dispose(); }
 });
 
+test("released task workspaces reject new role execution while retaining owner-bound inspection", async () => {
+  const h = await harness("success", true);
+  try {
+    const conversation = await h.conversations.get(h.target.sessionId as SessionId);
+    if (!conversation?.scheduledSource?.workspace) throw new Error("Task workspace missing");
+    await h.conversations.setScheduledSource(conversation.id, { ...conversation.scheduledSource, workspace: { ...conversation.scheduledSource.workspace, released: true } });
+    await expect(h.api.startRole(h.target, role, "Task", h.lifetime.signal)).rejects.toThrow("released");
+    expect(await h.service.scheduledTaskWorkspace(owner, h.target)).toMatchObject({ released: true });
+    expect(await h.api.result!(h.target, "missing-run")).toEqual({ outcome: "unknown", text: "" });
+  } finally { await h.dispose(); }
+});
+
 test.each(["signal", "disable"])("revocation during model validation prevents role execution (%s)", async reason => {
   const h = await harness();
   try {

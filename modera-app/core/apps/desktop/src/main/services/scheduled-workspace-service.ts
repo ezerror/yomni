@@ -37,6 +37,10 @@ export class ScheduledWorkspaceService {
       throw new Error("Task worktree requires a project and host-bound task ownership");
     const request: ScheduledWorkspaceRequest = { projectId, owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId };
     const key = JSON.stringify([projectId, request.owner, request.taskId]);
+    const saved = await Promise.all((await this.conversations.list(projectId)).map(item => this.conversations.get(item.id)));
+    const prior = saved.filter(item => item?.scheduledSource?.owner === request.owner && item.scheduledSource.taskId === request.taskId);
+    if (prior.some(item => item!.scheduledSource!.workbenchId !== request.workbenchId)) throw new Error("Task workspace belongs to another workbench");
+    if (prior.some(item => item!.scheduledSource!.workspace?.released)) throw new Error("Task workspace was released and cannot be reused");
     const existing = this.pending.get(key) ?? this.allocated.get(key);
     if (existing && existing.workbenchId !== request.workbenchId) throw new Error("Task workspace belongs to another workbench");
     const operation = this.pending.get(key)?.promise ?? this.allocate(key, request);

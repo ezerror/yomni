@@ -115,6 +115,7 @@ export class RunService {
     if (!token) throw new HostError("CONFLICT", "run", "Role task is already starting", true);
     try {
       const conversation = await this.scheduling.owned(target, owner);
+      if (conversation.scheduledSource?.workspace?.released) throw new Error("Task workspace was released; this conversation cannot run again");
       if (conversation.archived || conversation.run || conversation.messages.length || conversation.delegateExecution || conversation.delegationSource)
         throw new Error("Role execution requires a fresh task-owned conversation");
       const workspacePath = await this.workspacePath(target.projectId, sessionId);

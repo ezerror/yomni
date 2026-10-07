@@ -540,6 +540,11 @@ export class ConversationService {
       if (!current || current.deletedAt) throw new Error("Scheduled conversation unavailable");
       if (source.conversationMode !== undefined && source.conversationMode !== "native") throw new Error("Invalid task conversation mode");
       if (current.scheduledSource && (current.scheduledSource.owner !== source.owner || current.scheduledSource.taskId !== source.taskId || current.scheduledSource.workbenchId !== source.workbenchId || current.scheduledSource.projectId !== source.projectId || current.scheduledSource.workspace?.path !== source.workspace?.path || current.scheduledSource.workspace?.kind !== source.workspace?.kind)) throw new Error("Conversation belongs to another scheduled task");
+      if (current.scheduledSource?.workspace?.released !== source.workspace?.released) {
+        if (!current.scheduledSource?.workspace || !source.workspace) throw new Error("Task workspace state cannot change without its saved identity");
+        const busy = isBusy ? isBusy() : !!current.run && ["starting", "running", "pause-requested", "paused"].includes(current.run.status);
+        if (busy) throw new Error("Stop the current run before changing the task workspace state");
+      }
       if (current.scheduledSource && current.scheduledSource.conversationMode !== source.conversationMode) {
         if (current.scheduledSource.conversationMode !== undefined || source.conversationMode !== "native")
           throw new Error("Conversation belongs to another scheduled task presentation mode");
