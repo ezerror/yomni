@@ -159,6 +159,24 @@ try {
       ),
     )
     .toContain("Subagent fixture");
+  await guest(
+    "(() => { const description=document.querySelector('#editor').elements.namedItem('description'); description.value='未保存的草稿'; description.dispatchEvent(new Event('input',{bubbles:true})); [...document.querySelectorAll('#roles button')].find(button => button.querySelector('.role-name')?.textContent === '审查智能体').click(); [...document.querySelectorAll('#roles button')].find(button => button.querySelector('.role-name')?.textContent === '探索智能体').click(); })()",
+  );
+  await expect
+    .poll(() =>
+      guest(
+        "document.querySelector('#editor').elements.namedItem('description').value",
+      ),
+    )
+    .toBe("未保存的草稿");
+  await guest("document.querySelector('#discard').click()");
+  await expect
+    .poll(() =>
+      guest(
+        "document.querySelector('#editor').elements.namedItem('description').value",
+      ),
+    )
+    .toBe("只读探索与资料查证");
   await guest("document.querySelector('#add').click()");
   await guest(
     `(() => { const f = document.querySelector('#editor'); for (const [key,value] of Object.entries({id:'news_custom',name:'新闻智能体',description:'搜索新闻并核实来源',prompt:'Gather evidence using available read tools',maxSteps:'15',duration:'120',maxTokens:'10000'})) f.elements.namedItem(key).value=value; f.elements.namedItem('customModel').checked=true; f.elements.namedItem('profileId').value=${JSON.stringify(profile.id)}; f.elements.namedItem('model').value='test'; f.elements.namedItem('policy').value='custom'; f.elements.namedItem('tools').value='workspace_read'; f.dispatchEvent(new Event('change',{bubbles:true})); f.requestSubmit(); })()`,
@@ -166,12 +184,15 @@ try {
   await expect
     .poll(() => guest("document.querySelector('#message').innerText"))
     .toContain("已保存");
+  await expect
+    .poll(() => guest("document.querySelector('#role-summary').innerText"))
+    .toContain("指定 1 个工具");
   await guest(
     "document.querySelector('#editor').elements.namedItem('enabled').checked=false; document.querySelector('#editor').requestSubmit()",
   );
   await expect
     .poll(() => guest("document.querySelector('#roles').innerText"))
-    .toContain("新闻智能体 · 已停用");
+    .toContain("已停用");
   await guest(
     "document.querySelector('#editor').elements.namedItem('enabled').checked=true; document.querySelector('#editor').requestSubmit()",
   );
@@ -347,7 +368,7 @@ try {
     .poll(() => guest("document.querySelector('#roles').innerText"))
     .toContain("新闻智能体");
   await guest(
-    "[...document.querySelectorAll('#roles button')].find(button => button.textContent === '新闻智能体').click()",
+    "[...document.querySelectorAll('#roles button')].find(button => button.querySelector('.role-name')?.textContent === '新闻智能体').click()",
   );
   const recoveredConfig = await guest(
     "(() => { const f=document.querySelector('#editor');return {enabled:f.elements.namedItem('enabled').checked,profileId:f.elements.namedItem('profileId').value,model:f.elements.namedItem('model').value,tools:f.elements.namedItem('tools').value,maxSteps:f.elements.namedItem('maxSteps').value,duration:f.elements.namedItem('duration').value} })()",
