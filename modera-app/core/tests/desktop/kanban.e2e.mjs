@@ -27,6 +27,7 @@ const outputText = "kanban-desktop-verified-delivery\n";
 const worktreeTitle = "Worktree desktop delivery";
 const worktreeFile = "worktree-delivery.txt";
 const worktreeText = "worktree-desktop-verified-delivery\n";
+const worktreeCommitCommand = `git add -- ${worktreeFile}; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; git commit -m 'Fixture worktree delivery'`;
 const criterion = `${outputPath} contains kanban-desktop-verified-delivery`;
 const clarificationQuestion = "Confirm the output file and which existing files to preserve.";
 const clarificationAnswer = "Create only notes/kanban-result.txt; preserve README.md and all other existing files.";
@@ -76,6 +77,7 @@ const finalMessages = {
 
 const errors = [], serverErrors = [], requests = [], approvals = [];
 const worktreeRequests = [];
+const worktreeApprovals = [];
 const workflowRequests = [];
 let releaseWorkflowPair;
 const workflowPair = new Promise(resolve => { releaseWorkflowPair = resolve; });
@@ -185,8 +187,19 @@ const server = createServer(async (request, response) => {
     if (input.messages.some(message => message.role === "user" && textOf(message).includes(worktreeTitle))) {
       worktreeRequests.push(input);
       assert.equal(input.model, "kanban-fixture");
+      const create = input.messages.find(message => message.role === "tool" && message.tool_call_id === "kanban-worktree-create");
+      const commit = input.messages.find(message => message.role === "tool" && message.tool_call_id === "kanban-worktree-commit");
+      let delta;
+      if (!create) delta = toolDelta(input, "worktree", "create", "workspace_create", { path: worktreeFile, content: worktreeText });
+      else if (!commit) {
+        assertToolSuccess(create, "workspace_create");
+        delta = toolDelta(input, "worktree", "commit", "terminal_execute", { description: "提交工作副本任务改动", command: worktreeCommitCommand });
+      } else {
+        assertToolSuccess(commit, "terminal_execute");
+        delta = { content: "Task branch contains the committed and verified worktree delivery." };
+      }
       response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
-      response.end(`data: ${JSON.stringify({ choices: [{ delta: { content: "Task conversation ready for committed worktree delivery." }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
+      response.end(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: delta.tool_calls ? "tool_calls" : "stop" }] })}\n\ndata: [DONE]\n\n`);
       return;
     }
     const workflowInput = input.messages.filter(message => message.role === "user").map(textOf).at(-1) ?? "";
@@ -316,6 +329,21 @@ async function approveFixtureTools(task) {
       await page.locator(".mu-agent-tool-approval").getByRole("button", { name: "允许", exact: true }).click();
     } else await page.evaluate(id => window.modera.approvals.resolve(id, true, false), item.id);
     approvals.push({ id: item.id, sessionId: item.sessionId, runId: item.runId, name: item.call.name, input: item.call.input });
+  }
+}
+
+async function approveWorktreeTools() {
+  const pending = await page.evaluate(() => window.modera.approvals.list());
+  for (const item of pending) {
+    assert.ok(["workspace_create", "terminal_execute"].includes(item.call.name), `Unexpected Worktree approval: ${item.call.name}`);
+    const conversation = await page.evaluate(id => window.modera.conversations.get(id), item.sessionId);
+    assert.ok(conversation.ok, JSON.stringify(conversation));
+    assert.equal(conversation.value.scheduledSource.owner, "modera.worktree");
+    assert.equal(conversation.value.run.runId, item.runId);
+    if (item.call.name === "workspace_create") assert.deepEqual(item.call.input, { path: worktreeFile, content: worktreeText });
+    else assert.deepEqual(item.call.input, { description: "提交工作副本任务改动", command: worktreeCommitCommand });
+    await page.evaluate(id => window.modera.approvals.resolve(id, true, false), item.id);
+    worktreeApprovals.push({ name: item.call.name, sessionId: item.sessionId, runId: item.runId });
   }
 }
 
@@ -950,8 +978,9 @@ try {
   const worktreeView = () => page.evaluate(id => window.modera.plugins.uiRequest({ id: "modera.worktree.workbench", projectId: id, sessionId: "", locale: "zh-CN" }), projectId);
   await expect.poll(async () => {
     assert.deepEqual(serverErrors, []);
+    await approveWorktreeTools();
     return JSON.stringify((await worktreeView()).children);
-  }, { timeout: 30000 }).toContain(`${worktreeTitle} · 已完成`);
+  }, { timeout: 60000 }).toContain(`${worktreeTitle} · 已完成`);
   const worktreeReady = await worktreeView();
   const worktreeTask = worktreeReady.children.find(node => node.type === "button" && node.action === "showTask" && node.label.includes(worktreeTitle));
   const worktreeDocument = worktreeReady.children.find(node => node.type === "document" && node.label.includes(worktreeTitle));
@@ -963,8 +992,10 @@ try {
   assert.ok(taskConversation.ok, JSON.stringify(taskConversation));
   assert.equal(taskConversation.value.scheduledSource.owner, "modera.worktree");
   assert.equal(taskConversation.value.run.status, "completed");
-  assert.equal(worktreeRequests.length, 1);
-  await writeFile(join(worktreePath, worktreeFile), worktreeText);
+  assert.equal(worktreeRequests.length, 3);
+  assert.deepEqual(worktreeApprovals.map(item => item.name), ["workspace_create", "terminal_execute"]);
+  assert.equal((await readFile(join(worktreePath, worktreeFile), "utf8")).replace(/\r\n/g, "\n"), worktreeText);
+  await writeFile(join(worktreePath, "unfinished.txt"), "uncommitted fixture check\n");
   await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作副本", exact: true }).click();
   await page.getByRole("button", { name: "刷新任务状态" }).click();
   const dirtyWorktreeView = await worktreeView();
@@ -973,8 +1004,8 @@ try {
   await expect(page.locator(".plugin-workbench")).toContainText("请打开任务会话检查并提交到当前任务分支");
   await page.screenshot({ path: join(artifacts, "worktree-uncommitted-desktop.png") });
   const taskGit = (...args) => promisify(execFile)("git", args, { cwd: worktreePath, windowsHide: true });
-  await taskGit("add", "--", worktreeFile);
-  await taskGit("commit", "-m", "Fixture worktree delivery");
+  assert.match((await taskGit("log", "-1", "--format=%s")).stdout, /Fixture worktree delivery/);
+  await rm(join(worktreePath, "unfinished.txt"));
   const taskBranch = (await taskGit("branch", "--show-current")).stdout.trim();
   assert.match(taskBranch, /^modera\/task-[0-9a-f]{24}$/);
   await page.getByRole("button", { name: "刷新任务状态" }).click();
@@ -1020,7 +1051,7 @@ try {
     reportCalls,
     blocked: { taskId: blockedTaskId, runId: blockedTask.runs[0].runId, summary: blockedReason },
     reportRecovery: { taskId: recoveryTask.id, sessionId: recoveryRun.target.sessionId, previousRunId: recoveryRun.runId, runId: reportRecoveredRun.runId, attemptId: reportRecoveredRun.id, followUp: recoveryFollowUp },
-    worktreeDelivery: { sessionId: worktreeLink.sessionId, runId: taskConversation.value.run.runId, taskBranch, mergedCommit, file: worktreeFile, modelRequests: worktreeRequests.length },
+    worktreeDelivery: { sessionId: worktreeLink.sessionId, runId: taskConversation.value.run.runId, taskBranch, mergedCommit, file: worktreeFile, modelRequests: worktreeRequests.length, approvedTools: worktreeApprovals.map(item => item.name) },
     workflowApprovals: { flowId: approvalFlow.id, firstStepId: approvalFlow.first, secondStepId: approvalFlow.second, secondConfirmedBeforeFirst: true, completed: firstApprovalFinished },
     workflowNativeParallel: { flowId: nativeWorkflowId, steps: nativeWorkflow.steps.map(step => ({ title: step.title, sessionId: step.target.sessionId, runId: step.runId, result: step.result })), modelRequests: workflowRequests.length },
     phases: accepted.runs.map(run => ({ phase: run.phase, state: run.state, roleId: run.roleId, runId: run.runId, sessionId: run.target.sessionId, verdict: run.verdict, evidence: run.evidence ?? [], artifacts: run.artifacts ?? [] })),
