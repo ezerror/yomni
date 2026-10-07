@@ -22,10 +22,12 @@ export interface ScheduledWorkspaceAllocator {
 export class ScheduledWorkspaceService {
   private readonly pending = new Map<string, { workbenchId: string; promise: Promise<ScheduledTaskWorkspace> }>();
   private readonly allocated = new Map<string, { workbenchId: string; workspace: ScheduledTaskWorkspace }>();
+  private readonly archiving = new Set<string>();
 
   constructor(
-    private readonly conversations: Pick<ConversationService, "list" | "get">,
+    private readonly conversations: Pick<ConversationService, "list" | "get"> & Partial<Pick<ConversationService, "setScheduledSource">>,
     private readonly backend: () => ScheduledWorkspaceAllocator | undefined,
+    private readonly isBusy?: (sessionId: string) => boolean,
   ) {}
 
   async available(projectId: string): Promise<boolean> {
@@ -37,6 +39,7 @@ export class ScheduledWorkspaceService {
       throw new Error("Task worktree requires a project and host-bound task ownership");
     const request: ScheduledWorkspaceRequest = { projectId, owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId };
     const key = JSON.stringify([projectId, request.owner, request.taskId]);
+    if (this.archiving.has(key)) throw new Error("Task workspace archive is in progress");
     const saved = await Promise.all((await this.conversations.list(projectId)).map(item => this.conversations.get(item.id)));
     const prior = saved.filter(item => item?.scheduledSource?.owner === request.owner && item.scheduledSource.taskId === request.taskId);
     if (prior.some(item => item!.scheduledSource!.workbenchId !== request.workbenchId)) throw new Error("Task workspace belongs to another workbench");
@@ -50,6 +53,43 @@ export class ScheduledWorkspaceService {
     } finally {
       if (this.pending.get(key)?.promise === operation) this.pending.delete(key);
     }
+  }
+
+  /** Host-owned transaction. A failed Git release restores the marker while the path still exists. */
+  async archive(projectId: string, source: ScheduledWorkspaceRequest): Promise<{ branch: string }> {
+    if (projectId === "independent" || source.projectId !== projectId || !source.owner || !source.taskId || !source.workbenchId)
+      throw new Error("Task worktree requires host-bound ownership");
+    const key = JSON.stringify([projectId, source.owner, source.taskId]);
+    if (this.archiving.has(key) || this.pending.has(key)) throw new Error("Task workspace is already changing");
+    const backend = this.backend();
+    if (!backend?.release || !this.conversations.setScheduledSource) throw new Error("Task workspace archive is unavailable");
+    this.archiving.add(key);
+    try {
+      const saved = await Promise.all((await this.conversations.list(projectId)).map(item => this.conversations.get(item.id)));
+      const owned = saved.filter(item => item?.scheduledSource?.owner === source.owner && item.scheduledSource.taskId === source.taskId);
+      if (!owned.length || owned.some(item => item!.scheduledSource!.workbenchId !== source.workbenchId || item!.scheduledSource!.projectId !== projectId))
+        throw new Error("Task workspace belongs to another workbench or project");
+      const workspace = owned[0]!.scheduledSource?.workspace;
+      if (!workspace || workspace.released || owned.some(item => item!.scheduledSource!.workspace?.path !== workspace.path || item!.scheduledSource!.workspace?.released))
+        throw new Error("Task workspace is unavailable or already released");
+      if (owned.some(item => item!.run && !["completed", "cancelled", "failed", "interrupted"].includes(item!.run!.status) || this.isBusy?.(item!.id)))
+        throw new Error("Stop and verify every task run before archiving its workspace");
+      const marked: typeof owned = [];
+      try {
+        for (const item of owned) {
+          await this.conversations.setScheduledSource(item!.id, { ...item!.scheduledSource!, workspace: { ...workspace, released: true } }, () => this.isBusy?.(item!.id) ?? false);
+          marked.push(item);
+        }
+        const result = await backend.release(source, workspace);
+        this.allocated.delete(key);
+        return result;
+      } catch (error) {
+        if (await stat(workspace.path).then(() => true, () => false)) {
+          for (const item of marked.reverse()) await this.conversations.setScheduledSource(item!.id, item!.scheduledSource!, () => false);
+        }
+        throw error;
+      }
+    } finally { this.archiving.delete(key); }
   }
 
   private async validate(workspace: ScheduledTaskWorkspace): Promise<ScheduledTaskWorkspace> {

@@ -56,6 +56,9 @@ export class RunService {
   private readonly scheduling: SessionSchedulingService;
   private readonly agentResolver: RunAgentResolver;
   private readonly registry = new RunRegistry();
+  isSessionBusy(sessionId: string): boolean {
+    return this.registry.isStarting(sessionId as SessionId) || this.registry.hasActiveSession(sessionId as SessionId);
+  }
   async bindScheduledSource(sessionId: SessionId, source: NonNullable<import("@modera/contracts").Conversation["scheduledSource"]>): Promise<void> {
     const token = this.registry.reserve(sessionId, "binding scheduled task source");
     if (!token) throw new HostError("CONFLICT", "run", "Task conversation is already starting or being updated", true);

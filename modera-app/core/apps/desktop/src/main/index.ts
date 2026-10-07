@@ -553,7 +553,7 @@ app.whenReady().then(async () => {
     join(app.getPath("userData"), "task-worktrees"),
     projectId => projects.workspacePath(projectId),
   );
-  const scheduledWorkspaces = new ScheduledWorkspaceService(conversations, () => plugins.scheduledWorkspaceAllocator);
+  const scheduledWorkspaces = new ScheduledWorkspaceService(conversations, () => plugins.scheduledWorkspaceAllocator, sessionId => runs.isSessionBusy(sessionId));
   plugins.scheduling = {
     options: async (projectId) => {
       projects.get(projectId);
@@ -598,6 +598,14 @@ app.whenReady().then(async () => {
       return { ...validated, sessionId: conversation.id };
     },
     workspace: (owner, target) => runs.scheduledTaskWorkspace(owner, target),
+    archiveWorkspace: async (owner, target) => {
+      const workspace = await runs.scheduledTaskWorkspace(owner, target);
+      const conversation = await conversations.get(target.sessionId as import("@modera/contracts").SessionId);
+      const source = conversation?.scheduledSource;
+      if (!workspace || !source || source.owner !== owner || source.projectId !== target.projectId)
+        throw new Error("Task workspace is not owned by this plugin and project");
+      return scheduledWorkspaces.archive(target.projectId, { projectId: target.projectId, owner, taskId: source.taskId, workbenchId: source.workbenchId });
+    },
     inspect: (target, runId, owner) => runs.inspectScheduledTarget(target, runId, owner),
     startRole: (owner, target, role, prompt, signal, options) => runs.startScheduledRole(owner, target, role, prompt, signal, options),
     stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),

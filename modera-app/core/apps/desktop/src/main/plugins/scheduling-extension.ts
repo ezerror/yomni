@@ -2,8 +2,9 @@ import type { PluginSchedulingApi } from "@modera/contracts";
 import type { PluginRuntimeExtension } from "@modera/plugin-host";
 
 /** Owner is supplied by the extension, never by a plugin or its frontend. */
-export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "snapshot" | "inspect" | "workspace"> & {
+export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "snapshot" | "inspect" | "workspace" | "archiveWorkspace"> & {
   workspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined>;
+  archiveWorkspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<{ branch: string }>;
   snapshot?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["snapshot"]>>): ReturnType<NonNullable<PluginSchedulingApi["snapshot"]>>;
   startRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["startRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["startRole"]>>;
   stop?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["stop"]>>): ReturnType<NonNullable<PluginSchedulingApi["stop"]>>;
@@ -45,6 +46,11 @@ export function schedulingExtension(
             const api = check(authorizationScope(target));
             if (!api.workspace) throw new Error("Task workspace inspection unavailable");
             return api.workspace(entry.source.manifest.id, target);
+          } } : {}),
+          ...(!capabilities || capabilities.archiveWorkspace ? { archiveWorkspace: (target: import("@modera/contracts").ScheduledRunTarget) => {
+            const api = check(authorizationScope(target));
+            if (!api.archiveWorkspace) throw new Error("Task workspace archive unavailable");
+            return api.archiveWorkspace(entry.source.manifest.id, target);
           } } : {}),
           options: (projectId) => {
             const api = check(projectId);

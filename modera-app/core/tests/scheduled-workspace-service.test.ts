@@ -58,3 +58,44 @@ test("unavailable allocators, caller paths and workspaces shared by different ta
     await expect(shared.resolve("project", { ...source, taskId: "other" })).rejects.toThrow("another task");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test("archive marks every task conversation before release and restores markers when release fails", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "modera-task-archive-"));
+  try {
+    const values = new Map<SessionId, Conversation>();
+    const conversations = new ConversationService({ list: async () => [...values.values()], get: async id => values.get(id) ?? null, save: async value => { values.set(value.id, structuredClone(value)); } });
+    const source = { projectId: "project", owner: "plugin", taskId: "task", workbenchId: "plugin.board" };
+    const release = vi.fn(async () => {
+      expect((await conversations.list("project")).every(item => item.scheduledSource?.workspace?.released)).toBe(true);
+      throw new Error("dirty worktree");
+    });
+    const service = new ScheduledWorkspaceService(conversations, () => ({ available: () => true, allocate: async () => ({ kind: "git-worktree", path: directory }), release }));
+    const workspace = await service.resolve("project", source);
+    const first = await conversations.create("project");
+    const second = await conversations.create("project");
+    for (const item of [first, second]) await conversations.setScheduledSource(item.id, { ...source, workspace });
+    await expect(service.archive("project", source)).rejects.toThrow("dirty worktree");
+    expect(release).toHaveBeenCalledOnce();
+    for (const item of [first, second]) expect((await conversations.get(item.id))?.scheduledSource?.workspace?.released).toBeUndefined();
+    expect(await service.resolve("project", source)).toEqual(workspace);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("archive keeps released task history and prevents allocation after restart", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "modera-task-archive-success-"));
+  try {
+    const values = new Map<SessionId, Conversation>();
+    const conversations = new ConversationService({ list: async () => [...values.values()], get: async id => values.get(id) ?? null, save: async value => { values.set(value.id, structuredClone(value)); } });
+    const source = { projectId: "project", owner: "plugin", taskId: "task", workbenchId: "plugin.board" };
+    const release = vi.fn(async () => { await rm(directory, { recursive: true }); return { branch: "modera/task-123" }; });
+    const backend = () => ({ available: () => true, allocate: async () => ({ kind: "git-worktree" as const, path: directory }), release });
+    const service = new ScheduledWorkspaceService(conversations, backend);
+    const workspace = await service.resolve("project", source);
+    const item = await conversations.create("project");
+    await conversations.setScheduledSource(item.id, { ...source, workspace });
+    expect(await service.archive("project", source)).toEqual({ branch: "modera/task-123" });
+    expect((await conversations.get(item.id))?.scheduledSource?.workspace?.released).toBe(true);
+    await expect(new ScheduledWorkspaceService(conversations, backend).resolve("project", source)).rejects.toThrow("released");
+    expect(release).toHaveBeenCalledOnce();
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});

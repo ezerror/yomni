@@ -86,6 +86,8 @@ export interface PluginSchedulingApi {
   prepare?(target: ScheduledRunTarget, title: string, fresh: boolean, source?: ScheduledTaskSource): Promise<ScheduledRunTarget>;
   /** Read only the caller's host-bound task workspace; never accepts a plugin-supplied path. */
   workspace?(target: ScheduledRunTarget): Promise<ScheduledTaskWorkspace | undefined>;
+  /** Release the caller's idle, clean task worktree while retaining its Git branch and commits. */
+  archiveWorkspace?(target: ScheduledRunTarget): Promise<{ branch: string }>;
   /** Validate a model/space; an empty sessionId leaves conversation allocation until execution. */
   target?(projectId: string, sessionId: string, selection: ModelSelection, authorizationProjectId?: string): Promise<ScheduledRunTarget>;
   inspect(
