@@ -1,5 +1,6 @@
 import { Tooltip } from "@modera/ui";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Check,
   CheckCircle2,
@@ -322,6 +323,8 @@ function PluginDocument({
 }): React.JSX.Element {
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const { i18n } = useTranslation();
+  const chinese = i18n.language.toLowerCase().startsWith("zh");
   const expandable = node.text.length > 360 || node.text.split("\n").length > 6;
   return (
     <section
@@ -334,9 +337,9 @@ function PluginDocument({
         </span>
         <span className="plugin-document-actions">
           {node.meta && <small>{node.meta}</small>}
-          <Tooltip content="Copy"><button
+          <Tooltip content={chinese ? "复制" : "Copy"}><button
             type="button"
-            aria-label="Copy"
+            aria-label={chinese ? "复制" : "Copy"}
 
             onClick={() =>
               void navigator.clipboard.writeText(node.text).then(() => {
@@ -356,8 +359,8 @@ function PluginDocument({
         <footer>
           <button type="button" onClick={() => setExpanded((value) => !value)}>
             {expanded
-              ? (node.collapseLabel ?? "Collapse")
-              : (node.expandLabel ?? "Expand")}
+              ? (node.collapseLabel ?? (chinese ? "收起" : "Collapse"))
+              : (node.expandLabel ?? (chinese ? "展开" : "Expand"))}
           </button>
         </footer>
       )}

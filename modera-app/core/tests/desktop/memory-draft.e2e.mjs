@@ -77,10 +77,10 @@ try {
   await panel.getByRole("button", { name: "生成 Skill 草稿", exact: true }).click();
   const draft = panel.locator(".plugin-document").filter({ hasText: "Skill 草稿（未安装、未启用）" });
   await expect(draft).toContainText("Recovery procedure draft");
-  await draft.getByRole("button", { name: "Expand", exact: true }).click();
+  await draft.getByRole("button", { name: "展开", exact: true }).click();
   await expect(draft).toHaveClass(/expanded/);
   await page.evaluate(() => { navigator.clipboard.writeText = async text => { window.copiedDraft = text; }; });
-  await draft.getByRole("button", { name: "Copy", exact: true }).click();
+  await draft.getByRole("button", { name: "复制", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.copiedDraft)).toContain("# Recovery procedure draft\n");
   await draft.scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(artifacts, "draft.png") });

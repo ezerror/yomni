@@ -439,7 +439,7 @@ try {
   assert.match(JSON.stringify(worktreeCommand), /worktree_draft/);
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
   assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
-  assert.match(JSON.stringify(newWorkbenches.draft), /在此步后添加/);
+  assert.match(JSON.stringify(newWorkbenches.draft), /插入后续步骤（原后续步骤将等待它完成）/);
   assert.match(JSON.stringify(newWorkbenches.draft), /下移/);
   assert.match(JSON.stringify(newWorkbenches.draft), /本步执行模型/);
   assert.ok(newWorkbenches.selected.children.some(node => node.type === "select" && node.value === newWorkbenches.selectedValue));
@@ -1016,6 +1016,7 @@ try {
   assert.match(JSON.stringify(mergePreview.children), /确认合并到项目分支/);
   const previewDocument = mergePreview.children.find(node => node.type === "document" && node.label === "合并预览");
   assert.match(previewDocument?.previewText ?? "", /展开查看任务提交、文件和完整差异/);
+  await expect(page.locator(".plugin-document").filter({ hasText: worktreeTitle }).getByRole("button", { name: "展开", exact: true })).toBeVisible();
   await page.locator(".plugin-document").filter({ hasText: "合并预览" }).getByRole("button", { name: "展开查看完整合并预览" }).click();
   await expect(page.locator(".plugin-workbench")).toContainText("worktree-desktop-verified-delivery");
   await page.screenshot({ path: join(artifacts, "worktree-merge-preview-desktop.png") });
