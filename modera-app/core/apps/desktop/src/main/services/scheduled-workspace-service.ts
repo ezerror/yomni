@@ -100,7 +100,9 @@ export class ScheduledWorkspaceService {
       throw new Error("Invalid host-allocated task worktree");
     const path = await realpath(workspace.path);
     if (!(await stat(path)).isDirectory()) throw new Error("Task worktree is not a directory");
-    return { kind: "git-worktree", path };
+    if (workspace.branch !== undefined && (typeof workspace.branch !== "string" || !workspace.branch || workspace.branch.length > 200 || /[\x00-\x1f\x7f]/.test(workspace.branch)))
+      throw new Error("Invalid host-allocated task branch");
+    return { kind: "git-worktree", path, ...(workspace.branch ? { branch: workspace.branch } : {}) };
   }
 
   private async allocate(key: string, request: ScheduledWorkspaceRequest): Promise<ScheduledTaskWorkspace> {

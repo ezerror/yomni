@@ -32,6 +32,7 @@ test("a task receives a named local branch at the committed project without loca
   expect(await readFile(join(source, "file.txt"), "utf8")).toBe("local edit");
   const branch = await exec("git", ["-C", workspace.path, "branch", "--show-current"]);
   expect(branch.stdout.trim()).toMatch(/^modera\/task-[0-9a-f]{24}$/);
+  expect(workspace.branch).toBe(branch.stdout.trim());
   const mainBranch = await git("branch", "--show-current");
   expect(mainBranch.stdout.trim()).not.toBe(branch.stdout.trim());
   const second = await allocator.allocate({ projectId: "project", owner: "modera.worktree", taskId: "two", workbenchId: "modera.worktree.workbench" });

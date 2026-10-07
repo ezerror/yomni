@@ -43,7 +43,7 @@ export function gitTaskWorkspaceAllocator(
       if (await stat(path).then(() => true, () => false))
         throw new Error("Task worktree path already exists without a saved owner; inspect it before retrying");
       await exec("git", ["-C", source, "worktree", "add", "-b", branch, path, base], { timeout: 120_000 });
-      return { kind: "git-worktree", path };
+      return { kind: "git-worktree", path, branch };
     },
     async release(request, workspace) {
       const source = await repository(request.projectId);

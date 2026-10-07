@@ -56,6 +56,8 @@ export interface ScheduledRoleOptions {
 export interface ScheduledTaskWorkspace {
   readonly kind: "git-worktree";
   readonly path: string;
+  /** Branch assigned by the host workspace allocator; absent in older records. */
+  readonly branch?: string;
   /** Historical workspace was released; its path must not be used for new execution. */
   readonly released?: true;
 }

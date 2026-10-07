@@ -14,12 +14,13 @@ test("task workspace allocation is deduplicated, persisted, reused after restart
     const allocate = vi.fn(async () => {
       const path = join(directory, "task");
       await mkdir(path);
-      return { kind: "git-worktree" as const, path };
+      return { kind: "git-worktree" as const, path, branch: "modera/task-abc" };
     });
     const workspaces = new ScheduledWorkspaceService(conversations, () => ({ available: () => true, allocate }));
     const source = { owner: "plugin", taskId: "task", workbenchId: "plugin.board" };
     const [first, second] = await Promise.all([workspaces.resolve("project", source), workspaces.resolve("project", source)]);
     expect(first).toEqual(second);
+    expect(first.branch).toBe("modera/task-abc");
     expect(allocate).toHaveBeenCalledOnce();
     expect(allocate).toHaveBeenCalledWith({ projectId: "project", ...source });
     const conversation = await conversations.create("project");
