@@ -488,6 +488,79 @@ try {
     throw new Error("Workflow guest unavailable for paged draft selection");
   });
   assert.equal(olderWorkflowOpened, true, "Workflow frontend must open a saved draft beyond the first page");
+  const approvalFlow = await page.evaluate(async projectId => {
+    const request = action => window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN", action });
+    const created = await request({ id: "create", value: "安全检查；产品检查" });
+    const flow = created.data.active;
+    if (!flow || flow.steps.length !== 2) throw new Error("Parallel approval draft missing");
+    for (const step of flow.steps) await request({ id: "setStepKind", value: JSON.stringify({ context: JSON.stringify({ flowId: flow.id, stepId: step.id }), value: "approval" }) });
+    await request({ id: "toggleDependency", value: JSON.stringify({ flowId: flow.id, stepId: flow.steps[1].id, prerequisiteId: flow.steps[0].id }) });
+    await request({ id: "start", value: flow.id });
+    return { id: flow.id, first: flow.steps[0].id, second: flow.steps[1].id };
+  }, projectId);
+  await expect.poll(async () => (await page.evaluate(projectId => window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN" }), projectId)).data.active?.state).toBe("paused");
+  const parallelApproval = await application.evaluate(async ({ BrowserWindow }, flow) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot !== "workbench" || state.view.title !== "工作流") continue;
+        return view.executeJavaScript(`(async () => {
+          const flow = ${JSON.stringify(flow)};
+          for (let attempt = 0; attempt < 40; attempt++) {
+            if ((await window.moderaPlugin.snapshot()).view.data.active?.id === flow.id && document.querySelector('[data-select-step="' + flow.second + '"]')) break;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          document.querySelector('[data-select-step="' + flow.second + '"]')?.click();
+          const secondButton = document.querySelector('.inspector [data-action="approveStep"]');
+          if (!secondButton || !secondButton.textContent.includes('产品检查')) throw new Error('Second approval button is not bound to its step');
+          secondButton.click();
+          for (let attempt = 0; attempt < 40; attempt++) {
+            const current = (await window.moderaPlugin.snapshot()).view.data.active;
+            if (current?.steps.find(step => step.id === flow.second)?.state === 'completed') {
+              if (current.state !== 'paused' || current.steps.find(step => step.id === flow.first)?.state !== 'awaitingApproval') throw new Error('First approval changed when second was confirmed');
+              return true;
+            }
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          return false;
+        })()`);
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for parallel approvals");
+  }, approvalFlow);
+  assert.equal(parallelApproval, true, "Second Workflow approval must leave the first waiting");
+  const approvalPng = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot === "workbench" && state.view.title === "工作流" && state.view.data?.active?.id) return (await view.capturePage()).toPNG().toString("base64");
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for approval screenshot");
+  });
+  await writeFile(join(artifacts, "workflow-parallel-approval-desktop.png"), Buffer.from(approvalPng, "base64"));
+  const firstApprovalFinished = await application.evaluate(async ({ BrowserWindow }, flow) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot !== "workbench" || state.view.title !== "工作流") continue;
+        return view.executeJavaScript(`(async () => {
+          const flow = ${JSON.stringify(flow)};
+          document.querySelector('[data-select-step="' + flow.first + '"]')?.click();
+          const firstButton = document.querySelector('.inspector [data-action="approveStep"]');
+          if (!firstButton || !firstButton.textContent.includes('安全检查')) throw new Error('First approval button is not bound to its step');
+          firstButton.click();
+          for (let attempt = 0; attempt < 40; attempt++) {
+            if ((await window.moderaPlugin.snapshot()).view.data.active?.state === 'completed') return true;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          return false;
+        })()`);
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for first approval");
+  }, approvalFlow);
+  assert.equal(firstApprovalFinished, true, "Workflow must finish after both approvals");
   assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);
@@ -839,7 +912,7 @@ try {
   assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
-  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png", "worktree-merge-preview-desktop.png", "worktree-merged-desktop.png");
+  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png", "workflow-parallel-approval-desktop.png", "worktree-merge-preview-desktop.png", "worktree-merged-desktop.png");
   const report = {
     status: "passed", projectId, taskId, blockedTaskId,
     counts: {
@@ -858,6 +931,7 @@ try {
     blocked: { taskId: blockedTaskId, runId: blockedTask.runs[0].runId, summary: blockedReason },
     reportRecovery: { taskId: recoveryTask.id, sessionId: recoveryRun.target.sessionId, previousRunId: recoveryRun.runId, runId: reportRecoveredRun.runId, attemptId: reportRecoveredRun.id, followUp: recoveryFollowUp },
     worktreeDelivery: { sessionId: worktreeLink.sessionId, runId: taskConversation.value.run.runId, taskBranch, mergedCommit, file: worktreeFile, modelRequests: worktreeRequests.length },
+    workflowApprovals: { flowId: approvalFlow.id, firstStepId: approvalFlow.first, secondStepId: approvalFlow.second, secondConfirmedBeforeFirst: true, completed: firstApprovalFinished },
     phases: accepted.runs.map(run => ({ phase: run.phase, state: run.state, roleId: run.roleId, runId: run.runId, sessionId: run.target.sessionId, verdict: run.verdict, evidence: run.evidence ?? [], artifacts: run.artifacts ?? [] })),
     approvals, deliveryWorkspace, isolatedWorkspace: !!isolated[1],
     actualFile: { path: outputPath, artifactPath: actualFileArtifact, content: actualFileContent, sha256: createHash("sha256").update(actualFileContent).digest("hex"), verifiedAfterRestart: true },
