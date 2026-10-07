@@ -589,6 +589,7 @@ app.whenReady().then(async () => {
       await markSource(conversation.id);
       return { ...validated, sessionId: conversation.id };
     },
+    workspace: (owner, target) => runs.scheduledTaskWorkspace(owner, target),
     inspect: (target, runId, owner) => runs.inspectScheduledTarget(target, runId, owner),
     startRole: (owner, target, role, prompt, signal, options) => runs.startScheduledRole(owner, target, role, prompt, signal, options),
     stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),

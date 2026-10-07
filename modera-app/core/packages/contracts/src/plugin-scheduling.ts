@@ -82,6 +82,8 @@ export interface PluginSchedulingApi {
   options?(projectId: string): Promise<{ isolatedWorkspaces?: boolean; projects?: readonly { id: string; name: string }[]; conversations: readonly { id: string; title: string }[]; models: readonly { profileId: string; name: string; models: readonly string[]; efforts?: Readonly<Record<string, readonly ModelSelection["reasoningEffort"][]>> }[] }>;
   /** Allocate a task-owned conversation, or validate and reuse its previous conversation. */
   prepare?(target: ScheduledRunTarget, title: string, fresh: boolean, source?: ScheduledTaskSource): Promise<ScheduledRunTarget>;
+  /** Read only the caller's host-bound task workspace; never accepts a plugin-supplied path. */
+  workspace?(target: ScheduledRunTarget): Promise<ScheduledTaskWorkspace | undefined>;
   /** Validate a model/space; an empty sessionId leaves conversation allocation until execution. */
   target?(projectId: string, sessionId: string, selection: ModelSelection, authorizationProjectId?: string): Promise<ScheduledRunTarget>;
   inspect(

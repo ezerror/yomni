@@ -2,7 +2,8 @@ import type { PluginSchedulingApi } from "@modera/contracts";
 import type { PluginRuntimeExtension } from "@modera/plugin-host";
 
 /** Owner is supplied by the extension, never by a plugin or its frontend. */
-export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "snapshot" | "inspect"> & {
+export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "stop" | "result" | "snapshot" | "inspect" | "workspace"> & {
+  workspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined>;
   snapshot?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["snapshot"]>>): ReturnType<NonNullable<PluginSchedulingApi["snapshot"]>>;
   startRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["startRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["startRole"]>>;
   stop?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["stop"]>>): ReturnType<NonNullable<PluginSchedulingApi["stop"]>>;
@@ -40,6 +41,11 @@ export function schedulingExtension(
             if (!api.prepare) throw new Error("Independent schedule execution unavailable");
             return api.prepare(target, title, fresh, source ? { ...source, owner: entry.source.manifest.id } : undefined);
           },
+          ...(!capabilities || capabilities.workspace ? { workspace: (target: import("@modera/contracts").ScheduledRunTarget) => {
+            const api = check(authorizationScope(target));
+            if (!api.workspace) throw new Error("Task workspace inspection unavailable");
+            return api.workspace(entry.source.manifest.id, target);
+          } } : {}),
           options: (projectId) => {
             const api = check(projectId);
             if (!api.options) throw new Error("Schedule editor unavailable");

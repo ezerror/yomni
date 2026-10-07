@@ -21,6 +21,18 @@ test("live snapshots require observation permission, bind owner and revoke retai
   expect(() => api.snapshot!(target, "run")).toThrow();
 });
 
+test("task workspace lookup binds owner and is revoked with the plugin", async () => {
+  const workspace = vi.fn(async () => ({ kind: "git-worktree" as const, path: "D:/owned-task" }));
+  const controller = new AbortController();
+  const extension = schedulingExtension(() => true, () => ({ workspace, inspect: vi.fn(), start: vi.fn(), capture: vi.fn() }));
+  const api = extension.context!({ source: { manifest: { id: "owner", permissions: ["runs.schedule"] } }, controller } as never).scheduling!;
+  const target = { projectId: "project", sessionId: "session", selection: { profileId: "profile", model: "model", reasoningEffort: "medium" as const } };
+  expect(await api.workspace!(target)).toEqual({ kind: "git-worktree", path: "D:/owned-task" });
+  expect(workspace).toHaveBeenCalledWith("owner", target);
+  controller.abort();
+  expect(() => api.workspace!(target)).toThrow();
+});
+
 test("plugins activated before the run host is initialized retain lazy role capabilities", async () => {
   let host: PluginSchedulingHostApi | undefined;
   const controller = new AbortController();

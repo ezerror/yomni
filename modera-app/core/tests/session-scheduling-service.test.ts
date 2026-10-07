@@ -38,6 +38,16 @@ function harness() {
 }
 
 describe("SessionSchedulingService", () => {
+  it("returns a task worktree only to its owning plugin and project", async () => {
+    const conversation: Conversation = { id: sessionId, projectId: "project", title: "Task", createdAt: "now", updatedAt: "now", messages: [],
+      scheduledSource: { owner: "owner", taskId: "task", workbenchId: "board", projectId: "project", workspace: { kind: "git-worktree", path: "D:/owned-task" } } };
+    const service = new SessionSchedulingService({ get: async () => conversation }, new RunRegistry());
+    const workspace = await service.workspace(target, "owner");
+    expect(workspace).toEqual({ kind: "git-worktree", path: "D:/owned-task" });
+    expect(workspace).not.toBe(conversation.scheduledSource!.workspace);
+    await expect(service.workspace(target, "other-plugin")).rejects.toThrow("owned");
+    await expect(service.workspace({ ...target, projectId: "other-project" }, "owner")).rejects.toThrow("unavailable");
+  });
   it("projects redacted live text and tool identities without arguments, with a resumable sequence", async () => {
     const conversation: Conversation = { id: sessionId, projectId: "project", title: "Task", createdAt: "now", updatedAt: "now",
       scheduledSource: { owner: "owner", taskId: "task", workbenchId: "workbench", projectId: "project" }, messages: [],

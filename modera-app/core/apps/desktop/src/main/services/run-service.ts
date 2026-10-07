@@ -81,6 +81,9 @@ export class RunService {
   scheduledRunSnapshot(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<import("@modera/contracts").ScheduledRunSnapshot> {
     return this.scheduling.snapshot(target, runId, owner);
   }
+  scheduledTaskWorkspace(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined> {
+    return this.scheduling.workspace(target, owner);
+  }
 
   async startScheduledRole(
     owner: string,

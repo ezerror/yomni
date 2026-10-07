@@ -97,6 +97,11 @@ export class SessionSchedulingService {
     return conversation;
   }
 
+  async workspace(target: ScheduledRunTarget, owner: string) {
+    const conversation = await this.owned(structuredClone(target), owner);
+    return conversation.scheduledSource?.workspace ? structuredClone(conversation.scheduledSource.workspace) : undefined;
+  }
+
   async snapshot(target: ScheduledRunTarget, runId: string, owner: string): Promise<import("@modera/contracts").ScheduledRunSnapshot> {
     target = structuredClone(target);
     const conversation = await this.owned(target, owner);
