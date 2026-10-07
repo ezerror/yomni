@@ -509,6 +509,35 @@ try {
     throw new Error("Workflow guest unavailable for screenshot");
   });
   await writeFile(join(artifacts, "workflow-graph.png"), Buffer.from(workflowPng, "base64"));
+  const workflowDeletion = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot !== "workbench" || state.view.title !== "工作流" || !state.view.data?.active) continue;
+        return view.executeJavaScript(`(async () => {
+          const waitFor = async selector => { for (let attempt = 0; attempt < 30; attempt++) { const node = document.querySelector(selector); if (node) return node; await new Promise(resolve => setTimeout(resolve, 100)); } throw new Error('Workflow delete control missing: ' + selector); };
+          document.querySelectorAll('.step-card')[1].click();
+          (await waitFor('.inspector [data-action="requestDeleteStep"]')).click();
+          await waitFor('.inspector [data-action="cancelDeleteStep"]');
+          const warning = document.querySelector('.inspector [role="alert"]')?.textContent ?? '';
+          if (!warning.includes('1 个直接后续步骤')) throw new Error('Deletion impact was not shown');
+          document.querySelector('.inspector [data-action="cancelDeleteStep"]').click();
+          await waitFor('.inspector [data-action="requestDeleteStep"]');
+          if ((await window.moderaPlugin.snapshot()).view.data.active.steps.length !== 3) throw new Error('Cancel deleted a step');
+          document.querySelector('.inspector [data-action="requestDeleteStep"]').click();
+          (await waitFor('.inspector [data-action="deleteStep"]')).click();
+          for (let attempt = 0; attempt < 30; attempt++) {
+            const flow = (await window.moderaPlugin.snapshot()).view.data.active;
+            if (flow.steps.length === 2) return { warning, dependencies: flow.steps[1].dependsOn };
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          throw new Error('Confirmed deletion did not remove the step');
+        })()`);
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for deletion test");
+  });
+  assert.deepEqual(workflowDeletion.dependencies, [], "Deleting the middle step must rewire its successor to no prerequisites");
   for (let index = 0; index < 10; index++) {
     await page.evaluate(({ projectId, index }) => window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN", action: { id: "create", value: `Archive ${index}；Implement ${index}` } }), { projectId, index });
   }
