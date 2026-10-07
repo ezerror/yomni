@@ -459,6 +459,35 @@ try {
     throw new Error("Workflow guest unavailable for screenshot");
   });
   await writeFile(join(artifacts, "workflow-graph.png"), Buffer.from(workflowPng, "base64"));
+  for (let index = 0; index < 10; index++) {
+    await page.evaluate(({ projectId, index }) => window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN", action: { id: "create", value: `Archive ${index}；Implement ${index}` } }), { projectId, index });
+  }
+  const olderWorkflowOpened = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot !== "workbench" || state.view.title !== "工作流") continue;
+        return view.executeJavaScript(`(async () => {
+          for (let attempt = 0; attempt < 30 && !document.querySelector('[data-action="showPage"][data-value="1"]'); attempt++) await new Promise(resolve => setTimeout(resolve, 100));
+          const next = document.querySelector('[data-action="showPage"][data-value="1"]');
+          if (!next) throw new Error('Workflow next-page control missing');
+          next.click();
+          for (let attempt = 0; attempt < 30; attempt++) {
+            const old = [...document.querySelectorAll('.flow-item')].find(item => item.textContent.includes('调查现状'));
+            if (old) { old.click(); break; }
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          for (let attempt = 0; attempt < 30; attempt++) {
+            if (document.querySelector('.main h2')?.textContent.includes('调查现状')) return true;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          return false;
+        })()`);
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for paged draft selection");
+  });
+  assert.equal(olderWorkflowOpened, true, "Workflow frontend must open a saved draft beyond the first page");
   assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);
