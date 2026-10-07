@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -20,7 +20,8 @@ test("a task receives a named local branch at the committed project without loca
   await git("config", "user.name", "Test");
   await git("config", "user.email", "test@example.invalid");
   await writeFile(join(source, "file.txt"), "committed");
-  await git("add", "file.txt");
+  await writeFile(join(source, ".gitignore"), "cache.tmp\n");
+  await git("add", "file.txt", ".gitignore");
   await git("commit", "-qm", "seed");
   await writeFile(join(source, "file.txt"), "local edit");
   const allocator = gitTaskWorkspaceAllocator(join(root, "tasks"), id => id === "project" ? source : undefined);
@@ -37,4 +38,19 @@ test("a task receives a named local branch at the committed project without loca
   const secondBranch = await exec("git", ["-C", second.path, "branch", "--show-current"]);
   expect(secondBranch.stdout.trim()).toMatch(/^modera\/task-[0-9a-f]{24}$/);
   expect(secondBranch.stdout.trim()).not.toBe(branch.stdout.trim());
+  if (!allocator.release) throw new Error("Task release is unavailable");
+  const request = { projectId: "project", owner: "modera.worktree", taskId: "one", workbenchId: "modera.worktree.workbench" };
+  await expect(allocator.release({ ...request, owner: "another.plugin" }, workspace)).rejects.toThrow("does not belong");
+  await writeFile(join(workspace.path, "cache.tmp"), "ignored data");
+  await expect(allocator.release(request, workspace)).rejects.toThrow("local or ignored files");
+  await rm(join(workspace.path, "cache.tmp"));
+  await writeFile(join(workspace.path, "untracked.txt"), "keep me");
+  await expect(allocator.release(request, workspace)).rejects.toThrow("local or ignored files");
+  expect(await readFile(join(workspace.path, "untracked.txt"), "utf8")).toBe("keep me");
+  await rm(join(workspace.path, "untracked.txt"));
+  const released = await allocator.release(request, workspace);
+  expect(released.branch).toBe(branch.stdout.trim());
+  expect(await stat(workspace.path).then(() => true, () => false)).toBe(false);
+  expect((await git("show-ref", "--verify", `refs/heads/${released.branch}`)).stdout.trim()).toContain(released.branch);
+  expect(await readFile(join(source, "file.txt"), "utf8")).toBe("local edit");
 });

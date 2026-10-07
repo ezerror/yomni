@@ -14,6 +14,8 @@ export interface ScheduledWorkspaceRequest {
 export interface ScheduledWorkspaceAllocator {
   available(projectId: string): boolean | Promise<boolean>;
   allocate(request: ScheduledWorkspaceRequest): Promise<ScheduledTaskWorkspace>;
+  /** Release only a checked, idle task workspace; preserve its Git branch and commits. */
+  release?(request: ScheduledWorkspaceRequest, workspace: ScheduledTaskWorkspace): Promise<{ branch: string }>;
 }
 
 /** Reuses task identity across fresh implementation/review/rework conversations. */
