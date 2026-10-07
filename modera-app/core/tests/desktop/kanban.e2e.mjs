@@ -362,7 +362,10 @@ try {
     const selector = draft.children.find(node => node.type === "select" && node.action === "setModel");
     if (!selector?.options[1]) throw new Error("Workflow model selector missing");
     const selected = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "setModel", value: JSON.stringify({ context: selector.context, value: selector.options[1].value }) } });
-    const kindSelector = selected.children.filter(node => node.type === "select" && node.action === "setStepKind")[1];
+    const secondStep = selected.children.filter(node => node.type === "button" && node.action === "showStep")[1];
+    if (!secondStep) throw new Error("Workflow second step missing");
+    const editing = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "showStep", value: secondStep.value } });
+    const kindSelector = editing.children.find(node => node.type === "select" && node.action === "setStepKind");
     if (!kindSelector) throw new Error("Workflow approval selector missing");
     const approval = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "setStepKind", value: JSON.stringify({ context: kindSelector.context, value: "approval" }) } });
     return { worktree, workflow, draft, selected, approval, selectedValue: selector.options[1].value };
