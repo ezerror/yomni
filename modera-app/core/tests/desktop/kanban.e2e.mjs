@@ -76,6 +76,9 @@ const finalMessages = {
 
 const errors = [], serverErrors = [], requests = [], approvals = [];
 const worktreeRequests = [];
+const workflowRequests = [];
+let releaseWorkflowPair;
+const workflowPair = new Promise(resolve => { releaseWorkflowPair = resolve; });
 const finalResponses = { analysis: 0, execution: 0, review: 0, blocked: 0 };
 const reportCalls = [];
 const recoveryFinalResponses = { unreported: 0, reported: 0 };
@@ -184,6 +187,25 @@ const server = createServer(async (request, response) => {
       assert.equal(input.model, "kanban-fixture");
       response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
       response.end(`data: ${JSON.stringify({ choices: [{ delta: { content: "Task conversation ready for committed worktree delivery." }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
+      return;
+    }
+    const workflowInput = input.messages.filter(message => message.role === "user").map(textOf).at(-1) ?? "";
+    const workflowKind = workflowInput.startsWith("执行第 1 步：wf-alpha-task") ? "alpha" : workflowInput.startsWith("执行第 2 步：wf-beta-task") ? "beta" : workflowInput.startsWith("执行第 3 步：wf-join-task") ? "join" : undefined;
+    if (workflowKind) {
+      assert.equal(input.model, "kanban-fixture");
+      workflowRequests.push({ kind: workflowKind, input });
+      if (workflowKind !== "join") {
+        if (workflowRequests.filter(item => item.kind === "alpha" || item.kind === "beta").length === 2) releaseWorkflowPair();
+        let timeout;
+        try { await Promise.race([workflowPair, new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Workflow parallel nodes did not overlap")), 10000); })]); }
+        finally { clearTimeout(timeout); }
+      } else {
+        assert.match(workflowInput, /WF_ALPHA_DONE/);
+        assert.match(workflowInput, /WF_BETA_DONE/);
+      }
+      const content = { alpha: "WF_ALPHA_DONE", beta: "WF_BETA_DONE", join: "WF_JOIN_DONE" }[workflowKind];
+      response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      response.end(`data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
       return;
     }
     const { phase, blocked, recovery } = phaseOf(input);
@@ -584,6 +606,44 @@ try {
     throw new Error("Workflow guest unavailable for first approval");
   }, approvalFlow);
   assert.equal(firstApprovalFinished, true, "Workflow must finish after both approvals");
+  const nativeWorkflowId = await page.evaluate(async projectId => {
+    const request = action => window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN", action });
+    const created = await request({ id: "create", value: JSON.stringify({ title: "Native parallel delivery", steps: "wf-alpha-task；wf-beta-task；wf-join-task" }) });
+    const flow = created.data.active;
+    if (!flow || flow.steps.length !== 3) throw new Error("Native Workflow draft missing");
+    await request({ id: "toggleDependency", value: JSON.stringify({ flowId: flow.id, stepId: flow.steps[1].id, prerequisiteId: flow.steps[0].id }) });
+    await request({ id: "toggleDependency", value: JSON.stringify({ flowId: flow.id, stepId: flow.steps[2].id, prerequisiteId: flow.steps[0].id }) });
+    await request({ id: "start", value: flow.id });
+    return flow.id;
+  }, projectId);
+  const workflowView = () => page.evaluate(projectId => window.modera.plugins.uiRequest({ id: "modera.workflow.workbench", projectId, sessionId: "", locale: "zh-CN" }), projectId);
+  await expect.poll(async () => {
+    assert.deepEqual(serverErrors, []);
+    const flow = (await workflowView()).data.active;
+    return flow?.id === nativeWorkflowId ? flow.state : "other";
+  }, { timeout: 60000 }).toBe("completed");
+  const nativeWorkflow = (await workflowView()).data.active;
+  assert.deepEqual(nativeWorkflow.steps.map(step => step.state), ["completed", "completed", "completed"]);
+  assert.deepEqual(workflowRequests.map(item => item.kind).sort(), ["alpha", "beta", "join"]);
+  for (const step of nativeWorkflow.steps) {
+    assert.ok(step.target?.sessionId && step.runId, `Native Workflow step ${step.title} must keep its session and run`);
+    const conversation = await page.evaluate(id => window.modera.conversations.get(id), step.target.sessionId);
+    assert.ok(conversation.ok, JSON.stringify(conversation));
+    assert.equal(conversation.value.scheduledSource.owner, "modera.workflow");
+    assert.equal(conversation.value.run.runId, step.runId);
+    assert.equal(conversation.value.run.status, "completed");
+  }
+  assert.match(nativeWorkflow.steps[2].result, /WF_JOIN_DONE/);
+  const workflowNativePng = await application.evaluate(async ({ BrowserWindow }) => {
+    for (const view of BrowserWindow.getAllWindows().flatMap(window => window.contentView.children).filter(view => view.getVisible() && view.webContents?.getURL().startsWith("df-plugin-ui:")).map(view => view.webContents)) {
+      try {
+        const state = await view.executeJavaScript("window.moderaPlugin?.snapshot()");
+        if (state?.slot === "workbench" && state.view.title === "工作流" && state.view.data?.active?.state === "completed") return (await view.capturePage()).toPNG().toString("base64");
+      } catch { /* Keep checking visible guests. */ }
+    }
+    throw new Error("Workflow guest unavailable for completed native graph screenshot");
+  });
+  await writeFile(join(artifacts, "workflow-native-parallel-desktop.png"), Buffer.from(workflowNativePng, "base64"));
   assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);
@@ -942,7 +1002,7 @@ try {
   assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
-  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png", "workflow-parallel-approval-desktop.png", "worktree-uncommitted-desktop.png", "worktree-merge-preview-desktop.png", "worktree-merged-desktop.png");
+  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png", "workflow-parallel-approval-desktop.png", "workflow-native-parallel-desktop.png", "worktree-uncommitted-desktop.png", "worktree-merge-preview-desktop.png", "worktree-merged-desktop.png");
   const report = {
     status: "passed", projectId, taskId, blockedTaskId,
     counts: {
@@ -962,6 +1022,7 @@ try {
     reportRecovery: { taskId: recoveryTask.id, sessionId: recoveryRun.target.sessionId, previousRunId: recoveryRun.runId, runId: reportRecoveredRun.runId, attemptId: reportRecoveredRun.id, followUp: recoveryFollowUp },
     worktreeDelivery: { sessionId: worktreeLink.sessionId, runId: taskConversation.value.run.runId, taskBranch, mergedCommit, file: worktreeFile, modelRequests: worktreeRequests.length },
     workflowApprovals: { flowId: approvalFlow.id, firstStepId: approvalFlow.first, secondStepId: approvalFlow.second, secondConfirmedBeforeFirst: true, completed: firstApprovalFinished },
+    workflowNativeParallel: { flowId: nativeWorkflowId, steps: nativeWorkflow.steps.map(step => ({ title: step.title, sessionId: step.target.sessionId, runId: step.runId, result: step.result })), modelRequests: workflowRequests.length },
     phases: accepted.runs.map(run => ({ phase: run.phase, state: run.state, roleId: run.roleId, runId: run.runId, sessionId: run.target.sessionId, verdict: run.verdict, evidence: run.evidence ?? [], artifacts: run.artifacts ?? [] })),
     approvals, deliveryWorkspace, isolatedWorkspace: !!isolated[1],
     actualFile: { path: outputPath, artifactPath: actualFileArtifact, content: actualFileContent, sha256: createHash("sha256").update(actualFileContent).digest("hex"), verifiedAfterRestart: true },
