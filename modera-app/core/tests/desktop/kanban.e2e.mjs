@@ -228,7 +228,8 @@ const action = (id, value = {}) => guest(`window.moderaPlugin.action(${JSON.stri
 async function openBoard() {
   nativeSessionId = undefined;
   await page.waitForFunction(() => !!window.modera);
-  await page.locator(".project-select").filter({ hasText: "kanban-fixture" }).click();
+  const project = page.locator(".project-select").filter({ hasText: "kanban-fixture" });
+  if (await project.isVisible()) await project.click();
   const navigation = page.getByRole("navigation", { name: "工作台导航" });
   await navigation.getByRole("button", { name: boardTitle, exact: true }).click();
   await expect(page.locator(".plugin-workbench .plugin-frontend-surface")).toBeVisible();
@@ -358,13 +359,23 @@ try {
     const worktree = await window.modera.plugins.uiRequest(request("modera.worktree.workbench"));
     const workflow = await window.modera.plugins.uiRequest(request("modera.workflow.workbench"));
     const draft = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "create", value: "调查现状；实施修复；验证结果" } });
-    return { worktree, workflow, draft };
+    const selector = draft.children.find(node => node.type === "select");
+    if (!selector?.options[1]) throw new Error("Workflow model selector missing");
+    const selected = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "setModel", value: JSON.stringify({ context: selector.context, value: selector.options[1].value }) } });
+    return { worktree, workflow, draft, selected, selectedValue: selector.options[1].value };
   }, projectId);
   assert.match(JSON.stringify(newWorkbenches.worktree), /不自动创建分支/);
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
   assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
   assert.match(JSON.stringify(newWorkbenches.draft), /在此步后添加/);
   assert.match(JSON.stringify(newWorkbenches.draft), /下移/);
+  assert.match(JSON.stringify(newWorkbenches.draft), /本步执行模型/);
+  assert.ok(newWorkbenches.selected.children.some(node => node.type === "select" && node.value === newWorkbenches.selectedValue));
+  await page.locator(".project-select").filter({ hasText: "kanban-fixture" }).click();
+  await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作流", exact: true }).click();
+  await expect(page.locator(".plugin-workbench .plugin-select select").first()).toBeVisible();
+  await expect(page.locator(".plugin-workbench .plugin-form-multiline textarea").first()).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "workflow-model-selector-desktop.png") });
   assert.ok(manifest.tools.some(tool => tool.id === "kanban_report"), "Use the main Kanban plugin's report tool");
   await openBoard();
   assert.equal((await snapshot()).projectId, projectId);

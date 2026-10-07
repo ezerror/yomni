@@ -99,7 +99,17 @@ export type PluginUiNode =
       placeholder: string;
       action: string;
       maxLength: number;
+      multiline?: boolean;
       submitIcon?: "plus" | "send";
+    }
+  | {
+      type: "select";
+      label: string;
+      action: string;
+      /** Opaque plugin context returned with the selected option. */
+      context?: string;
+      value: string;
+      options: readonly { label: string; value: string }[];
     }
   | { type: "open-slot"; label: string; target: string };
 

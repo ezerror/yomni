@@ -197,6 +197,16 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
             );
           case "form":
             return <PluginForm key={`${index}:${node.context ?? ""}`} node={node} busy={busy} act={act} />;
+          case "select":
+            return <label key={`${index}:${node.context ?? ""}`} className="plugin-select">
+              <span>{node.label}</span>
+              <select aria-label={node.label} value={node.value} disabled={busy} onChange={event => {
+                const value = event.currentTarget.value;
+                void act(node.action, node.context === undefined ? value : JSON.stringify({ context: node.context, value }));
+              }}>
+                {node.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>;
           case "button": {
             const Icon = node.icon
               ? {
@@ -379,7 +389,7 @@ function PluginForm({
   const [value, setValue] = useState(node.initialValue ?? "");
   return (
     <form
-      className="plugin-form"
+      className={`plugin-form${node.multiline ? " plugin-form-multiline" : ""}`}
       onSubmit={(event) => {
         event.preventDefault();
         const submitted = value;
@@ -388,14 +398,22 @@ function PluginForm({
         });
       }}
     >
-      <input
+      {node.multiline ? <textarea
         aria-label={node.placeholder}
         placeholder={node.placeholder}
         maxLength={node.maxLength}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         disabled={busy}
-      />
+        rows={4}
+      /> : <input
+        aria-label={node.placeholder}
+        placeholder={node.placeholder}
+        maxLength={node.maxLength}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        disabled={busy}
+      />}
       <Tooltip content={node.label}><button
         aria-label={node.label}
 

@@ -2,6 +2,21 @@ import { it, expect, vi } from "vitest";
 import type { PluginUiContribution } from "@modera/contracts";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
 
+it("validates a portable select control and keeps its action plugin-owned", async () => {
+  const registry = new UiRegistry(() => true);
+  const selected = { type: "select" as const, label: "模型", action: "choose", context: "step-1", value: "default", options: [{ label: "默认", value: "default" }, { label: "模型 A", value: "model-a" }] };
+  let node: typeof selected = selected;
+  const act = vi.fn(async () => {});
+  const context = { sessionId: "", projectId: "p", runId: "ui", signal: new AbortController().signal };
+  registry.register("example.workflow", { id: "example.workflow.card", slot: "workbench", workbench: { title: "Workflow" }, requiredPermissions: [], actions: ["choose"], act, render: async () => ({ title: "Workflow", children: [node] }) }, context.signal);
+  const request = { id: "example.workflow.card", sessionId: "", projectId: "p", locale: "zh-CN" };
+  expect((await registry.request(request, context)).children[0]).toEqual(selected);
+  node = { ...selected, value: "forged" };
+  await expect(registry.request(request, context)).rejects.toThrow("Selected option");
+  node = { ...selected, options: [selected.options[0]!, selected.options[0]!] };
+  await expect(registry.request(request, context)).rejects.toThrow("Selected option");
+});
+
 it.each(["draftStageAction", "draftReferencesAction"] as const)("%s requires an explicitly declared authorized native-composer storage action", async (actionKey) => {
   let enabled = true;
   const registry = new UiRegistry(() => enabled), signal = new AbortController().signal;

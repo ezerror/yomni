@@ -183,9 +183,15 @@ const node: z.ZodType<unknown> = z.lazy(() =>
         placeholder: text,
         action: text,
         maxLength: z.number().int().min(1).max(4000),
+        multiline: z.boolean().optional(),
         submitIcon: z.enum(["plus", "send"]).optional(),
       })
       .strict(),
+    z.object({
+      type: z.literal("select"), label: text, action: text,
+      context: z.string().max(2000).optional(), value: z.string().max(500),
+      options: z.array(z.object({ label: z.string().min(1).max(200), value: z.string().max(500) }).strict()).min(1).max(100),
+    }).strict().refine(item => item.options.some(option => option.value === item.value) && new Set(item.options.map(option => option.value)).size === item.options.length, "Selected option must be declared and unique"),
     z
       .object({ type: z.literal("open-slot"), label: text, target: text })
       .strict(),

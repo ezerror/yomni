@@ -105,7 +105,8 @@
   padding-top: 10px;
   margin-top: 4px;
 }
-.plugin-form input {
+.plugin-form input,
+.plugin-form textarea {
   min-width: 0;
   flex: 1;
   border: 1px solid light-dark(#e1e5ed,var(--border));
@@ -128,6 +129,34 @@
 .plugin-form button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+.plugin-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: light-dark(#63748b,var(--text-secondary));
+}
+.plugin-select select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid light-dark(#e1e5ed,var(--border));
+  border-radius: 6px;
+  background: light-dark(#f7f8fa,var(--surface-hover));
+  color: inherit;
+  padding: 6px 9px;
+  font: inherit;
+}
+.plugin-form-multiline {
+  flex-direction: column;
+  align-items: stretch;
+}
+.plugin-form-multiline textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.plugin-form-multiline button {
+  align-self: flex-end;
 }
 .plugin-open-slot {
   border: 0;
