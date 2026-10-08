@@ -1,5 +1,5 @@
 import { AgentActivity } from "@modera/ui";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { LoaderCircle, CheckCheck, Lightbulb } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, ToolDefinition } from "@modera/contracts";
@@ -15,12 +15,36 @@ import { extractProposedPlan } from "./plan-document";
 import { planDocumentTitle } from "./plan-document";
 import { PlanActions } from "./PlanDocument";
 import { usePanels } from "../panels/PanelProvider";
+
+function PlanConfirmation({ plan, onImplement, onRevise, busy, zh }: {
+  plan: string;
+  onImplement: (plan: string) => void;
+  onRevise?: (feedback: string) => void;
+  busy: boolean;
+  zh: boolean;
+}) {
+  const [feedback, setFeedback] = useState("");
+  const submitFeedback = () => {
+    const value = feedback.trim();
+    if (value && !busy) onRevise?.(value);
+  };
+  return <div className="plan-confirmation">
+    <strong>{zh ? "实施此计划？" : "Implement this plan?"}</strong>
+    <button type="button" className="plan-implement" disabled={busy} onClick={() => onImplement(plan)}>{zh ? "是，实施此计划" : "Yes, implement this plan"}</button>
+    {onRevise && <form className="plan-revision" onSubmit={event => { event.preventDefault(); submitFeedback(); }}>
+      <textarea aria-label={zh ? "告诉 Modera 如何修改计划" : "Tell Modera how to revise the plan"} placeholder={zh ? "否，请说明希望如何修改计划…" : "No, tell Modera how to revise the plan…"} value={feedback} maxLength={4000} rows={2} onChange={event => setFeedback(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submitFeedback(); } }} />
+      <button type="submit" disabled={busy || !feedback.trim()}>{zh ? "提交修改" : "Submit revision"}</button>
+    </form>}
+  </div>;
+}
+
 export const ConversationMessages = memo(function ConversationMessages({
   deletion,
   bookmarks,
   onQuote,
   onImplementPlan,
   onRevisePlan,
+  planActionBusy = false,
   sourceMessageId,
   messages,
   live,
@@ -35,7 +59,8 @@ export const ConversationMessages = memo(function ConversationMessages({
   deletion?: MessageDeletionContext | undefined;
   onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
   onImplementPlan?: ((plan: string) => void) | undefined;
-  onRevisePlan?: (() => void) | undefined;
+  onRevisePlan?: ((feedback: string) => void) | undefined;
+  planActionBusy?: boolean;
   sourceMessageId?: string | undefined;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
@@ -55,6 +80,7 @@ export const ConversationMessages = memo(function ConversationMessages({
         onQuote={onQuote}
         onImplementPlan={onImplementPlan}
         onRevisePlan={onRevisePlan}
+        planActionBusy={planActionBusy}
         definitions={definitions}
         steps={[]}
         live={live}
@@ -80,6 +106,7 @@ export const ConversationMessages = memo(function ConversationMessages({
             onQuote={onQuote}
             onImplementPlan={index === turns.length - 1 ? onImplementPlan : undefined}
             onRevisePlan={index === turns.length - 1 ? onRevisePlan : undefined}
+            planActionBusy={planActionBusy}
             planTurn={turn.user?.executionMode === "plan"}
             definitions={definitions}
             runMetrics={index === turns.length - 1 ? runMetrics : undefined}
@@ -101,6 +128,7 @@ const ProcessTurn = memo(function ProcessTurn({
   onQuote,
   onImplementPlan,
   onRevisePlan,
+  planActionBusy = false,
   planTurn = false,
   steps,
   live,
@@ -115,7 +143,8 @@ const ProcessTurn = memo(function ProcessTurn({
   deletion?: MessageDeletionContext | undefined;
   onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
   onImplementPlan?: ((plan: string) => void) | undefined;
-  onRevisePlan?: (() => void) | undefined;
+  onRevisePlan?: ((feedback: string) => void) | undefined;
+  planActionBusy?: boolean;
   planTurn?: boolean;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
@@ -198,13 +227,7 @@ const ProcessTurn = memo(function ProcessTurn({
       {final?.content && (proposedPlan ? <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
         <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={final.id} content={proposedPlan} onOpen={() => panels.openPlan(final.id, planDocumentTitle(proposedPlan, zh ? "计划" : "Plan"), proposedPlan)} /></header>
         <div className="plan-document-preview"><MessageView message={{ ...final, content: proposedPlan, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} /></div>
-        {onImplementPlan && <div className="plan-confirmation">
-          <strong>{zh ? "实施此计划？" : "Implement this plan?"}</strong>
-          <div>
-            <button type="button" className="plan-implement" onClick={() => onImplementPlan(proposedPlan)}>{zh ? "是，实施此计划" : "Yes, implement this plan"}</button>
-            {onRevisePlan && <button type="button" onClick={onRevisePlan}>{zh ? "修改计划" : "Revise plan"}</button>}
-          </div>
-        </div>}
+        {onImplementPlan && <PlanConfirmation key={final.id} plan={proposedPlan} onImplement={onImplementPlan} onRevise={onRevisePlan} busy={planActionBusy} zh={zh} />}
       </section> : <MessageView message={{ ...final, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />)}
       {live?.content && liveFinalAnswer && (
           <MessageView message={{ ...live, thinking: "" }} live={running} />
