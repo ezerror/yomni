@@ -25,6 +25,7 @@ import {
 
 export interface PanelTab {
   childSessionId?: string;
+  plan?: { messageId: string; content: string };
   stageId?: string;
   key: string;
   id: string;
@@ -54,6 +55,7 @@ const Context = createContext({
   open: (_id: string, _title: string, _resource?: string) => {},
   openWeb: (_url: string, _title: string): boolean => false,
   openFile: (_path: string, _title: string): boolean => false,
+  openPlan: (_messageId: string, _title: string, _content: string) => {},
 });
 export const usePanels = () => useContext(Context);
 export function PanelProvider({
@@ -245,6 +247,15 @@ export function PanelProvider({
         active: layout.activeTabs[layout.focusedPane] ?? "",
         select: (key) => setLayout((current) => selectTab(current, key)),
         open,
+        openPlan: (messageId, title, content) => {
+          if (!sessionId) return;
+          const key = JSON.stringify(["host.plan-document", sessionId, messageId]);
+          setTabs((current) => current.some((tab) => tab.key === key) ? current : [...current, {
+            key, id: "host.plan-document", title, sessionId, frontend: false,
+            plan: { messageId, content },
+          }]);
+          setLayout((current) => moveTabToRegion(openTab(current, key), key, "right"));
+        },
         close: (key) => closeKeys(new Set([key])),
         closeSide: (key, side) => {
           const pane = paneForTab(layout, key);

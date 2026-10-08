@@ -218,9 +218,18 @@
 .process-turn .mu-agent-activity .tool-timeline { margin: 0; }
 .process-turn .mu-agent-activity .tool-timeline > summary { padding: 4px 0; }
 .plan-document { margin: 14px 0; overflow: hidden; border: 1px solid var(--mu-line); border-radius: 16px; background: var(--mu-card); }
-.plan-document > header { display: flex; align-items: center; gap: 8px; padding: 14px 18px 0; color: var(--mu-muted); font-size: 13px; }
+.plan-document > header { display: flex; align-items: center; gap: 8px; padding: 12px 18px; color: var(--mu-muted); font-size: 13px; }
 .plan-document > header svg { color: var(--mu-accent); }
-.plan-document > .message-row { margin: 0; padding: 4px 18px 18px; }
+.plan-document-preview { max-height: 300px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%); }
+.plan-document-preview .message-row { margin: 0; padding: 0 18px 20px; }
+.plan-document-preview .message-actions { display: none; }
+.plan-document-actions { display: flex; align-items: center; gap: 3px; margin-left: auto; }
+.plan-document-actions button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--mu-muted); cursor: pointer; }
+.plan-document-actions button:hover { background: var(--mu-soft); color: var(--mu-ink); }
+.plan-document-actions button:focus-visible { outline: 2px solid var(--mu-accent); outline-offset: 2px; }
+.plan-side-panel { width: 100%; height: 100%; overflow-y: auto; padding: 16px 20px 40px; box-sizing: border-box; color: var(--mu-ink); }
+.plan-side-panel > header { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; color: var(--mu-muted); font-size: 13px; }
+.plan-side-panel > .markdown { overflow-wrap: anywhere; line-height: var(--line-body, 1.625); }
 .plan-confirmation { display: grid; gap: 12px; padding: 16px 18px; border-top: 1px solid var(--mu-line); }
 .plan-confirmation > div { display: flex; gap: 8px; flex-wrap: wrap; }
 .plan-confirmation button { min-height: 36px; padding: 0 14px; border: 1px solid var(--mu-line); border-radius: 9px; background: var(--mu-card); color: var(--mu-ink); font: inherit; cursor: pointer; }
