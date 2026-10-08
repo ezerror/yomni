@@ -235,5 +235,6 @@
 .plan-confirmation button { min-height: 36px; padding: 0 14px; border: 1px solid var(--mu-line); border-radius: 9px; background: var(--mu-card); color: var(--mu-ink); font: inherit; cursor: pointer; }
 .plan-confirmation button:hover { background: var(--mu-soft); }
 .plan-confirmation button:focus-visible { outline: 2px solid var(--mu-accent); outline-offset: 2px; }
-.plan-confirmation .plan-implement { border-color: var(--mu-accent); background: var(--mu-accent); color: white; }
+.plan-confirmation .plan-implement { border-color: var(--mu-ink); background: var(--mu-ink); color: var(--mu-page); }
+.plan-confirmation .plan-implement:hover { border-color: color-mix(in srgb, var(--mu-ink) 85%, var(--mu-page)); background: color-mix(in srgb, var(--mu-ink) 85%, var(--mu-page)); color: var(--mu-page); }
 .process-turn .mu-agent-activity .tool-timeline-list { margin: 4px 0 0 8px; padding: 0 0 0 16px; border-left: 1px solid var(--mu-line); gap: 4px; }
