@@ -2,6 +2,16 @@ import type { AgentToolExecutor, ChatMessage, StartRunInput, ToolCall, ToolConte
 
 const PLAN_READ_TOOLS = new Set(["workspace_read", "glob_files", "grep_search", "research_project", "web_search", "web_fetch", "attachment_read", "skill_resource_read", "tool_result_read", "terminal_read", "terminal_list", "ask_user_question", "approve_plan"]);
 
+/** Some models omit the internal marker while explicitly reporting verified completion. */
+export function goalCompletionSignal(content: string): boolean {
+  const text = content.trim();
+  if (text.endsWith("[[MODERA_GOAL_COMPLETE]]")) return true;
+  const opening = text.replace(/^#{1,6}\s*/, "").replace(/^\*\*/, "").slice(0, 160);
+  const complete = /^(?:已复核[，,：:\s]*)?(?:目标(?:已经|已)?(?:完成|达成)|任务(?:已经|已)?完成)(?=[，,。.:：!！\s]|$)/.test(opening)
+    || /^(?:verified[,:\s]+)?(?:the )?(?:goal|task) (?:is )?(?:complete|completed|achieved)(?=[,.:!\s]|$)/i.test(opening);
+  return complete && !/未完成|尚未完成|无法完成|未达成|not complete|incomplete|not achieved/i.test(opening);
+}
+
 export function executionModeInstructions(mode: StartRunInput["executionMode"]): string | undefined {
   if (mode === "plan") return [
     "Plan mode is active. Inspect available evidence using read-only tools and non-mutating inspection commands. Do not change files, run mutating commands, or claim that implementation is complete.",

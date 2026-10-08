@@ -1,9 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentToolExecutor, Conversation, RunId, SessionId, ToolDefinition } from "@modera/contracts";
-import { approvedPlanInHistory, planningExecutor } from "../apps/desktop/src/main/services/execution-mode";
+import { approvedPlanInHistory, goalCompletionSignal, planningExecutor } from "../apps/desktop/src/main/services/execution-mode";
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 
 describe("execution modes", () => {
+  it("recognizes explicit goal completion while rejecting partial or negated reports", () => {
+    expect(goalCompletionSignal("已复核，目标达成，结果稳定：\n\n列举显示 10 个文件。" )).toBe(true);
+    expect(goalCompletionSignal("Goal completed. Verified 10 files.")).toBe(true);
+    expect(goalCompletionSignal("Verification complete. [[MODERA_GOAL_COMPLETE]]")).toBe(true);
+    expect(goalCompletionSignal("目标尚未完成，还差两个文件。" )).toBe(false);
+    expect(goalCompletionSignal("目标已完成，但仍有两项未完成。" )).toBe(false);
+    expect(goalCompletionSignal("完成了 8 个文件，还需继续。" )).toBe(false);
+  });
   it("keeps write tools unavailable even when invoked without being offered", async () => {
     const tool = (id: string): ToolDefinition => ({ id, title: id, description: id, inputSchema: {}, requiredPermissions: [] });
     const execute = vi.fn(async (call: { name: string }) => call.name === "approve_plan" ? JSON.stringify({ approved: true }) : "ok");

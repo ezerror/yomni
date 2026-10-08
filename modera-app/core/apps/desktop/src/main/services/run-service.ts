@@ -391,7 +391,8 @@ export class RunService {
       this.terminal,
       this.registry,
       (input) => this.continuation.continue(input),
-      (input, runId, complete) => this.continueGoal(input, runId, complete),
+      (input, runId, complete) => this.settleGoal(input, runId, complete),
+      (input, runId, goal) => this.continueGoal(input, runId, goal),
       Boolean(observeRun),
       beginChanges,
       this.delegation,
@@ -415,13 +416,23 @@ export class RunService {
     }
   }
 
-  private async continueGoal(input: StartRunInput, runId: RunId, complete: boolean): Promise<void> {
-    if (input.executionMode !== "goal") return;
+  private async settleGoal(input: StartRunInput, runId: RunId, complete: boolean): Promise<import("@modera/contracts").Conversation["goal"]> {
+    if (input.executionMode !== "goal") return undefined;
     try {
       const before = await this.conversations.get(input.sessionId);
       const goalStart = before?.messages.findIndex(message => message.role === "user" && message.executionMode === "goal" && message.content === before.goal?.objective) ?? -1;
       const hasEvidence = goalStart >= 0 && before!.messages.slice(goalStart + 1).some(message => message.role === "tool" || !!message.toolCalls?.length);
-      const goal = await this.conversations.settleGoal(input.sessionId, input.projectId, runId, complete && hasEvidence);
+      return await this.conversations.settleGoal(input.sessionId, input.projectId, runId, complete && hasEvidence);
+    } catch (error) {
+      console.warn("[Goal settlement]", error);
+      await this.conversations.update(input.sessionId, { goalAction: "pause" }).catch(() => undefined);
+      return undefined;
+    }
+  }
+
+  private async continueGoal(input: StartRunInput, runId: RunId, goal: import("@modera/contracts").Conversation["goal"]): Promise<void> {
+    if (input.executionMode !== "goal") return;
+    try {
       if (goal?.status !== "active" || this.registry.hasActiveSession(input.sessionId)) return;
       const conversation = await this.conversations.get(input.sessionId);
       if (!conversation || conversation.pendingInputs?.length || conversation.run?.runId !== runId || conversation.run.status !== "completed") return;
