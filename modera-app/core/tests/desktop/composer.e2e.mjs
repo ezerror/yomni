@@ -19,8 +19,11 @@ try {
   await expect(page.locator("#composer-command-list .composer-command-group").first()).toHaveText("应用命令");
   await expect(page.locator("#composer-command-list .composer-command-footer")).toContainText("Tab");
   await page.screenshot({ path: join(data, "slash-menu.png") });
+  await expect(page.locator("#composer-command-list")).not.toContainText("/new");
+  await expect(page.locator("#composer-command-list")).not.toContainText("/settings");
+  await expect(page.locator("#composer-command-list")).not.toContainText("/plugins");
   await input.press("ArrowDown");
-  await expect(page.getByRole("listbox").getByRole("option", { selected: true })).toContainText("new");
+  await expect(page.getByRole("listbox").getByRole("option", { selected: true })).toBeVisible();
   await input.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await input.fill("");
