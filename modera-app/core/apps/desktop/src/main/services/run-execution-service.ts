@@ -16,6 +16,7 @@ import type { RunObservationService } from "./run-observation-service";
 import type { RunRegistry } from "./run-registry";
 import { RunStreamProjector } from "./run-stream-projector";
 import { selectRunContext } from "./run-context";
+import { goalCompletionSignal } from "./execution-mode";
 import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
 
@@ -44,7 +45,8 @@ export class RunExecutionService {
     private readonly terminal: Pick<RunTerminalCommitter, "complete" | "stop">,
     private readonly registry: Pick<RunRegistry, "get" | "deactivate">,
     private readonly continueQueue: (input: StartRunInput) => Promise<void>,
-    private readonly continueGoal: (input: StartRunInput, runId: RunId, complete: boolean) => Promise<void>,
+    private readonly settleGoal: (input: StartRunInput, runId: RunId, complete: boolean) => Promise<import("@modera/contracts").Conversation["goal"]>,
+    private readonly continueGoal: (input: StartRunInput, runId: RunId, goal: import("@modera/contracts").Conversation["goal"]) => Promise<void>,
     private readonly observeRunEnabled: boolean,
     private readonly beginChanges?: import("@modera/contracts").BeginRunChanges,
     private readonly delegation?: import("./delegation-service").DelegationService,
@@ -169,11 +171,12 @@ export class RunExecutionService {
       await cliTools.finish();
       if (controller.signal.aborted)
         throw new DOMException("Aborted", "AbortError");
-      const goalComplete = input.executionMode === "goal" && projection.content.trimEnd().endsWith("[[MODERA_GOAL_COMPLETE]]");
+      const hasGoalMarker = input.executionMode === "goal" && projection.content.trimEnd().endsWith("[[MODERA_GOAL_COMPLETE]]");
+      const goalComplete = input.executionMode === "goal" && goalCompletionSignal(projection.content);
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
         role: "assistant",
-        content: goalComplete ? projection.content.trimEnd().slice(0, -"[[MODERA_GOAL_COMPLETE]]".length).trimEnd() : projection.content,
+        content: hasGoalMarker ? projection.content.trimEnd().slice(0, -"[[MODERA_GOAL_COMPLETE]]".length).trimEnd() : projection.content,
         createdAt: new Date().toISOString(),
         thinking: projection.thinking,
         ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
@@ -222,9 +225,10 @@ export class RunExecutionService {
         async () => {
           const active = this.registry.get(runId);
           if (active) active.acceptingInput = false;
+          const goal = await this.settleGoal(input, runId, goalComplete);
           return () => {
             this.registry.deactivate(runId);
-            void this.continueQueue(input).then(() => this.continueGoal(input, runId, goalComplete));
+            void this.continueQueue(input).then(() => this.continueGoal(input, runId, goal));
           };
         },
       );
