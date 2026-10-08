@@ -141,6 +141,18 @@ describe("Codex external runtime", () => {
       sandbox: "danger-full-access",
     });
   });
+  it("uses a read-only sandbox for plan turns even when global access is full", async () => {
+    const rpc = new FixtureRpc();
+    await collect(new CodexRuntime({
+      connect: async () => rpc,
+      load: async () => undefined,
+      save: async () => {},
+      approve: async () => false,
+      approvalMode: () => "full",
+    }, selection, "plan"));
+    expect(rpc.calls[0]?.params).toMatchObject({ approvalPolicy: "never", sandbox: "read-only" });
+    expect(rpc.calls.find((call) => call.method === "turn/start")?.params.input[0].text).toContain("Do not make changes");
+  });
   it("streams without nesting another agent loop, persists a resume binding and sends only new user input", async () => {
     const rpc = new FixtureRpc();
     let binding: ThreadBinding | undefined;

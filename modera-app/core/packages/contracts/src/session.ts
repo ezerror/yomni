@@ -53,6 +53,7 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  readonly executionMode?: "default" | "plan" | "goal";
   /** Persisted input boundary, separate from the retained conversation history. */
   readonly contextMode?: "compiled";
   readonly contextInput?: string;
@@ -98,6 +99,7 @@ export interface ToolCall {
 }
 
 export interface ConversationSummary {
+  readonly goal?: { readonly objective: string; readonly status: "active" | "paused" | "complete" | "budget-limited"; readonly iterations: number; readonly lastRunId?: RunId };
   readonly delegationSource?: import("./plugin-delegation").DelegationSource;
   readonly run?: RunLifecycle;
   readonly projectId: string;
@@ -111,6 +113,7 @@ export interface ConversationSummary {
 }
 
 export interface ConversationPatch {
+  readonly goalAction?: "pause" | "resume" | "clear" | "complete";
   readonly title?: string;
   readonly pinned?: boolean;
   readonly archived?: boolean;

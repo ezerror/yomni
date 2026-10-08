@@ -9,6 +9,7 @@ import {
 } from "react";
 import { AppMark } from "../../app/AppMark";
 import { runApi } from "../../app/run-api";
+import { conversationApi } from "../../app/conversation-api";
 import { claimComposerDraftStart, composerDraftStartBlocked, readComposerDraftReceipt, recordComposerDraftReceipt } from "../../app/composer-draft-start";
 import { resolveContextReferences } from "./resolve-context-references";
 import { stageWorkbenchDraft } from "./stage-workbench-draft";
@@ -89,6 +90,7 @@ interface Props {
     contextMode?: import("@modera/contracts").StartRunInput["contextMode"],
     contextInput?: string,
     draftBinding?: import("@modera/contracts").NativeComposerDraftBinding,
+    executionMode?: import("@modera/contracts").StartRunInput["executionMode"],
   ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
@@ -118,6 +120,10 @@ export function ChatWorkspace({
   onOpenSettings,
 }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
+  const [executionMode, setExecutionMode] = useState<NonNullable<import("@modera/contracts").StartRunInput["executionMode"]>>("default");
+  useEffect(() => {
+    setExecutionMode(conversation?.messages.filter(message => message.role === "user").at(-1)?.executionMode ?? "default");
+  }, [conversation?.id]);
   const panels = usePanels();
   const { descriptors, tools, revisions } = usePluginUi();
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
@@ -173,6 +179,8 @@ export function ChatWorkspace({
   }, [workbenchView?.id, projectId, workspaceSessionId, conversation?.scheduledSource?.workspace?.path]);
   const visibleWorkspace = workspaceLocation?.projectId === projectId && workspaceLocation.sessionId === workspaceSessionId ? workspaceLocation : undefined;
   const changeSelection = (value: ModelSelection) => {
+    const nextProfile = profiles.find(profile => profile.id === value.profileId);
+    if (nextProfile?.connection?.kind === "agent" && nextProfile.connection.adapterId !== "codex") setExecutionMode("default");
     if (!workbenchView) { onSelection(value); return; }
     if (!modelKey) return;
     try {
@@ -219,6 +227,9 @@ export function ChatWorkspace({
   const activeConversationView = workbenchView ?? conversationViews.find(item => item.id === conversationViewId);
   const roleExecution = conversation?.delegateExecution;
   const selection = !activeComposerDraft && roleExecution ? roleExecution.selection : (workbenchView ? nextModel : selectedModel);
+  const selectedProfile = profiles.find(profile => profile.id === selection.profileId);
+  const advancedModeAvailable = !workbenchRole && !activeComposerDraft && !roleExecution && (selectedProfile?.connection?.kind !== "agent" || selectedProfile.connection.adapterId === "codex");
+  useEffect(() => { if (!advancedModeAvailable) setExecutionMode("default"); }, [advancedModeAvailable]);
   const nativeRoleTask = !!roleExecution && !conversation.delegationSource && conversation.scheduledSource?.conversationMode === "native";
   const roleName = roleExecution?.roleName?.trim();
   const sourceLabel = nativeRoleTask
@@ -553,7 +564,7 @@ export function ChatWorkspace({
   const activeRoleScope = useRef(workbenchBinding);
   activeRoleScope.current = workbenchBinding;
   async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string, draftBinding?: import("@modera/contracts").NativeComposerDraftBinding) {
-    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput, draftBinding), roleTask: false };
+    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput, draftBinding, executionMode), roleTask: false };
     const binding = workbenchBinding;
     if (!binding || !workbenchView?.conversationView?.roleTasks || binding.projectId !== projectId || binding.contributionId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) throw new Error("Role task workspace changed");
     const receipt = await window.modera.plugins.startRoleTask({ id: binding.contributionId, projectId, sessionId: "", locale: i18n.language }, {
@@ -1188,6 +1199,21 @@ export function ChatWorkspace({
           selection={selection}
           disabled={(!activeComposerDraft && running) || pending}
         />
+        {!activeComposerDraft && conversation?.goal && <div className="composer-goal-status" role="status">
+          <span><strong>{i18n.language.startsWith("zh") ? "目标" : "Goal"}</strong> · {conversation.goal.objective}</span>
+          <span>{i18n.language.startsWith("zh") ? `第 ${conversation.goal.iterations} 轮 · ${conversation.goal.status === "active" ? "进行中" : conversation.goal.status === "paused" ? "已暂停" : conversation.goal.status === "complete" ? "已完成" : "达到轮次上限"}` : `Turn ${conversation.goal.iterations} · ${conversation.goal.status}`}</span>
+          {conversation.goal.status === "active" && <button type="button" onClick={() => void conversationApi.update(conversation.id, { goalAction: "pause" }).then(onRefresh).catch(cause => setError(String(cause)))}>{i18n.language.startsWith("zh") ? "暂停" : "Pause"}</button>}
+          {(conversation.goal.status === "paused" || conversation.goal.status === "budget-limited") && <button type="button" disabled={running || pending} onClick={() => void (async () => {
+            if (pendingRef.current) return;
+            pendingRef.current = true; setPending(true);
+            try {
+              await conversationApi.update(conversation.id, { goalAction: "resume" });
+              await runApi.start({ projectId, sessionId: conversation.id, content: `Continue pursuing this goal: ${conversation.goal!.objective}\n\nReview the work and evidence so far. Do the next useful step. Finish only when verified.`, selection, executionMode: "goal", attachmentIds: [] });
+            } catch (cause) { setError(String(cause)); }
+            finally { pendingRef.current = false; setPending(false); await onRefresh().catch(cause => setError(String(cause))); }
+          })()}>{i18n.language.startsWith("zh") ? "继续" : "Resume"}</button>}
+          <button type="button" onClick={() => void conversationApi.update(conversation.id, { goalAction: "clear" }).then(onRefresh).catch(cause => setError(String(cause)))}>{i18n.language.startsWith("zh") ? "清除" : "Clear"}</button>
+        </div>}
         <ChatComposer
           onPlugins={onPlugins}
           onNewConversation={onNewConversation}
@@ -1220,6 +1246,9 @@ export function ChatWorkspace({
           waitForCompletion={!!workbenchView}
           onSettings={onOpenSettings}
           onSend={() => void send()}
+          executionMode={executionMode}
+          onExecutionMode={setExecutionMode}
+          advancedModeAvailable={advancedModeAvailable}
           onSteer={() => void send(undefined, "steer")}
           onCancel={() => {
             if (stream.runId)

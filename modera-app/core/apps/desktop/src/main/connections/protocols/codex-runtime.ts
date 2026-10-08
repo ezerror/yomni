@@ -12,6 +12,7 @@ import { codexTool } from "./tool-events";
 import { imageInput } from "./image-input";
 import { fileInput, fileReferences } from "./file-input";
 import { codexWriterRequest } from "./codex-writer";
+import { executionModeInstructions } from "../../services/execution-mode";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 export type { ThreadBinding } from "../adapter";
 export interface CodexRuntimePorts extends RuntimePorts {
@@ -25,6 +26,7 @@ export class CodexRuntime implements AgentRuntime {
   constructor(
     private readonly ports: CodexRuntimePorts,
     private readonly selection: StartRunInput["selection"],
+    private readonly executionMode: StartRunInput["executionMode"] = "default",
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
@@ -64,9 +66,9 @@ export class CodexRuntime implements AgentRuntime {
         ...(binding ? { threadId: binding.threadId } : {}),
         model: this.selection.model,
         cwd: request.workspacePath,
-        approvalPolicy: approvalMode === "full" ? "never" : "on-request",
+        approvalPolicy: this.executionMode === "plan" || approvalMode === "full" ? "never" : "on-request",
         approvalsReviewer: "user",
-        sandbox: approvalMode === "full" ? "danger-full-access" : "workspace-write",
+        sandbox: this.executionMode === "plan" ? "read-only" : approvalMode === "full" ? "danger-full-access" : "workspace-write",
       };
       const thread = binding
         ? await codexWriterRequest<any>(
@@ -124,7 +126,7 @@ export class CodexRuntime implements AgentRuntime {
           input: [
             {
               type: "text",
-              text: text + fileReferences(files),
+              text: (executionModeInstructions(this.executionMode) ? `[Execution mode]\n${executionModeInstructions(this.executionMode)}\n\n` : "") + text + fileReferences(files),
               text_elements: [],
             },
             ...images.map((image) => ({

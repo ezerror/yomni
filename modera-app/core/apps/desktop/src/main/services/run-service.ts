@@ -391,6 +391,7 @@ export class RunService {
       this.terminal,
       this.registry,
       (input) => this.continuation.continue(input),
+      (input, runId, complete) => this.continueGoal(input, runId, complete),
       Boolean(observeRun),
       beginChanges,
       this.delegation,
@@ -411,6 +412,29 @@ export class RunService {
       return await this.startReserved(input, undefined, token);
     } finally {
       this.registry.release(input.sessionId, token);
+    }
+  }
+
+  private async continueGoal(input: StartRunInput, runId: RunId, complete: boolean): Promise<void> {
+    if (input.executionMode !== "goal") return;
+    try {
+      const before = await this.conversations.get(input.sessionId);
+      const goalStart = before?.messages.findIndex(message => message.role === "user" && message.executionMode === "goal" && message.content === before.goal?.objective) ?? -1;
+      const hasEvidence = goalStart >= 0 && before!.messages.slice(goalStart + 1).some(message => message.role === "tool" || !!message.toolCalls?.length);
+      const goal = await this.conversations.settleGoal(input.sessionId, input.projectId, runId, complete && hasEvidence);
+      if (goal?.status !== "active" || this.registry.hasActiveSession(input.sessionId)) return;
+      const conversation = await this.conversations.get(input.sessionId);
+      if (!conversation || conversation.pendingInputs?.length || conversation.run?.runId !== runId || conversation.run.status !== "completed") return;
+      const startIndex = conversation.messages.findIndex(message => message.id === conversation.run?.startMessageId);
+      const usedTool = conversation.messages.slice(startIndex + 1).some(message => message.role === "tool" || !!message.toolCalls?.length);
+      if (!usedTool) {
+        await this.conversations.update(input.sessionId, { goalAction: "pause" });
+        return;
+      }
+      await this.start({ ...input, content: `Continue pursuing this goal: ${goal.objective}\n\nReview the work and evidence so far. Do the next useful step. Finish only when verified.`, attachmentIds: [], executionMode: "goal" });
+    } catch (error) {
+      console.warn("[Goal continuation]", error);
+      await this.conversations.update(input.sessionId, { goalAction: "pause" }).catch(() => undefined);
     }
   }
 

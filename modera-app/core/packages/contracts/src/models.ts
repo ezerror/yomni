@@ -79,6 +79,8 @@ export interface ModelSelection {
 }
 
 export interface StartRunInput {
+  /** User-selected behavior for this turn. Persisted with the initiating message. */
+  readonly executionMode?: "default" | "plan" | "goal" | undefined;
   /** The content already contains selected evidence; do not append native history. */
   readonly contextMode?: "compiled" | undefined;
   /** Original question before appending compiled evidence; presentation/provenance only. */

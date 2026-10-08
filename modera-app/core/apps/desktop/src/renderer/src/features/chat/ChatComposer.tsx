@@ -57,6 +57,9 @@ interface Props {
   readonly waitForCompletion?: boolean;
   readonly pending: boolean;
   readonly onSend: () => void;
+  readonly executionMode: NonNullable<import("@modera/contracts").StartRunInput["executionMode"]>;
+  readonly onExecutionMode: (mode: NonNullable<import("@modera/contracts").StartRunInput["executionMode"]>) => void;
+  readonly advancedModeAvailable: boolean;
   readonly onSteer: () => void;
   readonly onCancel: () => void;
   readonly onSettings: () => void;
@@ -88,6 +91,9 @@ export function ChatComposer({
   waitForCompletion = false,
   pending,
   onSend,
+  executionMode,
+  onExecutionMode,
+  advancedModeAvailable,
   onSteer,
   onCancel,
   onSettings,
@@ -454,6 +460,11 @@ export function ChatComposer({
           </div>
         </details>
         <ApprovalModeMenu />
+        <select className="composer-execution-mode" aria-label={i18n.language.startsWith("zh") ? "执行模式" : "Execution mode"} value={executionMode} disabled={running || pending || commandBusy} onChange={event => onExecutionMode(event.target.value as typeof executionMode)}>
+          <option value="default">{i18n.language.startsWith("zh") ? "默认模式" : "Default"}</option>
+          <option value="plan" disabled={!advancedModeAvailable}>{i18n.language.startsWith("zh") ? "计划模式" : "Plan mode"}</option>
+          <option value="goal" disabled={!advancedModeAvailable}>{i18n.language.startsWith("zh") ? "目标模式" : "Goal mode"}</option>
+        </select>
         <PromptInputActions>
           {!waitForCompletion && running && (input.trim() || attachments.length > 0) && (
             !external && <ChatToolbarButton
