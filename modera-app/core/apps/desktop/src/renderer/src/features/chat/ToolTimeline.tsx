@@ -1,7 +1,7 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Lightbulb } from "lucide-react";
 import { AgentDisclosure } from "@modera/ui";
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ChatMessage, ToolCall, ToolDefinition } from "@modera/contracts";
 import { toolResult } from "./toolPresentation";
 import "./tools.css";
@@ -14,6 +14,20 @@ import { HostToolRenderer } from "../plugin-ui/HostToolRenderer";
 import { cliToolPresentation } from "./cliToolPresentation";
 import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
+import { PlanActions } from "./PlanDocument";
+import { planDocumentTitle } from "./plan-document";
+import { usePanels } from "../panels/PanelProvider";
+import { MessageView } from "./MessageView";
+
+function SubmittedPlan({ call, zh }: { call: ToolCall; zh: boolean }) {
+  const panels = usePanels();
+  const plan = (call.input as { plan?: unknown } | null)?.plan;
+  if (typeof plan !== "string" || !plan.trim()) return null;
+  return <section className="plan-document plan-tool-document" aria-label={zh ? "计划文档" : "Plan document"}>
+    <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={call.id} content={plan} onOpen={() => panels.openPlan(call.id, planDocumentTitle(plan, zh ? "计划" : "Plan"), plan)} /></header>
+    <div className="plan-document-preview"><MessageView message={{ id: call.id, role: "assistant", content: plan, createdAt: "" }} intermediate /></div>
+  </section>;
+}
 export function ToolTimeline({
   calls,
   results,
@@ -57,6 +71,8 @@ export function ToolTimeline({
     : undefined;
   const wasRunning = useRef(false);
   useEffect(() => {
+    if (running && calls.at(-1)?.name === "approve_plan" && pendingId && !manual.current.has(pendingId))
+      setExpanded(current => current.has(pendingId) ? current : new Set([...current, pendingId]));
     if (autoFollow && (running || wasRunning.current))
       setExpanded(
         new Set([
@@ -65,7 +81,7 @@ export function ToolTimeline({
         ]),
       );
     wasRunning.current = running;
-  }, [pendingId, running, autoFollow]);
+  }, [pendingId, running, autoFollow, calls]);
   if (!calls.length) return null;
   return (
     <details className="tool-timeline" open>
@@ -149,9 +165,8 @@ export function ToolTimeline({
                 item.hostRenderer &&
                 item.toolNames?.includes(call.name),
             );
-          return renderer ? (
+          const card = renderer ? (
             <HostToolRenderer
-              key={call.id}
               descriptor={renderer}
               props={{
                 call: { id: call.id, name: call.name, input: call.input },
@@ -169,6 +184,7 @@ export function ToolTimeline({
           ) : (
             fallback
           );
+          return call.name === "approve_plan" && running ? <Fragment key={call.id}><SubmittedPlan call={call} zh={i18n.language.startsWith("zh")} />{card}</Fragment> : <Fragment key={call.id}>{card}</Fragment>;
         })}
       </div>
       </AgentDisclosure>
