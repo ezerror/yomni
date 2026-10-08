@@ -3,10 +3,10 @@ import { executionModeInstructions } from "../apps/desktop/src/main/services/exe
 import { extractProposedPlan, planDocumentTitle } from "../apps/desktop/src/renderer/src/features/chat/plan-document";
 
 describe("plan document", () => {
-  it("requires a final plan document and leaves implementation behind user confirmation", () => {
+  it("submits the plan through an interactive approval tool", () => {
     const instructions = executionModeInstructions("plan");
-    expect(instructions).toContain("<proposed_plan>");
-    expect(instructions).toContain("separate confirmation action");
+    expect(instructions).toContain("call approve_plan with the full Markdown plan");
+    expect(instructions).toContain("approved: true");
     expect(instructions).toContain("creating a todo app is sufficient to produce a plan");
     expect(instructions).toContain("Choose pragmatic defaults");
     expect(instructions).toContain("use ask_user_question when it is available");
