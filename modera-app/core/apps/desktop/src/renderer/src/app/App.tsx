@@ -76,7 +76,7 @@ export function App(): React.JSX.Element {
         })();
       }}
       navigation={navigation}
-      projectSelector={<ComposerProjectPicker snapshot={projects.snapshot} busy={projects.busy} perform={projects.perform} />}
+      projectSelector={<ComposerProjectPicker snapshot={projects.snapshot} busy={projects.busy} perform={projects.perform} onSelectProject={changeScope} />}
       picker={
         <ProjectPicker
           snapshot={projects.snapshot}
@@ -146,7 +146,7 @@ function ProjectApp({
       setWorkbenches(available);
       setWorkbench(current => current === "home" || current === "plugins" || available.some(item => item.id === current) ? current : "home");
     }).catch(() => { if (alive && version === generation) { setWorkbenches([]); setWorkbench("home"); } }); };
-    setWorkbenchResource(undefined); setWorkbenches([]); refresh();
+    setWorkbenchResource(undefined); refresh();
     const unsubscribe = window.modera.plugins.onUiChanged(event => { if (!event.sessionId) refresh(); });
     return () => { alive = false; unsubscribe(); };
   }, [projectId]);

@@ -40,7 +40,6 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     selectionVersion.current += 1;
     activeRef.current = null;
     setActive(null);
-    setItems([]);
     setArchived(false);
     setError("");
     setDraftGeneration((value) => value + 1);

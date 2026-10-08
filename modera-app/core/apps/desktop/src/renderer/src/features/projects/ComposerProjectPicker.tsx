@@ -3,15 +3,15 @@ import { Check, ChevronDown, Folder, Plus, X, Search } from "lucide-react";
 import { PopoverMorph } from "@modera/ui";
 import type { ProjectSnapshot } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
-import { projectApi } from "../../app/project-api";
 import "./projects.css";
 import { projectLabel } from "./project-label";
 
 /** Shares the sidebar's project state and selection operation. */
-export function ComposerProjectPicker({ snapshot, busy, perform }: {
+export function ComposerProjectPicker({ snapshot, busy, perform, onSelectProject }: {
   snapshot: ProjectSnapshot;
   busy: boolean;
   perform: (action: () => Promise<void>) => Promise<void>;
+  onSelectProject: (id: string) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
   const [open, setOpen] = useState(false);
@@ -33,7 +33,7 @@ export function ComposerProjectPicker({ snapshot, busy, perform }: {
           aria-pressed={project.id === snapshot.activeId} onClick={() => {
             setOpen(false);
             trigger.current?.focus();
-            if (project.id !== snapshot.activeId) void perform(() => projectApi.select(project.id));
+            onSelectProject(project.id);
           }}>
           <Folder size={16} /><span>{projectLabel(project, t)}</span>
           {project.id === snapshot.activeId && <Check size={16} />}
@@ -46,7 +46,7 @@ export function ComposerProjectPicker({ snapshot, busy, perform }: {
         }}>
           <Plus size={16} /><span>{t("project.add")}</span>
         </button>
-        {!independent && <button type="button" disabled={busy} onClick={() => { setOpen(false); void perform(() => projectApi.select("independent")); }}><X size={16} /><span>{t("project.noProject")}</span></button>}
+        {!independent && <button type="button" disabled={busy} onClick={() => { setOpen(false); onSelectProject("independent"); }}><X size={16} /><span>{t("project.noProject")}</span></button>}
       </div>
     </PopoverMorph>
   </div>;
