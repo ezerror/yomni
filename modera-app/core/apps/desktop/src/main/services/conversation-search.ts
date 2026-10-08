@@ -40,7 +40,7 @@ export async function searchConversations(
         break;
       }
       for (const hit of page.hits) {
-        const item = available.get(hit.sessionId);
+        const item = available.get(hit.sessionId as SessionId);
         if (!item || item.projectId !== projectId || (matches.size >= LIMIT && !matches.has(item.id))) continue;
         if (matches.get(item.id)?.matchedContent) continue;
         const source = await conversations.get(hit.sessionId as SessionId);

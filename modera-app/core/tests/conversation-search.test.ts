@@ -3,7 +3,7 @@ import type { Conversation, ConversationSummary, SessionId } from "@modera/contr
 import { searchConversations } from "../apps/desktop/src/main/services/conversation-search";
 
 const summary = (id: string, projectId: string, title: string, updatedAt: string): ConversationSummary => ({ id: id as SessionId, projectId, title, updatedAt });
-const source = (item: ConversationSummary, content: string): Conversation => ({ ...item, createdAt: item.updatedAt, messages: [{ id: "message", role: "user", content }] } as Conversation);
+const source = (item: ConversationSummary, content: string): Conversation => ({ ...item, createdAt: item.updatedAt, messages: [{ id: "message", role: "user", content, createdAt: item.updatedAt }] });
 
 describe("conversation search", () => {
   it("shows recent conversations across projects and verifies indexed message hits", async () => {
