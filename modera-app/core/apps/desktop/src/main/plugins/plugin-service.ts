@@ -319,6 +319,12 @@ export class PluginService {
   uiList(projectId: string) {
     return this.runtime.ui.list(projectId);
   }
+  commandList(projectId: string) {
+    return this.runtime.commands.list(projectId);
+  }
+  commandExecute(id: string, projectId: string, sessionId: string) {
+    return this.runtime.commands.execute(id, projectId, sessionId);
+  }
   canSchedule(owner: string, projectId: string): boolean {
     return !!this.sources.get(owner)?.manifest.permissions.includes("runs.schedule") && this.runtime.available(owner, projectId);
   }

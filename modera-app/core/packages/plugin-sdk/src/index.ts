@@ -77,6 +77,8 @@ export type {
   PluginContext,
   PluginPanelsApi,
   PluginContributions,
+  PluginCommandContribution,
+  PluginCommandDescriptor,
   PluginManifest,
   PluginModule,
   PluginPermission,

@@ -338,6 +338,8 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  /** User-invoked actions shown in the host command palette. */
+  readonly commands?: readonly PluginCommandContribution[];
   readonly runChanges?: import("./run-changes").RunChangesContribution;
   readonly composer?: readonly import("./composer").ComposerContribution[];
   /**
@@ -349,6 +351,23 @@ export interface PluginContributions extends AgentPluginContributions {
   readonly settings?: import("./plugin-settings").PluginSettingsContribution;
   readonly ui?: readonly import("./plugin-ui").PluginUiContribution[];
   readonly translations?: readonly TranslationContribution[];
+}
+
+export interface PluginCommandContribution {
+  /** Must be prefixed by the owning plugin id and a dot. */
+  readonly id: string;
+  readonly title: string;
+  readonly keywords?: readonly string[];
+  readonly category?: string;
+  execute(context: Pick<ToolContext, "projectId" | "sessionId" | "signal">): Promise<void> | void;
+}
+
+export interface PluginCommandDescriptor {
+  readonly id: string;
+  readonly owner: string;
+  readonly title: string;
+  readonly keywords: readonly string[];
+  readonly category?: string;
 }
 
 export interface SessionDeletedEvent {

@@ -17,6 +17,7 @@ import { useProjects } from "../features/projects/useProjects";
 import { ProjectPicker } from "../features/projects/ProjectPicker";
 import { ComposerProjectPicker } from "../features/projects/ComposerProjectPicker";
 import { Sidebar } from "./Sidebar";
+import { CommandPalette } from "./CommandPalette";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
 import { useConversations } from "../features/chat/useConversations";
@@ -240,6 +241,13 @@ function ProjectApp({
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   return (
     <div className="application-layout">
+    <CommandPalette projectId={projectId} sessionId={conversations.active?.id ?? ""} commands={[
+      { id: "builtin.new", title: "新对话", category: "对话", keywords: ["new", "chat", "新建"], run: () => { setWorkbench("home"); setSettings(null); newDraft(); } },
+      { id: "builtin.settings", title: "打开设置", category: "导航", keywords: ["settings", "preferences"], run: () => setSettings("general") },
+      { id: "builtin.plugins", title: "打开插件", category: "导航", keywords: ["plugins", "extensions"], run: () => { setWorkbench("plugins"); setSettings(null); } },
+      { id: "builtin.home", title: "返回对话", category: "导航", keywords: ["home", "conversation"], run: () => { setWorkbench("home"); setSettings(null); } },
+      { id: "builtin.sidebar", title: "切换侧边栏", category: "视图", keywords: ["sidebar", "toggle"], run: () => setSidebarCollapsed(value => !value) },
+    ]} />
     <ActivityBar items={workbenches} active={settings ? "settings" : workbench} onHome={() => { setWorkbench("home"); setSettings(null); }} onSettings={() => setSettings("general")} onPlugins={() => { setWorkbench("plugins"); setSettings(null); }} onWorkbench={id => { setWorkbench(id); setSettings(null); }} />
     <ChatApp
       className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}

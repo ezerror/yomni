@@ -174,6 +174,8 @@ const api: DesktopApi = {
       ipcRenderer.invoke("plugins:config", { id, projectId }),
     saveConfig: (input) => ipcRenderer.invoke("plugins:save-config", input),
     uiList: (projectId) => ipcRenderer.invoke("plugins:ui-list", projectId),
+    commandList: (projectId) => ipcRenderer.invoke("plugins:command-list", projectId),
+    commandExecute: (input) => ipcRenderer.invoke("plugins:command-execute", input),
     workbenches: (projectId) => ipcRenderer.invoke("plugins:workbenches", projectId),
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),

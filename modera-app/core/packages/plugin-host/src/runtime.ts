@@ -7,6 +7,7 @@ import { TranslationRegistry } from "./translation-registry";
 import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
 import { ComposerRegistry } from "./composer-registry";
+import { CommandRegistry } from "./command-registry";
 import { OpenerRegistry } from "./opener-registry";
 import { ServiceRegistry, serviceOwner } from "./service-registry";
 
@@ -60,7 +61,7 @@ const hostContextKeys = new Set([
   "grantedPermissions", "signal", "invalidateUi", "runBackground",
 ]);
 const hostContributionKeys = new Set([
-  "services", "settings", "openers", "composer", "translations", "ui",
+  "services", "settings", "openers", "composer", "translations", "ui", "commands",
 ]);
 const hostUiContextKeys = new Set([
   "userMessage", "toolCallId", "projectId", "workspacePath",
@@ -137,6 +138,7 @@ export class PluginRuntime {
   readonly translations = new TranslationRegistry();
   readonly ui: UiRegistry;
   readonly composer = new ComposerRegistry((id, projectId) => this.available(id, projectId));
+  readonly commands = new CommandRegistry((id, projectId) => this.available(id, projectId));
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
   /**
@@ -683,6 +685,7 @@ export class PluginRuntime {
       if ((contributions?.ui?.length ?? 0) > 20)
         throw new Error("Too many UI contributions");
       if (contributions?.composer) entry.disposers.push(this.composer.register(id, contributions.composer, entry.source.manifest.permissions, controller.signal));
+      if (contributions?.commands) entry.disposers.push(this.commands.register(id, contributions.commands, controller.signal));
       for (const ui of contributions?.ui ?? []) {
         if (
           ui.hostRenderer &&

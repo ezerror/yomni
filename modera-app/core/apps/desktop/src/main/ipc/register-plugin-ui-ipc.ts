@@ -128,6 +128,20 @@ export function registerPluginUiIpc(
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
     plugins.uiList(projects.get(z.string().parse(id)).id),
   );
+  ipcMain.handle("plugins:command-list", (event, id: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    return plugins.commandList(projects.get(z.string().parse(id)).id);
+  });
+  ipcMain.handle("plugins:command-execute", async (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    const value = z.object({ id: z.string().min(1).max(100), projectId: z.string(), sessionId: z.string() }).strict().parse(input);
+    const project = projects.get(value.projectId);
+    if (value.sessionId) {
+      const conversation = await conversations.get(value.sessionId as SessionId);
+      if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
+    }
+    await plugins.commandExecute(value.id, project.id, value.sessionId);
+  });
   ipcMain.handle("plugins:workbenches", (_event, id: unknown) => {
     const scope = projects.get(z.string().parse(id)).id;
     const scopes = scope === "independent" ? [scope, ...projects.snapshot().items.map(item => item.id)] : [scope];

@@ -102,6 +102,8 @@ export interface DesktopApi {
     uiList(
       projectId: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
+    commandList(projectId: string): Promise<readonly import("./plugins").PluginCommandDescriptor[]>;
+    commandExecute(input: { id: string; projectId: string; sessionId: string }): Promise<void>;
     workbenches(projectId: string): Promise<readonly (import("./plugin-ui").PluginUiDescriptor & { readonly scopeProjectId: string })[]>;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;
     uiRequest(

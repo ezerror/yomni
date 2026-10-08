@@ -1,0 +1,7 @@
+.command-palette-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.42);display:flex;justify-content:center;align-items:flex-start;padding:clamp(64px,14vh,150px) 20px 20px}
+.command-palette{width:min(620px,100%);max-height:min(620px,75vh);display:flex;flex-direction:column;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:14px;box-shadow:0 22px 70px rgba(0,0,0,.26);overflow:hidden}
+.command-palette input{font:inherit;font-size:17px;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--border);outline:0;padding:18px 20px}
+.command-palette-results{overflow:auto;padding:8px;min-height:72px}
+.command-palette-results button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;border:0;border-radius:8px;background:transparent;color:inherit;padding:11px 12px;cursor:pointer;font:inherit}
+.command-palette-results button[aria-selected=true],.command-palette-results button:hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
+.command-palette-results small,.command-palette footer{opacity:.65}.command-palette-results p{padding:12px}.command-palette-error{color:#c44;padding:0 20px}.command-palette footer{padding:10px 20px;border-top:1px solid var(--border);font-size:12px}

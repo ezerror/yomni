@@ -27,7 +27,7 @@ export function WindowTitlebar(): React.JSX.Element {
   const menus = [
     { label: "文件", items: [{ label: "新对话", shortcut: "Ctrl+N", action: () => emit("modera:new-conversation") }, { label: "设置", shortcut: "Ctrl+,", action: () => emit("modera:open-settings") }] },
     { label: "编辑", items: [{ label: "撤销", shortcut: "Ctrl+Z", action: () => document.execCommand("undo") }, { label: "重做", shortcut: "Ctrl+Y", action: () => document.execCommand("redo") }, { label: "全选", shortcut: "Ctrl+A", action: () => document.execCommand("selectAll") }] },
-    { label: "视图", items: [...(navigation.sidebar ? [{ label: "切换侧边栏", shortcut: "Ctrl+B", action: () => emit("modera:toggle-sidebar") }] : []), { label: "重新加载", shortcut: "Ctrl+R", action: () => location.reload() }] },
+    { label: "视图", items: [{ label: "命令面板", shortcut: "Ctrl+Shift+P", action: () => emit("modera:open-command-palette") }, ...(navigation.sidebar ? [{ label: "切换侧边栏", shortcut: "Ctrl+B", action: () => emit("modera:toggle-sidebar") }] : []), { label: "重新加载", shortcut: "Ctrl+R", action: () => location.reload() }] },
     { label: "帮助", items: [{ label: "关于 Modera", action: () => emit("modera:open-settings") }] },
   ];
   return <header className="window-titlebar">
