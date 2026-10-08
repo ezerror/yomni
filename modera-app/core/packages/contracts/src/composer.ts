@@ -4,6 +4,7 @@ import type { PluginPermission, ToolContext } from "./plugins";
 export type ComposerEdit =
   | { readonly type: "insertText"; readonly text: string }
   | { readonly type: "attach"; readonly attachmentIds: readonly string[] }
+  | { readonly type: "configure"; readonly uiId: string }
   | { readonly type: "context"; readonly reference: ComposerContextReference };
 
 export interface ComposerContextReference {
@@ -23,6 +24,10 @@ export interface ComposerContributionDescriptor {
   readonly description?: string;
   readonly kind: "command" | "mentionProvider" | "action" | "attachmentHandler";
   readonly aliases?: readonly string[];
+  /** Project-scoped environment configuration, rendered by the host. */
+  readonly configurationUiId?: string;
+  /** Opt-in submission routing for new native conversations only. */
+  readonly handlesSubmit?: boolean;
   readonly mimeTypes?: readonly string[];
   /** Host captures mono 16 kHz PCM WAV; only this action receives the recording. */
   readonly audioInput?: { readonly maxDurationSeconds: number };
@@ -35,6 +40,10 @@ export interface ComposerRequest {
   readonly resourceId?: string;
   readonly attachmentId?: string;
   readonly audio?: { readonly mimeType: "audio/wav"; readonly base64: string };
+  readonly selection?: import("./models").ModelSelection;
+  readonly attachmentIds?: readonly string[];
+  readonly contextMode?: "compiled";
+  readonly contextInput?: string;
 }
 
 export interface ComposerCandidate {
@@ -57,6 +66,8 @@ export interface ComposerResolvedContext {
 }
 
 export interface ComposerContribution extends ComposerContributionDescriptor {
+  /** Undefined leaves the ordinary host send pipeline in charge. */
+  submit?(request: ComposerRequest, context: ToolContext): Promise<{ sessionId: string; runId: string } | undefined>;
   readonly requiredPermissions: readonly PluginPermission[];
   search?(
     request: ComposerRequest,

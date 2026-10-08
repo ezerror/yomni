@@ -336,7 +336,7 @@ export class PluginService {
   }
   composerCall(
     id: string,
-    operation: "search" | "execute" | "resolve",
+    operation: "search" | "execute" | "resolve" | "submit",
     request: import("@modera/contracts").ComposerRequest,
     context: import("@modera/contracts").ToolContext,
   ) {

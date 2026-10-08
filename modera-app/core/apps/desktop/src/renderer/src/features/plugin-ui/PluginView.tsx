@@ -1,4 +1,4 @@
-import { Tooltip } from "@modera/ui";
+import { Tooltip, ToggleRow } from "@modera/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -35,6 +35,8 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
     <div className="plugin-view">
       {nodes.map((node, index) => {
         switch (node.type) {
+          case "toggle":
+            return <ToggleRow key={index} label={node.label} checked={node.checked} description={node.description} disabled={busy || !!node.disabled} onCheckedChange={checked => { void act(node.action, String(checked)); }} />;
           case "conversation-link":
             return <ConversationLink key={index} label={node.label} sessionId={node.sessionId} messageId={node.messageId} open={openConversation} onNavigated={() => open("")} />;
           case "skill-import":

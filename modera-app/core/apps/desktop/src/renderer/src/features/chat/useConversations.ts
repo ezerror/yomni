@@ -142,6 +142,21 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
     const newSession = !activeRef.current;
+    if (newSession && !draftBinding) {
+      const handlers = (await window.modera.composer.list(projectId)).filter(item => item.handlesSubmit);
+      for (const handler of handlers) {
+        const receipt = await window.modera.composer.call({ projectId, id: handler.id, operation: "submit", request: { locale: document.documentElement.lang || "zh-CN", query: content, selection, attachmentIds, ...(contextMode ? { contextMode } : {}), ...(contextInput !== undefined ? { contextInput } : {}) } });
+        if (!receipt) continue;
+        if (!("sessionId" in receipt)) throw new Error("Invalid submission receipt");
+        // Submission is accepted; failed refreshes must never cause duplicate sends.
+        if (version === selectionVersion.current && projectRef.current === projectId) {
+          moveNewComposerDraft(projectId, receipt.sessionId);
+          await select(receipt.sessionId as SessionId).catch((cause: unknown) => setError(String(cause)));
+        }
+        await refresh().catch((cause: unknown) => setError(String(cause)));
+        return receipt;
+      }
+    }
     const target =
       activeRef.current ??
       (await conversationApi.create(projectId));

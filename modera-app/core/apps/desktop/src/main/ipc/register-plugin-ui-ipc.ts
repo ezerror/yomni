@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
+import { startRunSchema } from "./schemas";
 import type { SessionId } from "@modera/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ProjectService } from "../projects/project-service";
@@ -94,8 +95,8 @@ export function registerPluginUiIpc(
     const value = z.object({
       projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional(),
       requestId: z.string().uuid().optional(),
-      id: z.string().min(1).max(200), operation: z.enum(["search", "execute", "resolve"]),
-      request: z.object({ locale: z.string().max(30), query: z.string().max(16000), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional(), audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional() }).strict(),
+      id: z.string().min(1).max(200), operation: z.enum(["search", "execute", "resolve", "submit"]),
+      request: z.object({ locale: z.string().max(30), query: z.string().max(16000), selection: startRunSchema.shape.selection.optional(), attachmentIds: z.array(z.string().uuid()).max(8).optional(), contextMode: z.literal("compiled").optional(), contextInput: z.string().max(100000).optional(), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional(), audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional() }).strict(),
     }).strict().parse(input);
     const controller = new AbortController();
     const key = value.requestId ? composerCallKey(event.sender.id, value.requestId) : undefined;
@@ -113,9 +114,15 @@ export function registerPluginUiIpc(
         taskWorkspacePath = conversation.scheduledSource?.workspace?.path;
       }
       const workspacePath = taskWorkspacePath ?? projects.workspacePath(project.id, value.sessionId);
-      return await plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
-        projectId: project.id, ...(workspacePath ? { workspacePath } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(value.request.audio ? 120000 : 10000)]),
+      const result = await plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
+        projectId: project.id, ...(workspacePath ? { workspacePath } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(value.request.audio || value.operation === "submit" ? 120000 : 10000)]),
       });
+      if (value.operation === "submit" && result && "sessionId" in result) {
+        const conversation = await conversations.get(result.sessionId as SessionId);
+        const owner = plugins.composerList(project.id).find(item => item.id === value.id)?.owner;
+        if (!conversation || conversation.projectId !== project.id || conversation.scheduledSource?.owner !== owner || conversation.run?.runId !== result.runId) throw new Error("Submission receipt ownership mismatch");
+      }
+      return result;
     } finally { if (key) composerCalls.delete(key); event.sender.removeListener("destroyed", destroyed); }
   });
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>

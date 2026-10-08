@@ -45,7 +45,7 @@ export function ComposerMentions({
         if (version !== searchVersion.current) return;
         const result = await window.modera.composer.call({ projectId, ...(sessionId ? { sessionId } : {}), id: providerId, operation: "search", request: { query, locale: i18n.language, cursor } });
         if (version !== searchVersion.current) return;
-        if (Array.isArray(result) || !("items" in result)) throw new Error(t("conversation.contextUnavailable"));
+        if (!result || Array.isArray(result) || !("items" in result)) throw new Error(t("conversation.contextUnavailable"));
         setItems(current => [...new Map([...current, ...result.items.map(item => ({ providerId, resourceId: item.id, title: item.title }))].map(item => [JSON.stringify([item.providerId, item.resourceId]), item])).values()]);
         setPages(current => { const next = { ...current }; if (result.nextCursor && result.nextCursor !== cursor) next[providerId] = result.nextCursor; else delete next[providerId]; return next; });
       }
@@ -75,7 +75,7 @@ export function ComposerMentions({
           locale: i18n.language,
         },
       });
-      if (Array.isArray(result) || !("text" in result))
+      if (!result || Array.isArray(result) || !("text" in result))
         throw new Error(t("conversation.contextUnavailable"));
       if (version !== previewVersion.current) return;
       setPreview({
@@ -143,7 +143,7 @@ export function ComposerMentions({
               operation: "search",
               request: { query, locale: i18n.language },
             });
-            if (Array.isArray(result) || !("items" in result))
+            if (!result || Array.isArray(result) || !("items" in result))
               throw new Error(t("conversation.contextUnavailable"));
             if (active && result.nextCursor) setPages(current => ({ ...current, [provider.id]: result.nextCursor! }));
             return result.items.map((item) => ({

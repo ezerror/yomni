@@ -11,6 +11,7 @@ import { cancellable } from "./lifecycle";
 const text = z.string().max(4000);
 const node: z.ZodType<unknown> = z.lazy(() =>
   z.union([
+    z.object({ type: z.literal("toggle"), label: text, checked: z.boolean(), action: text, disabled: z.boolean().optional(), description: text.optional() }).strict(),
     z
       .object({
         type: z.literal("conversation-link"),

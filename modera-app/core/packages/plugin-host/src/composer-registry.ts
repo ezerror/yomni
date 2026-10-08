@@ -25,6 +25,8 @@ const descriptor = z.object({
     .array(z.string().regex(/^[a-z][a-z0-9-]{0,49}$/))
     .max(10)
     .optional(),
+  configurationUiId: id.optional(),
+  handlesSubmit: z.boolean().optional(),
   mimeTypes: z.array(z.string().max(100)).max(20).optional(),
   audioInput: z.object({ maxDurationSeconds: z.number().int().min(1).max(120) }).strict().optional(),
 });
@@ -36,9 +38,14 @@ const requestSchema = z
     resourceId: id.optional(),
     attachmentId: id.optional(),
     audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional(),
+    selection: z.object({ profileId: id, model: id, reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]), cliReasoning: id.optional() }).strict().optional(),
+    attachmentIds: z.array(z.string().uuid()).max(8).optional(),
+    contextMode: z.literal("compiled").optional(),
+    contextInput: z.string().max(100000).optional(),
   })
   .strict();
 const outputs = {
+  submit: z.object({ sessionId: z.string().uuid(), runId: z.string().uuid() }).strict().optional(),
   search: z
     .object({
       items: z
@@ -79,6 +86,7 @@ const outputs = {
           })
           .strict(),
         z.object({ type: z.literal("context"), reference }).strict(),
+        z.object({ type: z.literal("configure"), uiId: id }).strict(),
       ]),
     )
     .max(8),
@@ -103,6 +111,8 @@ export class ComposerRegistry {
     const seen = new Set<string>();
     for (const item of contributions) {
       descriptor.parse(item);
+      if (item.configurationUiId && !item.configurationUiId.startsWith(owner + ".")) throw new Error("Invalid configuration UI ownership");
+      if (item.handlesSubmit && (!item.submit || !item.requiredPermissions.includes("runs.schedule") || !item.requiredPermissions.includes("runs.delegate"))) throw new Error("Submission routing requires scheduling and delegation permissions");
       if (item.audioInput && (item.kind !== "action" || !item.requiredPermissions.includes("audio.record")))
         throw new Error("Audio input requires an action and audio.record permission");
       if (
@@ -157,10 +167,11 @@ export class ComposerRegistry {
       throw new Error("Composer contribution unavailable");
     const handler = entry.contribution[operation];
     if (!handler) throw new Error("Unsupported composer operation");
+    if (operation === "submit" && (!entry.contribution.handlesSubmit || context.sessionId || !request.selection || (request.contextMode === "compiled") !== (request.contextInput !== undefined))) throw new Error("Invalid new-conversation submission");
     const signal = AbortSignal.any([
       entry.signal,
       context.signal,
-      AbortSignal.timeout(request.audio ? 120000 : 10000),
+      AbortSignal.timeout(request.audio || operation === "submit" ? 120000 : 10000),
     ]);
     signal.throwIfAborted();
     const parsed = requestSchema.parse(request) as ComposerRequest;
@@ -177,7 +188,8 @@ export class ComposerRegistry {
     if (!this.available(entry.owner, context.projectId))
       throw new Error("Composer contribution disabled");
     const output = outputs[operation].parse(result);
-    if (operation === "resolve" && "consumedReferences" in output && output.consumedReferences?.some(reference => reference.providerId !== id)) throw new Error("Resolved context cannot consume another provider's references");
+    if (operation === "execute" && Array.isArray(output) && output.some(edit => edit.type === "configure" && edit.uiId !== entry.contribution.configurationUiId)) throw new Error("Configuration UI must belong to this contribution");
+    if (operation === "resolve" && output && "consumedReferences" in output && output.consumedReferences?.some(reference => reference.providerId !== id)) throw new Error("Resolved context cannot consume another provider's references");
     return output;
   }
 }

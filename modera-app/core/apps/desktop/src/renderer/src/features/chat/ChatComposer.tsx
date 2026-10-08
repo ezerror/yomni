@@ -10,6 +10,7 @@ import { ContextUsage } from "./ContextUsage";
 import { PluginComposerActionsSlot } from "../plugin-ui/PluginComposerSlot";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
+import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
 import { useComposerCommands } from "./useComposerCommands";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
@@ -125,7 +126,7 @@ export function ChatComposer({
     let active = true;
     const timer = window.setTimeout(() => {
       void window.modera.composer.call({ projectId, ...(sessionId ? { sessionId } : {}), id: argumentCommand.id, operation: "search", request: { locale: i18n.language, query: commandArguments[2]! } })
-        .then(result => { if (active && "items" in result) { setArgumentItems(result.items.slice(0, 8)); setArgumentIndex(0); } })
+        .then(result => { if (active && result && "items" in result) { setArgumentItems(result.items.slice(0, 8)); setArgumentIndex(0); } })
         .catch(() => { if (active) setArgumentItems([]); });
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
@@ -143,7 +144,7 @@ export function ChatComposer({
     if (id === "host.stop") { onInput(""); onCancel(); return; }
     setCommandBusy(true);
     try {
-      const result = await window.modera.composer.call({ projectId, ...(sessionId ? { sessionId } : {}), id, operation: "execute", request: { locale: i18n.language, query: input.replace(/^\/\S+\s*/, "") } });
+      const result = await window.modera.composer.call({ projectId, ...(sessionId && !commands.plugins.find(item => item.id === id)?.configurationUiId ? { sessionId } : {}), id, operation: "execute", request: { locale: i18n.language, query: input.replace(/^\/\S+\s*/, "") } });
       if (!Array.isArray(result)) throw new Error(t("conversation.commandResultUnsupported"));
       const nextReferences = [...new Map([...references, ...result.flatMap(edit => edit.type === "context" ? [edit.reference] : [])].map(item => [JSON.stringify([item.providerId, item.resourceId]), item])).values()];
       if (nextReferences.length > 16) throw new Error(t("conversation.contextLimit"));
@@ -153,6 +154,8 @@ export function ChatComposer({
       if (merged.length > 8) throw new Error(t("attachments.limit"));
       if (external && added.some(file => ["image/png", "image/jpeg"].includes(file.mimeType) ? !cliConfig?.cliImages : !cliConfig?.cliFiles || !["application/pdf", "text/plain", "text/markdown", "application/json"].includes(file.mimeType))) throw new Error(t("connections.imagesOnly"));
       if (mounted.current) {
+        for (const edit of result) if (edit.type === "configure") window.dispatchEvent(new CustomEvent("modera:composer-configure", { detail: edit.uiId }));
+        window.dispatchEvent(new Event("modera:composer-state"));
         onAttachments?.(merged);
         onReferences(nextReferences);
         onInput(result.flatMap(edit => edit.type === "insertText" ? [edit.text] : []).join("\n"));
@@ -481,6 +484,7 @@ export function ChatComposer({
             onChange={onSelection}
             onSettings={onSettings}
           />
+          <ComposerEnvironment projectId={projectId} disabled={running || pending || commandBusy} />
           <ContextUsage context={context} compacting={compacting} />
           <PluginComposerActionsSlot disabled={pending || uploading || commandBusy} />
           <PromptInputSubmit

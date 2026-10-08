@@ -14,15 +14,24 @@ export function useComposerCommands(projectId: string, input: string) {
     });
   };
   const [plugins, setPlugins] = useState<readonly (ComposerContributionDescriptor & { owner: string })[]>([]);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => { const changed = () => setRevision(value => value + 1); window.addEventListener("modera:composer-state", changed); return () => window.removeEventListener("modera:composer-state", changed); }, []);
   const [index, setIndex] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const open = input.startsWith("/") && dismissed !== input;
   useEffect(() => {
     if (!open) return;
     let active = true;
-    void window.modera.composer.list(projectId).then(items => { if (active) setPlugins(items); }).catch(() => { if (active) setPlugins([]); });
+    void window.modera.composer.list(projectId).then(async items => {
+      const configured = await Promise.all(items.map(async item => {
+        if (!item.configurationUiId) return item;
+        try { const view = await window.modera.plugins.uiRequest({ id: item.configurationUiId, projectId, sessionId: "", locale: document.documentElement.lang || "zh-CN" }); return view.badge ? { ...item, description: view.badge } : item; }
+        catch { return item; }
+      }));
+      if (active) setPlugins(configured);
+    }).catch(() => { if (active) setPlugins([]); });
     return () => { active = false; };
-  }, [projectId, open]);
+  }, [projectId, open, revision]);
   useEffect(() => { setIndex(0); setDismissed(null); }, [input]);
   return { plugins, index, setIndex, open, recent, remember, dismiss: () => setDismissed(input) };
 }

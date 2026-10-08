@@ -36,12 +36,13 @@ export interface DesktopApi {
       sessionId?: string;
       requestId?: string;
       id: string;
-      operation: "search" | "execute" | "resolve";
+      operation: "search" | "execute" | "resolve" | "submit";
       request: import("./composer").ComposerRequest;
     }): Promise<
       | import("./composer").ComposerSearchResult
       | import("./composer").ComposerResolvedContext
       | readonly import("./composer").ComposerEdit[]
+      | { sessionId: string; runId: string } | undefined
     >;
     cancel(requestId: string): Promise<void>;
   };

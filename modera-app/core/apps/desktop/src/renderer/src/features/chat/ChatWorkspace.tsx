@@ -365,7 +365,7 @@ export function ChatWorkspace({
       try {
         const resolved = await window.modera.composer.call({ projectId, sessionId: source.sessionId, id: graph.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: graph.resourceId } });
         if (!current()) throw new Error("Follow-up workspace changed while reading sources");
-        if (Array.isArray(resolved) || !("text" in resolved)) throw new Error("Follow-up graph context unavailable");
+        if (!resolved || Array.isArray(resolved) || !("text" in resolved)) throw new Error("Follow-up graph context unavailable");
         if (!followupNeedsDraft(graph, resolved, graphReferences)) return;
         const pinned = graphReferences.map(reference => {
           if (!reference.revision) throw new Error("Follow-up source must have a fixed revision");
@@ -521,7 +521,7 @@ export function ChatWorkspace({
   async function resolveReferences(content: string, values: readonly import("@modera/contracts").ComposerContextReference[]): Promise<string> {
     return resolveContextReferences(content, values, async reference => {
       const result = await window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: reference.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: reference.resourceId } });
-      if (Array.isArray(result) || !("text" in result)) throw new Error(t("conversation.contextUnavailable"));
+      if (!result || Array.isArray(result) || !("text" in result)) throw new Error(t("conversation.contextUnavailable"));
       return result;
     }, { unavailable: t("conversation.contextUnavailable"), changed: reference => t("conversation.contextChanged", { name: reference.title }), limit: t("conversation.contextLimit") });
   }
@@ -622,7 +622,7 @@ export function ChatWorkspace({
         const graphReferences = sendingReferences.filter(reference => reference.providerId.startsWith(workbenchView.owner + "."));
         if (graphReferences.length) {
           const graph = await window.modera.composer.call({ projectId, ...(conversation ? { sessionId: conversation.id } : {}), id: graphReference.providerId, operation: "resolve", request: { locale: i18n.language, query: "", resourceId: graphReference.resourceId } });
-          if (Array.isArray(graph) || !("text" in graph) || followupNeedsDraft(graphReference, graph, graphReferences)) throw new Error(i18n.language.startsWith("zh") ? "多来源追问尚未转为画布草稿，请重新添加引用后发送。" : "Multi-source follow-up is not staged; re-add its references before sending.");
+          if (!graph || Array.isArray(graph) || !("text" in graph) || followupNeedsDraft(graphReference, graph, graphReferences)) throw new Error(i18n.language.startsWith("zh") ? "多来源追问尚未转为画布草稿，请重新添加引用后发送。" : "Multi-source follow-up is not staged; re-add its references before sending.");
         }
       }
       const resolvedContent = await resolveReferences(content, workbenchContextReferences(sendingReferences, draft?.reference ?? graphReference, draft?.consumedReferences));
