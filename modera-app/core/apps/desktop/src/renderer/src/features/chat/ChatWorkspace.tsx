@@ -1203,7 +1203,9 @@ export function ChatWorkspace({
         />
         {!activeComposerDraft && conversation?.goal && <div className="composer-goal-status" role="status">
           <span><strong>{i18n.language.startsWith("zh") ? "目标" : "Goal"}</strong> · {conversation.goal.objective}</span>
-          <span>{i18n.language.startsWith("zh") ? `第 ${conversation.goal.iterations} 轮 · ${conversation.goal.status === "active" ? "进行中" : conversation.goal.status === "paused" ? "已暂停" : conversation.goal.status === "complete" ? "已完成" : "达到轮次上限"}` : `Turn ${conversation.goal.iterations} · ${conversation.goal.status}`}</span>
+          <span>{conversation.goal.status === "active"
+            ? i18n.language.startsWith("zh") ? `第 ${conversation.goal.iterations + 1} 轮 · 进行中` : `Turn ${conversation.goal.iterations + 1} · in progress`
+            : i18n.language.startsWith("zh") ? `已完成 ${conversation.goal.iterations} 轮 · ${conversation.goal.status === "paused" ? "已暂停" : conversation.goal.status === "complete" ? "目标完成" : "达到轮次上限"}` : `${conversation.goal.iterations} turns completed · ${conversation.goal.status}`}</span>
           {conversation.goal.status === "active" && <button type="button" onClick={() => void conversationApi.update(conversation.id, { goalAction: "pause" }).then(onRefresh).catch(cause => setError(String(cause)))}>{i18n.language.startsWith("zh") ? "暂停" : "Pause"}</button>}
           {(conversation.goal.status === "paused" || conversation.goal.status === "budget-limited") && <button type="button" disabled={running || pending} onClick={() => void (async () => {
             if (pendingRef.current) return;
