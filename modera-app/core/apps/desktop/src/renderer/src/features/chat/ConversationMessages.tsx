@@ -2,7 +2,7 @@ import { AgentActivity } from "@modera/ui";
 import { memo, useMemo } from "react";
 import { LoaderCircle, CheckCheck, Lightbulb } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage, ToolDefinition } from "@modera/contracts";
+import type { ChatMessage, Conversation, ToolDefinition } from "@modera/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
 import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
@@ -30,7 +30,9 @@ export const ConversationMessages = memo(function ConversationMessages({
   definitions,
   stopped: stoppedByHost = false,
   runMetrics,
+  goal,
 }: {
+  goal?: Conversation["goal"];
   bookmarks?: MessageBookmarks | undefined;
   deletion?: MessageDeletionContext | undefined;
   onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
@@ -44,6 +46,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   compaction?: "running" | "completed" | undefined;
   definitions?: readonly ToolDefinition[] | undefined;
 }) {
+  const { i18n } = useTranslation();
   const turns = useMemo(() => groupTurns(messages), [messages]);
   if (!turns.length && live)
     return (
@@ -64,6 +67,7 @@ export const ConversationMessages = memo(function ConversationMessages({
       {turns.map((turn, index) => (
         <section className="conversation-turn" key={turn.id}>
           {turn.user && <div {...(turn.user.id === sourceMessageId ? { "data-source-target": true, tabIndex: -1 } : {})}><MessageView message={turn.user} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} /></div>}
+          {turn.user && (turn.user.id === goal?.startMessageId || (!goal?.startMessageId && turn.user.executionMode === "goal" && turn.user.content === goal?.objective)) && <div className="goal-message-marker">◎ {isChinese(i18n.language) ? "设为目标" : "Set as goal"}</div>}
           {turn.steps.filter(message => message.id === sourceMessageId).map(message => (
             <aside key={message.id} data-source-target tabIndex={-1} aria-label="Source message">
               <strong>Source · {message.role}</strong>
@@ -84,11 +88,18 @@ export const ConversationMessages = memo(function ConversationMessages({
             compaction={index === turns.length - 1 ? compaction : undefined}
             liveResults={index === turns.length - 1 ? liveResults : undefined}
           />
+          {goal?.status === "complete" && goal.endMessageId && turn.steps.some(message => message.id === goal.endMessageId) && <div className="goal-completion-marker" role="status">✓ {isChinese(i18n.language) ? "目标已完成" : "Goal completed"}{goal.startedAt && goal.completedAt ? ` · ${formatGoalDuration(goal.startedAt, goal.completedAt, i18n.language)}` : ""}</div>}
         </section>
       ))}
     </>
   );
 });
+const isChinese = (language: string): boolean => language.startsWith("zh");
+function formatGoalDuration(start: string, end: string, language: string): string {
+  const seconds = Math.max(0, Math.floor((Date.parse(end) - Date.parse(start)) / 1000));
+  if (!Number.isFinite(seconds)) return "";
+  return language.startsWith("zh") ? seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
 const ProcessTurn = memo(function ProcessTurn({
   deletion,
   bookmarks,

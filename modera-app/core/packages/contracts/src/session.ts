@@ -99,7 +99,7 @@ export interface ToolCall {
 }
 
 export interface ConversationSummary {
-  readonly goal?: { readonly objective: string; readonly status: "active" | "paused" | "complete" | "budget-limited"; readonly iterations: number; readonly lastRunId?: RunId };
+  readonly goal?: { readonly objective: string; readonly status: "active" | "paused" | "complete" | "budget-limited"; readonly iterations: number; readonly cycleIterations?: number; readonly lastRunId?: RunId; readonly startMessageId?: string; readonly endMessageId?: string; readonly startedAt?: string; readonly completedAt?: string };
   readonly delegationSource?: import("./plugin-delegation").DelegationSource;
   readonly run?: RunLifecycle;
   readonly projectId: string;
