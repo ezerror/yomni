@@ -28,7 +28,7 @@ export function CommandPalette({ projectId, sessionId, commands }: { projectId: 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    const refresh = () => { void window.modera.plugins.commandList(projectId).then(items => { if (alive) setPluginCommands(items); }); };
+    const refresh = () => { void window.modera.plugins.commandList(projectId).then(items => { if (alive) setPluginCommands(items); }).catch(() => { if (alive) setPluginCommands([]); }); };
     refresh();
     const unsubscribe = window.modera.plugins.onUiChanged(refresh);
     return () => { alive = false; unsubscribe(); };

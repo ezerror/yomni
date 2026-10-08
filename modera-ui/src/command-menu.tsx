@@ -67,7 +67,14 @@ export function CommandMenu({ items, onSelect, suggestions = [], suggestionsLabe
   const enabled = rows.filter(item => !item.disabled);
   const active = enabled.find(item => item.id === activeId) ?? enabled[0];
   useEffect(() => { input.current?.focus(); }, []);
-  useEffect(() => { if (active) [...(list.current?.querySelectorAll<HTMLElement>("[data-command-id]") ?? [])].find(node => node.dataset.commandId === active.id)?.scrollIntoView?.({ block: "nearest" }); }, [active?.id]);
+  useEffect(() => {
+    const viewport = list.current;
+    const row = [...(viewport?.querySelectorAll<HTMLElement>("[data-command-id]") ?? [])].find(node => node.dataset.commandId === active?.id);
+    if (!viewport || !row) return;
+    if (row.offsetTop < viewport.scrollTop) viewport.scrollTop = row.offsetTop;
+    else if (row.offsetTop + row.offsetHeight > viewport.scrollTop + viewport.clientHeight)
+      viewport.scrollTop = row.offsetTop + row.offsetHeight - viewport.clientHeight;
+  }, [active?.id]);
   const move = (step: number) => {
     if (!enabled.length) return;
     const index = enabled.findIndex(item => item.id === active?.id);
