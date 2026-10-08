@@ -6,6 +6,9 @@ test("command menu groups, filters and runs keyboard selection", async ({ page }
   const dialog = page.getByRole("dialog", { name: "命令菜单" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("group", { name: "最近使用" }).getByRole("option")).toHaveCount(1);
+  await dialog.getByRole("tab", { name: "前往" }).click();
+  await expect(dialog.getByRole("option")).toHaveCount(2);
+  await expect(dialog.getByRole("option", { name: "新对话" })).toHaveCount(0);
   const search = dialog.getByRole("combobox", { name: "搜索命令…" });
   await search.fill("plugin");
   await expect(dialog.getByRole("option")).toHaveCount(1);

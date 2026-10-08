@@ -14,6 +14,7 @@ export class CommandRegistry {
         command.id.length > 100 || ids.has(command.id) || this.entries.has(command.id) ||
         typeof command.title !== "string" || !command.title.trim() || command.title.length > 120 ||
         (command.category !== undefined && (typeof command.category !== "string" || command.category.length > 80)) ||
+        (command.kind !== undefined && !["action", "navigation", "help"].includes(command.kind)) ||
         !Array.isArray(command.keywords ?? []) || (command.keywords ?? []).length > 12 ||
         (command.keywords ?? []).some(word => typeof word !== "string" || word.length > 60) ||
         typeof command.execute !== "function") throw new Error("Invalid plugin command");
@@ -25,7 +26,7 @@ export class CommandRegistry {
 
   list(projectId: string): PluginCommandDescriptor[] {
     return [...this.entries.values()].filter(entry => !entry.signal.aborted && this.available(entry.owner, projectId))
-      .map(({ owner, command }) => ({ id: command.id, owner, title: command.title, keywords: command.keywords ?? [], ...(command.category ? { category: command.category } : {}) }));
+      .map(({ owner, command }) => ({ id: command.id, owner, title: command.title, keywords: command.keywords ?? [], ...(command.category ? { category: command.category } : {}), ...(command.kind ? { kind: command.kind } : {}) }));
   }
 
   async execute(id: string, projectId: string, sessionId: string): Promise<void> {

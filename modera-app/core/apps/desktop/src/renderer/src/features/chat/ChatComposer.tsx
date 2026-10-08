@@ -1,7 +1,7 @@
 import { Tooltip } from "@modera/ui";
 import { ChatAttachments, ChatToolbarButton, PromptInputSurface, PromptInputTextarea, PromptInputToolbar, PromptInputActions, PromptInputSubmit } from "@modera/ui";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Square, Paperclip, FileText, X, Command, Puzzle, MessageSquarePlus, Brain, Gauge, Settings, Plus, Check, CornerDownLeft, Lightbulb, Target } from "lucide-react";
+import { ArrowUp, Square, Paperclip, FileText, X, Command, Brain, Gauge, Plus, Check, CornerDownLeft, Lightbulb, Target } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
@@ -29,8 +29,6 @@ function uploadName(file: File, index: number): string {
 }
 
 interface Props {
-  readonly onPlugins: () => void;
-  readonly onNewConversation: () => void;
   readonly references: readonly import("@modera/contracts").ComposerContextReference[];
   readonly onReferences: (references: readonly import("@modera/contracts").ComposerContextReference[]) => void;
   readonly projectId: string;
@@ -65,8 +63,6 @@ interface Props {
   readonly onSettings: () => void;
 }
 export function ChatComposer({
-  onPlugins,
-  onNewConversation,
   references,
   onReferences,
   projectId,
@@ -114,12 +110,9 @@ export function ChatComposer({
       { id: "host.plan", title: t("conversation.commandPlan"), description: t("conversation.commandPlanDescription"), aliases: ["plan"] },
       { id: "host.goal", title: t("conversation.commandGoal"), description: t("conversation.commandGoalDescription"), aliases: ["goal"] },
     ] : []),
-    { id: "host.plugins", title: t("conversation.commandPlugins"), aliases: ["plugins", "skills"] },
-    { id: "host.new", title: t("conversation.new"), aliases: ["new"] },
     ...(!selectionLocked ? [{ id: "host.model", title: t("conversation.commandModel"), aliases: ["model", "reasoning"] }] : []),
     { id: "host.status", title: t("conversation.commandStatus"), aliases: ["status"] },
     { id: "host.attach", title: t("attachments.add"), aliases: ["attach"] },
-    { id: "host.settings", title: t("conversation.commandSettings"), aliases: ["settings"] },
     ...(running ? [{ id: "host.stop", title: t("conversation.stop"), aliases: ["stop"] }] : []),
     ...commands.plugins.filter(item => item.kind === "command"),
   ].filter(item => [item.id, item.title, ...(item.aliases ?? [])].some(text => text.toLowerCase().includes(query))).sort((a, b) => {
@@ -151,12 +144,9 @@ export function ChatComposer({
       textarea.current?.focus();
       return;
     }
-    if (id === "host.plugins") { onInput(""); onPlugins(); return; }
-    if (id === "host.new") { onInput(""); onNewConversation(); return; }
     if (id === "host.model") { onInput(""); textarea.current?.closest(".composer")?.querySelector<HTMLButtonElement>(".model-menu-trigger")?.click(); return; }
     if (id === "host.status") { onInput(""); setPasteNotice(`${selection.model || "—"} · ${selection.reasoningEffort} · ${context ? `${context.inputTokens} / ${context.inputBudget}` : "—"}`); return; }
     if (id === "host.attach") { onInput(""); await attach(); return; }
-    if (id === "host.settings") { onInput(""); onSettings(); return; }
     if (id === "host.stop") { onInput(""); onCancel(); return; }
     setCommandBusy(true);
     try {
@@ -448,7 +438,7 @@ export function ChatComposer({
         <div className="composer-command-heading">{t("conversation.commands")}</div>
         {candidates.map((item, index) => <div key={item.id} className="composer-command-entry">
           {index === 0 || candidates[index - 1]!.id.startsWith("host.") !== item.id.startsWith("host.") ? <div className="composer-command-group">{item.id.startsWith("host.") ? t("conversation.commandBuiltIn") : t("conversation.commandExtensions")}</div> : null}
-          <button type="button" role="option" aria-selected={index === commands.index} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plan" ? <Lightbulb size={16} aria-hidden="true" /> : item.id === "host.goal" ? <Target size={16} aria-hidden="true" /> : item.id === "host.plugins" ? <Puzzle size={16} aria-hidden="true" /> : item.id === "host.new" ? <MessageSquarePlus size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : item.id === "host.settings" ? <Settings size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span><span className="composer-command-alias">/{item.aliases?.[0] ?? item.id}</span></button>
+          <button type="button" role="option" aria-selected={index === commands.index} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plan" ? <Lightbulb size={16} aria-hidden="true" /> : item.id === "host.goal" ? <Target size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span><span className="composer-command-alias">/{item.aliases?.[0] ?? item.id}</span></button>
         </div>)}
         {argumentCommand && argumentItems.length > 0 && <div className="composer-command-suggestions"><div className="composer-command-group">{t("conversation.commandSuggestions")}</div>{argumentItems.map((item, index) => <button type="button" key={item.id} role="option" aria-selected={index === argumentIndex} onClick={() => { onInput(`/${argumentCommand.aliases?.[0] ?? argumentCommand.id} ${item.title}`); textarea.current?.focus(); }}><Command size={15} aria-hidden="true" /><span className="composer-command-copy"><strong>{item.title}</strong>{item.description && <small>{item.description}</small>}</span></button>)}</div>}
         {!candidates.length && <span className="composer-command-empty">{t("conversation.noCommands")}</span>}

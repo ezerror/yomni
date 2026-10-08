@@ -359,6 +359,7 @@ export interface PluginCommandContribution {
   readonly title: string;
   readonly keywords?: readonly string[];
   readonly category?: string;
+  readonly kind?: "action" | "navigation" | "help";
   execute(context: Pick<ToolContext, "projectId" | "sessionId" | "signal">): Promise<void> | void;
 }
 
@@ -368,6 +369,7 @@ export interface PluginCommandDescriptor {
   readonly title: string;
   readonly keywords: readonly string[];
   readonly category?: string;
+  readonly kind?: "action" | "navigation" | "help";
 }
 
 export interface SessionDeletedEvent {

@@ -74,7 +74,6 @@ interface Props {
   readonly onOpenBranchSource: (source: NonNullable<Conversation["branchedFrom"]>) => Promise<void>;
   readonly onBranch: (messageId: string, editContent?: string) => Promise<import("@modera/contracts").SessionId | undefined>;
   readonly onRefresh: () => Promise<void>;
-  readonly onPlugins: () => void;
   readonly onNewConversation: () => void;
   readonly projectId: string;
   readonly projectSelector?: React.ReactNode;
@@ -106,7 +105,6 @@ export function ChatWorkspace({
   onOpenBranchSource,
   onBranch,
   onRefresh,
-  onPlugins,
   onNewConversation,
   projectId,
   projectSelector,
@@ -1225,8 +1223,6 @@ export function ChatWorkspace({
           <button type="button" onClick={() => void conversationApi.update(conversation.id, { goalAction: "clear" }).then(onRefresh).catch(cause => setError(String(cause)))}>{i18n.language.startsWith("zh") ? "清除" : "Clear"}</button>
         </div>}
         <ChatComposer
-          onPlugins={onPlugins}
-          onNewConversation={onNewConversation}
           references={references}
           onReferences={values => { void changeReferences(values); }}
           projectId={projectId}

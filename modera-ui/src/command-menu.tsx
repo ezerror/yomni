@@ -14,13 +14,19 @@ export interface CommandMenuItem {
   shortcut?: string;
   icon?: ReactNode;
   disabled?: boolean;
+  kind?: "action" | "navigation" | "help";
 }
+
+export interface CommandMenuTab { id: string; label: string; kind?: CommandMenuItem["kind"] }
 
 export interface CommandMenuProps {
   items: readonly CommandMenuItem[];
   onSelect: (item: CommandMenuItem) => void | Promise<void>;
   /** IDs promoted into their own section while the search is empty. */
   suggestions?: readonly string[];
+  tabs?: readonly CommandMenuTab[];
+  tabsLabel?: string;
+  tabsHintLabel?: string;
   suggestionsLabel?: string;
   placeholder?: string;
   emptyLabel?: string;
@@ -39,15 +45,19 @@ export function filterCommandMenuItems(items: readonly CommandMenuItem[], query:
   });
 }
 
-export function CommandMenu({ items, onSelect, suggestions = [], suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose }: CommandMenuProps) {
+export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabsLabel = "Command categories", tabsHintLabel = "Tabs", suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose }: CommandMenuProps) {
   const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState(tabs[0]?.id ?? "");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const visible = useMemo(() => filterCommandMenuItems(items, query), [items, query]);
+  const visible = useMemo(() => {
+    const kind = tabs.find(tab => tab.id === activeTab)?.kind;
+    return filterCommandMenuItems(kind ? items.filter(item => item.kind === kind) : items, query);
+  }, [items, query, tabs, activeTab]);
   const sections = useMemo(() => {
     const result: { heading: string | null; items: CommandMenuItem[] }[] = [];
     const byGroup = new Map<string | null, CommandMenuItem[]>();
@@ -80,6 +90,12 @@ export function CommandMenu({ items, onSelect, suggestions = [], suggestionsLabe
     const index = enabled.findIndex(item => item.id === active?.id);
     setActiveId(enabled[(index + step + enabled.length) % enabled.length]!.id);
   };
+  const moveTab = (step: number) => {
+    if (!tabs.length) return;
+    const index = Math.max(0, tabs.findIndex(tab => tab.id === activeTab));
+    setActiveTab(tabs[(index + step + tabs.length) % tabs.length]!.id);
+    setActiveId(null);
+  };
   const choose = async (item: CommandMenuItem) => {
     if (busy || item.disabled) return;
     setBusy(true); setError("");
@@ -91,9 +107,12 @@ export function CommandMenu({ items, onSelect, suggestions = [], suggestionsLabe
       if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
       if (event.key === "ArrowDown") { event.preventDefault(); move(1); }
       if (event.key === "ArrowUp") { event.preventDefault(); move(-1); }
+      if (tabs.length && event.key === "ArrowLeft" && !event.altKey && !event.ctrlKey && !event.metaKey) { event.preventDefault(); moveTab(-1); }
+      if (tabs.length && event.key === "ArrowRight" && !event.altKey && !event.ctrlKey && !event.metaKey) { event.preventDefault(); moveTab(1); }
       if (event.key === "Enter" && active) { event.preventDefault(); void choose(active); }
       if (event.key === "Escape" && !onClose && query) { event.preventDefault(); setQuery(""); }
     }} /></div>
+    {!!tabs.length && <div className="mu-command-menu-tabs" role="tablist" aria-label={tabsLabel}>{tabs.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} tabIndex={activeTab === tab.id ? 0 : -1} onMouseDown={event => event.preventDefault()} onClick={() => { setActiveTab(tab.id); setActiveId(null); input.current?.focus(); }}>{tab.label}</button>)}</div>}
     <div ref={list} id={listId} className="mu-command-menu-list" role="listbox" aria-label={placeholder} onMouseDown={event => event.preventDefault()}>
       {sections.map((section, sectionIndex) => <div key={`${section.heading ?? "ungrouped"}-${sectionIndex}`} role="group" aria-label={section.heading ?? undefined} className="mu-command-menu-group">
         {section.heading && <div className="mu-command-menu-heading" aria-hidden="true">{section.heading}</div>}
@@ -109,7 +128,7 @@ export function CommandMenu({ items, onSelect, suggestions = [], suggestionsLabe
       {!rows.length && <div className="mu-command-menu-empty" role="status">{emptyLabel}</div>}
     </div>
     {error && <div className="mu-command-menu-error" role="alert">{error}</div>}
-    <footer className="mu-command-menu-footer"><span>↑↓ {selectLabel}</span>{onClose && <span>Esc {closeLabel}</span>}{active && <span className="mu-command-menu-footer-action">{active.label} <kbd>Enter</kbd></span>}</footer>
+    <footer className="mu-command-menu-footer"><span>↑↓ {selectLabel}</span>{!!tabs.length && <span>←→ {tabsHintLabel}</span>}{onClose && <span>Esc {closeLabel}</span>}{active && <span className="mu-command-menu-footer-action">{active.label} <kbd>Enter</kbd></span>}</footer>
   </div>;
 }
 

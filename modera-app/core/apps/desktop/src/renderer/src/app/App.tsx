@@ -116,7 +116,7 @@ function ProjectApp({
   const streams = useRunStreams(conversations.refresh);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
   const [settingsPage, setSettingsPage] = useState("");
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const [sourceTarget, setSourceTarget] = useState<{
     sessionId: string;
     messageId: string;
@@ -241,13 +241,6 @@ function ProjectApp({
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   return (
     <div className="application-layout">
-    <CommandPalette projectId={projectId} sessionId={conversations.active?.id ?? ""} commands={[
-      { id: "builtin.new", title: "新对话", category: "对话", keywords: ["new", "chat", "新建"], run: () => { setWorkbench("home"); setSettings(null); newDraft(); } },
-      { id: "builtin.settings", title: "打开设置", category: "导航", keywords: ["settings", "preferences"], run: () => setSettings("general") },
-      { id: "builtin.plugins", title: "打开插件", category: "导航", keywords: ["plugins", "extensions"], run: () => { setWorkbench("plugins"); setSettings(null); } },
-      { id: "builtin.home", title: "返回对话", category: "导航", keywords: ["home", "conversation"], run: () => { setWorkbench("home"); setSettings(null); } },
-      { id: "builtin.sidebar", title: "切换侧边栏", category: "视图", keywords: ["sidebar", "toggle"], run: () => setSidebarCollapsed(value => !value) },
-    ]} />
     <ActivityBar items={workbenches} active={settings ? "settings" : workbench} onHome={() => { setWorkbench("home"); setSettings(null); }} onSettings={() => setSettings("general")} onPlugins={() => { setWorkbench("plugins"); setSettings(null); }} onWorkbench={id => { setWorkbench(id); setSettings(null); }} />
     <ChatApp
       className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}
@@ -312,6 +305,13 @@ function ProjectApp({
           }}
         >
           <PanelProvider ensureSession={conversations.ensureSession}>
+            <CommandPalette projectId={projectId} sessionId={conversations.active?.id ?? ""} workbenches={workbenches} onWorkbench={id => { setWorkbenchResource(undefined); setWorkbench(id); setSettings(null); }} commands={[
+              { id: "builtin.new", title: t("conversation.new"), category: t("navigation.conversations"), keywords: ["new", "chat", "新建"], kind: "action", run: () => { setWorkbench("home"); setSettings(null); newDraft(); } },
+              { id: "builtin.settings", title: t("navigation.settings"), category: t("navigation.settings"), keywords: ["settings", "preferences", "设置"], kind: "navigation", run: () => setSettings("general") },
+              { id: "builtin.plugins", title: t("plugins.title"), category: t("navigation.settings"), keywords: ["plugins", "extensions", "插件"], kind: "navigation", run: () => { setWorkbench("plugins"); setSettings(null); } },
+              { id: "builtin.home", title: i18n.language.startsWith("zh") ? "返回对话" : "Go to conversations", category: t("navigation.conversations"), keywords: ["home", "conversation", "对话"], kind: "navigation", run: () => { setWorkbench("home"); setSettings(null); } },
+              { id: "builtin.sidebar", title: i18n.language.startsWith("zh") ? "切换侧边栏" : "Toggle sidebar", category: i18n.language.startsWith("zh") ? "视图" : "View", keywords: ["sidebar", "toggle", "侧边栏"], kind: "action", run: () => setSidebarCollapsed(value => !value) },
+            ]} />
             <div className="workbench-home" hidden={(!!activeWorkbench && activeWorkbench.conversationView?.placement !== "workbench") || pluginsPage || settings !== null}>
             <PanelDock>
               <div className="workbench-chat">
@@ -348,10 +348,6 @@ function ProjectApp({
                       messageId: origin.messageId,
                       key: Date.now(),
                     });
-                  }}
-                  onPlugins={() => {
-                    setSettingsPage("");
-                    setSettings("plugins");
                   }}
                   onNewConversation={activeWorkbench?.conversationView?.placement === "workbench" ? conversations.newDraft : newDraft}
                   projectId={projectId}
