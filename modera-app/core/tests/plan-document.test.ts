@@ -9,6 +9,7 @@ describe("plan document", () => {
     expect(instructions).toContain("separate confirmation action");
     expect(instructions).toContain("creating a todo app is sufficient to produce a plan");
     expect(instructions).toContain("Choose pragmatic defaults");
+    expect(instructions).toContain("use ask_user_question when it is available");
   });
 
   it("extracts complete plans but does not approve ordinary replies or questions", () => {
