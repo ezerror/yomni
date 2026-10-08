@@ -68,7 +68,7 @@ test("archive marks every task conversation before release and restores markers 
     const conversations = new ConversationService({ list: async () => [...values.values()], get: async id => values.get(id) ?? null, save: async value => { values.set(value.id, structuredClone(value)); } });
     const source = { projectId: "project", owner: "plugin", taskId: "task", workbenchId: "plugin.board" };
     const release = vi.fn(async () => {
-      expect((await conversations.list("project")).every(item => item.scheduledSource?.workspace?.released)).toBe(true);
+      expect((await Promise.all((await conversations.list("project")).map(item => conversations.get(item.id)))).every(item => item?.scheduledSource?.workspace?.released)).toBe(true);
       throw new Error("dirty worktree");
     });
     const service = new ScheduledWorkspaceService(conversations, () => ({ available: () => true, allocate: async () => ({ kind: "git-worktree", path: directory }), release }));
@@ -116,5 +116,31 @@ test("concurrent allocation cannot reuse one task identity with two base commits
     await first;
     expect(allocate).toHaveBeenCalledOnce();
     await expect(service.resolve("project", { ...source, baseCommit: "b".repeat(40) })).rejects.toThrow("another base revision");
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("creating a branch blocks execution while updating all task bindings and persists across restart", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "modera-branch-binding-"));
+  try {
+    const values = new Map<SessionId, Conversation>();
+    const conversations = new ConversationService({ list: async () => [...values.values()], get: async id => values.get(id) ?? null, save: async value => { values.set(value.id, structuredClone(value)); } });
+    const source = { projectId: "project", owner: "plugin", taskId: "task", workbenchId: "plugin.header" };
+    const workspace = { kind: "git-worktree" as const, path: directory, baseCommit: "a".repeat(40), checkout: "detached" as const };
+    const first = await conversations.create("project"); await conversations.setScheduledSource(first.id, { ...source, workspace });
+    let busy = true;
+    const createBranch = vi.fn(async (_request, input, name) => {
+      expect((await conversations.get(first.id))?.scheduledSource?.workspace?.released).toBe(true);
+      return { ...input, checkout: "branch" as const, branch: name };
+    });
+    const backend = { available: () => true, allocate: async () => workspace, inspect: async () => ({ head: "a".repeat(40), changes: "", dirty: false }), createBranch };
+    const service = new ScheduledWorkspaceService(conversations, () => backend, () => busy);
+    await expect(service.manage("project", source, workspace, "modera/test")).rejects.toThrow("Stop"); expect(createBranch).not.toHaveBeenCalled();
+    busy = false;
+    await service.manage("project", source, workspace, "modera/test");
+    expect((await conversations.get(first.id))?.scheduledSource?.workspace).toMatchObject({ branch: "modera/test", checkout: "branch" });
+    expect((await conversations.get(first.id))?.scheduledSource?.workspace?.released).toBeUndefined();
+    const restarted = new ScheduledWorkspaceService(conversations, () => backend);
+    expect((await restarted.resolve("project", source)).branch).toBe("modera/test");
+    await expect(service.manage("project", { ...source, owner: "forged" }, workspace, "bad")).rejects.toThrow("ownership");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

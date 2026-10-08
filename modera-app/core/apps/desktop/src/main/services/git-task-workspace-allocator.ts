@@ -1,11 +1,44 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { mkdir, realpath, stat } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { mkdir, realpath, stat, lstat, readFile, writeFile, chmod, mkdtemp, rm } from "node:fs/promises";
+import { dirname, join, resolve, relative, isAbsolute } from "node:path";
+import { tmpdir } from "node:os";
 import { promisify } from "node:util";
-import type { ScheduledWorkspaceAllocator } from "./scheduled-workspace-service";
+import type { ScheduledTaskWorkspace } from "@modera/contracts";
+import type { ScheduledWorkspaceRequest, ScheduledWorkspaceAllocator } from "./scheduled-workspace-service";
 
 const exec = promisify(execFile);
+const git = async (path: string, ...args: string[]) => (await exec("git", ["-C", path, ...args], { timeout: 120000, maxBuffer: 64 * 1024 * 1024, windowsHide: true })).stdout;
+const safeFile = (root: string, name: string) => {
+  const path = resolve(root, name), rel = relative(root, path);
+  if (isAbsolute(rel) || rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || name.split(/[\\/]/).some(part => part.toLowerCase() === ".git")) throw new Error("Unsafe worktree file path");
+  return path;
+};
+async function capture(source: string) {
+  const head = (await git(source, "rev-parse", "HEAD")).trim();
+  const branch = (await git(source, "branch", "--show-current")).trim();
+  const status = await git(source, "status", "--porcelain=v1", "-z", "--untracked-files=all");
+  const staged = await git(source, "diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "HEAD");
+  const unstaged = await git(source, "diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv");
+  const names = (await git(source, "ls-files", "--others", "--exclude-standard", "-z")).split("\0").filter(Boolean);
+  const files = await Promise.all(names.map(async name => {
+    const path = safeFile(source, name), info = await lstat(path);
+    if (!info.isFile() || info.isSymbolicLink() || !samePath(await realpath(path), path)) throw new Error("Untracked symlinks and special files cannot be copied");
+    return { name, mode: info.mode, data: await readFile(path) };
+  }));
+  const trackedNames = [...new Set((await git(source, "diff", "--name-only", "-z")).split("\0").concat((await git(source, "diff", "--cached", "--name-only", "-z")).split("\0")).filter(Boolean))];
+  const tracked = [] as { name: string; mode: number; data: Buffer }[];
+  for (const name of trackedNames) {
+    const path = safeFile(source, name), info = await lstat(path).catch(error => { if (error.code === "ENOENT") return undefined; throw error; });
+    if (info?.isFile()) {
+      if (!samePath(await realpath(path), path)) throw new Error("Tracked file crosses a symlink");
+      tracked.push({ name, mode: info.mode, data: await readFile(path) });
+    }
+  }
+  const hash = createHash("sha256").update(JSON.stringify([head, branch, status, staged, unstaged]));
+  for (const file of [...files, ...tracked]) hash.update(file.name).update(String(file.mode)).update(file.data);
+  return { head, branch, staged, unstaged, files, tracked, fingerprint: hash.digest("hex") };
+}
 const samePath = (left: string, right: string) => resolve(left).toLowerCase() === resolve(right).toLowerCase();
 const taskId = (source: string, request: { projectId: string; owner: string; taskId: string }) =>
   createHash("sha256").update(JSON.stringify([resolve(source), request.projectId, request.owner, request.taskId])).digest("hex").slice(0, 24);
@@ -22,52 +55,86 @@ export function gitTaskWorkspaceAllocator(
       const { stdout } = await exec("git", ["-C", path, "rev-parse", "--show-toplevel"], { timeout: 10_000 });
       const top = stdout.trim();
       await exec("git", ["-C", top, "rev-parse", "--verify", "HEAD"], { timeout: 10_000 });
-      return top;
+      return await realpath(top);
     } catch { return undefined; }
   };
+  const verify = async (request: ScheduledWorkspaceRequest, workspace: ScheduledTaskWorkspace) => {
+    const source = await repository(request.projectId);
+    if (!source || workspace.released) throw new Error("Task worktree is unavailable");
+    const expected = join(await realpath(root), taskId(source, request)), path = await realpath(workspace.path);
+    if (!samePath(path, expected) || !samePath(dirname(path), await realpath(root))) throw new Error("Task worktree does not belong to this owner and task");
+    const common = async (cwd: string) => realpath(resolve(cwd, (await git(cwd, "rev-parse", "--git-common-dir")).trim()));
+    if (!samePath(await common(source), await common(path))) throw new Error("Task worktree Git identity has changed");
+    if (!(await git(source, "worktree", "list", "--porcelain", "-z")).split("\0").some(item => item.startsWith("worktree ") && samePath(item.slice(9), path))) throw new Error("Task worktree is no longer registered");
+    return { source, path };
+  };
+  const inspect: NonNullable<ScheduledWorkspaceAllocator["inspect"]> = async (request, workspace) => {
+    const { path } = await verify(request, workspace);
+    const head = (await git(path, "rev-parse", "HEAD")).trim();
+    const branch = (await git(path, "branch", "--show-current")).trim();
+    const changes = (await git(path, "status", "--short", "--untracked-files=all")).trim();
+    return { head, ...(branch ? { branch } : {}), changes, dirty: !!changes };
+  };
   return {
-    available: async projectId => !!await repository(projectId),
+    available: async projectId => !!await repository(projectId), inspect,
     async allocate(request) {
       const source = await repository(request.projectId);
       if (!source) throw new Error("A Git project with a commit is required for a worktree");
+      if (request.checkout !== "branch" && request.checkout !== "detached") throw new Error("Explicit worktree checkout mode is required");
       if (request.baseCommit && !/^[0-9a-f]{40,64}$/i.test(request.baseCommit)) throw new Error("Invalid task base commit");
-      const base = request.baseCommit ?? "HEAD";
-      if (request.baseCommit) {
-        const verified = await exec("git", ["-C", source, "rev-parse", "--verify", `${base}^{commit}`], { timeout: 10_000 });
-        if (verified.stdout.trim().toLowerCase() !== base.toLowerCase()) throw new Error("Task base commit is unavailable in this repository");
-      }
-      const id = taskId(source, request);
-      const path = join(root, id);
-      const branch = `modera/task-${id}`;
+      const base = (await git(source, "rev-parse", "--verify", `${request.baseCommit ?? "HEAD"}^{commit}`)).trim();
+      if (request.baseCommit && base.toLowerCase() !== request.baseCommit.toLowerCase()) throw new Error("Task base commit is unavailable in this repository");
+      const snapshot = request.includeLocalChanges ? await capture(source) : undefined;
+      if (snapshot && (!snapshot.branch || snapshot.head !== base || snapshot.branch !== request.baseBranch)) throw new Error("Local changes require the current branch HEAD as the starting commit");
       await mkdir(root, { recursive: true });
-      if (await stat(path).then(() => true, () => false))
-        throw new Error("Task worktree path already exists without a saved owner; inspect it before retrying");
-      await exec("git", ["-C", source, "worktree", "add", "-b", branch, path, base], { timeout: 120_000 });
-      return { kind: "git-worktree", path, branch };
+      const path = join(await realpath(root), taskId(source, request)), branch = `modera/task-${taskId(source, request)}`;
+      if (await stat(path).then(() => true, () => false)) throw new Error("Task worktree path already exists without a saved owner; inspect it before retrying");
+      await git(source, "worktree", "add", ...(request.checkout === "detached" ? ["--detach"] : ["-b", branch]), path, base);
+      try {
+        if (snapshot) {
+          const temporary = await mkdtemp(join(tmpdir(), "modera-worktree-patch-"));
+          try {
+            for (const [name, patch, indexed] of [["index", snapshot.staged, true], ["working", snapshot.unstaged, false]] as const) {
+              if (!patch) continue;
+              const file = join(temporary, `${name}.patch`); await writeFile(file, patch);
+              await git(path, "apply", ...(indexed ? ["--index"] : []), "--binary", "--whitespace=nowarn", file);
+            }
+            for (const file of snapshot.files) {
+              const target = safeFile(path, file.name); await mkdir(dirname(target), { recursive: true });
+              if (!samePath(await realpath(dirname(target)), dirname(target))) throw new Error("Worktree file crosses a symlink");
+              await writeFile(target, file.data, { flag: "wx" }); await chmod(target, file.mode);
+            }
+            // git apply may use checkout line endings; retain exact working-file bytes.
+            for (const file of snapshot.tracked) {
+              const target = safeFile(path, file.name);
+              if ((await lstat(target)).isSymbolicLink() || !samePath(await realpath(target), target)) throw new Error("Tracked target crosses a symlink");
+              await writeFile(target, file.data); await chmod(target, file.mode);
+            }
+            if ((await capture(source)).fingerprint !== snapshot.fingerprint) throw new Error("Project state changed while copying local changes; retry");
+          } finally { await rm(temporary, { recursive: true, force: true }); }
+        }
+        return { kind: "git-worktree", path, baseCommit: base, ...(request.baseBranch ? { baseBranch: request.baseBranch } : {}), checkout: request.checkout, ...(request.checkout === "branch" ? { branch } : {}) };
+      } catch (error) {
+        // This path was just created from the host-owned root and task identity.
+        await git(source, "worktree", "remove", "--force", path);
+        if (request.checkout === "branch") await git(source, "branch", "-D", branch);
+        throw error;
+      }
+    },
+    async createBranch(request, workspace, name) {
+      const { path } = await verify(request, workspace);
+      if (!name || name.startsWith("-") || name.length > 200) throw new Error("Invalid branch name");
+      await git(path, "check-ref-format", "--branch", name);
+      await git(path, "switch", "-c", name);
+      return { ...workspace, checkout: "branch", branch: name };
     },
     async release(request, workspace) {
-      const source = await repository(request.projectId);
-      if (!source || workspace.kind !== "git-worktree") throw new Error("Task worktree is unavailable");
-      const id = taskId(source, request);
-      const expected = join(root, id);
-      if (!samePath(workspace.path, expected)) throw new Error("Task worktree does not belong to this owner and task");
-      const path = await realpath(workspace.path);
-      const parent = await realpath(root);
-      if (!samePath(path, expected) || !samePath(dirname(path), parent))
-        throw new Error("Task worktree does not belong to this owner and task");
-      const branch = `modera/task-${id}`;
-      const [actualBranch, sourceCommon, taskCommon, changed] = await Promise.all([
-        exec("git", ["-C", path, "branch", "--show-current"], { timeout: 10_000 }),
-        exec("git", ["-C", source, "rev-parse", "--git-common-dir"], { timeout: 10_000 }),
-        exec("git", ["-C", path, "rev-parse", "--git-common-dir"], { timeout: 10_000 }),
-        exec("git", ["-C", path, "status", "--porcelain=v1", "--ignored", "--untracked-files=all"], { timeout: 10_000, maxBuffer: 65536 }),
-      ]);
-      const sourceGit = await realpath(resolve(source, sourceCommon.stdout.trim()));
-      const taskGit = await realpath(resolve(path, taskCommon.stdout.trim()));
-      if (actualBranch.stdout.trim() !== branch || !samePath(sourceGit, taskGit)) throw new Error("Task worktree Git identity has changed");
-      if (changed.stdout.trim()) throw new Error("Task worktree has local or ignored files; preserve them before release");
-      await exec("git", ["-C", source, "worktree", "remove", path], { timeout: 120_000 });
-      return { branch };
+      const { source, path } = await verify(request, workspace);
+      if ((await git(path, "status", "--porcelain=v1", "--ignored", "--untracked-files=all")).trim()) throw new Error("Task worktree has local or ignored files; preserve them before release");
+      const status = await inspect(request, workspace);
+      if (!status.branch && status.head !== workspace.baseCommit && !(await git(path, "for-each-ref", `--contains=${status.head}`, "--format=%(refname)", "refs/heads")).trim()) throw new Error("Detached commits are not retained by a local branch; create a branch before archiving");
+      await git(source, "worktree", "remove", path);
+      return status.branch ? { branch: status.branch } : {};
     },
   };
 }

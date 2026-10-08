@@ -1,4 +1,4 @@
-import { Tooltip, ToggleRow, MenuAction } from "@modera/ui";
+import { Button, Select, Input, Textarea, Tooltip, ToggleRow, MenuAction } from "@modera/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -205,15 +205,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
           case "form":
             return <PluginForm key={`${index}:${node.context ?? ""}`} node={node} busy={busy} act={act} />;
           case "select":
-            return <label key={`${index}:${node.context ?? ""}`} className="plugin-select">
-              <span>{node.label}</span>
-              <select aria-label={node.label} value={node.value} disabled={busy} onChange={event => {
-                const value = event.currentTarget.value;
-                void act(node.action, node.context === undefined ? value : JSON.stringify({ context: node.context, value }));
-              }}>
-                {node.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </label>;
+            return <Select key={`${index}:${node.context ?? ""}`} label={node.label} value={node.value} disabled={busy} options={node.options.map(option => ({ ...option }))} onValueChange={value => { void act(node.action, node.context === undefined ? value : JSON.stringify({ context: node.context, value })); }} />;
           case "button": {
             const Icon = node.icon
               ? {
@@ -224,7 +216,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                 }[node.icon]
               : undefined;
             return (
-              <Tooltip key={index} content={node.label}><button
+              <Tooltip key={index} content={node.label}><Button
 
                 type="button"
                 className={node.quiet ? "plugin-icon-action" : "plugin-action"}
@@ -234,7 +226,7 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                 onClick={() => void act(node.action, node.value)}
               >
                 {Icon ? <Icon size={15} /> : node.label}
-              </button></Tooltip>
+              </Button></Tooltip>
             );
           }
         }
@@ -407,29 +399,29 @@ function PluginForm({
         });
       }}
     >
-      {node.multiline ? <textarea
+      {node.multiline ? <Textarea label={node.placeholder ?? node.label} hideLabel
         aria-label={node.placeholder}
         placeholder={node.placeholder}
         maxLength={node.maxLength}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={event => setValue(event.target.value)}
         disabled={busy}
         rows={4}
-      /> : <input
+      /> : <Input label={node.placeholder ?? node.label} hideLabel
         aria-label={node.placeholder}
         placeholder={node.placeholder}
         maxLength={node.maxLength}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={value => setValue(value)}
         disabled={busy}
       />}
-      <Tooltip content={node.label}><button
+      <Tooltip content={node.label}><Button type="submit"
         aria-label={node.label}
 
         disabled={busy || !value.trim()}
       >
         {node.submitIcon === "send" ? <Send size={14} /> : node.label}
-      </button></Tooltip>
+      </Button></Tooltip>
     </form>
   );
 }

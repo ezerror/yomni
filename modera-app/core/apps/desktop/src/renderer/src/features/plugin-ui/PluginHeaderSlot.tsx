@@ -53,6 +53,7 @@ function HeaderItem({
         !
       </span>
     ) : null;
+  if (!view.children.length && !view.badge) return null;
   return (
     <div className="plugin-header-item" ref={ref}>
       <button
