@@ -7,6 +7,8 @@ describe("plan document", () => {
     const instructions = executionModeInstructions("plan");
     expect(instructions).toContain("<proposed_plan>");
     expect(instructions).toContain("separate confirmation action");
+    expect(instructions).toContain("creating a todo app is sufficient to produce a plan");
+    expect(instructions).toContain("Choose pragmatic defaults");
   });
 
   it("extracts complete plans but does not approve ordinary replies or questions", () => {
