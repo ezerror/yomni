@@ -358,7 +358,7 @@ function ProjectApp({
                   projectSelector={projectSelector}
                   sourceTarget={sourceTarget}
                   streams={streams}
-                  conversation={conversations.active?.projectId === projectId ? conversations.active : undefined}
+                  conversation={conversations.active?.projectId === projectId ? conversations.active : null}
                   draftGeneration={conversations.draftGeneration}
                   profiles={api.enabledProfiles}
                   selection={selection}
