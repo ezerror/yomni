@@ -1177,7 +1177,7 @@ export function ChatWorkspace({
         {(centered || nativeEmpty) && <>
           <ChatEmptyState className="empty-state" icon={<AppMark />} title={t("conversation.emptyTitle")} description={t("conversation.emptyDescription")} />
         </>}
-        {!workbenchView && <div className="composer-project-bar">
+        {!workbenchView && !conversation && <div className="composer-project-bar">
           <div className="composer-project-bar-project">{projectSelector}</div>
           <ComposerEnvironment projectId={projectId} disabled={running || pending} />
         </div>}
