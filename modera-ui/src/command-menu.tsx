@@ -4,7 +4,6 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { Search } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { cx, useUi } from "./provider.js";
-import "./command-menu.css";
 
 export interface CommandMenuItem {
   id: string;
