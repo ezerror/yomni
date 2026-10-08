@@ -71,6 +71,11 @@ export function PluginUiProvider({
       unsubscribe();
     };
   }, [projectId]);
+  useEffect(() => window.modera.runs.onEvent(event => {
+    if (event.sessionId === sessionRef.current && ["run.started", "run.completed", "run.failed", "run.cancelled"].includes(event.type)) {
+      setRevisions(value => ({ ...value, "*": (value["*"] ?? 0) + 1 }));
+    }
+  }), []);
   useEffect(() => open(""), [sessionId]);
   return (
     <Context.Provider

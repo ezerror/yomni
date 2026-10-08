@@ -125,7 +125,7 @@ export function ChatWorkspace({
     setExecutionMode(conversation?.messages.filter(message => message.role === "user").at(-1)?.executionMode ?? "default");
   }, [conversation?.id]);
   const panels = usePanels();
-  const { descriptors, tools, revisions } = usePluginUi();
+  const { descriptors, tools, revisions, open: openPluginUi } = usePluginUi();
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
   const workbenchWorkspace = useRef<string | undefined>(undefined);
   const [workbenchBinding, setWorkbenchBinding] = useState<{ projectId: string; contributionId: string; workspaceKey: string }>();
@@ -239,7 +239,10 @@ export function ChatWorkspace({
     type="button"
     className={`scheduled-conversation-badge${nativeRoleTask ? " role-task-conversation-badge" : ""}`}
     title={sourceLabel}
-    onClick={() => onOpenScheduledTask(conversation.scheduledSource!)}
+    onClick={() => {
+      const header = descriptors.find(item => item.id === conversation.scheduledSource!.workbenchId && item.owner === conversation.scheduledSource!.owner && item.slot === "conversation.header");
+      if (header) openPluginUi(header.id); else onOpenScheduledTask(conversation.scheduledSource!);
+    }}
   >{nativeRoleTask ? <UserRound size={12} /> : <Clock size={12} />}<span>{sourceLabel}</span></button>;
   const taskSource = roleExecution && !conversation.delegationSource && conversation.scheduledSource?.conversationMode !== "native" ? conversation.scheduledSource : undefined;
   const taskFrontend = taskSource && descriptors.find(item => item.id === taskSource.workbenchId && item.owner === taskSource.owner && item.slot === "workbench" && item.frontend);

@@ -583,6 +583,8 @@ app.whenReady().then(async () => {
       if (source?.workspace !== undefined && source.workspace !== "git-worktree") throw new Error("Invalid task workspace request");
       if (source?.baseCommit !== undefined && (source.workspace !== "git-worktree" || !/^[0-9a-f]{40,64}$/i.test(source.baseCommit))) throw new Error("Invalid task base commit");
       if (source?.conversationMode !== undefined && source.conversationMode !== "native") throw new Error("Invalid task conversation mode");
+      if (source?.workspace && source.checkout !== "branch" && source.checkout !== "detached") throw new Error("Explicit worktree checkout mode is required");
+      if (source?.includeLocalChanges !== undefined && (source.workspace !== "git-worktree" || typeof source.includeLocalChanges !== "boolean")) throw new Error("Invalid local changes request");
       const workspace = source?.workspace ? await scheduledWorkspaces.resolve(target.projectId, source) : undefined;
       if (workspace && workspace.path === projects.workspacePath(target.projectId)) throw new Error("Task worktree cannot be the shared project directory");
       const markSource = async (id: import("@modera/contracts").SessionId) => {
@@ -606,6 +608,18 @@ app.whenReady().then(async () => {
       if (!workspace || !source || source.owner !== owner || source.projectId !== target.projectId)
         throw new Error("Task workspace is not owned by this plugin and project");
       return scheduledWorkspaces.archive(target.projectId, { projectId: target.projectId, owner, taskId: source.taskId, workbenchId: source.workbenchId });
+    },
+    workspaceStatus: async (owner, target) => {
+      const workspace = await runs.scheduledTaskWorkspace(owner, target);
+      const source = (await conversations.get(target.sessionId as import("@modera/contracts").SessionId))?.scheduledSource;
+      if (!workspace || !source || source.owner !== owner || source.projectId !== target.projectId) throw new Error("Task workspace is not owned by this plugin and project");
+      return scheduledWorkspaces.manage(target.projectId, { projectId: target.projectId, owner, taskId: source.taskId, workbenchId: source.workbenchId }, workspace) as Promise<{ head: string; branch?: string; changes: string; dirty: boolean }>;
+    },
+    createWorkspaceBranch: async (owner, target, name) => {
+      const workspace = await runs.scheduledTaskWorkspace(owner, target);
+      const source = (await conversations.get(target.sessionId as import("@modera/contracts").SessionId))?.scheduledSource;
+      if (!workspace || !source || source.owner !== owner || source.projectId !== target.projectId) throw new Error("Task workspace is not owned by this plugin and project");
+      return scheduledWorkspaces.manage(target.projectId, { projectId: target.projectId, owner, taskId: source.taskId, workbenchId: source.workbenchId }, workspace, name) as Promise<import("@modera/contracts").ScheduledTaskWorkspace>;
     },
     inspect: (target, runId, owner) => runs.inspectScheduledTarget(target, runId, owner),
     startRole: (owner, target, role, prompt, signal, options) => runs.startScheduledRole(owner, target, role, prompt, signal, options),

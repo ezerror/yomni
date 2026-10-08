@@ -56,9 +56,12 @@ export interface ScheduledRoleOptions {
 export interface ScheduledTaskWorkspace {
   readonly kind: "git-worktree";
   readonly path: string;
-  /** Branch assigned by the host workspace allocator; absent in older records. */
+  readonly baseCommit?: string;
+  readonly baseBranch?: string;
+  readonly checkout?: "branch" | "detached";
+  /** Last host-observed branch; absent for a detached checkout. */
   readonly branch?: string;
-  /** Historical workspace was released; its path must not be used for new execution. */
+  /** Released paths must not be used for execution. */
   readonly released?: true;
 }
 export interface ScheduledTaskSource {
@@ -69,6 +72,9 @@ export interface ScheduledTaskSource {
   readonly workspace?: "git-worktree";
   /** Pinned commit in the project repository to start an isolated task workspace from. */
   readonly baseCommit?: string;
+  readonly baseBranch?: string;
+  readonly checkout?: "branch" | "detached";
+  readonly includeLocalChanges?: boolean;
   /** Native chat and composer for task roles. An idle legacy source may be upgraded
    * with prepare(fresh=false); once native, it cannot be downgraded. */
   readonly conversationMode?: "native";
@@ -91,7 +97,9 @@ export interface PluginSchedulingApi {
   /** Read only the caller's host-bound task workspace; never accepts a plugin-supplied path. */
   workspace?(target: ScheduledRunTarget): Promise<ScheduledTaskWorkspace | undefined>;
   /** Release the caller's idle, clean task worktree while retaining its Git branch and commits. */
-  archiveWorkspace?(target: ScheduledRunTarget): Promise<{ branch: string }>;
+  archiveWorkspace?(target: ScheduledRunTarget): Promise<{ branch?: string }>;
+  workspaceStatus?(target: ScheduledRunTarget): Promise<{ head: string; branch?: string; changes: string; dirty: boolean }>;
+  createWorkspaceBranch?(target: ScheduledRunTarget, name: string): Promise<ScheduledTaskWorkspace>;
   /** Validate a model/space; an empty sessionId leaves conversation allocation until execution. */
   target?(projectId: string, sessionId: string, selection: ModelSelection, authorizationProjectId?: string): Promise<ScheduledRunTarget>;
   inspect(

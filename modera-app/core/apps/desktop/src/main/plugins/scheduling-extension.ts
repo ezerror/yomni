@@ -2,9 +2,11 @@ import type { PluginSchedulingApi } from "@modera/contracts";
 import type { PluginRuntimeExtension } from "@modera/plugin-host";
 
 /** Owner is supplied by the extension, never by a plugin or its frontend. */
-export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "continueRole" | "stop" | "result" | "snapshot" | "inspect" | "workspace" | "archiveWorkspace"> & {
+export type PluginSchedulingHostApi = Omit<PluginSchedulingApi, "startRole" | "continueRole" | "stop" | "result" | "snapshot" | "inspect" | "workspace" | "archiveWorkspace" | "workspaceStatus" | "createWorkspaceBranch"> & {
   workspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined>;
-  archiveWorkspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<{ branch: string }>;
+  archiveWorkspace?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<{ branch?: string }>;
+  workspaceStatus?(owner: string, target: import("@modera/contracts").ScheduledRunTarget): ReturnType<NonNullable<PluginSchedulingApi["workspaceStatus"]>>;
+  createWorkspaceBranch?(owner: string, target: import("@modera/contracts").ScheduledRunTarget, name: string): Promise<import("@modera/contracts").ScheduledTaskWorkspace>;
   snapshot?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["snapshot"]>>): ReturnType<NonNullable<PluginSchedulingApi["snapshot"]>>;
   startRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["startRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["startRole"]>>;
   continueRole?(owner: string, ...args: Parameters<NonNullable<PluginSchedulingApi["continueRole"]>>): ReturnType<NonNullable<PluginSchedulingApi["continueRole"]>>;
@@ -53,6 +55,16 @@ export function schedulingExtension(
             if (!api.archiveWorkspace) throw new Error("Task workspace archive unavailable");
             return api.archiveWorkspace(entry.source.manifest.id, target);
           } } : {}),
+          workspaceStatus: target => {
+            const api = check(authorizationScope(target));
+            if (!api.workspaceStatus) throw new Error("Task workspace inspection unavailable");
+            return api.workspaceStatus(entry.source.manifest.id, target);
+          },
+          createWorkspaceBranch: (target, name) => {
+            const api = check(authorizationScope(target));
+            if (!api.createWorkspaceBranch) throw new Error("Task workspace branch creation unavailable");
+            return api.createWorkspaceBranch(entry.source.manifest.id, target, name);
+          },
           options: (projectId) => {
             const api = check(projectId);
             if (!api.options) throw new Error("Schedule editor unavailable");
