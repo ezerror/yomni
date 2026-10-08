@@ -565,7 +565,7 @@ function NativeMap({ snapshot }: { snapshot: PluginSurfaceSnapshot }) {
       <button type="button" disabled={selectedReferenceBusy || (!!selectedStructural && !selectedOverride)} title={selectedStructural ? (zh ? "恢复默认上下文" : "Restore default context") : (zh ? "删除引用" : "Delete reference")} aria-label={selectedStructural ? (zh ? "恢复默认上下文" : "Restore default context") : (zh ? "删除引用" : "Delete reference")} onClick={() => { void saveReferences(references.filter(edge => edge !== selectedOverride)); setSelectedReference(null); }}>{selectedStructural ? <Undo2 size={15} /> : <Trash2 size={15} />}</button>
       <button type="button" aria-label={zh ? "关闭引用设置" : "Close reference settings"} onClick={() => setSelectedReference(null)}><X size={15} /></button>
     </div>}
-    {data.warnings?.map(warning => <div role="status" className="cv-warning" key={warning}>{warning}</div>)}
+    {data.warnings?.map(warning => <div role="status" className="cv-warning" key={warning}>{zh && warning.includes("History is unavailable") ? "有一段历史会话已不可用（可能已删除或移到其他项目），画布已跳过该会话。" : warning}</div>)}
     {!!transcript?.omittedMessages && <div role="status" className="cv-warning">{zh ? "部分历史未在画布展示，请查看原生会话。" : "Some history is not shown; consult the native conversation."}</div>}
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_event, node) => {
       if (_event.shiftKey || _event.ctrlKey || _event.metaKey) return;

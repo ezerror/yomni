@@ -320,7 +320,7 @@ export const activate: PluginModule["activate"] = async host => {
     async resolve(request, context) { return resolveDraft(request.resourceId, context); },
   }], ui: [{
     id: "modera.canvas.workbench", slot: "workbench", frontend: "workbench",
-    workbench: { title: "Thought canvas", icon: "network", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
+    workbench: { title: "Thought canvas", icon: "waypoints", order: -105, locales: { "zh-CN": { title: "思维画布" } } },
     conversationView: { title: "Canvas", placement: "workbench", materials: true, nativeRequests: true, nativeComposer: true, draftCommitAction: "drafts.commit", draftStageAction: "drafts.stage", followupStageAction: "drafts.stage", draftReferencesAction: "drafts.references", materialDropAction: "materials.add", sessionMountAction: "sessions.mount", ...(roleTasks ? { roleTasks: true } : {}), locales: { "zh-CN": { title: "画布" } } },
     requiredPermissions: ["history.read", "storage.read", "storage.write", "models.generate", ...(roleTasks ? ["runs.schedule" as const, "runs.delegate" as const] : [])],
     ...(roleTasks ? { roleTasks: {
@@ -333,14 +333,23 @@ export const activate: PluginModule["activate"] = async host => {
       let saved = await store.read();
       let map = saved.nativeCanvases?.find(item => item.projectId === context.projectId && item.id === saved.activeCanvases?.find(entry => entry.projectId === context.projectId)?.canvasId);
       const ownedElsewhere = saved.nativeCanvases?.some(item => item.projectId === context.projectId && item.id !== map?.id && item.sessionIds.includes(request.sessionId ?? ""));
-      if (!map || (request.sessionId && !map.sessionIds.includes(request.sessionId) && !ownedElsewhere)) {
+      let mountSessionId = request.sessionId && !map?.sessionIds.includes(request.sessionId) && !ownedElsewhere ? request.sessionId : undefined;
+      if (mountSessionId) {
+        try { await host.history!.execute({ action: "conversation", sessionId: mountSessionId }, context); }
+        catch (cause) {
+          context.signal.throwIfAborted();
+          if (!(cause instanceof Error) || cause.message !== "History source unavailable") throw cause;
+          mountSessionId = undefined;
+        }
+      }
+      if (!map || mountSessionId) {
         await store.update(state => {
           const current = ensureNativeCanvas(state, context.projectId!);
-          if (request.sessionId && !current.sessionIds.includes(request.sessionId) && !state.nativeCanvases?.some(item => item.id !== current.id && item.projectId === context.projectId && item.sessionIds.includes(request.sessionId!))) {
+          if (mountSessionId && !current.sessionIds.includes(mountSessionId) && !state.nativeCanvases?.some(item => item.id !== current.id && item.projectId === context.projectId && item.sessionIds.includes(mountSessionId!))) {
             if (current.sessionIds.length >= 100) throw new Error("Maximum canvas conversations reached");
-            current.sessionIds.push(request.sessionId);
-            for (const position of state.nativeLayouts?.find(layout => layout.projectId === context.projectId && layout.sessionId === request.sessionId)?.positions ?? [])
-              current.positions.push({ ...position, id: `${request.sessionId}:${position.id}` });
+            current.sessionIds.push(mountSessionId);
+            for (const position of state.nativeLayouts?.find(layout => layout.projectId === context.projectId && layout.sessionId === mountSessionId)?.positions ?? [])
+              current.positions.push({ ...position, id: `${mountSessionId}:${position.id}` });
           }
         });
         saved = await store.read();
@@ -356,7 +365,7 @@ export const activate: PluginModule["activate"] = async host => {
           budget += transcript.messages.reduce((sum, message) => sum + message.text.length, 0);
           if (budget > 2000000) throw new Error("Project canvas display exceeds budget");
           transcripts.push(transcript);
-        } catch (cause) { warnings.push(`${sessionId}: ${String(cause)}`); }
+        } catch (cause) { warnings.push(cause instanceof Error && cause.message === "History source unavailable" ? `${sessionId}: History is unavailable. The conversation may have been deleted or moved to another project.` : `${sessionId}: ${String(cause)}`); }
       }
       const followupContexts: { sessionId: string; messageId: string; reference: { providerId: string; resourceId: string; title: string; revision: string } }[] = [];
       const graph = projectMap(transcripts);

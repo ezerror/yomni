@@ -1473,14 +1473,14 @@ test("deleted sources are visibly unavailable, not stale copied answers", async 
   await fixture.render("one"); fixture.records.delete("one");
   const data = (await fixture.render()).data as any;
   expect(data.transcripts).toHaveLength(0);
-  expect(data.warnings[0]).toContain("History source unavailable");
+  expect(data.warnings[0]).toContain("History is unavailable");
   expect(JSON.stringify(data)).not.toContain("Original answer");
 });
 test("projects keep independent maps and cannot read each other's histories", async () => {
   const fixture = await setup();
   await fixture.render("one");
   expect(((await fixture.render("", "other")).data as any).transcripts).toHaveLength(0);
-  expect(((await fixture.render("one", "other")).data as any).warnings[0]).toContain("History source unavailable");
+  expect(((await fixture.render("one", "other")).data as any).warnings).toEqual([]);
   expect(((await fixture.render()).data as any).transcripts).toHaveLength(1);
 });
 test("keeps old user layouts while promoting IDs into the project map", async () => {

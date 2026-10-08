@@ -1,4 +1,4 @@
-import { Home, Settings, Box, CalendarDays, Clock, Files, Blocks, Network } from "lucide-react";
+import { Home, Settings, Box, CalendarDays, Clock, Files, Blocks, Network, Waypoints, KanbanSquare } from "lucide-react";
 import { localizeMetadata, type PluginUiDescriptor } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { NotificationEntry } from "../features/notifications/NotificationEntry";
@@ -12,7 +12,7 @@ export function ActivityBar({ items, active, onHome, onSettings, onPlugins, onWo
   return <nav className="activity-bar" aria-label={i18n.language.startsWith("zh") ? "工作台导航" : "Workbench navigation"}>
     <div className="activity-bar-primary">
       <button type="button" title={home} aria-label={home} aria-current={active === "home" ? "page" : undefined} onClick={onHome}><Home size={21} /></button>
-      {items.map(item => { const title = workbenchTitle(item, i18n.language); const Icon = { box: Box, calendar: CalendarDays, clock: Clock, files: Files, network: Network }[item.workbench?.icon ?? "box"]; return <button key={item.id} type="button" title={title} aria-label={title} aria-current={active === item.id ? "page" : undefined} onClick={() => onWorkbench(item.id)}><Icon size={21} /></button>; })}
+      {items.map(item => { const title = workbenchTitle(item, i18n.language); const Icon = { box: Box, calendar: CalendarDays, clock: Clock, files: Files, network: Network, waypoints: Waypoints, kanban: KanbanSquare }[item.workbench?.icon ?? "box"]; return <button key={item.id} type="button" title={title} aria-label={title} aria-current={active === item.id ? "page" : undefined} onClick={() => onWorkbench(item.id)}><Icon size={21} /></button>; })}
       <button type="button" title={t("plugins.title")} aria-label={t("plugins.title")} aria-current={active === "plugins" ? "page" : undefined} onClick={onPlugins}><Blocks size={21} /></button>
     </div>
     <div className="activity-bar-footer">
