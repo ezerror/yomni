@@ -6,7 +6,7 @@ import type { ChatMessage, ToolDefinition } from "@modera/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
 import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
-import { groupTurns, isLiveFinalAnswer, projectProcess } from "./processProjection";
+import { groupTurns, isLiveFinalAnswer, projectProcess, splitProcessAtTool, type ProcessItem } from "./processProjection";
 export { groupTurns } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
@@ -15,6 +15,7 @@ import { extractProposedPlan } from "./plan-document";
 import { planDocumentTitle } from "./plan-document";
 import { PlanActions } from "./PlanDocument";
 import { usePanels } from "../panels/PanelProvider";
+import { ToolTimeline } from "./ToolTimeline";
 
 export const ConversationMessages = memo(function ConversationMessages({
   deletion,
@@ -128,8 +129,9 @@ const ProcessTurn = memo(function ProcessTurn({
     [steps, live, running],
   );
   const proposedPlan = planTurn && final?.content ? extractProposedPlan(final.content) : undefined;
-  const planCall = steps.flatMap(message => message.toolCalls ?? []).filter(call => call.name === "approve_plan").at(-1);
+  const planCall = items.flatMap(item => item.kind === "tools" ? item.calls : []).filter(call => call.name === "approve_plan").at(-1);
   const submittedPlan = typeof (planCall?.input as { plan?: unknown } | undefined)?.plan === "string" ? (planCall!.input as { plan: string }).plan : undefined;
+  const processSegments = planCall ? splitProcessAtTool(items, planCall.id) : { before: items, after: [] };
   const results = useMemo(
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
@@ -140,13 +142,14 @@ const ProcessTurn = memo(function ProcessTurn({
   const elapsed = zh
     ? (seconds < 60 ? `用时 ${seconds}秒` : `用时 ${Math.floor(seconds / 60)}分钟${seconds % 60}秒`)
     : (seconds < 60 ? `Worked for ${seconds}s` : `Worked for ${Math.floor(seconds / 60)}m ${seconds % 60}s`);
+  const activityItems = (segment: readonly ProcessItem[]) => segment.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" as const : "tool" as const, title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
+    content: item.kind === "message" ? <MessageView message={item.message} reasoningOpen={false} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} />,
+  }));
   return (
     <div className="process-turn">
-      {(items.length > 0 || running || stopped || steps.some(message => message.delegationReport)) && (
-        <AgentActivity label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running || (stopped && !final?.content)}
-          items={items.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" : "tool", title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
-            content: item.kind === "message" ? <MessageView message={item.message} reasoningOpen={false} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} />,
-          }))}>
+      {(processSegments.before.length > 0 || (!planCall && (running || stopped || steps.some(message => message.delegationReport)))) && (
+        <AgentActivity label={elapsed} status={planCall ? "complete" : running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running || (stopped && !final?.content)}
+          items={activityItems(processSegments.before)}>
               {compaction && (
                 <div
                   className={`process-compaction ${compaction}`}
@@ -186,10 +189,12 @@ const ProcessTurn = memo(function ProcessTurn({
           )}
         </AgentActivity>
       )}
-      {!running && submittedPlan && planCall && <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
+      {submittedPlan && planCall && <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
         <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={planCall.id} content={submittedPlan} onOpen={() => panels.openPlan(planCall.id, planDocumentTitle(submittedPlan, zh ? "计划" : "Plan"), submittedPlan)} /></header>
         <div className="plan-document-preview"><MessageView message={{ id: planCall.id, role: "assistant", content: submittedPlan, createdAt: "" }} intermediate /></div>
       </section>}
+      {planCall && <div className="plan-approval-timeline"><ToolTimeline calls={[planCall]} results={results} running={running} {...(definitions ? { definitions } : {})} initiallyExpanded /></div>}
+      {processSegments.after.length > 0 && <AgentActivity label={zh ? "执行过程" : "Execution"} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running} items={activityItems(processSegments.after)} />}
       {final?.content && (proposedPlan ? <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
         <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={final.id} content={proposedPlan} onOpen={() => panels.openPlan(final.id, planDocumentTitle(proposedPlan, zh ? "计划" : "Plan"), proposedPlan)} /></header>
         <div className="plan-document-preview"><MessageView message={{ ...final, content: proposedPlan, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} /></div>
