@@ -112,6 +112,14 @@ export interface ConversationSummary {
   readonly updatedAt: string;
 }
 
+export interface ConversationSearchResult {
+  readonly id: SessionId;
+  readonly projectId: string;
+  readonly title: string;
+  readonly updatedAt: string;
+  readonly matchedContent?: string;
+}
+
 export interface ConversationPatch {
   readonly goalAction?: "pause" | "resume" | "clear" | "complete";
   readonly title?: string;

@@ -298,6 +298,7 @@ const api: DesktopApi = {
     delete: (id, forgetDerivedData = false) =>
       ipcRenderer.invoke("conversations:delete", { id, forgetDerivedData }),
     list: (id) => ipcRenderer.invoke("conversations:list", id),
+    search: (projectIds, query) => ipcRenderer.invoke("conversations:search", { projectIds, query }),
     create: (id) => ipcRenderer.invoke("conversations:create", id),
     get: (id: SessionId) => ipcRenderer.invoke("conversations:get", id),
   },

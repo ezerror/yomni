@@ -6,6 +6,8 @@ type Conversations = DesktopApi["conversations"];
 export const conversationApi = {
   list: async (...args: Parameters<Conversations["list"]>) =>
     unwrapHostResult(await window.modera.conversations.list(...args)),
+  search: async (...args: Parameters<Conversations["search"]>) =>
+    unwrapHostResult(await window.modera.conversations.search(...args)),
   create: async (...args: Parameters<Conversations["create"]>) =>
     unwrapHostResult(await window.modera.conversations.create(...args)),
   get: async (...args: Parameters<Conversations["get"]>) =>

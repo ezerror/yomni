@@ -262,6 +262,7 @@ function ProjectApp({
             newDraft();
             setSettings(null);
           }}
+          onSearch={() => window.dispatchEvent(new Event("modera:open-command-palette"))}
           onSelect={(id) => {
             setSourceTarget(undefined);
             const item = conversations.items.find(item => item.id === id);
@@ -305,7 +306,7 @@ function ProjectApp({
           }}
         >
           <PanelProvider ensureSession={conversations.ensureSession}>
-            <CommandPalette projectId={projectId} sessionId={conversations.active?.id ?? ""} workbenches={workbenches} onWorkbench={id => { setWorkbenchResource(undefined); setWorkbench(id); setSettings(null); }} commands={[
+            <CommandPalette projectIds={[...projectItems.map(item => item.id), "independent"]} projectLabels={Object.fromEntries(projectItems.map(item => [item.id, projectLabel(item, t)]))} onConversation={onOpenConversation} projectId={projectId} sessionId={conversations.active?.id ?? ""} workbenches={workbenches} onWorkbench={id => { setWorkbenchResource(undefined); setWorkbench(id); setSettings(null); }} commands={[
               { id: "builtin.new", title: t("conversation.new"), category: t("navigation.conversations"), keywords: ["new", "chat", "新建"], kind: "action", run: () => { setWorkbench("home"); setSettings(null); newDraft(); } },
               { id: "builtin.settings", title: t("navigation.settings"), category: t("navigation.settings"), keywords: ["settings", "preferences", "设置"], kind: "navigation", run: () => setSettings("general") },
               { id: "builtin.plugins", title: t("plugins.title"), category: t("navigation.settings"), keywords: ["plugins", "extensions", "插件"], kind: "navigation", run: () => { setWorkbench("plugins"); setSettings(null); } },

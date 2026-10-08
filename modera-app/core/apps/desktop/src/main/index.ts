@@ -548,7 +548,7 @@ app.whenReady().then(async () => {
     (owner, projectId) => plugins.canSchedule(owner, projectId) && plugins.canDelegate(owner, projectId),
   );
   plugins.delegation = runs.delegation;
-  registerIpc(conversations, models, runs, projects, attachments, composerStartGuard);
+  registerIpc(conversations, models, runs, projects, attachments, historyIndex, composerStartGuard);
   plugins.scheduledWorkspaceAllocator = gitTaskWorkspaceAllocator(
     join(app.getPath("userData"), "task-worktrees"),
     projectId => projects.workspacePath(projectId),

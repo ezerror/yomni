@@ -9,6 +9,8 @@ import {
 } from "electron";
 import { z } from "zod";
 import { conversationWorkspace } from "../services/conversation-workspace";
+import { searchConversations } from "../services/conversation-search";
+import type { HistoryIndexClient } from "../infrastructure/history-index-client";
 import type { ProjectService } from "../projects/project-service";
 import type {
   ConversationPatch,
@@ -29,6 +31,7 @@ export function registerIpc(
   runs: RunService,
   projects: ProjectService,
   attachments: AttachmentService,
+  historyIndex: HistoryIndexClient,
   composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
 ): void {
   ipcMain.handle("app:get-version", () => app.getVersion());
@@ -195,6 +198,13 @@ export function registerIpc(
   ipcMain.handle("conversations:list", (_event, input: unknown) =>
     hostIpcResult(() => conversations.list(projectId(input))),
   );
+  ipcMain.handle("conversations:search", (event, input: unknown) => hostIpcResult(async () => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      throw new HostError("INVALID_STATE", "conversation-search", "Conversation search requires the host window", false);
+    const request = z.object({ projectIds: z.array(z.string().min(1).max(80)).min(1).max(100), query: z.string().max(200) }).strict().parse(input);
+    const ids = [...new Set(request.projectIds.map(projectId))];
+    return searchConversations(conversations, historyIndex, ids, request.query);
+  }));
   ipcMain.handle("conversations:workspace", (event, input: unknown) => hostIpcResult(async () => {
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new HostError("INVALID_STATE", "conversation-workspace", "Conversation workspace requires the host window", false);
     const value = z.object({ projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional() }).strict().parse(input);

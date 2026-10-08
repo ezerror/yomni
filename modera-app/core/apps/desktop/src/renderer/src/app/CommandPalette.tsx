@@ -1,10 +1,12 @@
 import { CommandMenuDialog, type CommandMenuItem } from "@modera/ui";
-import { useEffect, useMemo, useState } from "react";
-import type { PluginCommandDescriptor, PluginUiDescriptor } from "@modera/contracts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MessageSquare } from "lucide-react";
+import type { ConversationSearchResult, ConversationSummary, PluginCommandDescriptor, PluginUiDescriptor } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { usePluginUi } from "../features/plugin-ui/PluginUiProvider";
 import { usePanels } from "../features/panels/PanelProvider";
 import { collectCommands, type HostCommand } from "./command-catalog";
+import { conversationApi } from "./conversation-api";
 
 const RECENT_KEY = "modera:recent-commands";
 
@@ -13,13 +15,18 @@ function readRecent(): string[] {
   catch { return []; }
 }
 
-export function CommandPalette({ projectId, sessionId, commands, workbenches, onWorkbench }: { projectId: string; sessionId: string; commands: readonly HostCommand[]; workbenches: readonly (PluginUiDescriptor & { scopeProjectId: string })[]; onWorkbench: (id: string) => void }): React.JSX.Element {
+export function CommandPalette({ projectId, projectIds, projectLabels, sessionId, commands, workbenches, onWorkbench, onConversation }: { projectId: string; projectIds: readonly string[]; projectLabels: Readonly<Record<string, string>>; sessionId: string; commands: readonly HostCommand[]; workbenches: readonly (PluginUiDescriptor & { scopeProjectId: string })[]; onWorkbench: (id: string) => void; onConversation: (item: ConversationSummary) => void }): React.JSX.Element {
   const { i18n } = useTranslation("core");
   const { descriptors } = usePluginUi();
   const panels = usePanels();
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState(readRecent);
   const [pluginCommands, setPluginCommands] = useState<readonly PluginCommandDescriptor[]>([]);
+  const [query, setQuery] = useState("");
+  const [conversations, setConversations] = useState<readonly ConversationSearchResult[]>([]);
+  const searchVersion = useRef(0);
+  const projectIdsKey = projectIds.join("\u0000");
+  useEffect(() => { if (!open) setQuery(""); }, [open]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === "k" || (event.shiftKey && event.key.toLowerCase() === "p"))) {
@@ -39,18 +46,36 @@ export function CommandPalette({ projectId, sessionId, commands, workbenches, on
     const unsubscribe = window.modera.plugins.onUiChanged(refresh);
     return () => { alive = false; unsubscribe(); };
   }, [open, projectId]);
+  useEffect(() => {
+    if (!open) return;
+    const version = ++searchVersion.current;
+    setConversations([]);
+    const timer = window.setTimeout(() => {
+      void conversationApi.search(projectIdsKey.split("\u0000"), query).then(items => {
+        if (searchVersion.current === version) setConversations(items);
+      }).catch(() => { if (searchVersion.current === version) setConversations([]); });
+    }, query.trim() ? 220 : 0);
+    return () => { window.clearTimeout(timer); searchVersion.current++; };
+  }, [open, query, projectIdsKey]);
   const all = useMemo(() => collectCommands({
     builtins: commands, pluginCommands, workbenches, panels: descriptors, language: i18n.language,
     runPlugin: id => window.modera.plugins.commandExecute({ id, projectId, sessionId }),
     openWorkbench: onWorkbench,
     openPanel: (id, title) => { onWorkbench("home"); panels.open(id, title); },
   }), [commands, pluginCommands, workbenches, descriptors, i18n.language, projectId, sessionId, onWorkbench, panels.open]);
-  const items = useMemo<CommandMenuItem[]>(() => all.map(command => ({
-    id: command.id, label: command.title, group: command.category, keywords: command.keywords, kind: command.kind,
-  })), [all]);
   const zh = i18n.language.startsWith("zh");
+  const items = useMemo<CommandMenuItem[]>(() => [
+    ...conversations.map(item => ({
+      id: `conversation:${item.id}`, label: item.title || (zh ? "未命名对话" : "Untitled conversation"),
+      group: query.trim() ? (zh ? "对话" : "Conversations") : (zh ? "最近对话" : "Recent conversations"),
+      description: [projectLabels[item.projectId] ?? (zh ? "独立对话" : "Independent"), item.matchedContent].filter(Boolean).join(" · "),
+      keywords: item.matchedContent ? [item.matchedContent] : [], kind: "conversation" as const, icon: <MessageSquare size={16} />,
+    })),
+    ...all.map(command => ({ id: command.id, label: command.title, group: command.category, keywords: command.keywords, kind: command.kind })),
+  ], [all, conversations, projectLabels, query, zh]);
   const tabs = useMemo(() => [
     { id: "all", label: zh ? "全部" : "All" },
+    { id: "conversations", label: zh ? "对话" : "Chats", kind: "conversation" as const },
     { id: "actions", label: zh ? "操作" : "Actions", kind: "action" as const },
     { id: "navigation", label: zh ? "前往" : "Go to", kind: "navigation" as const },
     ...(items.some(item => item.kind === "help") ? [{ id: "help", label: zh ? "帮助" : "Help", kind: "help" as const }] : []),
@@ -65,11 +90,18 @@ export function CommandPalette({ projectId, sessionId, commands, workbenches, on
     tabsHintLabel={zh ? "分类" : "Tabs"}
     suggestions={recent}
     suggestionsLabel={zh ? "最近使用" : "Recent"}
-    placeholder={zh ? "搜索命令…" : "Search commands…"}
-    emptyLabel={zh ? "没有匹配的命令" : "No matching commands"}
+    placeholder={zh ? "搜索对话或运行命令…" : "Search chats or run a command…"}
+    emptyLabel={zh ? "没有匹配的结果" : "No matching results"}
+    onQueryChange={setQuery}
     selectLabel={zh ? "选择" : "Select"}
     closeLabel={zh ? "关闭" : "Close"}
     onSelect={async item => {
+      if (item.id.startsWith("conversation:")) {
+        const found = conversations.find(entry => `conversation:${entry.id}` === item.id);
+        if (!found) throw new Error(zh ? "对话不可用" : "Conversation unavailable");
+        onConversation(found);
+        return;
+      }
       const command = all.find(entry => entry.id === item.id);
       if (!command) throw new Error("命令不可用");
       await command.run();

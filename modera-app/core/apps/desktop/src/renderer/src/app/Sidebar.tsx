@@ -1,5 +1,5 @@
 import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarHeader, AnimatedSidebarItem } from "@modera/ui";
-import { MessageSquarePlus } from "lucide-react";
+import { MessageSquarePlus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppMark } from "./AppMark";
 import {
@@ -11,6 +11,7 @@ interface Props extends ConversationListProps {
   readonly projects: React.ReactNode;
   readonly settingsOpen: boolean;
   readonly onNew: () => void;
+  readonly onSearch: () => void;
   readonly onSettings: () => void;
 }
 export function Sidebar({
@@ -22,6 +23,7 @@ export function Sidebar({
   activeId,
   settingsOpen,
   onNew,
+  onSearch,
   onSelect,
   onSettings,
   archived,
@@ -35,6 +37,7 @@ export function Sidebar({
       <AnimatedSidebarHeader>
         <AppMark />
         <span>{t("brand.name")}</span>
+        <button className="app-sidebar-search" type="button" title={t("navigation.search", { defaultValue: "搜索对话或命令" })} aria-label={t("navigation.search", { defaultValue: "搜索对话或命令" })} onClick={onSearch}><Search size={18} aria-hidden="true" /></button>
       </AnimatedSidebarHeader>
       <AnimatedSidebarItem active={!activeId && !settingsOpen} icon={<MessageSquarePlus size={17} />} onClick={onNew}>
         {t("conversation.new")}

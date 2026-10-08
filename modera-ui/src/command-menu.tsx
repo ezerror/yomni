@@ -14,7 +14,7 @@ export interface CommandMenuItem {
   shortcut?: string;
   icon?: ReactNode;
   disabled?: boolean;
-  kind?: "action" | "navigation" | "help";
+  kind?: "action" | "navigation" | "help" | "conversation";
 }
 
 export interface CommandMenuTab { id: string; label: string; kind?: CommandMenuItem["kind"] }
@@ -34,6 +34,7 @@ export interface CommandMenuProps {
   closeLabel?: string;
   className?: string;
   onClose?: () => void;
+  onQueryChange?: (query: string) => void;
 }
 
 export function filterCommandMenuItems(items: readonly CommandMenuItem[], query: string): CommandMenuItem[] {
@@ -45,7 +46,7 @@ export function filterCommandMenuItems(items: readonly CommandMenuItem[], query:
   });
 }
 
-export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabsLabel = "Command categories", tabsHintLabel = "Tabs", suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose }: CommandMenuProps) {
+export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabsLabel = "Command categories", tabsHintLabel = "Tabs", suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose, onQueryChange }: CommandMenuProps) {
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState(tabs[0]?.id ?? "");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -103,7 +104,7 @@ export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabs
     finally { setBusy(false); }
   };
   return <div className={cx("mu-command-menu", className)}>
-    <div className="mu-command-menu-search"><Search size={18} aria-hidden="true" /><input ref={input} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={active ? `${listId}-${rows.indexOf(active)}` : undefined} autoComplete="off" value={query} placeholder={placeholder} onChange={event => { setQuery(event.target.value); setActiveId(null); }} onKeyDown={event => {
+    <div className="mu-command-menu-search"><Search size={18} aria-hidden="true" /><input ref={input} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={active ? `${listId}-${rows.indexOf(active)}` : undefined} autoComplete="off" value={query} placeholder={placeholder} onChange={event => { setQuery(event.target.value); onQueryChange?.(event.target.value); setActiveId(null); }} onKeyDown={event => {
       if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
       if (event.key === "ArrowDown") { event.preventDefault(); move(1); }
       if (event.key === "ArrowUp") { event.preventDefault(); move(-1); }
