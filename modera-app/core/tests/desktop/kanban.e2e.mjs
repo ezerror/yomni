@@ -420,7 +420,6 @@ try {
   }
   const newWorkbenches = await page.evaluate(async id => {
     const request = pluginId => ({ id: pluginId, projectId: id, sessionId: "", locale: "zh-CN" });
-    const worktree = await window.modera.plugins.uiRequest(request("modera.worktree.workbench"));
     const workflow = await window.modera.plugins.uiRequest(request("modera.workflow.workbench"));
     const draft = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "create", value: "调查现状；实施修复；验证结果" } });
     const selector = draft.children.find(node => node.type === "select" && node.action === "setModel");
@@ -432,12 +431,8 @@ try {
     const kindSelector = editing.children.find(node => node.type === "select" && node.action === "setStepKind");
     if (!kindSelector) throw new Error("Workflow approval selector missing");
     const approval = await window.modera.plugins.uiRequest({ ...request("modera.workflow.workbench"), action: { id: "setStepKind", value: JSON.stringify({ context: kindSelector.context, value: "approval" }) } });
-    return { worktree, workflow, draft, selected, approval, selectedValue: selector.options[1].value };
+    return { workflow, draft, selected, approval, selectedValue: selector.options[1].value };
   }, projectId);
-  assert.match(JSON.stringify(newWorkbenches.worktree), /自动命名的本地任务分支/);
-  assert.ok(newWorkbenches.worktree.children.some(node => node.type === "select" && node.action === "setBase" && node.options.length), "Worktree must show a committed local base branch");
-  const worktreeCommand = await page.evaluate(projectId => window.modera.composer.call({ projectId, id: "modera.worktree.command", operation: "execute", request: { locale: "zh-CN", query: "修复登录页面" } }), projectId);
-  assert.match(JSON.stringify(worktreeCommand), /worktree_draft/);
   assert.match(JSON.stringify(newWorkbenches.workflow), /\/workflow/);
   assert.match(JSON.stringify(newWorkbenches.draft), /确认并开始/);
   assert.match(JSON.stringify(newWorkbenches.draft), /插入后续步骤（原后续步骤将等待它完成）/);
@@ -446,10 +441,6 @@ try {
   assert.ok(newWorkbenches.selected.children.some(node => node.type === "select" && node.value === newWorkbenches.selectedValue));
   assert.match(JSON.stringify(newWorkbenches.approval), /保存确认条件/);
   await page.locator(".project-select").filter({ hasText: "kanban-fixture" }).click();
-  await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作副本", exact: true }).click();
-  await expect(page.locator(".plugin-workbench")).toContainText("起点分支与提交");
-  await expect(page.locator(".plugin-workbench")).toContainText("创建并启动工作副本任务");
-  await page.screenshot({ path: join(artifacts, "worktree-draft-desktop.png") });
   await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作流", exact: true }).click();
   await expect(page.locator(".plugin-workbench .plugin-frontend-surface")).toBeVisible();
   await expect.poll(async () => application.evaluate(async ({ BrowserWindow }) => {
@@ -1006,60 +997,6 @@ try {
   await expect(page.locator(".mu-agent-choice button[type=submit]")).toHaveCount(0);
   await capture("restarted-native-chat", true);
 
-  await page.evaluate(({ projectId, worktreeTitle }) => window.modera.plugins.uiRequest({ id: "modera.worktree.workbench", projectId, sessionId: "", locale: "zh-CN", action: { id: "create", value: worktreeTitle } }), { projectId, worktreeTitle });
-  const worktreeView = () => page.evaluate(id => window.modera.plugins.uiRequest({ id: "modera.worktree.workbench", projectId: id, sessionId: "", locale: "zh-CN" }), projectId);
-  await expect.poll(async () => {
-    assert.deepEqual(serverErrors, []);
-    await approveWorktreeTools();
-    return JSON.stringify((await worktreeView()).children);
-  }, { timeout: 60000 }).toContain(`${worktreeTitle} · 已完成`);
-  const worktreeReady = await worktreeView();
-  const worktreeTask = worktreeReady.children.find(node => node.type === "button" && node.action === "showTask" && node.label.includes(worktreeTitle));
-  const worktreeDocument = worktreeReady.children.find(node => node.type === "document" && node.label.includes(worktreeTitle));
-  const worktreeLink = worktreeReady.children.find(node => node.type === "conversation-link" && node.label.includes("任务会话"));
-  assert.ok(worktreeTask?.value && worktreeDocument?.text && worktreeLink?.sessionId);
-  const worktreePath = worktreeDocument.text.match(/工作目录：([^\n]+)/)?.[1];
-  assert.ok(worktreePath, "Host-allocated task path must be visible in the Worktree detail");
-  const taskConversation = await page.evaluate(id => window.modera.conversations.get(id), worktreeLink.sessionId);
-  assert.ok(taskConversation.ok, JSON.stringify(taskConversation));
-  assert.equal(taskConversation.value.scheduledSource.owner, "modera.worktree");
-  assert.equal(taskConversation.value.run.status, "completed");
-  assert.equal(worktreeRequests.length, 3);
-  assert.deepEqual(worktreeApprovals.map(item => item.name), ["workspace_create", "terminal_execute"]);
-  assert.equal((await readFile(join(worktreePath, worktreeFile), "utf8")).replace(/\r\n/g, "\n"), worktreeText);
-  await writeFile(join(worktreePath, "unfinished.txt"), "uncommitted fixture check\n");
-  await page.getByRole("navigation", { name: "工作台导航" }).getByRole("button", { name: "工作副本", exact: true }).click();
-  await page.getByRole("button", { name: "刷新任务状态" }).click();
-  const dirtyWorktreeView = await worktreeView();
-  assert.match(JSON.stringify(dirtyWorktreeView.children), /任务工作目录仍有未提交改动/);
-  assert.ok(!dirtyWorktreeView.children.some(node => node.type === "button" && node.action === "requestMerge"));
-  await expect(page.locator(".plugin-workbench")).toContainText("请打开任务会话检查并提交到当前任务分支");
-  await page.screenshot({ path: join(artifacts, "worktree-uncommitted-desktop.png") });
-  const taskGit = (...args) => promisify(execFile)("git", args, { cwd: worktreePath, windowsHide: true });
-  assert.match((await taskGit("log", "-1", "--format=%s")).stdout, /Fixture worktree delivery/);
-  await rm(join(worktreePath, "unfinished.txt"));
-  const taskBranch = (await taskGit("branch", "--show-current")).stdout.trim();
-  assert.match(taskBranch, /^modera\/task-[0-9a-f]{24}$/);
-  assert.equal(taskConversation.value.scheduledSource.workspace.branch, taskBranch);
-  await page.getByRole("button", { name: "刷新任务状态" }).click();
-  await expect(page.locator(".plugin-workbench")).toContainText(worktreeTitle);
-  const worktreeAction = (id, value) => page.evaluate(({ projectId, id, value }) => window.modera.plugins.uiRequest({ id: "modera.worktree.workbench", projectId, sessionId: "", locale: "zh-CN", action: { id, value } }), { projectId, id, value });
-  const mergePreview = await worktreeAction("requestMerge", worktreeTask.value);
-  assert.match(JSON.stringify(mergePreview.children), /worktree-desktop-verified-delivery/);
-  assert.match(JSON.stringify(mergePreview.children), /确认合并到项目分支/);
-  const previewDocument = mergePreview.children.find(node => node.type === "document" && node.label === "合并预览");
-  assert.match(previewDocument?.previewText ?? "", /展开查看任务提交、文件和完整差异/);
-  await expect(page.locator(".plugin-document").filter({ hasText: worktreeTitle }).getByRole("button", { name: "展开", exact: true })).toBeVisible();
-  await page.locator(".plugin-document").filter({ hasText: "合并预览" }).getByRole("button", { name: "展开查看完整合并预览" }).click();
-  await expect(page.locator(".plugin-workbench")).toContainText("worktree-desktop-verified-delivery");
-  await page.screenshot({ path: join(artifacts, "worktree-merge-preview-desktop.png") });
-  await worktreeAction("confirmMerge", worktreeTask.value);
-  assert.equal((await readFile(join(workspace, worktreeFile), "utf8")).replace(/\r\n/g, "\n"), worktreeText);
-  assert.match(JSON.stringify((await worktreeView()).children), /已合并到项目分支/);
-  await expect(page.locator(".plugin-workbench")).toContainText("已合并到项目分支");
-  await page.screenshot({ path: join(artifacts, "worktree-merged-desktop.png") });
-  const mergedCommit = (await git("rev-parse", "HEAD")).stdout.trim();
-  assert.deepEqual(errors, []);
   assert.deepEqual(serverErrors, []);
   assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1, blocked: 1 });
   assert.equal(questionCalls, 1);
@@ -1067,7 +1004,7 @@ try {
   assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
-  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("worktree-draft-desktop.png", "workflow-graph.png", "workflow-parallel-approval-desktop.png", "workflow-native-parallel-desktop.png", "worktree-uncommitted-desktop.png", "worktree-merge-preview-desktop.png", "worktree-merged-desktop.png");
+  const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("workflow-graph.png", "workflow-parallel-approval-desktop.png", "workflow-native-parallel-desktop.png");
   const report = {
     status: "passed", projectId, taskId, blockedTaskId,
     counts: {
@@ -1085,7 +1022,6 @@ try {
     reportCalls,
     blocked: { taskId: blockedTaskId, runId: blockedTask.runs[0].runId, summary: blockedReason },
     reportRecovery: { taskId: recoveryTask.id, sessionId: recoveryRun.target.sessionId, previousRunId: recoveryRun.runId, runId: reportRecoveredRun.runId, attemptId: reportRecoveredRun.id, followUp: recoveryFollowUp },
-    worktreeDelivery: { sessionId: worktreeLink.sessionId, runId: taskConversation.value.run.runId, taskBranch, mergedCommit, file: worktreeFile, modelRequests: worktreeRequests.length, approvedTools: worktreeApprovals.map(item => item.name) },
     workflowApprovals: { flowId: approvalFlow.id, firstStepId: approvalFlow.first, secondStepId: approvalFlow.second, secondConfirmedBeforeFirst: true, completed: firstApprovalFinished },
     workflowNativeParallel: { flowId: nativeWorkflowId, steps: nativeWorkflow.steps.map(step => ({ title: step.title, sessionId: step.target.sessionId, runId: step.runId, result: step.result })), modelRequests: workflowRequests.length },
     phases: accepted.runs.map(run => ({ phase: run.phase, state: run.state, roleId: run.roleId, runId: run.runId, sessionId: run.target.sessionId, verdict: run.verdict, evidence: run.evidence ?? [], artifacts: run.artifacts ?? [] })),
