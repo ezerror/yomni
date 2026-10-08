@@ -141,7 +141,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
   ): Promise<{ sessionId: string; runId: string }> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
-    const newSession = !activeRef.current;
+    const newSession = !activeRef.current || (!activeRef.current.messages.length && !activeRef.current.scheduledSource);
     if (newSession && !draftBinding) {
       const handlers = (await window.modera.composer.list(projectId)).filter(item => item.handlesSubmit);
       for (const handler of handlers) {

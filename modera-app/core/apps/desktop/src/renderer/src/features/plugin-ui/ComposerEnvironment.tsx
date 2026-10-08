@@ -38,8 +38,8 @@ export function ComposerEnvironment({ projectId, sessionId = "", disabled }: { p
   if (!items.length) return null;
   return <>
     <Button size="icon" variant="quiet" ref={anchor} title={i18n.language.startsWith("zh") ? "配置本地环境" : "Configure local environment"} aria-expanded={open} disabled={disabled} onClick={() => setOpen(value => !value)}><Settings size={15} /></Button>
-    <PopoverMorph open={open} onOpenChange={setOpen} anchor={anchor.current}>
-      <div className="composer-environment" style={{ width: 300, maxHeight: "65vh", overflowY: "auto", padding: 12 }}>
+    <PopoverMorph open={open} onOpenChange={setOpen} anchor={anchor.current} className="composer-environment-popover">
+      <div className="composer-environment" style={{ boxSizing: "border-box", width: "100%", maxHeight: "65vh", overflowY: "auto", padding: 12 }}>
         <strong>{i18n.language.startsWith("zh") ? "配置本地环境" : "Configure local environment"}</strong>
         {error && <p role="alert">{error}</p>}
         {items.map(item => <section key={item.id} aria-label={item.title}>

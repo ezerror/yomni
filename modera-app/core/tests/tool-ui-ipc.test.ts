@@ -16,7 +16,7 @@ it("task conversation workbenches use the persisted owner, project and task iden
   let conversation: Record<string, unknown> = {id: sessionId, projectId: source.projectId, scheduledSource: source, delegateExecution: {}};
   const render = vi.fn(async () => ({title: "Task", children: []}));
   const request = registerPluginUiIpc(
-    {uiList: () => [{id: "plugin.board", slot: "workbench", owner: "plugin"}], uiRequest: render, onUiChanged: () => {}} as unknown as PluginService,
+    {composerList: () => [], uiList: () => [{id: "plugin.board", slot: "workbench", owner: "plugin"}], uiRequest: render, onUiChanged: () => {}} as unknown as PluginService,
     {get: (id: string) => ({id}), ensureWorkspace: async () => "D:/actual-project", workspacePath: () => "D:/actual-project"} as unknown as ProjectService,
     {get: async () => conversation, workspaceSession: async () => sessionId} as unknown as ConversationService,
     {list: () => []} as unknown as ApprovalService,

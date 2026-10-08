@@ -96,7 +96,7 @@ export function registerPluginUiIpc(
       projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional(),
       requestId: z.string().uuid().optional(),
       id: z.string().min(1).max(200), operation: z.enum(["search", "execute", "resolve", "submit"]),
-      request: z.object({ locale: z.string().max(30), query: z.string().max(16000), selection: startRunSchema.shape.selection.optional(), attachmentIds: z.array(z.string().uuid()).max(8).optional(), contextMode: z.literal("compiled").optional(), contextInput: z.string().max(100000).optional(), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional(), audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional() }).strict(),
+      request: z.object({ locale: z.string().max(30), query: z.string().max(1000000), selection: startRunSchema.shape.selection.optional(), attachmentIds: z.array(z.string().uuid()).max(8).optional(), contextMode: z.literal("compiled").optional(), contextInput: z.string().max(100000).optional(), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional(), audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional() }).strict(),
     }).strict().parse(input);
     const controller = new AbortController();
     const key = value.requestId ? composerCallKey(event.sender.id, value.requestId) : undefined;
@@ -173,9 +173,10 @@ export function registerPluginUiIpc(
     if (request.projectId !== undefined) {
       const project = projects.get(request.projectId);
       const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
+      const configuration = plugins.composerList(project.id).some(item => item.configurationUiId === request.id && item.owner === contribution?.owner);
       const projectComposer = contribution?.slot === "conversation.composer" && !!contribution.audioInput;
       const conversationView = contribution?.slot === "workbench" && !!contribution.conversationView && !!contribution.frontend;
-      if ((!projectComposer && contribution?.slot !== "workbench") || (request.sessionId && !conversationView) || request.tool || request.toolCallId || request.approvalId)
+      if ((!configuration && !projectComposer && contribution?.slot !== "workbench") || (request.sessionId && !conversationView) || request.tool || request.toolCallId || request.approvalId)
         throw new Error("Invalid project workbench request");
       if (request.sessionId) {
         const conversation = await conversations.get(request.sessionId as SessionId);

@@ -33,7 +33,7 @@ const descriptor = z.object({
 const requestSchema = z
   .object({
     locale: z.string().max(30),
-    query: z.string().max(16000),
+    query: z.string().max(1000000),
     cursor: id.optional(),
     resourceId: id.optional(),
     attachmentId: id.optional(),
@@ -174,6 +174,7 @@ export class ComposerRegistry {
       AbortSignal.timeout(request.audio || operation === "submit" ? 120000 : 10000),
     ]);
     signal.throwIfAborted();
+    if (operation !== "submit" && request.query.length > 16000) throw new Error("Composer query too large");
     const parsed = requestSchema.parse(request) as ComposerRequest;
     if (parsed.audio && (operation !== "execute" || !entry.contribution.audioInput))
       throw new Error("Audio input unavailable for this contribution");

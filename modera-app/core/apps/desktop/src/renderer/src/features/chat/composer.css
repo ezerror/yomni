@@ -529,3 +529,5 @@
 .message-bookmarks button { width: 100%; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; border: 0; border-radius: 6px; color: var(--text); background: transparent; cursor: pointer; }
 .message-bookmarks button:hover, .message-bookmarks button:focus-visible { background: var(--surface-hover); }
 .message-row[data-message-id]:focus-visible { outline: 2px solid var(--mu-accent); outline-offset: 4px; }
+
+.composer-environment-popover { width: 324px; max-width: calc(100vw - 16px); translate: -100% calc(-100% - 44px); }

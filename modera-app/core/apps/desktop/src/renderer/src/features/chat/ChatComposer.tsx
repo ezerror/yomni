@@ -158,7 +158,7 @@ export function ChatComposer({
         window.dispatchEvent(new Event("modera:composer-state"));
         onAttachments?.(merged);
         onReferences(nextReferences);
-        onInput(result.flatMap(edit => edit.type === "insertText" ? [edit.text] : []).join("\n"));
+        onInput(result.some(edit => edit.type === "configure") ? input.replace(/^\/\S+\s*/, "") : result.flatMap(edit => edit.type === "insertText" ? [edit.text] : []).join("\n"));
       }
     } catch (cause) { if (mounted.current) onAttachmentError?.(String(cause)); }
     finally { if (mounted.current) setCommandBusy(false); }
