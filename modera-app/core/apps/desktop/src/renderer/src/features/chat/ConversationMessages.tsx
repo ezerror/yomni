@@ -19,7 +19,7 @@ import { usePanels } from "../panels/PanelProvider";
 function PlanConfirmation({ plan, onImplement, onRevise, busy, zh }: {
   plan: string;
   onImplement: (plan: string) => void;
-  onRevise?: (feedback: string) => void;
+  onRevise?: ((feedback: string) => void) | undefined;
   busy: boolean;
   zh: boolean;
 }) {
