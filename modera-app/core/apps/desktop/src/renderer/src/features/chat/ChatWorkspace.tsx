@@ -981,15 +981,6 @@ export function ChatWorkspace({
               />
             )}
             <ConversationMessages
-              planActionBusy={running || pending}
-              onImplementPlan={!workbenchView && !taskSource && !conversation?.delegationSource ? plan => {
-                setExecutionMode("default");
-                void send(`${i18n.language.startsWith("zh") ? "请实施以下已确认的计划，完成后验证结果：" : "Implement the approved plan below and verify the result:"}\n\n${plan}`, "after-turn", "default");
-              } : undefined}
-              onRevisePlan={!workbenchView && !taskSource && !conversation?.delegationSource ? feedback => {
-                setExecutionMode("plan");
-                void send(`${i18n.language.startsWith("zh") ? "请根据以下意见修改刚才的计划，重新提交完整计划，不要实施：" : "Revise the previous plan using this feedback. Submit the complete updated plan without implementing it:"}\n\n${feedback}`, "after-turn", "plan");
-              } : undefined}
               deletion={conversation && !conversation.delegationSource && !taskSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
               bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
                 await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);

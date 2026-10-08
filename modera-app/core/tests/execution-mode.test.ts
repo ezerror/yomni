@@ -1,20 +1,48 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentToolExecutor, Conversation, RunId, SessionId, ToolDefinition } from "@modera/contracts";
-import { planningExecutor } from "../apps/desktop/src/main/services/execution-mode";
+import { approvedPlanInHistory, planningExecutor } from "../apps/desktop/src/main/services/execution-mode";
 import { ConversationService } from "../apps/desktop/src/main/services/conversation-service";
 
 describe("execution modes", () => {
   it("keeps write tools unavailable even when invoked without being offered", async () => {
     const tool = (id: string): ToolDefinition => ({ id, title: id, description: id, inputSchema: {}, requiredPermissions: [] });
-    const execute = vi.fn(async () => "ok");
-    const executor = { definitions: () => [tool("workspace_read"), tool("grep_search"), tool("web_search"), tool("ask_user_question"), tool("terminal_execute")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute } satisfies AgentToolExecutor;
+    const execute = vi.fn(async (call: { name: string }) => call.name === "approve_plan" ? JSON.stringify({ approved: true }) : "ok");
+    const executor = { definitions: () => [tool("workspace_read"), tool("grep_search"), tool("web_search"), tool("ask_user_question"), tool("approve_plan"), tool("terminal_execute")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute } satisfies AgentToolExecutor;
     const guarded = planningExecutor(executor);
     const context = { sessionId: "session", runId: "run", signal: new AbortController().signal };
-    expect(guarded.definitions(context).map(item => item.id)).toEqual(["workspace_read", "grep_search", "web_search", "ask_user_question"]);
-    expect(() => guarded.execute({ id: "call", name: "terminal_execute", input: {} }, context)).toThrow("unavailable in plan mode");
+    expect(guarded.definitions(context).map(item => item.id)).toEqual(["workspace_read", "grep_search", "web_search", "ask_user_question", "approve_plan"]);
+    await expect(guarded.execute({ id: "call", name: "terminal_execute", input: {} }, context)).rejects.toThrow("unavailable in plan mode");
     expect(execute).not.toHaveBeenCalled();
     await expect(guarded.execute({ id: "read", name: "web_search", input: {} }, context)).resolves.toBe("ok");
     await expect(guarded.execute({ id: "question", name: "ask_user_question", input: { question: "Which existing app?", options: ["Extend it", "Replace it"] } }, context)).resolves.toBe("ok");
+    await expect(guarded.execute({ id: "approval", name: "approve_plan", input: { plan: "# Plan" } }, context)).resolves.toContain('"approved":true');
+    expect(guarded.isApproved()).toBe(true);
+    expect(guarded.definitions(context).map(item => item.id)).toContain("terminal_execute");
+    await expect(guarded.execute({ id: "write", name: "terminal_execute", input: {} }, context)).resolves.toBe("ok");
+  });
+
+  it("keeps writes locked when plan approval is declined or malformed", async () => {
+    const tool = (id: string): ToolDefinition => ({ id, title: id, description: id, inputSchema: {}, requiredPermissions: [] });
+    for (const result of ['{"approved":false}', '{"error":"cancelled"}', 'invalid']) {
+      const executor = { definitions: () => [tool("approve_plan"), tool("workspace_create")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute: vi.fn(async () => result) } satisfies AgentToolExecutor;
+      const guarded = planningExecutor(executor);
+      const context = { sessionId: "session", runId: "run", signal: new AbortController().signal };
+      await guarded.execute({ id: "approval", name: "approve_plan", input: { plan: "# Plan" } }, context);
+      expect(guarded.isApproved()).toBe(false);
+      expect(guarded.definitions(context).map(item => item.id)).toEqual(["approve_plan"]);
+      await expect(guarded.execute({ id: "write", name: "workspace_create", input: {} }, context)).rejects.toThrow("unavailable in plan mode");
+    }
+  });
+
+  it("restores approval only from a paired tool result in the current turn", () => {
+    const now = "2026-01-01T00:00:00.000Z";
+    const user = { id: "user", role: "user" as const, content: "Make a plan", executionMode: "plan" as const, createdAt: now };
+    const call = { id: "approval", name: "approve_plan", input: { plan: "# Plan" } };
+    const assistant = { id: "assistant", role: "assistant" as const, content: "", createdAt: now, toolCalls: [call] };
+    const result = { id: "result", role: "tool" as const, content: '{"approved":true}', toolCallId: "approval", createdAt: now };
+    expect(approvedPlanInHistory([user, assistant, result])).toBe(true);
+    expect(approvedPlanInHistory([user, result])).toBe(false);
+    expect(approvedPlanInHistory([user, assistant, result, { ...user, id: "next" }])).toBe(false);
   });
 
   it("persists goal status, pauses safely, and applies a bounded continuation budget", async () => {
