@@ -42,6 +42,13 @@ try {
   await popup.getByRole("switch", { name: "工作树", exact: true }).click();
   await popup.getByRole("button", { name: "确认初始化", exact: true }).click();
   await expect(popup.getByRole("switch")).toBeChecked();
+  const header = page.locator(".composer-project-bar");
+  await expect(header.getByRole("button", { name: "配置本地环境", exact: true })).toBeVisible();
+  const bounds = await header.boundingBox();
+  const buttonBounds = await header.getByRole("button", { name: "配置本地环境", exact: true }).boundingBox();
+  assert.ok(buttonBounds.x > bounds.x + bounds.width - 60, "Environment button belongs at the right end of the project bar");
+  await page.screenshot({ path: join(artifacts, "compact-configuration.png") });
+  await popup.getByRole("menuitem", { name: /分支.*main/ }).click();
   await popup.getByLabel("分支名称", { exact: true }).fill("feature/login");
   await popup.getByRole("button", { name: "新建分支", exact: true }).click();
   await expect(popup.getByLabel("起点分支", { exact: true })).toHaveValue("feature/login");

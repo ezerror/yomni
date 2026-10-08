@@ -1,3 +1,4 @@
+import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
 import {
   useCallback,
   useEffect,
@@ -1155,8 +1156,11 @@ export function ChatWorkspace({
         )}
         {(centered || nativeEmpty) && <>
           <ChatEmptyState className="empty-state" icon={<AppMark />} title={t("conversation.emptyTitle")} description={t("conversation.emptyDescription")} />
-          {projectSelector}
         </>}
+        {!workbenchView && <div className="composer-project-bar">
+          <div className="composer-project-bar-project">{projectSelector}</div>
+          <ComposerEnvironment projectId={projectId} disabled={running || pending} />
+        </div>}
         {workbenchView && !activeComposerDraft && !nativeEmpty && focusedNativeMessage && <div className="native-follow-source"><GitBranch size={14} /><span>{i18n.language.startsWith("zh") ? "追问来源：" : "Follow-up from: "}{focusedSourceMessage ? displayMessageContent(focusedSourceMessage).slice(0, 100) : ""}</span><ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "清除追问来源" : "Clear follow-up source"} disabled={running || workbenchBusy} onClick={() => setFocusedNativeMessage("")}><X size={14} /></ChatToolbarButton></div>}
         {activeComposerDraft && (error || composerDraftStartBlocked(activeComposerDraft)) && <p role="alert" className="native-draft-error">{error || (readComposerDraftReceipt(activeComposerDraft) ? (i18n.language.startsWith("zh") ? "任务已启动，尚未绑定画布；请绑定已有会话，勿重复发送。" : "Task started but is not bound to the canvas. Bind the existing conversation; do not resend.") : (i18n.language.startsWith("zh") ? "此草稿的启动结果尚未确认，请检查原生会话，勿重复发送。" : "Draft startup is unconfirmed. Check native conversations; do not resend."))}</p>}
         {activeComposerDraft && composerDraftStartBlocked(activeComposerDraft) && !readComposerDraftReceipt(activeComposerDraft) && <ChatToolbarButton title={i18n.language.startsWith("zh") ? "查询启动结果" : "Check startup result"} aria-label={i18n.language.startsWith("zh") ? "查询启动结果" : "Check startup result"} disabled={pending} onClick={() => {

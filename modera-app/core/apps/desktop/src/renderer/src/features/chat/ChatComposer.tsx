@@ -10,7 +10,6 @@ import { ContextUsage } from "./ContextUsage";
 import { PluginComposerActionsSlot } from "../plugin-ui/PluginComposerSlot";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
-import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
 import { useComposerCommands } from "./useComposerCommands";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
@@ -484,7 +483,6 @@ export function ChatComposer({
             onChange={onSelection}
             onSettings={onSettings}
           />
-          <ComposerEnvironment projectId={projectId} disabled={running || pending || commandBusy} />
           <ContextUsage context={context} compacting={compacting} />
           <PluginComposerActionsSlot disabled={pending || uploading || commandBusy} />
           <PromptInputSubmit

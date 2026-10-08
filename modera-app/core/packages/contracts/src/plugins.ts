@@ -45,6 +45,7 @@ export interface PluginManifest {
     | "panel"
     | "conversation.header"
     | "conversation.composer"
+    | "composer.environment"
     | "conversation.stage"
     | "window.overlay"
     | "tool.result"

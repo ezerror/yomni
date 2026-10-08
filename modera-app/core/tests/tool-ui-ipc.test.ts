@@ -10,6 +10,22 @@ import type { ConversationService } from "../apps/desktop/src/main/services/conv
 import type { ApprovalService } from "../apps/desktop/src/main/tools/approval-service";
 import type { ToolExecutor } from "../packages/agent-host/src/tool-executor";
 import type { ChatMessage, ToolCall, SessionId } from "@modera/contracts";
+it("allows project environment slots without allocating a conversation or requiring a slash command", async () => {
+  const render = vi.fn(async () => ({ title: "Environment", children: [] }));
+  const getConversation = vi.fn();
+  const request = registerPluginUiIpc(
+    { uiList: () => [{ id: "environment.config", slot: "composer.environment", owner: "environment" }], uiRequest: render, onUiChanged() {} } as unknown as PluginService,
+    { get: (id: string) => ({ id }), workspacePath: () => "D:/project" } as unknown as ProjectService,
+    { get: getConversation } as unknown as ConversationService,
+    { list: () => [] } as unknown as ApprovalService,
+    {} as ToolExecutor,
+  );
+  const input = { id: "environment.config", projectId: "project", sessionId: "", locale: "zh-CN" };
+  await request(input);
+  expect(render).toHaveBeenCalledOnce();
+  expect(getConversation).not.toHaveBeenCalled();
+  await expect(request({ ...input, sessionId: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow("Invalid project workbench");
+});
 it("task conversation workbenches use the persisted owner, project and task identity", async () => {
   const sessionId = "11111111-1111-4111-8111-111111111111";
   const source = {owner: "plugin", workbenchId: "plugin.board", taskId: "actual-task", projectId: "actual-project"};

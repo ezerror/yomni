@@ -2,6 +2,19 @@ import { it, expect, vi } from "vitest";
 import type { PluginUiContribution } from "@modera/contracts";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
 
+it("discovers independent environment plugins without composer commands and dispatches each owner's actions", async () => {
+  const registry = new UiRegistry(() => true);
+  const signal = new AbortController().signal;
+  const actions = [vi.fn(async () => {}), vi.fn(async () => {})];
+  for (const [index, owner] of ["example.tree", "example.environment"].entries()) {
+    registry.register(owner, { id: `${owner}.config`, slot: "composer.environment", requiredPermissions: [], actions: ["configure"], act: actions[index]!, render: async () => ({ title: owner, children: [{ type: "configuration-link", label: "配置", value: owner, action: "configure", icon: "environment" }] }) }, signal);
+  }
+  expect(registry.list("p").filter(item => item.slot === "composer.environment")).toHaveLength(2);
+  await registry.request({ id: "example.environment.config", sessionId: "", projectId: "p", locale: "zh-CN", action: { id: "configure" } }, { projectId: "p", sessionId: "", runId: "ui", signal });
+  expect(actions[1]).toHaveBeenCalledOnce();
+  expect(actions[0]).not.toHaveBeenCalled();
+});
+
 it("validates a portable select control and keeps its action plugin-owned", async () => {
   const registry = new UiRegistry(() => true);
   const selected = { type: "select" as const, label: "模型", action: "choose", context: "step-1", value: "default", options: [{ label: "默认", value: "default" }, { label: "模型 A", value: "model-a" }] };

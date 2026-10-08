@@ -21,6 +21,7 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
   const labels = {
     workbench: [LayoutTemplate, "工作台", "Workbench"],
     panel: [PanelRight, "侧边栏", "Sidebar"],
+    "composer.environment": [Settings, "输入区环境配置", "Composer environment"],
     "conversation.composer": [LayoutTemplate, "输入区", "Composer"],
     "window.overlay": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
     "conversation.header": [PanelTop, "顶栏右侧", "Header actions"],

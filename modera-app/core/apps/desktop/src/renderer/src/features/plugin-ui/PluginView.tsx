@@ -1,4 +1,4 @@
-import { Tooltip, ToggleRow } from "@modera/ui";
+import { Tooltip, ToggleRow, MenuAction } from "@modera/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -14,6 +14,8 @@ import {
   Search,
   Trash2,
   Send,
+  GitBranch,
+  Settings,
 } from "lucide-react";
 import type { PluginUiNode } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
@@ -35,6 +37,8 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
     <div className="plugin-view">
       {nodes.map((node, index) => {
         switch (node.type) {
+          case "configuration-link":
+            return <MenuAction key={index} icon={node.icon === "branch" ? <GitBranch size={14} /> : <Settings size={14} />} shortcut={`${node.value ?? ""} ›`} disabled={busy} onSelect={() => { void act(node.action); }}>{node.label}</MenuAction>;
           case "toggle":
             return <ToggleRow key={index} label={node.label} checked={node.checked} description={node.description} disabled={busy || !!node.disabled} onCheckedChange={checked => { void act(node.action, String(checked)); }} />;
           case "conversation-link":

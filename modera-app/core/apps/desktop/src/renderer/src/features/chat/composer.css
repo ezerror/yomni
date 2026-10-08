@@ -530,4 +530,15 @@
 .message-bookmarks button:hover, .message-bookmarks button:focus-visible { background: var(--surface-hover); }
 .message-row[data-message-id]:focus-visible { outline: 2px solid var(--mu-accent); outline-offset: 4px; }
 
-.composer-environment-popover { width: 324px; max-width: calc(100vw - 16px); translate: -100% calc(-100% - 44px); }
+.composer-environment-popover { width: 264px; max-width: calc(100vw - 16px); translate: -100% calc(-100% - 40px); }
+
+.composer-project-bar { display: flex; align-items: center; gap: 8px; margin: 0 14px -8px; padding: 4px 7px 10px; border-radius: 14px 14px 0 0; background: var(--mu-soft); }
+.composer-project-bar-project { flex: 1; min-width: 0; }
+.composer-project-bar .composer-project-picker { margin: 0; padding: 0; background: transparent; }
+.composer-project-bar > .mu-button { flex-shrink: 0; width: 28px; height: 28px; }
+.composer-environment > strong { display: block; margin-bottom: 6px; color: var(--mu-muted); font-size: 11px; font-weight: 400; }
+.composer-environment .mu-toggle-row { min-height: 32px; margin: 0; border: 0; padding: 6px 8px; background: transparent; }
+.composer-environment .mu-toggle-row label { font-size: 12px; font-weight: 400; }
+.composer-environment .plugin-view { gap: 4px; }
+
+.composer-environment .mu-switch { scale: .72; transform-origin: right center; }

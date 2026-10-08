@@ -109,6 +109,7 @@ const manifestSchema = z.object({
         "workbench",
         "conversation.header",
         "conversation.composer",
+        "composer.environment",
         "conversation.stage",
         "window.overlay",
         "tool.result",

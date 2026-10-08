@@ -173,7 +173,7 @@ export function registerPluginUiIpc(
     if (request.projectId !== undefined) {
       const project = projects.get(request.projectId);
       const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
-      const configuration = plugins.composerList(project.id).some(item => item.configurationUiId === request.id && item.owner === contribution?.owner);
+      const configuration = contribution?.slot === "composer.environment";
       const projectComposer = contribution?.slot === "conversation.composer" && !!contribution.audioInput;
       const conversationView = contribution?.slot === "workbench" && !!contribution.conversationView && !!contribution.frontend;
       if ((!configuration && !projectComposer && contribution?.slot !== "workbench") || (request.sessionId && !conversationView) || request.tool || request.toolCallId || request.approvalId)
