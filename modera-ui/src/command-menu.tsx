@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Search } from "lucide-react";
+import { Dialog as RadixDialog } from "radix-ui";
+import { cx, useUi } from "./provider.js";
+import "./command-menu.css";
+
+export interface CommandMenuItem {
+  id: string;
+  label: string;
+  group?: string;
+  description?: string;
+  keywords?: readonly string[];
+  shortcut?: string;
+  icon?: ReactNode;
+  disabled?: boolean;
+}
+
+export interface CommandMenuProps {
+  items: readonly CommandMenuItem[];
+  onSelect: (item: CommandMenuItem) => void | Promise<void>;
+  /** IDs promoted into their own section while the search is empty. */
+  suggestions?: readonly string[];
+  suggestionsLabel?: string;
+  placeholder?: string;
+  emptyLabel?: string;
+  selectLabel?: string;
+  closeLabel?: string;
+  className?: string;
+  onClose?: () => void;
+}
+
+export function filterCommandMenuItems(items: readonly CommandMenuItem[], query: string): CommandMenuItem[] {
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [...items];
+  return items.filter(item => {
+    const haystack = [item.label, item.group ?? "", item.description ?? "", item.id, ...(item.keywords ?? [])].join(" ").toLocaleLowerCase();
+    return words.every(word => haystack.includes(word));
+  });
+}
+
+export function CommandMenu({ items, onSelect, suggestions = [], suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose }: CommandMenuProps) {
+  const [query, setQuery] = useState("");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const visible = useMemo(() => filterCommandMenuItems(items, query), [items, query]);
+  const sections = useMemo(() => {
+    const result: { heading: string | null; items: CommandMenuItem[] }[] = [];
+    const byGroup = new Map<string | null, CommandMenuItem[]>();
+    const recent = query.trim() ? [] : suggestions.map(id => visible.find(item => item.id === id)).filter((item): item is CommandMenuItem => !!item);
+    if (recent.length) result.push({ heading: suggestionsLabel, items: recent });
+    const promoted = new Set(recent.map(item => item.id));
+    for (const item of visible) {
+      if (promoted.has(item.id)) continue;
+      const group = item.group ?? null;
+      let bucket = byGroup.get(group);
+      if (!bucket) { bucket = []; byGroup.set(group, bucket); result.push({ heading: group, items: bucket }); }
+      bucket.push(item);
+    }
+    return result;
+  }, [visible, query, suggestions, suggestionsLabel]);
+  const rows = useMemo(() => sections.flatMap(section => section.items), [sections]);
+  const enabled = rows.filter(item => !item.disabled);
+  const active = enabled.find(item => item.id === activeId) ?? enabled[0];
+  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => { if (active) [...(list.current?.querySelectorAll<HTMLElement>("[data-command-id]") ?? [])].find(node => node.dataset.commandId === active.id)?.scrollIntoView?.({ block: "nearest" }); }, [active?.id]);
+  const move = (step: number) => {
+    if (!enabled.length) return;
+    const index = enabled.findIndex(item => item.id === active?.id);
+    setActiveId(enabled[(index + step + enabled.length) % enabled.length]!.id);
+  };
+  const choose = async (item: CommandMenuItem) => {
+    if (busy || item.disabled) return;
+    setBusy(true); setError("");
+    try { await onSelect(item); onClose?.(); } catch (cause) { setError(String(cause)); }
+    finally { setBusy(false); }
+  };
+  return <div className={cx("mu-command-menu", className)}>
+    <div className="mu-command-menu-search"><Search size={18} aria-hidden="true" /><input ref={input} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={active ? `${listId}-${rows.indexOf(active)}` : undefined} autoComplete="off" value={query} placeholder={placeholder} onChange={event => { setQuery(event.target.value); setActiveId(null); }} onKeyDown={event => {
+      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+      if (event.key === "ArrowDown") { event.preventDefault(); move(1); }
+      if (event.key === "ArrowUp") { event.preventDefault(); move(-1); }
+      if (event.key === "Enter" && active) { event.preventDefault(); void choose(active); }
+      if (event.key === "Escape" && !onClose && query) { event.preventDefault(); setQuery(""); }
+    }} /></div>
+    <div ref={list} id={listId} className="mu-command-menu-list" role="listbox" aria-label={placeholder} onMouseDown={event => event.preventDefault()}>
+      {sections.map((section, sectionIndex) => <div key={`${section.heading ?? "ungrouped"}-${sectionIndex}`} role="group" aria-label={section.heading ?? undefined} className="mu-command-menu-group">
+        {section.heading && <div className="mu-command-menu-heading" aria-hidden="true">{section.heading}</div>}
+        {section.items.map(item => {
+          const index = rows.indexOf(item);
+          return <div key={item.id} id={`${listId}-${index}`} data-command-id={item.id} role="option" aria-selected={item.id === active?.id} aria-disabled={item.disabled || undefined} className="mu-command-menu-item" onMouseEnter={() => { if (!item.disabled) setActiveId(item.id); }} onClick={() => { void choose(item); }}>
+            {item.icon && <span className="mu-command-menu-icon">{item.icon}</span>}
+            <span className="mu-command-menu-copy"><span>{item.label}</span>{item.description && <small>{item.description}</small>}</span>
+            {item.shortcut && <kbd>{item.shortcut}</kbd>}
+          </div>;
+        })}
+      </div>)}
+      {!rows.length && <div className="mu-command-menu-empty" role="status">{emptyLabel}</div>}
+    </div>
+    {error && <div className="mu-command-menu-error" role="alert">{error}</div>}
+    <footer className="mu-command-menu-footer"><span>↑↓ {selectLabel}</span>{onClose && <span>Esc {closeLabel}</span>}{active && <span className="mu-command-menu-footer-action">{active.label} <kbd>Enter</kbd></span>}</footer>
+  </div>;
+}
+
+export interface CommandMenuDialogProps extends Omit<CommandMenuProps, "onClose"> {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title?: string;
+}
+
+export function CommandMenuDialog({ open, onOpenChange, title = "Command menu", ...props }: CommandMenuDialogProps) {
+  const { portal } = useUi();
+  return <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+    <RadixDialog.Portal container={portal ?? undefined}>
+      <RadixDialog.Overlay className="mu-command-menu-overlay" />
+      <RadixDialog.Content className="mu-command-menu-dialog" aria-describedby={undefined}>
+        <RadixDialog.Title className="mu-command-menu-sr-only">{title}</RadixDialog.Title>
+        {open && <CommandMenu {...props} onClose={() => onOpenChange(false)} />}
+      </RadixDialog.Content>
+    </RadixDialog.Portal>
+  </RadixDialog.Root>;
+}

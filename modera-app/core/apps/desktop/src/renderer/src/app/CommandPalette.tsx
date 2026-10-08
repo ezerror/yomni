@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { CommandMenuDialog, type CommandMenuItem } from "@modera/ui";
+import { useEffect, useMemo, useState } from "react";
 import type { PluginCommandDescriptor } from "@modera/contracts";
-import "./command-palette.css";
 
 type Command = { id: string; title: string; category: string; keywords: readonly string[]; run: () => Promise<void> | void };
+const RECENT_KEY = "modera:recent-commands";
 
-export function CommandPalette({ projectId, sessionId, commands }: { projectId: string; sessionId: string; commands: readonly Command[] }): React.JSX.Element | null {
+function readRecent(): string[] {
+  try { const value: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, 5) : []; }
+  catch { return []; }
+}
+
+export function CommandPalette({ projectId, sessionId, commands }: { projectId: string; sessionId: string; commands: readonly Command[] }): React.JSX.Element {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [recent, setRecent] = useState(readRecent);
   const [pluginCommands, setPluginCommands] = useState<readonly PluginCommandDescriptor[]>([]);
-  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === "k" || (event.shiftKey && event.key.toLowerCase() === "p"))) {
@@ -26,42 +28,36 @@ export function CommandPalette({ projectId, sessionId, commands }: { projectId: 
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    const refresh = () => { void window.modera.plugins.commandList(projectId).then(items => { if (alive) setPluginCommands(items); }).catch(cause => { if (alive) setError(String(cause)); }); };
+    const refresh = () => { void window.modera.plugins.commandList(projectId).then(items => { if (alive) setPluginCommands(items); }); };
     refresh();
     const unsubscribe = window.modera.plugins.onUiChanged(refresh);
-    requestAnimationFrame(() => input.current?.focus());
     return () => { alive = false; unsubscribe(); };
   }, [open, projectId]);
   const all = useMemo<Command[]>(() => [...commands, ...pluginCommands.map(item => ({
     id: item.id, title: item.title, category: item.category ?? item.owner, keywords: item.keywords,
     run: () => window.modera.plugins.commandExecute({ id: item.id, projectId, sessionId }),
   }))], [commands, pluginCommands, projectId, sessionId]);
-  const results = useMemo(() => {
-    const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    return all.filter(item => words.every(word => [item.title, item.category, item.id, ...item.keywords].some(text => text.toLocaleLowerCase().includes(word))));
-  }, [all, query]);
-  if (!open) return null;
-  const close = () => { setOpen(false); setQuery(""); setSelected(0); setError(""); };
-  const run = async (command: Command) => {
-    if (busy) return;
-    setBusy(true); setError("");
-    try { await command.run(); close(); } catch (cause) { setError(String(cause)); }
-    finally { setBusy(false); }
-  };
-  return <div className="command-palette-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
-    <section className="command-palette" role="dialog" aria-modal="true" aria-label="命令面板">
-      <input ref={input} aria-label="搜索命令" placeholder="搜索命令…" value={query} onChange={event => { setQuery(event.target.value); setSelected(0); }} onKeyDown={event => {
-        if (event.key === "Escape") close();
-        if (event.key === "ArrowDown") { event.preventDefault(); setSelected(index => Math.min(index + 1, results.length - 1)); }
-        if (event.key === "ArrowUp") { event.preventDefault(); setSelected(index => Math.max(0, index - 1)); }
-        if (event.key === "Enter" && results[selected]) { event.preventDefault(); void run(results[selected]); }
-      }} />
-      <div className="command-palette-results" role="listbox" aria-label="命令">
-        {results.map((item, index) => <button key={item.id} type="button" role="option" aria-selected={index === selected} disabled={busy} onMouseEnter={() => setSelected(index)} onClick={() => void run(item)}><span>{item.title}</span><small>{item.category}</small></button>)}
-        {!results.length && <p>没有匹配的命令</p>}
-      </div>
-      {error && <p role="alert" className="command-palette-error">{error}</p>}
-      <footer>↑↓ 选择 · Enter 执行 · Esc 关闭</footer>
-    </section>
-  </div>;
+  const items = useMemo<CommandMenuItem[]>(() => all.map(command => ({
+    id: command.id, label: command.title, group: command.category, keywords: command.keywords,
+  })), [all]);
+  return <CommandMenuDialog
+    open={open}
+    onOpenChange={setOpen}
+    title="命令面板"
+    items={items}
+    suggestions={recent}
+    suggestionsLabel="最近使用"
+    placeholder="搜索命令…"
+    emptyLabel="没有匹配的命令"
+    selectLabel="选择"
+    closeLabel="关闭"
+    onSelect={async item => {
+      const command = all.find(entry => entry.id === item.id);
+      if (!command) throw new Error("命令不可用");
+      await command.run();
+      const next = [item.id, ...recent.filter(id => id !== item.id)].slice(0, 5);
+      setRecent(next);
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* Storage can be unavailable. */ }
+    }}
+  />;
 }

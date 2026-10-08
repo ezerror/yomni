@@ -19,6 +19,7 @@ export * from "./agent-result-link.js";
 export * from "./agent-data-result.js";
 export * from "./popover-morph.js";
 export * from "./menu.js";
+export * from "./command-menu.js";
 export * from "./scroll-area.js";
 export * from "./model-selector.js";
 export * from "./agent-activity.js";
