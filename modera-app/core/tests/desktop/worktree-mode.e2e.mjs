@@ -51,8 +51,9 @@ try {
   await popup.getByRole("menuitem", { name: /分支.*main/ }).click();
   await popup.getByLabel("分支名称", { exact: true }).fill("feature/login");
   await popup.getByRole("button", { name: "新建分支", exact: true }).click();
-  await expect(popup.getByLabel("起点分支", { exact: true })).toHaveValue("feature/login");
-  await page.screenshot({ path: join(artifacts, "configuration.png") });
+  await expect(popup.getByLabel("工作树起点分支", { exact: true })).toHaveValue("feature/login");
+  await popup.getByText("分支设置", { exact: true }).click();
+  await popup.screenshot({ path: join(artifacts, "configuration.png") });
   await input.click(); await input.fill("Fix login in isolation");
   await input.press("Enter");
   await expect.poll(() => requests.length).toBe(1);

@@ -542,3 +542,22 @@
 .composer-environment .plugin-view { gap: 4px; }
 
 .composer-environment .mu-switch { scale: .72; transform-origin: right center; }
+
+.composer-environment-popover:has(.plugin-select) { width: 320px; }
+.composer-environment:has(.plugin-select) { padding: 16px !important; }
+.composer-environment:has(.plugin-select) > strong { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--mu-ink); }
+.composer-environment:has(.plugin-select) .plugin-view { gap: 12px; }
+.composer-environment:has(.plugin-select) .plugin-text.muted { font-size: 11px; line-height: 1.5; }
+.composer-environment:has(.plugin-select) section > .plugin-view > .plugin-action:first-child { align-self: flex-start; border: 0; padding: 2px 0; background: transparent; color: var(--mu-muted); }
+.composer-environment .plugin-select { flex-direction: column; align-items: stretch; gap: 7px; }
+.composer-environment .plugin-select > span { white-space: nowrap; }
+.composer-environment .plugin-select select { width: 100%; height: 36px; border-radius: 8px; color: var(--mu-ink); }
+.composer-environment .plugin-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: -5px 0 0; padding: 0; border: 0; }
+.composer-environment .plugin-form input { height: 36px; box-sizing: border-box; border-radius: 8px; }
+.composer-environment .plugin-form button { padding: 7px 12px; border-radius: 8px; background: var(--mu-accent); color: white; }
+.composer-environment .plugin-form button:disabled { background: var(--mu-soft); color: var(--mu-muted); opacity: 1; }
+.composer-environment .plugin-stack { margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--mu-line); }
+.composer-environment:has(.plugin-select) .plugin-stack > .plugin-view { gap: 2px; }
+.composer-environment .plugin-stack .plugin-action { min-height: 32px; border: 0; border-radius: 7px; background: transparent; text-align: left; color: var(--mu-ink); }
+.composer-environment .plugin-stack .plugin-action:last-child { color: var(--mu-danger, #b74c4c); }
+.composer-environment .plugin-stack .plugin-action:hover { background: var(--mu-soft); }

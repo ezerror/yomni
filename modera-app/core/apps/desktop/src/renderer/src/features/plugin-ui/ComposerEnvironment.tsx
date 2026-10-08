@@ -41,7 +41,7 @@ export function ComposerEnvironment({ projectId, sessionId = "", disabled }: { p
     <Button size="icon" variant="quiet" ref={anchor} title={i18n.language.startsWith("zh") ? "配置本地环境" : "Configure local environment"} aria-expanded={open} disabled={disabled} onClick={() => setOpen(value => !value)}><Settings size={15} /></Button>
     <PopoverMorph open={open} onOpenChange={setOpen} anchor={anchor.current} className="composer-environment-popover">
       <div className="composer-environment" style={{ boxSizing: "border-box", width: "100%", maxHeight: "65vh", overflowY: "auto", padding: 12 }}>
-        <strong>{i18n.language.startsWith("zh") ? "配置本地环境" : "Configure local environment"}</strong>
+        <strong>{items.length === 1 && views[items[0]!.id]?.title || (i18n.language.startsWith("zh") ? "配置本地环境" : "Configure local environment")}</strong>
         {error && <p role="alert">{error}</p>}
         {items.map(item => <section key={item.id} data-plugin-environment={item.id} aria-label={views[item.id]?.title}>
           {views[item.id] && <PluginView nodes={views[item.id]!.children} busy={busy || disabled} act={async (id, value) => {
