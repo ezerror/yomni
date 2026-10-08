@@ -128,7 +128,7 @@ const ProcessTurn = memo(function ProcessTurn({
     [steps, live, running],
   );
   const proposedPlan = planTurn && final?.content ? extractProposedPlan(final.content) : undefined;
-  const planCall = [...steps, ...(live ? [live] : [])].flatMap(message => message.toolCalls ?? []).filter(call => call.name === "approve_plan").at(-1);
+  const planCall = steps.flatMap(message => message.toolCalls ?? []).filter(call => call.name === "approve_plan").at(-1);
   const submittedPlan = typeof (planCall?.input as { plan?: unknown } | undefined)?.plan === "string" ? (planCall!.input as { plan: string }).plan : undefined;
   const results = useMemo(
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
@@ -142,10 +142,6 @@ const ProcessTurn = memo(function ProcessTurn({
     : (seconds < 60 ? `Worked for ${seconds}s` : `Worked for ${Math.floor(seconds / 60)}m ${seconds % 60}s`);
   return (
     <div className="process-turn">
-      {submittedPlan && planCall && <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
-        <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={planCall.id} content={submittedPlan} onOpen={() => panels.openPlan(planCall.id, planDocumentTitle(submittedPlan, zh ? "计划" : "Plan"), submittedPlan)} /></header>
-        <div className="plan-document-preview"><MessageView message={{ id: planCall.id, role: "assistant", content: submittedPlan, createdAt: new Date(0).toISOString() }} intermediate /></div>
-      </section>}
       {(items.length > 0 || running || stopped || steps.some(message => message.delegationReport)) && (
         <AgentActivity label={elapsed} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running || (stopped && !final?.content)}
           items={items.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" : "tool", title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
@@ -190,6 +186,10 @@ const ProcessTurn = memo(function ProcessTurn({
           )}
         </AgentActivity>
       )}
+      {!running && submittedPlan && planCall && <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
+        <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={planCall.id} content={submittedPlan} onOpen={() => panels.openPlan(planCall.id, planDocumentTitle(submittedPlan, zh ? "计划" : "Plan"), submittedPlan)} /></header>
+        <div className="plan-document-preview"><MessageView message={{ id: planCall.id, role: "assistant", content: submittedPlan, createdAt: "" }} intermediate /></div>
+      </section>}
       {final?.content && (proposedPlan ? <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
         <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={final.id} content={proposedPlan} onOpen={() => panels.openPlan(final.id, planDocumentTitle(proposedPlan, zh ? "计划" : "Plan"), proposedPlan)} /></header>
         <div className="plan-document-preview"><MessageView message={{ ...final, content: proposedPlan, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} /></div>
