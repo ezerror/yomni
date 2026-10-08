@@ -1,9 +1,9 @@
 import type { AgentToolExecutor, StartRunInput, ToolCall, ToolContext, ToolDefinition } from "@modera/contracts";
 
-const PLAN_READ_TOOLS = new Set(["web_search", "web_fetch", "attachment_read", "skill_resource_read", "tool_result_read", "terminal_read", "terminal_list"]);
+const PLAN_READ_TOOLS = new Set(["workspace_read", "glob_files", "grep_search", "research_project", "web_search", "web_fetch", "attachment_read", "skill_resource_read", "tool_result_read", "terminal_read", "terminal_list"]);
 
 export function executionModeInstructions(mode: StartRunInput["executionMode"]): string | undefined {
-  if (mode === "plan") return "Plan mode is active. Inspect available evidence and propose a concrete implementation plan. Do not make changes, execute commands, or claim that implementation is complete. Ask only for decisions that materially affect the plan.";
+  if (mode === "plan") return "Plan mode is active. Inspect available evidence using read-only tools and non-mutating inspection commands. Do not change files, run mutating commands, or claim that implementation is complete. Ask only for decisions that materially affect the plan. When the plan is decision complete, write the final answer as one Markdown plan enclosed in <proposed_plan> and </proposed_plan> tags. Include a title, summary, implementation changes, verification, and assumptions. Do not ask the user to implement it in the final answer; the host presents a separate confirmation action. If a material decision is still missing, ask the question instead of presenting an incomplete plan.";
   if (mode === "goal") return "Goal mode is active. Pursue the user's outcome through implementation and verification. Keep track of what remains, check the result against concrete evidence, and report completion only when the outcome is verified. If the outcome is verified, end the final answer with the exact token [[MODERA_GOAL_COMPLETE]]. Otherwise explain remaining work or the blocker. Do not emit the completion token for a partial result.";
   return undefined;
 }

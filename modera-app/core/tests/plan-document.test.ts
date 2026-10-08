@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { executionModeInstructions } from "../apps/desktop/src/main/services/execution-mode";
+import { extractProposedPlan } from "../apps/desktop/src/renderer/src/features/chat/plan-document";
+
+describe("plan document", () => {
+  it("requires a final plan document and leaves implementation behind user confirmation", () => {
+    const instructions = executionModeInstructions("plan");
+    expect(instructions).toContain("<proposed_plan>");
+    expect(instructions).toContain("separate confirmation action");
+  });
+
+  it("extracts complete plans but does not approve ordinary replies or questions", () => {
+    expect(extractProposedPlan("Preface\n<proposed_plan>\n# Build a todo app\n\nVerify it works.\n</proposed_plan>\nAfterword"))
+      .toBe("# Build a todo app\n\nVerify it works.");
+    expect(extractProposedPlan("Which framework should I use?")).toBeUndefined();
+    expect(extractProposedPlan("<proposed_plan>unfinished")).toBeUndefined();
+  });
+});
