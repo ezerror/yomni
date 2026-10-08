@@ -49,7 +49,8 @@ import { emptyStream, type StreamState } from "./useRunStreams";
 import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
-import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X } from "lucide-react";
+import { MessagesSquare, PanelRight, Sparkles, Clock, GitBranch, FileText, UserRound, Plus, X, Target } from "lucide-react";
+import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "../panels/PanelProvider";
 import {
   PluginComposerSlot,
@@ -894,6 +895,7 @@ export function ChatWorkspace({
               onPlacement={setPlacement}
               onModal={setStageModal}
               messages={visibleMessages}
+              goal={conversation?.goal}
               live={liveMessage}
               stream={stream}
               waiting={stageWaiting || !!interactions.length}
@@ -949,6 +951,7 @@ export function ChatWorkspace({
             descriptor={stageDescriptor}
             sessionId={conversation?.id ?? ""}
             messages={visibleMessages}
+            goal={conversation?.goal}
             live={liveMessage}
             stream={stream}
             waiting={stageWaiting}
@@ -978,6 +981,7 @@ export function ChatWorkspace({
               />
             )}
             <ConversationMessages
+              goal={conversation?.goal}
               deletion={conversation && !conversation.delegationSource && !taskSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
               bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
                 await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
@@ -1201,11 +1205,10 @@ export function ChatWorkspace({
           selection={selection}
           disabled={(!activeComposerDraft && running) || pending}
         />
-        {!activeComposerDraft && conversation?.goal && <div className="composer-goal-status" role="status">
-          <span><strong>{i18n.language.startsWith("zh") ? "目标" : "Goal"}</strong> · {conversation.goal.objective}</span>
-          <span>{conversation.goal.status === "active"
-            ? i18n.language.startsWith("zh") ? `第 ${conversation.goal.iterations + 1} 轮 · 进行中` : `Turn ${conversation.goal.iterations + 1} · in progress`
-            : i18n.language.startsWith("zh") ? `已完成 ${conversation.goal.iterations} 轮 · ${conversation.goal.status === "paused" ? "已暂停" : conversation.goal.status === "complete" ? "目标完成" : "达到轮次上限"}` : `${conversation.goal.iterations} turns completed · ${conversation.goal.status}`}</span>
+        {!activeComposerDraft && conversation?.goal && conversation.goal.status !== "complete" && <div className="composer-goal-status" role="status">
+          <Target size={15} aria-hidden="true" />
+          <span><strong>{i18n.language.startsWith("zh") ? conversation.goal.status === "active" ? "进行中的目标" : conversation.goal.status === "paused" ? "已暂停的目标" : "目标已达运行上限" : conversation.goal.status === "active" ? "Active goal" : conversation.goal.status === "paused" ? "Paused goal" : "Goal limit reached"}</strong> {conversation.goal.objective}</span>
+          <GoalElapsed {...(conversation.goal.startedAt ? { startedAt: conversation.goal.startedAt } : {})} language={i18n.language} />
           {conversation.goal.status === "active" && <button type="button" onClick={() => void conversationApi.update(conversation.id, { goalAction: "pause" }).then(onRefresh).catch(cause => setError(String(cause)))}>{i18n.language.startsWith("zh") ? "暂停" : "Pause"}</button>}
           {(conversation.goal.status === "paused" || conversation.goal.status === "budget-limited") && <button type="button" disabled={running || pending} onClick={() => void (async () => {
             if (pendingRef.current) return;

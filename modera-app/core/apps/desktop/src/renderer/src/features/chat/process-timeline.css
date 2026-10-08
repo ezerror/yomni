@@ -75,6 +75,8 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 160px;
 }
+.goal-message-marker { display: flex; justify-content: flex-end; align-items: center; gap: 5px; margin: -22px 3px 22px 0; color: var(--mu-muted); font-size: 12px; }
+.goal-completion-marker { display: flex; align-items: center; gap: 7px; margin: 8px 0 28px; color: var(--mu-muted); font-size: 12px; }
 .process-step .tool-node-detail {
   animation: none;
 }

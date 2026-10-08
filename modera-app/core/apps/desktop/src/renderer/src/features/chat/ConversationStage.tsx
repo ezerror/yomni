@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, PluginUiDescriptor } from "@modera/contracts";
+import type { ChatMessage, Conversation, PluginUiDescriptor } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { ConversationMessages } from "./ConversationMessages";
@@ -14,6 +14,7 @@ export function ConversationStage({
   descriptor,
   sessionId,
   messages,
+  goal,
   live,
   stream,
   waiting,
@@ -27,6 +28,7 @@ export function ConversationStage({
   descriptor: PluginUiDescriptor;
   sessionId: string;
   messages: readonly ChatMessage[];
+  goal?: Conversation["goal"];
   live: ChatMessage | undefined;
   stream: StreamState;
   waiting: boolean;
@@ -125,6 +127,7 @@ export function ConversationStage({
         >
           <ConversationMessages
             messages={messages}
+            goal={goal}
             running={!!stream.runId}
             live={live}
             liveResults={stream.toolResults}

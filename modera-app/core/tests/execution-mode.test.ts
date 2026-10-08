@@ -58,13 +58,15 @@ describe("execution modes", () => {
     const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
     const conversation = await service.create("project");
     await service.beginRun(conversation.id, "project", { id: "first", role: "user", content: "Verify the release", executionMode: "goal", createdAt: "now" }, { version: 1, runId: "run-0" as RunId, status: "starting", phase: "model", startedAt: "now", updatedAt: "now" });
-    expect((await service.get(conversation.id))?.goal).toMatchObject({ objective: "Verify the release", status: "active", iterations: 0 });
+    expect((await service.get(conversation.id))?.goal).toMatchObject({ objective: "Verify the release", status: "active", iterations: 0, startMessageId: "first", startedAt: "now" });
     await service.update(conversation.id, { goalAction: "pause" });
     expect(await service.settleGoal(conversation.id, "project", "run-0" as RunId, false)).toMatchObject({ status: "paused", iterations: 0 });
     await service.update(conversation.id, { goalAction: "resume" });
     for (let index = 0; index < 8; index++) await service.settleGoal(conversation.id, "project", `run-${index}` as RunId, false);
     expect((await service.get(conversation.id))?.goal).toMatchObject({ status: "budget-limited", iterations: 8 });
     await service.update(conversation.id, { goalAction: "resume" });
-    expect((await service.get(conversation.id))?.goal).toMatchObject({ status: "active", iterations: 0 });
+    expect((await service.get(conversation.id))?.goal).toMatchObject({ status: "active", iterations: 8, cycleIterations: 0 });
+    await service.settleGoal(conversation.id, "project", "run-after-resume" as RunId, false);
+    expect((await service.get(conversation.id))?.goal).toMatchObject({ status: "active", iterations: 9, cycleIterations: 1 });
   });
 });
