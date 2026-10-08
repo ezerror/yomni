@@ -32,6 +32,7 @@ export class RunExecutionService {
       | "updateRunDraft"
       | "saveToolExecution"
       | "saveContextCheckpoint"
+      | "update"
     >,
     private readonly events: Pick<RunEventPublisher, "publish">,
     private readonly agentResolver: Pick<RunAgentResolver, "resolve">,
@@ -43,6 +44,7 @@ export class RunExecutionService {
     private readonly terminal: Pick<RunTerminalCommitter, "complete" | "stop">,
     private readonly registry: Pick<RunRegistry, "get" | "deactivate">,
     private readonly continueQueue: (input: StartRunInput) => Promise<void>,
+    private readonly continueGoal: (input: StartRunInput, runId: RunId, complete: boolean) => Promise<void>,
     private readonly observeRunEnabled: boolean,
     private readonly beginChanges?: import("@modera/contracts").BeginRunChanges,
     private readonly delegation?: import("./delegation-service").DelegationService,
@@ -166,10 +168,11 @@ export class RunExecutionService {
       await cliTools.finish();
       if (controller.signal.aborted)
         throw new DOMException("Aborted", "AbortError");
+      const goalComplete = input.executionMode === "goal" && projection.content.trimEnd().endsWith("[[MODERA_GOAL_COMPLETE]]");
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
         role: "assistant",
-        content: projection.content,
+        content: goalComplete ? projection.content.trimEnd().slice(0, -"[[MODERA_GOAL_COMPLETE]]".length).trimEnd() : projection.content,
         createdAt: new Date().toISOString(),
         thinking: projection.thinking,
         ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
@@ -220,7 +223,7 @@ export class RunExecutionService {
           if (active) active.acceptingInput = false;
           return () => {
             this.registry.deactivate(runId);
-            void this.continueQueue(input);
+            void this.continueQueue(input).then(() => this.continueGoal(input, runId, goalComplete));
           };
         },
       );
@@ -274,6 +277,8 @@ export class RunExecutionService {
         ...(partial ? { message: partial } : {}),
         ...(terminalError ? { error: terminalError } : {}),
       });
+      if (input.executionMode === "goal")
+        await this.conversations.update(input.sessionId, { goalAction: "pause" }).catch(error => console.warn("[Goal pause]", error));
     } finally {
       this.delegation?.finishParent(runId);
       this.delegation?.settled(input.sessionId);

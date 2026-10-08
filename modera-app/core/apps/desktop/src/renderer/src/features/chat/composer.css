@@ -461,6 +461,12 @@
 .composer-mentions > button { justify-self: start; border: 0; border-radius: 6px; padding: 5px 8px; background: transparent; color: var(--mu-muted); cursor: pointer; font-size: 11px; }
 .composer-mentions > button:hover { background: var(--mu-soft); color: var(--mu-ink); }
 .composer-utility-menu { position: relative; flex: none; color: var(--mu-muted); }
+.composer-execution-mode { min-height: 30px; max-width: 116px; padding: 0 8px; border: 1px solid var(--mu-line); border-radius: 8px; background: var(--mu-card); color: var(--mu-ink); font: inherit; font-size: 12px; cursor: pointer; }
+.composer-execution-mode:focus-visible { outline: 2px solid var(--mu-accent); outline-offset: 2px; }
+.composer-execution-mode:disabled { opacity: .55; cursor: not-allowed; }
+.composer-goal-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 12px; border: 1px solid var(--mu-line); border-radius: 9px; background: var(--mu-card); color: var(--mu-muted); font-size: 12px; }
+.composer-goal-status span:first-child { flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mu-ink); }
+.composer-goal-status button { border: 0; border-radius: 6px; padding: 4px 7px; background: var(--mu-soft); color: var(--mu-ink); font: inherit; cursor: pointer; }
 .composer .mu-prompt-input-options { margin-left: auto; }
 .composer-utility-menu > summary { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; list-style: none; cursor: pointer; }
 .composer-utility-menu > summary::-webkit-details-marker { display: none; }

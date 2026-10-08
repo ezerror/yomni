@@ -8,6 +8,7 @@ export const conversationUpdateSchema = z.object({
       title: z.string().trim().min(1).max(120).optional(),
       pinned: z.boolean().optional(),
       archived: z.boolean().optional(),
+      goalAction: z.enum(["pause", "resume", "clear", "complete"]).optional(),
     })
     .strict(),
 });
@@ -15,6 +16,7 @@ export const conversationUpdateSchema = z.object({
 export { saveModelProfileSchema, profileEnabledSchema, duplicateProfileSchema, discoverModelsSchema } from "./model-schemas";
 
 export const startRunSchema = z.object({
+  executionMode: z.enum(["default", "plan", "goal"]).optional(),
   contextMode: z.literal("compiled").optional(),
   contextInput: z.string().max(100000).optional(),
   attachmentIds: z.array(idSchema).max(8).default([]),

@@ -317,6 +317,11 @@ export class ConversationService {
       };
       const value: Conversation = {
         ...current,
+        ...(message.executionMode === "goal" && current.goal?.status !== "active"
+          ? { goal: { objective: message.content.slice(0, 100000), status: "active" as const, iterations: 0 } }
+          : message.executionMode !== "goal" && current.goal?.status === "active"
+            ? { goal: { ...current.goal, status: "paused" as const } }
+          : {}),
         title: current.delegationSource || current.delegateExecution ? current.title : current.messages.length
           ? current.title
           : displayMessageContent(message).trim().slice(0, 32) || current.title,
@@ -527,9 +532,29 @@ export class ConversationService {
       const title = patch.title?.trim();
       if (title !== undefined && (!title || title.length > 120))
         throw new HostError("INVALID_STATE", "session-update", "对话名称应为 1–120 个字符", false);
-      const value = { ...current, ...patch, title: title ?? current.title };
+      const { goalAction, ...fields } = patch;
+      let goal = current.goal;
+      if (goalAction === "clear") goal = undefined;
+      else if (goalAction) {
+        if (!goal) throw new HostError("INVALID_STATE", "session-goal", "No goal in this conversation", false);
+        if (goalAction === "resume" && goal.status !== "paused" && goal.status !== "budget-limited") throw new HostError("INVALID_STATE", "session-goal", "Goal is not paused", false);
+        goal = { ...goal, ...(goalAction === "resume" ? { iterations: 0 } : {}), status: goalAction === "resume" ? "active" as const : goalAction === "pause" ? "paused" as const : "complete" as const };
+      }
+      const { goal: _oldGoal, ...rest } = current;
+      const value = { ...rest, ...fields, title: title ?? current.title, ...(goal ? { goal } : {}) };
       await this.repository.save(value);
       return value;
+    });
+  }
+
+  settleGoal(id: SessionId, projectId: string, runId: RunId, complete: boolean, maxIterations = 8): Promise<Conversation["goal"]> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId || !current.goal || current.goal.status !== "active" || current.goal.lastRunId === runId) return current?.goal;
+      const iterations = current.goal.iterations + 1;
+      const goal: NonNullable<Conversation["goal"]> = { ...current.goal, iterations, lastRunId: runId, status: complete ? "complete" : iterations >= maxIterations ? "budget-limited" : "active" };
+      await this.repository.save({ ...current, goal });
+      return goal;
     });
   }
 

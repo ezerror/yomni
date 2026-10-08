@@ -87,8 +87,9 @@ export class RunStartService {
     signal?.throwIfAborted();
     checkAuthorization();
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);
-    const message: ChatMessage = queued ?? {
+    const message: ChatMessage = queued ? { ...queued, ...(input.executionMode ? { executionMode: input.executionMode } : {}) } : {
       id: randomUUID(), role: "user", content, createdAt: now,
+      ...(input.executionMode ? { executionMode: input.executionMode } : {}),
       ...(input.contextMode ? { contextMode: input.contextMode } : {}),
       ...(input.contextInput !== undefined ? { contextInput: input.contextInput.trim() } : {}),
       ...(attachments.length ? { attachments } : {}),

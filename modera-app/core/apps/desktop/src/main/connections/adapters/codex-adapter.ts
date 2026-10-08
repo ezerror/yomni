@@ -179,6 +179,7 @@ export class CodexAdapter implements ConnectionAdapter {
     return new CodexRuntime(
       { ...ports, connect: () => this.connect(connection) },
       input.selection,
+      input.executionMode,
     );
   }
   close() {
