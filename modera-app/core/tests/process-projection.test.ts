@@ -4,6 +4,7 @@ import {
   groupTurns,
   isLiveFinalAnswer,
   projectProcess,
+  splitProcessAtTool,
 } from "../apps/desktop/src/renderer/src/features/chat/processProjection";
 const message = (
   id: string,
@@ -33,6 +34,22 @@ it("shows one tool card while persisted and live snapshots overlap", () => {
       message("saved", "", { toolCalls: [call] }),
     ]),
   ).toHaveLength(1);
+});
+
+it("places the plan boundary after research and before implementation tools", () => {
+  const calls = [
+    { id: "read", name: "workspace_read", input: {} },
+    { id: "approve", name: "approve_plan", input: { plan: "# Plan" } },
+    { id: "write", name: "workspace_create", input: {} },
+  ];
+  const items = projectProcess([
+    message("research", "Inspecting"),
+    message("tools", "", { toolCalls: calls }),
+    message("implementation", "Building"),
+  ], true).items;
+  const { before, after } = splitProcessAtTool(items, "approve");
+  expect(before.flatMap(item => item.kind === "tools" ? item.calls.map(call => call.id) : [item.id])).toEqual(["research", "read"]);
+  expect(after.flatMap(item => item.kind === "tools" ? item.calls.map(call => call.id) : [item.id])).toEqual(["write", "implementation"]);
 });
 
 it("keeps unphased text in the process until the round completes", () => {

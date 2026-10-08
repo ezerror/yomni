@@ -223,8 +223,8 @@
 .plan-document-preview { max-height: 300px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%); }
 .plan-document-preview .message-row { margin: 0; padding: 0 18px 20px; }
 .plan-document-preview .message-actions { display: none; }
-.plan-tool-document { margin: 2px 0 12px; min-width: 0; }
-.plan-tool-document .plan-document-preview { max-height: 250px; }
+.plan-approval-timeline { margin: 12px 0 18px; }
+.plan-approval-timeline .tool-timeline-list { margin: 4px 0 0 8px; padding: 0 0 0 16px; border-left: 1px solid var(--mu-line); }
 .plan-document-actions { display: flex; align-items: center; gap: 3px; margin-left: auto; }
 .plan-document-actions button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--mu-muted); cursor: pointer; }
 .plan-document-actions button:hover { background: var(--mu-soft); color: var(--mu-ink); }
