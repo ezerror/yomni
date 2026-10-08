@@ -312,6 +312,7 @@ function ProjectApp({
               { id: "builtin.plugins", title: t("plugins.title"), category: t("navigation.settings"), keywords: ["plugins", "extensions", "插件"], kind: "navigation", run: () => { setWorkbench("plugins"); setSettings(null); } },
               { id: "builtin.home", title: i18n.language.startsWith("zh") ? "返回对话" : "Go to conversations", category: t("navigation.conversations"), keywords: ["home", "conversation", "对话"], kind: "navigation", run: () => { setWorkbench("home"); setSettings(null); } },
               { id: "builtin.sidebar", title: i18n.language.startsWith("zh") ? "切换侧边栏" : "Toggle sidebar", category: i18n.language.startsWith("zh") ? "视图" : "View", keywords: ["sidebar", "toggle", "侧边栏"], kind: "action", run: () => setSidebarCollapsed(value => !value) },
+              ...projectItems.map(item => ({ id: `builtin.project.${item.id}`, title: i18n.language.startsWith("zh") ? `打开项目：${projectLabel(item, t)}` : `Open project: ${projectLabel(item, t)}`, category: i18n.language.startsWith("zh") ? "项目" : "Projects", keywords: [item.name, item.path, "project", "项目"], kind: "navigation" as const, run: () => { onScopeChange(item.id); setWorkbench("home"); setSettings(null); } })),
             ]} />
             <div className="workbench-home" hidden={(!!activeWorkbench && activeWorkbench.conversationView?.placement !== "workbench") || pluginsPage || settings !== null}>
             <PanelDock>

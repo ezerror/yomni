@@ -18,6 +18,8 @@ try {
   const input = page.getByRole("combobox", { name: "搜索对话或运行命令…" });
   await expect(input).toBeFocused();
   await expect(page.getByRole("group", { name: "最近对话" }).getByRole("option", { name: /命令搜索验收对话/ })).toBeVisible();
+  await input.fill("默认项目");
+  await expect(page.getByRole("option", { name: /打开项目：默认项目/ })).toBeVisible();
   await input.fill("搜索验收");
   await page.getByRole("tab", { name: "对话" }).click();
   await expect(page.getByRole("option", { name: /命令搜索验收对话/ })).toBeVisible();
