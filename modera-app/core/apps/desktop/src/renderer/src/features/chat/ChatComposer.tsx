@@ -1,7 +1,7 @@
 import { Tooltip } from "@modera/ui";
 import { ChatAttachments, ChatToolbarButton, PromptInputSurface, PromptInputTextarea, PromptInputToolbar, PromptInputActions, PromptInputSubmit } from "@modera/ui";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Square, Paperclip, FileText, X, Command, Puzzle, MessageSquarePlus, Brain, Gauge, Settings, Plus, Check, CornerDownLeft } from "lucide-react";
+import { ArrowUp, Square, Paperclip, FileText, X, Command, Puzzle, MessageSquarePlus, Brain, Gauge, Settings, Plus, Check, CornerDownLeft, Lightbulb, Target } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
@@ -110,6 +110,10 @@ export function ChatComposer({
   const query = input.slice(1).split(/\s/)[0]!.toLowerCase();
   const commandArguments = /^\/([^\s]+)\s+(.+)$/.exec(input);
   const candidates = [
+    ...(advancedModeAvailable && !running ? [
+      { id: "host.plan", title: t("conversation.commandPlan"), description: t("conversation.commandPlanDescription"), aliases: ["plan"] },
+      { id: "host.goal", title: t("conversation.commandGoal"), description: t("conversation.commandGoalDescription"), aliases: ["goal"] },
+    ] : []),
     { id: "host.plugins", title: t("conversation.commandPlugins"), aliases: ["plugins", "skills"] },
     { id: "host.new", title: t("conversation.new"), aliases: ["new"] },
     ...(!selectionLocked ? [{ id: "host.model", title: t("conversation.commandModel"), aliases: ["model", "reasoning"] }] : []),
@@ -138,8 +142,15 @@ export function ChatComposer({
   }, [projectId, sessionId, argumentCommand?.id, commandArguments?.[2], i18n.language]);
   async function executeCommand(id: string) {
     if (commandBusy || uploading || pending) return;
+    if ((id === "host.plan" || id === "host.goal") && (!advancedModeAvailable || running)) return;
     commands.dismiss();
     commands.remember(id);
+    if (id === "host.plan" || id === "host.goal") {
+      onExecutionMode(id === "host.plan" ? "plan" : "goal");
+      onInput(input.replace(/^\/\S+\s*/, ""));
+      textarea.current?.focus();
+      return;
+    }
     if (id === "host.plugins") { onInput(""); onPlugins(); return; }
     if (id === "host.new") { onInput(""); onNewConversation(); return; }
     if (id === "host.model") { onInput(""); textarea.current?.closest(".composer")?.querySelector<HTMLButtonElement>(".model-menu-trigger")?.click(); return; }
@@ -437,7 +448,7 @@ export function ChatComposer({
         <div className="composer-command-heading">{t("conversation.commands")}</div>
         {candidates.map((item, index) => <div key={item.id} className="composer-command-entry">
           {index === 0 || candidates[index - 1]!.id.startsWith("host.") !== item.id.startsWith("host.") ? <div className="composer-command-group">{item.id.startsWith("host.") ? t("conversation.commandBuiltIn") : t("conversation.commandExtensions")}</div> : null}
-          <button type="button" role="option" aria-selected={index === commands.index} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plugins" ? <Puzzle size={16} aria-hidden="true" /> : item.id === "host.new" ? <MessageSquarePlus size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : item.id === "host.settings" ? <Settings size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span><span className="composer-command-alias">/{item.aliases?.[0] ?? item.id}</span></button>
+          <button type="button" role="option" aria-selected={index === commands.index} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plan" ? <Lightbulb size={16} aria-hidden="true" /> : item.id === "host.goal" ? <Target size={16} aria-hidden="true" /> : item.id === "host.plugins" ? <Puzzle size={16} aria-hidden="true" /> : item.id === "host.new" ? <MessageSquarePlus size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : item.id === "host.settings" ? <Settings size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span><span className="composer-command-alias">/{item.aliases?.[0] ?? item.id}</span></button>
         </div>)}
         {argumentCommand && argumentItems.length > 0 && <div className="composer-command-suggestions"><div className="composer-command-group">{t("conversation.commandSuggestions")}</div>{argumentItems.map((item, index) => <button type="button" key={item.id} role="option" aria-selected={index === argumentIndex} onClick={() => { onInput(`/${argumentCommand.aliases?.[0] ?? argumentCommand.id} ${item.title}`); textarea.current?.focus(); }}><Command size={15} aria-hidden="true" /><span className="composer-command-copy"><strong>{item.title}</strong>{item.description && <small>{item.description}</small>}</span></button>)}</div>}
         {!candidates.length && <span className="composer-command-empty">{t("conversation.noCommands")}</span>}
@@ -460,11 +471,11 @@ export function ChatComposer({
           </div>
         </details>
         <ApprovalModeMenu />
-        <select className="composer-execution-mode" aria-label={i18n.language.startsWith("zh") ? "执行模式" : "Execution mode"} value={executionMode} disabled={running || pending || commandBusy} onChange={event => onExecutionMode(event.target.value as typeof executionMode)}>
-          <option value="default">{i18n.language.startsWith("zh") ? "默认模式" : "Default"}</option>
-          <option value="plan" disabled={!advancedModeAvailable}>{i18n.language.startsWith("zh") ? "计划模式" : "Plan mode"}</option>
-          <option value="goal" disabled={!advancedModeAvailable}>{i18n.language.startsWith("zh") ? "目标模式" : "Goal mode"}</option>
-        </select>
+        {executionMode !== "default" && <span className="composer-mode-chip">
+          {executionMode === "plan" ? <Lightbulb size={14} aria-hidden="true" /> : <Target size={14} aria-hidden="true" />}
+          <span>{t(executionMode === "plan" ? "conversation.modePlan" : "conversation.modeGoal")}</span>
+          <button type="button" disabled={running || pending || commandBusy} onClick={() => onExecutionMode("default")} title={t("conversation.removeMode")} aria-label={t("conversation.removeMode")}><X size={13} aria-hidden="true" /></button>
+        </span>}
         <PromptInputActions>
           {!waitForCompletion && running && (input.trim() || attachments.length > 0) && (
             !external && <ChatToolbarButton
@@ -499,8 +510,8 @@ export function ChatComposer({
           <PromptInputSubmit
             className="send-button"
             type="button"
-            title={t(running ? "conversation.stop" : "conversation.send")}
-            aria-label={t(running ? "conversation.stop" : "conversation.send")}
+            title={t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
+            aria-label={t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
             disabled={
               !running &&
               (pending ||
