@@ -12,6 +12,9 @@ import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
 import { TurnChanges } from "./TurnChanges";
 import { extractProposedPlan } from "./plan-document";
+import { planDocumentTitle } from "./plan-document";
+import { PlanActions } from "./PlanDocument";
+import { usePanels } from "../panels/PanelProvider";
 export const ConversationMessages = memo(function ConversationMessages({
   deletion,
   bookmarks,
@@ -124,6 +127,7 @@ const ProcessTurn = memo(function ProcessTurn({
   definitions?: readonly ToolDefinition[] | undefined;
 }) {
   const { i18n } = useTranslation();
+  const panels = usePanels();
   const zh = i18n.language.startsWith("zh");
   const liveFinalAnswer = isLiveFinalAnswer(live);
   const savedCallIds = new Set(steps.flatMap(message => message.toolCalls?.map(call => call.id) ?? []));
@@ -192,8 +196,8 @@ const ProcessTurn = memo(function ProcessTurn({
         </AgentActivity>
       )}
       {final?.content && (proposedPlan ? <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
-        <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span></header>
-        <MessageView message={{ ...final, content: proposedPlan, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />
+        <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={final.id} content={proposedPlan} onOpen={() => panels.openPlan(final.id, planDocumentTitle(proposedPlan, zh ? "计划" : "Plan"), proposedPlan)} /></header>
+        <div className="plan-document-preview"><MessageView message={{ ...final, content: proposedPlan, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} /></div>
         {onImplementPlan && <div className="plan-confirmation">
           <strong>{zh ? "实施此计划？" : "Implement this plan?"}</strong>
           <div>

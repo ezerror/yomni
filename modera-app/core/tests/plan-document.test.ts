@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { executionModeInstructions } from "../apps/desktop/src/main/services/execution-mode";
-import { extractProposedPlan } from "../apps/desktop/src/renderer/src/features/chat/plan-document";
+import { extractProposedPlan, planDocumentTitle } from "../apps/desktop/src/renderer/src/features/chat/plan-document";
 
 describe("plan document", () => {
   it("requires a final plan document and leaves implementation behind user confirmation", () => {
@@ -17,5 +17,7 @@ describe("plan document", () => {
       .toBe("# Build a todo app\n\nVerify it works.");
     expect(extractProposedPlan("Which framework should I use?")).toBeUndefined();
     expect(extractProposedPlan("<proposed_plan>unfinished")).toBeUndefined();
+    expect(planDocumentTitle("# Build a todo app\n\nSummary", "Plan")).toBe("Build a todo app");
+    expect(planDocumentTitle("Summary only", "Plan")).toBe("Plan");
   });
 });
