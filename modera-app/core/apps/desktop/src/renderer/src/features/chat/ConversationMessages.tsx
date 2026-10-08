@@ -1,6 +1,6 @@
 import { AgentActivity } from "@modera/ui";
 import { memo, useMemo } from "react";
-import { LoaderCircle, CheckCheck } from "lucide-react";
+import { LoaderCircle, CheckCheck, Lightbulb } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, ToolDefinition } from "@modera/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
@@ -11,10 +11,13 @@ export { groupTurns } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
 import { TurnChanges } from "./TurnChanges";
+import { extractProposedPlan } from "./plan-document";
 export const ConversationMessages = memo(function ConversationMessages({
   deletion,
   bookmarks,
   onQuote,
+  onImplementPlan,
+  onRevisePlan,
   sourceMessageId,
   messages,
   live,
@@ -28,6 +31,8 @@ export const ConversationMessages = memo(function ConversationMessages({
   bookmarks?: MessageBookmarks | undefined;
   deletion?: MessageDeletionContext | undefined;
   onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
+  onImplementPlan?: ((plan: string) => void) | undefined;
+  onRevisePlan?: (() => void) | undefined;
   sourceMessageId?: string | undefined;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
@@ -45,6 +50,8 @@ export const ConversationMessages = memo(function ConversationMessages({
         deletion={deletion}
         bookmarks={bookmarks}
         onQuote={onQuote}
+        onImplementPlan={onImplementPlan}
+        onRevisePlan={onRevisePlan}
         definitions={definitions}
         steps={[]}
         live={live}
@@ -68,6 +75,9 @@ export const ConversationMessages = memo(function ConversationMessages({
             deletion={deletion}
             bookmarks={bookmarks}
             onQuote={onQuote}
+            onImplementPlan={index === turns.length - 1 ? onImplementPlan : undefined}
+            onRevisePlan={index === turns.length - 1 ? onRevisePlan : undefined}
+            planTurn={turn.user?.executionMode === "plan"}
             definitions={definitions}
             runMetrics={index === turns.length - 1 ? runMetrics : undefined}
             stopped={index === turns.length - 1 && stoppedByHost}
@@ -86,6 +96,9 @@ const ProcessTurn = memo(function ProcessTurn({
   deletion,
   bookmarks,
   onQuote,
+  onImplementPlan,
+  onRevisePlan,
+  planTurn = false,
   steps,
   live,
   running,
@@ -98,6 +111,9 @@ const ProcessTurn = memo(function ProcessTurn({
   bookmarks?: MessageBookmarks | undefined;
   deletion?: MessageDeletionContext | undefined;
   onQuote?: ((message: ChatMessage, mode?: "quote" | "restore" | "branch" | "edit" | "regenerate" | "ask" | "explain" | "explore", passage?: string) => unknown | Promise<unknown>) | undefined;
+  onImplementPlan?: ((plan: string) => void) | undefined;
+  onRevisePlan?: (() => void) | undefined;
+  planTurn?: boolean;
   stopped?: boolean;
   runMetrics?: import("@modera/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
@@ -118,6 +134,7 @@ const ProcessTurn = memo(function ProcessTurn({
       projectProcess(liveProcess ? [...steps, liveProcess] : steps, running),
     [steps, live, running],
   );
+  const proposedPlan = planTurn && final?.content ? extractProposedPlan(final.content) : undefined;
   const results = useMemo(
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
@@ -174,7 +191,17 @@ const ProcessTurn = memo(function ProcessTurn({
           )}
         </AgentActivity>
       )}
-      {final?.content && <MessageView message={{ ...final, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />}
+      {final?.content && (proposedPlan ? <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
+        <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span></header>
+        <MessageView message={{ ...final, content: proposedPlan, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />
+        {onImplementPlan && <div className="plan-confirmation">
+          <strong>{zh ? "实施此计划？" : "Implement this plan?"}</strong>
+          <div>
+            <button type="button" className="plan-implement" onClick={() => onImplementPlan(proposedPlan)}>{zh ? "是，实施此计划" : "Yes, implement this plan"}</button>
+            {onRevisePlan && <button type="button" onClick={onRevisePlan}>{zh ? "修改计划" : "Revise plan"}</button>}
+          </div>
+        </div>}
+      </section> : <MessageView message={{ ...final, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} />)}
       {live?.content && liveFinalAnswer && (
           <MessageView message={{ ...live, thinking: "" }} live={running} />
         )}

@@ -7,10 +7,10 @@ describe("execution modes", () => {
   it("keeps write tools unavailable even when invoked without being offered", async () => {
     const tool = (id: string): ToolDefinition => ({ id, title: id, description: id, inputSchema: {}, requiredPermissions: [] });
     const execute = vi.fn(async () => "ok");
-    const executor = { definitions: () => [tool("web_search"), tool("terminal_execute")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute } satisfies AgentToolExecutor;
+    const executor = { definitions: () => [tool("workspace_read"), tool("grep_search"), tool("web_search"), tool("terminal_execute")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute } satisfies AgentToolExecutor;
     const guarded = planningExecutor(executor);
     const context = { sessionId: "session", runId: "run", signal: new AbortController().signal };
-    expect(guarded.definitions(context).map(item => item.id)).toEqual(["web_search"]);
+    expect(guarded.definitions(context).map(item => item.id)).toEqual(["workspace_read", "grep_search", "web_search"]);
     expect(() => guarded.execute({ id: "call", name: "terminal_execute", input: {} }, context)).toThrow("unavailable in plan mode");
     expect(execute).not.toHaveBeenCalled();
     await expect(guarded.execute({ id: "read", name: "web_search", input: {} }, context)).resolves.toBe("ok");

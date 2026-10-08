@@ -563,8 +563,8 @@ export function ChatWorkspace({
   const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
   const activeRoleScope = useRef(workbenchBinding);
   activeRoleScope.current = workbenchBinding;
-  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string, draftBinding?: import("@modera/contracts").NativeComposerDraftBinding) {
-    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput, draftBinding, executionMode), roleTask: false };
+  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string, draftBinding?: import("@modera/contracts").NativeComposerDraftBinding, mode = executionMode) {
+    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput, draftBinding, mode), roleTask: false };
     const binding = workbenchBinding;
     if (!binding || !workbenchView?.conversationView?.roleTasks || binding.projectId !== projectId || binding.contributionId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) throw new Error("Role task workspace changed");
     const receipt = await window.modera.plugins.startRoleTask({ id: binding.contributionId, projectId, sessionId: "", locale: i18n.language }, {
@@ -601,7 +601,7 @@ export function ChatWorkspace({
     } finally { if (reserved) { pendingRef.current = false; setPending(false); } }
   };
   useEffect(() => window.modera.surfaces.onConversationRequest(request => { void nativeRequestHandler.current(request); }), []);
-  async function send(override?: string, timing: "after-turn" | "steer" = "after-turn"): Promise<void> {
+  async function send(override?: string, timing: "after-turn" | "steer" = "after-turn", modeOverride?: import("@modera/contracts").StartRunInput["executionMode"]): Promise<void> {
     if (workbenchView && !activeComposerDraft && (running || workbenchBusy)) return;
     let draft = activeComposerDraft;
     if (draft && composerDraftStartBlocked(draft)) { setError("Draft startup is uncertain or already started; review native conversations without resending"); return; }
@@ -677,6 +677,8 @@ export function ChatWorkspace({
           !conversation,
           graphReference ? "compiled" : undefined,
           graphReference ? content : undefined,
+          undefined,
+          modeOverride ?? executionMode,
         );
         if (started.roleTask && "roleScope" in started) { startedRoleSession = started.sessionId; await openStartedRole(started.sessionId, started.roleScope); }
       }
@@ -976,6 +978,14 @@ export function ChatWorkspace({
               />
             )}
             <ConversationMessages
+              onImplementPlan={!running && !pending && !workbenchView && !taskSource && !conversation?.delegationSource ? plan => {
+                setExecutionMode("default");
+                void send(`${i18n.language.startsWith("zh") ? "请实施以下已确认的计划，完成后验证结果：" : "Implement the approved plan below and verify the result:"}\n\n${plan}`, "after-turn", "default");
+              } : undefined}
+              onRevisePlan={!running && !pending && !workbenchView && !taskSource && !conversation?.delegationSource ? () => {
+                setExecutionMode("plan");
+                document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+              } : undefined}
               deletion={conversation && !conversation.delegationSource && !taskSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
               bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
                 await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
