@@ -72,7 +72,7 @@ export class RunStartService {
     if (current?.delegateExecution && (input.selection.profileId !== current.delegateExecution.selection.profileId || input.selection.model !== current.delegateExecution.selection.model || input.selection.reasoningEffort !== current.delegateExecution.selection.reasoningEffort || input.selection.cliReasoning !== current.delegateExecution.selection.cliReasoning))
       throw new Error("Role model selection differs from its persisted execution snapshot");
     const { profile, attachments } = await this.inputs.prepare(input);
-    if (input.workspaceGuard === "allow" && (profile.connection?.kind !== "agent" || profile.connection.adapterId !== "codex")) throw new Error("Direct workspace execution requires a Codex Agent");
+    if (input.workspaceGuard === "allow" && profile.connection?.kind !== "agent") throw new Error("Direct workspace execution requires an Agent model");
     if (input.contextMode !== undefined && input.contextMode !== "compiled") throw new Error("Invalid run context mode");
     if (input.contextInput !== undefined && (input.contextMode !== "compiled" || typeof input.contextInput !== "string" || input.contextInput.length > 100000 || !(content === input.contextInput.trim() || content.startsWith(input.contextInput.trim() + "\n\n")))) throw new Error("Invalid compiled context original input");
     if ((input.contextMode === "compiled" || queued?.contextMode === "compiled") && profile.connection?.kind === "agent") throw new Error("External Agent connections cannot enforce compiled context boundaries");

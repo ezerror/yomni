@@ -244,3 +244,14 @@ it.each([true, false])(
     if (allowed) expect(f.decisions[0].updatedInput).toEqual({ path: "a.txt" });
   },
 );
+it("uses the confirmed canvas allow mode for a Claude tool request", async () => {
+  const f = fixture(true);
+  const runtime = new ClaudeRuntime(
+    "fixture",
+    { load: async () => undefined, save: async () => {}, approve: async () => false },
+    { profileId: "p", model: "sonnet", reasoningEffort: "none" },
+    f.spawn,
+  );
+  for await (const _ of runtime.run({ ...input, workspaceGuard: "allow" })) { /* consume */ }
+  expect(f.decisions[0].behavior).toBe("allow");
+});
