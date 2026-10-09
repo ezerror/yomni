@@ -32,6 +32,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve("core/apps/desktop/src/renderer"),
+    server: { fs: { allow: [resolve(".."), resolve("node_modules")] } },
     resolve: {
       dedupe: ["react", "react-dom"],
       alias: {

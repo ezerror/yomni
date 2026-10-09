@@ -25,6 +25,7 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
     "conversation.composer": [LayoutTemplate, "输入区", "Composer"],
     "window.overlay": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
     "conversation.header": [PanelTop, "顶栏右侧", "Header actions"],
+    "conversation.before-composer": [PanelTop, "对话输入框上方", "Above chat input"],
     "conversation.stage": [LayoutTemplate, "对话舞台", "Conversation stage"],
     "tool.result": [LayoutTemplate, "工具结果", "Tool results"],
     "tool.approval": [ShieldCheck, "工具审批展示", "Approval content"],

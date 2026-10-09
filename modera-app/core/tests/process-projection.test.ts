@@ -5,12 +5,21 @@ import {
   isLiveFinalAnswer,
   projectProcess,
   splitProcessAtTool,
+  partitionProcessInteractions,
 } from "../apps/desktop/src/renderer/src/features/chat/processProjection";
 const message = (
   id: string,
   content: string,
   extra: Partial<ChatMessage> = {},
 ): ChatMessage => ({ id, role: "assistant", content, createdAt: "", ...extra });
+it("keeps interleaved interactions outside collapsible activity in chronological order", () => {
+  const calls = ["read", "ask", "write", "ask-again", "verify"].map(id => ({ id, name: id, input: {} }));
+  const items = projectProcess([message("thinking", "", { thinking: "Inspect" }), message("batch", "", { toolCalls: calls })], true).items;
+  const sections = partitionProcessInteractions(items, call => call.name.startsWith("ask"));
+  expect(sections.map(section => section.kind)).toEqual(["activity", "interaction", "activity", "interaction", "activity"]);
+  expect(sections.flatMap(section => section.kind === "interaction" ? [section.call.id] : section.items.flatMap(item => item.kind === "tools" ? item.calls.map(call => call.id) : [item.id]))).toEqual(["thinking-thinking", "read", "ask", "write", "ask-again", "verify"]);
+  expect(items[1]?.kind === "tools" && items[1].calls).toEqual(calls);
+});
 it("shows one tool card while persisted and live snapshots overlap", () => {
   const call = { id: "spawn", name: "subagent_spawn", input: {} };
   const projected = projectProcess(

@@ -170,7 +170,7 @@ export function registerPluginUiIpc(
       .find((item) => item.id === id);
     if (
       !descriptor ||
-      !["tool.result", "tool.approval"].includes(descriptor.slot) ||
+      !["tool.result", "tool.approval", "conversation.before-composer"].includes(descriptor.slot) ||
       !descriptor.hostRenderer
     )
       throw new Error("Host renderer unavailable");

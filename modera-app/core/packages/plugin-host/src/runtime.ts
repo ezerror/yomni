@@ -694,10 +694,10 @@ export class PluginRuntime {
             ui.hostRenderer,
           ) ||
             !entry.source.readFrontend ||
-            !["tool.result", "tool.approval"].includes(ui.slot))
+            !["tool.result", "tool.approval", "conversation.before-composer"].includes(ui.slot))
         )
           throw new Error(
-            "Host renderer must be a declared tool result or approval module",
+            "Host renderer must be a declared tool or inline conversation module",
           );
         if (
           ui.frontend &&

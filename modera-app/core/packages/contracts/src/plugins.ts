@@ -43,6 +43,7 @@ export interface PluginManifest {
   readonly extensions?: readonly (
     | "workbench"
     | "panel"
+    | "conversation.before-composer"
     | "conversation.header"
     | "conversation.composer"
     | "composer.environment"

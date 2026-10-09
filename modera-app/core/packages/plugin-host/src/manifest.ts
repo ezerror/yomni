@@ -107,6 +107,7 @@ const manifestSchema = z.object({
       z.enum([
         "panel",
         "workbench",
+        "conversation.before-composer",
         "conversation.header",
         "conversation.composer",
         "composer.environment",

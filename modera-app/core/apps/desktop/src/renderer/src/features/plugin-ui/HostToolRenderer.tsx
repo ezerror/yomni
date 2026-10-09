@@ -94,7 +94,7 @@ export function HostToolRenderer({
   return (
     <AgentResultProvider link={PreviewLink}><RendererBoundary key={`${projectId}:${descriptor.id}`} fallback={fallback}>
       <React.Suspense fallback={fallback}>
-        {descriptor.slot === "tool.approval" ? <StaticRenderer id={descriptor.id} projectId={projectId} props={{ ...props, data: snapshot, busy: true }} /> : <LoadedRenderer id={descriptor.id} projectId={projectId} props={props} />}
+        {descriptor.slot === "tool.approval" || descriptor.slot === "conversation.before-composer" ? <StaticRenderer id={descriptor.id} projectId={projectId} props={{ ...props, data: snapshot, ...(descriptor.slot === "tool.approval" ? { busy: true } : {}) }} /> : <LoadedRenderer id={descriptor.id} projectId={projectId} props={props} />}
       </React.Suspense>
     </RendererBoundary></AgentResultProvider>
   );

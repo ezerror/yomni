@@ -1,7 +1,7 @@
 import { generatedImageResult, withoutGeneratedArtifacts } from "./generated-image-results";
 import { committedDraft } from "./process-render-identity";
 import { VirtualTurn } from "./VirtualTurn";
-import { AgentActivity } from "@modera/ui";
+import { ProcessActivity } from "./ProcessActivity";
 import { memo, useMemo, useRef } from "react";
 import { LoaderCircle, CheckCheck, Lightbulb } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -181,8 +181,8 @@ const ProcessTurn = memo(function ProcessTurn({
   return (
     <div className="process-turn">
       {(processSegments.before.length > 0 || (!planCall && (running || stopped || steps.some(message => message.delegationReport)))) && (
-        <AgentActivity label={elapsed} status={planCall ? "complete" : running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running || (stopped && !final?.content)}
-          items={activityItems(processSegments.before)}>
+        <ProcessActivity label={elapsed} status={planCall ? "complete" : running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running || (stopped && !final?.content)}
+          items={processSegments.before} renderItems={activityItems} results={results} running={running} definitions={definitions}>
               {compaction && (
                 <div
                   className={`process-compaction ${compaction}`}
@@ -220,14 +220,14 @@ const ProcessTurn = memo(function ProcessTurn({
                 : "Stopped"}
             </p>
           )}
-        </AgentActivity>
+        </ProcessActivity>
       )}
       {submittedPlan && planCall && <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
         <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={planCall.id} content={submittedPlan} onOpen={() => panels.openPlan(planCall.id, planDocumentTitle(submittedPlan, zh ? "计划" : "Plan"), submittedPlan)} /></header>
         <div className="plan-document-preview"><MessageView message={{ id: planCall.id, role: "assistant", content: submittedPlan, createdAt: "" }} intermediate /></div>
       </section>}
       {planCall && <div className="plan-approval-timeline"><ToolTimeline calls={[planCall]} results={results} running={running} {...(definitions ? { definitions } : {})} initiallyExpanded /></div>}
-      {processSegments.after.length > 0 && <AgentActivity label={zh ? "执行过程" : "Execution"} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running} items={activityItems(processSegments.after)} />}
+      {processSegments.after.length > 0 && <ProcessActivity label={zh ? "执行过程" : "Execution"} status={running ? "running" : stopped ? "denied" : "complete"} collapseOnComplete defaultOpen={running} items={processSegments.after} renderItems={activityItems} results={results} running={running} definitions={definitions} />}
       {final?.content && (proposedPlan ? <section className="plan-document" aria-label={zh ? "计划文档" : "Plan document"}>
         <header><Lightbulb size={16} aria-hidden="true" /><span>{zh ? "计划" : "Plan"}</span><PlanActions messageId={final.id} content={proposedPlan} onOpen={() => panels.openPlan(final.id, planDocumentTitle(proposedPlan, zh ? "计划" : "Plan"), proposedPlan)} /></header>
         <div className="plan-document-preview"><MessageView message={{ ...final, content: proposedPlan, thinking: "" }} onQuote={onQuote} bookmarks={bookmarks} deletion={deletion} /></div>

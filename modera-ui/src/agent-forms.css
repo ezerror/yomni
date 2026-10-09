@@ -1,0 +1,23 @@
+/* Generated from the original reference themes and utility classes at build. */
+@import "./reference-ask.css";
+@import "./reference-todo.css";
+
+.mu-question-interaction{width:100%;max-width:520px;margin:12px 0 20px;color:var(--mu-ink);font:13px/1.5 var(--mu-font)}
+.mu-question-prompt{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--mu-muted)}
+.mu-question-answers>summary{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;list-style:none;border-radius:6px}
+.mu-question-answers>summary::-webkit-details-marker,.mu-question-call-details>summary::-webkit-details-marker{display:none}
+.mu-question-answers>summary>span{flex:1}
+.mu-question-answers>summary>small{color:var(--mu-muted);font-size:12px}
+.mu-question-answers>summary>svg{color:var(--mu-muted);flex:none}
+.mu-question-answers[open]>summary>svg:last-child{transform:rotate(180deg)}
+.mu-question-answers>ol{list-style:none;margin:8px 0 0;padding:0}
+.mu-question-answers li{padding:12px 0;border-top:1px solid var(--mu-line)}
+.mu-question-answers h4{margin:0 0 5px;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.mu-question-answers p{margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mu-question-muted{color:var(--mu-muted)}
+.mu-question-error{color:var(--mu-danger);margin:10px 0}
+.mu-question-call-details{margin-top:8px;color:var(--mu-muted);font-size:11px}
+.mu-question-call-details>summary{list-style:none;width:fit-content;cursor:pointer;padding:4px 0}
+.mu-question-call-details>div{max-height:240px;overflow:auto;padding:10px;background:var(--mu-soft);border-radius:8px}
+.mu-question-call-details pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mu-question-answers>summary:focus-visible,.mu-question-call-details>summary:focus-visible{outline:2px solid var(--mu-accent);outline-offset:2px}

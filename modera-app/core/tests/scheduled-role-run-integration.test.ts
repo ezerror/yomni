@@ -79,7 +79,7 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
       const turnStart = request.messages.reduce((last, message, index) => message.role === "user" ? index : last, 0);
       const turn = mode === "report" ? request.messages.slice(turnStart) : request.messages;
       if (!turn.some(message => message.role === "tool"))
-        yield { type: "tool-call", id: mode === "report" ? `report-${request.runId}` : "fixture-call", name: mode === "question" ? "ask_user_question" : mode === "report" ? "kanban_report" : mode === "denied" ? "write_fixture" : "read_fixture", input: mode === "question" ? { question: "Which direction?", options: ["Continue", "Revise"] } : {} };
+        yield { type: "tool-call", id: mode === "report" ? `report-${request.runId}` : "fixture-call", name: mode === "question" ? "ask_user_question" : mode === "report" ? "kanban_report" : mode === "denied" ? "write_fixture" : "read_fixture", input: mode === "question" ? { questions: [{ id: "direction", title: "Which direction?", options: ["Continue", "Revise"] }] } : {} };
       else yield { type: "text-delta", text: "Exact final role report." };
       yield { type: "completed", ...(mode === "tokens" ? { usage: { inputTokens: 100, outputTokens: 20 } } : {}) };
     },
@@ -331,7 +331,7 @@ test("workflow tools expose native questions and owner reporting without changin
     options.workflowTools.push("write_fixture");
     const started = await launch;
     const context = { projectId: h.target.projectId, sessionId: h.target.sessionId, runId: "user-interface", signal: h.lifetime.signal };
-    const request = { id: "modera.interaction.question", sessionId: h.target.sessionId, toolCallId: "fixture-call", locale: "en", tool: { name: "ask_user_question", input: { question: "Which direction?", options: ["Continue", "Revise"] } } };
+    const request = { id: "modera.interaction.question", sessionId: h.target.sessionId, toolCallId: "fixture-call", locale: "en", tool: { name: "ask_user_question", input: { questions: [{ id: "direction", title: "Which direction?", options: ["Continue", "Revise"] }] } } };
     await vi.waitFor(async () => expect(await h.runtime.ui.request(request, context)).toMatchObject({ live: true }));
     expect(await h.api.inspect(h.target)).toEqual({ busy: true, outcome: "running", runId: started.runId, waitingForInput: true });
     expect(await h.api.snapshot!(h.target, started.runId)).toMatchObject({ outcome: "running", waitingForInput: true, tools: [{ id: "fixture-call", name: "ask_user_question" }] });
@@ -344,9 +344,9 @@ test("workflow tools expose native questions and owner reporting without changin
     await h.service.enqueue({ ...h.target, sessionId: h.target.sessionId as SessionId, runId: started.runId, content: "Keep the output concise", timing: "steer" });
     expect(h.requests).toHaveLength(1);
     expect((await h.api.inspect(h.target)).waitingForInput).toBe(true);
-    await expect(h.runtime.ui.request({ ...request, action: { id: "answer", value: JSON.stringify({ selected: [0], text: "" }) } }, { ...context, sessionId: "other-session" })).rejects.toThrow();
+    await expect(h.runtime.ui.request({ ...request, action: { id: "answer", value: JSON.stringify({ answers: { direction: { questionId: "direction", selectedIds: ["o-0"] } } }) } }, { ...context, sessionId: "other-session" })).rejects.toThrow();
     expect(h.requests).toHaveLength(1);
-    await h.runtime.ui.request({ ...request, action: { id: "answer", value: JSON.stringify({ selected: [1], text: "Keep scope small" }) } }, context);
+    await h.runtime.ui.request({ ...request, action: { id: "answer", value: JSON.stringify({ answers: { direction: { questionId: "direction", selectedIds: ["o-1"], otherText: "Keep scope small" } } }) } }, context);
     expect(await h.settle(started.runId)).toEqual({ outcome: "completed", text: "Exact final role report." });
     expect(h.requests).toHaveLength(2);
     expect(h.requests.every(request => request.runId === started.runId)).toBe(true);

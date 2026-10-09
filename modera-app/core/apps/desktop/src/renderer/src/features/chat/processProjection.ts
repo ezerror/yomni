@@ -4,6 +4,31 @@ export type ProcessItem =
   | { kind: "message"; id: string; message: ChatMessage }
   | { kind: "tools"; id: string; calls: ToolCall[]; thoughts: ChatMessage[] };
 
+/** Lift user interactions out of collapsible activity without reordering calls. */
+export function partitionProcessInteractions(items: readonly ProcessItem[], isInteraction: (call: ToolCall) => boolean) {
+  const sections: ({ kind: "activity"; id: string; items: ProcessItem[] } | { kind: "interaction"; id: string; call: ToolCall })[] = [];
+  const append = (item: ProcessItem) => {
+    const previous = sections.at(-1);
+    if (previous?.kind === "activity") previous.items.push(item);
+    else sections.push({ kind: "activity", id: item.id, items: [item] });
+  };
+  for (const item of items) {
+    if (item.kind !== "tools") { append(item); continue; }
+    let group: ToolCall[] = [];
+    const flush = () => {
+      if (group.length) append({ ...item, id: `${item.id}-${group[0]!.id}`, calls: group });
+      group = [];
+    };
+    for (const call of item.calls) {
+      if (!isInteraction(call)) { group.push(call); continue; }
+      flush();
+      sections.push({ kind: "interaction", id: call.id, call });
+    }
+    flush();
+  }
+  return sections;
+}
+
 /** Keep an interaction boundary in the visible timeline without changing history. */
 export function splitProcessAtTool(items: readonly ProcessItem[], callId: string): { before: ProcessItem[]; after: ProcessItem[] } {
   const before: ProcessItem[] = [];

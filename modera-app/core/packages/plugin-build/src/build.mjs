@@ -248,6 +248,10 @@ async function buildFrontend(root, manifest, dependencyCheck) {
         outfile,
         bundle: true,
         platform: "browser",
+        // Preserve package-local fonts in frontend CSS without requiring data:
+        // fonts or widening the isolated surface's self-only CSP.
+        loader: { ".ttf": "file", ".woff": "file", ".woff2": "file", ".otf": "file" },
+        assetNames: "assets/[name]-[hash]",
         format: hostModule ? "esm" : "iife",
         jsx: hostModule ? "transform" : "automatic",
         ...(hostModule ? { jsxFactory: "React.createElement", jsxFragment: "React.Fragment" } : {}),

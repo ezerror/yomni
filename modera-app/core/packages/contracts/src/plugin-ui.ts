@@ -142,9 +142,9 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
-  /** Opt-in bounds for plugin-owned frontend actions; legacy controls retain 4000 chars/5s. */
+  /** Opt-in bounds for frontend or trusted renderer actions; legacy controls retain 4000 chars/5s. */
   actionLimits?: { readonly maxValueChars: number; readonly timeoutMs?: number };
-  /** Opt-in data-view bounds for dense frontend workbenches/panels; other slots keep legacy budgets. */
+  /** Opt-in data bounds for frontend workbenches/panels and trusted tool/inline renderers. */
   viewLimits?: { readonly maxChars: number; readonly maxValues: number };
   /** Host-owned microphone control routed to a same-owner composer action. */
   audioInput?: { contributionId: string; prepareAction?: string };
@@ -201,6 +201,7 @@ export interface PluginUiDescriptor {
     | "window.overlay"
     | "conversation.composer"
     | "composer.environment"
+    | "conversation.before-composer"
     | "conversation.header"
     | "conversation.stage"
     | "tool.result"

@@ -44,10 +44,9 @@ export function PluginToolPreview({ fixture, state, title, locale, onStateChange
   async function act(action: string, value?: string) {
     setError("");
     if (action === "answer") {
-      const submitted = JSON.parse(value ?? "{}") as { selected: number[]; text: string };
-      const options = (input.options ?? []) as string[];
-      const selectedOptions = submitted.selected.map((index) => options[index]);
-      setResponse({ question: input.question, selectedOptions, customAnswer: submitted.text, answers: [...selectedOptions, ...(submitted.text ? [submitted.text] : [])], answered: true, cancelled: false });
+      const submitted = JSON.parse(value ?? "{}") as { answers: Record<string, { questionId: string; selectedIds: string[]; otherText?: string; skipped?: boolean }> };
+      const questions = input.questions as { id: string; title: string; options?: { id: string; title: string }[] }[];
+      setResponse({ answered: Object.values(submitted.answers).some(a => !a.skipped), cancelled: false, responses: questions.map(q => { const a = submitted.answers[q.id]!; return { ...a, question: q.title, selectedOptions: (q.options ?? []).filter(o => a.selectedIds.includes(o.id)).map(o => o.title) }; }) });
       onStateChange("done");
     } else if (action === "cancel" || action === "stop") {
       setResponse({ question: input.question, cancelled: true, status: "cancelled", output: terminalInput });

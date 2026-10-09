@@ -58,6 +58,9 @@ it("only frontend assets are served, bounded and confined to the declared root",
     await writeFile(join(root, "ui/index.html"), "<main>hello</main>");
     await writeFile(join(root, "ui/tutorial.gif"), Buffer.from("GIF89a"));
     await writeFile(join(root, "ui/clip.mp4"), Buffer.from("video"));
+    await mkdir(join(root, "ui/fonts"));
+    await writeFile(join(root, "ui/fonts/inter.ttf"), Buffer.from("font"));
+    await writeFile(join(root, "ui/fonts/geist.woff2"), Buffer.from("font"));
     await writeFile(join(root, "backend.js"), "SECRET");
     await writeFile(join(root, "ui/secrets.json"), "SECRET");
     await writeFile(
@@ -68,6 +71,8 @@ it("only frontend assets are served, bounded and confined to the declared root",
     expect((await read("main", "index.html")).mime).toBe("text/html");
     expect((await read("main", "tutorial.gif")).mime).toBe("image/gif");
     expect((await read("main", "clip.mp4")).mime).toBe("video/mp4");
+    expect((await read("main", "fonts/inter.ttf")).mime).toBe("font/ttf");
+    expect((await read("main", "fonts/geist.woff2")).mime).toBe("font/woff2");
     for (const path of [
       "../backend.js",
       "secrets.json",

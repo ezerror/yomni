@@ -60,6 +60,7 @@ import {
   PluginOverlaySlot,
 } from "../plugin-ui/PluginComposerSlot";
 import { PluginHeaderSlot } from "../plugin-ui/PluginHeaderSlot";
+import { PluginBeforeComposerSlot } from "../plugin-ui/PluginBeforeComposerSlot";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { ConversationStage } from "./ConversationStage";
 import { ToolTimeline } from "./ToolTimeline";
@@ -1242,6 +1243,7 @@ export function ChatWorkspace({
           })()}>{i18n.language.startsWith("zh") ? "继续" : "Resume"}</button>}
           <button type="button" onClick={() => void conversationApi.update(conversation.id, { goalAction: "clear" }).then(onRefresh).catch(cause => setError(String(cause)))}>{i18n.language.startsWith("zh") ? "清除" : "Clear"}</button>
         </div>}
+        {!activeComposerDraft && <PluginBeforeComposerSlot />}
         <ChatComposer
           skill={skill}
           onSkill={setSkill}

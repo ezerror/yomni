@@ -11,6 +11,9 @@ const types: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".mp4": "video/mp4",
   ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
 };
 function inside(root: string, target: string): void {
   const path = relative(root, target);

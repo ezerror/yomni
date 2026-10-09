@@ -87,5 +87,13 @@ export default defineConfig({
     },
   ],
   base: "./",
+  server: {
+    fs: {
+      allow: [
+        fileURLToPath(new URL("./", import.meta.url)),
+        fileURLToPath(new URL("../modera-ui/", import.meta.url)),
+      ],
+    },
+  },
   resolve: { dedupe: ["react", "react-dom"] },
 });

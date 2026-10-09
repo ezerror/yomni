@@ -245,8 +245,8 @@ export class UiRegistry {
   ): () => void {
     const contribution = { ...input };
     if (contribution.viewLimits !== undefined) {
-      if (!contribution.frontend || !["workbench", "panel"].includes(contribution.slot))
-        throw new Error("Extended view limits require a plugin frontend panel or workbench");
+      if (!(contribution.frontend && ["workbench", "panel"].includes(contribution.slot)) && !(contribution.hostRenderer && ["tool.result", "conversation.before-composer"].includes(contribution.slot)))
+        throw new Error("Extended view limits require a plugin frontend panel or workbench, or a trusted tool/inline renderer");
       const limits = z.object({
         maxChars: z.number().int().min(5000000).max(10000000),
         maxValues: z.number().int().min(30000).max(120000),
@@ -254,8 +254,8 @@ export class UiRegistry {
       contribution.viewLimits = Object.freeze({ ...limits });
     }
     if (contribution.actionLimits !== undefined) {
-      if (!contribution.frontend || !["workbench", "panel"].includes(contribution.slot))
-        throw new Error("Extended action limits require a plugin frontend panel or workbench");
+      if (!(contribution.frontend && ["workbench", "panel"].includes(contribution.slot)) && !(contribution.hostRenderer && ["tool.result", "conversation.before-composer"].includes(contribution.slot)))
+        throw new Error("Extended action limits require a plugin frontend panel or workbench, or a trusted tool/inline renderer");
       const limits = z.object({
         maxValueChars: z.number().int().min(4000).max(2000000),
         timeoutMs: z.number().int().min(1000).max(60000).optional(),
@@ -271,6 +271,7 @@ export class UiRegistry {
       throw new Error("Invalid or duplicate UI contribution ID");
     if (
       ![
+        "conversation.before-composer",
         "conversation.header",
         "conversation.composer",
         "composer.environment",

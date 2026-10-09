@@ -1,0 +1,137 @@
+[
+  {
+    "project": "ask",
+    "file": "registry/default/lib/utils.ts",
+    "sha256": "267863ba7a82f11320f207a30735bd19653e0207e1cfd39fde32958ba8c861ce"
+  },
+  {
+    "project": "ask",
+    "file": "lib/utils.ts",
+    "sha256": "9cd019095f26c09e462ab26dc14157c63e183e60c0c09733bc0bf5ab5b885d20"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/lib/springs.ts",
+    "sha256": "b5d1c7c55ba4b865ac1156effc9ae41e95e4fdd08b42cefcda2854e93b817057"
+  },
+  {
+    "project": "ask",
+    "file": "lib/springs.ts",
+    "sha256": "ef5768936f599b6c17eee91a973d96b1bb59c7d0b221f022f53a8f275a8edd94"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/lib/font-weight.ts",
+    "sha256": "3d249aa3cf6e7e8bf2830e8367659abededc3ed4d430670537a1bd065953a14a"
+  },
+  {
+    "project": "ask",
+    "file": "lib/font-weight.ts",
+    "sha256": "c00977a86907599a3e0c5f291cb5d96a7d0958e91705e7dc87fa2c6e12579070"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/lib/shape-context.tsx",
+    "sha256": "f50445a1ef9178effe6a26a500f0ed13e85643321059c04ca9e2d248193795f6"
+  },
+  {
+    "project": "ask",
+    "file": "lib/shape-context.tsx",
+    "sha256": "02df8f5ef310a6c34211f3a1617e1efffe95ef95ce3297c465cc7e9d22401563"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/lib/size-context.tsx",
+    "sha256": "cca35a72e37b121a3a5701c95fde8470626ceb74bcf55fe040b99afd06f0e21f"
+  },
+  {
+    "project": "ask",
+    "file": "lib/size-context.tsx",
+    "sha256": "c660bb7545ba16fad5204bdf451c3739080308ce1f406fa7f711340737814771"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/lib/icon-context.tsx",
+    "sha256": "8bcc5b006b8ad712d5378ddba5839992333a6636c83dbaf74af597b58c8bde8a"
+  },
+  {
+    "project": "ask",
+    "file": "lib/icon-context.tsx",
+    "sha256": "1b22f156255b1ac2e967cba4f06b0d1b134400d8321b885353d9953c09908faf"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/hooks/use-fluid-hover.ts",
+    "sha256": "dba8381f5b50c9120a3eba4e86a75ec252aa4ac401c6afbf35922fe0ff47d61d"
+  },
+  {
+    "project": "ask",
+    "file": "hooks/use-fluid-hover.ts",
+    "sha256": "8523523aaac5bcd8f852b969823171467eb92fa330a378491bc528309d07acff"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/hooks/use-merge-split.tsx",
+    "sha256": "a45c3cf6602b58fac1024fc3fa1cbb264ee08d83d9713f1ea17f11a506ba740b"
+  },
+  {
+    "project": "ask",
+    "file": "hooks/use-merge-split.ts",
+    "sha256": "0cda9e279dfc2a3d964d3fdb6169917af5d904138673c30ef901ca1e62842e78"
+  },
+  {
+    "project": "ask",
+    "file": "registry/radix/button.tsx",
+    "sha256": "ee178b95923c699be57ae1175fc05812b5795d161b45c425cf1a668b8be31faf"
+  },
+  {
+    "project": "ask",
+    "file": "components/ui/button.tsx",
+    "sha256": "654fd6f5ee357a545953310267ccb7917182e04e4d72400d78ab3f8470c63772"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/fluid-hover-highlight.tsx",
+    "sha256": "4b3c95d7cc1000953c9339566381a0510a20f25e7f9f45f96ebac672a02ee2d7"
+  },
+  {
+    "project": "ask",
+    "file": "components/ui/fluid-hover-highlight.tsx",
+    "sha256": "81495f7fdf0e264164fb786f55f5cf4cea297df84bcea721a95d00684f6dde35"
+  },
+  {
+    "project": "ask",
+    "file": "registry/default/ask-user-questions.tsx",
+    "sha256": "19b87e4d1651685243f5081d8c8911a74640aae7c5c7d6cdbc19cfe7dfac78d5"
+  },
+  {
+    "project": "todo",
+    "file": "lib/ease.ts",
+    "sha256": "bdfa2814cffaa4d974a5fc8614868ddb89e0310a0ead9e7105f2e8132b219ff3"
+  },
+  {
+    "project": "todo",
+    "file": "lib/utils.ts",
+    "sha256": "7c8c3dfc0cdd370d44932828eb067ef771c8fe7996693221d5d4b90af6d54f2d"
+  },
+  {
+    "project": "todo",
+    "file": "components/motion/action-swap.tsx",
+    "sha256": "bc8b36b8a29728ee5b5ac7e611b387855a5895ef6e5e4054cd2aa351e849a386"
+  },
+  {
+    "project": "todo",
+    "file": "components/motion/action-swap-roll.tsx",
+    "sha256": "d5be9951cccfbeee6c64c5a6aeab4f22fba330621d7a5a7eff33e3e68a281657"
+  },
+  {
+    "project": "todo",
+    "file": "components/agents/agent-disclosure.tsx",
+    "sha256": "17d014fc36f2605f4501f2e96466514a4dac107d8985c0bf99d41ced9db725a5"
+  },
+  {
+    "project": "todo",
+    "file": "components/agents/todo-list.tsx",
+    "sha256": "f71b57283b23524c2b753220a9b9efe0d69c7eca269fd536cd9d385a16972205"
+  }
+]
