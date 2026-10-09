@@ -21,9 +21,9 @@ export function ComposerEnvironment({ projectId, sessionId = "", disabled }: { p
     const version = ++generation.current;
     const load = async () => {
       try {
-        const contributions = descriptors.filter(item => item.slot === "composer.environment");
+        const contributions = descriptors.filter(item => item.slot === "composer.environment" && !sessionId);
         const pairs = await Promise.all(contributions.map(async item => [item.id, await window.modera.plugins.uiRequest({ id: item.id, projectId, sessionId, locale: i18n.language })] as const));
-        if (version === generation.current) { setItems(contributions); setViews(Object.fromEntries(pairs)); }
+        if (version === generation.current) { setItems(contributions); setViews(Object.fromEntries(pairs)); setError(""); }
       } catch (cause) { if (version === generation.current) setError(String(cause)); }
     };
     void load();

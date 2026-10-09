@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DelegateDefinition, ModelAdapter, ModelRequest, RunEvent, SessionEvent, SessionId, StartRunInput } from "@modera/contracts";
@@ -86,7 +86,8 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
   };
   let enabled = true;
   const available = (plugin: string, scope?: string) => enabled && plugin === owner && scope === "project";
-  const models = { resolve: vi.fn(async (id: string) => ({
+  const externalRuntime = vi.fn((_profileId: string, _input: StartRunInput) => ({ async *run() { yield { type: "text-delta", text: "External worktree completed." }; yield { type: "completed" }; } }));
+  const models = { connections: { runtime: externalRuntime }, resolve: vi.fn(async (id: string) => ({
     id, enabled: true, name: "Fixture", protocol: "openai-chat", baseUrl: "https://example.invalid",
     defaultModel: "test", models: ["test", "role-model"], hasApiKey: true, updatedAt: "",
     ...(id === "external" ? { connection: { kind: "agent" } } : {}),
@@ -129,7 +130,7 @@ async function harness(mode: "success" | "stall" | "denied" | "tokens" | "questi
   const roleApi = { ...api, startRole: api.startRole, stop: api.stop, result: api.result };
   const target = await api.prepare!({ projectId: isolated ? "project" : "independent", sessionId: "", selection, ...(!isolated ? { authorizationProjectId: "project" } : {}) }, "Task title", true,
     { taskId: "task", workbenchId: "modera.kanban.workbench", owner: "forged", ...(nativeMode ? { conversationMode: "native" as const } : {}), ...(isolated ? { workspace: "git-worktree" } : {}) });
-  return { directory, repository, conversations, service, api: roleApi, target, requests, events, models, createAdapter, attachment, read, write, report, runtime, executor, registry, unregisterReport, approvals, lifetime, available,
+  return { externalRuntime, directory, repository, conversations, service, api: roleApi, target, requests, events, models, createAdapter, attachment, read, write, report, runtime, executor, registry, unregisterReport, approvals, lifetime, available,
     disable: () => { enabled = false; service.delegation.stopUnavailable(); },
     async settle(runId: string) {
       await vi.waitFor(async () => expect((await service.inspectScheduledTarget(target, runId, owner)).busy).toBe(false));
@@ -477,11 +478,12 @@ test("implementation and review use the same persisted task workspace across fre
     expect(reviewTarget.sessionId).not.toBe(h.target.sessionId);
     const review = await h.api.startRole(reviewTarget, { ...role, id: "reviewer", prompt: "REVIEW_POLICY" }, "Review implementation", h.lifetime.signal);
     await vi.waitFor(async () => expect((await h.service.inspectScheduledTarget(reviewTarget, review.runId, owner)).busy).toBe(false));
-    expect(h.requests.every(request => request.workspacePath === join(h.directory, "workspace-task"))).toBe(true);
+    const workspace = await realpath(join(h.directory, "workspace-task"));
+    expect(h.requests.every(request => request.workspacePath === workspace)).toBe(true);
     expect(await h.api.result!(reviewTarget, review.runId)).toEqual({ outcome: "completed", text: "Exact final role report." });
     const reopened = new ConversationService(new JsonConversationRepository(h.directory));
     const restored = new ScheduledWorkspaceService(reopened, () => undefined);
-    expect(await restored.resolve("project", { owner, taskId: "task", workbenchId: "modera.kanban.workbench" })).toEqual({ kind: "git-worktree", path: join(h.directory, "workspace-task") });
+    expect(await restored.resolve("project", { owner, taskId: "task", workbenchId: "modera.kanban.workbench" })).toEqual({ kind: "git-worktree", path: workspace });
   } finally { await h.dispose(); }
 });
 
@@ -619,5 +621,41 @@ test.each(["signal", "disable"])("revocation during model validation prevents ro
     const conversation = await h.conversations.get(h.target.sessionId as SessionId);
     expect(conversation?.delegateExecution?.prompt).toBe(role.prompt);
     expect(conversation?.run).toBeUndefined();
+  } finally { await h.dispose(); }
+});
+
+
+test("native worktree execution uses ordinary tools without persisting a restricted role", async () => {
+  const h = await harness("success", true);
+  try {
+    const started = await h.api.startRole(h.target, { ...role, tools: "inherit" }, "Native worktree task", h.lifetime.signal, { nativeExecution: true, workflowTools: ["ask_user_question"], attachmentIds: [h.attachment.id] });
+    expect((await h.settle(started.runId)).outcome).toBe("completed");
+    const conversation = (await h.conversations.get(h.target.sessionId as SessionId))!;
+    expect(conversation.delegateExecution).toBeUndefined();
+    expect(conversation.messages[0]!.content).toContain(role.prompt);
+    expect(conversation.messages[0]!.attachments).toHaveLength(1);
+    expect(h.requests[0]!.tools.some(tool => tool.id === "write_fixture")).toBe(true);
+  } finally { await h.dispose(); }
+});
+
+test("native execution cannot silently discard restricted role policy", async () => {
+  for (const isolated of [false, true]) {
+    const h = await harness("success", isolated);
+    try {
+      await expect(h.api.startRole(h.target, role, "Task", h.lifetime.signal, { nativeExecution: true, workflowTools: [] })).rejects.toThrow("unrestricted native worktree");
+      expect((await h.conversations.get(h.target.sessionId as SessionId))!.run).toBeUndefined();
+    } finally { await h.dispose(); }
+  }
+});
+
+
+test("native worktrees start external agents through the ordinary connection runtime", async () => {
+  const h = await harness("success", true);
+  try {
+    const target = { ...h.target, selection: { ...selection, profileId: "external" } };
+    const started = await h.api.startRole(target, { ...role, tools: "inherit" }, "External task", h.lifetime.signal, { nativeExecution: true, workflowTools: ["ask_user_question"] });
+    expect((await h.settle(started.runId)).outcome).toBe("completed");
+    expect(h.externalRuntime).toHaveBeenCalledWith("external", expect.objectContaining({ sessionId: target.sessionId, content: expect.stringContaining(role.prompt) }));
+    expect((await h.conversations.get(target.sessionId as SessionId))!.delegateExecution).toBeUndefined();
   } finally { await h.dispose(); }
 });

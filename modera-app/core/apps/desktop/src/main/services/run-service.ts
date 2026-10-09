@@ -122,6 +122,24 @@ export class RunService {
       if (conversation.archived || conversation.run || conversation.messages.length || conversation.delegateExecution || conversation.delegationSource)
         throw new Error("Role execution requires a fresh task-owned conversation");
       const workspacePath = await this.workspacePath(target.projectId, sessionId);
+      if (options?.nativeExecution !== undefined && typeof options.nativeExecution !== "boolean")
+        throw new Error("Invalid native execution option");
+      if (options?.nativeExecution) {
+        const source = conversation.scheduledSource;
+        if (source?.conversationMode !== "native" || source.workspace?.kind !== "git-worktree" ||
+          role.tools !== "inherit" || role.limits !== undefined ||
+          options.workflowTools.some(id => id !== "ask_user_question") ||
+          typeof role.prompt !== "string" || role.prompt.length > 32000)
+          throw new Error("Native execution requires an unrestricted native worktree task");
+        const input: StartRunInput = {
+          projectId: target.projectId, sessionId, selection: role.selection ?? target.selection,
+          content: `${selected.content}\n\n${role.prompt}`,
+          ...(options.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}),
+          ...(options.contextMode === "compiled" ? { contextMode: options.contextMode, contextInput: options.contextInput } : {}),
+        };
+        authorize();
+        return await this.startReserved(input, undefined, token, true, signal, authorize);
+      }
       const execution = await this.delegation.resolveExecution(role, target.selection, {
         projectId: target.projectId, sessionId, runId: "", signal,
         ...(workspacePath ? { workspacePath } : {}),

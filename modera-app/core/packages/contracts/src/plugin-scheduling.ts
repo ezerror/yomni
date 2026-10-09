@@ -40,6 +40,9 @@ export interface ScheduledRunSnapshot extends ScheduledRunResult {
 
 /** Extra workflow tools do not modify the user's saved role definition. */
 export interface ScheduledRoleOptions {
+  /** Start an unrestricted native worktree conversation through the ordinary agent pipeline.
+   * Requires a native Git worktree source, inherited tools and no role limits. */
+  readonly nativeExecution?: boolean;
   /** Resolved and checked through the same host input pipeline as native chat. */
   readonly attachmentIds?: readonly string[];
   /** Host validates permission-free interaction tools or tools owned by the caller.
