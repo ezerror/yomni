@@ -164,6 +164,12 @@ describe("ACP adapter lifecycle", () => {
       });
     },
   );
+  it("uses the confirmed canvas allow mode for an Agent permission request", async () => {
+    const rpc = new AcpFixture();
+    rpc.permission = true;
+    await collect(setup(rpc, undefined, false).runtime, { ...request(), workspaceGuard: "allow" });
+    expect(rpc.replies[0].result.outcome).toEqual({ outcome: "selected", optionId: "yes" });
+  });
   it("does not replay an unconfirmed turn", async () => {
     const rpc = new AcpFixture();
     await expect(

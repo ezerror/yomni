@@ -202,7 +202,7 @@ export class SurfaceService {
     if (input.workspaceGuard === "allow") {
       const profileId = input.modelId?.split("::", 1)[0];
       const profile = (await this.modelCatalog?.())?.find(item => item.id === profileId && item.enabled);
-      if (profile?.connection?.kind !== "agent" || profile.connection.adapterId !== "codex") throw new Error("Direct execution is only available for Codex Agent models");
+      if (profile?.connection?.kind !== "agent") throw new Error("Direct execution is only available for Agent models");
       const confirmation = await dialog.showMessageBox(entry.parent, {
         type: "warning",
         buttons: ["取消", "允许本次执行"],
@@ -210,7 +210,7 @@ export class SurfaceService {
         cancelId: 0,
         title: "确认画布执行权限",
         message: "允许本次画布会话在所选目录之外直接执行操作？",
-        detail: "这会为本次 Codex Agent 执行关闭工作区沙箱和审批。请仅在信任当前请求时允许。",
+        detail: "这会为本次 Agent 执行放行工具权限请求；Codex 还会关闭工作区沙箱。请仅在信任当前请求时允许。",
       });
       if (confirmation.response !== 1) throw new Error("Workspace permission was not granted");
     }

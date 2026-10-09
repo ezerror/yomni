@@ -93,9 +93,9 @@ describe("RunStartService", () => {
     expect(workspacePath).not.toHaveBeenCalled();
   });
 
-  it("rejects direct execution for a non-Codex model", async () => {
+  it("rejects direct execution for a non-Agent model", async () => {
     const { service } = harness();
-    await expect(service.prepare({ ...input, workspaceGuard: "allow" })).rejects.toThrow("Codex Agent");
+    await expect(service.prepare({ ...input, workspaceGuard: "allow" })).rejects.toThrow("Agent model");
   });
 
   it.each(["model", "persistence", "confirmation"])("rechecks the independent task owner's authorization after %s work", async boundary => {
