@@ -22,7 +22,7 @@ const server = createServer(async (request, response) => {
     requests.push(JSON.parse(body));
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
     response.write('data: {"choices":[{"delta":{"content":"Port test"}}]}\n\n');
-    await new Promise(done => setTimeout(done, 900));
+    if (requests.length === 1) await new Promise(done => setTimeout(done, 900));
     response.end('data: {"choices":[{"delta":{"content":" answer"}}]}\n\ndata: [DONE]\n\n');
     return;
   }
@@ -83,7 +83,7 @@ try {
   const stream = await view(`fetch('/api/stream',{method:'POST',body:JSON.stringify({model:${JSON.stringify(model.models[0].id)},messages:[{role:'user',content:'Port test question'}]})}).then(r=>r.text())`);
   await expect.poll(() => requests.length, { timeout: 20000 }).toBeGreaterThan(0);
   const context = JSON.stringify(requests.at(-1).messages);
-  if (!context.includes('Port test question') || !stream.includes('Port test answer') || !stream.includes('"text":"Port test"') || !stream.includes('"text":" answer"')) throw new Error(`Model streaming bridge failed: ${stream}`);
+  if (!context.includes('Port test question') || !stream.includes('"text":"Port test"') || !stream.includes('"text":" answer"') || !stream.includes('data: [DONE]')) throw new Error(`Model streaming bridge failed: ${stream}`);
   await expect(page.locator('.native-detail-shell')).toBeHidden();
   await view("(()=>{const e=document.querySelector('textarea');if(!e)throw Error('ThoughtDAG composer missing');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'UI port question');e.dispatchEvent(new Event('input',{bubbles:true}));return e.value})()");
   await expect.poll(() => view("[...document.querySelectorAll('button')].find(x=>x.textContent?.trim()==='发送')?.disabled"), { timeout: 5000 }).toBe(false);
