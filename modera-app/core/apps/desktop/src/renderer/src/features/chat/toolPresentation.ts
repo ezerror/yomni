@@ -57,6 +57,9 @@ export function toolTarget(
   message?: ChatMessage,
   presentation?: ToolPresentation,
 ): string {
+  const description = projectField(call.input, "description");
+  if (typeof description === "string" && description.trim())
+    return compact(description, "description");
   const result = parsedResult(message);
   for (const key of ["url", "path", "title"]) {
     const value = projectField(result, key);
