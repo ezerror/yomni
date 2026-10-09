@@ -21,7 +21,7 @@ profiles:
       modera.kanban: { enabled: true }
       modera.worktree: { enabled: true }
       modera.workflow: { enabled: true }
-      modera.canvas: { enabled: true }
+      modera.thoughtdag: { enabled: true }
       modera.usage: { enabled: true }
       modera.websearch: { enabled: true }
       modera.imagegen: { enabled: true }
