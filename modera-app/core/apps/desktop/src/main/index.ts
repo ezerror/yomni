@@ -130,7 +130,7 @@ protocol.registerSchemesAsPrivileged([
   },
   {
     scheme: "df-plugin-ui",
-    privileges: { standard: true, secure: true, supportFetchAPI: false },
+    privileges: { standard: true, secure: true, supportFetchAPI: false, stream: true },
   },
 ]);
 

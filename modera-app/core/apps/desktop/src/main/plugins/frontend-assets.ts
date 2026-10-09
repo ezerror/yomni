@@ -7,7 +7,9 @@ const types: Record<string, string> = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".gif": "image/gif",
   ".jpg": "image/jpeg",
+  ".mp4": "video/mp4",
   ".woff2": "font/woff2",
 };
 function inside(root: string, target: string): void {
