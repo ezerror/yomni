@@ -169,8 +169,18 @@ try {
   await expect.poll(() => view("[...document.querySelectorAll('.react-flow__node')].some(x=>x.textContent?.includes('UI port question'))"), { timeout: 20000 }).toBe(true);
   await expect.poll(() => view("document.documentElement.dataset.theme"), { timeout: 10000 }).toBe('dark');
   if (!newCanvas) throw new Error('New independent canvas was not created');
+  const hiddenSessions = await reopened.evaluate(async () => {
+    const result = await window.modera.conversations.list('default');
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value.map(item => ({ title: item.title, hidden: item.hidden }));
+  });
+  if (!hiddenSessions.some(item => item.hidden === true && item.title.includes('Port test question'))) throw new Error(`Canvas conversation was not marked hidden: ${JSON.stringify(hiddenSessions)}`);
   const unadaptedApi = await view("(async()=>{const paths=['/api/pdf-extract','/api/fetch-url','/api/judge','/api/tools','/api/runtime-providers','/api/probe-models','/api/approvals/example'];return Promise.all(paths.map(async path=>{try{const r=await fetch(path,{method:'POST',body:'{}'});return {path,status:r.status}}catch(e){return {path,error:String(e)}}}))})()");
-  console.log(JSON.stringify({ baseline, media, model, modelCalls: requests.length, uiGeneratedNodes, followupEdges, sampleNodes, menu, mountList, mountedNodes, unadaptedApi, screenshot, tutorialScreenshot }));
+  await reopened.getByRole('navigation', { name: '工作台导航' }).getByRole('button', { name: '主页', exact: true }).click();
+  await expect(reopened.locator('.conversation-list')).not.toContainText('Port test question');
+  await reopened.getByRole('button', { name: '查看隐藏会话' }).click();
+  await expect(reopened.locator('.conversation-list')).toContainText('Port test question');
+  console.log(JSON.stringify({ baseline, media, model, modelCalls: requests.length, uiGeneratedNodes, followupEdges, sampleNodes, menu, mountList, mountedNodes, hiddenSessions, unadaptedApi, screenshot, tutorialScreenshot }));
 } finally {
   await application?.close();
   await new Promise(done => server.close(done));

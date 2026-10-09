@@ -94,6 +94,7 @@ interface Props {
     contextInput?: string,
     draftBinding?: import("@modera/contracts").NativeComposerDraftBinding,
     executionMode?: import("@modera/contracts").StartRunInput["executionMode"],
+    hidden?: boolean,
   ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
@@ -579,8 +580,8 @@ export function ChatWorkspace({
   const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
   const activeRoleScope = useRef(workbenchBinding);
   activeRoleScope.current = workbenchBinding;
-  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string, draftBinding?: import("@modera/contracts").NativeComposerDraftBinding, mode = executionMode) {
-    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput, draftBinding, mode), roleTask: false };
+  async function startWorkbenchConversation(content: string, selected: ModelSelection, attachmentIds: readonly string[], fresh: boolean, contextMode?: import("@modera/contracts").StartRunInput["contextMode"], contextInput?: string, draftBinding?: import("@modera/contracts").NativeComposerDraftBinding, mode = executionMode, hidden = false) {
+    if (!fresh || !workbenchRole) return { ...await onSend(content, selected, attachmentIds, contextMode, contextInput, draftBinding, mode, hidden), roleTask: false };
     const binding = workbenchBinding;
     if (!binding || !workbenchView?.conversationView?.roleTasks || binding.projectId !== projectId || binding.contributionId !== workbenchView.id || binding.workspaceKey !== workbenchWorkspace.current) throw new Error("Role task workspace changed");
     const receipt = await window.modera.plugins.startRoleTask({ id: binding.contributionId, projectId, sessionId: "", locale: i18n.language }, {
@@ -607,7 +608,7 @@ export function ChatWorkspace({
       nativeRequestGuard.current(request);
       onNewConversation();
       setFocusedNativeMessage(""); setDetailOpen(true);
-      const started = await startWorkbenchConversation(request.contextInput ?? content, nativeRequestSelection.current, [], true, request.contextInput || request.references.length ? "compiled" : undefined, request.contextInput ? request.content : request.references.length ? request.content : undefined);
+      const started = await startWorkbenchConversation(request.contextInput ?? content, nativeRequestSelection.current, [], true, request.contextInput || request.references.length ? "compiled" : undefined, request.contextInput ? request.content : request.references.length ? request.content : undefined, undefined, executionMode, request.hidden === true);
       await window.modera.surfaces.completeConversationRequest(request.requestId, undefined, { sessionId: started.sessionId, runId: started.runId });
       if (started.roleTask && "roleScope" in started) await openStartedRole(started.sessionId, started.roleScope);
     } catch (cause) {

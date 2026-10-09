@@ -296,7 +296,7 @@ export class ConversationService {
     queuedMessageId?: string,
   ): Promise<Conversation> {
     return this.serialize(id, async () => {
-      const stored = await this.repository.get(id);
+      const stored = (await this.repository.get(id)) ?? this.drafts.get(id);
       if (stored && stored.projectId !== projectId)
         throw new Error("对话不属于该项目");
       if (stored?.deletedAt) throw new Error("对话已删除");
@@ -665,7 +665,7 @@ export class ConversationService {
     });
   }
 
-  async create(projectId: string): Promise<Conversation> {
+  async create(projectId: string, options?: { hidden?: boolean }): Promise<Conversation> {
     const now = new Date().toISOString();
     const conversation: Conversation = {
       projectId,
@@ -673,6 +673,7 @@ export class ConversationService {
       title: "新对话",
       createdAt: now,
       updatedAt: now,
+      ...(options?.hidden ? { hidden: true } : {}),
       messages: [],
     };
     // A new conversation is only a draft. Its first user message is the commit point.

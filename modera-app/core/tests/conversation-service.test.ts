@@ -6,6 +6,15 @@ import {
 } from "../apps/desktop/src/main/services/conversation-service";
 
 describe("conversation draft lifecycle", () => {
+  it("keeps a creation-time hidden option when the first run commits the draft", async () => {
+    const records = new Map<SessionId, Conversation>();
+    const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
+    const draft = await service.create("default", { hidden: true });
+    await service.beginRun(draft.id, "default", { id: "question", role: "user", content: "Canvas question", createdAt: "now" }, { version: 1, runId: "hidden-run" as RunId, status: "starting", phase: "model", startedAt: "now", updatedAt: "now" });
+    expect((await service.list("default"))[0]?.hidden).toBe(true);
+    await service.update(draft.id, { hidden: false });
+    expect((await service.list("default"))[0]?.hidden).toBe(false);
+  });
   it("titles compiled conversations from the original question without changing model evidence", async () => {
     const records = new Map<SessionId, Conversation>();
     const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });

@@ -7,6 +7,8 @@ import {
   PinOff,
   Trash2,
   X,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -15,11 +17,13 @@ export function ConversationListToolbar({
   scopeControl,
   scopeLabel,
   archived,
+  showHidden,
   selecting,
   count,
   allSelected,
   busy,
   onArchiveView,
+  onHiddenView,
   onSelectMode,
   onSelectAll,
   onAction,
@@ -27,11 +31,13 @@ export function ConversationListToolbar({
   readonly scopeControl?: React.ReactNode;
   readonly scopeLabel?: string | undefined;
   readonly archived: boolean;
+  readonly showHidden: boolean;
   readonly selecting: boolean;
   readonly count: number;
   readonly allSelected: boolean;
   readonly busy: boolean;
   readonly onArchiveView: () => void;
+  readonly onHiddenView: () => void;
   readonly onSelectMode: () => void;
   readonly onSelectAll: () => void;
   readonly onAction: (action: BatchAction) => void;
@@ -44,6 +50,7 @@ export function ConversationListToolbar({
         <span>
           {scopeControl ?? (scopeLabel ?? t("navigation.conversations"))}
           {archived && <small> · {t("conversations.archived")}</small>}
+          {showHidden && <small> · {t("conversations.hidden")}</small>}
         </span>
         <Tooltip content={t(
             selecting
@@ -63,6 +70,13 @@ export function ConversationListToolbar({
         >
           {selecting ? <X size={14} /> : <ListChecks size={14} />}
         </button></Tooltip>
+        <Tooltip content={t(showHidden ? "conversations.showNormal" : "conversations.showHidden")}><button
+          type="button"
+          disabled={busy}
+          aria-label={t(showHidden ? "conversations.showNormal" : "conversations.showHidden")}
+          aria-pressed={showHidden}
+          onClick={onHiddenView}
+        >{showHidden ? <Eye size={14} /> : <EyeOff size={14} />}</button></Tooltip>
         <Tooltip content={t(
             archived ? "conversations.showActive" : "conversations.showArchive",
           )}><button
