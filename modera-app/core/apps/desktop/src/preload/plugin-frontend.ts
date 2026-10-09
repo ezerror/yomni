@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { PluginFrontendApi } from "@modera/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
 const api: PluginFrontendApi = {
+  listModels: () => ipcRenderer.invoke("frontend:list-models"),
   requestConversation: input => ipcRenderer.invoke("frontend:request-conversation", input),
   focusComposerDraft: input => ipcRenderer.invoke("frontend:focus-composer-draft", input),
   layoutComposerDraft: async () => { throw new Error("Native composer slots require an opaque workbench frame"); },

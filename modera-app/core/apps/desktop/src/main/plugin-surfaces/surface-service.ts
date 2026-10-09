@@ -206,6 +206,14 @@ export class SurfaceService {
     return receipt;
   }
   claimConversationRequest(parent: BrowserWindow, requestId: string): Promise<void> { return this.nativeRequests.claim(parent.id, requestId); }
+  async listModels(sender: WebContents): Promise<readonly { id: string; name: string; provider: string; vision: boolean }[]> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || "kind" in entry.request || !this.modelCatalog || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Model catalog unavailable");
+    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+    if (!descriptor?.conversationView?.nativeRequests) throw new Error("Model catalog unavailable");
+    const profiles = await this.modelCatalog();
+    return profiles.filter(profile => profile.enabled).flatMap(profile => [...new Set([profile.defaultModel, ...profile.models])].filter(Boolean).map(model => ({ id: `${profile.id}::${model}`, name: model, provider: profile.name, vision: false })));
+  }
   async completeConversationRequest(parent: BrowserWindow, requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void> {
     if (error) { this.nativeRequests.complete(parent.id, requestId, error); return; }
     const request = this.nativeRequests.claimedRequest(parent.id, requestId);
@@ -426,6 +434,7 @@ export class SurfaceService {
     private validateProject: (id: string) => void = () => {},
     private readonly attachmentFiles?: import("../extensions/attachment-service").AttachmentService,
     private readonly composerStartJournal?: ComposerStartJournal,
+    private readonly modelCatalog?: () => Promise<readonly import("@modera/contracts").ModelProfile[]>,
   ) {
     this.watchdog = setInterval(() => {
       for (const entry of this.entries.values()) {

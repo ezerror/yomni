@@ -21,6 +21,7 @@ export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
 export interface NativeConversationInput {
   workspaceKey: string;
   content: string;
+  modelId?: string;
   contextInput?: string;
   references: readonly import("./composer").ComposerContextReference[];
   sourceMaterial?: { id: string; revision: string };
@@ -74,6 +75,8 @@ export interface PluginSurfaceTheme {
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
+  /** Public labels and identifiers of enabled host models; no credentials or endpoints. */
+  listModels(): Promise<readonly { id: string; name: string; provider: string; vision: boolean }[]>;
   /** Request a new standard native conversation using the host's current model and execution controls. */
   requestConversation(input: NativeConversationInput): Promise<NativeConversationReceipt>;
   /** Bind host input to an existing unsent node; no session creation or execution. */

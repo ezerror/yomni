@@ -226,6 +226,7 @@ export function ChatWorkspace({
   useEffect(() => setConversationViewId(""), [projectId]);
   const conversationViews = descriptors.filter(item => item.conversationView && item.conversationView.placement !== "workbench" && item.slot === "workbench" && item.frontend);
   const activeConversationView = workbenchView ?? conversationViews.find(item => item.id === conversationViewId);
+  const canvasOnly = workbenchView?.conversationView?.canvasOnly === true;
   const roleExecution = conversation?.delegateExecution;
   const selection = !activeComposerDraft && roleExecution ? roleExecution.selection : (workbenchView ? nextModel : selectedModel);
   const selectedProfile = profiles.find(profile => profile.id === selection.profileId);
@@ -560,8 +561,17 @@ export function ChatWorkspace({
     if (running || workbenchBusy) throw new Error(i18n.language.startsWith("zh") ? "请等待当前会话执行完成。" : "Wait for the current conversation to finish.");
     if (input.trim() || attachments.length || references.length) throw new Error(i18n.language.startsWith("zh") ? "请先发送或清空当前草稿。" : "Send or clear the current draft first.");
     const currentModel = readWorkbenchModel(workbenchModelKey(projectId, workbenchView.id, request.workspaceKey)) ?? selectedModel;
-    nativeRequestSelection.current = currentModel;
-    if (!modelAvailable(profiles, currentModel)) throw new Error(i18n.language.startsWith("zh") ? "请先选择可用的执行模型。" : "Select an available execution model first.");
+    let requestedModel = currentModel;
+    if (request.modelId) {
+      const separator = request.modelId.indexOf("::");
+      const profileId = request.modelId.slice(0, separator);
+      const model = request.modelId.slice(separator + 2);
+      const profile = profiles.find(item => item.id === profileId && item.enabled);
+      if (separator < 1 || !profile || ![profile.defaultModel, ...profile.models].includes(model)) throw new Error("Selected canvas model is unavailable");
+      requestedModel = { profileId, model, reasoningEffort: currentModel.reasoningEffort };
+    }
+    nativeRequestSelection.current = requestedModel;
+    if (!modelAvailable(profiles, requestedModel)) throw new Error(i18n.language.startsWith("zh") ? "请先选择可用的执行模型。" : "Select an available execution model first.");
   };
   const nativeRequestHandler = useRef<(request: import("@modera/contracts").NativeConversationRequest) => Promise<void>>(async () => {});
   const activeRoleScope = useRef(workbenchBinding);
@@ -845,7 +855,7 @@ export function ChatWorkspace({
         importingMaterials.current = true; setMaterialImporting(true); setError("");
         void Promise.all(files.map(async file => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }))).then(files => window.modera.surfaces.importMaterials({ id, projectId, locale: i18n.language, files })).catch(cause => setError(String(cause))).finally(() => { importingMaterials.current = false; setMaterialImporting(false); });
       }}
-      className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      className={`workspace${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--native-detail-width": `${detailLayout.width}px`,
@@ -972,7 +982,7 @@ export function ChatWorkspace({
       )}
       {materialImporting && <div className="native-material-import-status" role="status">{i18n.language.startsWith("zh") ? "正在导入材料…" : "Importing materials…"}</div>}
       {activeConversationView && nativeViewState && <div className="native-conversation-graph">{activeConversationView.conversationView?.nativeComposer ? <ComposerWorkbenchFrontend conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} onSlot={(surfaceId, slot, element) => setDraftComposerHost(slot && element ? { surfaceId, draftId: slot.draftId, revision: slot.revision, element } : undefined)} /> : <PluginFrontend panel retainConversation={!!workbenchView} conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} />}</div>}
-      <div className={workbenchView ? "native-detail-shell" : "native-records-inline"} hidden={!!workbenchView && !detailOpen}>
+      <div className={workbenchView ? "native-detail-shell" : "native-records-inline"} hidden={!!workbenchView && (!detailOpen || canvasOnly)}>
       {workbenchView && detailOpen && detailLayout.resizeHandle}
       {workbenchView && <header className="native-detail-header"><strong>{conversation?.title ?? t("conversation.new")}</strong>{focusedNativeMessage && <ChatToolbarButton aria-pressed={detailFullConversation} aria-label={i18n.language.startsWith("zh") ? "切换完整会话" : "Toggle full conversation"} onClick={() => setDetailFullConversation(value => !value)}><MessagesSquare size={16} /><span>{i18n.language.startsWith("zh") ? detailFullConversation ? "当前轮次" : "完整会话" : detailFullConversation ? "This turn" : "Full conversation"}</span></ChatToolbarButton>}<ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "关闭会话详情" : "Close conversation details"} onClick={() => setDetailOpen(false)}><X size={16} /></ChatToolbarButton></header>}
       <MessageScroller

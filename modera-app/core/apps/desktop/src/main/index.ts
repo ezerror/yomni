@@ -472,6 +472,7 @@ app.whenReady().then(async () => {
     },
     attachments,
     new ComposerStartJournal(join(dataPath, "composer-start-journal.json")),
+    () => models.list(),
   );
   const notificationHost = new NotificationHost(notifications, async (window, notice) => {
     let target = notice.target!;

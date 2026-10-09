@@ -21,7 +21,9 @@ const server = createServer(async (request, response) => {
     for await (const part of request) body += part;
     requests.push(JSON.parse(body));
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    response.end('data: {"choices":[{"delta":{"content":"Port test answer"}}]}\n\ndata: [DONE]\n\n');
+    response.write('data: {"choices":[{"delta":{"content":"Port test"}}]}\n\n');
+    await new Promise(done => setTimeout(done, 900));
+    response.end('data: {"choices":[{"delta":{"content":" answer"}}]}\n\ndata: [DONE]\n\n');
     return;
   }
   response.writeHead(404); response.end();
@@ -49,6 +51,8 @@ try {
   await expect(nav.getByRole('button', { name: '思维画布', exact: true })).toBeVisible();
   await nav.getByRole('button', { name: '思维画布', exact: true }).click();
   await expect(page.locator('.workspace.native-conversation-view')).toBeVisible();
+  await expect(page.locator('.workspace.canvas-only-workbench')).toBeVisible();
+  await expect(page.locator('.workspace.canvas-only-workbench > .topbar .mu-chat-topbar-actions')).toBeHidden();
   const view = async code => application.evaluate(async ({ BrowserWindow }, script) => {
     for (const window of BrowserWindow.getAllWindows()) for (const child of window.contentView.children) {
       if (!child.getVisible() || !child.webContents?.getURL().startsWith('df-plugin-ui:')) continue;
@@ -75,10 +79,12 @@ try {
   await view("[...document.querySelectorAll('.fixed button')].find(x=>x.querySelector('svg.lucide-x'))?.click()");
   const baseline = await view("({title: document.title, nodes: document.querySelectorAll('.react-flow__node').length, buttons: [...document.querySelectorAll('button')].slice(0,25).map(x => x.textContent?.trim()).filter(Boolean)})");
   const model = await view("fetch('/api/models').then(r => r.json())");
-  const stream = await view("fetch('/api/stream',{method:'POST',body:JSON.stringify({messages:[{role:'user',content:'Port test question'}]})}).then(r=>r.text())");
+  if (!model.models.some(item => item.name === 'test' && item.provider === 'ThoughtDAG fixture')) throw new Error(`Native model catalog missing: ${JSON.stringify(model)}`);
+  const stream = await view(`fetch('/api/stream',{method:'POST',body:JSON.stringify({model:${JSON.stringify(model.models[0].id)},messages:[{role:'user',content:'Port test question'}]})}).then(r=>r.text())`);
   await expect.poll(() => requests.length, { timeout: 20000 }).toBeGreaterThan(0);
   const context = JSON.stringify(requests.at(-1).messages);
-  if (!context.includes('Port test question') || !stream.includes('Port test answer')) throw new Error('Model bridge failed');
+  if (!context.includes('Port test question') || !stream.includes('Port test answer') || !stream.includes('"text":"Port test"') || !stream.includes('"text":" answer"')) throw new Error(`Model streaming bridge failed: ${stream}`);
+  await expect(page.locator('.native-detail-shell')).toBeHidden();
   await view("(()=>{const e=document.querySelector('textarea');if(!e)throw Error('ThoughtDAG composer missing');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'UI port question');e.dispatchEvent(new Event('input',{bubbles:true}));return e.value})()");
   await expect.poll(() => view("[...document.querySelectorAll('button')].find(x=>x.textContent?.trim()==='发送')?.disabled"), { timeout: 5000 }).toBe(false);
   await view("[...document.querySelectorAll('button')].find(x=>x.textContent?.trim()==='发送')?.click()");
