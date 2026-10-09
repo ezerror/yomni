@@ -147,6 +147,7 @@ export class RunExecutionService {
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
       for await (const event of loop.run({
+        ...(input.workspaceGuard ? { workspaceGuard: input.workspaceGuard } : {}),
         ...(checkpoint && !context.compiled ? { contextCheckpoint: checkpoint } : {}),
         projectId: input.projectId,
         sessionId: input.sessionId,

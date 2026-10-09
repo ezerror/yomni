@@ -40,6 +40,7 @@ export type ModelStreamEvent =
     };
 
 export interface ModelRequest {
+  readonly workspaceGuard?: "ask" | "allow";
   readonly recovery?: RecoveryBudgetPort;
   readonly contextCheckpoint?: ContextCheckpoint;
   readonly projectId?: string;

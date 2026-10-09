@@ -85,6 +85,19 @@ describe("RunStartService", () => {
     expect((await preparing).workspacePath).toBe("D:/projects/one");
   });
 
+  it("uses a canvas-selected directory for this run", async () => {
+    const workspacePath = vi.fn(() => "D:/project");
+    const { service } = harness(workspacePath);
+    const prepared = await service.prepare({ ...input, workspacePath: "D:/canvas-folder" });
+    expect(prepared.workspacePath).toBe("D:/canvas-folder");
+    expect(workspacePath).not.toHaveBeenCalled();
+  });
+
+  it("rejects direct execution for a non-Codex model", async () => {
+    const { service } = harness();
+    await expect(service.prepare({ ...input, workspaceGuard: "allow" })).rejects.toThrow("Codex Agent");
+  });
+
   it.each(["model", "persistence", "confirmation"])("rechecks the independent task owner's authorization after %s work", async boundary => {
     let enabled = true;
     const authorize = vi.fn(() => enabled);
