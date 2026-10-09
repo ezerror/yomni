@@ -14,6 +14,9 @@ export function DesktopAppearanceProvider({ children }: { children: ReactNode })
   const [loadedPluginId, setLoadedPluginId] = useState<string | undefined>(pluginId ? undefined : pluginId);
   const { i18n } = useTranslation();
   useEffect(() => {
+    return window.modera.app.onPluginThemeRequest(mode => saveThemePreferences({ ...readThemePreferences(), mode }));
+  }, []);
+  useEffect(() => {
     const update = () => setPreferences(readThemePreferences());
     window.addEventListener(THEME_CHANGE_EVENT, update);
     window.addEventListener("storage", update);

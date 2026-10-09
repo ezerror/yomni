@@ -188,6 +188,7 @@ export interface DesktopApi {
   readonly app: {
     getVersion(): Promise<string>;
     setTheme(theme: "system" | "light" | "dark"): Promise<void>;
+    onPluginThemeRequest(listener: (theme: "system" | "light" | "dark") => void): () => void;
   };
   readonly conversations: {
     workspace(projectId: string, sessionId?: string): Promise<HostResult<import("./projects").ConversationWorkspace>>;

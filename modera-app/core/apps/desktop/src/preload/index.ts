@@ -250,6 +250,11 @@ const api: DesktopApi = {
   app: {
     getVersion: () => ipcRenderer.invoke("app:get-version") as Promise<string>,
     setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),
+    onPluginThemeRequest: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, mode: "system" | "light" | "dark") => listener(mode);
+      ipcRenderer.on("app:plugin-theme-request", handler);
+      return () => ipcRenderer.removeListener("app:plugin-theme-request", handler);
+    },
   },
   conversations: {
     workspace: (projectId, sessionId) => ipcRenderer.invoke("conversations:workspace", { projectId, ...(sessionId ? { sessionId } : {}) }),

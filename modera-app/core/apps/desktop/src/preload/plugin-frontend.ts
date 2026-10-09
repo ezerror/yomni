@@ -94,6 +94,7 @@ const api: PluginFrontendApi = {
     ipcRenderer.on("frontend:theme-changed", handler);
     return () => ipcRenderer.removeListener("frontend:theme-changed", handler);
   },
+  setTheme: mode => ipcRenderer.invoke("frontend:set-theme", mode),
   snapshot: () => ipcRenderer.invoke("frontend:snapshot"),
   action: (id, value) =>
     ipcRenderer.invoke("frontend:action", {

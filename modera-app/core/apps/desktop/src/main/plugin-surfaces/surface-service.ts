@@ -590,7 +590,7 @@ export class SurfaceService {
       settings,
     );
     const id = randomUUID();
-    const { view, url } = await createFrontendView(id, assets);
+    const { view, url } = await createFrontendView(descriptor.owner, projectId, assets);
     if (
       parent.isDestroyed() ||
       !(
@@ -599,7 +599,6 @@ export class SurfaceService {
           : this.plugins.uiList(projectId)
       ).some((item) => item.id === request.id)
     ) {
-      view.webContents.session.protocol.unhandle("df-plugin-ui");
       view.webContents.close();
       throw new Error("Window closed or frontend disabled");
     }
@@ -907,6 +906,11 @@ export class SurfaceService {
     await validate();
     return result;
   }
+  setTheme(sender: WebContents, mode: "system" | "light" | "dark"): void {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || entry.parent.isDestroyed()) throw new Error("Frontend unavailable");
+    entry.parent.webContents.send("app:plugin-theme-request", mode);
+  }
   private materialGuest(sender: WebContents): Surface {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     const descriptor = entry && this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
@@ -1147,7 +1151,6 @@ export class SurfaceService {
     }
     const contents = entry.view.webContents;
     if (!contents.isDestroyed()) {
-      contents.session.protocol.unhandle("df-plugin-ui");
       contents.session.webRequest.onBeforeRequest(null);
       contents.close();
     }

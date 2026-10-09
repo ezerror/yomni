@@ -135,6 +135,39 @@ try {
   await expect.poll(() => view("[...document.querySelectorAll('div.group')].some(x=>x.textContent?.includes('My Canvas'))"), { timeout: 5000 }).toBe(true);
   await view("[...document.querySelectorAll('div.group')].find(x=>x.textContent?.includes('My Canvas'))?.click()");
   await expect.poll(() => view("[...document.querySelectorAll('.react-flow__node')].some(x=>x.textContent?.includes('UI port question'))"), { timeout: 10000 }).toBe(true);
+  await view("location.reload()");
+  await expect.poll(() => view("[...document.querySelectorAll('.react-flow__node')].some(x=>x.textContent?.includes('UI port question'))"), { timeout: 20000 }).toBe(true);
+  await view("window.moderaPlugin.setTheme('dark')");
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme), { timeout: 10000 }).toBe('dark');
+  await expect.poll(() => view("document.documentElement.dataset.theme"), { timeout: 10000 }).toBe('dark');
+  await view("location.reload()");
+  await expect.poll(() => view("document.documentElement.dataset.theme"), { timeout: 10000 }).toBe('dark');
+  await expect.poll(() => view("[...document.querySelectorAll('.react-flow__node')].some(x=>x.textContent?.includes('UI port question'))"), { timeout: 20000 }).toBe(true);
+  await nav.getByRole('button', { name: '主页', exact: true }).click();
+  await nav.getByRole('button', { name: '思维画布', exact: true }).click();
+  await expect.poll(() => view("[...document.querySelectorAll('.react-flow__node')].some(x=>x.textContent?.includes('UI port question'))"), { timeout: 20000 }).toBe(true);
+  await expect.poll(() => view("document.documentElement.dataset.theme"), { timeout: 10000 }).toBe('dark');
+  await page.evaluate(async () => {
+    const key = 'modera.theme';
+    const preferences = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ ...preferences, mode: 'light' }));
+    await window.modera.app.setTheme('light');
+    window.dispatchEvent(new Event('modera:theme-change'));
+  });
+  await expect.poll(() => view("document.documentElement.dataset.theme"), { timeout: 10000 }).toBe('light');
+  await view("window.moderaPlugin.setTheme('dark')");
+  await expect.poll(() => view("document.documentElement.dataset.theme"), { timeout: 10000 }).toBe('dark');
+  await application.close();
+  application = await electron.launch({
+    args: [resolve('core/tests/desktop/bootstrap.mjs')],
+    env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_DEFAULT_CONFIG: resolve('core/config/default.yml'), ELECTRON_RENDERER_URL: '' },
+  });
+  const reopened = await application.firstWindow({ timeout: 30000 });
+  await expect(reopened.locator('.workspace')).toBeVisible();
+  await reopened.getByRole('button', { name: 'ThoughtDAG test', exact: true }).click();
+  await reopened.getByRole('navigation', { name: '工作台导航' }).getByRole('button', { name: '思维画布', exact: true }).click();
+  await expect.poll(() => view("[...document.querySelectorAll('.react-flow__node')].some(x=>x.textContent?.includes('UI port question'))"), { timeout: 20000 }).toBe(true);
+  await expect.poll(() => view("document.documentElement.dataset.theme"), { timeout: 10000 }).toBe('dark');
   if (!newCanvas) throw new Error('New independent canvas was not created');
   const unadaptedApi = await view("(async()=>{const paths=['/api/pdf-extract','/api/fetch-url','/api/judge','/api/tools','/api/runtime-providers','/api/probe-models','/api/approvals/example'];return Promise.all(paths.map(async path=>{try{const r=await fetch(path,{method:'POST',body:'{}'});return {path,status:r.status}}catch(e){return {path,error:String(e)}}}))})()");
   console.log(JSON.stringify({ baseline, media, model, modelCalls: requests.length, uiGeneratedNodes, followupEdges, sampleNodes, menu, mountList, mountedNodes, unadaptedApi, screenshot, tutorialScreenshot }));

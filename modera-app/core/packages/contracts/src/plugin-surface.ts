@@ -115,6 +115,7 @@ export interface PluginFrontendApi {
   onChanged(listener: () => void): () => void;
   /** Fires only when the host commits a new theme; registration returns a disposer. */
   onThemeChanged(listener: (theme: PluginSurfaceTheme) => void): () => void;
+  setTheme(mode: "system" | "light" | "dark"): Promise<void>;
   snapshot(): Promise<PluginSurfaceSnapshot>;
   action(id: string, value?: string): Promise<PluginSurfaceSnapshot>;
 }
