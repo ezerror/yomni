@@ -26,6 +26,26 @@ const resolve = (layers: CompositionLayer[], known = ["test.alpha"]) =>
   resolveComposition({ profile: "default", layers, known, fields });
 
 describe("composition resolution", () => {
+  it("allows retained settings for an explicitly disabled uninstalled plugin", () => {
+    const result = resolve([
+      layer("default", doc({ "test.alpha": { enabled: true } })),
+      layer("global", doc({ "test.alpha": { enabled: false, config: { label: "retained" } } })),
+    ], []);
+    expect(result.warnings).toEqual([]);
+    expect(requestedPlugins(result).size).toBe(0);
+    expect(result.plugins["test.alpha"]!.config.values.label).toBe("retained");
+  });
+
+  it("still reports missing plugins when a higher layer enables them", () => {
+    const result = resolve([
+      layer("global", doc({ "test.alpha": { enabled: false } })),
+      layer("overlay", doc({ "test.alpha": { enabled: true } })),
+    ], []);
+    expect(result.warnings).toContainEqual({
+      level: "default", message: '"test.alpha" is configured but not installed',
+    });
+  });
+
   it.each([true, false, null])("ignores project enablement for global plugins: %s", enabled => {
     const result = resolveComposition({
       profile: "default", known: ["test.alpha"], fields, granted: new Set(["test.alpha"]),

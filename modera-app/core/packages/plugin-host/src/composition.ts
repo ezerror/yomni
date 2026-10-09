@@ -220,7 +220,12 @@ export function resolveComposition(input: {
   }
 
   for (const id of named)
-    if (!input.known.includes(id))
+    // Uninstall leaves an explicit disable to mask shipped defaults and keeps
+    // package settings for reinstall. Neither is a missing active plugin.
+    if (
+      !input.known.includes(id) &&
+      enabledStacks.get(id)?.at(-1)?.value !== false
+    )
       warnings.push({
         level: "default",
         message: `"${id}" is configured but not installed`,
