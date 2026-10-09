@@ -1,4 +1,16 @@
 export { AGENT_RUNTIME_CONTRACT } from "@modera/contracts";
+export {
+  promptBlockKey,
+  serializePromptDocument,
+  PROMPT_GUIDANCE_HEADING,
+  PROMPT_PROJECT_HEADING,
+} from "@modera/contracts";
+export type {
+  PromptDocumentBlock,
+  PromptDocumentEdit,
+  PromptDocumentEditor,
+  PluginPromptDocumentsApi,
+} from "@modera/contracts";
 export type { Attachment, AttachmentExtraction } from "@modera/contracts";
 export type { PluginTerminalPort, TerminalAttachment, TerminalOutputEvent, TerminalExitEvent } from "@modera/contracts";
 export type { RunChangedFile, RunChangesSummary, RunChangesContext, RunChangesCapture, RunChangesContribution } from "@modera/contracts";

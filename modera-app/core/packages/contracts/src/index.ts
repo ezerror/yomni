@@ -29,6 +29,7 @@ export * from "./agent-runtime";
 export * from "./model-errors";
 
 export * from "./agent-contributions";
+export * from "./prompt-document";
 
 export * from "./connections";
 export * from "./composer";

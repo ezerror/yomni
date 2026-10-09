@@ -57,6 +57,12 @@ export interface ModelAdapter {
 }
 
 export interface AgentRuntimeDependencies {
+  readonly transformPromptDocument?: (
+    blocks: readonly import("./prompt-document").PromptDocumentBlock[],
+    request: PromptSectionRequest,
+  ) => Promise<
+    readonly import("./prompt-document").PromptDocumentBlock[] | undefined
+  >;
   readonly collectContext?: (
     request: ContextRequest,
   ) => Promise<readonly ContextSnippet[]>;
@@ -112,6 +118,7 @@ export type RecoveryKind = "transport" | "context" | "continuation";
 
 /** Host retains permission enforcement, approval and result ownership. */
 export interface AgentToolExecutor {
+  guidanceSources?(context: ToolContext): readonly { owner: string; text: string }[];
   definitions(context?: ToolContext): readonly ToolDefinition[];
   guidance(context: ToolContext): readonly string[];
   title(name: string): string;

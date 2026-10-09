@@ -441,6 +441,10 @@
   font: inherit;
 }
 
+.desktop-settings-ui .settings-content.plugin-settings-wide {
+  width: 100%;
+  max-width: none;
+}
 .settings-content.plugin-settings-content {
   padding: 0;
   overflow: hidden;

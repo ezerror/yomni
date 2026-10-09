@@ -13,6 +13,7 @@ import { ToolRegistry } from "./tool-registry";
 import { SkillRegistry } from "./skill-registry";
 import { ContextRegistry } from "./context-registry";
 import { PromptSectionRegistry } from "./prompt-section-registry";
+import { PromptDocumentRegistry } from "./prompt-document-registry";
 import { RunChangesRegistry } from "./run-changes-registry";
 interface Entry extends PluginRuntimeEntry {
   validateSkillSource?: NonNullable<
@@ -36,6 +37,8 @@ export class AgentContributions implements PluginRuntimeExtension {
     "skills",
     "contextProviders",
     "promptSections",
+    "promptPolicy",
+    "promptEditor",
     "runCompleted",
     "observationSchedule",
     "sessionDeleted",
@@ -53,6 +56,7 @@ export class AgentContributions implements PluginRuntimeExtension {
   readonly skills: SkillRegistry;
   readonly contextRegistry: ContextRegistry;
   readonly promptSections: PromptSectionRegistry;
+  readonly promptDocuments: PromptDocumentRegistry;
   readonly runChanges: RunChangesRegistry;
   constructor(
     private readonly tools: ToolRegistry,
@@ -71,6 +75,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     this.runChanges = new RunChangesRegistry(isAvailable);
     this.contextRegistry = new ContextRegistry(isAvailable);
     this.promptSections = new PromptSectionRegistry(isAvailable);
+    this.promptDocuments = new PromptDocumentRegistry(isAvailable);
     this.skills = new SkillRegistry(
       tools,
       (id, project) => this.isAvailable(id, project),
@@ -284,6 +289,36 @@ export class AgentContributions implements PluginRuntimeExtension {
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
     return {
+      ...(entry.source.manifest.permissions.includes("prompts.read")
+        ? {
+            promptDocuments: {
+              inspect: async (request: {
+                projectId?: string;
+                signal: AbortSignal;
+              }) => {
+                if (
+                  !this.isAvailable(id, request.projectId) ||
+                  controller.signal.aborted
+                )
+                  throw new Error("Prompt inspection unavailable");
+                if (!this.promptDocuments.preview)
+                  throw new Error("Prompt inspection host unavailable");
+                const signal = AbortSignal.any([
+                  request.signal,
+                  controller.signal,
+                  AbortSignal.timeout(5000),
+                ]);
+                const result = await cancellable(
+                  this.promptDocuments.preview({ ...request, signal }),
+                  signal,
+                );
+                if (!this.isAvailable(id, request.projectId))
+                  throw new Error("Prompt inspection unavailable");
+                return result;
+              },
+            },
+          }
+        : {}),
       ...(this.requestObservation &&
       entry.source.manifest.permissions.includes("runs.observe") &&
       entry.source.manifest.permissions.includes("models.generate")
@@ -348,6 +383,17 @@ export class AgentContributions implements PluginRuntimeExtension {
     const entry = source as Entry;
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
+    if (contributions?.promptPolicy)
+      entry.disposers.push(
+        this.promptDocuments.registerPolicy(id, contributions.promptPolicy),
+      );
+    if (contributions?.promptEditor) {
+      if (!entry.source.manifest.permissions.includes("prompts.write"))
+        throw new Error("Prompt editing requires prompts.write");
+      entry.disposers.push(
+        this.promptDocuments.registerEditor(id, contributions.promptEditor),
+      );
+    }
     if (contributions?.runChanges) {
       if (!entry.source.manifest.permissions.includes("workspace.read"))
         throw new Error("Run changes require workspace.read");

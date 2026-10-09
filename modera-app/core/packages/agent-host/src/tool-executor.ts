@@ -96,12 +96,16 @@ export class ToolExecutor implements AgentToolExecutor {
   }
 
   guidance(context: ToolContext): readonly string[] {
+    return this.guidanceSources(context).map(item => item.text);
+  }
+
+  guidanceSources(context: ToolContext): readonly { owner: string; text: string }[] {
     const owners = new Set(
       this.available(context).map((item) => item.ownerPluginId),
     );
     return [...owners].sort().flatMap((owner) => {
       const guidance = this.registry.guidance(owner);
-      return guidance ? [guidance] : [];
+      return guidance ? [{ owner, text: guidance }] : [];
     });
   }
 

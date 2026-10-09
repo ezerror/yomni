@@ -304,6 +304,9 @@ export class PluginService {
         projectId,
         config: this.config.read(id, projectId),
         fields: source.manifest.config ?? {},
+        ...(source.manifest.permissions.includes("prompts.read") ? {
+          pluginNames: Object.fromEntries(this.runtime.list().map(({ manifest }) => [manifest.id, localizeMetadata(manifest, locale).name])),
+        } : {}),
         enabled: this.runtime.available(id, projectId ?? undefined),
       },
     };
@@ -512,6 +515,74 @@ export class PluginService {
         ),
       ],
     );
+    this.runtime.agent.promptDocuments.preview = async (request) => {
+      const binding = this.resolved(request.projectId)?.serviceBindings?.host
+        ?.agent;
+      const base = binding
+        ? this.runtime.agent.promptDocuments.policy(
+            binding.provider,
+            request.projectId,
+          )
+        : undefined;
+      if (!base)
+        throw new Error(
+          "The selected Agent does not publish an editable system policy",
+        );
+      const workspacePath = request.projectId
+        ? this.options
+            .projects?.()
+            .find((project) => project.id === request.projectId)?.path
+        : undefined;
+      const context = {
+        ...request,
+        ...(workspacePath ? { workspacePath } : {}),
+        sessionId: "prompt-preview",
+        runId: "prompt-preview",
+      };
+      const owners = new Set(
+        registry
+          .entries()
+          .filter(
+            (tool) =>
+              registry.enabled(tool.contribution.definition.id) &&
+              this.runtime.available(tool.ownerPluginId, request.projectId) &&
+              tool.contribution.definition.requiredPermissions.every(
+                (permission) =>
+                  this.sources
+                    .get(tool.ownerPluginId)
+                    ?.manifest.permissions.includes(permission),
+              ),
+          )
+          .map((tool) => tool.ownerPluginId),
+      );
+      const guidance: import("@modera/contracts").PromptDocumentBlock[] = [
+        ...owners,
+      ]
+        .sort()
+        .flatMap((owner) => {
+          const text = registry.guidance(owner);
+          return text
+            ? [
+                {
+                  owner,
+                  id: "agentGuidance",
+                  kind: "guidance" as const,
+                  source: "plugin.json",
+                  text,
+                },
+              ]
+            : [];
+        });
+      const sections = await this.runtime.promptSections.collect(context);
+      return [
+        base,
+        ...guidance,
+        ...sections.map((section) => ({
+          ...section,
+          kind: "project" as const,
+        })),
+      ];
+    };
   }
   async initialize(): Promise<void> {
     await this.config.initialize();
@@ -935,7 +1006,20 @@ export class PluginService {
     serviceAgentFactory(
       this.runtime.services,
       (projectId) => this.resolved(projectId)?.serviceBindings?.host?.agent,
-    )(dependencies);
+    )({
+      ...dependencies,
+      transformPromptDocument: async (blocks, request) => {
+        if (!this.runtime.agent.promptDocuments.hasEditor(request.projectId))
+          return dependencies.transformPromptDocument?.(blocks, request);
+        const transformed = await this.runtime.agent.promptDocuments.transform(
+          blocks,
+          request,
+        );
+        return dependencies.transformPromptDocument
+          ? dependencies.transformPromptDocument(transformed, request)
+          : transformed;
+      },
+    });
 
   /** Inspect the resolved composition, including provenance, for `dump`. */
   dump(projectId?: string): unknown {

@@ -1026,6 +1026,9 @@ export class SurfaceService {
         .some((item) => item.id === entry.owner)
     )
       throw new Error("Settings unavailable");
+    if (page.startsWith("plugin-details:") &&
+      !this.plugins.list(entry.projectId).plugins.some(item => item.manifest.id === page.slice("plugin-details:".length)))
+      throw new Error("Plugin unavailable");
     entry.parent.webContents.send("surfaces:open-settings", {
       id: entry.owner,
       page,

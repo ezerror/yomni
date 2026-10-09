@@ -10,6 +10,10 @@ import type {
 } from "./plugins";
 /** Optional Agent domain contributions. Installed by the Agent host adapter, not the generic substrate. */
 export interface AgentPluginContributions {
+  /** The runtime provider publishes its default policy for inspection. */
+  readonly promptPolicy?: { readonly id: string; readonly text: string };
+  /** Privileged, source-addressed user overrides. Requires prompts.write. */
+  readonly promptEditor?: import("./prompt-document").PromptDocumentEditor;
   /** Read-only queue timing metadata, scoped by the host; requires runs.observe. */
   readonly observationSchedule?: (
     items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
@@ -33,6 +37,7 @@ export interface AgentPluginContributions {
   readonly tools?: readonly ToolContribution[];
 }
 export interface AgentPluginContext {
+  readonly promptDocuments?: import("./prompt-document").PluginPromptDocumentsApi;
   readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
   requestObservation?(
     context: ToolContext,

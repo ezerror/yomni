@@ -26,14 +26,16 @@ import { pluginApi, pluginMarketApi, pluginRevisionApi } from "../../../app/plug
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
   projectId,
+  initialPluginId,
 }: {
   projectId: string;
+  initialPluginId?: string | undefined;
 }): React.JSX.Element {
   const [page, setPage] = useState<"installed" | "discover" | "updates">(
     "installed",
   );
   const { i18n } = useTranslation();
-  const [manageId, setManageId] = useState<string>();
+  const [manageId, setManageId] = useState<string | undefined>(initialPluginId);
   const zh = i18n.language.startsWith("zh");
   return (
     <div className="plugin-settings-view">

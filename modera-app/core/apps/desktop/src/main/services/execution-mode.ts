@@ -40,6 +40,7 @@ export function planningExecutor(executor: AgentToolExecutor, initialApproved = 
     isApproved: () => approved,
     definitions: (context?: ToolContext): readonly ToolDefinition[] => executor.definitions(context).filter(tool => allowed(tool.id)),
     guidance: (context) => executor.guidance(context),
+    ...(executor.guidanceSources ? { guidanceSources: (context: ToolContext) => executor.guidanceSources!(context) } : {}),
     title: (name) => executor.title(name),
     completedCall: (sessionId, callId) => executor.completedCall(sessionId, callId),
     execute: async (call: ToolCall, context: ToolContext, maxResultBytes?: number) => {

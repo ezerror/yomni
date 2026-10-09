@@ -104,6 +104,7 @@ export interface PluginFrontendApi {
     publish(input: import("./notifications").NotificationInput): Promise<import("./notifications").NotificationRecord>;
     update(id: string, patch: Partial<Pick<import("./notifications").NotificationInput, "title" | "body" | "pending">>): Promise<void>;
   };
+  /** Opens this plugin's settings; `plugin-details:<installed-plugin-id>` opens the host plugin detail page. */
   openSettings(page?: string): Promise<void>;
   /** User navigation only; host validates the destination belongs to this surface's project. */
   openConversation(sessionId: string): Promise<void>;

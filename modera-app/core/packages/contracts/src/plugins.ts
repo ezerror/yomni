@@ -6,6 +6,8 @@ export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
   | "host.inject"
+  | "prompts.read"
+  | "prompts.write"
   | "plugins.manage"
   | "history.read"
   | "runs.observe"

@@ -10,6 +10,7 @@ profiles:
     plugins:
       modera.default-agent: { enabled: true }
       modera.instructions: { enabled: false }
+      modera.prompt-manager: { enabled: true }
       modera.interaction: { enabled: true }
       modera.file-manager: { enabled: true }
       modera.workspace: { enabled: true }

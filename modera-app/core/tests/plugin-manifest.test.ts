@@ -3,16 +3,49 @@ import { parsePluginManifest } from "@modera/plugin-host";
 
 describe("plugin manifest", () => {
   it("accepts a portable settings group and rejects unknown groups", () => {
-    const base = { apiVersion: 1, id: "example.settings", name: "Settings", version: "1.0.0", main: "index.cjs", permissions: [], frontends: { settings: { root: "dist/ui", entry: "index.html" } } };
-    expect(parsePluginManifest({ ...base, settings: { title: "Usage", frontend: "settings", group: "statistics" } }).settings?.group).toBe("statistics");
-    expect(() => parsePluginManifest({ ...base, settings: { title: "Usage", frontend: "settings", group: "special" } })).toThrow();
+    const base = {
+      apiVersion: 1,
+      id: "example.settings",
+      name: "Settings",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: [],
+      frontends: { settings: { root: "dist/ui", entry: "index.html" } },
+    };
+    expect(
+      parsePluginManifest({
+        ...base,
+        settings: { title: "Usage", frontend: "settings", group: "statistics" },
+      }).settings?.group,
+    ).toBe("statistics");
+    expect(() =>
+      parsePluginManifest({
+        ...base,
+        settings: { title: "Usage", frontend: "settings", group: "special" },
+      }),
+    ).toThrow();
   });
   it("validates activation scope separately from configuration scope", () => {
-    const manifest = { apiVersion: 1, id: "example.scopes", name: "Scopes", version: "1.0.0", main: "index.cjs", permissions: [] };
+    const manifest = {
+      apiVersion: 1,
+      id: "example.scopes",
+      name: "Scopes",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: [],
+    };
     for (const activationScope of ["global", "scoped"])
-      expect(parsePluginManifest({ ...manifest, activationScope, configScope: "scoped" }).activationScope).toBe(activationScope);
+      expect(
+        parsePluginManifest({
+          ...manifest,
+          activationScope,
+          configScope: "scoped",
+        }).activationScope,
+      ).toBe(activationScope);
     expect(parsePluginManifest(manifest).activationScope).toBeUndefined();
-    expect(() => parsePluginManifest({ ...manifest, activationScope: "project" })).toThrow();
+    expect(() =>
+      parsePluginManifest({ ...manifest, activationScope: "project" }),
+    ).toThrow();
   });
   it("accepts an explicit API version and permission list", () => {
     expect(
@@ -128,6 +161,32 @@ it("requires a declared frontend and explicit host.inject grant for host code", 
     parsePluginManifest({
       ...base,
       hostInjection: { frontend: "assets", script: "../escape.js" },
+    }),
+  ).toThrow();
+});
+
+it("keeps ordinary settings pages standard and permits an explicit wide opt-in", () => {
+  const base = {
+    apiVersion: 1,
+    id: "example.document",
+    name: "Document",
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: [],
+    frontends: { settings: { root: "dist/ui", entry: "index.html" } },
+    settings: { title: "Document", frontend: "settings" },
+  };
+  expect(parsePluginManifest(base).settings?.width).toBeUndefined();
+  expect(
+    parsePluginManifest({
+      ...base,
+      settings: { ...base.settings, width: "wide" },
+    }).settings?.width,
+  ).toBe("wide");
+  expect(() =>
+    parsePluginManifest({
+      ...base,
+      settings: { ...base.settings, width: "2000px" },
     }),
   ).toThrow();
 });

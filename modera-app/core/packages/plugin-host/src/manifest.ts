@@ -5,6 +5,8 @@ import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
 
 const permissionSchema = z.enum([
   "host.inject",
+  "prompts.read",
+  "prompts.write",
   "plugins.manage",
   "history.read",
   "runs.observe",
@@ -138,6 +140,7 @@ const manifestSchema = z.object({
     .object({
       group: z.enum(["workspace", "connections", "statistics"]).optional(),
       waitForReady: z.boolean().optional(),
+      width: z.enum(["standard", "wide"]).optional(),
       title: z.string().min(1).max(200),
       frontend: z.string().min(1).max(50),
       locales: locales.optional(),

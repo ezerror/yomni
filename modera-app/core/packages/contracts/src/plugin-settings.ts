@@ -1,6 +1,8 @@
 import type { MetadataLocales } from "./localization";
 import type { PluginConfigSnapshot, PluginConfigValues } from "./plugin-config";
 export interface PluginSettingsDefinition {
+  /** Opt in to a full-width settings surface; omitted pages keep the standard width. */
+  width?: "standard" | "wide";
   /** Sidebar placement for this page. Defaults to workspace. */
   group?: "workspace" | "connections" | "statistics";
   /** Keep the native surface hidden until frontend.ready() signals its first content commit. */

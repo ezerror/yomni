@@ -237,7 +237,7 @@ export function SettingsPage({
         <div
           className={
             section.startsWith("plugin:")
-              ? "settings-content plugin-settings-content"
+              ? `settings-content plugin-settings-content${selected?.width === "wide" ? " plugin-settings-wide" : ""}`
               : section === "plugins"
                 ? "settings-content settings-content-ui plugin-manager-content"
               : section === "general" ||
@@ -273,7 +273,7 @@ export function SettingsPage({
               <p role="alert">{error}</p>
             ) : null
           ) : section === "plugins" ? (
-            <PluginSettingsPage key={projectId} projectId={projectId} />
+            <PluginSettingsPage key={`${projectId}:${initialPage ?? ""}`} projectId={projectId} initialPluginId={initialPage?.startsWith("plugin-details:") ? initialPage.slice("plugin-details:".length) : undefined} />
           ) : section === "notifications" ? (
             <NotificationSettings />
           ) : section === "theme" ? (

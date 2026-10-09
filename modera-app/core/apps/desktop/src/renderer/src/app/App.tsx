@@ -130,7 +130,7 @@ function ProjectApp({
     () =>
       window.modera.surfaces.onOpenSettings((value) => {
         setSettingsPage(value.page);
-        setSettings(`plugin:${value.id}`);
+        setSettings(value.page.startsWith("plugin-details:") ? "plugins" : `plugin:${value.id}`);
       }),
     [],
   );
