@@ -239,7 +239,7 @@ export interface DesktopApi {
     ): Promise<HostResult<readonly ConversationSummary[]>>;
     search(projectIds: readonly string[], query: string): Promise<HostResult<readonly import("./session").ConversationSearchResult[]>>;
     /** Allocates an unsaved draft; the first user message commits it. */
-    create(projectId: string | null): Promise<HostResult<Conversation>>;
+    create(projectId: string | null, options?: { hidden?: boolean }): Promise<HostResult<Conversation>>;
     get(id: SessionId): Promise<HostResult<Conversation | null>>;
     update(
       id: SessionId,

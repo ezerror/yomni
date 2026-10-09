@@ -51,6 +51,7 @@ export function ConversationList({
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<SessionId | null>(null);
   const [selecting, setSelecting] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
   const [selected, setSelected] = useState<Set<SessionId>>(new Set());
   const [deleting, setDeleting] = useState<SessionId[] | null>(null);
   useEffect(() => {
@@ -62,8 +63,8 @@ export function ConversationList({
     setSelecting(false);
     setEditing(null);
     setError("");
-  }, [archived, scopeLabel]);
-  const groups = groupConversations(items, archived, now);
+  }, [archived, showHidden, scopeLabel]);
+  const groups = groupConversations(items.filter(item => showHidden ? item.hidden === true : item.hidden !== true), archived, now);
   const visibleIds = groups.flatMap((group) =>
     group.items.map((item) => item.id),
   );
@@ -132,6 +133,10 @@ export function ConversationList({
     );
   }
   function act(item: ConversationSummary, action: ConversationAction): void {
+    if (action === "hide") {
+      void onUpdate(item.id, { hidden: !item.hidden }).catch(cause => setError(String(cause)));
+      return;
+    }
     if (action === "rename") {
       setEditing(item.id);
       return;
@@ -145,6 +150,7 @@ export function ConversationList({
           scopeControl={scopeControl}
           scopeLabel={scopeLabel}
           archived={archived}
+          showHidden={showHidden}
           selecting={selecting}
           count={selectedIds.length}
           allSelected={
@@ -152,6 +158,7 @@ export function ConversationList({
           }
           busy={busy}
           onArchiveView={() => onArchiveView(!archived)}
+          onHiddenView={() => setShowHidden(value => !value)}
           onSelectMode={() => {
             setEditing(null);
             setSelected(new Set());

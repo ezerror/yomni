@@ -141,11 +141,12 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     contextInput?: string,
     draftBinding?: import("@modera/contracts").NativeComposerDraftBinding,
     executionMode: import("@modera/contracts").StartRunInput["executionMode"] = "default",
+    hidden = false,
   ): Promise<{ sessionId: string; runId: string }> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
     const newSession = !activeRef.current || (!activeRef.current.messages.length && !activeRef.current.scheduledSource);
-    if (newSession && !draftBinding && executionMode === "default") {
+    if (newSession && !hidden && !draftBinding && executionMode === "default") {
       const handlers = (await window.modera.composer.list(projectId)).filter(item => item.handlesSubmit);
       for (const handler of handlers) {
         const receipt = await window.modera.composer.call({ projectId, id: handler.id, operation: "submit", request: { locale: document.documentElement.lang || "zh-CN", query: content, selection, attachmentIds, ...(contextMode ? { contextMode } : {}), ...(contextInput !== undefined ? { contextInput } : {}) } });
@@ -162,7 +163,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     }
     const target =
       activeRef.current ??
-      (await conversationApi.create(projectId));
+      (await conversationApi.create(projectId, hidden ? { hidden: true } : undefined));
     const started = await runApi.start({
       projectId,
       sessionId: target.id,

@@ -105,6 +105,7 @@ export interface ConversationSummary {
   readonly projectId: string;
   readonly pinned?: boolean;
   readonly archived?: boolean;
+  readonly hidden?: boolean;
   /** Tombstone prevents late run results from resurrecting removed conversations. */
   readonly deletedAt?: string;
   readonly id: SessionId;
@@ -125,6 +126,7 @@ export interface ConversationPatch {
   readonly title?: string;
   readonly pinned?: boolean;
   readonly archived?: boolean;
+  readonly hidden?: boolean;
 }
 
 export interface Conversation extends ConversationSummary {

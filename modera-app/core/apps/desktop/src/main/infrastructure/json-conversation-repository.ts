@@ -182,6 +182,7 @@ export class JsonConversationRepository implements ConversationRepository {
       ...(conversation.archived !== undefined
         ? { archived: conversation.archived }
         : {}),
+      ...(conversation.hidden !== undefined ? { hidden: conversation.hidden } : {}),
       ...(conversation.deletedAt ? { deletedAt: conversation.deletedAt } : {}),
       id: conversation.id,
       title: conversation.title,

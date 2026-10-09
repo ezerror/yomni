@@ -8,6 +8,8 @@ import {
   Pin,
   PinOff,
   Trash2,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
@@ -16,7 +18,7 @@ import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
 import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 
-export type ConversationAction = "pin" | "archive" | "rename" | "delete";
+export type ConversationAction = "pin" | "archive" | "rename" | "hide" | "delete";
 interface Props {
   readonly projectLabel?: string | undefined;
   readonly background?: readonly BackgroundTask[];
@@ -65,6 +67,7 @@ export function ConversationRow({
       label: item.archived ? "restore" : "archive",
       Icon: item.archived ? ArchiveRestore : Archive,
     },
+    { action: "hide", label: item.hidden ? "unhide" : "hide", Icon: item.hidden ? Eye : EyeOff },
     { action: "delete", label: "delete", Icon: Trash2 },
   ] as const;
   const content = (

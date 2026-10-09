@@ -263,9 +263,10 @@ export function registerIpc(
       );
     }),
   );
-  ipcMain.handle("conversations:create", (_event, input: unknown) =>
+  ipcMain.handle("conversations:create", (_event, input: unknown, options: unknown) =>
     hostIpcResult(async () => {
-      const conversation = await conversations.create(input === null ? "independent" : projectId(input));
+      const parsed = z.object({ hidden: z.boolean().optional() }).strict().optional().parse(options);
+      const conversation = await conversations.create(input === null ? "independent" : projectId(input), parsed?.hidden === true ? { hidden: true } : undefined);
       await projects.ensureWorkspace(conversation.projectId, conversation.id);
       return conversation;
     }),

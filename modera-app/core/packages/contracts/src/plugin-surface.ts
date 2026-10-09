@@ -22,6 +22,7 @@ export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
 export interface NativeConversationInput {
   workspaceKey: string;
   content: string;
+  hidden?: boolean;
   modelId?: string;
   reasoningEffort?: ReasoningEffort;
   contextInput?: string;
