@@ -375,6 +375,11 @@ const api: DesktopApi = {
       return () => ipcRenderer.removeListener("runs:event", handler);
     },
   },
+  network: {
+    snapshot: () => ipcRenderer.invoke("network:snapshot"),
+    save: (settings) => ipcRenderer.invoke("network:save", settings),
+    test: (settings) => ipcRenderer.invoke("network:test", settings),
+  },
 };
 
 contextBridge.exposeInMainWorld("modera", api);

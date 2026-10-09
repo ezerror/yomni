@@ -84,6 +84,8 @@ import { RevisionPreviewRunner } from "./plugins/revision-preview";
 import { NotificationStore } from "./notifications/notification-store";
 import { NotificationService } from "./notifications/notification-service";
 import { NotificationHost } from "./notifications/notification-host";
+import { NetworkProxyService } from "./network/network-proxy-service";
+import { registerNetworkIpc } from "./ipc/register-network-ipc";
 
 async function trustedShippedPlugins(root: string, configFile: string) {
   const config = parse(await readFile(configFile, "utf8"));
@@ -166,6 +168,13 @@ function createWindow(): BrowserWindow {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
+  // Apply the outbound proxy before any window, fetch, or CLI child exists so
+  // the whole host (renderer, main fetch, codex/claude/acp children) shares it.
+  const networkProxy = new NetworkProxyService(
+    join(dataPath, "network-proxy.json"),
+  );
+  await networkProxy.initialize();
+  registerNetworkIpc(networkProxy);
   const notificationStore = new NotificationStore(join(dataPath, "system-notifications.json"));
   await notificationStore.initialize();
   const notifications = new NotificationService(notificationStore);

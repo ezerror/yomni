@@ -37,3 +37,4 @@ export * from "./plugin-scheduling";
 export * from "./plugin-delegation";
 export * from "./plugin-database";
 export * from "./notifications";
+export * from "./network-proxy";

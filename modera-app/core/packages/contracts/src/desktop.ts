@@ -315,4 +315,13 @@ export interface DesktopApi {
     cancel(runId: RunId): Promise<HostResult<boolean>>;
     onEvent(listener: (event: RunEvent) => void): () => void;
   };
+  readonly network: {
+    snapshot(): Promise<import("./network-proxy").NetworkProxySnapshot>;
+    save(
+      settings: import("./network-proxy").NetworkProxySettings,
+    ): Promise<import("./network-proxy").NetworkProxySettings>;
+    test(
+      settings: import("./network-proxy").NetworkProxySettings,
+    ): Promise<import("./network-proxy").NetworkProxyTestResult>;
+  };
 }

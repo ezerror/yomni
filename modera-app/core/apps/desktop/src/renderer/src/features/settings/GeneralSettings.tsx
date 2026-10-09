@@ -2,6 +2,7 @@ import { preferenceKey } from "../../app/preference-storage";
 import { ToolApprovalSettings } from "./ToolApprovalSettings";
 import { useApprovalMode } from "./useApprovalMode";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
+import { NetworkSettings } from "./NetworkSettings";
 import { useTranslation } from "react-i18next";
 import { Select } from "@modera/ui";
 import {
@@ -85,6 +86,7 @@ export function GeneralSettings(): React.JSX.Element {
           <ToolApprovalSettings />
         </SettingsPanel>
       </SettingsColumns>
+      <NetworkSettings />
       <FullAccessConfirmation open={approval.confirmFull} busy={approval.busy} error={approval.error} onCancel={approval.cancelFull} onConfirm={() => void approval.approveFull()} />
     </SettingsPage>
   );

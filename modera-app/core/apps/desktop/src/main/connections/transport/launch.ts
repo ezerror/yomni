@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
+import { childProxyEnv } from "../../network/network-proxy-state";
 import { toolchainDirs } from "./toolchain-dirs";
 
 function file(path: string) {
@@ -86,7 +87,10 @@ export function spawnCli(
   args: readonly string[],
   options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ) {
-  const launch = resolveLaunch(executable, options.env);
+  // Every CLI child (codex/claude/acp) inherits the configured outbound proxy
+  // here, so a sandboxed child that only speaks HTTP cannot silently bypass it.
+  const env = childProxyEnv(options.env ?? process.env);
+  const launch = resolveLaunch(executable, env);
   const child = spawn(launch.executable, [...launch.args, ...args], {
     shell: false,
     detached: process.platform !== "win32",
