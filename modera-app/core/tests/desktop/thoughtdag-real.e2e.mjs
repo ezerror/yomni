@@ -38,8 +38,9 @@ try {
     if (!view) throw new Error('ThoughtDAG view unavailable');
     return view.executeJavaScript("fetch('/api/stream',{method:'POST',body:JSON.stringify({messages:[{role:'user',content:'Reply with exactly THOUGHTDAG_OK.'}]})}).then(async r=>({ok:r.ok,text:await r.text()}))");
   });
-  if (!reply.ok || !reply.text.includes('THOUGHTDAG_OK')) throw new Error(`Unexpected model response: ${reply.text.slice(0, 300)}`);
-  console.log('Real DeepSeek request through Modera ThoughtDAG bridge passed');
+  const chunks = reply.text.split('\n').filter(line => line.startsWith('data: {')).map(line => JSON.parse(line.slice(6))).filter(frame => typeof frame.text === 'string').map(frame => frame.text);
+  if (!reply.ok || chunks.join('').trim() !== 'THOUGHTDAG_OK' || !reply.text.includes('data: [DONE]')) throw new Error(`Unexpected model response: ${reply.text.slice(0, 300)}`);
+  console.log(`Real DeepSeek request through Modera ThoughtDAG bridge passed (${chunks.length} text chunks)`);
 } finally {
   await application?.close();
 }
