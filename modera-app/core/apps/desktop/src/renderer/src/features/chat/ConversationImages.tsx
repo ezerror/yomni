@@ -10,7 +10,6 @@ export function ConversationImages({ calls, results, running, zh }: { calls: rea
     const size = typeof input?.size === "string" ? input.size : undefined;
     return <div className="conversation-image-result" key={call.id}>
       {result ? result.images.map((image, index) => <GeneratedImage key={index} image={image} path={result.path} zh={zh} prompt={prompt} />) : <ImageGenerationFrame status={message ? "error" : running ? "generating" : "interrupted"} zh={zh} prompt={prompt} size={size} />}
-      {message && !result && <p className="image-generation-error">{message.content.slice(0, 1000)}</p>}
     </div>;
   })}</>;
 }

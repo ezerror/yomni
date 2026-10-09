@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentRuntime, ChatMessage, ToolContext } from "@modera/contracts";
-import { imagePath, imageType, type ImageRequest } from "./image-generation";
+import { imageReferencePath, imageType, type ImageRequest } from "./image-generation";
 import { readExactFile } from "../infrastructure/read-exact-file";
 
 /** References are validated by the host and snapshotted before the CLI can read them. */
@@ -30,7 +30,7 @@ export async function codexImageTask(
         if (!attachment || !/^attachment:[0-9a-f-]{36}$/.test(ref)) throw new Error("IMAGE_ATTACHMENT_UNAVAILABLE");
         bytes = await attachment(ref.slice(11), context);
       } else {
-        const handle = await open(await imagePath(context.workspacePath, ref), "r");
+        const handle = await open(await imageReferencePath(context.workspacePath, ref), "r");
         try {
           const stat = await handle.stat();
           if (!stat.isFile() || stat.size > 25 * 1024 * 1024) throw new Error("IMAGE_REFERENCE_INVALID");

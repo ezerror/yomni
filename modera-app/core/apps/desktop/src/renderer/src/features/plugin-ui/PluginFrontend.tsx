@@ -177,6 +177,12 @@ export function PluginFrontend({
         });
     };
     const onScroll = schedule;
+    const modalObserver = new MutationObserver(records => {
+      if (records.some(record => record.type === "attributes" || [...record.addedNodes, ...record.removedNodes].some(node =>
+        node instanceof Element && (node.matches('dialog, [aria-modal="true"]') || node.querySelector('dialog, [aria-modal="true"]')),
+      ))) schedule();
+    });
+    modalObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "aria-modal"] });
     const observer = new MutationObserver(schedule);
     for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) observer.observe(ancestor, {
       attributes: true,
@@ -212,6 +218,7 @@ export function PluginFrontend({
       clearTimeout(recoveryTimer);
       unsubscribe();
       document.removeEventListener("pointerdown", schedule, true);
+      modalObserver.disconnect();
       observer.disconnect();
       resizeObserver.disconnect();
       cancelAnimationFrame(frame);

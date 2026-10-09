@@ -1,3 +1,7 @@
+import { open } from "node:fs/promises";
+import { isAbsolute, relative } from "node:path";
+import { imagePath, imageReferencePath } from "../plugins/image-generation";
+import { readExactFile } from "../infrastructure/read-exact-file";
 import { registerModelIpc } from "./register-model-ipc";
 import type { AttachmentService } from "../extensions/attachment-service";
 import {
@@ -5,6 +9,7 @@ import {
   BrowserWindow,
   ipcMain,
   nativeTheme,
+  nativeImage,
   type IpcMainInvokeEvent,
 } from "electron";
 import { z } from "zod";
@@ -205,6 +210,29 @@ export function registerIpc(
     const ids = [...new Set(request.projectIds.map(projectId))];
     return searchConversations(conversations, historyIndex, ids, request.query);
   }));
+  ipcMain.handle("attachments:local-image", async (event, input: unknown) => {
+    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    const value = z.object({ projectId: z.string().min(1).max(200), sessionId: z.string().uuid(), path: z.string().min(1).max(2000) }).strict().parse(input);
+    if (!/\.(png|jpe?g|webp|gif|bmp)$/i.test(value.path)) return null;
+    const workspace = await conversationWorkspace(projects, conversations, projectId(value.projectId), value.sessionId);
+    if (!workspace.path) return null;
+    let target: string;
+    if (isAbsolute(value.path)) {
+      try { target = await imagePath(workspace.path, relative(workspace.path, value.path)); }
+      catch { target = await imageReferencePath(workspace.path, value.path); }
+    } else target = await imagePath(workspace.path, value.path.replace(/^\.\//, ""));
+    const handle = await open(target, "r");
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > 25 * 1024 * 1024) return null;
+      const bytes = await readExactFile(handle, info.size, "Image changed while reading");
+      const image = nativeImage.createFromBuffer(bytes);
+      if (image.isEmpty()) return null;
+      const size = image.getSize();
+      const scale = Math.min(1, 1800 / size.width, 1400 / size.height);
+      return image.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) }).toDataURL();
+    } finally { await handle.close(); }
+  });
   ipcMain.handle("conversations:workspace", (event, input: unknown) => hostIpcResult(async () => {
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new HostError("INVALID_STATE", "conversation-workspace", "Conversation workspace requires the host window", false);
     const value = z.object({ projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional() }).strict().parse(input);

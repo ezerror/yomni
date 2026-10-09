@@ -1,3 +1,4 @@
+import { configureImageArtifacts } from "./plugins/image-generation";
 import { modelEfforts } from "@modera/model-catalog";
 import {
   cliFileResolver,
@@ -170,6 +171,7 @@ function createWindow(): BrowserWindow {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
+  configureImageArtifacts(dataPath);
   // Apply the outbound proxy before any window, fetch, or CLI child exists so
   // the whole host (renderer, main fetch, codex/claude/acp children) shares it.
   const networkProxy = new NetworkProxyService(

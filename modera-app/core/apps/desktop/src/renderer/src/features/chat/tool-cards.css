@@ -704,10 +704,6 @@
 .modera-plan-approval-approve { border: 1px solid var(--mu-ink); background: var(--mu-ink); color: var(--mu-page); }
 .modera-plan-approval-approve:hover:not(:disabled) { opacity: .86; }
 @media (max-width: 600px) { .modera-plan-approval-footer { align-items: stretch; flex-direction: column; } .modera-plan-approval-actions { justify-content: flex-end; } }
-.generated-image > button:first-child { border: 0; padding: 0; background: transparent; cursor: zoom-in; }
-.generated-image figcaption { font-size: 12px; overflow-wrap: anywhere; }
-.generated-image-preview { position: fixed; inset: 0; z-index: 1000; background: #000d; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-.generated-image-preview img { max-width: 95vw; max-height: 85vh; object-fit: contain; }
 
 .conversation-image-result { margin: 20px 0; max-width: 440px; }
 .generated-image { margin: 0; max-width: 440px; }
@@ -720,11 +716,24 @@
 .image-generation-status { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 500; }
 .image-generation-mark { display: inline-block; animation: image-generation-spin 2.4s ease-in-out infinite; }
 .image-generation-prompt { font-size: 12px; color: var(--mu-muted, #65748a); margin: 4px 0 8px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.image-generation-empty { height: 140px; display: grid; place-items: center; font-size: 32px; color: var(--mu-muted, #65748a); }
-.image-generation-error { font-size: 12px; overflow-wrap: anywhere; }
 .image-generation-frame[data-state="error"] .image-generation-status { color: var(--mu-danger, #c43b48); }
-.generated-image figcaption { color: var(--mu-muted, #65748a); margin: 6px 0 10px; }
-.generated-image > a, .generated-image > button { display: inline-flex; min-height: 34px; align-items: center; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--mu-line, #dce1e9); background: transparent; color: inherit; font-size: 12px; text-decoration: none; cursor: pointer; }
 @keyframes image-generation-spin { to { transform: rotate(360deg); } }
 @keyframes generated-image-reveal { from { opacity: .3; filter: blur(3px); transform: scale(1.015); } to { opacity: 1; filter: blur(0); transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .image-generation-mark, .image-generation-media .tool-image { animation: none; } }
+
+/* Image surfaces share the conversation theme and stay within its width. */
+.conversation-image-result, .generated-image { width: min(440px, 100%); min-width: 0; }
+.generated-image .chat-image-trigger { display: block; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: zoom-in; }
+.generated-image .tool-image { display: block; width: auto; max-width: 100%; max-height: 560px; margin: 0; border: 0; border-radius: 12px; }
+.image-generation-media { background: var(--mu-soft); }
+.image-generation-dither { color: var(--mu-muted); }
+.chat-image-preview { position: fixed; inset: 0; box-sizing: border-box; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 64px 24px 24px; border: 0; background: transparent; color: #f6f6f6; }
+.chat-image-preview[open] { display: grid; place-items: center; }
+.chat-image-preview::backdrop { background: rgb(12 14 18 / 94%); }
+.chat-image-preview > img { max-width: 100%; max-height: calc(100dvh - 88px); object-fit: contain; }
+.chat-image-preview > button { position: absolute; top: 12px; right: 16px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #ffffff40; border-radius: 50%; background: #25282e; color: inherit; cursor: pointer; }
+.chat-image-preview > button:focus-visible { outline: 2px solid var(--mu-accent); outline-offset: 3px; }
+
+.message-inline-image { display: inline-block; max-width: min(440px, 100%); vertical-align: top; }
+.message-inline-image > button { display: block; max-width: 100%; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
+.message-inline-image > button > img { display: block; max-width: 100%; max-height: 420px; border-radius: 12px; object-fit: contain; }

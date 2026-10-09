@@ -1,3 +1,4 @@
+import { generatedImageResult, withoutGeneratedArtifacts } from "./generated-image-results";
 import { committedDraft } from "./process-render-identity";
 import { VirtualTurn } from "./VirtualTurn";
 import { AgentActivity } from "@modera/ui";
@@ -215,8 +216,8 @@ const ProcessTurn = memo(function ProcessTurn({
           {stopped && !final?.content && (
             <p className="process-stopped" role="status">
               {zh
-                ? "已停止，尚未生成最终回复。执行记录保留在上方。"
-                : "Stopped before a final response. Execution details are preserved above."}
+                ? "已停止"
+                : "Stopped"}
             </p>
           )}
         </AgentActivity>
@@ -235,7 +236,10 @@ const ProcessTurn = memo(function ProcessTurn({
           <MessageView message={{ ...live, thinking: "" }} live={running} />
         )}
       <ConversationImages calls={items.flatMap(item => item.kind === "tools" ? item.calls : [])} results={results} running={running} zh={zh} />
-      {steps.flatMap(message => message.changes ?? []).map(summary => <TurnChanges key={`${summary.owner}:${summary.runId}`} summary={summary} />)}
+      {steps.flatMap(message => message.changes ?? []).map(summary => withoutGeneratedArtifacts(summary, [...results.values()].flatMap(message => {
+        const result = generatedImageResult(message);
+        return result ? [result.path] : [];
+      }))).filter((summary): summary is NonNullable<typeof summary> => !!summary).map(summary => <TurnChanges key={`${summary.owner}:${summary.runId}`} summary={summary} />)}
     </div>
   );
 });
