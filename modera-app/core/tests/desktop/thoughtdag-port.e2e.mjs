@@ -84,6 +84,8 @@ try {
   await expect.poll(() => requests.length, { timeout: 20000 }).toBeGreaterThan(0);
   const context = JSON.stringify(requests.at(-1).messages);
   if (!context.includes('Port test question') || !stream.includes('"text":"Port test"') || !stream.includes('"text":" answer"') || !stream.includes('data: [DONE]')) throw new Error(`Model streaming bridge failed: ${stream}`);
+  const ladder = await view("fetch('/api/claude',{method:'POST',body:JSON.stringify({messages:[{role:'user',content:'Below are the numbered sentences of an answer. Output only JSON.'}]})}).then(r=>r.json())");
+  if (!ladder.text?.includes('Port test answer')) throw new Error(`Canvas helper model bridge failed: ${JSON.stringify(ladder)}`);
   await expect(page.locator('.native-detail-shell')).toBeHidden();
   await view("(()=>{const e=document.querySelector('textarea');if(!e)throw Error('ThoughtDAG composer missing');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'UI port question');e.dispatchEvent(new Event('input',{bubbles:true}));return e.value})()");
   await expect.poll(() => view("[...document.querySelectorAll('button')].find(x=>x.textContent?.trim()==='发送')?.disabled"), { timeout: 5000 }).toBe(false);
@@ -174,7 +176,7 @@ try {
     if (!result.ok) throw new Error(result.error.message);
     return result.value.map(item => ({ title: item.title, hidden: item.hidden }));
   });
-  if (!hiddenSessions.some(item => item.hidden === true && item.title.includes('Port test question'))) throw new Error(`Canvas conversation was not marked hidden: ${JSON.stringify(hiddenSessions)}`);
+  if (!hiddenSessions.some(item => item.hidden === true && item.title.includes('Port test question')) || !hiddenSessions.some(item => item.hidden === true && item.title.startsWith('Below are the numbered sentences'))) throw new Error(`Canvas conversations were not marked hidden: ${JSON.stringify(hiddenSessions)}`);
   const unadaptedApi = await view("(async()=>{const paths=['/api/pdf-extract','/api/fetch-url','/api/judge','/api/tools','/api/runtime-providers','/api/probe-models','/api/approvals/example'];return Promise.all(paths.map(async path=>{try{const r=await fetch(path,{method:'POST',body:'{}'});return {path,status:r.status}}catch(e){return {path,error:String(e)}}}))})()");
   await reopened.getByRole('navigation', { name: '工作台导航' }).getByRole('button', { name: '主页', exact: true }).click();
   await expect(reopened.locator('.conversation-list')).not.toContainText('Port test question');
