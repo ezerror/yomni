@@ -50,13 +50,12 @@ export function ImageGenerationFrame({ status, prompt, size, zh, children }: { s
   const text = zh ? { generating: "正在生成图片", complete: "图片已生成", error: "图片生成失败", interrupted: "图片生成已中断" }[status] : { generating: "Generating image", complete: "Image ready", error: "Generation failed", interrupted: "Generation interrupted" }[status];
   const ratio = size === "1536x1024" ? "3 / 2" : size === "1024x1536" ? "2 / 3" : "1 / 1";
   return <div className="image-generation-frame" data-slot="image-generation" data-state={status} aria-busy={active}>
-    <div className="image-generation-media" style={active ? { aspectRatio: ratio } : undefined}>
+    {(active || children) && <div className="image-generation-media" style={active ? { aspectRatio: ratio } : undefined}>
       {children}
       {active && <DitherField />}
-      {!children && !active && <div className="image-generation-empty" aria-hidden="true">{status === "error" ? "!" : "—"}</div>}
       {size && size !== "auto" && active && <span className="image-generation-resolution">{size.replace("x", " × ")} · {zh ? "请求尺寸" : "Requested"}</span>}
-    </div>
+    </div>}
     <div className="image-generation-status" role="status"><span className={active ? "image-generation-mark" : ""} aria-hidden="true">{active ? "⠿" : status === "complete" ? "✓" : "!"}</span>{text}</div>
-    {prompt && <p className="image-generation-prompt" title={prompt}>“{prompt}”</p>}
+    {active && prompt && <p className="image-generation-prompt" title={prompt}>“{prompt}”</p>}
   </div>;
 }

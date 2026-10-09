@@ -1,3 +1,4 @@
+import { configureImageArtifacts } from "../apps/desktop/src/main/plugins/image-generation";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   mkdtemp,
@@ -36,6 +37,7 @@ const png = Buffer.from(
   "base64",
 );
 let workspace: string;
+let profile: string;
 let request: ModelRequest;
 const tool: Extract<AgentEvent, { type: "external-tool" }> = {
   type: "external-tool",
@@ -44,6 +46,8 @@ const tool: Extract<AgentEvent, { type: "external-tool" }> = {
   status: "completed",
 };
 beforeEach(async () => {
+  profile = await mkdtemp(join(tmpdir(), "modera-image-profile-"));
+  configureImageArtifacts(profile);
   workspace = await mkdtemp(join(tmpdir(), "modera-codex-images-"));
   request = {
     workspacePath: workspace,
@@ -58,6 +62,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await rm(workspace, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true });
 });
 
 it("imports actual CLI image fields as unique durable artifacts and persists pictures outside text history", async () => {
@@ -78,12 +83,12 @@ it("imports actual CLI image fields as unique durable artifacts and persists pic
   expect(first.status).toBe("completed");
   expect(first.images?.[0]?.data).toBe(item.result);
   expect(metadata.path).not.toBe(JSON.parse(second.output!).path);
-  expect(await readFile(join(workspace, metadata.path))).toEqual(png);
+  expect(await readFile(metadata.path)).toEqual(png);
   expect(first.output).not.toContain(item.result);
   expect(
     JSON.parse(
       await readFile(
-        join(workspace, metadata.path.replace("image.png", "metadata.json")),
+        metadata.path.replace("image.png", "metadata.json"),
         "utf8",
       ),
     ),
@@ -229,7 +234,7 @@ it("forwards only this conversation's images explicitly referenced by new user i
   const next = { ...request, messages: [...request.messages, history, edit] };
   const binding = { threadId: "thread", lastMessageId: "u1" };
   expect(await codexGeneratedReferences(next, binding)).toEqual([
-    { path: await realpath(join(workspace, path)) },
+    { path: await realpath(path) },
   ]);
   expect(await codexGeneratedReferences({ ...next, messages: [edit] })).toEqual(
     [],
@@ -237,7 +242,7 @@ it("forwards only this conversation's images explicitly referenced by new user i
   expect(
     await codexGeneratedReferences(next, { ...binding, lastMessageId: "edit" }),
   ).toEqual([]);
-  await rm(join(workspace, path));
+  await rm(path);
   await expect(codexGeneratedReferences(next, binding)).rejects.toThrow();
 });
 it("handles CLI image notifications end to end and imports duplicate completions only once", async () => {

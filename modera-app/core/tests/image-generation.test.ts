@@ -1,7 +1,9 @@
+import { configureImageArtifacts } from "../apps/desktop/src/main/plugins/image-generation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mkdtemp,
   readFile,
+  readdir,
   rm,
   writeFile,
   mkdir,
@@ -20,8 +22,11 @@ const png = Buffer.from(
   "base64",
 );
 let workspace: string;
+let profile: string;
 let context: ToolContext;
 beforeEach(async () => {
+  profile = await mkdtemp(join(tmpdir(), "modera-image-profile-"));
+  configureImageArtifacts(profile);
   workspace = await mkdtemp(join(tmpdir(), "modera-images-"));
   context = {
     workspacePath: workspace,
@@ -32,6 +37,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await rm(workspace, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true });
 });
 const request = { prompt: "A red kite", model: "gpt-image-1.5" };
 const provider = () =>
@@ -52,9 +58,11 @@ describe("OpenAI image generation (mock provider, no paid requests)", () => {
       fetcher,
     );
     expect(first.path).not.toBe(second.path);
-    expect(await readFile(join(workspace, first.path))).toEqual(png);
+    expect(first.path.startsWith(profile)).toBe(true);
+    expect(await readdir(workspace)).toEqual([]);
+    expect(await readFile(first.path)).toEqual(png);
     const metadata = await readFile(
-      join(workspace, first.path.replace("image.png", "metadata.json")),
+      first.path.replace("image.png", "metadata.json"),
       "utf8",
     );
     expect(metadata).not.toContain("test-secret");
@@ -163,12 +171,12 @@ describe("OpenAI image generation (mock provider, no paid requests)", () => {
         fetcher,
       ),
     ).rejects.toThrow();
-    await writeFile(join(workspace, "generated-images"), "keep");
+    await writeFile(join(profile, "image-outputs"), "keep");
     await expect(
       generateImage(request, context, "secret", fetcher),
     ).rejects.toThrow("UNSAFE");
     expect(fetcher).not.toHaveBeenCalled();
-    expect(await readFile(join(workspace, "generated-images"), "utf8")).toBe(
+    expect(await readFile(join(profile, "image-outputs"), "utf8")).toBe(
       "keep",
     );
   });
@@ -180,7 +188,7 @@ describe("OpenAI image generation (mock provider, no paid requests)", () => {
     await mkdir(join(workspace, "real"));
     await symlink(
       join(workspace, "real"),
-      join(workspace, "generated-images"),
+      join(profile, "image-outputs"),
       "junction",
     );
     const fetcher = provider();
@@ -226,4 +234,16 @@ describe("OpenAI image generation (mock provider, no paid requests)", () => {
     ).rejects.toThrow("IMAGE_CANCELLED");
     expect(fetcher).toHaveBeenCalledOnce();
   });
+});
+
+it("reuses managed output references without accepting unrelated absolute files", async () => {
+  const first = await generateImage(request, context, "secret", provider());
+  const fetcher = provider();
+  await generateImage({ ...request, references: [first.path] }, context, "secret", fetcher);
+  expect((vi.mocked(fetcher).mock.calls[0]![1]!.body as FormData).getAll("image[]")).toHaveLength(1);
+  const outside = join(workspace, "outside.png");
+  await writeFile(outside, png);
+  const blocked = provider();
+  await expect(generateImage({ ...request, references: [outside] }, context, "secret", blocked)).rejects.toThrow("IMAGE_PATH_INVALID");
+  expect(blocked).not.toHaveBeenCalled();
 });

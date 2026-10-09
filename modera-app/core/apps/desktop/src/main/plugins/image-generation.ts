@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import {
   lstat,
   realpath,
@@ -8,9 +8,19 @@ import {
   rmdir,
   open,
 } from "node:fs/promises";
-import { join, isAbsolute } from "node:path";
+import { join, isAbsolute, relative } from "node:path";
 import type { ToolContext } from "@modera/contracts";
 import { readExactFile } from "../infrastructure/read-exact-file";
+
+let artifactRoot: string | undefined;
+/** Uses the resolved userData path, including MODERA_DATA_DIR. */
+export function configureImageArtifacts(userData: string) {
+  artifactRoot = join(userData, "image-outputs");
+}
+export function imageOutputRoot() {
+  if (!artifactRoot) throw new Error("IMAGE_STORAGE_NOT_CONFIGURED");
+  return artifactRoot;
+}
 
 const MAX_BYTES = 25 * 1024 * 1024;
 export interface ImageRequest {
@@ -160,11 +170,7 @@ export async function generateImage(
   const signal = AbortSignal.any([context.signal, AbortSignal.timeout(180000)]);
   signal.throwIfAborted();
   const root = await realpath(context.workspacePath);
-  const parent = join(root, "generated-images");
-  await mkdir(parent).catch((error) => {
-    if (error.code !== "EEXIST") throw error;
-  });
-  await imagePath(root, "generated-images", true);
+  await prepareImageOutput(root, context.sessionId);
   const references = [];
   for (const path of input.references ?? []) {
     signal.throwIfAborted();
@@ -178,7 +184,7 @@ export async function generateImage(
       references.push({ bytes, type });
       continue;
     }
-    const target = await imagePath(context.workspacePath, path);
+    const target = await imageReferencePath(context.workspacePath, path);
     const handle = await open(target, "r");
     try {
       const info = await handle.stat();
@@ -269,6 +275,7 @@ export async function generateImage(
       root,
       { provider: "openai", ...parameters, references: input.references ?? [] },
       signal,
+      context.sessionId,
     )),
     model: input.model,
   };
@@ -280,22 +287,18 @@ export async function saveImageArtifact(
   workspace: string,
   metadata: Record<string, unknown>,
   signal: AbortSignal,
+  sessionId?: string,
 ) {
   const mimeType = imageType(bytes);
   if (mimeType === "image/webp")
     throw new Error("IMAGE_OUTPUT_FORMAT_UNSUPPORTED");
   signal.throwIfAborted();
-  const root = await realpath(workspace);
-  const parent = join(root, "generated-images");
-  await mkdir(parent).catch((error) => {
-    if (error.code !== "EEXIST") throw error;
-  });
-  await imagePath(root, "generated-images", true);
+  const parent = await prepareImageOutput(workspace, sessionId);
   const id = randomUUID();
   const directory = join(parent, id);
   await mkdir(directory);
   const filename = mimeType === "image/jpeg" ? "image.jpg" : "image.png";
-  const path = `generated-images/${id}/${filename}`;
+  const path = join(directory, filename);
   try {
     await writeFile(join(directory, filename), bytes, { flag: "wx" });
     await writeFile(
@@ -324,4 +327,26 @@ export async function saveImageArtifact(
     path,
     images: [{ mimeType, data: bytes.toString("base64") }],
   };
+}
+
+/** Absolute references are confined to host-managed outputs. */
+export async function imageReferencePath(workspace: string, path: string) {
+  if (!isAbsolute(path)) return imagePath(workspace, path);
+  const root = await realpath(imageOutputRoot());
+  const target = await realpath(path);
+  const rel = relative(root, target);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("IMAGE_PATH_INVALID");
+  return imagePath(root, rel);
+}
+
+async function prepareImageOutput(workspace: string, sessionId?: string) {
+  const outputRoot = imageOutputRoot();
+  const userData = await realpath(join(outputRoot, ".."));
+  await mkdir(outputRoot).catch((error) => { if (error.code !== "EEXIST") throw error; });
+  await imagePath(userData, "image-outputs", true);
+  const task = createHash("sha256").update(sessionId ?? await realpath(workspace)).digest("hex").slice(0, 16);
+  const parent = join(outputRoot, task);
+  await mkdir(parent).catch((error) => { if (error.code !== "EEXIST") throw error; });
+  await imagePath(userData, `image-outputs/${task}`, true);
+  return parent;
 }

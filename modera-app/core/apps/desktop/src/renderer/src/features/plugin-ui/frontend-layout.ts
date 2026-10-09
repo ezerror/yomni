@@ -42,9 +42,11 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme, 
     rect.top < other.bottom &&
     rect.bottom > other.top;
   if (visible) for (const overlay of document.querySelectorAll(
-    '[role="dialog"], [role="menu"], [aria-modal="true"]',
+    'dialog[open], [role="dialog"], [role="menu"], [aria-modal="true"]',
   )) {
-    if (!overlay.contains(element) && intersects(overlay.getBoundingClientRect())) visible = false;
+    if (overlay.contains(element)) continue;
+    // A modal backdrop covers the whole host, even when its dialog box is small.
+    if (overlay.matches?.('dialog:modal, [aria-modal="true"]') || intersects(overlay.getBoundingClientRect())) visible = false;
   }
   const points = [
     [x + 10, y + 10],

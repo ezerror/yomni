@@ -3,7 +3,7 @@ import { isAbsolute, relative } from "node:path";
 import type { AgentEvent, ModelRequest } from "@modera/contracts";
 import { readExactFile } from "../../infrastructure/read-exact-file";
 import {
-  imagePath,
+  imageReferencePath,
   imageType,
   saveImageArtifact,
 } from "../../plugins/image-generation";
@@ -25,7 +25,7 @@ const decodeImage = async (bytes: Buffer) => {
 };
 
 async function readProjectImage(workspace: string, path: string) {
-  const target = await imagePath(workspace, path);
+  const target = await imageReferencePath(workspace, path);
   const handle = await open(target, "r");
   try {
     const info = await handle.stat();
@@ -89,6 +89,7 @@ export async function completeCodexImage(
           : {}),
       },
       request.signal,
+      request.sessionId,
     );
     const { images, ...metadata } = artifact;
     return {
@@ -145,7 +146,7 @@ export async function codexGeneratedReferences(
       value.kind !== "generated-image" ||
       !("path" in value) ||
       typeof value.path !== "string" ||
-      !artifactPath.test(value.path)
+      !(artifactPath.test(value.path) || isAbsolute(value.path))
     )
       continue;
     if (text.includes(value.path)) paths.add(value.path);

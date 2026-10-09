@@ -1,3 +1,4 @@
+import { configureImageArtifacts } from "../apps/desktop/src/main/plugins/image-generation";
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ vi.mock("electron", () => ({ app: { getPath: () => state.directory }, nativeImag
 afterEach(async () => { if (state.directory) await rm(state.directory, { recursive: true, force: true }); });
 it("uses the separately selected CLI login/model, imports the image and leaves chat bindings untouched", async () => {
   state.directory = await mkdtemp(join(tmpdir(), "modera-independent-image-"));
+  configureImageArtifacts(state.directory);
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZkAAAAASUVORK5CYII=";
   const calls: { method: string; params: any }[] = [];
   const listeners = new Set<(message: RpcMessage) => void>();
@@ -48,7 +50,7 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
   expect(trace).not.toContain(png);
   expect(calls.find(call => call.method === "turn/start")?.params.input).toEqual([expect.objectContaining({ type: "text", text: expect.stringContaining("dog") })]);
   expect(result.images[0]?.data).toBe(png);
-  expect(await readFile(join(state.directory, result.path))).toEqual(Buffer.from(png, "base64"));
+  expect(await readFile(result.path)).toEqual(Buffer.from(png, "base64"));
   expect(await store.loadBinding(connection.id, "chat")).toEqual({ threadId: "existing-chat", lastMessageId: "prior" });
   expect(close).toHaveBeenCalledTimes(1);
   await expect(host.generate({ provider: "codex-cli", connectionId: connection.id, cliModel: "disabled-model", model: "ignored", prompt: "dog" }, context)).rejects.toThrow("DISABLED");

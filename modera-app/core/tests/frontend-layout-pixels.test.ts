@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { frontendBounds } from "../apps/desktop/src/renderer/src/features/plugin-ui/frontend-layout";
 
 afterEach(() => vi.unstubAllGlobals());
-function bounds(parentBottom: number, resizing = false, overlay = false, owned = false, dialog = false) {
+function bounds(parentBottom: number, resizing = false, overlay = false, owned = false, dialog = false, modal = false) {
   const parent = { parentElement: null, getBoundingClientRect: () => ({ top: 40, bottom: parentBottom, left: 50, right: 500 }) };
   const element = { parentElement: parent, closest: () => resizing ? parent : null, getBoundingClientRect: () => ({ x: 50.666687, y: 98.666672, width: 300.666687, height: 792.666687, top: 98.666672, left: 50.666687, right: 351.333374, bottom: 891.333359 }), contains: () => false };
   vi.stubGlobal("innerWidth", 1400);
@@ -10,7 +10,7 @@ function bounds(parentBottom: number, resizing = false, overlay = false, owned =
   vi.stubGlobal("getComputedStyle", () => ({ overflowX: "hidden", overflowY: "hidden" }));
   const input = {};
   const ownedOverlay = { contains: (node: unknown) => node === input };
-  vi.stubGlobal("document", { querySelectorAll: () => dialog ? [{ contains: () => false, getBoundingClientRect: () => ({ width: 100, height: 100, left: 100, right: 200, top: 200, bottom: 300 }) }] : [], elementFromPoint: () => overlay ? input : element });
+  vi.stubGlobal("document", { querySelectorAll: () => dialog || modal ? [{ matches: () => modal, contains: () => false, getBoundingClientRect: () => ({ width: 100, height: 100, left: modal ? 1000 : 100, right: modal ? 1100 : 200, top: 200, bottom: 300 }) }] : [], elementFromPoint: () => overlay ? input : element });
   return frontendBounds(element as unknown as HTMLElement, { mode: "light", accent: "blue", colors: {} }, owned ? ownedOverlay as unknown as HTMLElement : undefined);
 }
 it("uses contained integer pixels despite fractional zoom rounding", () => {
@@ -29,4 +29,8 @@ it("permits only a host-owned input overlay while preserving dialog and clipping
   expect(bounds(891.333355, false, true, true, true)).toMatchObject({ visible: false });
   expect(bounds(890, false, true, true)).toMatchObject({ visible: false });
   expect(bounds(891.333355, true, true, true)).toMatchObject({ visible: false });
+});
+
+it("hides native plugin views beneath the entire modal backdrop", () => {
+  expect(bounds(891.333355, false, false, false, false, true)).toMatchObject({ visible: false });
 });
