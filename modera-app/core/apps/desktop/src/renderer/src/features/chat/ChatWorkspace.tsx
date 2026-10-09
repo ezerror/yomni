@@ -66,7 +66,7 @@ import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { ComposerWorkbenchFrontend } from "../plugin-ui/ComposerWorkbenchFrontend";
 import { conversationViewState } from "./conversation-view-state";
 import { conversationActor, displayMessageContent } from "../../../../shared/conversation-identity";
-import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, readComposerDraft, updateComposerDraft, reconcileUnsentComposerDrafts } from "../../app/composer-draft-store";
+import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, readComposerDraft, updateComposerDraft, reconcileUnsentComposerDrafts, composerSkillMarker } from "../../app/composer-draft-store";
 
 interface Props {
   readonly workbenchView?: import("@modera/contracts").PluginUiDescriptor | undefined;
@@ -329,7 +329,7 @@ export function ChatWorkspace({
     ? focusedNativeMessage : conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
   const nodeDraftScope = workbenchView && workbenchBinding?.projectId === projectId && workbenchBinding.contributionId === workbenchView.id
     ? { contributionId: workbenchView.id, workspaceKey: workbenchBinding.workspaceKey, ...(activeComposerDraft ? { draftId: activeComposerDraft.draftId } : draftMessageId ? { messageId: draftMessageId } : {}) } : undefined;
-  const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences } =
+  const { input, setInput, attachments, setAttachments, restore, restoreQueue, references, setReferences, skill, setSkill } =
     useComposerDraft(projectId, activeComposerDraft ? undefined : conversation?.id, nodeDraftScope, draftGeneration);
   const followupDraftState = useRef({ input, attachments, sessionId: conversation?.id, messageId: draftMessageId });
   followupDraftState.current = { input, attachments, sessionId: conversation?.id, messageId: draftMessageId };
@@ -608,10 +608,12 @@ export function ChatWorkspace({
     if (workbenchView && !activeComposerDraft && (running || workbenchBusy)) return;
     let draft = activeComposerDraft;
     if (draft && composerDraftStartBlocked(draft)) { setError("Draft startup is uncertain or already started; review native conversations without resending"); return; }
-    const content = override ?? input;
+    const selectedSkill = override === undefined ? skill : undefined;
+    const skillInstruction = selectedSkill ? `Use the ${selectedSkill.name} skill for this request. First call skills_execute with action=read and skillId=${selectedSkill.id}, then follow its instructions.` : "";
+    const content = selectedSkill ? input.includes(composerSkillMarker) ? input.replace(composerSkillMarker, `\n${skillInstruction}\n`) : `${skillInstruction}\n\n${input}` : (override ?? input).replaceAll(composerSkillMarker, "");
     if (
       ((draft || !running) && !modelAvailable(profiles, selection)) ||
-      (!content.trim() && !attachments.length && !references.length) ||
+      (!(override ?? input).trim() && !attachments.length && !references.length && !selectedSkill) ||
       pendingRef.current
     )
       return;
@@ -632,6 +634,7 @@ export function ChatWorkspace({
       setInput("");
       setAttachments([]);
       setReferences([]);
+      setSkill(undefined);
     }
     stickToBottom.current = true;
     readingHistory.current = false;
@@ -693,7 +696,7 @@ export function ChatWorkspace({
     } catch (cause) {
       setSubmission(undefined);
       if (override === undefined && !draft && !startedRoleSession) {
-        restore({ input: content, attachments: sendingAttachments, references: override === undefined ? references : [] });
+        restore({ input: override ?? input, attachments: sendingAttachments, references: override === undefined ? references : [], ...(selectedSkill ? { skill: selectedSkill } : {}) });
       }
       setError(`${startedRoleSession || (draft && startedComposerDrafts.current.has(draft.draftId)) ? (i18n.language.startsWith("zh") ? "任务已启动，请勿重复发送。" : "Task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`);
     } finally {
@@ -1226,6 +1229,8 @@ export function ChatWorkspace({
           <button type="button" onClick={() => void conversationApi.update(conversation.id, { goalAction: "clear" }).then(onRefresh).catch(cause => setError(String(cause)))}>{i18n.language.startsWith("zh") ? "清除" : "Clear"}</button>
         </div>}
         <ChatComposer
+          skill={skill}
+          onSkill={setSkill}
           references={references}
           onReferences={values => { void changeReferences(values); }}
           projectId={projectId}

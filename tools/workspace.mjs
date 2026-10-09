@@ -88,7 +88,7 @@ function verifyNativeDependencies(directory, includeElectron) {
 const developmentPlugins = ["starlight-theme", "genshin-theme", "glass-theme"];
 
 async function prepareCorePlugins(parent, includeExamples = false) {
-  const core = await corePluginDirectories(config, pluginDir);
+  const core = await corePluginDirectories(config, pluginDir, ["modera.find-skills"]);
   const selected = includeExamples ? [...new Set([...core, ...developmentPlugins])] : core;
   run(host, "run", "build:plugins", "--", ...selected.map((name) => join(pluginDir, name)));
   const destination = join(parent, "plugins");

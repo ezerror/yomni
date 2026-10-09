@@ -20,6 +20,11 @@
   width: 100%;
   margin: 0;
 }
+.composer-rich-input { width: 100%; min-height: 48px; max-height: 160px; overflow-y: auto; outline: 0; color: var(--mu-ink); font: inherit; font-size: var(--mu-ui-size, 14px); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.composer-rich-input:empty::before { content: attr(data-placeholder); color: var(--mu-muted); pointer-events: none; }
+.composer-rich-input[contenteditable="false"] { cursor: default; }
+.composer-inline-skill { display: inline; padding: 1px 3px; border-radius: 4px; color: var(--mu-accent); background: color-mix(in srgb, var(--mu-accent) 8%, transparent); font-weight: 600; white-space: nowrap; user-select: all; }
+.composer-inline-skill::before { content: "⬡ "; font-size: .85em; }
 .composer-run-panel {
   position: absolute;
   z-index: 0;

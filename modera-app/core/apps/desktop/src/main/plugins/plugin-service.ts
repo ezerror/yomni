@@ -84,6 +84,8 @@ export interface PluginServiceOptions {
   readonly profile?: string;
   /** Exact app-shipped sources that are part of the trusted core, never directory imports. */
   readonly trustedBundled?: Readonly<Record<string, string>>;
+  /** App-owned SKILL.md resources. They contain no executable plugin code. */
+  readonly bundledSkills?: readonly PluginSource[];
   /** Projects, so each one's own layer can be resolved. */
   readonly projects?: () => readonly { id: string; path: string }[];
 }
@@ -549,6 +551,11 @@ export class PluginService {
       }
     }
     for (const source of this.supplied) this.register(source, "installed");
+    for (const source of this.options.bundledSkills ?? []) {
+      if (source.manifest.kind !== "skill" || source.manifest.main !== "SKILL.md" || source.manifest.permissions.length)
+        throw new Error("Bundled skill must be a permission-free SKILL.md resource");
+      this.register(source, "bundled");
+    }
     const scanned = await scanPluginDirectories(
       this.options.pluginDirectories ?? [],
     );
@@ -837,6 +844,7 @@ export class PluginService {
     )
       return false;
     return (
+      (this.origins.get(id) === "bundled" && source.manifest.kind === "skill" && source.manifest.main === "SKILL.md" && !source.manifest.permissions.length) ||
       (this.trustedBundled.has(id) && this.origins.get(id) === "bundled") ||
       this.grants.isGranted(id, source.manifest)
     );

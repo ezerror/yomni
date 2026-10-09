@@ -1,4 +1,5 @@
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -55,6 +56,34 @@ it("imports a standalone skill, exposes one scoped loader and reads its current 
   }
 });
 
+it("loads an app-bundled SKILL.md as an enabled skill without a plugin package or grant", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-bundled-skill-test-"));
+  try {
+    const skillFile = join(root, "SKILL.md");
+    const composition = join(root, "default.yml");
+    await writeFile(skillFile, "---\nname: find-skills\ndescription: Find a useful skill\n---\nUse the skill list first.");
+    await writeFile(composition, "version: 1\nprofile: default\nprofiles:\n  default:\n    plugins:\n      modera.find-skills: { enabled: true }\n");
+    const registry = new ToolRegistry();
+    const service = new PluginService(join(root, "prefs.json"), join(root, "storage"), registry, [], {
+      defaultComposition: composition,
+      bundledSkills: [await localSkillSource(skillFile, "modera.find-skills")],
+      projects: () => [{ id: "one", path: join(root, "one") }],
+    });
+    await service.initialize();
+    const status = service.list("one").plugins[0]!;
+    expect(status.manifest.kind).toBe("skill");
+    expect(status.origin).toBe("bundled");
+    expect(status.effectiveEnabled).toBe(true);
+    expect(status.granted).toBe(true);
+    const executor = new ToolExecutor(registry, async () => true);
+    const result = await executor.execute({ id: "call", name: "skills_execute", input: { action: "read", skillId: "modera.find-skills" } }, {
+      projectId: "one", sessionId: "s", runId: "r", signal: new AbortController().signal,
+    });
+    expect(result).toContain("Use the skill list first.");
+    await service.close();
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 it("rejects oversized skills and missing metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-invalid-skill-"));
   try {
@@ -66,4 +95,9 @@ it("rejects oversized skills and missing metadata", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+it("vendors the pinned upstream find-skills resource unchanged", async () => {
+  const source = await readFile(new URL("../skills/find-skills/SKILL.md", import.meta.url));
+  expect(createHash("sha256").update(source).digest("hex")).toBe("c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f");
 });

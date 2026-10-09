@@ -16,6 +16,8 @@ it("ships exactly the plugins named in the default composition", async () => {
     const config = join(root, "default.yml");
     await writeFile(config, "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.agent: { enabled: true }\n");
     expect(await corePluginDirectories(config, plugins)).toEqual(["agent"]);
+    await writeFile(config, "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.agent: { enabled: true }\n      modera.find-skills: { enabled: true }\n");
+    expect(await corePluginDirectories(config, plugins, ["modera.find-skills"])).toEqual(["agent"]);
     await writeFile(config, "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.missing: { enabled: false }\n");
     await expect(corePluginDirectories(config, plugins)).rejects.toThrow("Default plugin is missing");
   } finally {

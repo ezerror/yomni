@@ -93,7 +93,8 @@ try {
       "utf8",
     ),
   );
-  expect(list.plugins).toHaveLength(selection.core.length);
+  expect(list.plugins).toHaveLength(selection.core.length + 1);
+  expect(list.plugins.find(item => item.manifest.id === "modera.find-skills")?.manifest.kind).toBe("skill");
   expect(
     list.plugins.some((item) => item.manifest.id === "modera.memory"),
   ).toBe(false);

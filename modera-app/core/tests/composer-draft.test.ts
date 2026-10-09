@@ -1,5 +1,24 @@
 import { expect, it, vi } from "vitest";
-import { moveNewComposerDraft, removeComposerDraft, restoreFailedDraft, persistQueueDraft } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
+import { moveNewComposerDraft, removeComposerDraft, restoreFailedDraft, persistQueueDraft, readComposerDraft, updateComposerDraft, composerSkillMarker } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
+
+it("keeps a selected skill as structured draft content and restores it after a failed send", () => {
+  const values = new Map<string, string>();
+  const key = "modera.composer.draft.v1:skill-chip:new";
+  const skill = { id: "modera.find-skills", name: "find-skills" };
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem: (name: string, value: string) => values.set(name, value),
+    removeItem: (name: string) => values.delete(name),
+  });
+  try {
+    updateComposerDraft(key, { input: `before ${composerSkillMarker} after`, skill });
+    expect(readComposerDraft(key).input).toBe(`before ${composerSkillMarker} after`);
+    expect(JSON.parse(values.get(key)!).skill).toEqual(skill);
+    updateComposerDraft(key, { input: "", skill: undefined });
+    expect(values.has(key)).toBe(false);
+    expect(restoreFailedDraft(readComposerDraft(key), { input: "request", attachments: [], skill }).skill).toEqual(skill);
+  } finally { vi.unstubAllGlobals(); }
+});
 
 it("moves follow-up input to the accepted conversation and removes it on deletion", () => {
   const values = new Map<string, string>();

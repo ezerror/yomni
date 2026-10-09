@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ComposerContributionDescriptor } from "@modera/contracts";
 
-export function useComposerCommands(projectId: string, input: string) {
+export function useComposerCommands(projectId: string, input: string, slashQuery: string | null) {
   const [recent, setRecent] = useState<string[]>(() => {
     try { const value = JSON.parse(localStorage.getItem("modera.composer.recentCommands") ?? "[]"); return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, 20) : []; }
     catch { return []; }
@@ -14,11 +14,12 @@ export function useComposerCommands(projectId: string, input: string) {
     });
   };
   const [plugins, setPlugins] = useState<readonly (ComposerContributionDescriptor & { owner: string })[]>([]);
+  const [skills, setSkills] = useState<readonly { id: string; name: string; description: string; origin: "bundled" | "installed" }[]>([]);
   const [revision, setRevision] = useState(0);
-  useEffect(() => { const changed = () => setRevision(value => value + 1); window.addEventListener("modera:composer-state", changed); return () => window.removeEventListener("modera:composer-state", changed); }, []);
+  useEffect(() => { const changed = () => setRevision(value => value + 1); window.addEventListener("modera:composer-state", changed); const unsubscribe = window.modera.plugins.onUiChanged(changed); return () => { window.removeEventListener("modera:composer-state", changed); unsubscribe(); }; }, []);
   const [index, setIndex] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const open = input.startsWith("/") && dismissed !== input;
+  const open = slashQuery !== null && dismissed !== input;
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -30,8 +31,12 @@ export function useComposerCommands(projectId: string, input: string) {
       }));
       if (active) setPlugins(configured);
     }).catch(() => { if (active) setPlugins([]); });
+    void window.modera.plugins.list(projectId).then(snapshot => {
+      if (active) setSkills(snapshot.plugins.filter(plugin => plugin.effectiveEnabled && plugin.state === "active").flatMap(plugin =>
+        plugin.skills.map(skill => ({ id: skill.id, name: skill.name, description: skill.description, origin: plugin.origin }))));
+    }).catch(() => { if (active) setSkills([]); });
     return () => { active = false; };
   }, [projectId, open, revision]);
   useEffect(() => { setIndex(0); setDismissed(null); }, [input]);
-  return { plugins, index, setIndex, open, recent, remember, dismiss: () => setDismissed(input) };
+  return { plugins, skills, index, setIndex, open, recent, remember, dismiss: () => setDismissed(input) };
 }

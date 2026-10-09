@@ -14,6 +14,7 @@ import { useComposerCommands } from "./useComposerCommands";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
 import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
+import { composerSkillMarker as skillMarker } from "../../app/composer-draft-store";
 
 const clipboardExtension: Readonly<Record<string, string>> = {
   "image/gif": "gif",
@@ -22,6 +23,62 @@ const clipboardExtension: Readonly<Record<string, string>> = {
   "image/webp": "webp",
 };
 
+function richText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  if (node instanceof HTMLElement && node.dataset.composerSkill) return skillMarker;
+  if (node.nodeName === "BR") return "\n";
+  return [...node.childNodes].map(richText).join("") + (node.nodeName === "DIV" ? "\n" : "");
+}
+const readRichInput = (root: HTMLElement) => [...root.childNodes].map(richText).join("");
+
+function richSelection(root: HTMLElement): { start: number; end: number } {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !root.contains(selection.anchorNode) || !root.contains(selection.focusNode)) return { start: readRichInput(root).length, end: readRichInput(root).length };
+  const range = selection.getRangeAt(0);
+  const offset = (node: Node, position: number) => { const prefix = document.createRange(); prefix.selectNodeContents(root); prefix.setEnd(node, position); return richText(prefix.cloneContents()).length; };
+  return { start: offset(range.startContainer, range.startOffset), end: offset(range.endContainer, range.endOffset) };
+}
+
+function placeRichCaret(root: HTMLElement, position: number): void {
+  let remaining = position;
+  for (const node of [...root.childNodes]) {
+    const length = richText(node).length;
+    if (remaining <= length) {
+      const range = document.createRange();
+      if (node.nodeType === Node.TEXT_NODE) range.setStart(node, remaining);
+      else range.setStart(root, [...root.childNodes].indexOf(node) + (remaining ? 1 : 0));
+      range.collapse(true);
+      const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
+      return;
+    }
+    remaining -= length;
+  }
+  const range = document.createRange(); range.selectNodeContents(root); range.collapse(false);
+  const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
+}
+function placeComposerCaret(root: HTMLElement, position: number): void {
+  if (root instanceof HTMLTextAreaElement) root.setSelectionRange(position, position);
+  else placeRichCaret(root, position);
+}
+
+function renderRichInput(root: HTMLElement, value: string, skill?: { id: string; name: string }): void {
+  if (readRichInput(root) === value && root.querySelector("[data-composer-skill]")?.getAttribute("data-composer-skill") === (skill?.id ?? null)) return;
+  const oldCaret = richSelection(root).start;
+  root.replaceChildren();
+  for (const [index, part] of value.split(skillMarker).entries()) {
+    if (index) {
+      const token = document.createElement("span");
+      token.className = "composer-inline-skill";
+      token.contentEditable = "false";
+      token.dataset.composerSkill = skill?.id ?? "";
+      token.textContent = skill?.name ?? "";
+      root.append(token);
+    }
+    if (part) root.append(document.createTextNode(part));
+  }
+  if (document.activeElement === root) placeRichCaret(root, Math.min(oldCaret, value.length));
+}
+
 function uploadName(file: File, index: number): string {
   if (file.name.trim()) return file.name;
   const extension = clipboardExtension[file.type] ?? "bin";
@@ -29,6 +86,8 @@ function uploadName(file: File, index: number): string {
 }
 
 interface Props {
+  readonly skill?: import("../../app/composer-draft-store").ComposerSkill | undefined;
+  readonly onSkill: (skill: import("../../app/composer-draft-store").ComposerSkill | undefined) => void;
   readonly references: readonly import("@modera/contracts").ComposerContextReference[];
   readonly onReferences: (references: readonly import("@modera/contracts").ComposerContextReference[]) => void;
   readonly projectId: string;
@@ -64,6 +123,8 @@ interface Props {
   readonly onSettings: () => void;
 }
 export function ChatComposer({
+  skill,
+  onSkill,
   references,
   onReferences,
   projectId,
@@ -97,17 +158,20 @@ export function ChatComposer({
   onSettings,
 }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
-  const commands = useComposerCommands(projectId, input);
   const [caret, setCaret] = useState(input.length);
-  const mentionNavigation = useRef<MentionNavigation>(null);
   const beforeCaret = input.slice(0, caret);
+  const slashMatch = /(?:^|\s)\/([^\s/]*)$/.exec(beforeCaret);
+  const slashIndex = slashMatch ? beforeCaret.lastIndexOf("/") : -1;
+  const commands = useComposerCommands(projectId, input, slashMatch?.[1] ?? null);
+  const mentionNavigation = useRef<MentionNavigation>(null);
   const mention = /(?:^|\s)@([^\s@]*)$/.exec(beforeCaret);
   const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
   const mentionOpen = !!mention && mentionDismissed !== input && !pending;
   useEffect(() => { setMentionDismissed(null); }, [input]);
-  const query = input.slice(1).split(/\s/)[0]!.toLowerCase();
+  const query = (slashMatch?.[1] ?? "").toLowerCase();
   const commandArguments = /^\/([^\s]+)\s+(.+)$/.exec(input);
   const candidates = [
+    ...commands.skills.map(skill => ({ id: `skill:${skill.id}`, title: skill.name, description: skill.description, aliases: [skill.name], skill })),
     ...(advancedModeAvailable && !running ? [
       { id: "host.plan", title: t("conversation.commandPlan"), description: t("conversation.commandPlanDescription"), aliases: ["plan"] },
       { id: "host.goal", title: t("conversation.commandGoal"), description: t("conversation.commandGoalDescription"), aliases: ["goal"] },
@@ -140,6 +204,19 @@ export function ChatComposer({
     if ((id === "host.plan" || id === "host.goal") && (!advancedModeAvailable || running)) return;
     commands.dismiss();
     commands.remember(id);
+    if (id.startsWith("skill:")) {
+      const selected = commands.skills.find(item => item.id === id.slice(6));
+      if (!selected) return;
+      const prefix = input.slice(0, slashIndex < 0 ? 0 : slashIndex).replace(skillMarker, "");
+      const suffix = input.slice(caret).replace(skillMarker, "");
+      const next = prefix + skillMarker + suffix;
+      onSkill({ id: selected.id, name: selected.name });
+      onInput(next);
+      setCaret(prefix.length + 1);
+      textarea.current?.focus();
+      requestAnimationFrame(() => { if (textarea.current) placeComposerCaret(textarea.current, prefix.length + 1); });
+      return;
+    }
     if (id === "host.plan" || id === "host.goal") {
       onExecutionMode(id === "host.plan" ? "plan" : "goal");
       onInput(input.replace(/^\/\S+\s*/, ""));
@@ -210,7 +287,8 @@ export function ChatComposer({
   });
   const historyIndex = useRef(-1);
   const historyDraft = useRef("");
-  const textarea = useRef<HTMLTextAreaElement>(null);
+  const textarea = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (textarea.current instanceof HTMLDivElement) renderRichInput(textarea.current, input, skill); }, [input, skill?.id, skill?.name]);
   useEffect(() => {
     if (!pasteNotice) return;
     const timer = window.setTimeout(() => setPasteNotice(""), 3000);
@@ -326,23 +404,74 @@ export function ChatComposer({
           {pasteNotice}
         </p>
       )}
-      <PromptInputTextarea
+      {!skill && <PromptInputTextarea
         disabled={waitForCompletion && pending}
         onSelect={event => setCaret(event.currentTarget.selectionStart)}
         aria-controls={commands.open ? "composer-command-list" : undefined}
         readOnly={uploading || commandBusy}
-        ref={textarea}
+        ref={element => { textarea.current = element; }}
         value={input}
         aria-label={t("conversation.inputLabel")}
-        placeholder={t(
+        placeholder={t(profiles.length ? "conversation.inputPlaceholder" : "conversation.noModel")}
+        onChange={event => { setCaret(event.currentTarget.selectionStart); historyIndex.current = -1; onInput(event.target.value); }}
+        onPaste={event => {
+          if (uploading || commandBusy) { event.preventDefault(); return; }
+          const directFiles = Array.from(event.clipboardData.files);
+          const files = directFiles.length ? directFiles : Array.from(event.clipboardData.items).flatMap(item => {
+            if (item.kind !== "file") return [];
+            const file = item.getAsFile();
+            return file ? [file] : [];
+          });
+          if (files.length) { event.preventDefault(); if (attachmentsDisabled) onAttachmentError?.(t("connections.imagesOnly")); else void attach(files); return; }
+          const text = event.clipboardData.getData("text/plain");
+          if (text.length >= 20_000 && !attachmentsDisabled && !pending) { event.preventDefault(); void attachLargePaste(text, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, input); }
+        }}
+        onKeyDown={event => {
+          if (event.nativeEvent.isComposing || uploading || commandBusy) return;
+          if (mentionOpen && event.key === "Escape") { event.preventDefault(); setMentionDismissed(input); return; }
+          if (mentionOpen && !event.shiftKey && ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) { event.preventDefault(); mentionNavigation.current?.key(event.key); return; }
+          if (commands.open) {
+            if (argumentCommand && argumentItems.length && ["ArrowUp", "ArrowDown", "Tab", "Enter"].includes(event.key)) { event.preventDefault(); if (event.key === "ArrowUp" || event.key === "ArrowDown") setArgumentIndex((argumentIndex + (event.key === "ArrowDown" ? 1 : -1) + argumentItems.length) % argumentItems.length); else onInput(`/${argumentCommand.aliases?.[0] ?? argumentCommand.id} ${argumentItems[argumentIndex]!.title}`); return; }
+            if (event.key === "Tab" && !event.shiftKey && candidates.length) { event.preventDefault(); const item = candidates[commands.index % candidates.length]!; onInput(`/${item.aliases?.[0] ?? item.id} `); return; }
+            if (event.key === "Escape") { event.preventDefault(); commands.dismiss(); return; }
+            if (candidates.length && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); commands.setIndex((commands.index + (event.key === "ArrowDown" ? 1 : -1) + candidates.length) % candidates.length); return; }
+            if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); const item = candidates[commands.index % candidates.length]; if (item) void executeCommand(item.id); return; }
+          }
+          if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); if (!inputHistory.length) return; if (historyIndex.current === -1) historyDraft.current = input; historyIndex.current = Math.max(-1, Math.min(inputHistory.length - 1, historyIndex.current + (event.key === "ArrowUp" ? 1 : -1))); onInput(historyIndex.current === -1 ? historyDraft.current : inputHistory[historyIndex.current]!); return; }
+          if (event.key === "Enter" && !event.shiftKey && !event.altKey && (sendKey === "enter" || event.ctrlKey || event.metaKey)) { event.preventDefault(); onSend(); }
+        }}
+      />}
+      {skill && <div
+        className="composer-rich-input"
+        role="textbox"
+        aria-multiline="true"
+        contentEditable={!((waitForCompletion && pending) || uploading || commandBusy)}
+        suppressContentEditableWarning
+        onKeyUp={event => setCaret(richSelection(event.currentTarget).start)}
+        onMouseUp={event => setCaret(richSelection(event.currentTarget).start)}
+        onDrop={event => {
+          if (event.dataTransfer.files.length) return;
+          const text = event.dataTransfer.getData("text/plain");
+          if (!text) return;
+          event.preventDefault();
+          const selection = richSelection(event.currentTarget);
+          onInput(input.slice(0, selection.start) + text + input.slice(selection.end));
+          requestAnimationFrame(() => { if (textarea.current) placeComposerCaret(textarea.current, selection.start + text.length); });
+        }}
+        aria-controls={commands.open ? "composer-command-list" : undefined}
+        ref={element => { textarea.current = element; }}
+        aria-label={t("conversation.inputLabel")}
+        data-placeholder={skill ? "" : t(
           profiles.length
             ? "conversation.inputPlaceholder"
             : "conversation.noModel",
         )}
-        onChange={(event) => {
-          setCaret(event.currentTarget.selectionStart);
+        onInput={(event) => {
+          const next = readRichInput(event.currentTarget);
+          setCaret(richSelection(event.currentTarget).start);
           historyIndex.current = -1;
-          onInput(event.target.value);
+          if (!next.includes(skillMarker) && skill) onSkill(undefined);
+          onInput(next);
         }}
         onPaste={(event) => {
           if (uploading || commandBusy) {
@@ -367,6 +496,7 @@ export function ChatComposer({
             return;
           }
           const text = event.clipboardData.getData("text/plain");
+          const selection = richSelection(event.currentTarget);
           if (
             text.length >= 20_000 &&
             !attachmentsDisabled &&
@@ -374,11 +504,17 @@ export function ChatComposer({
             !uploading
           ) {
             event.preventDefault();
-            void attachLargePaste(text, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, input);
+            void attachLargePaste(text, selection.start, selection.end, input);
+          } else if (text) {
+            event.preventDefault();
+            onInput(input.slice(0, selection.start) + text + input.slice(selection.end));
+            setCaret(selection.start + text.length);
+            requestAnimationFrame(() => { if (textarea.current) placeComposerCaret(textarea.current, selection.start + text.length); });
           }
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || uploading || commandBusy) return;
+          if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); const selection = richSelection(event.currentTarget); onInput(input.slice(0, selection.start) + "\n" + input.slice(selection.end)); setCaret(selection.start + 1); requestAnimationFrame(() => { if (textarea.current) placeComposerCaret(textarea.current, selection.start + 1); }); return; }
           if (mentionOpen && event.key === "Escape") { event.preventDefault(); setMentionDismissed(input); return; }
           if (mentionOpen && !event.shiftKey && ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) { event.preventDefault(); mentionNavigation.current?.key(event.key); return; }
           if (commands.open) {
@@ -423,9 +559,15 @@ export function ChatComposer({
           ) {
             event.preventDefault();
             if (!uploading) onSend();
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            const selection = richSelection(event.currentTarget);
+            onInput(input.slice(0, selection.start) + "\n" + input.slice(selection.end));
+            setCaret(selection.start + 1);
+            requestAnimationFrame(() => { if (textarea.current) placeComposerCaret(textarea.current, selection.start + 1); });
           }
         }}
-      />
+      />}
       {mentionOpen && !commandBusy && <ComposerMentions navigation={mentionNavigation} projectId={projectId} sessionId={sessionId} query={mention![1]!} onClose={() => setMentionDismissed(input)} onSelect={reference => {
         const next = [...new Map([...references, reference].map(item => [JSON.stringify([item.providerId, item.resourceId]), item])).values()];
         if (next.length > 16) { onAttachmentError?.(t("conversation.contextLimit")); return; }
@@ -433,14 +575,14 @@ export function ChatComposer({
         const position = beforeCaret.lastIndexOf("@");
         onInput(input.slice(0, position) + input.slice(caret));
         setCaret(position);
-        requestAnimationFrame(() => textarea.current?.setSelectionRange(position, position));
+        requestAnimationFrame(() => { if (textarea.current) placeComposerCaret(textarea.current, position); });
         textarea.current?.focus();
       }} />}
       {commands.open && <div id="composer-command-list" role="listbox" aria-label={t("conversation.commands")}>
         <div className="composer-command-heading">{t("conversation.commands")}</div>
         {candidates.map((item, index) => <div key={item.id} className="composer-command-entry">
-          {index === 0 || candidates[index - 1]!.id.startsWith("host.") !== item.id.startsWith("host.") ? <div className="composer-command-group">{item.id.startsWith("host.") ? t("conversation.commandBuiltIn") : t("conversation.commandExtensions")}</div> : null}
-          <button type="button" role="option" aria-selected={index === commands.index} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plan" ? <Lightbulb size={16} aria-hidden="true" /> : item.id === "host.goal" ? <Target size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span><span className="composer-command-alias">/{item.aliases?.[0] ?? item.id}</span></button>
+          {index === 0 || (candidates[index - 1]!.id.startsWith("skill:") ? "skill" : candidates[index - 1]!.id.startsWith("host.") ? "host" : "extension") !== (item.id.startsWith("skill:") ? "skill" : item.id.startsWith("host.") ? "host" : "extension") ? <div className="composer-command-group">{item.id.startsWith("skill:") ? (i18n.language.startsWith("zh") ? "技能" : "Skills") : item.id.startsWith("host.") ? t("conversation.commandBuiltIn") : t("conversation.commandExtensions")}</div> : null}
+          <button type="button" role="option" aria-selected={index === commands.index} disabled={commandBusy} onClick={() => void executeCommand(item.id)}>{item.id === "host.plan" ? <Lightbulb size={16} aria-hidden="true" /> : item.id === "host.goal" ? <Target size={16} aria-hidden="true" /> : item.id === "host.model" ? <Brain size={16} aria-hidden="true" /> : item.id === "host.status" ? <Gauge size={16} aria-hidden="true" /> : item.id === "host.attach" ? <Paperclip size={16} aria-hidden="true" /> : <Command size={16} aria-hidden="true" />}<span className="composer-command-copy"><strong>{item.title}</strong><small>{("description" in item ? item.description : undefined) ?? `/${item.aliases?.[0] ?? item.id}`}</small></span><span className="composer-command-alias">{"skill" in item ? (item.skill.origin === "bundled" ? (i18n.language.startsWith("zh") ? "内置" : "Built-in") : (i18n.language.startsWith("zh") ? "个人" : "Personal")) : `/${item.aliases?.[0] ?? item.id}`}</span></button>
         </div>)}
         {argumentCommand && argumentItems.length > 0 && <div className="composer-command-suggestions"><div className="composer-command-group">{t("conversation.commandSuggestions")}</div>{argumentItems.map((item, index) => <button type="button" key={item.id} role="option" aria-selected={index === argumentIndex} onClick={() => { onInput(`/${argumentCommand.aliases?.[0] ?? argumentCommand.id} ${item.title}`); textarea.current?.focus(); }}><Command size={15} aria-hidden="true" /><span className="composer-command-copy"><strong>{item.title}</strong>{item.description && <small>{item.description}</small>}</span></button>)}</div>}
         {!candidates.length && <span className="composer-command-empty">{t("conversation.noCommands")}</span>}
@@ -509,7 +651,7 @@ export function ChatComposer({
               (pending ||
                 commandBusy ||
                 uploading ||
-                (!input.trim() && !attachments.length && !references.length) ||
+                (!input.trim() && !attachments.length && !references.length && !skill) ||
                 !modelAvailable(profiles, selection))
             }
             onClick={running ? onCancel : onSend}

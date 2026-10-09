@@ -3,7 +3,9 @@ import { z } from "zod";
 import { workbenchSelectionSchema } from "./model-selection-schema";
 
 const executionSchema = z.object({ selection: workbenchSelectionSchema, roleId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/).optional() }).strict();
-export type ComposerDraft = { input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[]; execution?: z.infer<typeof executionSchema> };
+export type ComposerSkill = { id: string; name: string };
+export const composerSkillMarker = "\uFFFC";
+export type ComposerDraft = { input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[]; skill?: ComposerSkill | undefined; execution?: z.infer<typeof executionSchema> };
 const cache = new Map<string, ComposerDraft>();
 const revisions = new Map<string, number>();
 const deleted = new Set<string>();
@@ -111,6 +113,7 @@ const unavailableDraft = (key: string): boolean => deleted.has(key) || belongsTo
 
 export function restoreFailedDraft(current: ComposerDraft, failed: ComposerDraft): ComposerDraft {
   return {
+    ...(current.skill || failed.skill ? { skill: current.skill ?? failed.skill } : {}),
     ...((current.references || failed.references) ? { references: [...new Map([...(failed.references ?? []), ...(current.references ?? [])].map(item => [JSON.stringify([item.providerId, item.resourceId]), item])).values()] } : {}),
     input: current.input ? `${failed.input}${failed.input ? "\n\n" : ""}${current.input}` : failed.input,
     attachments: [...new Map([...failed.attachments, ...current.attachments].map(item => [item.id, item])).values()],
@@ -128,6 +131,7 @@ export function readComposerDraft(key: string): ComposerDraft {
       draft = {
         ...(executionSchema.safeParse(value.execution).success ? { execution: executionSchema.parse(value.execution) } : {}),
         references: Array.isArray(value.references) ? value.references.filter((item: ComposerContextReference) => item && typeof item.providerId === "string" && typeof item.resourceId === "string" && typeof item.title === "string" && (item.revision === undefined || typeof item.revision === "string")).slice(0, 16) : [],
+        ...(value.skill && typeof value.skill.id === "string" && typeof value.skill.name === "string" && value.skill.id.length <= 200 && value.skill.name.length <= 120 ? { skill: value.skill } : {}),
         input: value.input,
         attachments: value.attachments.filter((item: Attachment) => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.mimeType === "string" && Number.isFinite(item.size) && item.size >= 0).slice(0, 8),
       };
@@ -144,7 +148,7 @@ export function updateComposerDraft(key: string, patch: Partial<ComposerDraft>, 
   cache.set(key, next);
   listeners.get(key)?.forEach(listener => listener());
   try {
-    if (!next.input && !next.attachments.length && !next.references?.length && !next.execution) localStorage.removeItem(key);
+    if (!next.input && !next.attachments.length && !next.references?.length && !next.skill && !next.execution) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(next));
   } catch { /* Retain the in-memory draft when disk storage is unavailable. */ }
   return true;
@@ -172,7 +176,7 @@ export function moveNewComposerDraft(projectId: string, sessionId: string): void
   cache.set(target, value);
   cache.set(source, empty());
   try {
-    if (value.input || value.attachments.length || value.references?.length)
+    if (value.input || value.attachments.length || value.references?.length || value.skill)
       localStorage.setItem(target, JSON.stringify(value));
     localStorage.removeItem(source);
   } catch { /* The in-memory migration still preserves unsent input. */ }

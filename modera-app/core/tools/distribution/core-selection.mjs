@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 
 /** The default composition is the sole source of shipped plugin membership. */
-export async function corePluginDirectories(configFile, pluginsRoot) {
+export async function corePluginDirectories(configFile, pluginsRoot, builtinSkillIds = []) {
   const composition = parse(await readFile(configFile, "utf8"));
   const ids = Object.keys(composition?.profiles?.default?.plugins ?? {});
   if (!pluginsRoot) return [];
@@ -21,7 +21,7 @@ export async function corePluginDirectories(configFile, pluginsRoot) {
       if (error.code !== "ENOENT") throw error;
     }
   }
-  return ids.map((id) => {
+  return ids.filter(id => !builtinSkillIds.includes(id)).map((id) => {
     const directory = byId.get(id);
     if (!directory) throw new Error(`Default plugin is missing: ${id}`);
     return directory;

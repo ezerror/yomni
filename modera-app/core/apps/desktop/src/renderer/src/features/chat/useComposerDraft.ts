@@ -36,6 +36,7 @@ export function useComposerDraft(projectId: string, sessionId?: string, scope?: 
     ...draft,
     references: draft.references ?? [],
     setReferences: (references: readonly ComposerContextReference[]) => update({ references }),
+    setSkill: (skill: import("../../app/composer-draft-store").ComposerSkill | undefined) => update({ skill }),
     setInput: (input: string) => update({ input }),
     setAttachments: (attachments: readonly Attachment[]) => update({ attachments }),
     restore: (failed: ComposerDraft) => update(restoreFailedDraft(readComposerDraft(key), failed)),

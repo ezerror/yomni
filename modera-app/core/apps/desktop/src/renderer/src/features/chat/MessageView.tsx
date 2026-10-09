@@ -14,6 +14,7 @@ import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { SubagentReport } from "./SubagentReport";
 import { displayMessageContent } from "../../../../shared/conversation-identity";
+import { sentSkillParts } from "./sent-skill-content";
 
 export interface MessageBookmarks {
   readonly ids: readonly string[];
@@ -183,7 +184,9 @@ export const MessageView = memo(function MessageView({
           </div> : message.role === "assistant" ? (
             <MessageMarkdown content={message.content} live={live} />
           ) : (
-            displayContent
+            sentSkillParts(displayContent).map((part, index) => part.skill
+              ? <span key={index} className="message-inline-skill" data-skill-id={part.skill.id} title={part.skill.name}>{part.skill.name}</span>
+              : part.text)
           )}
           {live && !message.toolCalls?.length && (
             <span className="stream-caret" />

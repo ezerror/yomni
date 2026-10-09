@@ -60,6 +60,9 @@ await cp(join(root, "out"), join(appDir, "out"), { recursive: true });
 await cp(join(root, "core/config"), join(resources, "config"), {
   recursive: true,
 });
+await cp(join(root, "core/skills"), join(resources, "skills"), {
+  recursive: true,
+});
 await cp(join(root, "core/market-source.json"), join(resources, "market-source.json"));
 await cp(
   join(root, "core/packages/plugin-build/dist"),
@@ -69,6 +72,7 @@ await cp(
 const core = await corePluginDirectories(
   join(root, "core/config/default.yml"),
   pluginsRoot,
+  ["modera.find-skills"],
 );
 const bundled = { core, optional: [] };
 await writeFile(
@@ -92,6 +96,7 @@ const bundledIds = new Set(
     ),
   ),
 );
+bundledIds.add("modera.find-skills");
 for (const profile of Object.values(composition.profiles))
   for (const id of Object.keys(profile.plugins ?? {}))
     if (!bundledIds.has(id)) delete profile.plugins[id];

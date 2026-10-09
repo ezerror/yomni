@@ -63,6 +63,17 @@
   overflow-wrap: anywhere;
   font-size: var(--font-body, 15px);
 }
+.message-inline-skill {
+  display: inline;
+  margin: 0 2px;
+  padding: 1px 3px;
+  border-radius: 4px;
+  color: var(--mu-accent);
+  background: color-mix(in srgb, var(--mu-accent) 8%, transparent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.message-inline-skill::before { content: "⬡ "; font-size: .85em; }
 .message-actions {
   display: flex;
   flex-wrap: wrap;

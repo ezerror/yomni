@@ -10,6 +10,7 @@ import { AttachmentService } from "./extensions/attachment-service";
 import { AttachmentTextClient } from "./extensions/attachment-text-client";
 import { registerAttachmentIpc } from "./extensions/register-attachment-ipc";
 import { SkillInstaller } from "./extensions/skill-installer";
+import { localSkillSource } from "./plugins/local-skill-source";
 import { ExtensionTools } from "./extensions/extension-tools";
 import { ApprovalGrants } from "./tools/approval-grants";
 import { join, resolve } from "node:path";
@@ -256,6 +257,9 @@ app.whenReady().then(async () => {
       // Plugins are discovered from disk, never imported by the host. In a
       // packaged build the same directories are shipped as resources.
       ...distributionPaths(app.isPackaged, process.resourcesPath, __dirname),
+      bundledSkills: [await localSkillSource(app.isPackaged
+        ? join(process.resourcesPath, "skills/find-skills/SKILL.md")
+        : resolve(__dirname, "../../core/skills/find-skills/SKILL.md"), "modera.find-skills")],
       trustedBundled: app.isPackaged
         ? await trustedShippedPlugins(
             join(process.resourcesPath, "plugins"),
