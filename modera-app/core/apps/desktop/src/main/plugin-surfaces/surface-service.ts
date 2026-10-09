@@ -21,6 +21,7 @@ import { ResizeGuideService } from "./resize-guide";
 import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
 import { ComposerStartJournal } from "./composer-start-journal";
+import { modelDefaultEffort, modelEfforts, modelLabel } from "@modera/model-catalog";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
@@ -206,13 +207,13 @@ export class SurfaceService {
     return receipt;
   }
   claimConversationRequest(parent: BrowserWindow, requestId: string): Promise<void> { return this.nativeRequests.claim(parent.id, requestId); }
-  async listModels(sender: WebContents): Promise<readonly { id: string; name: string; provider: string; vision: boolean }[]> {
+  async listModels(sender: WebContents): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly import("@modera/contracts").ReasoningEffort[]; defaultEffort: import("@modera/contracts").ReasoningEffort }[]> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request || !this.modelCatalog || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Model catalog unavailable");
     const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
     if (!descriptor?.conversationView?.nativeRequests) throw new Error("Model catalog unavailable");
     const profiles = await this.modelCatalog();
-    return profiles.filter(profile => profile.enabled).flatMap(profile => [...new Set([profile.defaultModel, ...profile.models])].filter(Boolean).map(model => ({ id: `${profile.id}::${model}`, name: model, provider: profile.name, vision: false })));
+    return profiles.filter(profile => profile.enabled).flatMap(profile => [...new Set([profile.defaultModel, ...profile.models])].filter(Boolean).map(model => ({ id: `${profile.id}::${model}`, name: modelLabel(profile, model), provider: profile.name, vision: profile.modelConfigurations?.[model]?.supportsImages === true, efforts: modelEfforts(profile, model), defaultEffort: modelDefaultEffort(profile, model) })));
   }
   async completeConversationRequest(parent: BrowserWindow, requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void> {
     if (error) { this.nativeRequests.complete(parent.id, requestId, error); return; }

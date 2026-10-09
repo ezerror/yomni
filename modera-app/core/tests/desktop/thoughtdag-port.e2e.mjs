@@ -79,7 +79,7 @@ try {
   await view("[...document.querySelectorAll('.fixed button')].find(x=>x.querySelector('svg.lucide-x'))?.click()");
   const baseline = await view("({title: document.title, nodes: document.querySelectorAll('.react-flow__node').length, buttons: [...document.querySelectorAll('button')].slice(0,25).map(x => x.textContent?.trim()).filter(Boolean)})");
   const model = await view("fetch('/api/models').then(r => r.json())");
-  if (!model.models.some(item => item.name === 'test' && item.provider === 'ThoughtDAG fixture')) throw new Error(`Native model catalog missing: ${JSON.stringify(model)}`);
+  if (!model.models.some(item => item.name === 'test' && item.provider === 'ThoughtDAG fixture' && item.efforts?.includes('none'))) throw new Error(`Native model catalog missing: ${JSON.stringify(model)}`);
   const stream = await view(`fetch('/api/stream',{method:'POST',body:JSON.stringify({model:${JSON.stringify(model.models[0].id)},messages:[{role:'user',content:'Port test question'}]})}).then(r=>r.text())`);
   await expect.poll(() => requests.length, { timeout: 20000 }).toBeGreaterThan(0);
   const context = JSON.stringify(requests.at(-1).messages);
@@ -99,6 +99,7 @@ try {
   await expect.poll(() => requests.length, { timeout: 20000 }).toBeGreaterThan(beforeFollowup);
   await expect.poll(() => view("document.querySelectorAll('.react-flow__edge').length"), { timeout: 5000 }).toBeGreaterThan(0);
   const followupEdges = await view("document.querySelectorAll('.react-flow__edge').length");
+  if (await view("document.querySelector('[data-focus-panel]')?.textContent?.includes('::test')")) throw new Error('Canvas displayed the internal Modera model identity');
   if (followupEdges < 1 || !JSON.stringify(requests.at(-1).messages).includes('UI port question')) throw new Error('Follow-up context or edge missing');
   const sampleNodes = await view("document.querySelectorAll('.react-flow__node').length");
   await view("[...document.querySelectorAll('button')].find(x=>x.textContent?.includes('My Canvas'))?.click()");

@@ -1,4 +1,5 @@
 import type { PluginUiRequest, PluginUiView } from "./plugin-ui";
+import type { ReasoningEffort } from "./models";
 export interface NativeConversationReceipt { sessionId: string; runId: string; messageId: string }
 export interface NativeComposerDraftInput { workspaceKey: string; draftId: string; revision: number }
 export interface NativeComposerDraftSlot { draftId: string; revision: number; x: number; y: number; width: number; height: number; scale?: number }
@@ -22,6 +23,7 @@ export interface NativeConversationInput {
   workspaceKey: string;
   content: string;
   modelId?: string;
+  reasoningEffort?: ReasoningEffort;
   contextInput?: string;
   references: readonly import("./composer").ComposerContextReference[];
   sourceMaterial?: { id: string; revision: string };
@@ -76,7 +78,7 @@ export interface PluginSurfaceTheme {
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
   /** Public labels and identifiers of enabled host models; no credentials or endpoints. */
-  listModels(): Promise<readonly { id: string; name: string; provider: string; vision: boolean }[]>;
+  listModels(): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly ReasoningEffort[]; defaultEffort: ReasoningEffort }[]>;
   /** Request a new standard native conversation using the host's current model and execution controls. */
   requestConversation(input: NativeConversationInput): Promise<NativeConversationReceipt>;
   /** Bind host input to an existing unsent node; no session creation or execution. */

@@ -35,6 +35,7 @@ import type {
   ModelSelection,
 } from "@modera/contracts";
 import { localizeMetadata } from "@modera/contracts";
+import { modelEfforts } from "@modera/model-catalog";
 import { ChatComposer } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
@@ -568,7 +569,9 @@ export function ChatWorkspace({
       const model = request.modelId.slice(separator + 2);
       const profile = profiles.find(item => item.id === profileId && item.enabled);
       if (separator < 1 || !profile || ![profile.defaultModel, ...profile.models].includes(model)) throw new Error("Selected canvas model is unavailable");
-      requestedModel = { profileId, model, reasoningEffort: currentModel.reasoningEffort };
+      const effort = request.reasoningEffort ?? currentModel.reasoningEffort;
+      if (!modelEfforts(profile, model).includes(effort)) throw new Error("Selected reasoning effort is unavailable");
+      requestedModel = { profileId, model, reasoningEffort: effort };
     }
     nativeRequestSelection.current = requestedModel;
     if (!modelAvailable(profiles, requestedModel)) throw new Error(i18n.language.startsWith("zh") ? "请先选择可用的执行模型。" : "Select an available execution model first.");
