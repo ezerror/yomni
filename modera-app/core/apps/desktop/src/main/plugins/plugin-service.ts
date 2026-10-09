@@ -101,6 +101,8 @@ export class PluginService {
     selection: import("@modera/contracts").ModelSelection,
   ) => Promise<void>;
   history: import("@modera/contracts").PluginHistoryHost | undefined;
+  imageAttachment: ((id: string, context: import("@modera/contracts").ToolContext) => Promise<Buffer>) | undefined;
+  imageCli: Parameters<typeof localData>[5];
   setCleanupPending(owners: readonly string[]) {
     this.runtime.setCleanupPending(owners);
   }
@@ -452,6 +454,12 @@ export class PluginService {
             !!this.sources
               .get(id)
               ?.manifest.permissions.includes("browser.control"),
+          () => !signal.aborted && ["network.fetch", "workspace.read", "workspace.write"].every(permission => this.sources.get(id)?.manifest.permissions.includes(permission as import("@modera/contracts").PluginPermission)),
+          (attachmentId, context) => { if (!this.imageAttachment) throw new Error("Image attachment host unavailable"); return this.imageAttachment(attachmentId, context); },
+          {
+            connections: () => this.imageCli?.connections() ?? Promise.resolve([]),
+            generate: (input, context) => { if (!this.imageCli) throw new Error("CODEX_IMAGE_UNAVAILABLE"); return this.imageCli.generate(input, context); },
+          },
         ),
       {
         execute: (command, context) => {

@@ -41,14 +41,14 @@ export class StdioRpc implements AgentRpc {
     executable: string,
     args: readonly string[],
     private readonly jsonrpc = true,
-    options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+    options: { cwd?: string; env?: NodeJS.ProcessEnv; maxResponseChars?: number } = {},
   ) {
     this.process = spawnCli(executable, args, options);
     // Diagnostics may contain private content: drain without exposing them to the UI.
     this.process.stderr.resume();
     const lines = createInterface({ input: this.process.stdout });
     lines.on("line", (line) => {
-      if (line.length > 8_000_000)
+      if (line.length > (options.maxResponseChars ?? 8_000_000))
         return this.fail(new Error("CLI response exceeds limit"));
       let message: RpcMessage;
       try {

@@ -31,6 +31,7 @@ import {
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import {
   setCurrentNetworkProxySettings,
+  childProxyEnv,
 } from "./network-proxy-state";
 
 const SYSTEM_PROXY_TIMEOUT_MS = 3_000;
@@ -125,11 +126,16 @@ export class NetworkProxyService {
 
   private async apply(settings: NetworkProxySettings): Promise<void> {
     this.settings = settings;
-    setCurrentNetworkProxySettings(settings);
+    const systemProxy = settings.mode === "system" ? await resolveSystemProxy() : "";
+    setCurrentNetworkProxySettings(settings, systemProxy);
 
     // 1. process.env: restore the snapshot first so switching to `system`
     //    does not leave a previously applied proxy behind.
-    if (settings.mode === "system") restoreProxyEnv(this.originalEnv, process.env);
+    if (settings.mode === "system") {
+      restoreProxyEnv(this.originalEnv, process.env);
+      const effective = childProxyEnv(process.env);
+      restoreProxyEnv(snapshotProxyEnv(effective), process.env);
+    }
     else applyProxyEnvAssignments(proxyEnvAssignments(settings), process.env);
 
     // 2. Chromium sessions (renderer + plugin web views).

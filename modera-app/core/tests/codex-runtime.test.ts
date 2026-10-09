@@ -14,7 +14,7 @@ class FixtureRpc implements AgentRpc {
   calls: Array<{ method: string; params: any }> = [];
   replies: unknown[] = [];
   closed = false;
-  mode: "complete" | "approval" | "disconnect" | "wait" | "process" =
+  mode: "complete" | "approval" | "disconnect" | "wait" | "process" | "error" =
     "complete";
   writerConflicts = 0;
   emit(event: RpcMessage) {
@@ -30,6 +30,7 @@ class FixtureRpc implements AgentRpc {
     if (method.startsWith("thread/"))
       return { thread: { id: "thread-1" } } as T;
     if (method === "turn/start") {
+      if (this.mode === "error") this.emit({ method: "error", params: { threadId: "thread-1", turnId: "turn-1", willRetry: false, error: { message: "network connection failed" } } });
       if (this.mode === "disconnect")
         this.emit({
           method: "connection/closed",
@@ -127,6 +128,14 @@ async function collect(runtime: CodexRuntime, input = request) {
   return events;
 }
 describe("Codex external runtime", () => {
+  it("surfaces terminal CLI errors immediately instead of waiting for the image timeout", async () => {
+    const rpc = new FixtureRpc(); rpc.mode = "error";
+    const phases: string[] = [];
+    const runtime = new CodexRuntime({ connect: async () => rpc, load: async () => undefined, save: async () => {}, approve: async () => false, imageTask: { references: [], progress: async phase => { phases.push(phase); } } }, selection);
+    await expect(collect(runtime)).rejects.toThrow("CODEX_REQUEST_FAILED: network connection failed");
+    expect(phases).toEqual(["connecting", "thread-created", "turn-started", "cli-error"]);
+    expect(rpc.closed).toBe(true);
+  });
   it("starts full-access turns without a Codex sandbox or approval prompts", async () => {
     const rpc = new FixtureRpc();
     await collect(new CodexRuntime({
@@ -151,7 +160,7 @@ describe("Codex external runtime", () => {
       approvalMode: () => "full",
     }, selection, "plan"));
     expect(rpc.calls[0]?.params).toMatchObject({ approvalPolicy: "never", sandbox: "read-only" });
-    expect(rpc.calls.find((call) => call.method === "turn/start")?.params.input[0].text).toContain("Do not make changes");
+    expect(rpc.calls.find((call) => call.method === "turn/start")?.params.input[0].text).toMatch(/Do not (?:make changes|change files)/);
   });
   it("streams without nesting another agent loop, persists a resume binding and sends only new user input", async () => {
     const rpc = new FixtureRpc();
@@ -171,7 +180,7 @@ describe("Codex external runtime", () => {
       "text-delta",
       "completed",
     ]);
-    expect(binding).toEqual({ threadId: "thread-1", lastMessageId: "user-1" });
+    expect(binding).toEqual({ threadId: "thread-1", lastMessageId: "user-1", lastTurnId: "turn-1" });
     expect(rpc.closed).toBe(true);
     const second = new FixtureRpc();
     const resumed = new CodexRuntime(

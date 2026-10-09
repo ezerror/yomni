@@ -274,6 +274,7 @@ export class ToolExecutor implements AgentToolExecutor {
       let output = result;
       if (result && typeof result === "object" && "images" in result) {
         const candidate = result.images;
+        const imageLimit = call.name === "image_generate" && this.registry.get(call.name)?.ownerPluginId === "modera.imagegen" ? 35_000_000 : 1_000_000;
         if (
           !Array.isArray(candidate) ||
           candidate.length > 1 ||
@@ -282,7 +283,7 @@ export class ToolExecutor implements AgentToolExecutor {
               !image ||
               !["image/jpeg", "image/png"].includes(image.mimeType) ||
               typeof image.data !== "string" ||
-              image.data.length > 1_000_000 ||
+              image.data.length > imageLimit ||
               !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data),
           )
         )

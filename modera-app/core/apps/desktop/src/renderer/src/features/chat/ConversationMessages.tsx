@@ -18,6 +18,7 @@ import { planDocumentTitle } from "./plan-document";
 import { PlanActions } from "./PlanDocument";
 import { usePanels } from "../panels/PanelProvider";
 import { ToolTimeline } from "./ToolTimeline";
+import { ConversationImages } from "./ConversationImages";
 
 export const ConversationMessages = memo(function ConversationMessages({
   deletion,
@@ -233,6 +234,7 @@ const ProcessTurn = memo(function ProcessTurn({
       {live?.content && liveFinalAnswer && (
           <MessageView message={{ ...live, thinking: "" }} live={running} />
         )}
+      <ConversationImages calls={items.flatMap(item => item.kind === "tools" ? item.calls : [])} results={results} running={running} zh={zh} />
       {steps.flatMap(message => message.changes ?? []).map(summary => <TurnChanges key={`${summary.owner}:${summary.runId}`} summary={summary} />)}
     </div>
   );

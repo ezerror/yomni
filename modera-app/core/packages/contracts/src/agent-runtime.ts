@@ -72,7 +72,7 @@ export interface AgentRuntimeDependencies {
 }
 
 export type AgentEvent =
-  | { readonly type: "external-tool"; readonly id: string; readonly name: string; readonly input?: unknown; readonly status: "running" | "completed" | "failed"; readonly output?: string }
+  | { readonly type: "external-tool"; readonly id: string; readonly name: string; readonly input?: unknown; readonly status: "running" | "completed" | "failed"; readonly output?: string; readonly images?: readonly import("./session").ToolImage[] }
   | { readonly type: "context-compacting" }
   | {
       readonly type: "context-usage";

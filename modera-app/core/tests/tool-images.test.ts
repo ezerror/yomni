@@ -43,3 +43,14 @@ it("keeps bounded images outside text truncation and emits provider image blocks
     '"media_type":"image/png"',
   );
 });
+it("allows larger generation images only for the imagegen owner, preserving screenshot limits", async () => {
+  for (const owner of ["modera.imagegen", "other"]) {
+    const registry = new ToolRegistry();
+    const image = { mimeType: "image/png" as const, data: "a".repeat(1_000_004) };
+    registry.register(owner, { definition: { id: "image_generate", title: "Image", description: "Image", requiredPermissions: [], inputSchema: { type: "object" } }, execute: async () => ({ path: "generated-images/image.png", images: [image] }) });
+    const executor = new ToolExecutor(registry, async () => true);
+    const content = await executor.execute({ id: "one", name: "image_generate", input: {} }, { sessionId: "s", runId: "r", signal: new AbortController().signal });
+    if (owner === "modera.imagegen") expect(executor.completedCall("s", "one")?.images).toEqual([image]);
+    else { expect(content).toContain("INVALID_TOOL_IMAGES"); expect(executor.completedCall("s", "one")?.images).toBeUndefined(); }
+  }
+});

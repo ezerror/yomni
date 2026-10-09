@@ -1025,6 +1025,16 @@ export function ChatWorkspace({
             onModal={setStageModal}
           />
         ) : !immersive ? (
+          <div style={{ display: "contents" }} ref={element => {
+            if (!element) return;
+            const edit = (event: Event) => {
+              const path = (event as CustomEvent<{ path?: unknown }>).detail?.path;
+              if (typeof path !== "string" || !/^generated-images\/[0-9a-f-]{36}\/image\.(png|jpg)$/.test(path)) return;
+              setInput(`${input}${input ? "\n" : ""}${i18n.language.startsWith("zh") ? "请编辑这张图片" : "Please edit this image"}: ${path}\n`);
+            };
+            element.addEventListener("modera:image-edit", edit);
+            return () => element.removeEventListener("modera:image-edit", edit);
+          }}>
           <ChatMessageList className="standard-conversation">
             {conversation && (!workbenchView || detailFullConversation || !focusedNativeMessage) && <MessageBookmarkList conversation={conversation} onJump={id => {
               const target = Array.from(messagesRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? []).find(element => element.dataset.messageId === id);
@@ -1080,6 +1090,7 @@ export function ChatWorkspace({
               <RunStatistics metrics={cumulative} cumulative />
             )}
           </ChatMessageList>
+          </div>
         ) : null}
         {immersive && !!interactions.length && (
           <div className="stage-interactions">

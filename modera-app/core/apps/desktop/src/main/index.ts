@@ -13,7 +13,8 @@ import { SkillInstaller } from "./extensions/skill-installer";
 import { ExtensionTools } from "./extensions/extension-tools";
 import { ApprovalGrants } from "./tools/approval-grants";
 import { join, resolve } from "node:path";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, open } from "node:fs/promises";
+import { readExactFile } from "./infrastructure/read-exact-file";
 import { parse } from "yaml";
 import {
   app,
@@ -304,6 +305,18 @@ app.whenReady().then(async () => {
     }).catch(error => console.warn("Notification source cleanup failed", error));
   });
   plugins.history = new PluginHistoryService(conversations, historyIndex, attachments);
+  plugins.imageAttachment = async (id, context) => {
+    context.signal.throwIfAborted();
+    const conversation = await conversations.get(context.sessionId as import("@modera/contracts").SessionId);
+    if (!context.projectId || conversation?.deletedAt || conversation?.projectId !== context.projectId || !conversation.messages.some(message => message.attachments?.some(file => file.id === id))) throw new Error("IMAGE_ATTACHMENT_OUTSIDE_CONVERSATION");
+    const file = await attachments.get(id);
+    if (file.size > 25 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.mimeType)) throw new Error("IMAGE_ATTACHMENT_INVALID");
+    const handle = await open(file.path, "r");
+    let bytes: Buffer;
+    try { bytes = await readExactFile(handle, file.size, "IMAGE_ATTACHMENT_CHANGED"); } finally { await handle.close(); }
+    context.signal.throwIfAborted();
+    return bytes;
+  };
   plugins.setCleanupPending(
     (await conversations.pendingPluginCleanups()).flatMap(
       (event) => event.owners,
@@ -388,6 +401,10 @@ app.whenReady().then(async () => {
   connections.approvalMode = () => approvals.mode();
   connections.image = cliImageResolver(attachments);
   connections.file = cliFileResolver(attachments);
+  plugins.imageCli = {
+    connections: () => connections.imageConnections(),
+    generate: (input, context) => connections.generateImage(input, context, plugins.imageAttachment),
+  };
   models.connections = connections;
   registerConnections(connections);
   app.on("before-quit", () => connections.close());

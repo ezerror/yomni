@@ -11,18 +11,22 @@ import {
   normalizeNetworkProxy,
   proxyEnvAssignments,
   stripProxyEnv,
+  validateNetworkProxy,
   type NetworkProxySettings,
 } from "@modera/contracts";
 
 let current: NetworkProxySettings = { mode: "system" };
+let resolvedSystem: NetworkProxySettings | undefined;
 
 export function currentNetworkProxySettings(): NetworkProxySettings {
   return current;
 }
 
 /** Called by the main-process service after a settings change is persisted. */
-export function setCurrentNetworkProxySettings(value: unknown): void {
+export function setCurrentNetworkProxySettings(value: unknown, systemProxy = ""): void {
   current = normalizeNetworkProxy(value);
+  const validated = validateNetworkProxy({ mode: "custom", url: systemProxy });
+  resolvedSystem = current.mode === "system" && validated.ok ? validated.value : undefined;
 }
 
 /**
@@ -36,8 +40,8 @@ export function childProxyEnv(
   base: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   const settings = current;
-  if (settings.mode === "system") return { ...base };
+  if (settings.mode === "system" && !resolvedSystem) return { ...base };
   const env: NodeJS.ProcessEnv = stripProxyEnv(base);
-  applyProxyEnvAssignments(proxyEnvAssignments(settings), env);
+  applyProxyEnvAssignments(proxyEnvAssignments(resolvedSystem ?? settings), env);
   return env;
 }

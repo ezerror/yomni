@@ -14,6 +14,7 @@ import {
 } from "./toolPresentation";
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
+import { isImageGenerationCall } from "./generated-image-results";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 export function ToolCard({
   call,
@@ -101,6 +102,6 @@ export function ToolCard({
     );
   return <ToolExecution name={call.name} title={label} target={target} metric={metric} state={state} tone={presentation?.tone ?? "slate"} icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />} locale={zh ? "zh" : "en"} input={call.input} output={output} open={open} onOpenChange={onToggle}>
     {renderResult ? renderResult(fallback) : fallback}
-    {message?.images?.map((image, index) => <img key={index} className="tool-image" alt={zh ? "工具截图" : "Tool screenshot"} src={`data:${image.mimeType};base64,${image.data}`} />)}
+    {!isImageGenerationCall(call) && message?.images?.map((image, index) => <img key={index} className="tool-image" alt={zh ? "工具截图" : "Tool screenshot"} src={`data:${image.mimeType};base64,${image.data}`} />)}
   </ToolExecution>;
 }

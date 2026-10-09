@@ -67,6 +67,7 @@ export class CliToolProjection {
       toolCallId: call.id,
       createdAt,
       outcome: event.status,
+      ...(event.status === "completed" && event.images ? { images: event.images } : {}),
     };
     await this.persist([assistant, result]);
     this.pending.delete(event.id);

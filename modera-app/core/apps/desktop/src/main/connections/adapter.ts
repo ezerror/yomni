@@ -8,12 +8,15 @@ import type {
 } from "@modera/contracts";
 
 export interface ThreadBinding {
+  /** Last turn whose completion was confirmed and persisted by Modera. */
+  lastTurnId?: string;
   adapterState?: unknown;
   threadId: string;
   lastMessageId: string;
   pending?: boolean;
 }
 export interface RuntimePorts {
+  imageTask?: { references: readonly string[]; progress?: (phase: string, threadId: string, turnId: string, detail?: string) => Promise<void> };
   approvalMode?(): import("@modera/contracts").ApprovalMode;
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
   file?(id: string): Promise<{ path: string; mimeType: string; name: string; size: number }>;
