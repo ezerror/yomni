@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useLayoutEffect, useRef } from "react";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginDocument } from "./PluginDocument";
-import { PluginAudioInput } from "./PluginAudioInput";
+import { PluginAudioInput, type AudioComposerCallbacks } from "./PluginAudioInput";
 import "./plugin-slots.css";
 
 export function PluginComposerSlot({ selection, disabled }: { selection: ModelSelection; disabled: boolean }) {
@@ -25,11 +25,11 @@ export function PluginComposerSlot({ selection, disabled }: { selection: ModelSe
 }
 
 /** Host-owned plugin controls immediately before the primary composer action. */
-export function PluginComposerActionsSlot({ disabled }: { disabled: boolean }) {
+export function PluginComposerActionsSlot({ disabled, onVoiceChange, onInsertText }: { disabled: boolean } & AudioComposerCallbacks) {
   const { descriptors, sessionId } = usePluginUi();
   const items = descriptors.filter(item => item.slot === "conversation.composer" && item.audioInput);
   if (!items.length) return null;
-  return <div className="plugin-composer-actions">{items.map(item => <PluginAudioInput key={`${sessionId}:${item.id}`} descriptor={item} disabled={disabled} />)}</div>;
+  return <div className="plugin-composer-actions">{items.map(item => <PluginAudioInput key={`${sessionId}:${item.id}`} descriptor={item} disabled={disabled} onVoiceChange={onVoiceChange} onInsertText={onInsertText} />)}</div>;
 }
 export function PluginOverlaySlot() {
   const { descriptors, sessionId } = usePluginUi();

@@ -50,6 +50,41 @@ it("encodes 48 kHz capture as mono 16 kHz PCM and clips samples", () => {
   expect(wave.readUInt32LE(24)).toBe(16000);
   expect(wave.readInt16LE(44)).toBe(32767);
 });
+it("drains new samples once, retains the full recording, and reports real levels", async () => {
+  const stop = vi.fn(), level = vi.fn();
+  let processor: { onaudioprocess: ((event: unknown) => void) | null; connect: () => void; disconnect: () => void };
+  vi.stubGlobal("window", { setTimeout, clearTimeout });
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop }] }) } });
+  vi.stubGlobal("AudioContext", class {
+    sampleRate = 16000; destination = {};
+    async resume() {} async close() {}
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createScriptProcessor() { processor = { onaudioprocess: null, connect() {}, disconnect() {} }; return processor; }
+  });
+  try {
+    const recording = await captureAudio(120, () => {}, level);
+    const feed = (value: number) => processor.onaudioprocess!({ inputBuffer: { getChannelData: () => new Float32Array(4096).fill(value) } });
+    feed(0.1);
+    expect(Buffer.from(recording.drain(), "base64").length).toBe(44 + 8192);
+    expect(recording.drain()).toBe("");
+    feed(0.2);
+    expect(Buffer.from(recording.drain(), "base64").readInt16LE(44)).toBe(6553);
+    expect(Buffer.from(recording.finish(), "base64").length).toBe(44 + 16384);
+    expect(level.mock.calls[1]![0]).toBe(1);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(recording.drain()).toBe("");
+  } finally { vi.unstubAllGlobals(); }
+});
+it("limits incremental requests to audio actions and requires chunk ordering metadata", async () => {
+  const registry = new ComposerRegistry(() => true);
+  const execute = vi.fn(async () => []);
+  registry.register("example", [{ id: "example.audio", title: "Audio", kind: "action", requiredPermissions: ["audio.record"], audioInput: { maxDurationSeconds: 120 }, execute }, { id: "example.ordinary", title: "Ordinary", kind: "action", requiredPermissions: [], execute }], ["audio.record"], context.signal);
+  const request = { locale: "en", query: "", audioSession: { id: "08d49b2f-1c7c-43ae-a35c-a0a1d6ae2827", operation: "close" as const } };
+  await expect(registry.call("example.audio", "execute", request, context)).resolves.toEqual([]);
+  await expect(registry.call("example.ordinary", "execute", request, context)).rejects.toThrow("unavailable");
+  await expect(registry.call("example.audio", "execute", { ...request, audioSession: { ...request.audioSession, operation: "chunk" } }, context)).rejects.toThrow("sequence");
+  await expect(registry.call("example.audio", "execute", { ...request, audioTask: "polish" }, context)).rejects.toThrow("close");
+});
 it("releases microphone tracks when AudioContext initialization fails", async () => {
   const stop = vi.fn();
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop }] }) } });

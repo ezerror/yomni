@@ -38,6 +38,8 @@ const requestSchema = z
     resourceId: id.optional(),
     attachmentId: id.optional(),
     audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional(),
+    audioSession: z.object({ id: z.string().uuid(), operation: z.enum(["chunk", "close"]), sequence: z.number().int().min(0).max(1000).optional() }).strict().optional(),
+    audioTask: z.enum(["transcribe", "polish"]).optional(),
     selection: z.object({ profileId: id, model: id, reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]), cliReasoning: id.optional() }).strict().optional(),
     attachmentIds: z.array(z.string().uuid()).max(8).optional(),
     contextMode: z.literal("compiled").optional(),
@@ -171,13 +173,15 @@ export class ComposerRegistry {
     const signal = AbortSignal.any([
       entry.signal,
       context.signal,
-      AbortSignal.timeout(request.audio || operation === "submit" ? 120000 : 10000),
+      AbortSignal.timeout(request.audio || request.audioTask || operation === "submit" ? 120000 : 10000),
     ]);
     signal.throwIfAborted();
     if (operation !== "submit" && request.query.length > 16000) throw new Error("Composer query too large");
     const parsed = requestSchema.parse(request) as ComposerRequest;
-    if (parsed.audio && (operation !== "execute" || !entry.contribution.audioInput))
+    if ((parsed.audio || parsed.audioSession || parsed.audioTask) && (operation !== "execute" || !entry.contribution.audioInput))
       throw new Error("Audio input unavailable for this contribution");
+    if (parsed.audioSession?.operation === "chunk" && (!parsed.audio || parsed.audioSession.sequence === undefined)) throw new Error("Audio chunk and sequence required");
+    if (parsed.audioSession?.operation === "close" && (parsed.audio || parsed.audioTask)) throw new Error("Invalid audio session close");
     if (parsed.audio && Buffer.from(parsed.audio.base64, "base64").length > 44 + entry.contribution.audioInput!.maxDurationSeconds * 32000)
       throw new Error("Audio recording exceeds contribution duration limit");
     const result = await cancellable(

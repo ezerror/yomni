@@ -8,6 +8,8 @@ import { ModelMenu } from "./ModelMenu";
 import { ApprovalModeMenu } from "./ApprovalModeMenu";
 import { ContextUsage } from "./ContextUsage";
 import { PluginComposerActionsSlot } from "../plugin-ui/PluginComposerSlot";
+import type { AudioPreview } from "../plugin-ui/PluginAudioInput";
+import { PluginAudioDraft } from "../plugin-ui/PluginAudioDraft";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { useComposerCommands } from "./useComposerCommands";
@@ -186,6 +188,9 @@ export function ChatComposer({
     return rank(a.id) - rank(b.id);
   });
   const [commandBusy, setCommandBusy] = useState(false);
+  const [voice, setVoice] = useState<AudioPreview | null>(null);
+  const voiceInput = useRef({ input, onInput }); voiceInput.current = { input, onInput };
+  useEffect(() => { setVoice(null); }, [projectId, sessionId]);
   const [argumentItems, setArgumentItems] = useState<readonly import("@modera/contracts").ComposerCandidate[]>([]);
   const [argumentIndex, setArgumentIndex] = useState(0);
   const argumentCommand = commandArguments ? commands.plugins.find(item => item.kind === "command" && item.aliases?.includes(commandArguments[1]!)) : undefined;
@@ -362,6 +367,7 @@ export function ChatComposer({
     <ComposerRunPanel key={sessionId ?? projectId} running={running} runKey={runKey} metrics={liveMetrics} startedAt={liveStartedAt} activity={runActivity} outcome={runOutcome}>
     <PromptInputSurface
       className="composer"
+      data-voice-active={voice ? "true" : undefined}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("Files")) event.preventDefault();
       }}
@@ -438,7 +444,7 @@ export function ChatComposer({
             if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); const item = candidates[commands.index % candidates.length]; if (item) void executeCommand(item.id); return; }
           }
           if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); if (!inputHistory.length) return; if (historyIndex.current === -1) historyDraft.current = input; historyIndex.current = Math.max(-1, Math.min(inputHistory.length - 1, historyIndex.current + (event.key === "ArrowUp" ? 1 : -1))); onInput(historyIndex.current === -1 ? historyDraft.current : inputHistory[historyIndex.current]!); return; }
-          if (event.key === "Enter" && !event.shiftKey && !event.altKey && (sendKey === "enter" || event.ctrlKey || event.metaKey)) { event.preventDefault(); onSend(); }
+          if (event.key === "Enter" && !event.shiftKey && !event.altKey && (sendKey === "enter" || event.ctrlKey || event.metaKey)) { event.preventDefault(); if (!voice) onSend(); }
         }}
       />}
       {skill && <div
@@ -558,7 +564,7 @@ export function ChatComposer({
             !event.nativeEvent.isComposing
           ) {
             event.preventDefault();
-            if (!uploading) onSend();
+            if (!uploading && !voice) onSend();
           } else if (event.key === "Enter") {
             event.preventDefault();
             const selection = richSelection(event.currentTarget);
@@ -588,6 +594,7 @@ export function ChatComposer({
         {!candidates.length && <span className="composer-command-empty">{t("conversation.noCommands")}</span>}
         <div className="composer-command-footer">↑↓ {t("conversation.commandNavigate")} · Tab {t("conversation.commandComplete")} · Enter {t("conversation.commandRun")}</div>
       </div>}
+      <PluginAudioDraft voice={voice} zh={i18n.language.startsWith("zh")} />
       <PromptInputToolbar>
         <details ref={utilityMenu} className="composer-utility-menu" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
           <Tooltip content={t("conversation.composerOptions")}><summary role="button" aria-label={t("conversation.composerOptions")} ><Plus size={18} /></summary></Tooltip>
@@ -640,19 +647,23 @@ export function ChatComposer({
             onSettings={onSettings}
           />
           <ContextUsage context={context} compacting={compacting} />
-          <PluginComposerActionsSlot disabled={pending || uploading || commandBusy} />
+          <PluginComposerActionsSlot disabled={pending || uploading || commandBusy} onVoiceChange={setVoice} onInsertText={text => {
+            const current = voiceInput.current;
+            if (current.input.length + text.length + 1 > 1000000) throw new Error("Draft exceeds size limit");
+            current.onInput(current.input + (current.input ? "\n" : "") + text);
+          }} />
           <PromptInputSubmit
             className="send-button"
             type="button"
             title={pending && !running ? (i18n.language.startsWith("zh") ? "正在发送" : "Sending") : t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
             aria-label={pending && !running ? (i18n.language.startsWith("zh") ? "正在发送" : "Sending") : t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
             disabled={
-              !running &&
+              !!voice || (!running &&
               (pending ||
                 commandBusy ||
                 uploading ||
                 (!input.trim() && !attachments.length && !references.length && !skill) ||
-                !modelAvailable(profiles, selection))
+                !modelAvailable(profiles, selection)))
             }
             onClick={running ? onCancel : onSend}
           >

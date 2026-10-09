@@ -40,6 +40,9 @@ export interface ComposerRequest {
   readonly resourceId?: string;
   readonly attachmentId?: string;
   readonly audio?: { readonly mimeType: "audio/wav"; readonly base64: string };
+  /** Host-owned incremental audio session. Chunk calls are ordered and backpressured. */
+  readonly audioSession?: { readonly id: string; readonly operation: "chunk" | "close"; readonly sequence?: number };
+  readonly audioTask?: "transcribe" | "polish";
   readonly selection?: import("./models").ModelSelection;
   readonly attachmentIds?: readonly string[];
   readonly contextMode?: "compiled";

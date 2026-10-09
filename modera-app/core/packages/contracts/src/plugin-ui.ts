@@ -121,6 +121,8 @@ export interface PluginUiView {
   /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
   audioInput?: {
     ready: boolean;
+    realtime?: boolean;
+    optimize?: boolean;
     preparing?: boolean;
     error?: string;
     /** Current preparation stage; totals are optional for indeterminate work. */

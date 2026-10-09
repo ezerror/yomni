@@ -33,3 +33,22 @@
 .plugin-audio-feedback .plugin-audio-retry { padding: 4px 8px; background: var(--surface-hover, #f3f4f6); }
 .plugin-audio-spinner { animation: plugin-audio-spin 1s linear infinite; }
 @keyframes plugin-audio-spin { to { transform: rotate(360deg); } }
+.composer[data-voice-active="true"] .mu-prompt-input-toolbar > :not(.mu-prompt-input-options) { display: none; }
+.composer[data-voice-active="true"] .mu-prompt-input-options { width: 100%; flex: 1; }
+.composer[data-voice-active="true"] .mu-prompt-input-options > :not(.plugin-composer-actions):not(.mu-prompt-input-submit) { display: none; }
+.composer[data-voice-active="true"] .plugin-composer-actions { flex: 1; min-width: 0; }
+.composer[data-voice-active="true"] .plugin-audio-input:not(.plugin-audio-active) { display: none; }
+.composer[data-voice-active="true"] .mu-prompt-input-submit { width: 44px; height: 44px; background: var(--text); color: var(--surface); }
+.plugin-audio-active { flex: 1; min-width: 0; gap: 12px; }
+.plugin-composer-actions .plugin-audio-active button { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-hover); color: var(--text); }
+.plugin-composer-actions .plugin-audio-active button[aria-pressed="true"] { color: var(--text); }
+.plugin-audio-waveform { display: flex; align-items: center; justify-content: space-between; flex: 1; height: 32px; min-width: 0; gap: 4px; overflow: hidden; color: var(--text-muted); }
+.plugin-audio-waveform span { display: block; flex: 0 0 4px; height: 28px; border-radius: 999px; background: currentColor; }
+.plugin-audio-phase { flex: 1; min-width: 0; text-align: center; color: var(--text-muted); font-size: 14px; }
+.composer-voice-draft { margin: 4px 12px 12px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 10px; background: var(--surface-hover); color: var(--text); }
+.composer-voice-label { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; color: var(--text-muted); font-size: 11px; }
+.composer-voice-text { max-height: 160px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; }
+.composer-voice-draft small { display: block; margin-top: 5px; color: var(--text-muted); }
+.plugin-audio-active button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 600px) { .plugin-audio-waveform span:nth-child(-n + 48) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .plugin-audio-spinner { animation: none; } }

@@ -21,7 +21,7 @@ export function encodeWave(samples: Float32Array, sampleRate: number): string {
   return btoa(binary);
 }
 
-export async function captureAudio(maxSeconds: number, ended: () => void) {
+export async function captureAudio(maxSeconds: number, ended: () => void, onLevel: (level: number) => void = () => {}) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }, video: false });
   let context: AudioContext | undefined;
   try {
@@ -31,10 +31,23 @@ export async function captureAudio(maxSeconds: number, ended: () => void) {
     // A host-owned processor keeps microphone access out of plugin documents.
     const processor = context.createScriptProcessor(4096, 1, 1);
     const chunks: Float32Array[] = [];
-    let length = 0, closed = false;
+    let length = 0, closed = false, drained = 0;
+    const snapshot = (start = 0) => {
+      const samples = new Float32Array(length - start);
+      let offset = 0;
+      for (const chunk of chunks) {
+        const from = Math.max(0, start - offset);
+        if (from < chunk.length) samples.set(chunk.subarray(from), Math.max(0, offset - start));
+        offset += chunk.length;
+      }
+      return encodeWave(samples, context!.sampleRate);
+    };
     processor.onaudioprocess = event => {
       if (closed) return;
       const input = event.inputBuffer.getChannelData(0);
+      let power = 0;
+      for (const sample of input) power += sample * sample;
+      onLevel(Math.min(1, Math.sqrt(power / input.length) * 6));
       const remaining = Math.floor(maxSeconds * context!.sampleRate) - length;
       if (remaining > 0) { const chunk = input.slice(0, remaining); chunks.push(chunk); length += chunk.length; }
       if (remaining <= input.length) ended();
@@ -42,6 +55,11 @@ export async function captureAudio(maxSeconds: number, ended: () => void) {
     source.connect(processor); processor.connect(context.destination);
     const timer = window.setTimeout(ended, maxSeconds * 1000);
     return {
+      /** Drain only newly captured samples. Leave short tails for the next call. */
+      drain() {
+        if (closed || length - drained < context!.sampleRate * 0.2) return "";
+        const wave = snapshot(drained); drained = length; return wave;
+      },
       finish(cancel = false) {
         if (closed) return "";
         closed = true;
@@ -51,10 +69,7 @@ export async function captureAudio(maxSeconds: number, ended: () => void) {
         void context!.close();
         if (cancel) return "";
         if (length < rate * 0.2) throw new Error("Recording is too short");
-        const samples = new Float32Array(length);
-        let offset = 0;
-        for (const chunk of chunks) { samples.set(chunk, offset); offset += chunk.length; }
-        return encodeWave(samples, rate);
+        return snapshot();
       },
     };
   } catch (error) { stream.getTracks().forEach(track => track.stop()); if (context) void context.close(); throw error; }
