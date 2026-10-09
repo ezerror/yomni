@@ -221,14 +221,21 @@ app.whenReady().then(async () => {
       return safeStorage.decryptString(Buffer.from(value, "base64"));
     },
   };
+  // One catalog instance: a settings refresh also updates the vendor-account
+  // metadata that reads the same snapshot.
+  const modelCatalog = new ModelCatalogService(
+    join(dataPath, "model-catalog.json"),
+  );
   const models = new ModelProfileService(
     new ModelProfileRepository(join(dataPath, "models.json"), credentialCodec),
-    new ModelCatalogService(join(dataPath, "model-catalog.json")),
+    modelCatalog,
   );
   const vendorAccounts = new AccountService(
     new AccountStore(join(dataPath, "vendor-accounts.json"), credentialCodec),
     emitAccountEvent,
     (url) => shell.openExternal(url),
+    undefined,
+    modelCatalog,
   );
   models.accounts = vendorAccounts;
   registerAccountIpc(vendorAccounts);

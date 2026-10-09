@@ -9,6 +9,7 @@ import {
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import type {
+  CatalogModel,
   ModelProfile,
   ReasoningEffort,
   VendorAccount,
@@ -19,6 +20,8 @@ import type {
 import { AccountStore } from "./account-store";
 import { AccountModelAdapter } from "./account-adapter";
 import { AccountLogin } from "./account-login";
+import { accountCatalogEntry } from "./vendor-account-catalog";
+import type { ModelCatalogService } from "../services/model-catalog-service";
 
 const emptyCredentials: CredentialStore = {
   read: async () => undefined,
@@ -45,6 +48,27 @@ const publicModel = (model: Model<Api>): VendorModel => ({
   maxTokens: model.maxTokens,
   reasoningEfforts: reasoningEfforts(model),
 });
+/**
+ * models.dev owns the facts published about a vendor's models, so its values win
+ * over the pi-ai baseline (a generated snapshot that lags new releases). Wire
+ * fields stay untouched: they describe the endpoint, not the model.
+ */
+const withCatalogFacts = (
+  model: VendorModel,
+  entry: CatalogModel | undefined,
+): VendorModel =>
+  entry === undefined
+    ? model
+    : {
+        ...model,
+        name: entry.name,
+        ...(entry.contextWindow === undefined
+          ? {}
+          : { contextWindow: entry.contextWindow }),
+        ...(entry.maxOutputTokens === undefined
+          ? {}
+          : { maxTokens: entry.maxOutputTokens }),
+      };
 
 /** Each signed-in row owns its own credential store and provider model collection. */
 export class AccountService {
@@ -60,6 +84,7 @@ export class AccountService {
       credentials: CredentialStore,
     ) => MutableModels = (credentials) =>
       builtinModels({ credentials, modelsStore: new InMemoryModelsStore() }),
+    private readonly modelCatalog?: ModelCatalogService,
   ) {
     registerBunOAuthFlows();
     this.catalog = createModels(emptyCredentials);
@@ -70,7 +95,7 @@ export class AccountService {
       (accountId) => {
         this.collections.delete(accountId);
       },
-      publicModel,
+      (vendorId, model) => this.decorate(vendorId, publicModel(model)),
       emit,
       openExternal,
     );
@@ -99,46 +124,51 @@ export class AccountService {
       }));
   }
   async profiles(): Promise<readonly ModelProfile[]> {
-    return (await this.store.list())
-      .filter((account) => account.connected)
-      .map((account) => {
-        const selected = account.selectedModelIds.filter((id) =>
-          account.models.some((model) => model.id === id),
-        );
-        const first = account.models.find((model) => model.id === selected[0]);
-        return {
-          id: account.id,
-          name: account.label,
-          providerId: account.vendorId,
-          connection: { kind: "account" as const, accountId: account.id },
-          protocol:
-            first?.api === "anthropic-messages"
-              ? ("anthropic-messages" as const)
-              : ("openai-chat" as const),
-          baseUrl: first?.baseUrl ?? "https://account.invalid",
-          enabled: account.enabled,
-          hasApiKey: false,
-          defaultModel: selected[0] ?? "",
-          models: selected,
-          availableModels: account.models.map((model) => model.id),
-          modelBudgets: Object.fromEntries(
-            account.models.map((model) => [
-              model.id,
-              {
-                contextWindowTokens: model.contextWindow,
-                maxOutputTokens: model.maxTokens,
-              },
-            ]),
-          ),
-          modelConfigurations: Object.fromEntries(
-            account.models.map((model) => [
-              model.id,
-              { reasoningEfforts: model.reasoningEfforts },
-            ]),
-          ),
-          updatedAt: account.updatedAt,
-        };
-      });
+    const accounts = (await this.store.list()).filter(
+      (account) => account.connected,
+    );
+    return Promise.all(accounts.map((account) => this.profileFor(account)));
+  }
+  private async profileFor(account: VendorAccount): Promise<ModelProfile> {
+    const models = await Promise.all(
+      account.models.map((model) => this.decorate(account.vendorId, model)),
+    );
+    const selected = account.selectedModelIds.filter((id) =>
+      models.some((model) => model.id === id),
+    );
+    const first = models.find((model) => model.id === selected[0]);
+    return {
+      id: account.id,
+      name: account.label,
+      providerId: account.vendorId,
+      connection: { kind: "account" as const, accountId: account.id },
+      protocol:
+        first?.api === "anthropic-messages"
+          ? ("anthropic-messages" as const)
+          : ("openai-chat" as const),
+      baseUrl: first?.baseUrl ?? "https://account.invalid",
+      enabled: account.enabled,
+      hasApiKey: false,
+      defaultModel: selected[0] ?? "",
+      models: selected,
+      availableModels: models.map((model) => model.id),
+      modelBudgets: Object.fromEntries(
+        models.map((model) => [
+          model.id,
+          {
+            contextWindowTokens: model.contextWindow,
+            maxOutputTokens: model.maxTokens,
+          },
+        ]),
+      ),
+      modelConfigurations: Object.fromEntries(
+        models.map((model) => [
+          model.id,
+          { reasoningEfforts: model.reasoningEfforts },
+        ]),
+      ),
+      updatedAt: account.updatedAt,
+    };
   }
   async adapter(
     accountId: string,
@@ -176,8 +206,10 @@ export class AccountService {
     });
     const failure = refreshed.errors.get(account.vendorId);
     if (failure) throw failure;
-    const available = (await models.getAvailable(account.vendorId)).map(
-      publicModel,
+    const available = await Promise.all(
+      (await models.getAvailable(account.vendorId)).map((model) =>
+        this.decorate(account.vendorId, publicModel(model)),
+      ),
     );
     const selectedModelIds = account.selectedModelIds.filter((id) =>
       available.some((model) => model.id === id),
@@ -205,6 +237,26 @@ export class AccountService {
     enabled: boolean,
   ): Promise<VendorAccount> {
     return this.store.update(accountId, { enabled });
+  }
+
+  /**
+   * Apply models.dev facts to one account model. A catalog that is missing or
+   * unreadable degrades to the pi-ai baseline instead of failing the listing.
+   */
+  private async decorate(
+    vendorId: string,
+    model: VendorModel,
+  ): Promise<VendorModel> {
+    if (!this.modelCatalog) return model;
+    try {
+      const snapshot = await this.modelCatalog.list();
+      return withCatalogFacts(
+        model,
+        accountCatalogEntry(snapshot.models, vendorId, model.id),
+      );
+    } catch {
+      return model;
+    }
   }
 
   private collection(account: VendorAccount): MutableModels {

@@ -37,7 +37,10 @@ export class AccountLogin {
     private readonly catalog: MutableModels,
     private readonly collection: (account: VendorAccount) => MutableModels,
     private readonly discard: (accountId: string) => void,
-    private readonly modelInfo: (model: Model<Api>) => VendorModel,
+    private readonly modelInfo: (
+      vendorId: string,
+      model: Model<Api>,
+    ) => Promise<VendorModel>,
     private readonly emit: (event: VendorLoginEvent) => void,
     private readonly openExternal: (url: string) => Promise<void>,
   ) {}
@@ -120,12 +123,16 @@ export class AccountLogin {
         providers: [login.vendorId],
         signal: login.controller.signal,
       });
-      const available = (await models.getAvailable(login.vendorId)).map(
-        this.modelInfo,
+      const available = await Promise.all(
+        (await models.getAvailable(login.vendorId)).map((model) =>
+          this.modelInfo(login.vendorId, model),
+        ),
       );
       await this.store.update(account.id, {
         models: available,
-        selectedModelIds: available.length ? [available[0]!.id] : [],
+        // A signed-in account opens with every model the vendor serves selected;
+        // a subscription is usable without manual picks.
+        selectedModelIds: available.map((model) => model.id),
       });
       push({ type: "done", accountId: account.id });
     } catch (error) {

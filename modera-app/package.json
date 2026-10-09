@@ -42,7 +42,7 @@
     "pretest:integration": "npm run build:devkit"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "^0.86.1",
+    "@earendil-works/pi-ai": "^1.1.0",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@lobehub/icons-static-svg": "^1.95.0",
