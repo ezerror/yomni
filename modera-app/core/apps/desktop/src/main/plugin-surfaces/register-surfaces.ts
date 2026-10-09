@@ -14,6 +14,10 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("frontend:list-models", event => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    return service.listModels(event.sender);
+  });
   ipcMain.handle("frontend:focus-composer-draft", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
     const input = z.object({ workspaceKey: z.string().min(1).max(200), draftId: z.string().uuid(), revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER) }).strict().parse(value);
@@ -22,8 +26,8 @@ export function registerSurfaces(service: SurfaceService): void {
   ipcMain.handle("surfaces:rebind-conversation", (event, id: unknown, sessionId: unknown) => service.rebindConversation(parent(event), z.string().uuid().parse(id), z.union([z.literal(""), z.string().uuid()]).parse(sessionId)));
   ipcMain.handle("frontend:request-conversation", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
-    const input = z.object({ workspaceKey: z.string().min(1).max(200), content: z.string().trim().min(1).max(20000), contextInput: z.string().trim().min(1).max(200000).optional(), sourceMaterial: z.object({ id: z.string().uuid(), revision: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(), references: z.array(z.object({ providerId: z.string().min(1).max(200), resourceId: z.string().min(1).max(200), title: z.string().min(1).max(200), revision: z.string().min(1).max(200).optional() }).strict()).max(8) }).strict().parse(value);
-    return service.requestConversation(event.sender, { workspaceKey: input.workspaceKey, content: input.content, ...(input.contextInput ? { contextInput: input.contextInput } : {}), ...(input.sourceMaterial ? { sourceMaterial: input.sourceMaterial } : {}), references: input.references.map(reference => ({ providerId: reference.providerId, resourceId: reference.resourceId, title: reference.title, ...(reference.revision ? { revision: reference.revision } : {}) })) });
+    const input = z.object({ workspaceKey: z.string().min(1).max(200), content: z.string().trim().min(1).max(20000), modelId: z.string().min(1).max(300).optional(), contextInput: z.string().trim().min(1).max(200000).optional(), sourceMaterial: z.object({ id: z.string().uuid(), revision: z.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(), references: z.array(z.object({ providerId: z.string().min(1).max(200), resourceId: z.string().min(1).max(200), title: z.string().min(1).max(200), revision: z.string().min(1).max(200).optional() }).strict()).max(8) }).strict().parse(value);
+    return service.requestConversation(event.sender, { workspaceKey: input.workspaceKey, content: input.content, ...(input.modelId ? { modelId: input.modelId } : {}), ...(input.contextInput ? { contextInput: input.contextInput } : {}), ...(input.sourceMaterial ? { sourceMaterial: input.sourceMaterial } : {}), references: input.references.map(reference => ({ providerId: reference.providerId, resourceId: reference.resourceId, title: reference.title, ...(reference.revision ? { revision: reference.revision } : {}) })) });
   });
   ipcMain.handle("surfaces:claim-conversation-request", (event, id: unknown) => service.claimConversationRequest(parent(event), z.string().uuid().parse(id)));
   ipcMain.handle("surfaces:complete-conversation-request", (event, id: unknown, error: unknown, started: unknown) => service.completeConversationRequest(parent(event), z.string().uuid().parse(id), z.string().min(1).max(2000).optional().parse(error), z.object({ sessionId: z.string().uuid(), runId: z.string().uuid() }).strict().optional().parse(started)));

@@ -198,6 +198,7 @@ select:focus-visible {
 .native-conversation-empty > .conversation-scroller { display: none; }
 .native-conversation-empty > .composer-with-accessory { grid-column: 1 / -1; grid-row: 2 / 4; align-self: center; justify-self: center; width: min(680px, 100%); }
 .workspace.native-workbench { position: relative; overflow: clip; grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr) auto; }
+.workspace.canvas-only-workbench > .topbar .mu-chat-topbar-actions { display: none; }
 .native-workbench-model { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .native-execution-directory { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
 .native-execution-directory > svg { flex: none; }
