@@ -21,6 +21,7 @@ export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
 export interface NativeConversationInput {
   workspaceKey: string;
   content: string;
+  contextInput?: string;
   references: readonly import("./composer").ComposerContextReference[];
   sourceMaterial?: { id: string; revision: string };
 }

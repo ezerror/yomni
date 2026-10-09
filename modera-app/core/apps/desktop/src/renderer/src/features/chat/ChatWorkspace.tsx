@@ -594,7 +594,7 @@ export function ChatWorkspace({
       nativeRequestGuard.current(request);
       onNewConversation();
       setFocusedNativeMessage(""); setDetailOpen(true);
-      const started = await startWorkbenchConversation(content, nativeRequestSelection.current, [], true, request.references.length ? "compiled" : undefined, request.references.length ? request.content : undefined);
+      const started = await startWorkbenchConversation(request.contextInput ?? content, nativeRequestSelection.current, [], true, request.contextInput || request.references.length ? "compiled" : undefined, request.contextInput ? request.content : request.references.length ? request.content : undefined);
       await window.modera.surfaces.completeConversationRequest(request.requestId, undefined, { sessionId: started.sessionId, runId: started.runId });
       if (started.roleTask && "roleScope" in started) await openStartedRole(started.sessionId, started.roleScope);
     } catch (cause) {
