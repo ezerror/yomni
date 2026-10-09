@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import { session, WebContentsView } from "electron";
 import { assetPath, surfaceCsp } from "./policy";
 
@@ -6,13 +7,24 @@ interface Assets {
   entry: string;
   read(path: string): Promise<{ body: Uint8Array; mime: string }>;
 }
+const assetSessions = new Map<string, { assets: Assets; requests: number; bytes: number; pending: number }>();
 export async function createFrontendView(
-  id: string,
+  owner: string,
+  projectId: string,
   assets: Assets,
 ): Promise<{ view: WebContentsView; url: string }> {
-  const origin = `df-plugin-ui://${id}`;
+  const storageId = `p${createHash("sha256").update(JSON.stringify([owner, projectId])).digest("hex").slice(0, 24)}`;
+  const origin = `df-plugin-ui://${storageId}`;
   const url = `${origin}/${assets.entry}`;
-  const partition = session.fromPartition(`plugin-ui-${id}`, { cache: false });
+  const existingState = assetSessions.get(storageId);
+  const state = existingState ?? { assets, requests: 0, bytes: 0, pending: 0 };
+  state.assets = assets;
+  state.requests = 0;
+  state.bytes = 0;
+  assetSessions.set(storageId, state);
+  // ThoughtDAG stores its project index in localStorage and canvases in IndexedDB.
+  // Both origin and persistent partition must survive surface remounts and app restarts.
+  const partition = session.fromPartition(`persist:plugin-ui-${storageId}`);
   partition.setPermissionRequestHandler((_web, _permission, callback) =>
     callback(false),
   );
@@ -27,17 +39,14 @@ export async function createFrontendView(
       callback({ cancel: true });
     }
   });
-  let requests = 0,
-    bytes = 0,
-    pending = 0;
-  await partition.protocol.handle("df-plugin-ui", async (request) => {
-    if (++requests > 256 || bytes > 32 * 1024 * 1024 || pending >= 4)
+  if (!existingState) await partition.protocol.handle("df-plugin-ui", async (request) => {
+    if (++state.requests > 256 || state.bytes > 32 * 1024 * 1024 || state.pending >= 4)
       return new Response("Asset budget exceeded", { status: 429 });
-    pending++;
+    state.pending++;
     try {
-      const asset = await assets.read(assetPath(request.url, origin));
-      bytes += asset.body.byteLength;
-      if (bytes > 32 * 1024 * 1024) throw new Error("Asset budget exceeded");
+      const asset = await state.assets.read(assetPath(request.url, origin));
+      state.bytes += asset.body.byteLength;
+      if (state.bytes > 32 * 1024 * 1024) throw new Error("Asset budget exceeded");
       return new Response(new Uint8Array(asset.body), {
         headers: {
           "Content-Type": asset.mime,
@@ -49,7 +58,7 @@ export async function createFrontendView(
     } catch {
       return new Response("Frontend asset unavailable", { status: 404 });
     } finally {
-      pending--;
+      state.pending--;
     }
   });
   try {
@@ -80,7 +89,6 @@ export async function createFrontendView(
     );
     return { view, url };
   } catch (cause) {
-    partition.protocol.unhandle("df-plugin-ui");
     throw cause;
   }
 }

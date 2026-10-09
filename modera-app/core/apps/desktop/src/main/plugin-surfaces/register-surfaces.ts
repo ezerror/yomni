@@ -14,6 +14,10 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  ipcMain.handle("frontend:set-theme", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
+    service.setTheme(event.sender, z.enum(["system", "light", "dark"]).parse(value));
+  });
   ipcMain.handle("frontend:list-models", event => {
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Top frame required");
     return service.listModels(event.sender);
