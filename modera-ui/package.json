@@ -15,8 +15,14 @@
   "types": "./dist/index.d.ts",
   "exports": {
     "./tooltip.css": "./dist/tooltip.css",
-    "./tooltip": {"types":"./dist/tooltip.d.ts","import":"./dist/tooltip.js"},
-    "./files": { "types": "./dist/files.d.ts", "import": "./dist/files.js" },
+    "./tooltip": {
+      "types": "./dist/tooltip.d.ts",
+      "import": "./dist/tooltip.js"
+    },
+    "./files": {
+      "types": "./dist/files.d.ts",
+      "import": "./dist/files.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
@@ -52,6 +58,7 @@
   },
   "dependencies": {
     "lucide-react": "^1.17.0",
+    "modera-workspace": "file:..",
     "motion": "^11.18.2",
     "radix-ui": "^1.6.7"
   },
