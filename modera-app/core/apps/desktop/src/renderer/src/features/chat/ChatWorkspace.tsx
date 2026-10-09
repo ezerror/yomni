@@ -1,3 +1,4 @@
+import { useStableEvent } from "./useStableEvent";
 import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
 import {
   useCallback,
@@ -447,7 +448,7 @@ export function ChatWorkspace({
   }, [focusedNativeMessage, conversation?.id]);
   const scrollToPending = useCallback(() => {
     const element = messagesRef.current;
-    if (element && !readingHistory.current)
+    if (element && !readingHistory.current && stickToBottom.current && element.scrollHeight - element.scrollTop - element.clientHeight > 1)
       element.scrollTop = element.scrollHeight;
   }, []);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
@@ -489,22 +490,11 @@ export function ChatWorkspace({
     ? nativeDetailTurn(visibleMessages, focusedNativeMessage) : undefined,
   [workbenchView, focusedNativeMessage, detailFullConversation, visibleMessages]);
   const detailRunning = running && (!scopedDetail || scopedDetail.latest);
-  const [clock, setClock] = useState(Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setClock(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [running]);
   useEffect(() => {
     setError("");
     stickToBottom.current = true;
     readingHistory.current = false;
   }, [conversation?.id, draftGeneration]);
-  useLayoutEffect(() => {
-    const element = messagesRef.current;
-    if (element && !readingHistory.current)
-      element.scrollTop = element.scrollHeight;
-  }, [conversation, stream.content, stream.thinking, stream.toolCalls, stream.toolResults, stream.savedMessages]);
   useEffect(() => {
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
@@ -694,44 +684,98 @@ export function ChatWorkspace({
       setPending(false);
     }
   }
-  const activeMetrics = stream.metrics ?? (running ? {
-    model: selection.model,
-    durationMs: 0,
-    thinkingDurationMs: 0,
-    thinkingTokens: 0,
-    thinkingTokensEstimated: true,
-    usage: { inputTokens: 0, outputTokens: 0 },
-    usageSource: "estimate" as const,
-  } : undefined);
-  const liveMetrics = activeMetrics
-    ? {
-        ...activeMetrics,
-        thinkingDurationMs:
-          activeMetrics.thinkingDurationMs +
-          (running &&
-          stream.thinking &&
-          !stream.content &&
-          !stream.toolCalls.length
-            ? Math.max(0, clock - stream.startedAt - activeMetrics.durationMs)
-            : 0),
-        durationMs: running
-          ? Math.max(activeMetrics.durationMs, clock - stream.startedAt)
-          : activeMetrics.durationMs,
-      }
-    : undefined;
-  const liveMessage =
+  const liveMetrics = useMemo(() => stream.metrics ?? (running ? {
+    model: selection.model, durationMs: 0, thinkingDurationMs: 0,
+    thinkingTokens: 0, thinkingTokensEstimated: true,
+    usage: { inputTokens: 0, outputTokens: 0 }, usageSource: "estimate" as const,
+  } : undefined), [stream.metrics, running, selection.model]);
+  const handleQuote = useStableEvent<NonNullable<React.ComponentProps<typeof ConversationMessages>["onQuote"]>>((message, mode = "quote", passage) => {
+                if (mode === "ask" || mode === "explain" || mode === "explore") {
+                  if (pendingRef.current || !passage?.trim() || passage.length > 16000) return;
+                  pendingRef.current = true;
+                  setPending(true);
+                  const prompt = mode === "explore" ? passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n" : (i18n.language.startsWith("zh")
+                    ? mode === "explain" ? "请解释这段内容：" : "针对这段内容提问："
+                    : mode === "explain" ? "Explain this passage:" : "Ask about this passage:") + "\n\n" + passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n";
+                  const sourceIndex = conversation?.messages.findIndex(item => item.id === message.id) ?? -1;
+                  const sourceUser = sourceIndex < 0 ? undefined : conversation?.messages.slice(0, sourceIndex + 1).reverse().find(item => item.role === "user");
+                  const graphReference = workbenchView && conversation && sourceUser ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceUser.id)?.reference : undefined;
+                  const branchReferences = graphReference ? [graphReference] : [];
+                  if ((mode === "ask" || mode === "explore") && workbenchView?.conversationView?.draftStageAction) {
+                    if (!workbenchBinding || !conversation || !sourceUser) {
+                      setError(i18n.language.startsWith("zh") ? "选区的原始问答尚未载入，请先载入历史。" : "The original question for this selection is not loaded; load its history first.");
+                      pendingRef.current = false; setPending(false); return;
+                    }
+                    const scope = { ...workbenchBinding };
+                    return stageWorkbenchDraft({ request: { id: workbenchView.id, projectId, sessionId: conversation.id, locale: i18n.language }, workspaceKey: scope.workspaceKey, actionId: workbenchView.conversationView.draftStageAction, draftId: crypto.randomUUID(), source: { sessionId: conversation.id, messageId: sourceUser.id }, draft: { input: prompt, attachments: [], references: [], execution: { selection: workbenchModel ?? selectedModel, ...(defaultWorkbenchRole ? { roleId: defaultWorkbenchRole } : {}) } } }, {
+                      request: request => window.modera.plugins.uiRequest(request),
+                      current: () => { const current = activeRoleScope.current; return current?.projectId === scope.projectId && current.contributionId === scope.contributionId && current.workspaceKey === scope.workspaceKey; },
+                      persist: (draftId, draft) => updateComposerDraft(composerScopedDraftKey(projectId, undefined, { contributionId: workbenchView.id, workspaceKey: scope.workspaceKey, draftId }), draft),
+                    }).then(() => { setDetailOpen(false); }).catch(cause => { setError(String(cause)); }).finally(() => { pendingRef.current = false; setPending(false); });
+                  }
+                  return (mode === "explore" ? Promise.resolve(prompt) : resolveReferences(prompt, branchReferences)).then(async resolvedPrompt => {
+                    const id = await onBranch(message.id);
+                    if (id) {
+                      setFocusedNativeMessage("");
+                      if (mode === "explore") {
+                        if (workbenchView) setDetailOpen(true);
+                        await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
+                      } else if (workbenchView) {
+                        setDetailOpen(true);
+                        try { await onSend(resolvedPrompt, selection, [], graphReference ? "compiled" : undefined, graphReference ? prompt : undefined); }
+                        catch (cause) {
+                          await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
+                          throw cause;
+                        }
+                      } else updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
+                      requestAnimationFrame(() => composerRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
+                    }
+                  }).catch(cause => { setError(String(cause)); }).finally(() => { pendingRef.current = false; setPending(false); });
+                }
+                if (mode === "regenerate") {
+                  const history = conversation?.messages ?? [];
+                  const index = history.findIndex(item => item.id === message.id);
+                  const user = index < 0 ? undefined : history.slice(0, index).reverse().find(item => item.role === "user" && !item.delegationReport);
+                  if (!user) { setError(t("conversation.regenerateUnavailable")); return; }
+                  if (pendingRef.current) return;
+                  pendingRef.current = true;
+                  setPending(true);
+                  return onBranch(user.id, displayMessageContent(user)).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
+                }
+                if (mode === "branch" || mode === "edit") {
+                  if (pendingRef.current) return;
+                  pendingRef.current = true;
+                  setPending(true);
+                  return onBranch(message.id, mode === "edit" ? message.content : undefined).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
+                }
+                if (mode === "restore") {
+                  const ids = new Set([...attachments, ...(message.attachments ?? [])].map(file => file.id));
+                  if (ids.size > 8) { setError(t("attachments.limit")); return; }
+                  restore({ input: displayMessageContent(message), attachments: message.attachments ?? [] });
+                } else restore({ input: displayMessageContent(message).split(/\r?\n/).map(line => `> ${line}`).join("\n") + (input ? "" : "\n\n"), attachments: [] });
+                setComposerCollapsed(false);
+                requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
+              });
+  const bookmark = useStableEvent(async (messageId: string, bookmarked: boolean) => {
+    if (!conversation) return;
+    await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
+    await onRefresh();
+  });
+  const bookmarks = useMemo(() => conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: bookmark } : undefined, [conversation?.id, conversation?.bookmarkedMessageIds, bookmark]);
+  const deletion = useMemo(() => conversation && !conversation.delegationSource && !taskSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined, [conversation?.id, conversation?.delegationSource, taskSource, projectId, onRefresh, running, pending]);
+  const liveMessage = useMemo(() =>
     running || stream.content || stream.thinking
       ? {
-          id: "stream",
+          id: `stream:${stream.runId}:${stream.savedMessages?.filter(message => message.role === "assistant").length ?? 0}`,
           ...(stream.messagePhase ? { phase: stream.messagePhase } : {}),
           role: "assistant" as const,
           content: stream.content,
           thinking: stream.thinking,
           toolCalls: stream.toolCalls,
           createdAt: "",
-          ...(liveMetrics ? { metrics: liveMetrics } : {}),
+          ...(stream.metrics ? { metrics: stream.metrics } : {}),
         }
-      : undefined;
+      : undefined, [running, stream.messagePhase, stream.content, stream.thinking, stream.toolCalls, stream.metrics, stream.runId, stream.savedMessages]);
   const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined, conversation?.run, conversation ? conversationActor(conversation) : undefined), [conversation?.id, conversation?.run, conversation?.delegateExecution, conversation?.delegationSource, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
   const centered = !activeConversationView && !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
   const nativeEmpty = !!activeConversationView && (workbenchView ? !workbenchHasContent && !pending : !conversation?.messages.length && !running && !pending);
@@ -983,84 +1027,15 @@ export function ChatWorkspace({
             )}
             <ConversationMessages
               goal={conversation?.goal}
-              deletion={conversation && !conversation.delegationSource && !taskSource ? { sessionId: conversation.id, projectId, refresh: onRefresh, disabled: running || pending } : undefined}
-              bookmarks={conversation ? { ids: conversation.bookmarkedMessageIds ?? [], set: async (messageId, bookmarked) => {
-                await window.modera.conversations.setBookmark(conversation.id, projectId, messageId, bookmarked);
-                await onRefresh();
-              } } : undefined}
-              onQuote={conversation?.delegationSource || taskSource || (workbenchView && (running || workbenchBusy)) ? undefined : (message, mode = "quote", passage) => {
-                if (mode === "ask" || mode === "explain" || mode === "explore") {
-                  if (pendingRef.current || !passage?.trim() || passage.length > 16000) return;
-                  pendingRef.current = true;
-                  setPending(true);
-                  const prompt = mode === "explore" ? passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n" : (i18n.language.startsWith("zh")
-                    ? mode === "explain" ? "请解释这段内容：" : "针对这段内容提问："
-                    : mode === "explain" ? "Explain this passage:" : "Ask about this passage:") + "\n\n" + passage.split(/\r?\n/).map(line => `> ${line}`).join("\n") + "\n\n";
-                  const sourceIndex = conversation?.messages.findIndex(item => item.id === message.id) ?? -1;
-                  const sourceUser = sourceIndex < 0 ? undefined : conversation?.messages.slice(0, sourceIndex + 1).reverse().find(item => item.role === "user");
-                  const graphReference = workbenchView && conversation && sourceUser ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceUser.id)?.reference : undefined;
-                  const branchReferences = graphReference ? [graphReference] : [];
-                  if ((mode === "ask" || mode === "explore") && workbenchView?.conversationView?.draftStageAction) {
-                    if (!workbenchBinding || !conversation || !sourceUser) {
-                      setError(i18n.language.startsWith("zh") ? "选区的原始问答尚未载入，请先载入历史。" : "The original question for this selection is not loaded; load its history first.");
-                      pendingRef.current = false; setPending(false); return;
-                    }
-                    const scope = { ...workbenchBinding };
-                    return stageWorkbenchDraft({ request: { id: workbenchView.id, projectId, sessionId: conversation.id, locale: i18n.language }, workspaceKey: scope.workspaceKey, actionId: workbenchView.conversationView.draftStageAction, draftId: crypto.randomUUID(), source: { sessionId: conversation.id, messageId: sourceUser.id }, draft: { input: prompt, attachments: [], references: [], execution: { selection: workbenchModel ?? selectedModel, ...(defaultWorkbenchRole ? { roleId: defaultWorkbenchRole } : {}) } } }, {
-                      request: request => window.modera.plugins.uiRequest(request),
-                      current: () => { const current = activeRoleScope.current; return current?.projectId === scope.projectId && current.contributionId === scope.contributionId && current.workspaceKey === scope.workspaceKey; },
-                      persist: (draftId, draft) => updateComposerDraft(composerScopedDraftKey(projectId, undefined, { contributionId: workbenchView.id, workspaceKey: scope.workspaceKey, draftId }), draft),
-                    }).then(() => { setDetailOpen(false); }).catch(cause => { setError(String(cause)); }).finally(() => { pendingRef.current = false; setPending(false); });
-                  }
-                  return (mode === "explore" ? Promise.resolve(prompt) : resolveReferences(prompt, branchReferences)).then(async resolvedPrompt => {
-                    const id = await onBranch(message.id);
-                    if (id) {
-                      setFocusedNativeMessage("");
-                      if (mode === "explore") {
-                        if (workbenchView) setDetailOpen(true);
-                        await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
-                      } else if (workbenchView) {
-                        setDetailOpen(true);
-                        try { await onSend(resolvedPrompt, selection, [], graphReference ? "compiled" : undefined, graphReference ? prompt : undefined); }
-                        catch (cause) {
-                          await saveBranchDraft(id, { input: prompt, attachments: [], references: branchReferences });
-                          throw cause;
-                        }
-                      } else updateComposerDraft(composerDraftKey(projectId, id), { input: prompt, attachments: [] });
-                      requestAnimationFrame(() => composerRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus());
-                    }
-                  }).catch(cause => { setError(String(cause)); }).finally(() => { pendingRef.current = false; setPending(false); });
-                }
-                if (mode === "regenerate") {
-                  const history = conversation?.messages ?? [];
-                  const index = history.findIndex(item => item.id === message.id);
-                  const user = index < 0 ? undefined : history.slice(0, index).reverse().find(item => item.role === "user" && !item.delegationReport);
-                  if (!user) { setError(t("conversation.regenerateUnavailable")); return; }
-                  if (pendingRef.current) return;
-                  pendingRef.current = true;
-                  setPending(true);
-                  return onBranch(user.id, displayMessageContent(user)).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
-                }
-                if (mode === "branch" || mode === "edit") {
-                  if (pendingRef.current) return;
-                  pendingRef.current = true;
-                  setPending(true);
-                  return onBranch(message.id, mode === "edit" ? message.content : undefined).catch(cause => { setError(String(cause)); throw cause; }).finally(() => { pendingRef.current = false; setPending(false); });
-                }
-                if (mode === "restore") {
-                  const ids = new Set([...attachments, ...(message.attachments ?? [])].map(file => file.id));
-                  if (ids.size > 8) { setError(t("attachments.limit")); return; }
-                  restore({ input: displayMessageContent(message), attachments: message.attachments ?? [] });
-                } else restore({ input: displayMessageContent(message).split(/\r?\n/).map(line => `> ${line}`).join("\n") + (input ? "" : "\n\n"), attachments: [] });
-                setComposerCollapsed(false);
-                requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
-              }}
+              deletion={deletion}
+              bookmarks={bookmarks}
+              onQuote={conversation?.delegationSource || taskSource || (workbenchView && (running || workbenchBusy)) ? undefined : handleQuote}
               sourceMessageId={
                 focusedNativeMessage || (sourceTarget?.sessionId === conversation?.id
                   ? sourceTarget?.messageId
                   : undefined)
               }
-              runMetrics={scopedDetail && !scopedDetail.latest ? undefined : running ? liveMetrics : conversation?.run?.metrics}
+              runMetrics={scopedDetail && !scopedDetail.latest ? undefined : running ? stream.metrics : conversation?.run?.metrics}
               stopped={(!scopedDetail || scopedDetail.latest) && conversation?.run?.status === "cancelled"}
               messages={scopedDetail?.messages ?? visibleMessages}
               running={detailRunning}
@@ -1238,6 +1213,7 @@ export function ChatWorkspace({
           input={input}
           context={activeComposerDraft ? undefined : stream.metrics?.context ?? cumulative?.context}
           liveMetrics={activeComposerDraft ? undefined : liveMetrics}
+          liveStartedAt={stream.startedAt}
           runKey={activeComposerDraft ? undefined : stream.runId ?? undefined}
           runActivity={stream.toolCalls.some(call => !stream.toolResults.has(call.id)) ? "tool" : stream.content || stream.thinking ? "generating" : "waiting"}
           runOutcome={activeComposerDraft ? undefined : stream.outcome}

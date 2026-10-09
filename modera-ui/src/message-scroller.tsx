@@ -32,12 +32,15 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
     if (following.current === next) return;
     following.current = next; onFollowChange?.(next);
   }, [onFollowChange]);
-  const measure = useCallback(() => {
+  const navigationCache = useRef<{ entries: Entry[]; tops: number[]; bottom: number }>({ entries: [], tops: [], bottom: 0 });
+  const measure = useCallback((rebuild = false) => {
     const view = viewport.current, body = content.current;
-    if (!view || !body) return;
+    if (!view || !body || navigation !== "rail") return;
+    if (rebuild) {
     const rows = Array.from(body.querySelectorAll<HTMLElement>("[data-message-id], [data-slot=message]"));
     const text = (row?: HTMLElement) => (row?.querySelector(".message-content, [data-slot=message-content]")?.textContent ?? row?.textContent ?? "").replace(/\s+/g, " ").trim();
     const role = (row: HTMLElement) => row.dataset.messageRole ?? row.dataset.from ?? row.dataset.role;
+    const previousDescriptions = new Map(navigationCache.current.entries.map(entry => [entry.id, entry.description]));
     const next: Entry[] = [];
     for (let index = 0; index < rows.length; index++) {
       const target = rows[index]!;
@@ -49,38 +52,42 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
         if (role(candidate) === "assistant" && candidate.dataset.messagePhase !== "commentary" && !candidate.closest(".mu-agent-activity") && text(candidate)) response = candidate;
       }
       const excerpt = (value: string, limit: number) => value.length > limit ? value.slice(0, limit) + "…" : value;
-      next.push({ id: target.dataset.messageId || target.id || String(index), target, label: excerpt(text(target), 72) || (zh ? "用户消息" : "User message"), description: excerpt(text(response), 160) });
+      next.push({ id: target.dataset.messageId || target.id || String(index), target, label: excerpt(text(target), 72) || (zh ? "用户消息" : "User message"), description: response ? excerpt(text(response), 160) : previousDescriptions.get(target.dataset.messageId || target.id || String(index)) ?? "" });
     }
     setEntries(old => old.length === next.length && old.every((item, index) => item.target === next[index]?.target && item.label === next[index]?.label && item.description === next[index]?.description) ? old : next);
+    const bounds = view.getBoundingClientRect();
+    navigationCache.current = { entries: next, tops: next.map(entry => entry.target.getBoundingClientRect().top - bounds.top + view.scrollTop), bottom: view.scrollHeight };
+    }
+    const { entries: next, tops, bottom } = navigationCache.current;
     const distance = view.scrollHeight - view.scrollTop - view.clientHeight;
-    const center = view.getBoundingClientRect().top + view.clientHeight / 2;
-    const viewportBounds = view.getBoundingClientRect();
-    const visible = next.filter((entry, index) => {
-      const top = entry.target.getBoundingClientRect().top;
-      const bottom = next[index + 1]?.target.getBoundingClientRect().top ?? body.getBoundingClientRect().bottom;
-      return top < viewportBounds.bottom && bottom > viewportBounds.top;
-    }).map(entry => entry.id);
+    const center = view.scrollTop + view.clientHeight / 2;
+    const visible = next.filter((_, index) => tops[index]! < view.scrollTop + view.clientHeight && (tops[index + 1] ?? bottom) > view.scrollTop).map(entry => entry.id);
     setVisibleIds(old => old.length === visible.length && old.every((id, index) => id === visible[index]) ? old : visible);
-    const nearest = view.scrollTop <= followThreshold ? next[0] : distance <= followThreshold ? next.at(-1) : next.reduce<Entry | undefined>((best, item) => Math.abs(item.target.getBoundingClientRect().top - center) < Math.abs((best?.target.getBoundingClientRect().top ?? Infinity) - center) ? item : best, undefined);
+    let nearestIndex = 0;
+    for (let index = 1; index < tops.length; index++) if (Math.abs(tops[index]! - center) < Math.abs(tops[nearestIndex]! - center)) nearestIndex = index;
+    const nearest = view.scrollTop <= followThreshold ? next[0] : distance <= followThreshold ? next.at(-1) : next[nearestIndex];
     setActive(nearest?.id ?? "");
-  }, [followThreshold, zh]);
+  }, [followThreshold, zh, navigation]);
   useEffect(() => {
     const body = content.current, view = viewport.current;
     if (!body || !view) return;
-    let frame = 0;
-    const update = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => {
+    let frame = 0, timeout = 0;
+    const update = () => { if (frame || timeout) return; timeout = window.setTimeout(() => { timeout = 0; frame = requestAnimationFrame(() => { frame = 0;
       if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
-      measure();
-    }); };
+      measure(true);
+    }); }, busy ? 150 : 0); };
     const resize = new ResizeObserver(update); resize.observe(body); resize.observe(view);
     const mutation = new MutationObserver(update); mutation.observe(body, { childList: true, subtree: true, characterData: true });
     update();
-    return () => { resize.disconnect(); mutation.disconnect(); cancelAnimationFrame(frame); };
-  }, [followOutput, measure]);
+    return () => { resize.disconnect(); mutation.disconnect(); cancelAnimationFrame(frame); window.clearTimeout(timeout); };
+  }, [followOutput, measure, busy]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
     if (rail.current && railFollowing.current) rail.current.scrollTop = rail.current.scrollHeight;
   }, [entries.length, navigation]);
+  const scrollFrame = useRef(0);
+  const scheduleMeasure = () => { if (!scrollFrame.current) scrollFrame.current = requestAnimationFrame(() => { scrollFrame.current = 0; measure(); }); };
+  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
   const jump = (entry: Entry) => {
     const view = viewport.current; if (!view) return;
     changeFollow(false); scrolling.current = true; setActive(entry.id); setPreview(entry.id);
@@ -99,7 +106,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
   };
   return <div {...props} className={cx("mu-message-scroller", className)} data-navigation={navigation}>
     <div {...viewportProps} ref={node => { viewport.current = node; if (typeof viewportRef === "function") viewportRef(node); else if (viewportRef) viewportRef.current = node; }} className={cx("mu-message-scroller-viewport", viewportClassName)} aria-label={label ?? (zh ? "对话消息" : "Conversation")} tabIndex={0}
-      onScroll={event => { const view = event.currentTarget; if (!scrolling.current) changeFollow(view.scrollHeight - view.scrollTop - view.clientHeight <= followThreshold); measure(); viewportProps?.onScroll?.(event); }}
+      onScroll={event => { const view = event.currentTarget; if (!scrolling.current) changeFollow(view.scrollHeight - view.scrollTop - view.clientHeight <= followThreshold); scheduleMeasure(); viewportProps?.onScroll?.(event); }}
       onWheel={event => { if (event.deltaY < 0) { scrolling.current = false; changeFollow(false); } viewportProps?.onWheel?.(event); }}
       onTouchStart={event => { scrolling.current = false; changeFollow(false); viewportProps?.onTouchStart?.(event); }}
       onKeyDown={event => { if (["ArrowUp", "Home", "PageUp"].includes(event.key)) changeFollow(false); viewportProps?.onKeyDown?.(event); }}>

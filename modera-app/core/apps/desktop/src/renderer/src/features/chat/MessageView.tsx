@@ -1,18 +1,15 @@
+import { MessageMarkdown } from "./MessageMarkdown";
 import { Tooltip } from "@modera/ui";
 import { ChatAttachments, ChatMessageSurface, AgentReasoning } from "@modera/ui";
-import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { messagePlainText } from "./message-plain-text";
 import { downloadMessage } from "./message-export";
 import { DeleteMessageTurn, type MessageDeletionContext } from "./DeleteMessageTurn";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, BookmarkCheck, Check, Copy, Ellipsis, FileDown, GitBranch, Pencil, Quote, RotateCcw, TextCursorInput } from "lucide-react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage } from "@modera/contracts";
 import { formatTokens } from "./RunStatistics";
-import { PreviewLink } from "../panels/PreviewLink";
 import { AttachmentThumbnail } from "./AttachmentThumbnail";
 import { AttachmentImagePreview } from "./AttachmentImagePreview";
 import { SubagentReport } from "./SubagentReport";
@@ -158,7 +155,7 @@ export const MessageView = memo(function MessageView({
           duration: `${((message.reasoning?.durationMs ?? message.metrics?.thinkingDurationMs ?? 0) / 1000).toFixed(1)}s`,
           tokens: `${(message.reasoning?.estimated ?? message.metrics?.thinkingTokensEstimated) ? "≈" : ""}${formatTokens(message.reasoning?.tokens ?? message.metrics?.thinkingTokens ?? 0)} tokens`,
         } : {})}
-        content={<div className="markdown" dir="auto"><Markdown remarkPlugins={[remarkGfm]} components={{ a: PreviewLink, pre: MarkdownCode, table: MarkdownTable }}>{message.thinking}</Markdown></div>}
+        content={<div className="markdown" dir="auto"><MessageMarkdown content={message.thinking} live={thinkingActive} /></div>}
       />}
       {displayContent && (
         <div
@@ -184,16 +181,7 @@ export const MessageView = memo(function MessageView({
               }}>{t("conversation.send")}</button>
             </div>
           </div> : message.role === "assistant" ? (
-            <Markdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                a: PreviewLink,
-                pre: MarkdownCode,
-                table: MarkdownTable,
-              }}
-            >
-              {message.content}
-            </Markdown>
+            <MessageMarkdown content={message.content} live={live} />
           ) : (
             displayContent
           )}

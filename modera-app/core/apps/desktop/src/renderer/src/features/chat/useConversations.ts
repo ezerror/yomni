@@ -1,3 +1,4 @@
+import { reconcileMessages } from "./stable-messages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moveNewComposerDraft, removeComposerDraft, resetNewComposerDraft } from "../../app/composer-draft-store";
 import { runApi } from "../../app/run-api";
@@ -48,7 +49,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     const request = ++refreshVersion.current;
     const id = activeRef.current?.id;
     const version = selectionVersion.current;
-    const [list, conversation] = await Promise.all([
+    let [list, conversation] = await Promise.all([
       listProjectIds ? Promise.all(listProjectIds.map(id => conversationApi.list(id))).then(lists => lists.flat()) : conversationApi.list(projectId),
       id ? conversationApi.get(id) : Promise.resolve(null),
     ]);
@@ -56,6 +57,7 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
       return;
     setItems(list.filter(item => !item.delegationSource));
     if (conversation && selectionVersion.current === version) {
+      conversation = { ...conversation, messages: reconcileMessages(activeRef.current?.id === conversation.id ? activeRef.current.messages : [], conversation.messages) };
       remember(conversation);
       activeRef.current = conversation;
       setActive(conversation);
@@ -111,12 +113,13 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
       setActive(cached);
     }
     try {
-      const conversation = await conversationApi.get(id);
+      let conversation = await conversationApi.get(id);
       if (version !== selectionVersion.current) return;
       if (!conversation) {
         cache.current.delete(id);
         throw new Error("Conversation unavailable");
       }
+      conversation = { ...conversation, messages: reconcileMessages(activeRef.current?.id === conversation.id ? activeRef.current.messages : [], conversation.messages) };
       remember(conversation);
       activeRef.current = conversation;
       setActive((current) =>

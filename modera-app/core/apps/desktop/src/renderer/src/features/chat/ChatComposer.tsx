@@ -40,6 +40,7 @@ interface Props {
   ) => void;
   readonly onAttachmentError?: (error: string) => void;
   readonly context?: import("@modera/contracts").RunMetrics["context"];
+  readonly liveStartedAt?: number | undefined;
   readonly liveMetrics?: import("@modera/contracts").RunMetrics | undefined;
   readonly runKey?: string | undefined;
   readonly runActivity?: RunPanelActivity;
@@ -73,6 +74,7 @@ export function ChatComposer({
   onAttachmentError,
   context,
   liveMetrics,
+  liveStartedAt,
   runKey,
   runActivity = "waiting",
   runOutcome,
@@ -279,7 +281,7 @@ export function ChatComposer({
     }
   }
   return (
-    <ComposerRunPanel key={sessionId ?? projectId} running={running} runKey={runKey} metrics={liveMetrics} activity={runActivity} outcome={runOutcome}>
+    <ComposerRunPanel key={sessionId ?? projectId} running={running} runKey={runKey} metrics={liveMetrics} startedAt={liveStartedAt} activity={runActivity} outcome={runOutcome}>
     <PromptInputSurface
       className="composer"
       onDragOver={(event) => {

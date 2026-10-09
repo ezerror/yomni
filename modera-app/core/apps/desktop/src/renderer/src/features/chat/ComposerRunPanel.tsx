@@ -5,10 +5,11 @@ import { RunStatistics } from "./RunStatistics";
 
 export type RunPanelActivity = "waiting" | "generating" | "tool";
 
-export function ComposerRunPanel({ children, running, runKey, metrics, activity, outcome }: {
+export function ComposerRunPanel({ children, running, runKey, metrics, startedAt, activity, outcome }: {
   readonly children: ReactNode;
   readonly running: boolean;
   readonly runKey?: string | undefined;
+  readonly startedAt?: number | undefined;
   readonly metrics?: RunMetrics | undefined;
   readonly activity: RunPanelActivity;
   readonly outcome?: "completed" | "cancelled" | "failed" | undefined;
@@ -56,7 +57,15 @@ export function ComposerRunPanel({ children, running, runKey, metrics, activity,
 
   const visible = running || phase !== "hidden";
   const expanded = running || phase === "open";
-  const displayed = running ? metrics : retained;
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => {
+    if (!running) return;
+    setClock(Date.now());
+    const timer = window.setInterval(() => setClock(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [running, runKey]);
+  const displayed = running && metrics ? { ...metrics, durationMs: startedAt ? Math.max(metrics.durationMs, clock - startedAt) : metrics.durationMs } : retained;
+
   const status = running ? activity : finalOutcome ?? "completed";
   const targetSpeed = displayed && displayed.durationMs > 0
     ? displayed.usage.outputTokens / (displayed.durationMs / 1000) : 0;

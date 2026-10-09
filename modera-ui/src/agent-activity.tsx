@@ -99,7 +99,7 @@ export function AgentActivity({ label, status, children, items, variant, default
 export function AgentActivityRow({ item }: { item: AgentActivityItem }) {
   const { reduced, duration } = useUiMotion();
   const Icon = item.kind === "reasoning" ? Brain : item.kind === "search" ? Search : item.kind === "message" ? MessageSquare : item.kind === "approval" ? ShieldCheck : Wrench;
-  return <motion.div initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : duration(.18) }} role="listitem" className="mu-agent-activity-row" data-kind={item.kind} data-status={item.status ?? "complete"} data-embedded={item.embedded || undefined}>
+  return <motion.div initial={reduced || item.embedded ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={item.embedded ? undefined : { opacity: 0 }} transition={{ duration: reduced ? 0 : duration(.18) }} role="listitem" className="mu-agent-activity-row" data-kind={item.kind} data-status={item.status ?? "complete"} data-embedded={item.embedded || undefined}>
     {!item.embedded && <div className="mu-agent-activity-row-head"><span className="mu-agent-activity-row-icon" aria-hidden="true">{item.icon ?? (item.status === "running" ? <LoaderCircle size={16} className="mu-agent-spin" /> : item.kind === "step" ? item.status === "pending" ? <Circle size={14} /> : <Check size={16} /> : <Icon size={16} />)}</span><span className="mu-agent-activity-row-title">{item.title}</span>{item.detail && <code>{item.detail}</code>}{item.meta && <small>{item.meta}</small>}</div>}
     {item.content && <div className="mu-agent-activity-row-content">{item.content}</div>}
   </motion.div>;

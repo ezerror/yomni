@@ -154,7 +154,6 @@ export function useRunStreams(onFinished: () => Promise<void>) {
         return { ...previous, [event.sessionId]: next };
       });
       if (
-        event.type === "run.step.saved" ||
         event.type === "run.input.queued" ||
         event.type === "run.queue.changed"
       ) {

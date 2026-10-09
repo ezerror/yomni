@@ -1,0 +1,58 @@
+import { memo, useEffect, useState, useRef, type ReactElement } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
+import { PreviewLink } from "../panels/PreviewLink";
+const components = { a: PreviewLink, pre: MarkdownCode, table: MarkdownTable };
+const cache = new Map<string, ReactElement>();
+let cachedCharacters = 0;
+function renderedMarkdown(content: string): ReactElement {
+  const cached = cache.get(content);
+  if (cached) {
+    cache.delete(content);
+    cache.set(content, cached);
+    return cached;
+  }
+  const result = Markdown({
+    children: content,
+    remarkPlugins: [remarkGfm],
+    components,
+  });
+  // Bound cache by text volume as well as entry count; skip oversized entries.
+  if (content.length <= 500_000) {
+    cache.set(content, result);
+    cachedCharacters += content.length;
+    while (cache.size > 64 || cachedCharacters > 2_000_000) {
+      const key = cache.keys().next().value!;
+      cache.delete(key);
+      cachedCharacters -= key.length;
+    }
+  }
+  return result;
+}
+/** Coalesce live deltas without delaying settled messages or their actions. */
+export const MessageMarkdown = memo(function MessageMarkdown({
+  content,
+  live = false,
+}: {
+  content: string;
+  live?: boolean;
+}) {
+  const [display, setDisplay] = useState(content);
+  const latest = useRef(content);
+  latest.current = content;
+  useEffect(() => {
+    if (!live) {
+      setDisplay(content);
+      return;
+    }
+    const timer = window.setInterval(
+      () => setDisplay(latest.current),
+      content.length >= 100_000 ? 300 : 100,
+    );
+    return () => window.clearInterval(timer);
+  }, [live, content.length >= 100_000]);
+  return renderedMarkdown(
+    live && content.startsWith(display) ? display : content,
+  );
+});

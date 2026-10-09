@@ -1,3 +1,4 @@
+import { VirtualTurn } from "./VirtualTurn";
 import { ChevronRight } from "lucide-react";
 import { AgentDisclosure } from "@modera/ui";
 import { useTranslation } from "react-i18next";
@@ -81,7 +82,7 @@ export function ToolTimeline({
       </summary>
       <AgentDisclosure open={visibleGroup}>
       <div className="tool-timeline-list">
-        {calls.map((call) => {
+        {calls.map((call, index) => {
           const message = results?.get(call.id);
           const result = toolResult(message);
           const definition = (definitions ?? tools).find(
@@ -142,7 +143,7 @@ export function ToolTimeline({
           const output = parsedResult(message);
           const childId = output && typeof output === "object" && "child" in output && output.child && typeof output.child === "object" && "id" in output.child && typeof output.child.id === "string" ? output.child.id : undefined;
           if (childId && definition?.requiredPermissions.includes("runs.delegate") && !result.failed)
-            return <DelegationToolCard key={call.id} call={call} childId={childId} open={expanded.has(call.id)} onToggle={value => toggle(call.id, value)} fallback={fallback} />;
+            return <VirtualTurn key={call.id} estimate={44} initialVisible={index >= calls.length - 4} pinned={!message || expanded.has(call.id)}><DelegationToolCard call={call} childId={childId} open={expanded.has(call.id)} onToggle={value => toggle(call.id, value)} fallback={fallback} /></VirtualTurn>;
           const renderer =
             !renderResult &&
             descriptors.find(
@@ -170,7 +171,7 @@ export function ToolTimeline({
           ) : (
             fallback
           );
-          return card;
+          return <VirtualTurn key={call.id} estimate={44} initialVisible={index >= calls.length - 4} pinned={!message || expanded.has(call.id)}>{card}</VirtualTurn>;
         })}
       </div>
       </AgentDisclosure>

@@ -1,5 +1,7 @@
+import { committedDraft } from "./process-render-identity";
+import { VirtualTurn } from "./VirtualTurn";
 import { AgentActivity } from "@modera/ui";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useRef } from "react";
 import { LoaderCircle, CheckCheck, Lightbulb } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage, Conversation, ToolDefinition } from "@modera/contracts";
@@ -47,7 +49,16 @@ export const ConversationMessages = memo(function ConversationMessages({
   definitions?: readonly ToolDefinition[] | undefined;
 }) {
   const { i18n } = useTranslation();
-  const turns = useMemo(() => groupTurns(messages), [messages]);
+  const previousTurns = useRef<ReturnType<typeof groupTurns>>([]);
+  const turns = useMemo(() => {
+    const old = new Map(previousTurns.current.map(turn => [turn.id, turn]));
+    const next = groupTurns(messages).map(turn => {
+      const previous = old.get(turn.id);
+      return previous && previous.user === turn.user && previous.steps.length === turn.steps.length && previous.steps.every((message, index) => message === turn.steps[index]) ? previous : turn;
+    });
+    previousTurns.current = next;
+    return next;
+  }, [messages]);
   if (!turns.length && live)
     return (
       <ProcessTurn
@@ -74,6 +85,7 @@ export const ConversationMessages = memo(function ConversationMessages({
               <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.content}</pre>
             </aside>
           ))}
+          <VirtualTurn initialVisible={index >= turns.length - 4} pinned={index === turns.length - 1 || turn.steps.some(message => message.id === sourceMessageId)}>
           <ProcessTurn
             deletion={deletion}
             bookmarks={bookmarks}
@@ -88,6 +100,7 @@ export const ConversationMessages = memo(function ConversationMessages({
             compaction={index === turns.length - 1 ? compaction : undefined}
             liveResults={index === turns.length - 1 ? liveResults : undefined}
           />
+          </VirtualTurn>
           {goal?.status === "complete" && goal.endMessageId && turn.steps.some(message => message.id === goal.endMessageId) && <div className="goal-completion-marker" role="status">✓ {isChinese(i18n.language) ? "目标已完成" : "Goal completed"}{goal.startedAt && goal.completedAt ? ` · ${formatGoalDuration(goal.startedAt, goal.completedAt, i18n.language)}` : ""}</div>}
         </section>
       ))}
@@ -131,6 +144,13 @@ const ProcessTurn = memo(function ProcessTurn({
   const panels = usePanels();
   const zh = i18n.language.startsWith("zh");
   const liveFinalAnswer = isLiveFinalAnswer(live);
+  const identities = useRef(new Map<string, string>());
+  const previousDraft = useRef<ChatMessage | undefined>(undefined);
+  const previousIds = useRef<ReadonlySet<string>>(new Set());
+  const committed = committedDraft(previousDraft.current, previousIds.current, steps);
+  if (committed && previousDraft.current) identities.current.set(committed.id, previousDraft.current.id);
+  previousDraft.current = live;
+  previousIds.current = new Set(steps.map(message => message.id));
   const savedCallIds = new Set(steps.flatMap(message => message.toolCalls?.map(call => call.id) ?? []));
   const liveProcess = live && !liveFinalAnswer ? { ...live, toolCalls: live.toolCalls?.filter(call => !savedCallIds.has(call.id)) ?? [] }
     : live?.thinking ? { ...live, content: "", toolCalls: [] } : undefined;
@@ -153,8 +173,8 @@ const ProcessTurn = memo(function ProcessTurn({
   const elapsed = zh
     ? (seconds < 60 ? `用时 ${seconds}秒` : `用时 ${Math.floor(seconds / 60)}分钟${seconds % 60}秒`)
     : (seconds < 60 ? `Worked for ${seconds}s` : `Worked for ${Math.floor(seconds / 60)}m ${seconds % 60}s`);
-  const activityItems = (segment: readonly ProcessItem[]) => segment.map(item => ({ id: item.id, kind: item.kind === "message" ? "message" as const : "tool" as const, title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
-    content: item.kind === "message" ? <MessageView message={item.message} reasoningOpen={false} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /> : <ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} />,
+  const activityItems = (segment: readonly ProcessItem[]) => segment.map((item, index) => ({ id: item.kind === "message" ? (item.id.endsWith("-thinking") ? `${identities.current.get(item.message.id) ?? item.message.id}-thinking` : identities.current.get(item.message.id) ?? item.id) : item.id, kind: item.kind === "message" ? "message" as const : "tool" as const, title: item.kind === "message" ? (zh ? "思考与消息" : "Reasoning and message") : (zh ? "工具执行" : "Tool execution"), embedded: true,
+    content: item.kind === "message" ? <VirtualTurn initialVisible={index >= segment.length - 3} pinned={item.message.id === live?.id}><MessageView message={item.message} reasoningOpen={false} live={item.message.id === live?.id && running && !live?.toolCalls?.length && (!item.message.thinking || !live?.content)} intermediate /></VirtualTurn> : <VirtualTurn estimate={64} initialVisible={index >= segment.length - 3} pinned={running && item.calls.some(call => !results.has(call.id))}><ProcessToolGroup item={item} results={results} running={running} zh={zh} definitions={definitions} /></VirtualTurn>,
   }));
   return (
     <div className="process-turn">
