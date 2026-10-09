@@ -64,7 +64,7 @@ export class CodexRuntime implements AgentRuntime {
     try {
       request.signal.throwIfAborted();
       const binding = await this.ports.load(request.sessionId);
-      const approvalMode = this.ports.approvalMode?.() ?? "ask";
+      const approvalMode = request.workspaceGuard === "allow" ? "full" : request.workspaceGuard === "ask" ? "ask" : this.ports.approvalMode?.() ?? "ask";
       const threadParams = {
         ...(this.ports.imageTask ? { ephemeral: false } : {}),
         ...(binding ? { threadId: binding.threadId } : {}),

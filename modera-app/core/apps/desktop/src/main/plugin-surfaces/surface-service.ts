@@ -1,7 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, stat } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 import { bindSurfaceParent } from "./parent-listeners";
 import {
   BrowserWindow,
+  app,
   WebContentsView,
   dialog,
   clipboard,
@@ -30,6 +33,7 @@ const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
+  pickedWorkspaceDirectories?: Set<string>;
   /** No plugin code is loaded in the control view; actual frontend is an opaque frame. */
   composerFrame?: boolean;
   composerBindings?: Map<string, import("@modera/contracts").NativeComposerDraftBinding>;
@@ -184,6 +188,32 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request) throw new Error("Native conversation workbench unavailable");
     const sourceRequest = entry.request;
+    const initialDescriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+    if (entry.visible === false || entry.parent.isDestroyed() || initialDescriptor?.conversationView?.placement !== "workbench" || !initialDescriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench unavailable");
+    if (input.workspacePath && (!isAbsolute(input.workspacePath) || !(await stat(input.workspacePath).catch(() => null))?.isDirectory())) throw new Error("Workspace directory is unavailable");
+    if (input.workspacePath && !entry.pickedWorkspaceDirectories?.has(input.workspacePath)) {
+      const confirmation = await dialog.showMessageBox(entry.parent, {
+        type: "question", buttons: ["取消", "允许本次会话"], defaultId: 0, cancelId: 0,
+        title: "确认画布工作目录", message: "允许画布会话使用此工作目录？", detail: input.workspacePath,
+      });
+      if (confirmation.response !== 1) throw new Error("Workspace directory was not authorized");
+      (entry.pickedWorkspaceDirectories ??= new Set()).add(input.workspacePath);
+    }
+    if (input.workspaceGuard === "allow") {
+      const profileId = input.modelId?.split("::", 1)[0];
+      const profile = (await this.modelCatalog?.())?.find(item => item.id === profileId && item.enabled);
+      if (profile?.connection?.kind !== "agent" || profile.connection.adapterId !== "codex") throw new Error("Direct execution is only available for Codex Agent models");
+      const confirmation = await dialog.showMessageBox(entry.parent, {
+        type: "warning",
+        buttons: ["取消", "允许本次执行"],
+        defaultId: 0,
+        cancelId: 0,
+        title: "确认画布执行权限",
+        message: "允许本次画布会话在所选目录之外直接执行操作？",
+        detail: "这会为本次 Codex Agent 执行关闭工作区沙箱和审批。请仅在信任当前请求时允许。",
+      });
+      if (confirmation.response !== 1) throw new Error("Workspace permission was not granted");
+    }
     const validateScope = () => {
       const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
       if (this.entries.get(entry.id) !== entry || entry.visible === false || entry.parent.isDestroyed() || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench unavailable");
@@ -202,18 +232,35 @@ export class SurfaceService {
       validateScope();
       if (view.conversationView?.workspaceKey !== input.workspaceKey) throw new Error("Native conversation workspace changed");
     };
-    const receipt = await this.nativeRequests.request(entry.parent.id, { ...input, projectId: entry.projectId, workbenchId: entry.request.id }, validate, request => entry.parent.webContents.send("surfaces:conversation-request", request));
+    let workspacePath = input.workspacePath;
+    if (!workspacePath && entry.owner === "modera.thoughtdag") {
+      const key = createHash("sha256").update(`${entry.projectId}\u0000${input.canvasId ?? input.workspaceKey}`).digest("hex");
+      workspacePath = join(app.getPath("userData"), "thoughtdag-workspaces", key);
+      await mkdir(workspacePath, { recursive: true });
+    }
+    const receipt = await this.nativeRequests.request(entry.parent.id, { ...input, ...(workspacePath ? { workspacePath } : {}), projectId: entry.projectId, workbenchId: entry.request.id }, validate, request => entry.parent.webContents.send("surfaces:conversation-request", request));
     if (!receipt) throw new Error("Native conversation startup identity unavailable; do not automatically retry");
     return receipt;
   }
+  async pickWorkspaceDirectory(sender: WebContents): Promise<string | null> {
+    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    if (!entry || "kind" in entry.request || entry.slot !== "workbench" || entry.visible === false) throw new Error("Native conversation workbench unavailable");
+    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
+    if (descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench unavailable");
+    const result = await dialog.showOpenDialog(entry.parent, { properties: ["openDirectory"] });
+    if (result.canceled || !result.filePaths[0]) return null;
+    if (this.entries.get(entry.id) !== entry) throw new Error("Native conversation workbench changed");
+    (entry.pickedWorkspaceDirectories ??= new Set()).add(result.filePaths[0]);
+    return result.filePaths[0];
+  }
   claimConversationRequest(parent: BrowserWindow, requestId: string): Promise<void> { return this.nativeRequests.claim(parent.id, requestId); }
-  async listModels(sender: WebContents): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly import("@modera/contracts").ReasoningEffort[]; defaultEffort: import("@modera/contracts").ReasoningEffort }[]> {
+  async listModels(sender: WebContents): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly import("@modera/contracts").ReasoningEffort[]; defaultEffort: import("@modera/contracts").ReasoningEffort; agentRuntime?: string }[]> {
     const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
     if (!entry || "kind" in entry.request || !this.modelCatalog || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Model catalog unavailable");
     const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
     if (!descriptor?.conversationView?.nativeRequests) throw new Error("Model catalog unavailable");
     const profiles = await this.modelCatalog();
-    return profiles.filter(profile => profile.enabled).flatMap(profile => [...new Set([profile.defaultModel, ...profile.models])].filter(Boolean).map(model => ({ id: `${profile.id}::${model}`, name: modelLabel(profile, model), provider: profile.name, vision: profile.modelConfigurations?.[model]?.supportsImages === true, efforts: modelEfforts(profile, model), defaultEffort: modelDefaultEffort(profile, model) })));
+    return profiles.filter(profile => profile.enabled).flatMap(profile => [...new Set([profile.defaultModel, ...profile.models])].filter(Boolean).map(model => ({ id: `${profile.id}::${model}`, name: modelLabel(profile, model), provider: profile.name, vision: profile.modelConfigurations?.[model]?.supportsImages === true, efforts: modelEfforts(profile, model), defaultEffort: modelDefaultEffort(profile, model), ...(profile.connection?.kind === "agent" ? { agentRuntime: profile.connection.adapterId } : {}) })));
   }
   async completeConversationRequest(parent: BrowserWindow, requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void> {
     if (error) { this.nativeRequests.complete(parent.id, requestId, error); return; }

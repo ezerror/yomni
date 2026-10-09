@@ -21,10 +21,15 @@ export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
 }
 export interface NativeConversationInput {
   workspaceKey: string;
+  canvasId?: string;
   content: string;
   hidden?: boolean;
   modelId?: string;
   reasoningEffort?: ReasoningEffort;
+  /** A directory selected through the host picker for this workbench view. */
+  workspacePath?: string;
+  /** Per-run Codex execution boundary, subject to host confirmation. */
+  workspaceGuard?: "ask" | "allow";
   contextInput?: string;
   references: readonly import("./composer").ComposerContextReference[];
   sourceMaterial?: { id: string; revision: string };
@@ -79,7 +84,9 @@ export interface PluginSurfaceTheme {
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
   /** Public labels and identifiers of enabled host models; no credentials or endpoints. */
-  listModels(): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly ReasoningEffort[]; defaultEffort: ReasoningEffort }[]>;
+  listModels(): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly ReasoningEffort[]; defaultEffort: ReasoningEffort; agentRuntime?: string }[]>;
+  /** Select a local execution directory using the host's system dialog. */
+  pickWorkspaceDirectory(): Promise<string | null>;
   /** Request a new standard native conversation using the host's current model and execution controls. */
   requestConversation(input: NativeConversationInput): Promise<NativeConversationReceipt>;
   /** Bind host input to an existing unsent node; no session creation or execution. */
