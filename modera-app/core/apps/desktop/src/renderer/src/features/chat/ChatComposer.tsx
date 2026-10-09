@@ -1,7 +1,7 @@
 import { Tooltip } from "@modera/ui";
 import { ChatAttachments, ChatToolbarButton, PromptInputSurface, PromptInputTextarea, PromptInputToolbar, PromptInputActions, PromptInputSubmit } from "@modera/ui";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Square, Paperclip, FileText, X, Command, Brain, Gauge, Plus, Check, CornerDownLeft, Lightbulb, Target } from "lucide-react";
+import { ArrowUp, LoaderCircle, Square, Paperclip, FileText, X, Command, Brain, Gauge, Plus, Check, CornerDownLeft, Lightbulb, Target } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";
@@ -502,8 +502,8 @@ export function ChatComposer({
           <PromptInputSubmit
             className="send-button"
             type="button"
-            title={t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
-            aria-label={t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
+            title={pending && !running ? (i18n.language.startsWith("zh") ? "正在发送" : "Sending") : t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
+            aria-label={pending && !running ? (i18n.language.startsWith("zh") ? "正在发送" : "Sending") : t(running ? "conversation.stop" : executionMode === "plan" ? "conversation.createPlan" : executionMode === "goal" ? "conversation.createGoal" : "conversation.send")}
             disabled={
               !running &&
               (pending ||
@@ -514,7 +514,7 @@ export function ChatComposer({
             }
             onClick={running ? onCancel : onSend}
           >
-            {running ? <Square size={14} /> : <ArrowUp size={17} />}
+            {running ? <Square size={14} /> : pending ? <LoaderCircle size={17} className="tool-spinner" /> : <ArrowUp size={17} />}
           </PromptInputSubmit>
         </PromptInputActions>
       </PromptInputToolbar>

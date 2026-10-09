@@ -30,6 +30,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
   Conversation,
+  ChatMessage,
   ModelProfile,
   ModelSelection,
 } from "@modera/contracts";
@@ -336,6 +337,7 @@ export function ChatWorkspace({
   const detailLayout = useWorkbenchDetailLayout(workbenchView ? detailWidthKey(projectId, workbenchView.id) : undefined, i18n.language.startsWith("zh"), setError);
   const [stageWaiting, setStageWaiting] = useState(false);
   const [pending, setPending] = useState(false);
+  const [submission, setSubmission] = useState<{ sessionId: string | undefined; previousUserId: string | undefined; message: ChatMessage }>();
   const pendingRef = useRef(false);
   const followupStageAttempt = useRef("");
   function followupStageKey(values: readonly import("@modera/contracts").ComposerContextReference[]) {
@@ -486,6 +488,15 @@ export function ChatWorkspace({
       ...(stream.savedMessages ?? []).filter((m) => !ids.has(m.id)),
     ];
   }, [conversation?.messages, stream.savedMessages]);
+  const inputHistory = useMemo(() => (activeComposerDraft ? [] : conversation?.messages ?? [])
+    .filter(message => message.role === "user" && !message.delegationReport && message.content)
+    .map(message => displayMessageContent(message)).reverse(), [activeComposerDraft, conversation?.messages]);
+  const optimisticMessages = useMemo(() => {
+    if (!submission || (submission.sessionId && submission.sessionId !== conversation?.id)) return visibleMessages;
+    const lastUser = visibleMessages.filter(message => message.role === "user" && !message.delegationReport).at(-1);
+    return lastUser?.id === submission.previousUserId ? [...visibleMessages, submission.message] : visibleMessages;
+  }, [visibleMessages, submission, conversation?.id]);
+  useEffect(() => { setSubmission(undefined); }, [projectId, draftGeneration]);
   const scopedDetail = useMemo(() => workbenchView && focusedNativeMessage && !detailFullConversation
     ? nativeDetailTurn(visibleMessages, focusedNativeMessage) : undefined,
   [workbenchView, focusedNativeMessage, detailFullConversation, visibleMessages]);
@@ -609,6 +620,11 @@ export function ChatWorkspace({
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
+    if (!draft && !workbenchView && !running) setSubmission({
+      sessionId: conversation?.id,
+      previousUserId: conversation?.messages.filter(message => message.role === "user").at(-1)?.id,
+      message: { id: `sending:${crypto.randomUUID()}`, role: "user", content, createdAt: new Date().toISOString(), ...(sendingAttachments.length ? { attachments: sendingAttachments } : {}) },
+    });
     const sourceMessageId = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
     const graphReference = draft?.reference ?? (workbenchView && conversation ? followupContexts.current.find(item => item.sessionId === conversation.id && item.messageId === sourceMessageId)?.reference : undefined);
     const sendingReferences = override === undefined ? references : [];
@@ -675,6 +691,7 @@ export function ChatWorkspace({
         if (started.roleTask && "roleScope" in started) { startedRoleSession = started.sessionId; await openStartedRole(started.sessionId, started.roleScope); }
       }
     } catch (cause) {
+      setSubmission(undefined);
       if (override === undefined && !draft && !startedRoleSession) {
         restore({ input: content, attachments: sendingAttachments, references: override === undefined ? references : [] });
       }
@@ -776,7 +793,7 @@ export function ChatWorkspace({
           ...(stream.metrics ? { metrics: stream.metrics } : {}),
         }
       : undefined, [running, stream.messagePhase, stream.content, stream.thinking, stream.toolCalls, stream.metrics, stream.runId, stream.savedMessages]);
-  const nativeViewState = useMemo(() => conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined, conversation?.run, conversation ? conversationActor(conversation) : undefined), [conversation?.id, conversation?.run, conversation?.delegateExecution, conversation?.delegationSource, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
+  const nativeViewState = useMemo(() => activeConversationView ? conversationViewState(conversation?.id ?? "", visibleMessages, running && stream.runId ? { text: stream.content, thinking: stream.thinking, runId: stream.runId } : undefined, conversation?.run, conversation ? conversationActor(conversation) : undefined) : undefined, [activeConversationView, conversation?.id, conversation?.run, conversation?.delegateExecution, conversation?.delegationSource, visibleMessages, running, stream.runId, stream.content, stream.thinking]);
   const centered = !activeConversationView && !conversation?.messages.length && !running && !pending && !stageActive && !conversation?.toolExecution;
   const nativeEmpty = !!activeConversationView && (workbenchView ? !workbenchHasContent && !pending : !conversation?.messages.length && !running && !pending);
   const previewSource = focusedNativeMessage || conversation?.messages.filter(message => message.role === "user").at(-1)?.id;
@@ -951,7 +968,7 @@ export function ChatWorkspace({
         </aside>
       )}
       {materialImporting && <div className="native-material-import-status" role="status">{i18n.language.startsWith("zh") ? "正在导入材料…" : "Importing materials…"}</div>}
-      {activeConversationView && <div className="native-conversation-graph">{activeConversationView.conversationView?.nativeComposer ? <ComposerWorkbenchFrontend conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} onSlot={(surfaceId, slot, element) => setDraftComposerHost(slot && element ? { surfaceId, draftId: slot.draftId, revision: slot.revision, element } : undefined)} /> : <PluginFrontend panel retainConversation={!!workbenchView} conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} />}</div>}
+      {activeConversationView && nativeViewState && <div className="native-conversation-graph">{activeConversationView.conversationView?.nativeComposer ? <ComposerWorkbenchFrontend conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} onSlot={(surfaceId, slot, element) => setDraftComposerHost(slot && element ? { surfaceId, draftId: slot.draftId, revision: slot.revision, element } : undefined)} /> : <PluginFrontend panel retainConversation={!!workbenchView} conversation={nativeViewState} request={{ id: activeConversationView.id, projectId, sessionId: conversation?.id ?? "", locale: i18n.language }} />}</div>}
       <div className={workbenchView ? "native-detail-shell" : "native-records-inline"} hidden={!!workbenchView && !detailOpen}>
       {workbenchView && detailOpen && detailLayout.resizeHandle}
       {workbenchView && <header className="native-detail-header"><strong>{conversation?.title ?? t("conversation.new")}</strong>{focusedNativeMessage && <ChatToolbarButton aria-pressed={detailFullConversation} aria-label={i18n.language.startsWith("zh") ? "切换完整会话" : "Toggle full conversation"} onClick={() => setDetailFullConversation(value => !value)}><MessagesSquare size={16} /><span>{i18n.language.startsWith("zh") ? detailFullConversation ? "当前轮次" : "完整会话" : detailFullConversation ? "This turn" : "Full conversation"}</span></ChatToolbarButton>}<ChatToolbarButton aria-label={i18n.language.startsWith("zh") ? "关闭会话详情" : "Close conversation details"} onClick={() => setDetailOpen(false)}><X size={16} /></ChatToolbarButton></header>}
@@ -1037,7 +1054,7 @@ export function ChatWorkspace({
               }
               runMetrics={scopedDetail && !scopedDetail.latest ? undefined : running ? stream.metrics : conversation?.run?.metrics}
               stopped={(!scopedDetail || scopedDetail.latest) && conversation?.run?.status === "cancelled"}
-              messages={scopedDetail?.messages ?? visibleMessages}
+              messages={scopedDetail?.messages ?? optimisticMessages}
               running={detailRunning}
               liveResults={stream.toolResults}
               compaction={stream.compaction}
@@ -1202,10 +1219,7 @@ export function ChatWorkspace({
           onReferences={values => { void changeReferences(values); }}
           projectId={projectId}
           sessionId={activeComposerDraft ? undefined : conversation?.id}
-          inputHistory={(activeComposerDraft ? [] : conversation?.messages ?? [])
-            .filter((message) => message.role === "user" && !message.delegationReport && message.content)
-            .map((message) => displayMessageContent(message))
-            .reverse()}
+          inputHistory={inputHistory}
           key={activeComposerDraft?.draftId ?? `${conversation?.id ?? "draft"}:${draftGeneration}`}
           attachments={attachments}
           onAttachments={setAttachments}

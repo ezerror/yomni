@@ -1,3 +1,4 @@
+import { useStableEvent } from "../chat/useStableEvent";
 import {
   createContext,
   useContext,
@@ -5,6 +6,8 @@ import {
   useRef,
   useState,
   useCallback,
+  useMemo,
+  type ContextType,
 } from "react";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { keysToClose } from "./panel-tab-operations";
@@ -67,7 +70,8 @@ export function PanelProvider({
 }): React.JSX.Element {
   const { descriptors, sessionId } = usePluginUi();
   const pending = useRef<
-    { id: string; title: string; resource?: string; sessionId?: string } | undefined
+    | { id: string; title: string; resource?: string; sessionId?: string }
+    | undefined
   >(undefined);
   const [launchError, setLaunchError] = useState("");
   const [tabs, setTabs] = useState<PanelTab[]>([]);
@@ -76,17 +80,50 @@ export function PanelProvider({
     let alive = true;
     const handler = (event: Event) => {
       const id = (event as CustomEvent<{ sessionId: string }>).detail.sessionId;
-      void window.modera.conversations.get(id as import("@modera/contracts").SessionId).then(result => {
-        if (!alive || !result.ok || !result.value?.delegationSource || result.value.deletedAt) return;
-        const child = result.value;
-        if (child.delegationSource!.parentSessionId !== sessionId) return;
-        const key = `child:${child.id}`;
-        setTabs(current => current.some(tab => tab.key === key) ? current : [...current, { key, id: "host.child-conversation", title: child.title.replace(/^(探索|审查|执行) Agent$/u, "$1智能体"), sessionId, childSessionId: child.id, frontend: false }]);
-        setLayout(current => moveTabToRegion(openTab(current, key), key, "right"));
-      }).catch(cause => { if (alive) setLaunchError(String(cause)); });
+      void window.modera.conversations
+        .get(id as import("@modera/contracts").SessionId)
+        .then((result) => {
+          if (
+            !alive ||
+            !result.ok ||
+            !result.value?.delegationSource ||
+            result.value.deletedAt
+          )
+            return;
+          const child = result.value;
+          if (child.delegationSource!.parentSessionId !== sessionId) return;
+          const key = `child:${child.id}`;
+          setTabs((current) =>
+            current.some((tab) => tab.key === key)
+              ? current
+              : [
+                  ...current,
+                  {
+                    key,
+                    id: "host.child-conversation",
+                    title: child.title.replace(
+                      /^(探索|审查|执行) Agent$/u,
+                      "$1智能体",
+                    ),
+                    sessionId,
+                    childSessionId: child.id,
+                    frontend: false,
+                  },
+                ],
+          );
+          setLayout((current) =>
+            moveTabToRegion(openTab(current, key), key, "right"),
+          );
+        })
+        .catch((cause) => {
+          if (alive) setLaunchError(String(cause));
+        });
     };
     window.addEventListener("modera:open-child", handler);
-    return () => { alive = false; window.removeEventListener("modera:open-child", handler); };
+    return () => {
+      alive = false;
+      window.removeEventListener("modera:open-child", handler);
+    };
   }, [sessionId]);
   const [stageTargets, setStageTargets] = useState(
     new Map<string, HTMLElement>(),
@@ -105,54 +142,56 @@ export function PanelProvider({
     [],
   );
   const available = tabs;
-  const closeKeys = (keys: Set<string>) => {
+  const closeKeys = useStableEvent((keys: Set<string>) => {
     if (keys.size === 0) return;
     setTabs((current) => current.filter((item) => !keys.has(item.key)));
     setLayout((current) => closeTabs(current, [...keys]));
-  };
-  const open = (id: string, title: string, resource?: string) => {
-    const descriptor = descriptors.find(
-      (item) => item.id === id && item.slot === "panel",
-    );
-    if (!descriptor) return;
-    if (
-      descriptor.stageId &&
-      !descriptors.some(
-        (item) =>
-          item.id === descriptor.stageId &&
-          item.owner === descriptor.owner &&
-          item.stage?.embedded,
+  });
+  const open = useStableEvent(
+    (id: string, title: string, resource?: string) => {
+      const descriptor = descriptors.find(
+        (item) => item.id === id && item.slot === "panel",
+      );
+      if (!descriptor) return;
+      if (
+        descriptor.stageId &&
+        !descriptors.some(
+          (item) =>
+            item.id === descriptor.stageId &&
+            item.owner === descriptor.owner &&
+            item.stage?.embedded,
+        )
       )
-    )
-      return;
-    if (!sessionId && !descriptor.stageId) {
-      if (pending.current) return;
-      pending.current = { id, title, ...(resource ? { resource } : {}) };
-      void ensureSession().catch((e) => {
-        pending.current = undefined;
-        setLaunchError(String(e));
-      });
-      return;
-    }
-    const key = JSON.stringify([id, resource ?? ""]);
-    setTabs((current) =>
-      current.some((tab) => tab.key === key)
-        ? current
-        : [
-            ...current,
-            {
-              key,
-              id,
-              title,
-              sessionId,
-              frontend: Boolean(descriptor.frontend),
-              ...(descriptor.stageId ? { stageId: descriptor.stageId } : {}),
-              ...(resource ? { resource } : {}),
-            },
-          ],
-    );
-    setLayout((current) => openTab(current, key));
-  };
+        return;
+      if (!sessionId && !descriptor.stageId) {
+        if (pending.current) return;
+        pending.current = { id, title, ...(resource ? { resource } : {}) };
+        void ensureSession().catch((e) => {
+          pending.current = undefined;
+          setLaunchError(String(e));
+        });
+        return;
+      }
+      const key = JSON.stringify([id, resource ?? ""]);
+      setTabs((current) =>
+        current.some((tab) => tab.key === key)
+          ? current
+          : [
+              ...current,
+              {
+                key,
+                id,
+                title,
+                sessionId,
+                frontend: Boolean(descriptor.frontend),
+                ...(descriptor.stageId ? { stageId: descriptor.stageId } : {}),
+                ...(resource ? { resource } : {}),
+              },
+            ],
+      );
+      setLayout((current) => openTab(current, key));
+    },
+  );
   useEffect(() => {
     const removed = tabs
       .filter(
@@ -196,13 +235,31 @@ export function PanelProvider({
   );
   useEffect(() => {
     const handler = (event: Event) => {
-      const target = (event as CustomEvent<{ id: string; resource?: string; sessionId: string }>).detail;
-      const descriptor = descriptors.find(item => item.id === target.id);
-      if (target.sessionId === sessionId && descriptor) open(target.id, descriptor.launcher?.title ?? target.id, target.resource);
-      else pending.current = { id: target.id, sessionId: target.sessionId, title: descriptor?.launcher?.title ?? target.id, ...(target.resource ? { resource: target.resource } : {}) };
+      const target = (
+        event as CustomEvent<{
+          id: string;
+          resource?: string;
+          sessionId: string;
+        }>
+      ).detail;
+      const descriptor = descriptors.find((item) => item.id === target.id);
+      if (target.sessionId === sessionId && descriptor)
+        open(
+          target.id,
+          descriptor.launcher?.title ?? target.id,
+          target.resource,
+        );
+      else
+        pending.current = {
+          id: target.id,
+          sessionId: target.sessionId,
+          title: descriptor?.launcher?.title ?? target.id,
+          ...(target.resource ? { resource: target.resource } : {}),
+        };
     };
     window.addEventListener("modera:notification-panel", handler);
-    return () => window.removeEventListener("modera:notification-panel", handler);
+    return () =>
+      window.removeEventListener("modera:notification-panel", handler);
   }, [sessionId, descriptors]);
   useEffect(
     () =>
@@ -221,73 +278,100 @@ export function PanelProvider({
       }),
     [],
   );
+  const value = useMemo<ContextType<typeof Context>>(
+    () => ({
+      stageTargets,
+      setStageTarget,
+      tabs: available,
+      layout,
+      visible: layout.visible.right || layout.visible.bottom,
+      toggle: () =>
+        setLayout((current) => ({
+          ...current,
+          visible: { ...current.visible, right: !current.visible.right },
+        })),
+      toggleRegion: (region) =>
+        setLayout((current) => ({
+          ...current,
+          visible: { ...current.visible, [region]: !current.visible[region] },
+        })),
+      showRegion: (region) =>
+        setLayout((current) => showRegion(current, region)),
+      focusPane: (pane) => setLayout((current) => focusPane(current, pane)),
+      showLauncher: () => setLayout((current) => showRegion(current, "right")),
+      active: layout.activeTabs[layout.focusedPane] ?? "",
+      select: (key) => setLayout((current) => selectTab(current, key)),
+      open,
+      openPlan: (messageId, title, content) => {
+        if (!sessionId) return;
+        const key = JSON.stringify([
+          "host.plan-document",
+          sessionId,
+          messageId,
+        ]);
+        setTabs((current) =>
+          current.some((tab) => tab.key === key)
+            ? current
+            : [
+                ...current,
+                {
+                  key,
+                  id: "host.plan-document",
+                  title,
+                  sessionId,
+                  frontend: false,
+                  plan: { messageId, content },
+                },
+              ],
+        );
+        setLayout((current) =>
+          moveTabToRegion(openTab(current, key), key, "right"),
+        );
+      },
+      close: (key) => closeKeys(new Set([key])),
+      closeSide: (key, side) => {
+        const pane = paneForTab(layout, key);
+        if (pane)
+          closeKeys(keysToClose(layout.paneTabs[pane] ?? [], key, side));
+      },
+      moveToRegion: (key, region) =>
+        setLayout((current) => moveTabToRegion(current, key, region)),
+      split: (key, axis) =>
+        setLayout((current) =>
+          splitTab(current, key, axis, crypto.randomUUID()),
+        ),
+      resizeSplit: (id, ratio) =>
+        setLayout((current) => resizeSplit(current, id, ratio)),
+      openWeb: (url, title) => {
+        const provider = descriptors.find(
+          (item) => item.slot === "panel" && item.accepts === "web",
+        );
+        if (!provider) return false;
+        open(provider.id, title, url);
+        return true;
+      },
+      openFile: (path, title) => {
+        const provider = descriptors.find(
+          (item) => item.slot === "panel" && item.accepts === "file",
+        );
+        if (!provider) return false;
+        open(provider.id, title, JSON.stringify({ path }));
+        return true;
+      },
+    }),
+    [
+      stageTargets,
+      setStageTarget,
+      available,
+      layout,
+      open,
+      closeKeys,
+      descriptors,
+      sessionId,
+    ],
+  );
   return (
-    <Context.Provider
-      value={{
-        stageTargets,
-        setStageTarget,
-        tabs: available,
-        layout,
-        visible: layout.visible.right || layout.visible.bottom,
-        toggle: () =>
-          setLayout((current) => ({
-            ...current,
-            visible: { ...current.visible, right: !current.visible.right },
-          })),
-        toggleRegion: (region) =>
-          setLayout((current) => ({
-            ...current,
-            visible: { ...current.visible, [region]: !current.visible[region] },
-          })),
-        showRegion: (region) =>
-          setLayout((current) => showRegion(current, region)),
-        focusPane: (pane) => setLayout((current) => focusPane(current, pane)),
-        showLauncher: () =>
-          setLayout((current) => showRegion(current, "right")),
-        active: layout.activeTabs[layout.focusedPane] ?? "",
-        select: (key) => setLayout((current) => selectTab(current, key)),
-        open,
-        openPlan: (messageId, title, content) => {
-          if (!sessionId) return;
-          const key = JSON.stringify(["host.plan-document", sessionId, messageId]);
-          setTabs((current) => current.some((tab) => tab.key === key) ? current : [...current, {
-            key, id: "host.plan-document", title, sessionId, frontend: false,
-            plan: { messageId, content },
-          }]);
-          setLayout((current) => moveTabToRegion(openTab(current, key), key, "right"));
-        },
-        close: (key) => closeKeys(new Set([key])),
-        closeSide: (key, side) => {
-          const pane = paneForTab(layout, key);
-          if (pane)
-            closeKeys(keysToClose(layout.paneTabs[pane] ?? [], key, side));
-        },
-        moveToRegion: (key, region) =>
-          setLayout((current) => moveTabToRegion(current, key, region)),
-        split: (key, axis) =>
-          setLayout((current) =>
-            splitTab(current, key, axis, crypto.randomUUID()),
-          ),
-        resizeSplit: (id, ratio) =>
-          setLayout((current) => resizeSplit(current, id, ratio)),
-        openWeb: (url, title) => {
-          const provider = descriptors.find(
-            (item) => item.slot === "panel" && item.accepts === "web",
-          );
-          if (!provider) return false;
-          open(provider.id, title, url);
-          return true;
-        },
-        openFile: (path, title) => {
-          const provider = descriptors.find(
-            (item) => item.slot === "panel" && item.accepts === "file",
-          );
-          if (!provider) return false;
-          open(provider.id, title, JSON.stringify({ path }));
-          return true;
-        },
-      }}
-    >
+    <Context.Provider value={value}>
       {launchError && <p role="alert">{launchError}</p>}
       {children}
     </Context.Provider>

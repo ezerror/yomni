@@ -1,3 +1,4 @@
+import { bufferRunEvents } from "./run-event-buffer";
 import { subscribeRuns } from "./run-subscription";
 import { runApi } from "../../app/run-api";
 import { useEffect, useState } from "react";
@@ -39,7 +40,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
   useEffect(() => {
     let alive = true;
 
-    const handleEvent = (event: import("@modera/contracts").RunEvent) => {
+    const applyEvent = (event: import("@modera/contracts").RunEvent) => {
       setStreams((previous) => {
         const current = previous[event.sessionId] ?? emptyStream;
         if (
@@ -151,7 +152,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
             };
             break;
         }
-        return { ...previous, [event.sessionId]: next };
+        return next === current ? previous : { ...previous, [event.sessionId]: next };
       });
       if (
         event.type === "run.input.queued" ||
@@ -184,6 +185,7 @@ export function useRunStreams(onFinished: () => Promise<void>) {
           });
       }
     };
+    const buffer = bufferRunEvents(applyEvent);
     const off = subscribeRuns(
       runApi,
       (snapshots) => {
@@ -230,10 +232,11 @@ export function useRunStreams(onFinished: () => Promise<void>) {
           return next;
         });
       },
-      handleEvent,
+      buffer.push,
     );
     return () => {
       alive = false;
+      buffer.dispose();
       off();
     };
   }, [onFinished]);

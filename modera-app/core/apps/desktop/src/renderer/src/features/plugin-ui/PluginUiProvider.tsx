@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useStableEvent } from "../chat/useStableEvent";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+} from "react";
 import type { PluginUiDescriptor, ToolDefinition } from "@modera/contracts";
 
 const Context = createContext({
@@ -71,26 +79,45 @@ export function PluginUiProvider({
       unsubscribe();
     };
   }, [projectId]);
-  useEffect(() => window.modera.runs.onEvent(event => {
-    if (event.sessionId === sessionRef.current && ["run.started", "run.completed", "run.failed", "run.cancelled"].includes(event.type)) {
-      setRevisions(value => ({ ...value, "*": (value["*"] ?? 0) + 1 }));
-    }
-  }), []);
-  useEffect(() => open(""), [sessionId]);
-  return (
-    <Context.Provider
-      value={{
-        projectId,
-        sessionId,
-        descriptors,
-        tools,
-        revisions,
-        openId,
-        open,
-        openConversation,
-      }}
-    >
-      {children}
-    </Context.Provider>
+  useEffect(
+    () =>
+      window.modera.runs.onEvent((event) => {
+        if (
+          event.sessionId === sessionRef.current &&
+          [
+            "run.started",
+            "run.completed",
+            "run.failed",
+            "run.cancelled",
+          ].includes(event.type)
+        ) {
+          setRevisions((value) => ({ ...value, "*": (value["*"] ?? 0) + 1 }));
+        }
+      }),
+    [],
   );
+  useEffect(() => open(""), [sessionId]);
+  const stableOpenConversation = useStableEvent(openConversation);
+  const value = useMemo(
+    () => ({
+      projectId,
+      sessionId,
+      descriptors,
+      tools,
+      revisions,
+      openId,
+      open,
+      openConversation: stableOpenConversation,
+    }),
+    [
+      projectId,
+      sessionId,
+      descriptors,
+      tools,
+      revisions,
+      openId,
+      stableOpenConversation,
+    ],
+  );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
