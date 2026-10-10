@@ -333,7 +333,26 @@ export function PluginMarketPage({
         ))}
       {(failure || error || catalog?.error) && (
         <DialogNotice tone="error">
-          {failure || error || catalog?.error}
+          {failure ||
+            error ||
+            (zh
+              ? "部分插件仓库暂时无法访问，请刷新目录重试。已有插件仍可使用。"
+              : "Some plugin repositories are unavailable. Refresh to retry. Installed plugins remain available.")}
+          {!failure && !error && catalog?.error && (
+            <details>
+              <summary>{zh ? "技术详情" : "Technical details"}</summary>
+              <pre
+                style={{
+                  maxHeight: 180,
+                  overflow: "auto",
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {catalog.error}
+              </pre>
+            </details>
+          )}
         </DialogNotice>
       )}
       {notice && (

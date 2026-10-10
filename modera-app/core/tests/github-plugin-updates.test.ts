@@ -13,6 +13,7 @@ import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
 import { PluginMarket } from "../apps/desktop/src/main/plugins/plugin-market";
 import {
   githubReleaseEntries,
+  githubAssetDownload,
   repositoryName,
 } from "../apps/desktop/src/main/plugins/github-plugin-source";
 import { digest } from "../apps/desktop/src/main/plugins/plugin-package";
@@ -94,7 +95,7 @@ async function setup(bundled = false) {
             name: "plugin-release.json",
             size: 1000,
             url: "https://api.github.com/repos/modera-ai/plugin-fixture/releases/assets/1",
-            browser_download_url: "https://github.com/metadata",
+            browser_download_url: `https://github.com/modera-ai/plugin-fixture/releases/download/v${current.manifest.version}/plugin-release.json`,
           },
           {
             name: "fixture.moderax",
@@ -326,4 +327,15 @@ it("refuses a release which changed after the user selected it", async () => {
     f.market.install("modera.fixture", catalog.entries[0]!.sha256),
   ).rejects.toThrow("withdrawn or changed");
   expect(f.service.list("p").plugins).toHaveLength(0);
+});
+
+it("downloads public assets without an API request and validates their repository", async () => {
+  const calls: string[] = [];
+  const request = (async (url: string | URL | Request) => { calls.push(String(url)); return new Response("public"); }) as typeof fetch;
+  const url = "https://github.com/modera-ai/plugin-fixture/releases/download/v1.0.0/plugin-release.json";
+  const api = "https://api.github.com/repos/modera-ai/plugin-fixture/releases/assets/1";
+  expect((await githubAssetDownload(url, api, 100, request)).toString()).toBe("public");
+  expect(calls).toEqual([url]);
+  await expect(githubAssetDownload(url.replace("plugin-fixture", "plugin-forged"), api, 100, request)).rejects.toThrow("Invalid GitHub release asset address");
+  expect(calls).toHaveLength(1);
 });

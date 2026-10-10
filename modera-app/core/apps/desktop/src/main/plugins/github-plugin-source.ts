@@ -79,6 +79,15 @@ export async function githubDownload(
     }
   }
 }
+/** Public release assets avoid spending the anonymous API quota on each download. */
+export async function githubAssetDownload(publicUrl: string, apiUrl: string, limit: number, request: typeof fetch = fetch): Promise<Buffer> {
+  const endpoint = apiPath(apiUrl);
+  const repo = endpoint.match(/^repos\/([^/]+\/[^/]+)\/releases\/assets\/[^/?]+$/)?.[1];
+  if (!repo || !publicUrl.startsWith(`https://github.com/${repo}/releases/download/`))
+    throw new Error("Invalid GitHub release asset address");
+  try { return await download(publicUrl, limit, false, request); }
+  catch { return githubDownload(apiUrl, limit, request, true); }
+}
 const asset = z.object({
   name: z.string(),
   url: z.string(),
@@ -151,7 +160,7 @@ export async function githubReleaseEntries(
     .parse(
       JSON.parse(
         (
-          await githubDownload(metadata.url, 2 * 1024 * 1024, request, true)
+          await githubAssetDownload(metadata.browser_download_url, metadata.url, 2 * 1024 * 1024, request)
         ).toString("utf8"),
       ),
     );

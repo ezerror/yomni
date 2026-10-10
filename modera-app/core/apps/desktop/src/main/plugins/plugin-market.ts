@@ -26,7 +26,7 @@ import {
 import {
   githubReleaseEntries,
   discoverGithubPlugins,
-  githubDownload,
+  githubAssetDownload,
   repositoryName,
   repositorySchema,
 } from "./github-plugin-source";
@@ -883,11 +883,11 @@ export class PluginMarket {
   private async entryBytes(entry: PluginMarketEntry) {
     const bytes =
       entry.repository && entry.assetApiUrl
-        ? await githubDownload(
+        ? await githubAssetDownload(
+            entry.url,
             entry.assetApiUrl,
             entry.bytes,
             this.request,
-            true,
           )
         : await download(entry.url, entry.bytes, this.loopback, this.request);
     if (bytes.length !== entry.bytes || digest(bytes) !== entry.sha256)

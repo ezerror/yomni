@@ -42,7 +42,7 @@ describe("composition resolution", () => {
       layer("overlay", doc({ "test.alpha": { enabled: true } })),
     ], []);
     expect(result.warnings).toContainEqual({
-      level: "default", message: '"test.alpha" is configured but not installed',
+      level: "overlay", message: '"test.alpha" is configured but not installed',
     });
   });
 
@@ -295,4 +295,9 @@ describe("composition resolution", () => {
     ]);
     expect(resolved.layers[0]).toMatchObject({ level: "global", loaded: true });
   });
+});
+
+it.each(["default", "global", "project", "overlay"] as const)("identifies missing plugin configuration in %s", level => {
+  const result = resolve([layer(level, doc({ "test.alpha": { config: { label: "retained" } } }))], []);
+  expect(result.warnings).toContainEqual({level, message: '"test.alpha" is configured but not installed'});
 });
