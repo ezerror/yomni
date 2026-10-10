@@ -14,8 +14,14 @@ import {
 import { fileURLToPath } from "node:url";
 
 const [command = "help", target, ...args] = process.argv.slice(2);
-if (!["pack", "release"].includes(command) || !target || target.startsWith("-")) {
-  console.log("modera-plugin pack <directory> [--out release]\nmodera-plugin release <directory> --repo OWNER/REPO --tag vX --key /path/private.pem [--publish]");
+if (
+  !["pack", "release"].includes(command) ||
+  !target ||
+  target.startsWith("-")
+) {
+  console.log(
+    "modera-plugin pack <directory> [--out release]\nmodera-plugin release <directory> [--repo OWNER/REPO] [--tag vX] [--publish] [--key /path/private.pem]",
+  );
   process.exit(command === "help" || command === "--help" ? 0 : 1);
 }
 const pluginDirectory = resolve(target);
@@ -25,8 +31,37 @@ const option = (name, fallback) => {
   return index < 0 ? fallback : args[index + 1];
 };
 const output = resolve(option("--out", "release/plugin-market"));
-const repo = option("--repo", ""),
-  tag = option("--tag", "");
+const releaseManifest = JSON.parse(
+  await readFile(join(pluginDirectory, "plugin.json"), "utf8"),
+);
+function repositoryFromGit() {
+  const remote = execFileSync("git", ["remote", "get-url", "origin"], {
+    cwd: pluginDirectory,
+    encoding: "utf8",
+    shell: false,
+  }).trim();
+  const match =
+    /^(?:git@github\.com:|https:\/\/github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(
+      remote,
+    );
+  if (!match)
+    throw new Error(
+      "Origin must be a GitHub repository, or provide --repo OWNER/REPO",
+    );
+  return match[1];
+}
+const repo = option(
+    "--repo",
+    command === "release" &&
+      !args.includes("--repo") &&
+      !args.includes("--base-url")
+      ? repositoryFromGit()
+      : "",
+  ),
+  tag = option(
+    "--tag",
+    command === "release" ? `v${releaseManifest.version}` : "",
+  );
 if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo))
   throw new Error("--repo must be OWNER/REPOSITORY");
 if (tag && !/^[\w.-]+$/.test(tag)) throw new Error("Invalid release tag");
@@ -44,8 +79,38 @@ if (key && key.asymmetricKeyType !== "ed25519")
   throw new Error("Use an Ed25519 signing key");
 if (key && !base)
   throw new Error("Signing requires --repo and --tag, or --base-url");
-if (command === "release" && !key) throw new Error("Release needs --key and --repo/--tag (or --base-url).");
-if (args.includes("--publish") && (command !== "release" || !key || !repo || !tag)) throw new Error("Publishing requires release, --repo, --tag and --key");
+if (command === "release" && !base)
+  throw new Error("Release needs a GitHub origin, --repo, or --base-url.");
+if (args.includes("--publish") && (command !== "release" || !repo || !tag))
+  throw new Error("Publishing requires release and a GitHub repository");
+const gh = process.env.MODERA_GH_COMMAND || "gh";
+if (args.includes("--publish")) {
+  execFileSync(gh, ["auth", "status"], { stdio: "inherit", shell: false });
+  const dirty = execFileSync(
+    "git",
+    ["status", "--porcelain", "--untracked-files=normal"],
+    {
+      cwd: pluginDirectory,
+      encoding: "utf8",
+      shell: false,
+    },
+  );
+  if (dirty.trim()) throw new Error("Commit plugin changes before publishing");
+  const helper = `!"${gh.replaceAll("\\", "/")}" auth git-credential`;
+  execFileSync(
+    "git",
+    [
+      "-c",
+      "credential.helper=",
+      "-c",
+      `credential.helper=${helper}`,
+      "push",
+      "origin",
+      "HEAD",
+    ],
+    { cwd: pluginDirectory, stdio: "inherit", shell: false },
+  );
+}
 await buildPlugin(pluginDirectory);
 const compatibility = {
   minHostVersion: option("--min-host", "0.1.0"),
@@ -77,7 +142,12 @@ for (const plugin of [pluginDirectory]) {
     ...Object.values(manifest.frontends ?? {}).map((frontend) => frontend.root),
   ]);
   for (const name of ["README.md", "LICENSE", "NOTICE"]) {
-    try { await lstat(join(plugin,name)); roots.add(name); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    try {
+      await lstat(join(plugin, name));
+      roots.add(name);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
   }
   for (const path of roots)
     if (path !== "dist" && path.startsWith("dist/")) continue;
@@ -103,6 +173,20 @@ for (const plugin of [pluginDirectory]) {
   });
 }
 const catalog = { format: 1, entries };
+await writeFile(
+  join(output, "plugin-release.json"),
+  JSON.stringify(
+    {
+      format: 1,
+      repository: repo || undefined,
+      tag,
+      entries,
+    },
+    null,
+    2,
+  ),
+);
+producedAssets.push("plugin-release.json");
 if (key) {
   const payload = Buffer.from(JSON.stringify(catalog));
   await writeFile(
@@ -131,13 +215,39 @@ if (key) {
     JSON.stringify(catalog, null, 2),
   );
   console.log(
-    `${entries.length} local packages ready in ${output}. Public catalog requires --key and a download URL.`,
+    `${entries.length} packages and release metadata ready in ${output}. No signing key required for repository releases.`,
   );
 }
 
-if (command === "release" && !key) throw new Error("Release needs --key and --repo/--tag (or --base-url).");
 if (args.includes("--publish")) {
-  if (command !== "release" || !key || !repo || !tag) throw new Error("Publishing requires release, --repo, --tag and --key");
-  const assets=[...producedAssets,"catalog.json","market-source.json"];
-  execFileSync("gh", ["release","create",tag,"--repo",repo,"--title",tag,"--notes",`Modera plugin release ${tag}`,...assets.map(name=>join(output,name))], {stdio:"inherit",shell:false});
+  const assets = key
+    ? [...producedAssets, "catalog.json", "market-source.json"]
+    : producedAssets;
+  const commit = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: pluginDirectory,
+    encoding: "utf8",
+    shell: false,
+  }).trim();
+  execFileSync(
+    gh,
+    [
+      "release",
+      "create",
+      tag,
+      "--repo",
+      repo,
+      "--target",
+      commit,
+      "--title",
+      `${releaseManifest.name} ${releaseManifest.version}`,
+      "--notes",
+      `Modera plugin release ${releaseManifest.version}`,
+      ...assets.map((name) => join(output, name)),
+    ],
+    { stdio: "inherit", shell: false },
+  );
+  execFileSync(gh, ["repo", "edit", repo, "--add-topic", "modera-plugin"], {
+    stdio: "inherit",
+    shell: false,
+  });
 }

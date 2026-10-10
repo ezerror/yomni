@@ -1,0 +1,258 @@
+{
+  "format": 1,
+  "plugins": [
+    {
+      "id": "modera.default-agent",
+      "directory": "default-agent",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-default-agent",
+      "tag": "v0.1.0",
+      "asset": "modera.default-agent-0.1.0-7240f418f941.moderax",
+      "sha256": "7240f418f94132624f0e9b10ef4354b2a4147862cde475b9c2dc7c90bf2ee694",
+      "bytes": 20760,
+      "private": true
+    },
+    {
+      "id": "modera.instructions",
+      "directory": "instructions",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-instructions",
+      "tag": "v0.1.0",
+      "asset": "modera.instructions-0.1.0-eed4b3415266.moderax",
+      "sha256": "eed4b34152664600473d6fabe59a3fe008ab1413b8baa312ff95ed7cdb3df8e1",
+      "bytes": 3035,
+      "private": true
+    },
+    {
+      "id": "modera.prompt-manager",
+      "directory": "prompt-manager",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-prompt-manager",
+      "tag": "v0.1.0",
+      "asset": "modera.prompt-manager-0.1.0-f94633714c38.moderax",
+      "sha256": "f94633714c38bf0e51baeb8006f7ed1f5d411705c305bcc41a26789b89293374",
+      "bytes": 209907,
+      "private": true
+    },
+    {
+      "id": "modera.interaction",
+      "directory": "interaction",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-interaction",
+      "tag": "v0.1.0",
+      "asset": "modera.interaction-0.1.0-9387599f2c51.moderax",
+      "sha256": "9387599f2c5188406cf6c5f7ab953fa14a2b841ddaac0a9cbbe956d20c3390d5",
+      "bytes": 27041,
+      "private": true
+    },
+    {
+      "id": "modera.file-manager",
+      "directory": "file-manager",
+      "version": "0.3.0",
+      "repository": "modera-ai/plugin-file-manager",
+      "tag": "v0.3.0",
+      "asset": "modera.file-manager-0.3.0-bd9238f36d0c.moderax",
+      "sha256": "bd9238f36d0cf759ec8a782c0728fdc4c5cdb31459ef71299d9a662cc845a5cf",
+      "bytes": 819895,
+      "private": true
+    },
+    {
+      "id": "modera.workspace",
+      "directory": "workspace",
+      "version": "0.3.0",
+      "repository": "modera-ai/plugin-workspace",
+      "tag": "v0.3.0",
+      "asset": "modera.workspace-0.3.0-6b522675cda7.moderax",
+      "sha256": "6b522675cda785b277f029201c3d732ad18fad2370b13e878549c34636910ed3",
+      "bytes": 273445,
+      "private": true
+    },
+    {
+      "id": "modera.terminal",
+      "directory": "terminal",
+      "version": "0.8.0",
+      "repository": "modera-ai/plugin-terminal",
+      "tag": "v0.8.0",
+      "asset": "modera.terminal-0.8.0-953d97d3a0a5.moderax",
+      "sha256": "953d97d3a0a52b7ad56c2610e299f257b5e0909e96af46c11737869e498f2563",
+      "bytes": 1253006,
+      "private": true
+    },
+    {
+      "id": "modera.search",
+      "directory": "search",
+      "version": "0.2.0",
+      "repository": "modera-ai/plugin-search",
+      "tag": "v0.2.0",
+      "asset": "modera.search-0.2.0-3b83c31dd2f1.moderax",
+      "sha256": "3b83c31dd2f105734e7e758b163161af7d0c9938b18fc28ca42079429fd41e41",
+      "bytes": 21052,
+      "private": true
+    },
+    {
+      "id": "modera.browser",
+      "directory": "browser",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-browser",
+      "tag": "v0.1.0",
+      "asset": "modera.browser-0.1.0-8ff3ad51a291.moderax",
+      "sha256": "8ff3ad51a291fe9e51838f411340c2839e0b30ee1df5fe14956063eec51d6f78",
+      "bytes": 1102596,
+      "private": true
+    },
+    {
+      "id": "modera.todo",
+      "directory": "todo",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-todo",
+      "tag": "v0.1.0",
+      "asset": "modera.todo-0.1.0-e082198f21c2.moderax",
+      "sha256": "e082198f21c2f90a21363cbaa8ef36b3c55f6b12b1cd9ec92b4ed14f17baf7a2",
+      "bytes": 21647,
+      "private": true
+    },
+    {
+      "id": "modera.subagents",
+      "directory": "subagents",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-subagents",
+      "tag": "v0.1.0",
+      "asset": "modera.subagents-0.1.0-96e3042e46e5.moderax",
+      "sha256": "96e3042e46e5e56b77412fb00d95f2ef7074d5ccf59b03c7dce2dc29c9c7c848",
+      "bytes": 35864,
+      "private": true
+    },
+    {
+      "id": "modera.kanban",
+      "directory": "kanban",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-kanban",
+      "tag": "v0.1.0",
+      "asset": "modera.kanban-0.1.0-085f621daa4e.moderax",
+      "sha256": "085f621daa4e6597c1172a5f054efb346c5e65f93f8823a662e7b9a071d2d05a",
+      "bytes": 986238,
+      "private": true
+    },
+    {
+      "id": "modera.worktree",
+      "directory": "worktree",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-worktree",
+      "tag": "v0.1.0",
+      "asset": "modera.worktree-0.1.0-bc7a06824a5e.moderax",
+      "sha256": "bc7a06824a5e679f9f94a7159bd3de3c175782a2fd71ff3f6447d8d815460bef",
+      "bytes": 25287,
+      "private": true
+    },
+    {
+      "id": "modera.workflow",
+      "directory": "workflow",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-workflow",
+      "tag": "v0.1.0",
+      "asset": "modera.workflow-0.1.0-96bad58f9578.moderax",
+      "sha256": "96bad58f9578840c4e9cbedd97273aaebd377a6fda12a7d434fb1f5fff29d613",
+      "bytes": 41694,
+      "private": true
+    },
+    {
+      "id": "modera.thoughtdag",
+      "directory": "thoughtdag",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-thoughtdag",
+      "tag": "v0.1.0",
+      "asset": "modera.thoughtdag-0.1.0-a2681f155096.moderax",
+      "sha256": "a2681f155096d2da7074dd2903dfea6a0fd7a1c070a9a48585d4986ba20da61b",
+      "bytes": 15235870,
+      "private": true
+    },
+    {
+      "id": "modera.usage",
+      "directory": "usage",
+      "version": "0.2.0",
+      "repository": "modera-ai/plugin-usage",
+      "tag": "v0.2.0",
+      "asset": "modera.usage-0.2.0-d7e62f9440c5.moderax",
+      "sha256": "d7e62f9440c5dc8a023c45948b13e2b08a6e86693127287ee5eb9c28aa2d7fc8",
+      "bytes": 903518,
+      "private": true
+    },
+    {
+      "id": "modera.websearch",
+      "directory": "websearch",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-websearch",
+      "tag": "v0.1.0",
+      "asset": "modera.websearch-0.1.0-c19df3654c59.moderax",
+      "sha256": "c19df3654c595c345fa826452292e7fc0a1cf0377f36f21ccd5c6aeb56683369",
+      "bytes": 1682307,
+      "private": true
+    },
+    {
+      "id": "modera.imagegen",
+      "directory": "imagegen",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-imagegen",
+      "tag": "v0.1.0",
+      "asset": "modera.imagegen-0.1.0-51a8a04cc0ce.moderax",
+      "sha256": "51a8a04cc0ceb5372b6c9cfee7395693762c38fa1848c33624be59c719bcb90e",
+      "bytes": 864785,
+      "private": true
+    },
+    {
+      "id": "modera.git",
+      "directory": "git",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-git",
+      "tag": "v0.1.0",
+      "asset": "modera.git-0.1.0-fb22f590fe06.moderax",
+      "sha256": "fb22f590fe06a9b6c6ab6d7b8b5029ddb941d25a685e5458b5031c9ded520db5",
+      "bytes": 641420,
+      "private": true
+    },
+    {
+      "id": "modera.notifications",
+      "directory": "notifications",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-notifications",
+      "tag": "v0.1.0",
+      "asset": "modera.notifications-0.1.0-7385e10a7a83.moderax",
+      "sha256": "7385e10a7a8366aeb8b57986ae342f906fc18d0c853970b069e02e4dee8b2627",
+      "bytes": 13018,
+      "private": true
+    },
+    {
+      "id": "modera.database",
+      "directory": "database",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-database",
+      "tag": "v0.1.0",
+      "asset": "modera.database-0.1.0-c52e8691e87e.moderax",
+      "sha256": "c52e8691e87ed363a738ca3560434bbc33f62b3907e48f723adba328ff0cf8bb",
+      "bytes": 19962,
+      "private": true
+    },
+    {
+      "id": "modera.scheduler",
+      "directory": "scheduler",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-scheduler",
+      "tag": "v0.1.0",
+      "asset": "modera.scheduler-0.1.0-42d77cba1b67.moderax",
+      "sha256": "42d77cba1b67d22eb423b1a79c812dda63fb104ed819d0a7220c448192f8e19d",
+      "bytes": 975918,
+      "private": true
+    },
+    {
+      "id": "modera.lsp",
+      "directory": "lsp",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-lsp",
+      "tag": "v0.1.0",
+      "asset": "modera.lsp-0.1.0-68749863e447.moderax",
+      "sha256": "68749863e44753cd14e2530f4768452bec5e7f87f606d988659b83544efe0054",
+      "bytes": 20395,
+      "private": true
+    }
+  ]
+}

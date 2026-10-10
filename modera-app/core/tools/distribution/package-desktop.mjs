@@ -18,6 +18,7 @@ import { parse, stringify } from "yaml";
 
 import { pluginsRoot } from "../workspace-paths.mjs";
 import { corePluginDirectories } from "./core-selection.mjs";
+import { prepareBundledPackages } from "./bundled-packages.mjs";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 if (process.platform !== "win32")
@@ -63,15 +64,28 @@ await cp(join(root, "core/config"), join(resources, "config"), {
 await cp(join(root, "core/skills"), join(resources, "skills"), {
   recursive: true,
 });
-await cp(join(root, "core/market-source.json"), join(resources, "market-source.json"));
+await cp(
+  join(root, "core/market-source.json"),
+  join(resources, "market-source.json"),
+);
 await cp(
   join(root, "core/packages/plugin-build/dist"),
   join(resources, "plugin-build"),
   { recursive: true },
 );
+const packagedPluginsRoot = process.env.MODERA_BUNDLED_PLUGINS_LOCK
+  ? await prepareBundledPackages(
+      resolve(process.env.MODERA_BUNDLED_PLUGINS_LOCK),
+      join(run, "locked-plugins"),
+      {
+        packageDirectory: process.env.MODERA_BUNDLED_PACKAGES_DIR,
+        hostVersion: pkg.version,
+      },
+    )
+  : pluginsRoot;
 const core = await corePluginDirectories(
   join(root, "core/config/default.yml"),
-  pluginsRoot,
+  packagedPluginsRoot,
   ["modera.find-skills"],
 );
 const bundled = { core, optional: [] };
@@ -91,8 +105,9 @@ const bundledIds = new Set(
   await Promise.all(
     bundled.core.map(
       async (id) =>
-        JSON.parse(await readFile(join(pluginsRoot, id, "plugin.json"), "utf8"))
-          .id,
+        JSON.parse(
+          await readFile(join(packagedPluginsRoot, id, "plugin.json"), "utf8"),
+        ).id,
     ),
   ),
 );
@@ -102,7 +117,7 @@ for (const profile of Object.values(composition.profiles))
     if (!bundledIds.has(id)) delete profile.plugins[id];
 await writeFile(join(resources, "config/default.yml"), stringify(composition));
 for (const id of bundled.core) {
-  const source = join(pluginsRoot, id);
+  const source = join(packagedPluginsRoot, id);
   const manifest = JSON.parse(
     await readFile(join(source, "plugin.json"), "utf8"),
   );
@@ -251,6 +266,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(resources, "LICENSE"),
       ...(hasNotices ? [join(resources, "third-party")] : []),
       join(resources, "plugins"),
+      join(resources, "skills"),
       join(resources, "config"),
       join(resources, "bundled-plugins.json"),
       join(resources, "market-source.json"),

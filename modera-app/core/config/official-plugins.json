@@ -1,0 +1,160 @@
+{
+  "format": 1,
+  "plugins": [
+    {
+      "id": "modera.browser",
+      "directory": "browser",
+      "repository": "modera-ai/plugin-browser"
+    },
+    {
+      "id": "modera.database",
+      "directory": "database",
+      "repository": "modera-ai/plugin-database"
+    },
+    {
+      "id": "modera.default-agent",
+      "directory": "default-agent",
+      "repository": "modera-ai/plugin-default-agent"
+    },
+    {
+      "id": "modera.evolution",
+      "directory": "evolution",
+      "repository": "modera-ai/plugin-evolution"
+    },
+    {
+      "id": "modera.file-manager",
+      "directory": "file-manager",
+      "repository": "modera-ai/plugin-file-manager"
+    },
+    {
+      "id": "modera.genshin-theme",
+      "directory": "genshin-theme",
+      "repository": "modera-ai/plugin-genshin-theme"
+    },
+    {
+      "id": "modera.git",
+      "directory": "git",
+      "repository": "modera-ai/plugin-git"
+    },
+    {
+      "id": "modera.glass-theme",
+      "directory": "glass-theme",
+      "repository": "modera-ai/plugin-glass-theme"
+    },
+    {
+      "id": "modera.imagegen",
+      "directory": "imagegen",
+      "repository": "modera-ai/plugin-imagegen"
+    },
+    {
+      "id": "modera.instructions",
+      "directory": "instructions",
+      "repository": "modera-ai/plugin-instructions"
+    },
+    {
+      "id": "modera.interaction",
+      "directory": "interaction",
+      "repository": "modera-ai/plugin-interaction"
+    },
+    {
+      "id": "modera.kanban",
+      "directory": "kanban",
+      "repository": "modera-ai/plugin-kanban"
+    },
+    {
+      "id": "modera.lsp",
+      "directory": "lsp",
+      "repository": "modera-ai/plugin-lsp"
+    },
+    {
+      "id": "modera.luca-stage",
+      "directory": "luca-stage",
+      "repository": "modera-ai/plugin-luca-stage"
+    },
+    {
+      "id": "modera.memory",
+      "directory": "memory",
+      "repository": "modera-ai/plugin-memory"
+    },
+    {
+      "id": "modera.notifications",
+      "directory": "notifications",
+      "repository": "modera-ai/plugin-notifications"
+    },
+    {
+      "id": "modera.openers",
+      "directory": "openers",
+      "repository": "modera-ai/plugin-openers"
+    },
+    {
+      "id": "modera.prompt-manager",
+      "directory": "prompt-manager",
+      "repository": "modera-ai/plugin-prompt-manager"
+    },
+    {
+      "id": "modera.scheduler",
+      "directory": "scheduler",
+      "repository": "modera-ai/plugin-scheduler"
+    },
+    {
+      "id": "modera.search",
+      "directory": "search",
+      "repository": "modera-ai/plugin-search"
+    },
+    {
+      "id": "modera.starlight-theme",
+      "directory": "starlight-theme",
+      "repository": "modera-ai/plugin-starlight-theme"
+    },
+    {
+      "id": "modera.subagents",
+      "directory": "subagents",
+      "repository": "modera-ai/plugin-subagents"
+    },
+    {
+      "id": "modera.terminal",
+      "directory": "terminal",
+      "repository": "modera-ai/plugin-terminal"
+    },
+    {
+      "id": "modera.thoughtdag",
+      "directory": "thoughtdag",
+      "repository": "modera-ai/plugin-thoughtdag"
+    },
+    {
+      "id": "modera.todo",
+      "directory": "todo",
+      "repository": "modera-ai/plugin-todo"
+    },
+    {
+      "id": "modera.usage",
+      "directory": "usage",
+      "repository": "modera-ai/plugin-usage"
+    },
+    {
+      "id": "modera.voice-input",
+      "directory": "voice-input",
+      "repository": "modera-ai/plugin-voice-input"
+    },
+    {
+      "id": "modera.websearch",
+      "directory": "websearch",
+      "repository": "modera-ai/plugin-websearch"
+    },
+    {
+      "id": "modera.workflow",
+      "directory": "workflow",
+      "repository": "modera-ai/plugin-workflow"
+    },
+    {
+      "id": "modera.workspace",
+      "directory": "workspace",
+      "repository": "modera-ai/plugin-workspace"
+    },
+    {
+      "id": "modera.worktree",
+      "directory": "worktree",
+      "repository": "modera-ai/plugin-worktree"
+    }
+  ]
+}
