@@ -36,14 +36,13 @@ describe("composition resolution", () => {
     expect(result.plugins["test.alpha"]!.config.values.label).toBe("retained");
   });
 
-  it("still reports missing plugins when a higher layer enables them", () => {
+  it("keeps missing plugins dormant when a higher layer enables them", () => {
     const result = resolve([
       layer("global", doc({ "test.alpha": { enabled: false } })),
       layer("overlay", doc({ "test.alpha": { enabled: true } })),
     ], []);
-    expect(result.warnings).toContainEqual({
-      level: "overlay", message: '"test.alpha" is configured but not installed',
-    });
+    expect(result.warnings).toEqual([]);
+    expect(requestedPlugins(result).size).toBe(0);
   });
 
   it.each([true, false, null])("ignores project enablement for global plugins: %s", enabled => {
@@ -133,12 +132,12 @@ describe("composition resolution", () => {
     });
   });
 
-  it("warns about a configured plugin that is not installed, without failing", () => {
+  it("keeps an uninstalled plugin dormant without warnings", () => {
     const resolved = resolve([
       layer("global", doc({ "test.missing": { enabled: true } })),
     ]);
-    expect(resolved.warnings).toHaveLength(1);
-    expect(resolved.warnings[0]!.message).toContain("test.missing");
+    expect(resolved.warnings).toEqual([]);
+    expect(requestedPlugins(resolved).has("test.missing")).toBe(false);
     expect(resolved.plugins["test.missing"]).toBeDefined();
   });
 
@@ -151,7 +150,7 @@ describe("composition resolution", () => {
           "test.beta": { enabled: true, config: { nope: "x" } },
         }),
       ),
-    ]);
+    ], ["test.alpha", "test.beta"]);
     expect(resolved.plugins["test.beta"]!.issues).toHaveLength(1);
     expect(resolved.plugins["test.alpha"]!.issues).toHaveLength(0);
     const requested = requestedPlugins(resolved);
@@ -297,7 +296,14 @@ describe("composition resolution", () => {
   });
 });
 
-it.each(["default", "global", "project", "overlay"] as const)("identifies missing plugin configuration in %s", level => {
-  const result = resolve([layer(level, doc({ "test.alpha": { config: { label: "retained" } } }))], []);
-  expect(result.warnings).toContainEqual({level, message: '"test.alpha" is configured but not installed'});
+it.each(["default", "global", "project", "overlay"] as const)("retains dormant missing plugin settings in %s and validates them on reinstall", level => {
+  const layers = [layer(level, doc({ "test.alpha": { enabled: true, config: { label: "retained", maxSnippets: "invalid" } } }))];
+  const dormant = resolve(layers, []);
+  expect(dormant.warnings).toEqual([]);
+  expect(dormant.plugins["test.alpha"]!.config.values.label).toBe("retained");
+  expect(dormant.plugins["test.alpha"]!.issues).toEqual([]);
+  expect(requestedPlugins(dormant).size).toBe(0);
+  const installed = resolve(layers);
+  expect(installed.plugins["test.alpha"]!.issues.length).toBeGreaterThan(0);
+  expect(requestedPlugins(installed).size).toBe(0);
 });

@@ -160,7 +160,7 @@ export function resolveComposition(input: {
   const enabledStacks = new Map<string, Stack<boolean>[]>();
   const configStacks = new Map<string, Map<string, Stack<unknown>[]>>();
   const named = new Set<string>();
-  const namedSources = new Map<string, CompositionLevel>();
+  const known = new Set(input.known);
   const serviceBindings: Record<string, Record<string, import("@modera/contracts").ServiceBinding>> = Object.create(null);
 
   for (const layer of input.layers) {
@@ -179,7 +179,7 @@ export function resolveComposition(input: {
     ]);
     for (const id of ids) {
       named.add(id);
-      namedSources.set(id, layer.level);
+
       const entry = declared[id];
       if (entry?.enabled !== undefined) {
         if (layer.level === "project" && input.activationScopes?.[id] === "global") {
@@ -187,6 +187,7 @@ export function resolveComposition(input: {
         } else if (entry.enabled === null) {
           revoke(enabledStacks.get(id) ?? [], layer.level);
         } else if (
+          known.has(id) &&
           entry.enabled === true &&
           !LEVELS_THAT_MAY_ENABLE.includes(layer.level) &&
           !granted.has(id)
@@ -221,18 +222,8 @@ export function resolveComposition(input: {
     }
   }
 
-  for (const id of named)
-    // Uninstall leaves an explicit disable to mask shipped defaults and keeps
-    // package settings for reinstall. Neither is a missing active plugin.
-    if (
-      !input.known.includes(id) &&
-      enabledStacks.get(id)?.at(-1)?.value !== false
-    )
-      warnings.push({
-        level: enabledStacks.get(id)?.at(-1)?.level ?? namedSources.get(id) ?? "default",
-        message: `"${id}" is configured but not installed`,
-      });
-
+  // User configuration can outlive a plugin installation. Unknown entries
+  // retain their settings but stay dormant until a manifest is installed.
   const ids = [...new Set([...input.known, ...named])].sort();
   const plugins: Record<string, ResolvedPlugin> = {};
   for (const id of ids) {
@@ -253,7 +244,10 @@ export function resolveComposition(input: {
     const issues: string[] = [];
     let overrides: PluginConfigValues = {};
     try {
-      overrides = validateConfig(fields, raw);
+      overrides = known.has(id) ? validateConfig(fields, raw) : Object.fromEntries(
+        Object.entries(raw).filter((entry): entry is [string, string | number | boolean] =>
+          ["string", "number", "boolean"].includes(typeof entry[1])),
+      );
     } catch (cause) {
       issues.push(String(cause instanceof Error ? cause.message : cause));
     }
@@ -264,7 +258,7 @@ export function resolveComposition(input: {
     for (const key of Object.keys(defaults))
       if (!Object.hasOwn(sources, key)) sources[key] = "default";
     plugins[id] = {
-      enabled: top?.value ?? false,
+      enabled: known.has(id) && (top?.value ?? false),
       enabledSource: top?.level ?? "default",
       config: { values, inherited, overrides, sources },
       issues,
