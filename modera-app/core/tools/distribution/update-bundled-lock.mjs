@@ -20,6 +20,9 @@ const config = parse(
   await readFile(join(root, "core/config/default.yml"), "utf8"),
 );
 const plugins = [];
+const official = JSON.parse(
+  await readFile(join(root, "core/config/official-plugins.json"), "utf8"),
+);
 for (const id of Object.keys(config.profiles.default.plugins)) {
   if (id === "modera.find-skills") continue;
   const directory = id.replace(/^modera\./, "");
@@ -34,7 +37,11 @@ for (const id of Object.keys(config.profiles.default.plugins)) {
   );
   const entry = metadata.entries.find((item) => item.manifest.id === id);
   if (!entry) throw new Error(`Bundled plugin package missing: ${id}`);
-  const repository = `modera-ai/plugin-${directory}`;
+  const repository = official.plugins.find(
+    (item) => item.id === id,
+  )?.repository;
+  if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository))
+    throw new Error(`Official plugin repository missing or invalid: ${id}`);
   const tag = `v${entry.manifest.version}`;
   const asset = entry.url.split("/").at(-1);
   const published = JSON.parse(
@@ -74,7 +81,7 @@ for (const id of Object.keys(config.profiles.default.plugins)) {
     id,
     directory,
     version: entry.manifest.version,
-    repository: `modera-ai/plugin-${directory}`,
+    repository,
     tag: `v${entry.manifest.version}`,
     asset: entry.url.split("/").at(-1),
     sha256: entry.sha256,
