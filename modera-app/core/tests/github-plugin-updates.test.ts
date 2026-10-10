@@ -330,12 +330,26 @@ it("refuses a release which changed after the user selected it", async () => {
 
 it("downloads public assets without an API request and validates their repository", async () => {
   const calls: string[] = [];
-  const request = (async (url: string | URL | Request) => { calls.push(String(url)); return new Response("public"); }) as typeof fetch;
-  const url = "https://github.com/modera-ai/plugin-fixture/releases/download/v1.0.0/plugin-release.json";
-  const api = "https://api.github.com/repos/modera-ai/plugin-fixture/releases/assets/1";
-  expect((await githubAssetDownload(url, api, 100, request)).toString()).toBe("public");
+  const request = (async (url: string | URL | Request) => {
+    calls.push(String(url));
+    return new Response("public");
+  }) as typeof fetch;
+  const url =
+    "https://github.com/modera-ai/plugin-fixture/releases/download/v1.0.0/plugin-release.json";
+  const api =
+    "https://api.github.com/repos/modera-ai/plugin-fixture/releases/assets/1";
+  expect((await githubAssetDownload(url, api, 100, request)).toString()).toBe(
+    "public",
+  );
   expect(calls).toEqual([url]);
-  await expect(githubAssetDownload(url.replace("plugin-fixture", "plugin-forged"), api, 100, request)).rejects.toThrow("Invalid GitHub release asset address");
+  await expect(
+    githubAssetDownload(
+      url.replace("plugin-fixture", "plugin-forged"),
+      api,
+      100,
+      request,
+    ),
+  ).rejects.toThrow("Invalid GitHub release asset address");
   expect(calls).toHaveLength(1);
 });
 
@@ -345,13 +359,77 @@ it("discovers public stable latest releases without REST API quota and rejects f
   let assetUrl = plugin.url;
   const request = (async (input: string | URL | Request) => {
     calls.push(String(input));
-    if (String(input).includes("api.github.com")) throw new Error("REST API must not be used");
-    return Response.json({format: 1, repository: "modera-ai/plugin-fixture", tag: "v1.0.0", entries: [{manifest: plugin.manifest, sha256: digest(plugin.bytes), bytes: plugin.bytes.length, url: assetUrl, minHostVersion: "0.1.0", maxHostVersion: "1.0.0", platforms: ["any"], notes: "public"}]});
+    if (String(input).includes("api.github.com"))
+      throw new Error("REST API must not be used");
+    return Response.json({
+      format: 1,
+      repository: "modera-ai/plugin-fixture",
+      tag: "v1.0.0",
+      entries: [
+        {
+          manifest: plugin.manifest,
+          sha256: digest(plugin.bytes),
+          bytes: plugin.bytes.length,
+          url: assetUrl,
+          minHostVersion: "0.1.0",
+          maxHostVersion: "1.0.0",
+          platforms: ["any"],
+          notes: "public",
+        },
+      ],
+    });
   }) as typeof fetch;
-  const entries = await githubReleaseEntries("modera-ai/plugin-fixture", request, "v1.0.0");
+  const entries = await githubReleaseEntries(
+    "modera-ai/plugin-fixture",
+    request,
+    "v1.0.0",
+  );
   expect(entries).toHaveLength(1);
   expect(entries[0]!.assetApiUrl).toBeUndefined();
-  expect(calls).toEqual(["https://github.com/modera-ai/plugin-fixture/releases/latest/download/plugin-release.json"]);
-  assetUrl = "https://github.com/impostor/fixture/releases/download/v1.0.0/fixture.moderax";
-  await expect(githubReleaseEntries("modera-ai/plugin-fixture", request)).rejects.toThrow("asset of the selected release");
+  expect(calls).toEqual([
+    "https://github.com/modera-ai/plugin-fixture/releases/latest/download/plugin-release.json",
+  ]);
+  assetUrl =
+    "https://github.com/impostor/fixture/releases/download/v1.0.0/fixture.moderax";
+  await expect(
+    githubReleaseEntries("modera-ai/plugin-fixture", request),
+  ).rejects.toThrow("asset of the selected release");
+});
+
+it("resolves the renamed official filesystem repository before release validation", async () => {
+  expect(
+    repositoryName("https://github.com/Modera-AI/plugin-workspace.git"),
+  ).toBe("modera-ai/plugin-filesystem");
+  const { manifest, compatibility, bytes } = fixture("0.4.1", {
+    id: "modera.filesystem",
+  });
+  const repository = "modera-ai/plugin-filesystem";
+  const url = `https://github.com/${repository}/releases/download/v0.4.1/filesystem.moderax`;
+  const entries = await githubReleaseEntries(
+    "modera-ai/plugin-workspace",
+    (async (input) => {
+      expect(String(input)).toBe(
+        `https://github.com/${repository}/releases/latest/download/plugin-release.json`,
+      );
+      return new Response(
+        JSON.stringify({
+          format: 1,
+          repository,
+          tag: "v0.4.1",
+          entries: [
+            {
+              manifest,
+              ...compatibility,
+              url,
+              sha256: digest(bytes),
+              bytes: bytes.length,
+              notes: "",
+            },
+          ],
+        }),
+      );
+    }) as typeof fetch,
+  );
+  expect(entries[0]?.repository).toBe(repository);
+  expect(entries[0]?.manifest.id).toBe("modera.filesystem");
 });

@@ -11,7 +11,7 @@ export const repositorySchema = z
   .max(200)
   .regex(/^[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9][a-zA-Z0-9_.-]*$/);
 export function repositoryName(input: string) {
-  return repositorySchema
+  const repository = repositorySchema
     .parse(
       input
         .trim()
@@ -20,6 +20,9 @@ export function repositoryName(input: string) {
         .replace(/\/$/, ""),
     )
     .toLowerCase();
+  return repository === "modera-ai/plugin-workspace"
+    ? "modera-ai/plugin-filesystem"
+    : repository;
 }
 function apiPath(url: string) {
   const value = new URL(url);

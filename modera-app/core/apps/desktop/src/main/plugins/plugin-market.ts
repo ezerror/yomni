@@ -789,7 +789,10 @@ export class PluginMarket {
           );
       }
       const entries: PluginMarketEntry[] = [];
-      const list = [...repositories].slice(0, 100);
+      const list = [...new Set([...repositories].map(repositoryName))].slice(
+        0,
+        100,
+      );
       // Bound network concurrency and keep one unavailable author from hiding the rest.
       let offset = 0;
       await Promise.all(

@@ -31,7 +31,7 @@
     "modera-ai/plugin-voice-input",
     "modera-ai/plugin-websearch",
     "modera-ai/plugin-workflow",
-    "modera-ai/plugin-workspace",
+    "modera-ai/plugin-filesystem",
     "modera-ai/plugin-worktree"
   ]
 }
