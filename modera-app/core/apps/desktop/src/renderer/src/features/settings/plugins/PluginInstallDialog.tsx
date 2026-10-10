@@ -1,0 +1,108 @@
+import { Download } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { localizeMetadata, type PluginInstallPlan } from "@modera/contracts";
+import { Button, Dialog, DialogNotice, DialogSection } from "@modera/ui";
+import { ExtensionPoints } from "./ExtensionPoints";
+export function PluginInstallDialog({
+  plan,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  plan: PluginInstallPlan;
+  busy: boolean;
+  error: string;
+  onCancel(): void;
+  onConfirm(): void;
+}) {
+  const { t, i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
+  const actions = zh
+    ? { install: "安装", update: "更新", reuse: "复用已安装" }
+    : { install: "Install", update: "Update", reuse: "Reuse installed" };
+  return (
+    <Dialog
+      open
+      size="wide"
+      icon={<Download size={21} />}
+      title={zh ? "确认插件与依赖安装" : "Review plugin installation"}
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel();
+      }}
+      footer={
+        <>
+          <Button variant="quiet" disabled={busy} onClick={onCancel}>
+            {zh ? "取消" : "Cancel"}
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={onConfirm}>
+            {busy
+              ? zh
+                ? "正在安装…"
+                : "Installing…"
+              : zh
+                ? "确认安装与权限"
+                : "Confirm installation and permissions"}
+          </Button>
+        </>
+      }
+    >
+      <p>
+        {zh
+          ? "必需依赖已包含在清单中，可选依赖不会自动安装。确认后统一授权；启用主插件时会启用已授权的必需依赖。"
+          : "Required dependencies are included; optional dependencies are skipped. Confirmation approves this complete set. Enabling the plugin also enables its approved required dependencies."}
+      </p>
+      {plan.items.map((item) => {
+        const manifest = localizeMetadata(item.manifest, i18n.language);
+        return (
+          <DialogSection
+            key={manifest.id}
+            title={`${manifest.name} · ${manifest.version} · ${actions[item.action]}`}
+          >
+            <p>
+              <code>{manifest.id}</code>
+              {item.entry?.repository ? ` · ${item.entry.repository}` : ""}
+            </p>
+            <ExtensionPoints manifest={manifest} />
+            <ul className="plugin-trust-permissions">
+              {item.permissions.length ? (
+                item.permissions.map((permission) => (
+                  <li key={permission}>
+                    <span>{t(`trust.${permission}`)}</span>
+                    <code>{permission}</code>
+                  </li>
+                ))
+              ) : (
+                <li>
+                  {zh
+                    ? item.reviewRequired
+                      ? "不申请额外权限"
+                      : "复用已有授权"
+                    : item.reviewRequired
+                      ? "No additional permissions"
+                      : "Existing approval reused"}
+                </li>
+              )}
+            </ul>
+            {manifest.hostInjection && item.reviewRequired && (
+              <DialogNotice tone="warning">
+                {zh
+                  ? "宿主注入可在主界面运行代码并读取和修改界面，请确认信任此插件。"
+                  : "Host injection runs code in the main interface and can read or modify it. Approve only trusted plugins."}
+              </DialogNotice>
+            )}
+          </DialogSection>
+        );
+      })}
+      {plan.restartRequired && (
+        <DialogNotice>
+          {zh
+            ? "涉及正在运行的插件，整个安装组将在下次启动时生效。"
+            : "Running plugins are involved; the complete set will apply on the next launch."}
+        </DialogNotice>
+      )}
+      <DialogNotice tone="warning">{t("trust.warning")}</DialogNotice>
+      {error && <DialogNotice tone="error">{error}</DialogNotice>}
+    </Dialog>
+  );
+}

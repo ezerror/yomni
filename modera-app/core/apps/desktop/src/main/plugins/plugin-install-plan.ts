@@ -1,0 +1,134 @@
+import type {
+  PluginManifest,
+  PluginMarketEntry,
+  PluginInstallPlanItem,
+} from "@modera/contracts";
+import { hostCompatibilityIssues } from "@modera/contracts";
+
+export interface InstalledCandidate {
+  manifest: PluginManifest;
+  repository?: string | undefined;
+  digest?: string | undefined;
+  active: boolean;
+  granted: boolean;
+  bundled: boolean;
+}
+/** Resolve metadata only; never load plugin code or grant permissions here. */
+export function resolveInstallPlan(
+  root: PluginMarketEntry,
+  entries: readonly PluginMarketEntry[],
+  installed: readonly InstalledCandidate[],
+  compatible: (entry: PluginMarketEntry) => boolean,
+): PluginInstallPlanItem[] {
+  const selected = new Map<string, PluginInstallPlanItem>();
+  const visiting = new Set<string>();
+  const order: PluginInstallPlanItem[] = [];
+  const visit = (
+    id: string,
+    requiredVersion?: string,
+    chosen?: PluginMarketEntry,
+  ) => {
+    if (visiting.has(id))
+      throw new Error(`Circular dependency: ${[...visiting, id].join(" → ")}`);
+    const existing = selected.get(id);
+    if (existing) {
+      if (requiredVersion && existing.manifest.version !== requiredVersion)
+        throw new Error(
+          `Dependency version conflict: ${id} needs ${requiredVersion}, selected ${existing.manifest.version}`,
+        );
+      return;
+    }
+    const current = installed.find((item) => item.manifest.id === id);
+    let entry = chosen;
+    if (!entry && (!current || current.manifest.version !== requiredVersion)) {
+      const matches = entries.filter(
+        (item) =>
+          item.manifest.id === id &&
+          item.manifest.version === requiredVersion &&
+          compatible(item) &&
+          !hostCompatibilityIssues(item.manifest).length &&
+          (!current?.repository || item.repository === current.repository),
+      );
+      if (matches.length !== 1)
+        throw new Error(
+          `Dependency unavailable or ambiguous: ${id}@${requiredVersion}; add its publisher repository or install the required version`,
+        );
+      entry = matches[0]!;
+    }
+    const manifest = entry?.manifest ?? current?.manifest;
+    if (!manifest) throw new Error(`Missing dependency: ${id}`);
+    if (requiredVersion && manifest.version !== requiredVersion)
+      throw new Error(`Dependency version conflict: ${id}@${requiredVersion}`);
+    if (
+      hostCompatibilityIssues(manifest).length ||
+      (entry && !compatible(entry))
+    )
+      throw new Error(`Incompatible dependency: ${id}`);
+    if (entry && current?.repository && current.repository !== entry.repository)
+      throw new Error(`Dependency repository changed: ${id}`);
+    if (entry && current && !current.bundled && !current.digest)
+      throw new Error(
+        `Directory import cannot be replaced by a market package: ${id}`,
+      );
+    const reuse =
+      !!current &&
+      JSON.stringify(current.manifest) === JSON.stringify(manifest) &&
+      (!entry ||
+        current.digest === entry.sha256 ||
+        (current.bundled &&
+          current.granted &&
+          entry.repository ===
+            `modera-ai/plugin-${id.replace(/^modera\./, "")}`));
+    const item: PluginInstallPlanItem = {
+      manifest,
+      action: reuse ? "reuse" : current ? "update" : "install",
+      permissions: current?.granted
+        ? manifest.permissions.filter(
+            (permission) => !current.manifest.permissions.includes(permission),
+          )
+        : [...manifest.permissions],
+      reviewRequired: !(current?.granted && reuse),
+      ...(entry ? { entry } : {}),
+      ...(current ? { previousVersion: current.manifest.version } : {}),
+    };
+    selected.set(id, item);
+    visiting.add(id);
+    if (selected.size > 100)
+      throw new Error("Dependency graph exceeds 100 plugins");
+    for (const dependency of manifest.dependencies ?? [])
+      if (!dependency.optional) visit(dependency.id, dependency.version);
+    visiting.delete(id);
+    order.push(item);
+  };
+  visit(root.manifest.id, undefined, root);
+  const final = new Map(
+    installed.map((item) => [item.manifest.id, item.manifest]),
+  );
+  for (const item of order) final.set(item.manifest.id, item.manifest);
+  // Prevent an update from breaking already installed consumers, even if disabled.
+  for (const manifest of final.values()) {
+    for (const dependency of manifest.dependencies ?? []) {
+      if (dependency.optional || !selected.has(dependency.id)) continue;
+      if (final.get(dependency.id)?.version !== dependency.version)
+        throw new Error(
+          `Update would break ${manifest.id}: ${dependency.id}@${dependency.version} required`,
+        );
+    }
+    for (const [name, requirement] of Object.entries(manifest.consumes ?? {})) {
+      if (requirement.optional || requirement.contract) continue;
+      const owner = [...final.keys()]
+        .filter((id) => name.startsWith(id + "."))
+        .sort((a, b) => b.length - a.length)[0];
+      if (!owner || (!selected.has(owner) && !selected.has(manifest.id)))
+        continue;
+      if (
+        final.get(owner)?.provides?.[name]?.apiVersion !==
+        requirement.apiVersion
+      )
+        throw new Error(
+          `Service interface incompatible: ${manifest.id} needs ${name} v${requirement.apiVersion}`,
+        );
+    }
+  }
+  return order;
+}

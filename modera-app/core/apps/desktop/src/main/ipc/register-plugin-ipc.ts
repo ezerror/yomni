@@ -42,12 +42,26 @@ export function registerPluginIpc(
       marketService().addRepository(z.string().max(300).parse(input)),
     ),
   );
+  ipcMain.handle("plugins:market:cancel-pending", () =>
+    hostIpcResult(() => marketService().cancelPending()),
+  );
   ipcMain.handle("plugins:market:check-updates", () =>
     hostIpcResult(() => marketService().checkUpdates()),
   );
   const selection = z
     .object({ id: idSchema, digest: z.string().regex(/^[a-f0-9]{64}$/) })
     .strict();
+  ipcMain.handle("plugins:market:plan-install", (_event, input: unknown) =>
+    hostIpcResult(() => {
+      const value = selection.parse(input);
+      return marketService().planInstall(value.id, value.digest);
+    }),
+  );
+  ipcMain.handle("plugins:market:confirm-install", (_event, input: unknown) =>
+    hostIpcResult(() =>
+      marketService().confirmInstall(z.string().uuid().parse(input)),
+    ),
+  );
   ipcMain.handle("plugins:market:install", (_event, input: unknown) =>
     hostIpcResult(() => {
       const value = selection.parse(input);

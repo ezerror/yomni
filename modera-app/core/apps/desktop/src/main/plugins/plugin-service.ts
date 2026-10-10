@@ -5,6 +5,7 @@ import { schedulingExtension } from "./scheduling-extension";
 import { delegationExtension } from "./delegation-extension";
 import {
   mkdir,
+  readFile,
   realpath,
   writeFile,
   rename,
@@ -983,11 +984,15 @@ export class PluginService {
     const source = this.sources.get(owner);
     const definition = source?.manifest.hostRenderers?.[name];
     if (
-      !this.trustedBundled.has(owner) ||
-      (this.origins.get(owner) !== "bundled" &&
-        this.prefs.installed.find((item) => item.id === owner)?.package
-          ?.repository !==
-          `modera-ai/plugin-${owner.replace(/^modera\./, "")}`) ||
+      !(
+        (this.trustedBundled.has(owner) &&
+          this.origins.get(owner) === "bundled") ||
+        (owner.startsWith("modera.") &&
+          this.prefs.installed.find((item) => item.id === owner)?.package
+            ?.repository === `modera-ai/plugin-${owner.slice(7)}` &&
+          !!source &&
+          this.isGranted(owner, source))
+      ) ||
       !this.runtime.available(owner, projectId) ||
       !definition ||
       !source?.readFrontend
@@ -1170,6 +1175,7 @@ export class PluginService {
           enabled: globalEntry?.enabled ?? false,
           enabledSource: globalEntry?.enabledSource ?? "default",
           granted,
+          dependents: this.dependents(id),
           pendingGrant: (scopedEntry?.enabled ?? false) && !granted,
           globalEnabled: globalEntry?.enabled ?? false,
           projectOverride:
@@ -1295,6 +1301,10 @@ export class PluginService {
   packageCandidates() {
     return [...this.sources.values()].map((source) => ({
       manifest: source.manifest,
+      granted: this.isGranted(source.manifest.id, source),
+      digest: this.prefs.installed.find(
+        (item) => item.id === source.manifest.id,
+      )?.package?.digest,
       active:
         this.runtime
           .list()
@@ -1306,6 +1316,178 @@ export class PluginService {
       )?.package?.repository,
     }));
   }
+  dependents(id: string) {
+    return [...this.sources.values()]
+      .filter(
+        (source) =>
+          source.manifest.id !== id &&
+          (source.manifest.dependencies?.some(
+            (dep) => dep.id === id && !dep.optional,
+          ) ||
+            Object.entries(source.manifest.consumes ?? {}).some(
+              ([alias, requirement]) =>
+                !!requirement.contract &&
+                !requirement.optional &&
+                this.resolved()?.serviceBindings?.[source.manifest.id]?.[alias]
+                  ?.provider === id,
+            )),
+      )
+      .map((source) => ({
+        id: source.manifest.id,
+        name: source.manifest.name,
+      }));
+  }
+  /** All targets remain stopped until the complete package set is committed. */
+  installPackages(
+    packages: {
+      folder: string;
+      record: import("@modera/contracts").PluginPackageRecord & {
+        treeDigest: string;
+      };
+    }[],
+    approvals: import("@modera/contracts").PluginManifest[] = [],
+    expected?: string,
+  ): Promise<void> {
+    return this.serialize(async () => {
+      if (expected && expected !== JSON.stringify(this.packageCandidates()))
+        throw new Error("Installed plugins changed; review a new plan");
+      const before = structuredClone(this.prefs);
+      const sources = new Map(this.sources);
+      const origins = new Map(this.origins);
+      const granted = new Set(
+        [...sources]
+          .filter(([id, source]) => this.grants.isGranted(id, source.manifest))
+          .map(([id]) => id),
+      );
+      const layerPaths = new Set([
+        this.globalCompositionPath,
+        ...(this.options.projects?.() ?? []).map((project) =>
+          join(project.path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
+        ),
+      ]);
+      const layers = new Map<string, Buffer | undefined>();
+      for (const path of layerPaths)
+        layers.set(
+          path,
+          await readFile(path).catch((cause: NodeJS.ErrnoException) => {
+            if (cause.code !== "ENOENT") throw cause;
+            return undefined;
+          }),
+        );
+      const requested = new Map(
+        [...this.snapshot].map(([scope, composition]) => [scope, composition]),
+      );
+      const affected = new Set(approvals.map((manifest) => manifest.id));
+      const future = new Map(
+        [...this.sources.values()].map((source) => [
+          source.manifest.id,
+          source.manifest,
+        ]),
+      );
+      for (const item of packages) {
+        const source = await localPluginSource(
+          item.folder,
+          undefined,
+          item.record.treeDigest,
+        );
+        future.set(source.manifest.id, source.manifest);
+        affected.add(source.manifest.id);
+      }
+      for (const manifest of future.values())
+        for (const [alias, requirement] of Object.entries(
+          manifest.consumes ?? {},
+        )) {
+          if (!requirement.contract || requirement.optional) continue;
+          const binding =
+            this.resolved()?.serviceBindings?.[manifest.id]?.[alias];
+          if (
+            !affected.has(manifest.id) &&
+            (!binding || !affected.has(binding.provider))
+          )
+            continue;
+          if (!binding) continue;
+          const provided =
+            binding &&
+            future.get(binding.provider)?.provides?.[binding.service];
+          if (
+            !provided ||
+            provided.contract !== requirement.contract ||
+            provided.apiVersion !== requirement.apiVersion ||
+            (provided.transport ?? "clone") !==
+              (requirement.transport ?? "clone")
+          )
+            throw new Error(
+              `Required service binding incompatible: ${manifest.id}.${alias}`,
+            );
+        }
+      // Preflight every target before removing any runtime entry.
+      for (const item of packages) {
+        const source = await localPluginSource(
+          item.folder,
+          undefined,
+          item.record.treeDigest,
+        );
+        if (
+          this.packageCandidates().find(
+            (current) => current.manifest.id === source.manifest.id,
+          )?.active
+        )
+          throw new Error("Running package requires a queued installation");
+      }
+      const changed = new Set<string>();
+      try {
+        for (const item of packages) {
+          const source = await localPluginSource(
+            item.folder,
+            undefined,
+            item.record.treeDigest,
+          );
+          changed.add(source.manifest.id);
+          await this.installPackageNow(item.folder, item.record, true);
+        }
+        for (const manifest of approvals) {
+          const source = this.sources.get(manifest.id);
+          if (
+            !source ||
+            JSON.stringify(source.manifest) !== JSON.stringify(manifest)
+          )
+            throw new Error(`Approval manifest changed: ${manifest.id}`);
+          changed.add(manifest.id);
+          await this.grants.grant(manifest.id, manifest);
+        }
+        for (const id of affected) {
+          const source = this.sources.get(id);
+          if (!sources.has(id) || !source) continue;
+          for (const [scope, composition] of requested)
+            if (composition.plugins[id]?.enabled)
+              await this.enableDependencies(source, scope);
+        }
+        await this.refresh();
+        await writeJson(this.file, this.prefs);
+        this.notify();
+      } catch (cause) {
+        for (const id of changed) {
+          await this.runtime.remove(id);
+          this.sources.delete(id);
+          this.origins.delete(id);
+          await this.grants.revoke(id);
+          const source = sources.get(id);
+          if (source) {
+            this.register(source, origins.get(id) ?? "installed");
+            if (granted.has(id)) await this.grants.grant(id, source.manifest);
+          }
+        }
+        await writeJson(this.file, before);
+        this.prefs = before;
+        for (const [path, bytes] of layers) {
+          if (bytes) await writeFile(path, bytes);
+          else await rm(path, { force: true });
+        }
+        await this.refresh();
+        throw cause;
+      }
+    });
+  }
   /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
   installPackage(
     directory: string,
@@ -1313,115 +1495,118 @@ export class PluginService {
       treeDigest: string;
     },
   ): Promise<void> {
-    return this.serialize(async () => {
-      const root = await realpath(directory);
-      const source = await localPluginSource(
-        root,
-        undefined,
-        record.treeDigest,
+    return this.serialize(() => this.installPackageNow(directory, record));
+  }
+  private async installPackageNow(
+    directory: string,
+    record: import("@modera/contracts").PluginPackageRecord & {
+      treeDigest: string;
+    },
+    batch = false,
+  ): Promise<void> {
+    const root = await realpath(directory);
+    const source = await localPluginSource(root, undefined, record.treeDigest);
+    if (record.version !== source.manifest.version)
+      throw new Error("Package record version mismatch");
+    const id = source.manifest.id;
+    if (this.pendingUninstallRefresh.has(id))
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-lifecycle",
+        "Plugin uninstall refresh must be retried before reinstall",
+        false,
       );
-      if (record.version !== source.manifest.version)
-        throw new Error("Package record version mismatch");
-      const id = source.manifest.id;
-      if (this.pendingUninstallRefresh.has(id))
-        throw new HostError(
-          "INVALID_STATE",
-          "plugin-lifecycle",
-          "Plugin uninstall refresh must be retried before reinstall",
-          false,
-        );
-      if (this.uninstallAwaitingRuntimeRemoval(id))
-        throw new HostError(
-          "INVALID_STATE",
-          "plugin-lifecycle",
-          "Plugin uninstall must be retried before reinstall",
-          false,
-        );
-      await this.settleCompositionDisable(id);
-      await this.settleGrantRevocation(id);
-      await this.settleConfigCleanup(id);
-      const previous = this.prefs.installed.find((item) => item.id === id);
-      const previousSource = this.sources.get(id);
-      const previousGranted = previousSource
-        ? this.grants.isGranted(id, previousSource.manifest)
-        : false;
-      const previousOrigin = this.origins.get(id) ?? "installed";
-      const approved =
-        !!previousSource &&
-        this.isGranted(id, previousSource) &&
-        samePluginApproval(previousSource.manifest, source.manifest) &&
-        (previous?.package
-          ? !!record.repository &&
-            previous.package.repository === record.repository
-          : previousOrigin === "bundled" &&
-            record.repository ===
-              `modera-ai/plugin-${id.replace(/^modera\./, "")}`);
-      if (
-        previous?.package?.repository &&
-        previous.package.repository !== record.repository
-      )
-        throw new Error("Plugin update repository changed");
-      if (previousSource && !previous?.package && previousOrigin !== "bundled")
-        throw new Error(
-          "This plugin is bundled or a directory import; it cannot be replaced by a market package",
-        );
-      if (
-        this.runtime.list().find((item) => item.manifest.id === id)?.state ===
-        "active"
-      )
-        throw new Error(
-          "请先在所有项目中停用此插件，再更新或回退 / Disable the plugin in all scopes before updating",
-        );
-      if (
-        previousSource &&
-        (JSON.stringify(source.manifest.config ?? {}) !==
-          JSON.stringify(previousSource.manifest.config ?? {}) ||
-          source.manifest.configScope !== previousSource.manifest.configScope)
-      )
-        throw new Error(
-          "Plugin configuration changes require a migration; old version retained",
-        );
-      const next: Preferences = {
-        ...this.prefs,
-        installed: [
-          ...this.prefs.installed.filter((item) => item.id !== id),
-          {
-            id,
-            directory: root,
-            manifest: JSON.stringify(source.manifest),
-            kind: "plugin",
-            package: record,
-          },
-        ],
-      };
-      try {
+    if (this.uninstallAwaitingRuntimeRemoval(id))
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-lifecycle",
+        "Plugin uninstall must be retried before reinstall",
+        false,
+      );
+    await this.settleCompositionDisable(id);
+    await this.settleGrantRevocation(id);
+    await this.settleConfigCleanup(id);
+    const previous = this.prefs.installed.find((item) => item.id === id);
+    const previousSource = this.sources.get(id);
+    const previousGranted = previousSource
+      ? this.grants.isGranted(id, previousSource.manifest)
+      : false;
+    const previousOrigin = this.origins.get(id) ?? "installed";
+    const approved =
+      !!previousSource &&
+      this.isGranted(id, previousSource) &&
+      samePluginApproval(previousSource.manifest, source.manifest) &&
+      (previous?.package
+        ? !!record.repository &&
+          previous.package.repository === record.repository
+        : previousOrigin === "bundled" &&
+          record.repository ===
+            `modera-ai/plugin-${id.replace(/^modera\./, "")}`);
+    if (
+      previous?.package?.repository &&
+      previous.package.repository !== record.repository
+    )
+      throw new Error("Plugin update repository changed");
+    if (previousSource && !previous?.package && previousOrigin !== "bundled")
+      throw new Error(
+        "This plugin is bundled or a directory import; it cannot be replaced by a market package",
+      );
+    if (
+      this.runtime.list().find((item) => item.manifest.id === id)?.state ===
+      "active"
+    )
+      throw new Error(
+        "请先在所有项目中停用此插件，再更新或回退 / Disable the plugin in all scopes before updating",
+      );
+    if (
+      previousSource &&
+      (JSON.stringify(source.manifest.config ?? {}) !==
+        JSON.stringify(previousSource.manifest.config ?? {}) ||
+        source.manifest.configScope !== previousSource.manifest.configScope)
+    )
+      throw new Error(
+        "Plugin configuration changes require a migration; old version retained",
+      );
+    const next: Preferences = {
+      ...this.prefs,
+      installed: [
+        ...this.prefs.installed.filter((item) => item.id !== id),
+        {
+          id,
+          directory: root,
+          manifest: JSON.stringify(source.manifest),
+          kind: "plugin",
+          package: record,
+        },
+      ],
+    };
+    try {
+      await this.runtime.remove(id);
+      this.sources.delete(id);
+      await this.grants.revoke(id);
+      if (!previousSource)
+        await this.writeLayer(this.globalCompositionPath, id, false);
+      this.register(source, "installed");
+      if (approved) await this.grants.grant(id, source.manifest);
+      if (!batch) await this.refresh();
+      if (!batch) await writeJson(this.file, next);
+      this.prefs = next;
+    } catch (error) {
+      if (this.sources.get(id) !== previousSource) {
         await this.runtime.remove(id);
         this.sources.delete(id);
-        await this.grants.revoke(id);
-        if (!previousSource)
-          await this.writeLayer(this.globalCompositionPath, id, false);
-        this.register(source, "installed");
-        if (approved) await this.grants.grant(id, source.manifest);
-        await this.refresh();
-        await writeJson(this.file, next);
-        this.prefs = next;
-      } catch (error) {
-        if (this.sources.get(id) !== previousSource) {
-          await this.runtime.remove(id);
-          this.sources.delete(id);
-        }
-        if (previousSource) {
-          if (!this.runtime.list().some((item) => item.manifest.id === id))
-            this.register(previousSource, previousOrigin);
-          if (previousGranted)
-            await this.grants.grant(id, previousSource.manifest);
-        }
-        await this.refresh();
-        throw error;
       }
-      this.discoveryErrors.delete(id);
-      this.notify();
-    });
+      if (previousSource) {
+        if (!this.runtime.list().some((item) => item.manifest.id === id))
+          this.register(previousSource, previousOrigin);
+        if (previousGranted)
+          await this.grants.grant(id, previousSource.manifest);
+      }
+      if (!batch) await this.refresh();
+      throw error;
+    }
+    this.discoveryErrors.delete(id);
+    if (!batch) this.notify();
   }
   /** Replace only a stopped, revision-managed plugin. No uninstall/config deletion. */
   replaceRevision(
@@ -1500,6 +1685,52 @@ export class PluginService {
       this.notify();
     });
   }
+  private requiredDependencies(source: PluginSource): PluginSource[] {
+    const required: PluginSource[] = [];
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visitDependencies = (current: PluginSource) => {
+      if (visiting.has(current.manifest.id))
+        throw new Error("Circular dependency: " + current.manifest.id);
+      if (visited.has(current.manifest.id)) return;
+      visiting.add(current.manifest.id);
+      for (const dep of current.manifest.dependencies ?? []) {
+        if (dep.optional) continue;
+        const target = this.sources.get(dep.id);
+        if (!target || target.manifest.version !== dep.version)
+          throw new Error(
+            `Install compatible dependency first: ${dep.id}@${dep.version}`,
+          );
+        if (!this.isGranted(dep.id, target))
+          throw new Error(
+            `Review dependency permissions first: ${dep.id}; use the market installation plan`,
+          );
+        visitDependencies(target);
+        if (!required.some((item) => item.manifest.id === dep.id))
+          required.push(target);
+      }
+      visiting.delete(current.manifest.id);
+      visited.add(current.manifest.id);
+    };
+    visitDependencies(source);
+    return required;
+  }
+  private async enableDependencies(
+    source: PluginSource,
+    projectId: string | null,
+  ) {
+    for (const dependency of this.requiredDependencies(source)) {
+      const global =
+        projectId === null || dependency.manifest.activationScope === "global";
+      const projectPath =
+        projectId !== null ? this.projectPath(projectId) : undefined;
+      if (!global && !projectPath) throw new Error("Project not found");
+      const path = global
+        ? this.globalCompositionPath
+        : join(projectPath!, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE);
+      await this.writeLayer(path, dependency.manifest.id, true);
+    }
+  }
   /**
    * The user-facing switch. Enabling records a grant for the exact manifest, so
    * callers must have confirmed it first (see register-plugin-ipc). A
@@ -1543,11 +1774,14 @@ export class PluginService {
           "This plugin can only be enabled or disabled globally",
           false,
         );
+      const required =
+        enabled === true ? this.requiredDependencies(source) : [];
       if (enabled === true) {
         await this.settleCompositionDisable(id);
         await this.settleGrantRevocation(id);
         await this.settleConfigCleanup(id);
       }
+      if (required.length) await this.enableDependencies(source, projectId);
       if (projectId === null)
         await this.writeLayer(this.globalCompositionPath, id, enabled);
       else {
@@ -1589,6 +1823,14 @@ export class PluginService {
         await this.finishUninstallWithFeedback(id);
         return;
       }
+      const dependents = this.dependents(id);
+      if (dependents.length)
+        throw new HostError(
+          "CONFLICT",
+          "plugin-dependency",
+          `Cannot uninstall ${id}; required by: ${dependents.map((item) => item.name + " (" + item.id + ")").join(", ")}. Uninstall those plugins first.`,
+          false,
+        );
       const shipped = this.origins.get(id) === "bundled";
       const directory = this.sources.get(id)?.resourcePath;
       if (

@@ -15,6 +15,8 @@ import type {
   PluginMarketSource,
   PluginMarketSnapshot,
   PluginPackageRecord,
+  PluginInstallPlan,
+  PluginManifest,
 } from "@modera/contracts";
 import {
   HOST_CAPABILITIES,
@@ -28,6 +30,7 @@ import {
   repositoryName,
   repositorySchema,
 } from "./github-plugin-source";
+import { resolveInstallPlan } from "./plugin-install-plan";
 import { parsePluginManifest } from "@modera/plugin-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import type { PluginService } from "./plugin-service";
@@ -323,6 +326,275 @@ export class PluginMarket {
       this.pending = false;
     }
   }
+  private plans = new Map<
+    string,
+    {
+      plan: PluginInstallPlan;
+      fingerprint: string;
+      source: string;
+      expires: number;
+    }
+  >();
+  private fingerprint() {
+    return JSON.stringify(this.plugins.packageCandidates());
+  }
+  async planInstall(id: string, expected: string): Promise<PluginInstallPlan> {
+    this.id(id);
+    hash.parse(expected);
+    await this.snapshot();
+    return this.exclusive(async () => {
+      const entry = this.entries.find(
+        (item) => item.manifest.id === id && item.sha256 === expected,
+      );
+      if (!entry)
+        throw new Error("Market selection changed; refresh and retry");
+      // Known official dependency IDs have a deterministic, authority-checked repository.
+      const visited = new Set<string>();
+      const discover = async (manifest: PluginManifest): Promise<void> => {
+        if (visited.has(manifest.id)) return;
+        visited.add(manifest.id);
+        if (visited.size > 100)
+          throw new Error("Dependency graph exceeds 100 plugins");
+        for (const dep of manifest.dependencies ?? []) {
+          if (dep.optional) continue;
+          const installed = this.plugins
+            .packageCandidates()
+            .find(
+              (item) =>
+                item.manifest.id === dep.id &&
+                item.manifest.version === dep.version,
+            );
+          let target = this.entries.find(
+            (item) =>
+              item.manifest.id === dep.id &&
+              item.manifest.version === dep.version,
+          );
+          if (!installed && !target && this.source.mode === "github") {
+            const known = new Set(
+              this.entries
+                .filter(
+                  (item) => item.manifest.id === dep.id && item.repository,
+                )
+                .map((item) => item.repository!),
+            );
+            const pinned = this.plugins
+              .packageCandidates()
+              .find((item) => item.manifest.id === dep.id)?.repository;
+            const repository =
+              pinned ??
+              (dep.id.startsWith("modera.")
+                ? `modera-ai/plugin-${dep.id.slice(7)}`
+                : known.size === 1
+                  ? [...known][0]
+                  : undefined);
+            if (!repository)
+              throw new Error(
+                `Dependency repository unavailable: ${dep.id}; add its publisher repository`,
+              );
+            const found = await githubReleaseEntries(
+              repository,
+              this.request,
+              `v${dep.version}`,
+            );
+            this.entries.push(
+              ...found.filter(
+                (item) =>
+                  !this.entries.some(
+                    (existing) =>
+                      existing.manifest.id === item.manifest.id &&
+                      existing.sha256 === item.sha256,
+                  ),
+              ),
+            );
+            target = found.find(
+              (item) =>
+                item.manifest.id === dep.id &&
+                item.manifest.version === dep.version,
+            );
+          }
+          if (installed || target)
+            await discover(installed?.manifest ?? target!.manifest);
+        }
+      };
+      await discover(entry.manifest);
+      const installed = this.plugins.packageCandidates();
+      const items = resolveInstallPlan(
+        entry,
+        this.entries,
+        installed,
+        (value) =>
+          compatible(
+            value,
+            this.hostVersion,
+            `${process.platform}-${process.arch}`,
+          ),
+      );
+      const plan: PluginInstallPlan = {
+        token: randomUUID(),
+        rootId: id,
+        items,
+        restartRequired: items.some(
+          (item) =>
+            item.action !== "reuse" &&
+            installed.find(
+              (current) => current.manifest.id === item.manifest.id,
+            )?.active === true,
+        ),
+      };
+      for (const [token, value] of this.plans)
+        if (value.expires < Date.now()) this.plans.delete(token);
+      if (this.plans.size >= 20)
+        this.plans.delete(this.plans.keys().next().value!);
+      this.plans.set(plan.token, {
+        plan: structuredClone(plan),
+        fingerprint: this.fingerprint(),
+        source: JSON.stringify(this.source),
+        expires: Date.now() + 10 * 60_000,
+      });
+      return plan;
+    });
+  }
+  async confirmInstall(token: string) {
+    return this.exclusive(async () => {
+      const saved = this.plans.get(token);
+      if (
+        !saved ||
+        saved.expires < Date.now() ||
+        saved.fingerprint !== this.fingerprint() ||
+        saved.source !== JSON.stringify(this.source)
+      )
+        throw new Error(
+          "Install plan expired or installed plugins changed; review a new plan",
+        );
+      this.plans.delete(token);
+      const reviewedIds = new Set(
+        saved.plan.items.map((item) => item.manifest.id),
+      );
+      if (
+        (await this.pendingUpdates()).some((item) =>
+          reviewedIds.has(item.entry.manifest.id),
+        )
+      )
+        throw new Error(
+          "Pending installation overlaps this plan; cancel it or restart before retrying",
+        );
+      const items = saved.plan.items.filter((item) => item.action !== "reuse");
+      const prepared: Awaited<ReturnType<PluginMarket["prepareEntry"]>>[] = [];
+      for (const item of items)
+        prepared.push(await this.prepareEntry(item.entry!));
+      if (
+        saved.fingerprint !== this.fingerprint() ||
+        saved.source !== JSON.stringify(this.source)
+      )
+        throw new Error(
+          "Installed plugins changed during download; review a new plan",
+        );
+      // Re-resolve against the current graph before applying the exact reviewed set.
+      resolveInstallPlan(
+        saved.plan.items.find((item) => item.manifest.id === saved.plan.rootId)!
+          .entry!,
+        saved.plan.items.flatMap((item) => (item.entry ? [item.entry] : [])),
+        this.plugins.packageCandidates(),
+        (value) =>
+          compatible(
+            value,
+            this.hostVersion,
+            `${process.platform}-${process.arch}`,
+          ),
+      );
+      const approvals = saved.plan.items
+        .filter((item) => item.reviewRequired)
+        .map((item) => item.manifest);
+      if (saved.plan.restartRequired) {
+        const pending = await this.pendingUpdates();
+        const ids = new Set(saved.plan.items.map((item) => item.manifest.id));
+        if (pending.some((item) => ids.has(item.entry.manifest.id)))
+          throw new Error(
+            "A pending update overlaps this installation; restart before retrying",
+          );
+        const batchId = randomUUID();
+        const baseline = this.plugins
+          .packageCandidates()
+          .filter((item) => ids.has(item.manifest.id))
+          .map(({ manifest, repository, digest, granted }) => ({
+            manifest,
+            repository,
+            digest,
+            granted,
+          }))
+          .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
+        await writeJson(join(this.root, "pending.json"), [
+          ...pending,
+          ...prepared.map((item, i) => ({
+            folder: item.folder,
+            record: item.record,
+            entry: items[i]!.entry!,
+            automatic: false,
+            batchId,
+            approvals,
+            baseline,
+            batchIds: [...ids],
+            batchRoot: saved.plan.items.find(
+              (item) => item.manifest.id === saved.plan.rootId,
+            )!.entry!,
+          })),
+        ]);
+      } else {
+        await this.plugins.installPackages(
+          prepared,
+          approvals,
+          saved.fingerprint,
+        );
+      }
+      // History is auxiliary: a history write failure must not report a committed install as failed.
+      for (const item of prepared) {
+        try {
+          const records = await this.versions(item.manifest.id);
+          await writeJson(
+            join(this.root, "history", `${item.manifest.id}.json`),
+            [
+              { ...item.record, compatibility: item.compatibility },
+              ...records.filter((value) => value.digest !== item.record.digest),
+            ].slice(0, 20),
+          );
+        } catch (cause) {
+          this.error = `Installed; version history unavailable: ${String(cause)}`;
+        }
+      }
+    });
+  }
+  private async prepareEntry(entry: PluginMarketEntry) {
+    if (entry.repository) {
+      const current = await githubReleaseEntries(
+        entry.repository,
+        this.request,
+        entry.tag,
+      );
+      if (
+        !current.some(
+          (item) =>
+            item.manifest.id === entry.manifest.id &&
+            item.sha256 === entry.sha256 &&
+            item.tag === entry.tag,
+        )
+      )
+        throw new Error(`Release withdrawn or changed: ${entry.manifest.id}`);
+    } else if (
+      !this.entries.some(
+        (item) =>
+          item.manifest.id === entry.manifest.id &&
+          item.sha256 === entry.sha256,
+      )
+    )
+      throw new Error("Signed catalog changed; review again");
+    return (await this.admit(
+      await this.entryBytes(entry),
+      entry.repository ? `github:${entry.repository}` : this.source.url,
+      entry,
+      false,
+      true,
+    ))!;
+  }
   async install(id: string, expected: string) {
     return this.exclusive(async () => {
       const entry = this.entries.find(
@@ -334,6 +606,18 @@ export class PluginMarket {
           "plugin-market",
           "Market selection changed; refresh and retry",
           true,
+        );
+      if (
+        (await this.pendingUpdates()).some(
+          (item) => item.entry.manifest.id === id,
+        )
+      )
+        throw new Error(
+          "Pending installation overlaps; cancel it or restart first",
+        );
+      if (entry.manifest.dependencies?.some((dep) => !dep.optional))
+        throw new Error(
+          "This plugin requires a reviewed dependency installation plan",
         );
       if (
         !compatible(
@@ -396,6 +680,7 @@ export class PluginMarket {
     source: string,
     entry?: PluginMarketEntry,
     stage: false | "manual" | "automatic" = false,
+    prepareOnly = false,
   ) {
     const value = decodePackage(bytes);
     this.id(value.manifest.id);
@@ -461,6 +746,13 @@ export class PluginMarket {
         ...(entry?.repository ? { repository: entry.repository } : {}),
         treeDigest: value.treeDigest,
       };
+      if (prepareOnly)
+        return {
+          folder,
+          record,
+          manifest: value.manifest,
+          compatibility: value.compatibility,
+        };
       if (stage && entry) {
         const queue = await this.pendingUpdates();
         await writeJson(join(this.root, "pending.json"), [
@@ -547,6 +839,10 @@ export class PluginMarket {
   private async refreshGithub() {
     return this.exclusive(async () => {
       const repositories = new Set(this.source.repositories ?? []);
+      for (const installed of this.plugins.packageCandidates())
+        if (installed.repository) repositories.add(installed.repository);
+      for (const item of await this.pendingUpdates())
+        if (item.entry.repository) repositories.add(item.entry.repository);
       const errors: string[] = [];
       try {
         for (const repo of await discoverGithubPlugins(this.request))
@@ -604,9 +900,22 @@ export class PluginMarket {
       folder: string;
       record: PluginPackageRecord & { treeDigest: string };
       automatic?: boolean;
+      batchId?: string;
+      approvals?: PluginManifest[];
+      baseline?: {
+        manifest: PluginManifest;
+        repository?: string | undefined;
+        digest?: string | undefined;
+        granted: boolean;
+      }[];
+      batchIds?: string[];
+      batchRoot?: PluginMarketEntry;
     }[]
   > {
     return readJson(join(this.root, "pending.json"), []);
+  }
+  async cancelPending() {
+    return this.exclusive(() => writeJson(join(this.root, "pending.json"), []));
   }
   async checkUpdates() {
     await this.snapshot(true);
@@ -638,11 +947,29 @@ export class PluginMarket {
         (await this.pendingUpdates()).some(
           (item) =>
             item.entry.manifest.id === entry.manifest.id &&
-            item.entry.sha256 === entry.sha256,
+            (item.entry.sha256 === entry.sha256 || !!item.batchId),
         )
       )
         continue;
       try {
+        const plan = resolveInstallPlan(
+          entry,
+          this.entries,
+          this.plugins.packageCandidates(),
+          (value) =>
+            compatible(
+              value,
+              this.hostVersion,
+              `${process.platform}-${process.arch}`,
+            ),
+        );
+        if (
+          plan.some(
+            (item) =>
+              item.manifest.id !== entry.manifest.id && item.action !== "reuse",
+          )
+        )
+          continue;
         await this.exclusive(async () =>
           this.admit(
             await this.entryBytes(entry),
@@ -658,7 +985,77 @@ export class PluginMarket {
   }
   async applyPending() {
     const failed: Awaited<ReturnType<PluginMarket["pendingUpdates"]>> = [];
-    for (const item of await this.pendingUpdates()) {
+    const queue = await this.pendingUpdates();
+    const handled = new Set<string>();
+    for (const item of queue) {
+      if (item.batchId) {
+        if (handled.has(item.batchId)) continue;
+        handled.add(item.batchId);
+        const batch = queue.filter((value) => value.batchId === item.batchId);
+        try {
+          const ids = new Set(
+            item.batchIds ?? batch.map((value) => value.entry.manifest.id),
+          );
+          const current = this.plugins.packageCandidates();
+          const actual = current
+            .filter((value) => ids.has(value.manifest.id))
+            .map(({ manifest, repository, digest, granted }) => ({
+              manifest,
+              repository,
+              digest,
+              granted,
+            }))
+            .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
+          if (JSON.stringify(actual) !== JSON.stringify(item.baseline))
+            throw new Error(
+              "Queued installation baseline changed; review again",
+            );
+          for (const value of batch) {
+            if (
+              !compatible(
+                value.entry,
+                this.hostVersion,
+                `${process.platform}-${process.arch}`,
+              ) ||
+              hostCompatibilityIssues(value.entry.manifest).length
+            )
+              throw new Error("Queued installation is incompatible");
+            if (value.entry.repository) {
+              const published = await githubReleaseEntries(
+                value.entry.repository,
+                this.request,
+                value.entry.tag,
+              );
+              if (
+                !published.some(
+                  (entry) =>
+                    entry.manifest.id === value.entry.manifest.id &&
+                    entry.sha256 === value.entry.sha256 &&
+                    entry.tag === value.entry.tag,
+                )
+              )
+                throw new Error("Queued release withdrawn or changed");
+            }
+          }
+          const root = item.batchRoot ?? batch.at(-1)!.entry;
+          resolveInstallPlan(
+            root,
+            batch.map((value) => value.entry),
+            current,
+            (value) =>
+              compatible(
+                value,
+                this.hostVersion,
+                `${process.platform}-${process.arch}`,
+              ),
+          );
+          await this.plugins.installPackages(batch, item.approvals ?? []);
+        } catch (cause) {
+          failed.push(...batch);
+          this.error = `Pending installation retained: ${String(cause)}`;
+        }
+        continue;
+      }
       if (!this.source.autoUpdate && item.automatic !== false) {
         failed.push(item);
         continue;

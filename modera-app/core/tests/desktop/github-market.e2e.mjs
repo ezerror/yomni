@@ -53,6 +53,9 @@ try {
   });
   await page.screenshot({ path: join(evidence, "market.png") });
   await page.getByRole("button", { name: "下载安装", exact: true }).click();
+  await page
+    .getByRole("button", { name: "确认安装与权限", exact: true })
+    .click();
   await expect(
     page.getByRole("status").filter({ hasText: "安装完成" }),
   ).toBeVisible({ timeout: 120000 });
@@ -65,7 +68,7 @@ try {
   assert.ok(installed?.package);
   assert.equal(installed.package.repository, result.repository);
   assert.equal(installed.state, "inactive");
-  assert.equal(installed.granted, false);
+  assert.equal(installed.granted, true);
   await page.getByRole("button", { name: "检查更新", exact: true }).click();
   await page.screenshot({ path: join(evidence, "installed.png") });
   result.installed = installed;

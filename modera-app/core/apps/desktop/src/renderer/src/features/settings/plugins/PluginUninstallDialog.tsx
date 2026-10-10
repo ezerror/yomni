@@ -47,7 +47,11 @@ export function PluginUninstallDialog({
           <Button variant="quiet" disabled={busy} onClick={onCancel}>
             {zh ? "取消" : "Cancel"}
           </Button>
-          <Button variant="primary" disabled={busy} onClick={onConfirm}>
+          <Button
+            variant="primary"
+            disabled={busy || !!item.dependents?.length}
+            onClick={onConfirm}
+          >
             {busy
               ? zh
                 ? "正在卸载…"
@@ -65,6 +69,20 @@ export function PluginUninstallDialog({
           : "This plugin will stop being available in all projects."}
       </p>
       <DialogNotice tone="warning">{warning}</DialogNotice>
+      {!!item.dependents?.length && (
+        <DialogNotice tone="warning">
+          {zh
+            ? "以下插件依赖它，请先卸载这些插件："
+            : "Uninstall these dependent plugins first:"}
+          <ul>
+            {item.dependents.map((dependency) => (
+              <li key={dependency.id}>
+                {dependency.name} ({dependency.id})
+              </li>
+            ))}
+          </ul>
+        </DialogNotice>
+      )}
       {error && <DialogNotice tone="error">{error}</DialogNotice>}
     </Dialog>
   );

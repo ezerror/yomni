@@ -568,6 +568,7 @@ export interface PluginStatus {
   /** Which layer decided `enabled`. */
   readonly enabledSource: "default" | "global" | "project" | "overlay";
   /** Whether the user confirmed this exact manifest. */
+  readonly dependents?: readonly { id: string; name: string }[];
   readonly granted: boolean;
   /** Wanted in this scope but not yet confirmed, so it must not activate. */
   readonly pendingGrant: boolean;

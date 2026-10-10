@@ -16,9 +16,11 @@ import {
   type PluginMarketSnapshot,
   type PluginMarketEntry,
   type PluginPackageRecord,
+  type PluginInstallPlan,
 } from "@modera/contracts";
 import { usePluginSettings } from "./usePluginSettings";
 import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
+import { PluginInstallDialog } from "./PluginInstallDialog";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import {
@@ -74,6 +76,7 @@ export function PluginMarketPage({
   const [selected, setSelected] = useState<PluginMarketEntry>();
   const [sourceOpen, setSourceOpen] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
+  const [installPlan, setInstallPlan] = useState<PluginInstallPlan>();
   const [installingId, setInstallingId] = useState<string>();
   const categoryLabel = (value?: string) => {
     const labels: Record<string, string> = {
@@ -154,7 +157,21 @@ export function PluginMarketPage({
     setInstallingId(entry.manifest.id);
     void perform(async () => {
       setNotice("");
-      await pluginMarketApi.install(entry.manifest.id, entry.sha256);
+      setInstallPlan(
+        await pluginMarketApi.planInstall(entry.manifest.id, entry.sha256),
+      );
+    }).finally(() => setInstallingId(undefined));
+  };
+  const confirmInstall = () => {
+    if (!installPlan || busy || installingId) return;
+    const plan = installPlan;
+    const entry = plan.items.find(
+      (item) => item.manifest.id === plan.rootId,
+    )!.entry!;
+    setInstallingId(plan.rootId);
+    void perform(async () => {
+      await pluginMarketApi.confirmInstall(plan.token);
+      setInstallPlan(undefined);
       setHistory(await pluginMarketApi.versions(entry.manifest.id));
       const next = await window.modera.plugins.market.snapshot();
       setCatalog(next);
@@ -168,10 +185,13 @@ export function PluginMarketPage({
       }
       setNotice(
         zh
-          ? "安装完成。请到“已安装”确认权限并启用。"
-          : "Installed. Review permissions and enable in Installed.",
+          ? "安装完成，权限已统一确认。请到“已安装”启用。"
+          : "Installed and permissions approved. Enable in Installed.",
       );
-    }).finally(() => setInstallingId(undefined));
+    }).finally(() => {
+      setInstallingId(undefined);
+      setInstallPlan(undefined);
+    });
   };
   const action = (entry: PluginMarketEntry) => {
     const item = find(entry.manifest.id);
@@ -284,6 +304,15 @@ export function PluginMarketPage({
         ) : undefined
       }
     >
+      {installPlan && (
+        <PluginInstallDialog
+          plan={installPlan}
+          busy={busy || !!installingId}
+          error={error}
+          onCancel={() => setInstallPlan(undefined)}
+          onConfirm={confirmInstall}
+        />
+      )}
       {installed.plugins
         .filter((item) => item.manifest.id === uninstallId)
         .map((item) => (
@@ -386,6 +415,19 @@ export function PluginMarketPage({
           {catalog.pendingUpdates
             .map((item) => `${item.id} ${item.version}`)
             .join(", ")}
+          <Button
+            variant="quiet"
+            size="small"
+            disabled={busy}
+            onClick={() =>
+              void perform(async () => {
+                await pluginMarketApi.cancelPending();
+                setCatalog(await window.modera.plugins.market.snapshot());
+              })
+            }
+          >
+            {zh ? "取消全部待生效安装" : "Cancel all pending installations"}
+          </Button>
         </DialogNotice>
       )}
       {(sourceOpen || (catalog && !catalog.source.url)) && (

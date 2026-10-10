@@ -202,11 +202,16 @@ const api: DesktopApi = {
     market: {
       addRepository: (repository) =>
         ipcRenderer.invoke("plugins:market:add-repository", repository),
+      cancelPending: () => ipcRenderer.invoke("plugins:market:cancel-pending"),
       checkUpdates: () => ipcRenderer.invoke("plugins:market:check-updates"),
       snapshot: (refresh) =>
         ipcRenderer.invoke("plugins:market:snapshot", refresh),
       configure: (source) =>
         ipcRenderer.invoke("plugins:market:configure", source),
+      planInstall: (id, digest) =>
+        ipcRenderer.invoke("plugins:market:plan-install", { id, digest }),
+      confirmInstall: (token) =>
+        ipcRenderer.invoke("plugins:market:confirm-install", token),
       install: (id, digest) =>
         ipcRenderer.invoke("plugins:market:install", { id, digest }),
       importPackage: () => ipcRenderer.invoke("plugins:market:import"),

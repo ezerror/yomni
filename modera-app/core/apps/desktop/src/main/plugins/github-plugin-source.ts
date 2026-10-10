@@ -94,19 +94,27 @@ const release = z.object({
 export async function githubReleaseEntries(
   repository: string,
   request: typeof fetch = fetch,
+  tag?: string,
 ): Promise<PluginMarketEntry[]> {
   const repo = repositoryName(repository);
+  if (tag)
+    z.string()
+      .regex(/^v\d+\.\d+\.\d+$/)
+      .max(45)
+      .parse(tag);
   const latest = release.parse(
     JSON.parse(
       (
         await githubDownload(
-          `https://api.github.com/repos/${repo}/releases/latest`,
+          `https://api.github.com/repos/${repo}/releases/${tag ? "tags/" + encodeURIComponent(tag) : "latest"}`,
           1024 * 1024,
           request,
         )
       ).toString("utf8"),
     ),
   );
+  if (tag && latest.tag_name !== tag)
+    throw new Error("Requested release tag changed");
   if (latest.draft || latest.prerelease)
     throw new Error("Only stable published releases can be installed");
   const metadata = latest.assets.find(

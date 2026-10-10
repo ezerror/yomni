@@ -29,9 +29,14 @@ export const pluginApi = {
 
 /** Market mutations use the same typed error transport as plugin lifecycle. */
 export const pluginMarketApi = {
+  planInstall: (...args: Parameters<Market["planInstall"]>) =>
+    unwrap(window.modera.plugins.market.planInstall(...args)),
+  confirmInstall: (...args: Parameters<Market["confirmInstall"]>) =>
+    unwrap(window.modera.plugins.market.confirmInstall(...args)),
   addRepository: (...args: Parameters<Market["addRepository"]>) =>
     unwrap(window.modera.plugins.market.addRepository(...args)),
   checkUpdates: () => unwrap(window.modera.plugins.market.checkUpdates()),
+  cancelPending: () => unwrap(window.modera.plugins.market.cancelPending()),
   importPackage: () => unwrap(window.modera.plugins.market.importPackage()),
   versions: (...args: Parameters<Market["versions"]>) =>
     unwrap(window.modera.plugins.market.versions(...args)),

@@ -49,6 +49,9 @@ try {
   const snapshot = await page.evaluate(async () =>
     window.modera.plugins.list((await window.modera.projects.list()).activeId),
   );
+  expect(
+    snapshot.plugins.filter((item) => item.manifest.kind !== "skill"),
+  ).toHaveLength(lock.plugins.length);
   for (const item of lock.plugins) {
     const installed = snapshot.plugins.find(
       (plugin) => plugin.manifest.id === item.id,
