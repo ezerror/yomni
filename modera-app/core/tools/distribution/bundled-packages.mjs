@@ -134,8 +134,23 @@ export async function prepareBundledPackages(
     }
     await rm(join(staging, "downloads"), { recursive: true, force: true });
     await mkdir(dirname(resolve(destination)), { recursive: true });
-    await rename(staging, resolve(destination));
-    return resolve(destination);
+    const target = resolve(destination);
+    const backup = `${target}.backup-${randomUUID()}`;
+    let retained = false;
+    try {
+      await rename(target, backup);
+      retained = true;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    try {
+      await rename(staging, target);
+    } catch (error) {
+      if (retained) await rename(backup, target);
+      throw error;
+    }
+    if (retained) await rm(backup, { recursive: true, force: true });
+    return target;
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

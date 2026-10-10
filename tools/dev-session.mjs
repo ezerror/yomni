@@ -48,10 +48,16 @@ await mkdir(profile, { recursive: true });
 const { prepareBundledPackages } =
   await import("../modera-app/core/tools/distribution/bundled-packages.mjs");
 const pkg = JSON.parse(await readFile(join(host, "package.json"), "utf8"));
+const gh =
+  process.env.MODERA_GH_COMMAND ||
+  (existsSync(resolve(root, "../tools/gh.exe"))
+    ? resolve(root, "../tools/gh.exe")
+    : "gh");
 const core = await prepareBundledPackages(
   join(host, "core/config/bundled-plugins.lock.json"),
   join(profile, "core-plugins"),
   {
+    gh,
     packageDirectory: process.env.MODERA_BUNDLED_PACKAGES_DIR,
     hostVersion: pkg.version,
   },
@@ -64,8 +70,7 @@ const env = {
   MODERA_DEFAULT_CONFIG: join(host, "core/config/default.yml"),
   MODERA_TRUSTED_CORE_PLUGINS_DIR: core,
 };
-const gh = resolve(root, "../tools/gh.exe");
-if (existsSync(gh)) env.MODERA_GH_COMMAND = gh;
+env.MODERA_GH_COMMAND = gh;
 console.log(`Modera 开发数据：${profile}`);
 const desktop = run(
   host,

@@ -114,3 +114,32 @@ it("refuses a locked package that is incompatible with the host release", async 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("downloads public packages anonymously and refreshes an existing development directory", async () => {
+  const { root, bytes } = await fixture();
+  try {
+    let requests = 0;
+    const destination = join(root, "plugins");
+    const options = {
+      gh: "missing-gh-command",
+      request: async () => {
+        requests++;
+        return new Response(bytes);
+      },
+    };
+    await prepareBundledPackages(join(root, "lock.json"), destination, options);
+    await prepareBundledPackages(join(root, "lock.json"), destination, options);
+    expect(requests).toBe(2);
+    const entry = join(destination, "example/dist/index.cjs");
+    const before = await readFile(entry, "utf8");
+    await expect(
+      prepareBundledPackages(join(root, "lock.json"), destination, {
+        ...options,
+        request: async () => new Response("unavailable", { status: 503 }),
+      }),
+    ).rejects.toThrow("503");
+    expect(await readFile(entry, "utf8")).toBe(before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

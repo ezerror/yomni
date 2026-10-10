@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
@@ -6,8 +7,10 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
 const exec = promisify(execFile);
-const gh = process.env.MODERA_GH_COMMAND || "gh";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const portableGh = resolve(root, "../../tools/gh.exe");
+const gh =
+  process.env.MODERA_GH_COMMAND || (existsSync(portableGh) ? portableGh : "gh");
 const checkouts = resolve(
   process.argv.slice(2).find((value) => !value.startsWith("--")) ||
     process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
@@ -54,6 +57,19 @@ for (const id of Object.keys(config.profiles.default.plugins)) {
     throw new Error(
       `Publish ${repository}@${tag} with this exact package before updating the bundled lock`,
     );
+  const visibility = JSON.parse(
+    (
+      await exec(gh, ["api", `repos/${repository}`], {
+        maxBuffer: 1024 * 1024,
+        timeout: 120000,
+        windowsHide: true,
+      })
+    ).stdout,
+  );
+  if (typeof visibility.private !== "boolean")
+    throw new Error("Repository visibility unavailable: " + repository);
+  if (process.argv.includes("--public") && visibility.private)
+    throw new Error("Repository is still private: " + repository);
   plugins.push({
     id,
     directory,
@@ -63,7 +79,7 @@ for (const id of Object.keys(config.profiles.default.plugins)) {
     asset: entry.url.split("/").at(-1),
     sha256: entry.sha256,
     bytes: entry.bytes,
-    private: !process.argv.includes("--public"),
+    private: visibility.private,
   });
 }
 await writeFile(
