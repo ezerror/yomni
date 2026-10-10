@@ -7,9 +7,11 @@ import { fileURLToPath } from "node:url";
 
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const checkouts = join(root, "artifacts/independent-repositories");
+const checkouts =
+  process.env.MODERA_PLUGIN_REPOSITORIES_DIR || resolve(root, "../plugins");
+const evidence = join(root, "artifacts/independent-repositories");
 const results = JSON.parse(
-  await readFile(join(checkouts, "results.json"), "utf8"),
+  await readFile(join(evidence, "results.json"), "utf8"),
 );
 if (
   results.length !== 31 ||

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const args = process.argv.slice(2);
 if (!args[0] || args.includes("--help")) {
   console.log(
-    "npm create modera-plugin@latest my-plugin -- --id yourname.my-plugin [--devkit /path/to/tarballs]\nThen: cd my-plugin && npm install && npm run build && npm run pack",
+    "npm create modera-plugin@latest my-plugin -- --repository yourname/plugin-my-plugin [--id yourname.my-plugin] [--devkit /path/to/tarballs]\nThen: cd my-plugin && npm install && npm run build && npm run pack",
   );
   process.exit(0);
 }
@@ -17,7 +17,12 @@ const option = (name, fallback) => {
 const name = target.split(/[\\/]/).pop();
 if (!/^[a-z][a-z0-9-]{0,60}$/.test(name))
   throw new Error("Use a lowercase project folder name.");
-const id = option("--id", `example.${name}`);
+const repository = option("--repository", "");
+if (repository && !/^[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9_.-]+$/.test(repository))
+  throw new Error("Use OWNER/REPO for --repository.");
+const owner = repository.split("/")[0].toLowerCase();
+const slug = name.replace(/^plugin-/, "");
+const id = option("--id", repository ? `${owner === "modera-ai" ? "modera" : owner}.${slug}` : `example.${name}`);
 if (!/^[a-z][a-z0-9.-]{0,120}$/.test(id)) throw new Error("Invalid plugin id.");
 try {
   await lstat(target);

@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, relative } from 'node:path';
 
-const root = resolve('../modera-plugins/plugins/browser/dist/ui');
+const root = resolve('../../plugins/plugin-browser/dist/ui');
 const server = createServer(async (req,res) => {
   const path = resolve(root, '.' + (req.url === '/' ? '/index.html' : req.url));
   if (relative(root,path).startsWith('..')) {res.writeHead(403).end();return;}

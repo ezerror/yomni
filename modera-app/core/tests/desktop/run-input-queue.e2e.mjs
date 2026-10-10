@@ -41,7 +41,7 @@ try {
   const page = await app.firstWindow();
   await app.evaluate(({ dialog }, plugin) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [plugin] });
-  }, resolve("../modera-plugins/plugins/default-agent"));
+  }, resolve("../../plugins/plugin-default-agent"));
   await page.evaluate(() => window.modera.plugins.importDirectory());
   await enableDefaultAgent(app, page);
   await page.evaluate(async (baseUrl) => {

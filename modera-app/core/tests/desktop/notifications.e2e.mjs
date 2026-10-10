@@ -23,7 +23,7 @@ await writeFile(
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async function(host) {
-    const interaction = await require(${JSON.stringify(resolve("../modera-plugins/plugins/interaction/dist/index.cjs"))}).activate(host);
+    const interaction = await require(${JSON.stringify(resolve("../../plugins/plugin-interaction/dist/index.cjs"))}).activate(host);
     return { ui: [{ id:'test.notices.panel', slot:'panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
       async act(action,context) {
         if(action.id==='publish') await host.notifications.publish(JSON.parse(action.value),context);

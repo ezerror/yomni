@@ -32,7 +32,7 @@ try {
   await app.evaluate(({ dialog }, plugin) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [plugin] });
     dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
-  }, resolve("../modera-plugins/plugins/default-agent"));
+  }, resolve("../../plugins/plugin-default-agent"));
   await page.evaluate(async baseUrl => {
     await window.modera.plugins.importDirectory();
     const ticket = await window.modera.plugins.prepareEnable("modera.default-agent", null, true);

@@ -10,7 +10,13 @@ export function pluginPath(...parts) {
     throw new Error(
       "Set MODERA_PLUGINS_DIR to run plugin integration tools/tests",
     );
-  return resolve(pluginsRoot, ...parts);
+  parts = parts.filter(Boolean);
+  return resolve(
+    pluginsRoot,
+    ...(parts.length && process.env.MODERA_INDEPENDENT_PLUGINS === "1"
+      ? [`plugin-${parts[0]}`, ...parts.slice(1)]
+      : parts),
+  );
 }
 export function examplePath(...parts) {
   if (!examplesRoot)

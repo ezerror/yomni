@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { appearancePresets } from '../../../../modera-ui/dist/appearance.js';
 const data = await mkdtemp(join(tmpdir(),'modera-appearance-'));
-const env = {...process.env, MODERA_TEST_DATA:data, ELECTRON_RENDERER_URL:'', MODERA_PLUGINS_DIR:resolve('../modera-plugins/plugins')};
+const env = {...process.env, MODERA_TEST_DATA:data, ELECTRON_RENDERER_URL:'', MODERA_PLUGINS_DIR:resolve('../../plugins')};
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({args:[resolve('core/tests/desktop/bootstrap.mjs')],env});
 try {

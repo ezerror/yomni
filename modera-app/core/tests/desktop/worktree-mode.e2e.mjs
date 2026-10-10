@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const data = await mkdtemp(join(tmpdir(), "modera-worktree-mode-"));
 const workspace = join(data, "project"); await mkdir(workspace); await writeFile(join(workspace, "existing.txt"), "keep");
 const artifacts = resolve("artifacts/desktop/worktree-mode"); await mkdir(artifacts, { recursive: true });
-const pluginRoot = resolve("../modera-plugins/plugins");
+const pluginRoot = resolve("../../plugins");
 const requests = [];
 const server = createServer(async (request, response) => {
   let body = ""; for await (const chunk of request) body += chunk;

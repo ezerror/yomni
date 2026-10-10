@@ -3,7 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 const data = await mkdtemp(join(tmpdir(), "modera-composer-plugin-"));
-const plugin = resolve("../modera-plugins/plugins/workspace");
+const plugin = resolve("../../plugins/plugin-workspace");
 let app;
 try {
   app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" } });

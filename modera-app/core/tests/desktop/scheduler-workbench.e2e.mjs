@@ -15,7 +15,7 @@ const server = createServer(async (request, response) => {
   response.end('data: '+JSON.stringify({choices:[{delta:{content:'Scheduled execution succeeded'}}]})+'\n\ndata: [DONE]\n\n');
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const app = await electron.launch({ args: ['--disable-gpu', resolve('core/tests/desktop/bootstrap.mjs')], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../modera-plugins/plugins'), ELECTRON_RENDERER_URL: '' } });
+const app = await electron.launch({ args: ['--disable-gpu', resolve('core/tests/desktop/bootstrap.mjs')], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../../plugins'), ELECTRON_RENDERER_URL: '' } });
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);

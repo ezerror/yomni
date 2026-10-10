@@ -28,3 +28,14 @@ test("creates an independent package and never overwrites an existing target", a
     await assert.rejects(readFile(join(bad, "package.json")));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("derives publisher namespace from the chosen GitHub repository", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-owner-"));
+  try {
+    for (const [name, repository, id] of [["plugin-search", "modera-ai/plugin-search", "modera.search"], ["plugin-chat", "SomeAuthor/plugin-chat", "someauthor.chat"]]) {
+      const target = join(root, name);
+      execFileSync(process.execPath, [cli, target, "--repository", repository], { stdio: "pipe" });
+      assert.equal(JSON.parse(await readFile(join(target, "plugin.json"), "utf8")).id, id);
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

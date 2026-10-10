@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let application, stage = "launch";
 try {
-  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
+  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../../plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../../plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
   const page = await application.firstWindow({ timeout: 20000 }); page.setDefaultTimeout(15000);
   await expect(page.locator(".workspace")).toBeVisible(); await enableDefaultAgent(application, page);
   await page.evaluate(baseUrl => window.modera.models.saveProfile({ name: "Layer fixture", protocol: "openai-chat", baseUrl, defaultModel: "test", models: ["test"], apiKey: "test-only" }), `http://127.0.0.1:${server.address().port}/v1`);

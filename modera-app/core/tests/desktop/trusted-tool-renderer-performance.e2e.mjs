@@ -42,8 +42,8 @@ try {
     env: {
       ...process.env,
       MODERA_TEST_DATA: root,
-      MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
-      MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
+      MODERA_PLUGINS_DIR: resolve("../../plugins"),
+      MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../../plugins"),
       ELECTRON_RENDERER_URL: "",
     },
   });

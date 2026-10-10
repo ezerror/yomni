@@ -33,8 +33,8 @@ const watchdog = setTimeout(() => { application?.process().kill(); console.error
 watchdog.unref();
 try {
   application = await electron.launch({ args: [...(process.env.MODERA_CANVAS_SOFTWARE === "1" ? ["--disable-gpu"] : []), resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env,
-    MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"),
-    MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"), ELECTRON_RENDERER_URL: "" } });
+    MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../../plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"),
+    MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../../plugins"), ELECTRON_RENDERER_URL: "" } });
   const log = chunk => { void appendFile(join(artifacts, "host.log"), chunk).catch(() => {}); };
   application.process().stdout?.on("data", log); application.process().stderr?.on("data", log);
   const page = await application.firstWindow({ timeout: 20000 }); page.setDefaultTimeout(15000);

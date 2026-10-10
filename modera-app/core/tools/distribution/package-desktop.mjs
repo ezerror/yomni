@@ -73,9 +73,11 @@ await cp(
   join(resources, "plugin-build"),
   { recursive: true },
 );
-const packagedPluginsRoot = process.env.MODERA_BUNDLED_PLUGINS_LOCK
+const bundledLock = process.env.MODERA_BUNDLED_PLUGINS_LOCK ||
+  (!process.env.MODERA_PLUGINS_DIR ? join(root, "core/config/bundled-plugins.lock.json") : undefined);
+const packagedPluginsRoot = bundledLock
   ? await prepareBundledPackages(
-      resolve(process.env.MODERA_BUNDLED_PLUGINS_LOCK),
+      resolve(bundledLock),
       join(run, "locked-plugins"),
       {
         packageDirectory: process.env.MODERA_BUNDLED_PACKAGES_DIR,

@@ -33,7 +33,7 @@ let application;
 try {
   application = await electron.launch({
     args: [resolve('core/tests/desktop/bootstrap.mjs')],
-    env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_DEFAULT_CONFIG: resolve('core/config/default.yml'), ELECTRON_RENDERER_URL: '' },
+    env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../../plugins'), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve('../../plugins'), MODERA_DEFAULT_CONFIG: resolve('core/config/default.yml'), ELECTRON_RENDERER_URL: '' },
   });
   const page = await application.firstWindow({ timeout: 30000 });
   await expect(page.locator('.workspace')).toBeVisible();
@@ -173,7 +173,7 @@ try {
   await application.close();
   application = await electron.launch({
     args: [resolve('core/tests/desktop/bootstrap.mjs')],
-    env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_DEFAULT_CONFIG: resolve('core/config/default.yml'), ELECTRON_RENDERER_URL: '' },
+    env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../../plugins'), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve('../../plugins'), MODERA_DEFAULT_CONFIG: resolve('core/config/default.yml'), ELECTRON_RENDERER_URL: '' },
   });
   const reopened = await application.firstWindow({ timeout: 30000 });
   await expect(reopened.locator('.workspace')).toBeVisible();

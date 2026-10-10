@@ -68,6 +68,7 @@ export function PluginMarketPage({
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const [repository, setRepository] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [publicKey, setPublicKey] = useState("");
   const [selected, setSelected] = useState<PluginMarketEntry>();
@@ -127,6 +128,7 @@ export function PluginMarketPage({
   }, [selected]);
   const compatible = (entry: PluginMarketEntry) =>
     !!catalog &&
+    !entry.compatibilityIssues?.length &&
     version(catalog.hostVersion, entry.minHostVersion) >= 0 &&
     version(catalog.hostVersion, entry.maxHostVersion) < 0 &&
     (entry.platforms.includes("any") ||
@@ -152,13 +154,18 @@ export function PluginMarketPage({
     setInstallingId(entry.manifest.id);
     void perform(async () => {
       setNotice("");
-      await pluginMarketApi.install(
-        entry.manifest.id,
-        entry.sha256,
-      );
-      setHistory(
-        await pluginMarketApi.versions(entry.manifest.id),
-      );
+      await pluginMarketApi.install(entry.manifest.id, entry.sha256);
+      setHistory(await pluginMarketApi.versions(entry.manifest.id));
+      const next = await window.modera.plugins.market.snapshot();
+      setCatalog(next);
+      if (next.pendingUpdates?.some((item) => item.id === entry.manifest.id)) {
+        setNotice(
+          zh
+            ? "更新已下载，重启后生效。"
+            : "Update downloaded; restart to apply.",
+        );
+        return;
+      }
       setNotice(
         zh
           ? "安装完成。请到“已安装”确认权限并启用。"
@@ -173,11 +180,11 @@ export function PluginMarketPage({
     const disabled =
       loading ||
       !compatible(entry) ||
-      (!!item && (!item.package || !newer));
+      (!!item && ((!item.package && item.origin !== "bundled") || !newer));
     if (item)
       return (
         <div className="market-actions">
-          {newer && item.package && (
+          {newer && (item.package || item.origin === "bundled") && (
             <Button
               variant="primary"
               loading={installingId === entry.manifest.id}
@@ -233,16 +240,49 @@ export function PluginMarketPage({
   return (
     <SettingsPage
       className="plugin-market"
-      title={updates ? (zh ? "插件更新" : "Plugin updates") : (zh ? "插件市场" : "Plugin market")}
-      description={zh ? "按需添加能力，让工作台保持轻巧。" : "Add the capabilities you need."}
-      actions={!selected ? <div className="market-header-actions">
-        <Button variant="quiet" className="market-source-toggle" aria-expanded={sourceOpen || !catalog?.source.url} onClick={() => setSourceOpen(!sourceOpen)}>
-          <SlidersHorizontal size={15} />{zh ? "下载源" : "Source"}
-        </Button>
-        <Button variant="outline" disabled={loading || busy || !catalog?.source.url} onClick={() => void refresh(true)}>
-          <RefreshCw size={14} />{loading ? (zh ? "正在获取…" : "Loading…") : (zh ? "刷新目录" : "Refresh")}
-        </Button>
-      </div> : undefined}
+      title={
+        updates
+          ? zh
+            ? "插件更新"
+            : "Plugin updates"
+          : zh
+            ? "插件市场"
+            : "Plugin market"
+      }
+      description={
+        zh
+          ? "按需添加能力，让工作台保持轻巧。"
+          : "Add the capabilities you need."
+      }
+      actions={
+        !selected ? (
+          <div className="market-header-actions">
+            <Button
+              variant="quiet"
+              className="market-source-toggle"
+              aria-expanded={sourceOpen || !catalog?.source.url}
+              onClick={() => setSourceOpen(!sourceOpen)}
+            >
+              <SlidersHorizontal size={15} />
+              {zh ? "旧版签名源" : "Signed source"}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={loading || busy || !catalog?.source.url}
+              onClick={() => void refresh(true)}
+            >
+              <RefreshCw size={14} />
+              {loading
+                ? zh
+                  ? "正在获取…"
+                  : "Loading…"
+                : zh
+                  ? "刷新目录"
+                  : "Refresh"}
+            </Button>
+          </div>
+        ) : undefined
+      }
     >
       {installed.plugins
         .filter((item) => item.manifest.id === uninstallId)
@@ -273,6 +313,79 @@ export function PluginMarketPage({
           <Button variant="quiet" size="small" onClick={() => onInstalled()}>
             {zh ? "管理已安装" : "Manage installed"}
           </Button>
+        </DialogNotice>
+      )}
+      <Form>
+        <FormItem
+          label={zh ? "添加 GitHub 插件仓库" : "Add GitHub plugin repository"}
+        >
+          <div className="market-repository-row">
+            <Input
+              label={zh ? "GitHub 仓库" : "GitHub repository"}
+              hideLabel
+              value={repository}
+              onChange={setRepository}
+              placeholder="OWNER/REPO"
+            />
+            <Button
+              disabled={busy || loading || !repository.trim()}
+              onClick={() =>
+                void perform(async () => {
+                  await pluginMarketApi.addRepository(repository);
+                  setRepository("");
+                  await refresh(false);
+                })
+              }
+            >
+              {zh ? "添加到市场" : "Add to market"}
+            </Button>
+          </div>
+        </FormItem>
+      </Form>
+      {catalog && (
+        <div className="market-update-controls market-header-actions">
+          <Button
+            aria-pressed={!!catalog.source.autoUpdate}
+            disabled={busy || loading}
+            onClick={() =>
+              void perform(async () => {
+                await pluginMarketApi.configure({
+                  ...catalog.source,
+                  autoUpdate: !catalog.source.autoUpdate,
+                });
+                await refresh(false);
+              })
+            }
+          >
+            {catalog.source.autoUpdate
+              ? zh
+                ? "自动更新：开启"
+                : "Auto updates: on"
+              : zh
+                ? "自动更新：关闭"
+                : "Auto updates: off"}
+          </Button>
+          <Button
+            disabled={busy || loading}
+            onClick={() =>
+              void perform(async () => {
+                await pluginMarketApi.checkUpdates();
+                await refresh(false);
+              })
+            }
+          >
+            {zh ? "检查更新" : "Check updates"}
+          </Button>
+        </div>
+      )}
+      {!!catalog?.pendingUpdates?.length && (
+        <DialogNotice>
+          {zh
+            ? "更新已下载，下次启动应用。"
+            : "Updates downloaded; applied on next launch."}{" "}
+          {catalog.pendingUpdates
+            .map((item) => `${item.id} ${item.version}`)
+            .join(", ")}
         </DialogNotice>
       )}
       {(sourceOpen || (catalog && !catalog.source.url)) && (
@@ -323,6 +436,11 @@ export function PluginMarketPage({
       )}
       {selected && selectedManifest ? (
         <div className="market-detail extension-detail">
+          {!!selected.compatibilityIssues?.length && (
+            <DialogNotice tone="error">
+              {selected.compatibilityIssues.join("; ")}
+            </DialogNotice>
+          )}
           <PluginPresentation
             manifest={{
               ...selectedManifest,
@@ -444,10 +562,18 @@ export function PluginMarketPage({
                   tabIndex={0}
                   aria-label={manifest.name}
                   onClick={(event) => {
-                    if (!(event.target as HTMLElement).closest("button,a,input,select,textarea")) setSelected(entry);
+                    if (
+                      !(event.target as HTMLElement).closest(
+                        "button,a,input,select,textarea",
+                      )
+                    )
+                      setSelected(entry);
                   }}
                   onKeyDown={(event) => {
-                    if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                    if (
+                      event.target === event.currentTarget &&
+                      (event.key === "Enter" || event.key === " ")
+                    ) {
                       event.preventDefault();
                       setSelected(entry);
                     }
@@ -456,14 +582,21 @@ export function PluginMarketPage({
                   <div className="market-card-info">
                     <CardHeader>
                       {manifest.icon?.startsWith("data:image/") ? (
-                        <ExtensionIcon kind="plugin" bare large icon={manifest.icon} />
-                      ) : <CardMedia>
                         <ExtensionIcon
                           kind="plugin"
                           bare
+                          large
                           icon={manifest.icon}
                         />
-                      </CardMedia>}
+                      ) : (
+                        <CardMedia>
+                          <ExtensionIcon
+                            kind="plugin"
+                            bare
+                            icon={manifest.icon}
+                          />
+                        </CardMedia>
+                      )}
                       <div>
                         <CardTitle>{manifest.name}</CardTitle>
                         <CardDescription>

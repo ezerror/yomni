@@ -92,7 +92,7 @@ async function checkLongToolbar(page, frame, theme) {
   await writeFile(join(artifacts, `toolbar-${theme}-result.json`), JSON.stringify({ widths: [800, 600], theme, contained: true, originalTitleRestored: true, noModelRequest: true }, null, 2));
 }
 try {
-  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
+  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../../plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../../plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
   application.process().stdout?.on("data", chunk => logs.push(String(chunk)));
   application.process().stderr?.on("data", chunk => logs.push(String(chunk)));
   application.on("console", message => logs.push(message.text()));
@@ -415,7 +415,7 @@ try {
   const persistedAutomaticBefore = (await frame.evaluate(() => window.moderaPlugin.snapshot())).view.data.positions.filter(position => automaticPositionsBefore.some(display => display.id === position.id)).sort((a, b) => a.id.localeCompare(b.id));
   await application.evaluate(({ app }) => app.exit(0)).catch(() => {});
   await application.close().catch(() => {});
-  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
+  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../../plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../../plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
   application.process().stdout?.on("data", chunk => logs.push(String(chunk)));
   application.process().stderr?.on("data", chunk => logs.push(String(chunk)));
   page = await application.firstWindow({ timeout: 20000 }); page.setDefaultTimeout(20000);
@@ -591,7 +591,7 @@ try {
   stage = "started-draft-receipt-restart";
   await application.evaluate(({ app }) => app.exit(0)).catch(() => {});
   await application.close().catch(() => {});
-  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
+  application = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../../plugins"), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../../plugins"), MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
   application.process().stdout?.on("data", chunk => logs.push(String(chunk)));
   application.process().stderr?.on("data", chunk => logs.push(String(chunk)));
   page = await application.firstWindow({ timeout: 20000 }); page.setDefaultTimeout(20000);

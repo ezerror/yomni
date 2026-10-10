@@ -39,3 +39,4 @@ export * from "./plugin-delegation";
 export * from "./plugin-database";
 export * from "./notifications";
 export * from "./network-proxy";
+export * from "./host-capabilities";

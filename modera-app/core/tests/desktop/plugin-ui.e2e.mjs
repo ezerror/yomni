@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
 const data = await mkdtemp(join(tmpdir(), "modera-plugin-ui-"));
-const plugins = resolve("../modera-plugins/plugins");
+const plugins = resolve("../../plugins");
 const artifacts = resolve("artifacts/desktop/plugin-ui");
 await mkdir(artifacts, { recursive: true });
 await writeFile(

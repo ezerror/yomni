@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { buildPlugin } from "./build.mjs";
+import { minimumHostVersion } from "@modera/contracts";
+import { inferHostRequirements } from "./requirements.mjs";
 import { execFileSync } from "node:child_process";
 // Build inert binary-capable packages. Run build:plugins first; no package scripts are embedded/executed.
 import { readFile, writeFile, mkdir, readdir, lstat } from "node:fs/promises";
@@ -114,7 +116,7 @@ if (args.includes("--publish")) {
 await buildPlugin(pluginDirectory);
 const compatibility = {
   minHostVersion: option("--min-host", "0.1.0"),
-  maxHostVersion: option("--max-host", "0.2.0"),
+  maxHostVersion: option("--max-host", "999999.0.0"),
   platforms: ["any"],
 };
 await mkdir(output, { recursive: true });
@@ -152,6 +154,20 @@ for (const plugin of [pluginDirectory]) {
   for (const path of roots)
     if (path !== "dist" && path.startsWith("dist/")) continue;
     else await collect(path);
+  manifest.requiresHost = inferHostRequirements(plugin, manifest);
+  const floor = minimumHostVersion(manifest.requiresHost);
+  const compare = (a, b) => {
+    const aa = a.split(".").map(Number),
+      bb = b.split(".").map(Number);
+    return (
+      aa.map((value, i) => value - bb[i]).find((value) => value !== 0) || 0
+    );
+  };
+  if (compare(floor, compatibility.minHostVersion) > 0)
+    compatibility.minHostVersion = floor;
+  files["plugin.json"] = Buffer.from(JSON.stringify(manifest)).toString(
+    "base64",
+  );
   const bytes = gzipSync(JSON.stringify({ format: 1, compatibility, files }), {
     level: 9,
   });

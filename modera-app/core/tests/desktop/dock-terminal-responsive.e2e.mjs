@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 const data=await mkdtemp(join(tmpdir(),'modera-dock-terminal-'));
 const app=await electron.launch({
   args:['--disable-gpu',resolve('core/tests/desktop/bootstrap.mjs')],
-  env:{...process.env,MODERA_TEST_DATA:data,MODERA_PLUGINS_DIR:resolve('../modera-plugins/plugins'),MODERA_TRUSTED_CORE_PLUGINS_DIR:resolve('../modera-plugins/plugins'),ELECTRON_RENDERER_URL:''},
+  env:{...process.env,MODERA_TEST_DATA:data,MODERA_PLUGINS_DIR:resolve('../../plugins'),MODERA_TRUSTED_CORE_PLUGINS_DIR:resolve('../../plugins'),ELECTRON_RENDERER_URL:''},
 });
 try {
   const page=await app.firstWindow();

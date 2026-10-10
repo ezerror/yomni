@@ -48,7 +48,10 @@ const previous =
     : [];
 const results = refresh ? [] : previous.filter((item) => item.passed);
 for (const { directory: name, repository } of registry.plugins) {
-  const target = join(output, `plugin-${name}`);
+  const target = join(
+    process.env.MODERA_PLUGIN_REPOSITORIES_DIR || resolve(root, "../plugins"),
+    `plugin-${name}`,
+  );
   if (results.some((item) => item.repository === repository)) continue;
   const log = [];
   try {
@@ -74,32 +77,6 @@ for (const { directory: name, repository } of registry.plugins) {
       );
     }
     await prepareIndependentPlugin(target, map);
-    if (
-      name === "thoughtdag" &&
-      (await access(
-        join(root, "modera-plugins/plugins/thoughtdag/upstream"),
-      ).then(
-        () => true,
-        () => false,
-      ))
-    ) {
-      await cp(
-        join(root, "modera-plugins/plugins/thoughtdag/upstream"),
-        join(target, "upstream"),
-        {
-          recursive: true,
-          filter: (path) =>
-            !["node_modules", ".git", "dist", ".env"].includes(
-              path.split(/[\\/]/).at(-1),
-            ) && !path.split(/[\\/]/).at(-1).startsWith(".env."),
-        },
-      );
-      const ignore = await readFile(join(target, ".gitignore"), "utf8");
-      await writeFile(
-        join(target, ".gitignore"),
-        ignore + "\n/upstream/node_modules/\n/upstream/dist/\n",
-      );
-    }
     const pkg = JSON.parse(
       await readFile(join(target, "package.json"), "utf8"),
     );

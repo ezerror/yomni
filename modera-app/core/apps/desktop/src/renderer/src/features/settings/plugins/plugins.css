@@ -1152,3 +1152,16 @@
   flex: none;
   width: min(190px, 100%);
 }
+
+.market-repository-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.market-repository-row > :first-child {
+  flex: 1 1 280px;
+}
+.market-update-controls {
+  margin-block: 16px;
+}

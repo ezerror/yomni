@@ -132,7 +132,7 @@ try {
       .getByRole("textbox", { name: "目录地址", exact: true })
       .isVisible())
   )
-    await page.getByRole("button", { name: "下载源", exact: true }).click();
+    await page.getByRole("button", { name: "旧版签名源", exact: true }).click();
   await page
     .getByRole("textbox", { name: "目录地址", exact: true })
     .fill(base + "/catalog.json");

@@ -16,6 +16,18 @@ import type {
   PluginMarketSnapshot,
   PluginPackageRecord,
 } from "@modera/contracts";
+import {
+  HOST_CAPABILITIES,
+  hostCompatibilityIssues,
+  samePluginApproval,
+} from "@modera/contracts";
+import {
+  githubReleaseEntries,
+  discoverGithubPlugins,
+  githubDownload,
+  repositoryName,
+  repositorySchema,
+} from "./github-plugin-source";
 import { parsePluginManifest } from "@modera/plugin-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import type { PluginService } from "./plugin-service";
@@ -28,7 +40,13 @@ const semver = z
   .max(40);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 export const marketSourceSchema = z
-  .object({ url: z.string().max(2000), publicKey: z.string().max(4000) })
+  .object({
+    url: z.string().max(2000),
+    publicKey: z.string().max(4000),
+    mode: z.enum(["github", "signed"]).optional(),
+    repositories: z.array(repositorySchema).max(100).optional(),
+    autoUpdate: z.boolean().optional(),
+  })
   .strict();
 const entrySchema = z
   .object({
@@ -76,7 +94,7 @@ function address(value: string, loopback: boolean) {
     throw new Error("Market downloads require HTTPS");
   return url.href;
 }
-async function download(
+export async function download(
   url: string,
   limit: number,
   loopback: boolean,
@@ -127,6 +145,7 @@ export class PluginMarket {
   private fetchedAt: string | undefined;
   private error: string | undefined;
   private pending = false;
+  private githubRefresh: Promise<void> | undefined;
   constructor(
     private root: string,
     private plugins: PluginService,
@@ -143,9 +162,23 @@ export class PluginMarket {
       this.source = marketSourceSchema.parse(
         await readJson(join(this.root, "source.json"), fallback),
       );
+      if (
+        this.source.mode === undefined &&
+        this.source.url ===
+          "https://github.com/ezerror/modera-plugins/releases/latest/download/catalog.json" &&
+        this.source.publicKey
+          .replace(/\s/g, "")
+          .includes(
+            "MCowBQYDK2VwAyEA6Hc13IAKAC0Q1IuZ5NXTknLY++VFPqKDkXcfZ2Yqxjs=",
+          ) &&
+        fallback.mode === "github"
+      ) {
+        this.source = marketSourceSchema.parse(fallback);
+        await writeJson(join(this.root, "source.json"), this.source);
+      }
       if (this.source.url) {
         address(this.source.url, this.loopback);
-        this.key(this.source.publicKey);
+        if (this.source.mode !== "github") this.key(this.source.publicKey);
       }
       const cached = await readJson<{
         source: PluginMarketSource;
@@ -212,9 +245,10 @@ export class PluginMarket {
   async configure(input: PluginMarketSource) {
     return this.exclusive(async () => {
       const source = marketSourceSchema.parse(input);
+      source.mode ??= "signed";
       if (source.url) {
         address(source.url, this.loopback);
-        this.key(source.publicKey);
+        if (source.mode !== "github") this.key(source.publicKey);
       } else if (source.publicKey) throw new Error("Source URL required");
       await writeJson(join(this.root, "source.json"), source);
       this.source = source;
@@ -224,7 +258,13 @@ export class PluginMarket {
     });
   }
   async snapshot(refresh = false): Promise<PluginMarketSnapshot> {
-    if (refresh && this.source.url)
+    if (refresh && this.source.mode === "github") {
+      this.githubRefresh ??= this.refreshGithub().finally(() => {
+        this.githubRefresh = undefined;
+      });
+      await this.githubRefresh;
+    }
+    if (refresh && this.source.mode !== "github" && this.source.url)
       await this.exclusive(async () => {
         try {
           const envelope: unknown = JSON.parse(
@@ -253,16 +293,29 @@ export class PluginMarket {
       });
     return {
       source: this.source,
-      entries: this.entries,
+      entries: this.entries.map((entry) => ({
+        ...entry,
+        compatibilityIssues: hostCompatibilityIssues(entry.manifest),
+      })),
       hostVersion: this.hostVersion,
       platform: `${process.platform}-${process.arch}`,
+      capabilities: HOST_CAPABILITIES,
+      pendingUpdates: (await this.pendingUpdates()).map((item) => ({
+        id: item.entry.manifest.id,
+        version: item.entry.manifest.version,
+      })),
       ...(this.fetchedAt ? { fetchedAt: this.fetchedAt } : {}),
       ...(this.error ? { error: this.error } : {}),
     };
   }
   private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
     if (this.pending)
-      throw new HostError("CONFLICT", "plugin-market", "Market operation in progress", true);
+      throw new HostError(
+        "CONFLICT",
+        "plugin-market",
+        "Market operation in progress",
+        true,
+      );
     this.pending = true;
     try {
       return await operation();
@@ -276,7 +329,12 @@ export class PluginMarket {
         (item) => item.manifest.id === id && item.sha256 === expected,
       );
       if (!entry)
-        throw new HostError("CONFLICT", "plugin-market", "Market selection changed; refresh and retry", true);
+        throw new HostError(
+          "CONFLICT",
+          "plugin-market",
+          "Market selection changed; refresh and retry",
+          true,
+        );
       if (
         !compatible(
           entry,
@@ -285,24 +343,51 @@ export class PluginMarket {
         )
       )
         throw new HostError(
-          "INVALID_STATE", "plugin-market",
-          "Plugin is incompatible with this application version or platform", false,
+          "INVALID_STATE",
+          "plugin-market",
+          "Plugin is incompatible with this application version or platform",
+          false,
         );
-      const bytes = await download(
-        entry.url,
-        entry.bytes,
-        this.loopback,
-        this.request,
-      );
+      if (entry.repository) {
+        const current = await githubReleaseEntries(
+          entry.repository,
+          this.request,
+        );
+        if (
+          !current.some(
+            (value) =>
+              value.manifest.id === id &&
+              value.sha256 === expected &&
+              value.tag === entry.tag,
+          )
+        )
+          throw new Error("Release withdrawn or changed; refresh and retry");
+      }
+      const bytes = await this.entryBytes(entry);
       if (bytes.length !== entry.bytes || digest(bytes) !== entry.sha256)
         throw new Error("Plugin download checksum mismatch");
-      await this.admit(bytes, this.source.url, entry);
+      await this.admit(
+        bytes,
+        entry.repository ? `github:${entry.repository}` : this.source.url,
+        entry,
+        !!entry.repository &&
+          !!this.plugins
+            .packageCandidates()
+            .find((item) => item.manifest.id === id)?.active
+          ? "manual"
+          : false,
+      );
     });
   }
   async importFile(path: string) {
     return this.exclusive(async () => {
       if ((await stat(path)).size > PACKAGE_LIMIT)
-        throw new HostError("INVALID_STATE", "plugin-market", "Plugin package exceeds 64 MiB", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-market",
+          "Plugin package exceeds 64 MiB",
+          false,
+        );
       await this.admit(await readFile(path), "local");
     });
   }
@@ -310,9 +395,12 @@ export class PluginMarket {
     bytes: Buffer,
     source: string,
     entry?: PluginMarketEntry,
+    stage: false | "manual" | "automatic" = false,
   ) {
     const value = decodePackage(bytes);
     this.id(value.manifest.id);
+    const issues = hostCompatibilityIssues(value.manifest);
+    if (issues.length) throw new Error(issues.join("; "));
     if (
       !compatible(
         value.compatibility as PluginMarketEntry,
@@ -320,7 +408,12 @@ export class PluginMarket {
         `${process.platform}-${process.arch}`,
       )
     )
-      throw new HostError("INVALID_STATE", "plugin-market", "Plugin package is incompatible with this application", false);
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-market",
+        "Plugin package is incompatible with this application",
+        false,
+      );
     if (
       entry &&
       JSON.stringify(value.compatibility) !==
@@ -365,9 +458,18 @@ export class PluginMarket {
         version: value.manifest.version,
         installedAt: new Date().toISOString(),
         source,
+        ...(entry?.repository ? { repository: entry.repository } : {}),
         treeDigest: value.treeDigest,
       };
-      await this.plugins.installPackage(folder, record);
+      if (stage && entry) {
+        const queue = await this.pendingUpdates();
+        await writeJson(join(this.root, "pending.json"), [
+          ...queue.filter(
+            (item) => item.entry.manifest.id !== entry.manifest.id,
+          ),
+          { entry, folder, record, automatic: stage === "automatic" },
+        ]);
+      } else await this.plugins.installPackage(folder, record);
       const records = await this.versions(value.manifest.id);
       await writeJson(
         join(this.root, "history", `${value.manifest.id}.json`),
@@ -400,7 +502,12 @@ export class PluginMarket {
           })
         | undefined;
       if (!record)
-        throw new HostError("NOT_FOUND", "plugin-market", "Installed version unavailable", false);
+        throw new HostError(
+          "NOT_FOUND",
+          "plugin-market",
+          "Installed version unavailable",
+          false,
+        );
       if (
         record.compatibility &&
         !compatible(
@@ -409,12 +516,210 @@ export class PluginMarket {
           `${process.platform}-${process.arch}`,
         )
       )
-        throw new HostError("INVALID_STATE", "plugin-market", "Previous version incompatible", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-market",
+          "Previous version incompatible",
+          false,
+        );
       await this.plugins.installPackage(
         join(this.root, "packages", id, sha),
         record,
       );
     });
+  }
+  private timer: ReturnType<typeof setInterval> | undefined;
+  async addRepository(input: string) {
+    const repository = repositoryName(input);
+    const entries = await githubReleaseEntries(repository, this.request);
+    await this.configure({
+      url: "https://api.github.com/search/repositories?q=topic%3Amodera-plugin",
+      publicKey: "",
+      mode: "github",
+      autoUpdate: this.source.autoUpdate ?? true,
+      repositories: [
+        ...new Set([...(this.source.repositories ?? []), repository]),
+      ],
+    });
+    this.entries = entries;
+    await this.snapshot(true);
+  }
+  private async refreshGithub() {
+    return this.exclusive(async () => {
+      const repositories = new Set(this.source.repositories ?? []);
+      const errors: string[] = [];
+      try {
+        for (const repo of await discoverGithubPlugins(this.request))
+          repositories.add(repo);
+      } catch (cause) {
+        errors.push(String(cause));
+      }
+      const entries: PluginMarketEntry[] = [];
+      const list = [...repositories].slice(0, 100);
+      // Bound network concurrency and keep one unavailable author from hiding the rest.
+      let offset = 0;
+      await Promise.all(
+        Array.from({ length: Math.min(4, list.length) }, async () => {
+          while (offset < list.length) {
+            const repo = list[offset++]!;
+            try {
+              entries.push(...(await githubReleaseEntries(repo, this.request)));
+            } catch (cause) {
+              errors.push(`${repo}: ${String(cause)}`);
+            }
+          }
+        }),
+      );
+      const ids = new Set<string>();
+      this.entries = entries.filter((entry) => {
+        if (ids.has(entry.manifest.id)) {
+          errors.push(`Duplicate identity: ${entry.manifest.id}`);
+          return false;
+        }
+        ids.add(entry.manifest.id);
+        return true;
+      });
+      this.fetchedAt = new Date().toISOString();
+      this.error = errors.length ? errors.join("\n") : undefined;
+      // Unverified caches are never used as an installation authority.
+    });
+  }
+  private async entryBytes(entry: PluginMarketEntry) {
+    const bytes =
+      entry.repository && entry.assetApiUrl
+        ? await githubDownload(
+            entry.assetApiUrl,
+            entry.bytes,
+            this.request,
+            true,
+          )
+        : await download(entry.url, entry.bytes, this.loopback, this.request);
+    if (bytes.length !== entry.bytes || digest(bytes) !== entry.sha256)
+      throw new Error("Plugin download checksum mismatch");
+    return bytes;
+  }
+  private pendingUpdates(): Promise<
+    {
+      entry: PluginMarketEntry;
+      folder: string;
+      record: PluginPackageRecord & { treeDigest: string };
+      automatic?: boolean;
+    }[]
+  > {
+    return readJson(join(this.root, "pending.json"), []);
+  }
+  async checkUpdates() {
+    await this.snapshot(true);
+    if (!this.source.autoUpdate) return;
+    for (const current of this.plugins.packageCandidates()) {
+      const entry = this.entries.find(
+        (value) => value.manifest.id === current.manifest.id,
+      );
+      if (
+        !entry ||
+        compareVersions(entry.manifest.version, current.manifest.version) <=
+          0 ||
+        !compatible(
+          entry,
+          this.hostVersion,
+          `${process.platform}-${process.arch}`,
+        ) ||
+        hostCompatibilityIssues(entry.manifest).length ||
+        !samePluginApproval(entry.manifest, current.manifest)
+      )
+        continue;
+      const expected =
+        current.repository ??
+        (current.bundled
+          ? `modera-ai/plugin-${current.manifest.id.replace(/^modera\./, "")}`
+          : undefined);
+      if (!entry.repository || entry.repository !== expected) continue;
+      if (
+        (await this.pendingUpdates()).some(
+          (item) =>
+            item.entry.manifest.id === entry.manifest.id &&
+            item.entry.sha256 === entry.sha256,
+        )
+      )
+        continue;
+      try {
+        await this.exclusive(async () =>
+          this.admit(
+            await this.entryBytes(entry),
+            `github:${entry.repository}`,
+            entry,
+            "automatic",
+          ),
+        );
+      } catch (cause) {
+        this.error = `${entry.manifest.id}: ${String(cause)}`;
+      }
+    }
+  }
+  async applyPending() {
+    const failed: Awaited<ReturnType<PluginMarket["pendingUpdates"]>> = [];
+    for (const item of await this.pendingUpdates()) {
+      if (!this.source.autoUpdate && item.automatic !== false) {
+        failed.push(item);
+        continue;
+      }
+      try {
+        const current = this.plugins
+          .packageCandidates()
+          .find((value) => value.manifest.id === item.entry.manifest.id);
+        if (
+          !current ||
+          compareVersions(
+            item.entry.manifest.version,
+            current.manifest.version,
+          ) <= 0
+        )
+          continue;
+        const expected =
+          current.repository ??
+          (current.bundled
+            ? `modera-ai/plugin-${current.manifest.id.replace(/^modera\./, "")}`
+            : undefined);
+        if (
+          !expected ||
+          item.entry.repository !== expected ||
+          (item.automatic !== false &&
+            !samePluginApproval(current.manifest, item.entry.manifest)) ||
+          !compatible(
+            item.entry,
+            this.hostVersion,
+            `${process.platform}-${process.arch}`,
+          ) ||
+          hostCompatibilityIssues(item.entry.manifest).length
+        )
+          throw new Error("Pending update no longer compatible or approved");
+        // The extracted tree is verified by the installer again before any code loads.
+        await this.plugins.installPackage(item.folder, item.record);
+      } catch (cause) {
+        failed.push(item);
+        this.error = `Pending update retained: ${String(cause)}`;
+      }
+    }
+    await writeJson(join(this.root, "pending.json"), failed);
+  }
+  start() {
+    this.stop();
+    void this.checkUpdates().catch((cause) => {
+      this.error = String(cause);
+    });
+    this.timer = setInterval(
+      () => {
+        void this.checkUpdates().catch((cause) => {
+          this.error = String(cause);
+        });
+      },
+      6 * 60 * 60 * 1000,
+    );
+    this.timer.unref();
+  }
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
   }
   private id(id: string) {
     z.string()

@@ -29,6 +29,9 @@ export const pluginApi = {
 
 /** Market mutations use the same typed error transport as plugin lifecycle. */
 export const pluginMarketApi = {
+  addRepository: (...args: Parameters<Market["addRepository"]>) =>
+    unwrap(window.modera.plugins.market.addRepository(...args)),
+  checkUpdates: () => unwrap(window.modera.plugins.market.checkUpdates()),
   importPackage: () => unwrap(window.modera.plugins.market.importPackage()),
   versions: (...args: Parameters<Market["versions"]>) =>
     unwrap(window.modera.plugins.market.versions(...args)),

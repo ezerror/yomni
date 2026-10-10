@@ -18,8 +18,11 @@ export function PluginUninstallDialog({
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const warning =
-    item.package || item.origin === "bundled"
+  const warning = item.bundledVersion
+    ? zh
+      ? `移除独立更新，恢复内置版本 ${item.bundledVersion}，并在所有项目中停用。配置和存储数据保留。`
+      : `Remove the update, restore bundled version ${item.bundledVersion}, and disable it in all projects. Settings and data are kept.`
+    : item.package || item.origin === "bundled"
       ? zh
         ? "保留配置、存储数据和本地文件，重新安装后可继续使用。再次启用需要重新确认权限。"
         : "Settings, stored data and local files are kept for reinstalling. Enabling again requires permission review."

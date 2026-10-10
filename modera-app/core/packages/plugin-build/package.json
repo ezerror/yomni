@@ -21,7 +21,8 @@
   ],
   "dependencies": {
     "@modera/contracts": "0.1.0",
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "typescript": "^5.9.2"
   },
   "publishConfig": {
     "access": "public"

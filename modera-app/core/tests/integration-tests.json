@@ -33,5 +33,6 @@
   "core/tests/tool-loop.test.ts",
   "core/tests/tool-version-provenance.test.ts",
   "core/tests/websearch-standalone.test.ts",
-  "core/tests/prompt-manager.integration.test.ts"
+  "core/tests/prompt-manager.integration.test.ts",
+  "core/tests/imagegen-plugin.test.ts"
 ]

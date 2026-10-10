@@ -10,7 +10,7 @@ try {
     args: [
       resolve("core/tests/desktop/bootstrap.mjs"),
       "--plugins-dir",
-      resolve("../modera-plugins/plugins"),
+      resolve("../../plugins"),
     ],
     env: {
       ...process.env,

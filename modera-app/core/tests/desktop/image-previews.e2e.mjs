@@ -61,7 +61,7 @@ const server = createServer(async (req, res) => {
     );
     res.end(
       await readFile(
-        `../modera-plugins/plugins/${match[1]}/dist/ui/${match[2]}`,
+        `../../plugins/plugin-${match[1]}/dist/ui/${match[2]}`,
       ),
     );
   } catch (e) {

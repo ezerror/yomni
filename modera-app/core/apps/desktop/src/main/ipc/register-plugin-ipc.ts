@@ -37,6 +37,14 @@ export function registerPluginIpc(
       marketService().configure(marketSourceSchema.parse(value)),
     ),
   );
+  ipcMain.handle("plugins:market:add-repository", (_event, input: unknown) =>
+    hostIpcResult(() =>
+      marketService().addRepository(z.string().max(300).parse(input)),
+    ),
+  );
+  ipcMain.handle("plugins:market:check-updates", () =>
+    hostIpcResult(() => marketService().checkUpdates()),
+  );
   const selection = z
     .object({ id: idSchema, digest: z.string().regex(/^[a-f0-9]{64}$/) })
     .strict();
@@ -211,7 +219,12 @@ export function registerPluginIpc(
         false,
       );
     if (value.projectId !== null && item.manifest.activationScope === "global")
-      throw new HostError("INVALID_STATE", "plugin-scope", "This plugin can only be enabled or disabled globally", false);
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-scope",
+        "This plugin can only be enabled or disabled globally",
+        false,
+      );
     return { value, item };
   };
   const binding = (

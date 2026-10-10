@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const data = await mkdtemp(join(tmpdir(), "modera-theme-plugin-"));
-const app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"), ELECTRON_RENDERER_URL: "" } });
+const app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve("../../plugins"), ELECTRON_RENDERER_URL: "" } });
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(12000);

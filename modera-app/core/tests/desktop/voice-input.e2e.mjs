@@ -47,7 +47,7 @@ try {
       canceled: false,
       filePaths: [path],
     });
-  }, resolve("../modera-plugins/plugins/voice-input"));
+  }, resolve("../../plugins/plugin-voice-input"));
   await page.evaluate(async () => {
     const imported = await window.modera.plugins.importDirectory();
     if (!imported.ok) throw Error(JSON.stringify(imported));

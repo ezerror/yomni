@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
 const data = await mkdtemp(join(tmpdir(), "modera-trusted-renderer-"));
-const plugins = resolve("../modera-plugins/plugins");
+const plugins = resolve("../../plugins");
 const server = createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;

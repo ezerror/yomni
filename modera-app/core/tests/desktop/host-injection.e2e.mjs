@@ -9,7 +9,7 @@ const app = await electron.launch({
   env: {
     ...process.env,
     MODERA_TEST_DATA: data,
-    MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
+    MODERA_PLUGINS_DIR: resolve("../../plugins"),
     ELECTRON_RENDERER_URL: "",
   },
 });

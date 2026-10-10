@@ -1,21 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const host = join(root, "modera-app");
-const plugins = join(root, "modera-plugins");
-const pluginDir = join(plugins, "plugins");
-const localPlugins = existsSync(join(pluginDir, "default-agent/plugin.json"));
-const config = join(host, "core", "config", "default.yml");
-const { corePluginDirectories } = await import(
-  new URL(
-    "../modera-app/core/tools/distribution/core-selection.mjs",
-    import.meta.url,
-  )
-);
+const config = join(host, "core/config/default.yml");
 const [command, ...forwarded] = process.argv.slice(2);
 const npmCli = process.env.npm_execpath;
 
@@ -43,18 +34,12 @@ function ensureUi() {
 }
 
 function hostArgs(command) {
-  if (!localPlugins) return ["run", command, "--", ...forwarded];
-  if (!existsSync(pluginDir) || !existsSync(config)) {
-    throw new Error("The first-party plugin directory or config is missing.");
-  }
-  return ["run", command, "--", "--plugins-dir", pluginDir, ...forwarded];
+  return ["run", command, "--", ...forwarded];
 }
-
 function firstPartyEnv(overrides = {}) {
   return {
     ...process.env,
     MODERA_DEFAULT_CONFIG: config,
-    MODERA_TRUSTED_CORE_PLUGINS_DIR: pluginDir,
     ...overrides,
   };
 }
@@ -83,46 +68,19 @@ function verifyNativeDependencies(directory, includeElectron) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Development-only examples are discoverable but never part of the shipped composition.
-const developmentPlugins = ["starlight-theme", "genshin-theme", "glass-theme"];
-
-async function prepareCorePlugins(parent, includeExamples = false) {
-  if (!localPlugins || process.env.MODERA_USE_BUNDLED_PACKAGES === "1") {
-    run(host, "run", "build:devkit");
-    const { prepareBundledPackages } =
-      await import("../modera-app/core/tools/distribution/bundled-packages.mjs");
-    const pkg = JSON.parse(await readFile(join(host, "package.json"), "utf8"));
-    return prepareBundledPackages(
-      join(host, "core/config/bundled-plugins.lock.json"),
-      join(parent, "plugins"),
-      {
-        packageDirectory: process.env.MODERA_BUNDLED_PACKAGES_DIR,
-        hostVersion: pkg.version,
-      },
-    );
-  }
-  const core = await corePluginDirectories(config, pluginDir, [
-    "modera.find-skills",
-  ]);
-  const selected = includeExamples
-    ? [...new Set([...core, ...developmentPlugins])]
-    : core;
-  run(
-    host,
-    "run",
-    "build:plugins",
-    "--",
-    ...selected.map((name) => join(pluginDir, name)),
+async function prepareCorePlugins(parent) {
+  run(host, "run", "build:devkit");
+  const { prepareBundledPackages } =
+    await import("../modera-app/core/tools/distribution/bundled-packages.mjs");
+  const pkg = JSON.parse(await readFile(join(host, "package.json"), "utf8"));
+  return prepareBundledPackages(
+    join(host, "core/config/bundled-plugins.lock.json"),
+    join(parent, "plugins"),
+    {
+      packageDirectory: process.env.MODERA_BUNDLED_PACKAGES_DIR,
+      hostVersion: pkg.version,
+    },
   );
-  const destination = join(parent, "plugins");
-  mkdirSync(destination, { recursive: true });
-  for (const name of selected) {
-    cpSync(join(pluginDir, name), join(destination, name), {
-      recursive: true,
-      filter: (path) => !["src", "tests"].includes(path.split(/[\\/]/).at(-1)),
-    });
-  }
-  return destination;
 }
 
 switch (command) {
@@ -150,16 +108,10 @@ switch (command) {
       // run the actual setup scripts needed by the other native packages.
       run(host, "ci", "--ignore-scripts");
       run(host, "rebuild", "electron", "esbuild", "node-pty");
-      if (localPlugins) {
-        run(plugins, "ci", "--ignore-scripts");
-        run(plugins, "rebuild", "esbuild", "node-pty");
-      }
       verifyNativeDependencies(host, true);
-      if (localPlugins) verifyNativeDependencies(plugins, false);
       run(host, "run", "build:devkit");
     } else {
-      for (const directory of localPlugins ? [host, plugins] : [host])
-        run(directory, "ci");
+      for (const directory of [host]) run(directory, "ci");
     }
     break;
   case "dev": {
@@ -191,7 +143,7 @@ switch (command) {
     runWithEnv(
       host,
       firstPartyEnv(
-        !localPlugins && command === "package:desktop"
+        command === "package:desktop"
           ? {
               MODERA_BUNDLED_PLUGINS_LOCK: join(
                 host,
@@ -228,12 +180,20 @@ switch (command) {
     break;
   }
   case "build:plugins":
-    if (forwarded.length) throw new Error("build:plugins takes no arguments");
-    run(plugins, "run", "build");
-    break;
   case "package:plugins":
-    run(plugins, "run", "build");
-    run(plugins, "run", "package", "--", ...forwarded);
+    {
+      const result = spawnSync(
+        process.execPath,
+        [
+          join(root, "tools/independent-plugins.mjs"),
+          command === "build:plugins" ? "build" : "pack",
+          ...forwarded,
+        ],
+        { cwd: root, stdio: "inherit", windowsHide: true },
+      );
+      if (result.error) throw result.error;
+      if (result.status !== 0) process.exit(result.status ?? 1);
+    }
     break;
   default:
     throw new Error(`Unknown workspace command: ${command ?? ""}`);

@@ -31,6 +31,8 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Build-generated requirements for individual host contracts. */
+  readonly requiresHost?: Readonly<Record<string, number>>;
   /** Explicitly trusted code and styles running in the host renderer, not an isolated plugin surface. */
   readonly hostInjection?: {
     readonly frontend: string;
@@ -363,7 +365,9 @@ export interface PluginCommandContribution {
   readonly keywords?: readonly string[];
   readonly category?: string;
   readonly kind?: "action" | "navigation" | "help";
-  execute(context: Pick<ToolContext, "projectId" | "sessionId" | "signal">): Promise<void> | void;
+  execute(
+    context: Pick<ToolContext, "projectId" | "sessionId" | "signal">,
+  ): Promise<void> | void;
 }
 
 export interface PluginCommandDescriptor {
@@ -542,6 +546,8 @@ export interface PluginModule {
 }
 
 export interface PluginStatus {
+  /** Present when an independently installed package overrides app-shipped bytes. */
+  readonly bundledVersion?: string;
   readonly package?: import("./plugin-market").PluginPackageRecord;
   readonly revisionId?: string;
   readonly toolDefinitions: readonly ToolDefinition[];

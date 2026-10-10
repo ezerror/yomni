@@ -29,7 +29,7 @@ const server = createServer(async (request, response) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 let app;
 try {
-  const pluginRoot = resolve("../modera-plugins/plugins");
+  const pluginRoot = resolve("../../plugins");
   app = await electron.launch({ args: ["--disable-gpu", "--no-sandbox", resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: pluginRoot, MODERA_TRUSTED_CORE_PLUGINS_DIR: pluginRoot, MODERA_DEFAULT_CONFIG: resolve("core/config/default.yml"), ELECTRON_RENDERER_URL: "" } });
   const page = await app.firstWindow(); page.setDefaultTimeout(15000); page.on("pageerror", error => errors.push(error.message));
   await page.waitForFunction(() => !!window.modera);

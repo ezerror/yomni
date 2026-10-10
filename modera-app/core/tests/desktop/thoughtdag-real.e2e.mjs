@@ -15,7 +15,7 @@ let application;
 const watchdog = setTimeout(() => { console.error('Real model test timed out'); application?.process().kill(); process.exit(1); }, 150000);
 watchdog.unref();
 try {
-  application = await electron.launch({ args: [resolve('core/tests/desktop/bootstrap.mjs')], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve('../modera-plugins/plugins'), MODERA_DEFAULT_CONFIG: resolve('core/config/default.yml'), ELECTRON_RENDERER_URL: '' } });
+  application = await electron.launch({ args: [resolve('core/tests/desktop/bootstrap.mjs')], env: { ...process.env, MODERA_TEST_DATA: data, MODERA_PLUGINS_DIR: resolve('../../plugins'), MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve('../../plugins'), MODERA_DEFAULT_CONFIG: resolve('core/config/default.yml'), ELECTRON_RENDERER_URL: '' } });
   const page = await application.firstWindow({ timeout: 30000 });
   await expect(page.locator('.workspace')).toBeVisible();
   await enableDefaultAgent(application, page);

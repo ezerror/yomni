@@ -1,11 +1,17 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
+const exec = promisify(execFile);
+const gh = process.env.MODERA_GH_COMMAND || "gh";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const checkouts = resolve(
-  process.argv[2] || join(root, "../artifacts/independent-repositories"),
+  process.argv.slice(2).find((value) => !value.startsWith("--")) ||
+    process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
+    join(root, "../../plugins"),
 );
 const config = parse(
   await readFile(join(root, "core/config/default.yml"), "utf8"),
@@ -25,6 +31,29 @@ for (const id of Object.keys(config.profiles.default.plugins)) {
   );
   const entry = metadata.entries.find((item) => item.manifest.id === id);
   if (!entry) throw new Error(`Bundled plugin package missing: ${id}`);
+  const repository = `modera-ai/plugin-${directory}`;
+  const tag = `v${entry.manifest.version}`;
+  const asset = entry.url.split("/").at(-1);
+  const published = JSON.parse(
+    (
+      await exec(gh, ["api", `repos/${repository}/releases/tags/${tag}`], {
+        maxBuffer: 1024 * 1024,
+        timeout: 120000,
+        windowsHide: true,
+      })
+    ).stdout,
+  );
+  const remote = published.assets.find((item) => item.name === asset);
+  if (
+    published.draft ||
+    published.prerelease ||
+    !remote ||
+    remote.size !== entry.bytes ||
+    remote.digest !== `sha256:${entry.sha256}`
+  )
+    throw new Error(
+      `Publish ${repository}@${tag} with this exact package before updating the bundled lock`,
+    );
   plugins.push({
     id,
     directory,

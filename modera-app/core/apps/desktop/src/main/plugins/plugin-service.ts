@@ -1,8 +1,6 @@
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
-import {
-  notificationExtension,
-} from "./notification-extension";
+import { notificationExtension } from "./notification-extension";
 import { schedulingExtension } from "./scheduling-extension";
 import { delegationExtension } from "./delegation-extension";
 import {
@@ -16,7 +14,11 @@ import {
 import { dirname, join, basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import { readPackageTree, treeDigest } from "./plugin-package";
-import { localizeMetadata, type PluginStatus } from "@modera/contracts";
+import {
+  samePluginApproval,
+  localizeMetadata,
+  type PluginStatus,
+} from "@modera/contracts";
 import {
   requestedPlugins,
   resolveComposition,
@@ -93,9 +95,13 @@ export interface PluginServiceOptions {
 export class PluginService {
   notifications?: import("../notifications/notification-service").NotificationService;
   private readonly pendingUninstallRefresh = new Set<string>();
-  scheduling: import("./scheduling-extension").PluginSchedulingHostApi | undefined;
-  scheduledWorkspaceAllocator: import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator | undefined;
-  delegation: import("../services/delegation-service").DelegationService | undefined;
+  scheduling:
+    import("./scheduling-extension").PluginSchedulingHostApi | undefined;
+  scheduledWorkspaceAllocator:
+    | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
+    | undefined;
+  delegation:
+    import("../services/delegation-service").DelegationService | undefined;
   revisions: import("@modera/contracts").PluginRevisionsApi | undefined;
   requestObservation?: (
     owner: string,
@@ -103,7 +109,12 @@ export class PluginService {
     selection: import("@modera/contracts").ModelSelection,
   ) => Promise<void>;
   history: import("@modera/contracts").PluginHistoryHost | undefined;
-  imageAttachment: ((id: string, context: import("@modera/contracts").ToolContext) => Promise<Buffer>) | undefined;
+  imageAttachment:
+    | ((
+        id: string,
+        context: import("@modera/contracts").ToolContext,
+      ) => Promise<Buffer>)
+    | undefined;
   imageCli: Parameters<typeof localData>[5];
   setCleanupPending(owners: readonly string[]) {
     this.runtime.setCleanupPending(owners);
@@ -186,6 +197,7 @@ export class PluginService {
   private sources = new Map<string, PluginSource>();
   /** Where each plugin came from. Presentation only: it grants nothing. */
   private origins = new Map<string, "bundled" | "installed">();
+  private bundledSources = new Map<string, PluginSource>();
   private readonly grants: GrantLedger;
   private readonly trustedBundled = new Set<string>();
   private readonly profile: string;
@@ -304,9 +316,18 @@ export class PluginService {
         projectId,
         config: this.config.read(id, projectId),
         fields: source.manifest.config ?? {},
-        ...(source.manifest.permissions.includes("prompts.read") ? {
-          pluginNames: Object.fromEntries(this.runtime.list().map(({ manifest }) => [manifest.id, localizeMetadata(manifest, locale).name])),
-        } : {}),
+        ...(source.manifest.permissions.includes("prompts.read")
+          ? {
+              pluginNames: Object.fromEntries(
+                this.runtime
+                  .list()
+                  .map(({ manifest }) => [
+                    manifest.id,
+                    localizeMetadata(manifest, locale).name,
+                  ]),
+              ),
+            }
+          : {}),
         enabled: this.runtime.available(id, projectId ?? undefined),
       },
     };
@@ -333,16 +354,34 @@ export class PluginService {
     return this.runtime.commands.execute(id, projectId, sessionId);
   }
   canSchedule(owner: string, projectId: string): boolean {
-    return !!this.sources.get(owner)?.manifest.permissions.includes("runs.schedule") && this.runtime.available(owner, projectId);
+    return (
+      !!this.sources
+        .get(owner)
+        ?.manifest.permissions.includes("runs.schedule") &&
+      this.runtime.available(owner, projectId)
+    );
   }
   canReadHistory(owner: string, projectId: string): boolean {
-    return !!this.sources.get(owner)?.manifest.permissions.includes("history.read") && this.runtime.available(owner, projectId);
+    return (
+      !!this.sources
+        .get(owner)
+        ?.manifest.permissions.includes("history.read") &&
+      this.runtime.available(owner, projectId)
+    );
   }
   canDelegate(owner: string, projectId: string): boolean {
-    return !!this.sources.get(owner)?.manifest.permissions.includes("runs.delegate") && this.runtime.available(owner, projectId);
+    return (
+      !!this.sources
+        .get(owner)
+        ?.manifest.permissions.includes("runs.delegate") &&
+      this.runtime.available(owner, projectId)
+    );
   }
-  bindTerminal(request: import("@modera/contracts").PluginUiRequest, context: import("@modera/contracts").ToolContext) {
-    return this.runtime.ui.bindTerminal(request,context);
+  bindTerminal(
+    request: import("@modera/contracts").PluginUiRequest,
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    return this.runtime.ui.bindTerminal(request, context);
   }
   composerList(projectId: string) {
     return this.runtime.composer.list(projectId);
@@ -373,13 +412,27 @@ export class PluginService {
       }
     }
   }
-  roleTaskCatalog(request: import("@modera/contracts").PluginUiRequest, context: import("@modera/contracts").ToolContext) {
+  roleTaskCatalog(
+    request: import("@modera/contracts").PluginUiRequest,
+    context: import("@modera/contracts").ToolContext,
+  ) {
     return this.runtime.ui.roleTaskCatalog(request, context);
   }
-  async startRoleTask(request: import("@modera/contracts").PluginUiRequest, input: Parameters<NonNullable<import("@modera/contracts").PluginUiContribution["roleTasks"]>["start"]>[0], context: import("@modera/contracts").ToolContext) {
-    try { return await this.runtime.ui.startRoleTask(request, input, context); }
-    finally {
-      const owner = this.runtime.ui.list(context.projectId ?? "").find(item => item.id === request.id)?.owner;
+  async startRoleTask(
+    request: import("@modera/contracts").PluginUiRequest,
+    input: Parameters<
+      NonNullable<
+        import("@modera/contracts").PluginUiContribution["roleTasks"]
+      >["start"]
+    >[0],
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    try {
+      return await this.runtime.ui.startRoleTask(request, input, context);
+    } finally {
+      const owner = this.runtime.ui
+        .list(context.projectId ?? "")
+        .find((item) => item.id === request.id)?.owner;
       this.notify({ ...(owner ? { owner } : {}) });
     }
   }
@@ -459,11 +512,28 @@ export class PluginService {
             !!this.sources
               .get(id)
               ?.manifest.permissions.includes("browser.control"),
-          () => !signal.aborted && ["network.fetch", "workspace.read", "workspace.write"].every(permission => this.sources.get(id)?.manifest.permissions.includes(permission as import("@modera/contracts").PluginPermission)),
-          (attachmentId, context) => { if (!this.imageAttachment) throw new Error("Image attachment host unavailable"); return this.imageAttachment(attachmentId, context); },
+          () =>
+            !signal.aborted &&
+            ["network.fetch", "workspace.read", "workspace.write"].every(
+              (permission) =>
+                this.sources
+                  .get(id)
+                  ?.manifest.permissions.includes(
+                    permission as import("@modera/contracts").PluginPermission,
+                  ),
+            ),
+          (attachmentId, context) => {
+            if (!this.imageAttachment)
+              throw new Error("Image attachment host unavailable");
+            return this.imageAttachment(attachmentId, context);
+          },
           {
-            connections: () => this.imageCli?.connections() ?? Promise.resolve([]),
-            generate: (input, context) => { if (!this.imageCli) throw new Error("CODEX_IMAGE_UNAVAILABLE"); return this.imageCli.generate(input, context); },
+            connections: () =>
+              this.imageCli?.connections() ?? Promise.resolve([]),
+            generate: (input, context) => {
+              if (!this.imageCli) throw new Error("CODEX_IMAGE_UNAVAILABLE");
+              return this.imageCli.generate(input, context);
+            },
           },
         ),
       {
@@ -472,7 +542,8 @@ export class PluginService {
           return this.history.execute(command, context);
         },
         executeOwned: (owner, command, context) => {
-          if (!this.history?.executeOwned) throw new Error("Material history host unavailable");
+          if (!this.history?.executeOwned)
+            throw new Error("Material history host unavailable");
           return this.history.executeOwned(owner, command, context);
         },
       },
@@ -584,7 +655,7 @@ export class PluginService {
       ];
     };
   }
-  async initialize(): Promise<void> {
+  async initialize(beforeActivate?: () => Promise<void>): Promise<void> {
     await this.config.initialize();
     await this.grants.initialize();
     this.prefs = await readJson(this.file, { installed: [] });
@@ -623,8 +694,14 @@ export class PluginService {
     }
     for (const source of this.supplied) this.register(source, "installed");
     for (const source of this.options.bundledSkills ?? []) {
-      if (source.manifest.kind !== "skill" || source.manifest.main !== "SKILL.md" || source.manifest.permissions.length)
-        throw new Error("Bundled skill must be a permission-free SKILL.md resource");
+      if (
+        source.manifest.kind !== "skill" ||
+        source.manifest.main !== "SKILL.md" ||
+        source.manifest.permissions.length
+      )
+        throw new Error(
+          "Bundled skill must be a permission-free SKILL.md resource",
+        );
       this.register(source, "bundled");
     }
     const scanned = await scanPluginDirectories(
@@ -719,12 +796,19 @@ export class PluginService {
         continue;
       }
       this.register(source, "bundled");
+      this.bundledSources.set(source.manifest.id, source);
     }
     // A market plugin can become app-shipped in a later release. Prefer the
     // shipped copy while retaining its settings and plugin-owned data.
-    const installed = this.prefs.installed.filter(
-      (record) => this.origins.get(record.id) !== "bundled",
-    );
+    const installed = this.prefs.installed.filter((record) => {
+      const bundled = this.bundledSources.get(record.id);
+      if (!bundled) return this.origins.get(record.id) !== "bundled";
+      const version = (value: string) => value.split(".").map(Number);
+      const a = version(record.package?.version ?? "0.0.0"),
+        b = version(bundled.manifest.version);
+      const difference = a.map((n, i) => n - b[i]!).find((n) => n !== 0) ?? 0;
+      return !!record.package && difference > 0;
+    });
     if (installed.length !== this.prefs.installed.length) {
       this.prefs = { ...this.prefs, installed };
       await writeJson(this.file, this.prefs);
@@ -755,25 +839,29 @@ export class PluginService {
           throw new Error(
             "Plugin manifest changed; remove and re-import before enabling",
           );
+        if (this.bundledSources.has(record.id)) {
+          await this.runtime.remove(record.id);
+          this.sources.delete(record.id);
+        }
         this.register(source, "installed");
       } catch (cause) {
+        const fallback = this.bundledSources.get(record.id);
+        if (fallback && !this.sources.has(record.id))
+          this.register(fallback, "bundled");
         this.discoveryErrors.set(record.id, String(cause));
       }
     }
     for (const [id, directory] of Object.entries(
       this.options.trustedBundled ?? {},
     )) {
-      const source = this.sources.get(id);
+      const source = this.bundledSources.get(id) ?? this.sources.get(id);
       const expected = await realpath(directory).catch(() => undefined);
-      if (
-        source &&
-        this.origins.get(id) === "bundled" &&
-        source.resourcePath === expected
-      )
+      if (source && source.resourcePath === expected)
         this.trustedBundled.add(id);
     }
     await this.migrateLegacyEnablement();
     await this.refresh();
+    await beforeActivate?.();
     await this.reconcile();
   }
   /**
@@ -896,7 +984,10 @@ export class PluginService {
     const definition = source?.manifest.hostRenderers?.[name];
     if (
       !this.trustedBundled.has(owner) ||
-      this.origins.get(owner) !== "bundled" ||
+      (this.origins.get(owner) !== "bundled" &&
+        this.prefs.installed.find((item) => item.id === owner)?.package
+          ?.repository !==
+          `modera-ai/plugin-${owner.replace(/^modera\./, "")}`) ||
       !this.runtime.available(owner, projectId) ||
       !definition ||
       !source?.readFrontend
@@ -915,7 +1006,10 @@ export class PluginService {
     )
       return false;
     return (
-      (this.origins.get(id) === "bundled" && source.manifest.kind === "skill" && source.manifest.main === "SKILL.md" && !source.manifest.permissions.length) ||
+      (this.origins.get(id) === "bundled" &&
+        source.manifest.kind === "skill" &&
+        source.manifest.main === "SKILL.md" &&
+        !source.manifest.permissions.length) ||
       (this.trustedBundled.has(id) && this.origins.get(id) === "bundled") ||
       this.grants.isGranted(id, source.manifest)
     );
@@ -988,7 +1082,12 @@ export class PluginService {
       profile: this.profile,
       layers: withConfig,
       known: [...this.sources.keys()],
-      activationScopes: Object.fromEntries([...this.sources].map(([id, source]) => [id, source.manifest.activationScope])),
+      activationScopes: Object.fromEntries(
+        [...this.sources].map(([id, source]) => [
+          id,
+          source.manifest.activationScope,
+        ]),
+      ),
       granted,
       fields,
     });
@@ -1056,6 +1155,10 @@ export class PluginService {
               }
             : {}),
           origin: this.origins.get(id) ?? "installed",
+          ...(this.origins.get(id) === "installed" &&
+          this.bundledSources.has(id)
+            ? { bundledVersion: this.bundledSources.get(id)!.manifest.version }
+            : {}),
           removable:
             this.origins.get(id) === "installed" ||
             !!(
@@ -1118,6 +1221,7 @@ export class PluginService {
         ? localSkillSource(root)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
+
       if (this.pendingUninstallRefresh.has(id))
         throw new HostError(
           "INVALID_STATE",
@@ -1188,6 +1292,20 @@ export class PluginService {
       }
     });
   }
+  packageCandidates() {
+    return [...this.sources.values()].map((source) => ({
+      manifest: source.manifest,
+      active:
+        this.runtime
+          .list()
+          .find((item) => item.manifest.id === source.manifest.id)?.state ===
+        "active",
+      bundled: this.origins.get(source.manifest.id) === "bundled",
+      repository: this.prefs.installed.find(
+        (item) => item.id === source.manifest.id,
+      )?.package?.repository,
+    }));
+  }
   /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
   installPackage(
     directory: string,
@@ -1202,6 +1320,8 @@ export class PluginService {
         undefined,
         record.treeDigest,
       );
+      if (record.version !== source.manifest.version)
+        throw new Error("Package record version mismatch");
       const id = source.manifest.id;
       if (this.pendingUninstallRefresh.has(id))
         throw new HostError(
@@ -1225,7 +1345,23 @@ export class PluginService {
       const previousGranted = previousSource
         ? this.grants.isGranted(id, previousSource.manifest)
         : false;
-      if (previousSource && !previous?.package)
+      const previousOrigin = this.origins.get(id) ?? "installed";
+      const approved =
+        !!previousSource &&
+        this.isGranted(id, previousSource) &&
+        samePluginApproval(previousSource.manifest, source.manifest) &&
+        (previous?.package
+          ? !!record.repository &&
+            previous.package.repository === record.repository
+          : previousOrigin === "bundled" &&
+            record.repository ===
+              `modera-ai/plugin-${id.replace(/^modera\./, "")}`);
+      if (
+        previous?.package?.repository &&
+        previous.package.repository !== record.repository
+      )
+        throw new Error("Plugin update repository changed");
+      if (previousSource && !previous?.package && previousOrigin !== "bundled")
         throw new Error(
           "This plugin is bundled or a directory import; it cannot be replaced by a market package",
         );
@@ -1258,21 +1394,25 @@ export class PluginService {
           },
         ],
       };
-      await this.grants.revoke(id);
-      if (!previous)
-        await this.writeLayer(this.globalCompositionPath, id, false);
-      await this.runtime.remove(id);
-      this.sources.delete(id);
       try {
+        await this.runtime.remove(id);
+        this.sources.delete(id);
+        await this.grants.revoke(id);
+        if (!previousSource)
+          await this.writeLayer(this.globalCompositionPath, id, false);
         this.register(source, "installed");
+        if (approved) await this.grants.grant(id, source.manifest);
         await this.refresh();
         await writeJson(this.file, next);
         this.prefs = next;
       } catch (error) {
-        await this.runtime.remove(id);
-        this.sources.delete(id);
+        if (this.sources.get(id) !== previousSource) {
+          await this.runtime.remove(id);
+          this.sources.delete(id);
+        }
         if (previousSource) {
-          this.register(previousSource, "installed");
+          if (!this.runtime.list().some((item) => item.manifest.id === id))
+            this.register(previousSource, previousOrigin);
           if (previousGranted)
             await this.grants.grant(id, previousSource.manifest);
         }
@@ -1397,7 +1537,12 @@ export class PluginService {
           false,
         );
       if (projectId !== null && source.manifest.activationScope === "global")
-        throw new HostError("INVALID_STATE", "plugin-scope", "This plugin can only be enabled or disabled globally", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-scope",
+          "This plugin can only be enabled or disabled globally",
+          false,
+        );
       if (enabled === true) {
         await this.settleCompositionDisable(id);
         await this.settleGrantRevocation(id);
@@ -1519,6 +1664,9 @@ export class PluginService {
     }
     this.sources.delete(id);
     this.origins.delete(id);
+    const fallback = this.bundledSources.get(id);
+    if (fallback && !this.prefs.removedBundled?.includes(id))
+      this.register(fallback, "bundled");
     this.discoveryErrors.delete(id);
     this.pendingUninstallRefresh.add(id);
     try {

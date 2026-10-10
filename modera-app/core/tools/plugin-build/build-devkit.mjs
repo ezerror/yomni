@@ -124,6 +124,10 @@ for (const name of [...names, "plugin-build"]) {
   await cp(join(root, "LICENSE"), join(target, "LICENSE"));
 }
 await cp(join(tool, "src/package.mjs"), join(tool, "dist/package.mjs"));
+await cp(
+  join(tool, "src/requirements.mjs"),
+  join(tool, "dist/requirements.mjs"),
+);
 // Distribution tools use the exact runtime package decoder and its limits.
 await build({
   entryPoints: [

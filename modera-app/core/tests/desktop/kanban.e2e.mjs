@@ -14,7 +14,7 @@ const artifactRoot = resolve("artifacts/desktop/kanban");
 await mkdir(artifactRoot, { recursive: true });
 const artifacts = await mkdtemp(join(artifactRoot, "run-" + new Date().toISOString().replace(/[:.]/g, "-") + "-"));
 console.log("Kanban artifacts:", artifacts);
-const pluginRoot = resolve("../modera-plugins/plugins");
+const pluginRoot = resolve("../../plugins");
 const manifest = JSON.parse(await readFile(join(pluginRoot, "kanban/plugin.json"), "utf8"));
 const boardTitle = manifest.locales["zh-CN"].name;
 assert.equal(boardTitle, "项目看板");
