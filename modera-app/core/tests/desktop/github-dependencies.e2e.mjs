@@ -7,7 +7,7 @@ const profile = join(evidence, "profile");
 await mkdir(join(profile, "plugin-market"), { recursive: true });
 await writeFile(
   join(profile, "plugin-market/source.json"),
-  JSON.stringify({ url: "", publicKey: "", autoUpdate: false }),
+  JSON.stringify({ mode: "github", autoUpdate: false }),
 );
 const env = {
   ...process.env,

@@ -36,7 +36,7 @@ await writeFile(
 await writeFile(join(shipped, "dist/index.cjs"), code("1.0.0"));
 await writeFile(
   join(profile, "plugin-market/source.json"),
-  JSON.stringify({ url: "", publicKey: "", autoUpdate: true }),
+  JSON.stringify({ mode: "github", autoUpdate: true }),
 );
 const env = {
   ...process.env,

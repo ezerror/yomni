@@ -2,9 +2,7 @@ import type { PluginManifest, PluginPermission } from "./plugins";
 import type { HostResult } from "./host-result";
 
 export interface PluginMarketSource {
-  url: string;
-  publicKey: string;
-  mode?: "github" | "signed" | undefined;
+  mode?: "github" | undefined;
   repositories?: string[] | undefined;
   autoUpdate?: boolean | undefined;
 }

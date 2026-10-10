@@ -140,6 +140,7 @@ async function setup(bundled = false) {
       false,
       undefined,
       request,
+      0,
     );
     cleanup.push(() => service.close());
     return { service, market };
@@ -147,8 +148,6 @@ async function setup(bundled = false) {
   const first = make();
   await first.market.initialize();
   await first.market.configure({
-    url: "https://api.github.com/search/repositories?q=topic%3Amodera-plugin",
-    publicKey: "",
     mode: "github",
     repositories: [repository],
     autoUpdate: true,
@@ -338,4 +337,21 @@ it("downloads public assets without an API request and validates their repositor
   expect(calls).toEqual([url]);
   await expect(githubAssetDownload(url.replace("plugin-fixture", "plugin-forged"), api, 100, request)).rejects.toThrow("Invalid GitHub release asset address");
   expect(calls).toHaveLength(1);
+});
+
+it("discovers public stable latest releases without REST API quota and rejects foreign assets", async () => {
+  const plugin = fixture("1.0.0");
+  const calls: string[] = [];
+  let assetUrl = plugin.url;
+  const request = (async (input: string | URL | Request) => {
+    calls.push(String(input));
+    if (String(input).includes("api.github.com")) throw new Error("REST API must not be used");
+    return Response.json({format: 1, repository: "modera-ai/plugin-fixture", tag: "v1.0.0", entries: [{manifest: plugin.manifest, sha256: digest(plugin.bytes), bytes: plugin.bytes.length, url: assetUrl, minHostVersion: "0.1.0", maxHostVersion: "1.0.0", platforms: ["any"], notes: "public"}]});
+  }) as typeof fetch;
+  const entries = await githubReleaseEntries("modera-ai/plugin-fixture", request, "v1.0.0");
+  expect(entries).toHaveLength(1);
+  expect(entries[0]!.assetApiUrl).toBeUndefined();
+  expect(calls).toEqual(["https://github.com/modera-ai/plugin-fixture/releases/latest/download/plugin-release.json"]);
+  assetUrl = "https://github.com/impostor/fixture/releases/download/v1.0.0/fixture.moderax";
+  await expect(githubReleaseEntries("modera-ai/plugin-fixture", request)).rejects.toThrow("asset of the selected release");
 });

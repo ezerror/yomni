@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Package,
   Search,
-  SlidersHorizontal,
   Check,
   Trash2,
 } from "lucide-react";
@@ -36,7 +35,6 @@ import {
   DialogNotice,
   Input,
   Select,
-  Textarea,
 } from "@modera/ui";
 import { Form, FormItem, SettingsPage } from "@modera/ui/settings";
 
@@ -71,10 +69,7 @@ export function PluginMarketPage({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [repository, setRepository] = useState("");
-  const [sourceUrl, setSourceUrl] = useState("");
-  const [publicKey, setPublicKey] = useState("");
   const [selected, setSelected] = useState<PluginMarketEntry>();
-  const [sourceOpen, setSourceOpen] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
   const [installPlan, setInstallPlan] = useState<PluginInstallPlan>();
   const [installingId, setInstallingId] = useState<string>();
@@ -110,8 +105,6 @@ export function PluginMarketPage({
     try {
       const result = await window.modera.plugins.market.snapshot(remote);
       setCatalog(result);
-      setSourceUrl(result.source.url);
-      setPublicKey(result.source.publicKey);
     } catch (cause) {
       setFailure(String(cause));
     } finally {
@@ -278,17 +271,8 @@ export function PluginMarketPage({
         !selected ? (
           <div className="market-header-actions">
             <Button
-              variant="quiet"
-              className="market-source-toggle"
-              aria-expanded={sourceOpen || !catalog?.source.url}
-              onClick={() => setSourceOpen(!sourceOpen)}
-            >
-              <SlidersHorizontal size={15} />
-              {zh ? "旧版签名源" : "Signed source"}
-            </Button>
-            <Button
               variant="outline"
-              disabled={loading || busy || !catalog?.source.url}
+              disabled={loading || busy}
               onClick={() => void refresh(true)}
             >
               <RefreshCw size={14} />
@@ -448,52 +432,6 @@ export function PluginMarketPage({
             {zh ? "取消全部待生效安装" : "Cancel all pending installations"}
           </Button>
         </DialogNotice>
-      )}
-      {(sourceOpen || (catalog && !catalog.source.url)) && (
-        <div className="market-source">
-          <p>
-            {zh
-              ? "填写发布者提供的 HTTPS 目录地址与 Ed25519 公钥。公钥用于验证发布身份；不需要服务器账号或私钥。"
-              : "Use the publisher's HTTPS catalog URL and Ed25519 public key. No server credentials or private key needed."}
-          </p>
-          <Form>
-            <FormItem label={zh ? "目录地址" : "Catalog URL"}>
-              <Input
-                label={zh ? "目录地址" : "Catalog URL"}
-                hideLabel
-                value={sourceUrl}
-                onChange={setSourceUrl}
-                placeholder="https://github.com/OWNER/REPO/releases/latest/download/catalog.json"
-              />
-            </FormItem>
-            <FormItem label={zh ? "发布公钥" : "Publisher public key"}>
-              <Textarea
-                label={zh ? "发布公钥" : "Publisher public key"}
-                hideLabel
-                value={publicKey}
-                onChange={(event) => setPublicKey(event.target.value)}
-                rows={3}
-              />
-            </FormItem>
-          </Form>
-          <Button
-            variant="primary"
-            disabled={busy || loading}
-            onClick={() =>
-              void perform(async () => {
-                await pluginMarketApi.configure({
-                  url: sourceUrl.trim(),
-                  publicKey: publicKey.trim(),
-                });
-                setSelected(undefined);
-                await refresh(true);
-                setSourceOpen(false);
-              })
-            }
-          >
-            {zh ? "保存并获取目录" : "Save and fetch"}
-          </Button>
-        </div>
       )}
       {selected && selectedManifest ? (
         <div className="market-detail extension-detail">
@@ -697,11 +635,7 @@ export function PluginMarketPage({
             <DialogNotice>
               <Package size={20} />
               <span>
-                {!catalog?.source.url
-                  ? zh
-                    ? "尚未配置下载源，也可以从本地安装插件包。"
-                    : "Configure a download source or install a local package."
-                  : updates
+                {updates
                     ? zh
                       ? "没有可用更新，点击刷新检查最新版本。"
                       : "No updates. Refresh to check."

@@ -1,4 +1,4 @@
-import { createPublicKey, verify, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   mkdir,
   readFile,
@@ -44,23 +44,9 @@ const semver = z
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 export const marketSourceSchema = z
   .object({
-    url: z.string().max(2000),
-    publicKey: z.string().max(4000),
-    mode: z.enum(["github", "signed"]).optional(),
+    mode: z.literal("github").default("github"),
     repositories: z.array(repositorySchema).max(100).optional(),
     autoUpdate: z.boolean().optional(),
-  })
-  .strict();
-const entrySchema = z
-  .object({
-    manifest: z.unknown(),
-    url: z.string().max(2000),
-    sha256: hash,
-    bytes: z.number().int().positive().max(PACKAGE_LIMIT),
-    minHostVersion: semver,
-    maxHostVersion: semver,
-    platforms: z.array(z.string().max(40)).min(1).max(12),
-    notes: z.string().max(6000),
   })
   .strict();
 export function compareVersions(a: string, b: string) {
@@ -118,8 +104,13 @@ export async function download(
       url = new URL(location, url).href;
       continue;
     }
-    if (!response.ok || !response.body)
+    if (!response.ok || !response.body) {
+      const exhausted = response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0";
+      const reset = Number(response.headers.get("x-ratelimit-reset"));
+      await response.body?.cancel();
+      if (exhausted) throw new Error(`GitHub API 请求额度已耗尽 / rate limit exceeded (HTTP 403)${reset > 0 ? "; retry after " + new Date(reset * 1000).toISOString() : ""}`);
       throw new Error(`Download failed: HTTP ${response.status}`);
+    }
     if (Number(response.headers.get("content-length")) > limit) {
       await response.body.cancel();
       throw new Error("Download too large");
@@ -143,7 +134,7 @@ export async function download(
   throw new Error("Too many download redirects");
 }
 export class PluginMarket {
-  private source: PluginMarketSource = { url: "", publicKey: "" };
+  private source: PluginMarketSource = { mode: "github", repositories: [] };
   private entries: PluginMarketEntry[] = [];
   private fetchedAt: string | undefined;
   private error: string | undefined;
@@ -156,103 +147,29 @@ export class PluginMarket {
     private loopback = false,
     private defaults?: string,
     private request: typeof fetch = fetch,
+    private refreshCooldownMs = 60_000,
   ) {}
   async initialize() {
     try {
-      const fallback = this.defaults
-        ? await readJson<PluginMarketSource>(this.defaults, this.source)
-        : this.source;
-      this.source = marketSourceSchema.parse(
-        await readJson(join(this.root, "source.json"), fallback),
-      );
-      if (
-        this.source.mode === undefined &&
-        this.source.url ===
-          "https://github.com/ezerror/modera-plugins/releases/latest/download/catalog.json" &&
-        this.source.publicKey
-          .replace(/\s/g, "")
-          .includes(
-            "MCowBQYDK2VwAyEA6Hc13IAKAC0Q1IuZ5NXTknLY++VFPqKDkXcfZ2Yqxjs=",
-          ) &&
-        fallback.mode === "github"
-      ) {
-        this.source = marketSourceSchema.parse(fallback);
-        await writeJson(join(this.root, "source.json"), this.source);
-      }
-      if (this.source.url) {
-        address(this.source.url, this.loopback);
-        if (this.source.mode !== "github") this.key(this.source.publicKey);
-      }
-      const cached = await readJson<{
-        source: PluginMarketSource;
-        envelope: unknown;
-        fetchedAt: string;
-      } | null>(join(this.root, "catalog.json"), null);
-      if (
-        cached &&
-        JSON.stringify(cached.source) === JSON.stringify(this.source)
-      ) {
-        try {
-          this.entries = this.validate(cached.envelope);
-          this.fetchedAt = cached.fetchedAt;
-        } catch {
-          /* A damaged cache never becomes install authority. */
-        }
-      }
+      const fallback = this.defaults ? await readJson<Record<string, unknown>>(this.defaults, {}) : {};
+      const stored = await readJson<Record<string, unknown>>(join(this.root, "source.json"), fallback);
+      // Retired signed catalogs are never parsed or requested. Preserve update preferences.
+      const legacy = stored.mode !== "github" && ("url" in stored || "publicKey" in stored);
+      this.source = marketSourceSchema.parse({
+        mode: "github",
+        repositories: legacy ? fallback.repositories ?? [] : stored.repositories ?? fallback.repositories ?? [],
+        autoUpdate: stored.autoUpdate ?? fallback.autoUpdate ?? true,
+      });
+      await writeJson(join(this.root, "source.json"), this.source);
     } catch (cause) {
-      this.source = { url: "", publicKey: "" };
+      this.source = { mode: "github", repositories: [] };
       this.entries = [];
       this.error = `Market settings could not be loaded: ${String(cause)}`;
     }
   }
-  private key(value: string) {
-    const key = createPublicKey(value);
-    if (key.asymmetricKeyType !== "ed25519")
-      throw new Error("Market requires an Ed25519 public key");
-    return key;
-  }
-  private validate(input: unknown): PluginMarketEntry[] {
-    const envelope = z
-      .object({
-        payload: z.string().max(8 * 1024 * 1024),
-        signature: z.string().max(200),
-      })
-      .strict()
-      .parse(input);
-    const payload = Buffer.from(envelope.payload, "base64");
-    if (
-      !verify(
-        null,
-        payload,
-        this.key(this.source.publicKey),
-        Buffer.from(envelope.signature, "base64"),
-      )
-    )
-      throw new Error("插件目录签名校验失败 / Invalid market signature");
-    const catalog = z
-      .object({ format: z.literal(1), entries: z.array(entrySchema).max(200) })
-      .strict()
-      .parse(JSON.parse(payload.toString("utf8")));
-    const ids = new Set<string>();
-    return catalog.entries.map((item) => {
-      const manifest = parsePluginManifest(item.manifest);
-      semver.parse(manifest.version);
-      if (ids.has(manifest.id)) throw new Error("Duplicate market plugin");
-      ids.add(manifest.id);
-      address(item.url, this.loopback);
-      if (compareVersions(item.minHostVersion, item.maxHostVersion) >= 0)
-        throw new Error("Invalid compatibility interval");
-      return { ...item, manifest };
-    });
-  }
   async configure(input: PluginMarketSource) {
     return this.exclusive(async () => {
       const source = marketSourceSchema.parse(input);
-      source.mode ??= "signed";
-      if (source.url) {
-        address(source.url, this.loopback);
-        if (source.mode !== "github") this.key(source.publicKey);
-      } else if (source.publicKey) throw new Error("Source URL required");
       await writeJson(join(this.root, "source.json"), source);
       this.source = source;
       this.entries = [];
@@ -261,39 +178,12 @@ export class PluginMarket {
     });
   }
   async snapshot(refresh = false): Promise<PluginMarketSnapshot> {
-    if (refresh && this.source.mode === "github") {
+    if (refresh && (!this.fetchedAt || Date.now() - Date.parse(this.fetchedAt) >= this.refreshCooldownMs)) {
       this.githubRefresh ??= this.refreshGithub().finally(() => {
         this.githubRefresh = undefined;
       });
       await this.githubRefresh;
     }
-    if (refresh && this.source.mode !== "github" && this.source.url)
-      await this.exclusive(async () => {
-        try {
-          const envelope: unknown = JSON.parse(
-            (
-              await download(
-                this.source.url,
-                9 * 1024 * 1024,
-                this.loopback,
-                this.request,
-              )
-            ).toString("utf8"),
-          );
-          const entries = this.validate(envelope);
-          const fetchedAt = new Date().toISOString();
-          await writeJson(join(this.root, "catalog.json"), {
-            source: this.source,
-            envelope,
-            fetchedAt,
-          });
-          this.entries = entries;
-          this.fetchedAt = fetchedAt;
-          this.error = undefined;
-        } catch (cause) {
-          this.error = String(cause);
-        }
-      });
     return {
       source: this.source,
       entries: this.entries.map((entry) => ({
@@ -369,7 +259,7 @@ export class PluginMarket {
               item.manifest.id === dep.id &&
               item.manifest.version === dep.version,
           );
-          if (!installed && !target && this.source.mode === "github") {
+          if (!installed && !target) {
             const known = new Set(
               this.entries
                 .filter(
@@ -579,17 +469,10 @@ export class PluginMarket {
         )
       )
         throw new Error(`Release withdrawn or changed: ${entry.manifest.id}`);
-    } else if (
-      !this.entries.some(
-        (item) =>
-          item.manifest.id === entry.manifest.id &&
-          item.sha256 === entry.sha256,
-      )
-    )
-      throw new Error("Signed catalog changed; review again");
+    } else throw new Error("Release repository required; refresh and review again");
     return (await this.admit(
       await this.entryBytes(entry),
-      entry.repository ? `github:${entry.repository}` : this.source.url,
+      `github:${entry.repository}`,
       entry,
       false,
       true,
@@ -652,7 +535,7 @@ export class PluginMarket {
         throw new Error("Plugin download checksum mismatch");
       await this.admit(
         bytes,
-        entry.repository ? `github:${entry.repository}` : this.source.url,
+        `github:${entry.repository}`,
         entry,
         !!entry.repository &&
           !!this.plugins
@@ -708,12 +591,12 @@ export class PluginMarket {
           platforms: entry.platforms,
         })
     )
-      throw new Error("Package compatibility does not match signed catalog");
+      throw new Error("Package compatibility does not match release metadata");
     if (
       entry &&
       JSON.stringify(value.manifest) !== JSON.stringify(entry.manifest)
     )
-      throw new Error("Package manifest does not match signed catalog");
+      throw new Error("Package manifest does not match release metadata");
     const sha = digest(bytes);
     const folder = join(this.root, "packages", value.manifest.id, sha);
     const staging = join(this.root, "staging", randomUUID());
@@ -825,8 +708,6 @@ export class PluginMarket {
     const repository = repositoryName(input);
     const entries = await githubReleaseEntries(repository, this.request);
     await this.configure({
-      url: "https://api.github.com/search/repositories?q=topic%3Amodera-plugin",
-      publicKey: "",
       mode: "github",
       autoUpdate: this.source.autoUpdate ?? true,
       repositories: [
@@ -848,7 +729,8 @@ export class PluginMarket {
         for (const repo of await discoverGithubPlugins(this.request))
           repositories.add(repo);
       } catch (cause) {
-        errors.push(String(cause));
+        if (!repositories.size) errors.push(String(cause));
+        else console.warn("[PluginMarket] optional repository discovery unavailable", String(cause));
       }
       const entries: PluginMarketEntry[] = [];
       const list = [...repositories].slice(0, 100);
@@ -881,15 +763,8 @@ export class PluginMarket {
     });
   }
   private async entryBytes(entry: PluginMarketEntry) {
-    const bytes =
-      entry.repository && entry.assetApiUrl
-        ? await githubAssetDownload(
-            entry.url,
-            entry.assetApiUrl,
-            entry.bytes,
-            this.request,
-          )
-        : await download(entry.url, entry.bytes, this.loopback, this.request);
+    if (!entry.repository) throw new Error("Release repository required");
+    const bytes = entry.assetApiUrl ? await githubAssetDownload(entry.url, entry.assetApiUrl, entry.bytes, this.request) : await download(entry.url, entry.bytes, false, this.request);
     if (bytes.length !== entry.bytes || digest(bytes) !== entry.sha256)
       throw new Error("Plugin download checksum mismatch");
     return bytes;
@@ -1020,6 +895,7 @@ export class PluginMarket {
               hostCompatibilityIssues(value.entry.manifest).length
             )
               throw new Error("Queued installation is incompatible");
+            if (!value.entry.repository) throw new Error("Queued release repository required; cancel and reinstall from GitHub");
             if (value.entry.repository) {
               const published = await githubReleaseEntries(
                 value.entry.repository,

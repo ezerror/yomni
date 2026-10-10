@@ -157,12 +157,11 @@ async function setup(packs = [board, role, interaction]) {
     false,
     undefined,
     request,
+    0,
   );
   await market.initialize();
   await market.configure({
     mode: "github",
-    url: "https://api.github.com/search/repositories?q=topic%3Amodera-plugin",
-    publicKey: "",
     repositories: packs.map((item) => item.entry.repository!),
     autoUpdate: false,
   });
@@ -426,6 +425,7 @@ it("stages the entire group when an update is active and applies it with permiss
     false,
     undefined,
     f.request,
+    0,
   );
   await market.initialize();
   await reboot.initialize(() => market.applyPending());
@@ -482,6 +482,7 @@ it.each(["tamper", "withdraw"])(
       false,
       undefined,
       f.request,
+      0,
     );
     await market.initialize();
     await reboot.initialize(() => market.applyPending());
@@ -497,9 +498,8 @@ it("does not apply an installation plan after the market authority changes", asy
   const f = await setup();
   const plan = await f.select();
   await f.market.configure({
-    url: "",
-    publicKey: "",
-    mode: "signed",
+    mode: "github",
+    repositories: ["other/plugin-market"],
     autoUpdate: false,
   });
   await expect(f.market.confirmInstall(plan.token)).rejects.toThrow(

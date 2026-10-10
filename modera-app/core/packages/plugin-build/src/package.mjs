@@ -7,12 +7,7 @@ import { execFileSync } from "node:child_process";
 import { readFile, writeFile, mkdir, readdir, lstat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { gzipSync } from "node:zlib";
-import {
-  createHash,
-  sign,
-  createPrivateKey,
-  createPublicKey,
-} from "node:crypto";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const [command = "help", target, ...args] = process.argv.slice(2);
@@ -22,7 +17,7 @@ if (
   target.startsWith("-")
 ) {
   console.log(
-    "modera-plugin pack <directory> [--out release]\nmodera-plugin release <directory> [--repo OWNER/REPO] [--tag vX] [--publish] [--key /path/private.pem]",
+    "modera-plugin pack <directory> [--out release]\nmodera-plugin release <directory> [--repo OWNER/REPO] [--tag vX] [--publish]",
   );
   process.exit(command === "help" || command === "--help" ? 0 : 1);
 }
@@ -73,14 +68,7 @@ const base = option(
 );
 if (base && new URL(base).protocol !== "https:")
   throw new Error("Public downloads require HTTPS");
-const keyPath = option("--key", "");
-const key = keyPath
-  ? createPrivateKey(await readFile(resolve(keyPath)))
-  : undefined;
-if (key && key.asymmetricKeyType !== "ed25519")
-  throw new Error("Use an Ed25519 signing key");
-if (key && !base)
-  throw new Error("Signing requires --repo and --tag, or --base-url");
+if (args.includes("--key")) throw new Error("--key has been removed; publish a GitHub repository release instead.");
 if (command === "release" && !base)
   throw new Error("Release needs a GitHub origin, --repo, or --base-url.");
 if (args.includes("--publish") && (command !== "release" || !repo || !tag))
@@ -203,42 +191,11 @@ await writeFile(
   ),
 );
 producedAssets.push("plugin-release.json");
-if (key) {
-  const payload = Buffer.from(JSON.stringify(catalog));
-  await writeFile(
-    join(output, "catalog.json"),
-    JSON.stringify({
-      payload: payload.toString("base64"),
-      signature: sign(null, payload, key).toString("base64"),
-    }),
-  );
-  const publicKey = createPublicKey(key)
-    .export({ type: "spki", format: "pem" })
-    .toString();
-  const url = repo
-    ? `https://github.com/${repo}/releases/latest/download/catalog.json`
-    : new URL("catalog.json", base).href;
-  await writeFile(
-    join(output, "market-source.json"),
-    JSON.stringify({ url, publicKey }, null, 2),
-  );
-  console.log(
-    `Signed catalog and ${entries.length} packages ready in ${output}`,
-  );
-} else {
-  await writeFile(
-    join(output, "catalog.preview.json"),
-    JSON.stringify(catalog, null, 2),
-  );
-  console.log(
-    `${entries.length} packages and release metadata ready in ${output}. No signing key required for repository releases.`,
-  );
-}
+await writeFile(join(output, "catalog.preview.json"), JSON.stringify(catalog, null, 2));
+console.log(`${entries.length} packages and release metadata ready in ${output}.`);
 
 if (args.includes("--publish")) {
-  const assets = key
-    ? [...producedAssets, "catalog.json", "market-source.json"]
-    : producedAssets;
+  const assets = producedAssets;
   const commit = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: pluginDirectory,
     encoding: "utf8",
