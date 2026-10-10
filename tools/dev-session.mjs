@@ -58,6 +58,7 @@ const core = await prepareBundledPackages(
   join(profile, "core-plugins"),
   {
     gh,
+    cacheDirectory: join(artifacts, "bundled-package-cache"),
     packageDirectory: process.env.MODERA_BUNDLED_PACKAGES_DIR,
     hostVersion: pkg.version,
   },

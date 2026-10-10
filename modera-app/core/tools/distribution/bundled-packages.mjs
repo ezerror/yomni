@@ -56,12 +56,25 @@ export async function prepareBundledPackages(
   try {
     for (const item of lock.plugins) {
       let bytes;
+      const cachePath = options.cacheDirectory
+        ? join(options.cacheDirectory, `${item.sha256}.moderax`)
+        : undefined;
+      if (!options.packageDirectory && cachePath) {
+        try {
+          const cached = await lockedFile(cachePath, item.bytes);
+          if (hash(cached) === item.sha256) bytes = cached;
+        } catch (error) {
+          if (error.code !== "ENOENT" && error.code !== undefined) throw error;
+        }
+      }
       if (options.packageDirectory) {
         bytes = await lockedFile(
           join(options.packageDirectory, item.asset),
           item.bytes,
         );
-      } else if (item.private) {
+      } else if (bytes) {
+        // Cached archives still pass all identity and compatibility checks below.
+      } else if (item.private || (options.gh && !options.request)) {
         const download = join(staging, "downloads", item.directory);
         await mkdir(download, { recursive: true });
         await exec(
@@ -77,7 +90,7 @@ export async function prepareBundledPackages(
             "--dir",
             download,
           ],
-          { maxBuffer: 1024 * 1024 },
+          { maxBuffer: 1024 * 1024, timeout: 120_000, windowsHide: true },
         );
         bytes = await lockedFile(join(download, item.asset), item.bytes);
       } else {
@@ -125,6 +138,16 @@ export async function prepareBundledPackages(
         !value.compatibility.platforms.includes(platform)
       ) {
         throw new Error("Bundled plugin platform incompatible");
+      }
+      if (cachePath && !options.packageDirectory) {
+        await mkdir(dirname(cachePath), { recursive: true });
+        const temporary = `${cachePath}.${randomUUID()}.tmp`;
+        try {
+          await writeFile(temporary, bytes, { flag: "wx" });
+          await rename(temporary, cachePath);
+        } finally {
+          await rm(temporary, { force: true });
+        }
       }
       const root = join(staging, item.directory);
       for (const [path, content] of Object.entries(value.files)) {

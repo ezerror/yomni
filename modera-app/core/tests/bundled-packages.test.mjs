@@ -143,3 +143,39 @@ it("downloads public packages anonymously and refreshes an existing development 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("reuses verified cached archives offline and redownloads corrupt cache", async () => {
+  const { root, bytes, entry } = await fixture();
+  try {
+    let requests = 0;
+    const options = {
+      cacheDirectory: join(root, "cache"),
+      request: async () => {
+        requests++;
+        return new Response(bytes);
+      },
+    };
+    const lock = join(root, "lock.json"),
+      target = join(root, "plugins");
+    await prepareBundledPackages(lock, target, options);
+    await prepareBundledPackages(lock, target, {
+      ...options,
+      request: async () => {
+        throw new Error("offline");
+      },
+    });
+    expect(requests).toBe(1);
+    await writeFile(
+      join(root, "cache", `${entry.sha256}.moderax`),
+      Buffer.alloc(bytes.length),
+    );
+    await prepareBundledPackages(lock, target, options);
+    expect(requests).toBe(2);
+    expect(
+      JSON.parse(await readFile(join(target, "example/plugin.json"), "utf8"))
+        .id,
+    ).toBe(entry.id);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
