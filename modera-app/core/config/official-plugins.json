@@ -149,7 +149,7 @@
     {
       "id": "modera.filesystem",
       "directory": "filesystem",
-      "repository": "modera-ai/plugin-workspace"
+      "repository": "modera-ai/plugin-filesystem"
     },
     {
       "id": "modera.worktree",

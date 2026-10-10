@@ -37,12 +37,12 @@
     {
       "id": "modera.filesystem",
       "directory": "filesystem",
-      "version": "0.4.0",
-      "repository": "modera-ai/plugin-workspace",
-      "tag": "v0.4.0",
-      "asset": "modera.filesystem-0.4.0-db6d54e4cca3.moderax",
-      "sha256": "db6d54e4cca307ffe8f7c888c5f42d7101110878c17ccbf845bb2cdae9e9fd0d",
-      "bytes": 3360677,
+      "version": "0.4.1",
+      "repository": "modera-ai/plugin-filesystem",
+      "tag": "v0.4.1",
+      "asset": "modera.filesystem-0.4.1-b8834c4c20a8.moderax",
+      "sha256": "b8834c4c20a82b644fbd1a3eb931e18ee8b838d20d4e84c8d117a77a79d9f1f6",
+      "bytes": 3360931,
       "private": false
     },
     {
