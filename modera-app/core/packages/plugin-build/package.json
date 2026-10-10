@@ -8,7 +8,8 @@
   },
   "bin": {
     "modera-plugin-build": "./dist/build.mjs",
-    "modera-plugin": "./dist/package.mjs"
+    "modera-plugin": "./dist/package.mjs",
+    "modera-plugin-dev": "./dist/dev.mjs"
   },
   "exports": {
     ".": {

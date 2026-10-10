@@ -141,3 +141,11 @@ await build({
   tsconfig: join(root, "tsconfig.json"),
   logLevel: "silent",
 });
+
+for (const file of ["dev.mjs", "dev-compile.mjs"])
+  await cp(join(tool, "src", file), join(tool, "dist", file));
+await mkdir(join(root, "artifacts"), { recursive: true });
+await writeFile(
+  join(root, "artifacts/devkit-state.json"),
+  JSON.stringify({ revision: Date.now() }),
+);

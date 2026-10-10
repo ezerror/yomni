@@ -72,6 +72,7 @@ const pkg = {
   private: true,
   type: "module",
   scripts: {
+    dev: "node tools/modera-dev.mjs",
     build: "modera-plugin-build .",
     check: "tsc --noEmit",
     pack: "modera-plugin pack .",

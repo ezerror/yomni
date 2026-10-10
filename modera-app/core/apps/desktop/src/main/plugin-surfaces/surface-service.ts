@@ -19,7 +19,7 @@ import type {
 } from "@modera/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ConversationService } from "../services/conversation-service";
-import { createFrontendView } from "./create-frontend-view";
+import { createFrontendView, replaceDevelopmentFrontendAssets } from "./create-frontend-view";
 import { ResizeGuideService } from "./resize-guide";
 import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
@@ -68,6 +68,19 @@ export interface Surface {
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
   private nativeRequests = new NativeConversationRequests();
+  reloadDevelopmentViews(owners: readonly string[]): void {
+    for (const entry of this.entries.values()) {
+      if (!owners.includes(entry.owner) || entry.view.webContents.isDestroyed()) continue;
+      const settings = "kind" in entry.request;
+      const descriptor = settings
+        ? this.plugins.settingsList(entry.projectId || null).find(item => item.id === entry.request.id)
+        : this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id);
+      if (!descriptor?.frontend) continue;
+      replaceDevelopmentFrontendAssets(entry.owner, entry.projectId, this.plugins.frontend(entry.owner, entry.projectId, descriptor.frontend, settings));
+      entry.view.webContents.reloadIgnoringCache();
+    }
+  }
+
   private frontendChanged(entry: Surface): void {
     if (entry.composerFrame) {
       if (!entry.parent.isDestroyed()) entry.parent.webContents.send("surfaces:frontend-changed", entry.id);

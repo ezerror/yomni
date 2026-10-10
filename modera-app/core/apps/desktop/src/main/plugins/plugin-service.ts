@@ -72,6 +72,7 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  readonly development?: boolean;
   readonly removableDirectories?: readonly string[];
   /** Previous releases shipped these optional directory names; adopt retained files into user storage. */
   readonly optionalDirectories?: readonly string[];
@@ -95,6 +96,15 @@ export interface PluginServiceOptions {
 
 export class PluginService {
   notifications?: import("../notifications/notification-service").NotificationService;
+  private readonly development = new Map<
+    string,
+    {
+      owner: string;
+      source: PluginSource;
+      original?: PluginSource | undefined;
+      origin?: "bundled" | "installed" | undefined;
+    }
+  >();
   private readonly pendingUninstallRefresh = new Set<string>();
   scheduling:
     import("./scheduling-extension").PluginSchedulingHostApi | undefined;
@@ -1004,6 +1014,7 @@ export class PluginService {
     return new TextDecoder().decode(asset.body);
   }
   private isGranted(id: string, source: PluginSource): boolean {
+    if (this.development.get(id)?.source === source) return true;
     if (
       this.prefs.pendingCompositionDisable?.includes(id) ||
       this.prefs.pendingGrantRevocation?.includes(id) ||
@@ -1072,6 +1083,24 @@ export class PluginService {
         return { ...layer, config: this.config.scope(projectId) };
       return layer;
     });
+    if (this.development.size)
+      withConfig.push({
+        level: "overlay",
+        path: "development bridge",
+        document: {
+          version: 1,
+          profiles: {
+            [this.profile]: {
+              plugins: Object.fromEntries(
+                [...this.development.keys()].map((id) => [
+                  id,
+                  { enabled: true },
+                ]),
+              ),
+            },
+          },
+        },
+      });
     const fields = Object.fromEntries(
       [...this.sources].map(([id, source]) => [
         id,
@@ -1213,6 +1242,118 @@ export class PluginService {
       .list()
       .filter((entry) => this.runtime.available(entry.ownerPluginId, projectId))
       .map((entry) => entry.contribution);
+  }
+  /** Transient development overrides never enter installed preferences or the grant ledger. */
+  deployDevelopment(
+    owner: string,
+    sources: readonly PluginSource[],
+  ): Promise<void> {
+    return this.serialize(async () => {
+      if (!this.options.development)
+        throw new Error("Development bridge is disabled");
+      if (
+        !sources.length ||
+        new Set(sources.map((source) => source.manifest.id)).size !==
+          sources.length
+      )
+        throw new Error("Invalid development batch");
+      for (const source of sources) {
+        const id = source.manifest.id;
+        if (
+          this.pendingUninstallRefresh.has(id) ||
+          this.uninstallAwaitingRuntimeRemoval(id) ||
+          this.prefs.pendingConfigCleanup?.includes(id) ||
+          this.prefs.pendingGrantRevocation?.includes(id) ||
+          this.prefs.pendingCompositionDisable?.includes(id)
+        )
+          throw new Error(
+            "Finish pending plugin cleanup before connecting development: " +
+              id,
+          );
+        const current = this.development.get(source.manifest.id);
+        if (current && current.owner !== owner)
+          throw new Error(
+            "Plugin is connected to another developer session: " +
+              source.manifest.id,
+          );
+      }
+      const before = new Map(this.development);
+      const originals = new Map(
+        sources.map((source) => [
+          source.manifest.id,
+          {
+            source: this.sources.get(source.manifest.id),
+            origin: this.origins.get(source.manifest.id),
+          },
+        ]),
+      );
+      try {
+        for (const source of [...sources].reverse())
+          await this.runtime.remove(source.manifest.id);
+        for (const source of sources) {
+          const id = source.manifest.id;
+          const previous = this.development.get(id);
+          this.development.set(id, {
+            owner,
+            source,
+            ...(previous
+              ? { original: previous.original, origin: previous.origin }
+              : {
+                  original: originals.get(id)?.source,
+                  origin: originals.get(id)?.origin,
+                }),
+          });
+          this.sources.delete(id);
+          this.origins.delete(id);
+          this.register(source, "installed");
+        }
+        await this.refresh();
+        await this.reconcile();
+        for (const source of sources) {
+          const state = this.list(
+            this.options.projects?.()[0]?.id ?? "",
+          ).plugins.find((item) => item.manifest.id === source.manifest.id);
+          if (state?.state !== "active")
+            throw new Error(
+              `Development activation failed: ${source.manifest.id}: ${state?.error ?? state?.issues?.join("; ") ?? state?.state}`,
+            );
+        }
+        for (const source of sources)
+          this.notify({ owner: source.manifest.id, codeChanged: true });
+      } catch (cause) {
+        for (const source of [...sources].reverse())
+          await this.runtime.remove(source.manifest.id);
+        this.development.clear();
+        for (const [id, record] of before) this.development.set(id, record);
+        for (const [id, previous] of originals) {
+          this.sources.delete(id);
+          this.origins.delete(id);
+          if (previous.source)
+            this.register(previous.source, previous.origin ?? "installed");
+        }
+        await this.refresh();
+        await this.reconcile();
+        throw cause;
+      }
+    });
+  }
+  detachDevelopment(owner: string): Promise<void> {
+    return this.serialize(async () => {
+      const entries = [...this.development].filter(
+        ([, entry]) => entry.owner === owner,
+      );
+      for (const [id] of entries.reverse()) await this.runtime.remove(id);
+      for (const [id, entry] of entries) {
+        this.development.delete(id);
+        this.sources.delete(id);
+        this.origins.delete(id);
+        if (entry.original)
+          this.register(entry.original, entry.origin ?? "installed");
+      }
+      await this.refresh();
+      await this.reconcile();
+      for (const [id] of entries) this.notify({ owner: id, codeChanged: true });
+    });
   }
   importDirectory(
     directory: string,
@@ -1509,6 +1650,10 @@ export class PluginService {
     if (record.version !== source.manifest.version)
       throw new Error("Package record version mismatch");
     const id = source.manifest.id;
+    if (this.development.has(id))
+      throw new Error(
+        "Disconnect the development plugin before installing an update",
+      );
     if (this.pendingUninstallRefresh.has(id))
       throw new HostError(
         "INVALID_STATE",
@@ -1805,6 +1950,10 @@ export class PluginService {
    */
   uninstall(id: string): Promise<void> {
     return this.serialize(async () => {
+      if (this.development.has(id))
+        throw new Error(
+          "Disconnect the development plugin before uninstalling",
+        );
       if (this.pendingUninstallRefresh.has(id)) {
         await this.finishUninstallWithFeedback(id);
         return;

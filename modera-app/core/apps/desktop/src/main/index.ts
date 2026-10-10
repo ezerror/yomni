@@ -1,3 +1,4 @@
+import { startDevelopmentBridge } from "./plugins/development-bridge";
 import { configureImageArtifacts } from "./plugins/image-generation";
 import { modelEfforts } from "@modera/model-catalog";
 import {
@@ -282,6 +283,7 @@ app.whenReady().then(async () => {
       // Plugins are discovered from disk, never imported by the host. In a
       // packaged build the same directories are shipped as resources.
       ...distributionPaths(app.isPackaged, process.resourcesPath, __dirname),
+      development: !app.isPackaged && !!process.env.MODERA_DEV_BRIDGE_DIR,
       bundledSkills: [
         await localSkillSource(
           app.isPackaged
@@ -1112,6 +1114,30 @@ app.whenReady().then(async () => {
   await projectRemoval.replayPending();
   registerProjectIpc(projects, plugins, projectRemoval);
   createWindow();
+  if (!app.isPackaged && process.env.MODERA_DEV_BRIDGE_DIR) {
+    const closeBridge = await startDevelopmentBridge({
+      directory: process.env.MODERA_DEV_BRIDGE_DIR,
+      plugins,
+      confirm: async (manifests) =>
+        (
+          await dialog.showMessageBox({
+            type: "question",
+            title: "连接开发插件",
+            message: "允许这些本地插件在开发版运行？",
+            detail: manifests
+              .map((m) => `${m.id}\n权限：${m.permissions.join(", ") || "无"}`)
+              .join("\n\n"),
+            buttons: ["连接", "取消"],
+            defaultId: 0,
+            cancelId: 1,
+          })
+        ).response === 0,
+      reload: (ids) => surfaces.reloadDevelopmentViews(ids),
+    });
+    app.once("before-quit", () => {
+      void closeBridge();
+    });
+  }
   market.start();
   app.once("before-quit", () => market.stop());
 

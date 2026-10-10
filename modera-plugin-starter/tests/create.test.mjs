@@ -16,6 +16,8 @@ test("creates an independent package and never overwrites an existing target", a
     assert.equal(manifest.id, "author.example");
     assert.equal(manifest.activationScope, "scoped");
     assert.equal(pkg.scripts.pack, "modera-plugin pack .");
+    assert.equal(pkg.scripts.dev, "node tools/modera-dev.mjs");
+    assert.match(await readFile(join(target, "tools/modera-dev.mjs"), "utf8"), /startPluginDev/);
     assert.ok(Object.values(pkg.devDependencies).every(value => !value.includes("../")));
     await writeFile(join(target, "keep.txt"), "original");
     assert.throws(() => execFileSync(process.execPath, [cli, target], { stdio: "pipe" }));

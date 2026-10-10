@@ -7,13 +7,19 @@ interface Assets {
   entry: string;
   read(path: string): Promise<{ body: Uint8Array; mime: string }>;
 }
-const assetSessions = new Map<string, { assets: Assets; requests: number; bytes: number; pending: number }>();
+const assetSessions = new Map<
+  string,
+  { assets: Assets; requests: number; bytes: number; pending: number }
+>();
 export async function createFrontendView(
   owner: string,
   projectId: string,
   assets: Assets,
 ): Promise<{ view: WebContentsView; url: string }> {
-  const storageId = `p${createHash("sha256").update(JSON.stringify([owner, projectId])).digest("hex").slice(0, 24)}`;
+  const storageId = `p${createHash("sha256")
+    .update(JSON.stringify([owner, projectId]))
+    .digest("hex")
+    .slice(0, 24)}`;
   const origin = `df-plugin-ui://${storageId}`;
   const url = `${origin}/${assets.entry}`;
   const existingState = assetSessions.get(storageId);
@@ -39,28 +45,34 @@ export async function createFrontendView(
       callback({ cancel: true });
     }
   });
-  if (!existingState) await partition.protocol.handle("df-plugin-ui", async (request) => {
-    if (++state.requests > 256 || state.bytes > 32 * 1024 * 1024 || state.pending >= 4)
-      return new Response("Asset budget exceeded", { status: 429 });
-    state.pending++;
-    try {
-      const asset = await state.assets.read(assetPath(request.url, origin));
-      state.bytes += asset.body.byteLength;
-      if (state.bytes > 32 * 1024 * 1024) throw new Error("Asset budget exceeded");
-      return new Response(new Uint8Array(asset.body), {
-        headers: {
-          "Content-Type": asset.mime,
-          "Content-Security-Policy": surfaceCsp,
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": "no-store",
-        },
-      });
-    } catch {
-      return new Response("Frontend asset unavailable", { status: 404 });
-    } finally {
-      state.pending--;
-    }
-  });
+  if (!existingState)
+    await partition.protocol.handle("df-plugin-ui", async (request) => {
+      if (
+        ++state.requests > 256 ||
+        state.bytes > 32 * 1024 * 1024 ||
+        state.pending >= 4
+      )
+        return new Response("Asset budget exceeded", { status: 429 });
+      state.pending++;
+      try {
+        const asset = await state.assets.read(assetPath(request.url, origin));
+        state.bytes += asset.body.byteLength;
+        if (state.bytes > 32 * 1024 * 1024)
+          throw new Error("Asset budget exceeded");
+        return new Response(new Uint8Array(asset.body), {
+          headers: {
+            "Content-Type": asset.mime,
+            "Content-Security-Policy": surfaceCsp,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+          },
+        });
+      } catch {
+        return new Response("Frontend asset unavailable", { status: 404 });
+      } finally {
+        state.pending--;
+      }
+    });
   try {
     const view = new WebContentsView({
       webPreferences: {
@@ -90,5 +102,23 @@ export async function createFrontendView(
     return { view, url };
   } catch (cause) {
     throw cause;
+  }
+}
+
+/** Replace the captured asset reader when a development source changes. */
+export function replaceDevelopmentFrontendAssets(
+  owner: string,
+  projectId: string,
+  assets: Assets,
+): void {
+  const storageId = `p${createHash("sha256")
+    .update(JSON.stringify([owner, projectId]))
+    .digest("hex")
+    .slice(0, 24)}`;
+  const state = assetSessions.get(storageId);
+  if (state) {
+    state.assets = assets;
+    state.requests = 0;
+    state.bytes = 0;
   }
 }

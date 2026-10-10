@@ -11,7 +11,7 @@ afterEach(async () => {
   for (const root of roots.splice(0))
     await rm(root, { recursive: true, force: true });
 });
-async function setup(activationScope?: "global" | "scoped") {
+async function setup(activationScope?: "global" | "scoped", development = false) {
   const root = await mkdtemp(join(tmpdir(), "modera-plugin-test-"));
   roots.push(root);
   const directory = join(root, "plugin");
@@ -41,7 +41,7 @@ async function setup(activationScope?: "global" | "scoped") {
     join(root, "storage"),
     registry,
     [],
-    { projects: () => projects },
+    { projects: () => projects, development },
   );
   await service.initialize();
   return { root, directory, manifest, service, registry, projects };
@@ -625,4 +625,34 @@ it("uninstalls optional development plugins persistently without deleting source
   await core.initialize();
   await expect(core.uninstall("example.local")).rejects.toThrow("Core plugins");
   await core.close();
+});
+
+describe("development plugin overrides", () => {
+  it("rejects development injection by default", async () => {
+    const { service, directory } = await setup();
+    try { await expect(service.deployDevelopment("client", [await localPluginSource(directory)])).rejects.toThrow("disabled"); }
+    finally { await service.close(); }
+  });
+  it("reloads, rolls back failed activation, and restores the installed source without persisting development grants", async () => {
+    const { service, directory, root, manifest } = await setup("global", true);
+    await service.importDirectory(directory);
+    await service.setEnabled(manifest.id, null, true);
+    const before = await readFile(join(root, "prefs.json"), "utf8");
+    async function candidate(name: string, broken = false) {
+      const folder = join(root, name); await mkdir(folder);
+      await writeFile(join(folder, "plugin.json"), JSON.stringify({ ...manifest, name, tools: [] }));
+      await writeFile(join(folder, "index.cjs"), broken ? "exports.activate = async () => { throw new Error('broken activation'); };" : "exports.activate = async () => ({});");
+      return localPluginSource(folder);
+    }
+    try {
+      await service.deployDevelopment("client", [await candidate("first")]);
+      expect(service.list("one").plugins.find(p => p.manifest.id === manifest.id)?.manifest.name).toBe("first");
+      await expect(service.deployDevelopment("other", [await candidate("other")])).rejects.toThrow("another developer");
+      await expect(service.deployDevelopment("client", [await candidate("broken", true)])).rejects.toThrow("Development activation failed");
+      expect(service.list("one").plugins.find(p => p.manifest.id === manifest.id)).toMatchObject({ state: "active", manifest: { name: "first" } });
+      await service.detachDevelopment("client");
+      expect(service.list("one").plugins.find(p => p.manifest.id === manifest.id)).toMatchObject({ state: "active", manifest: { name: "Local" } });
+      expect(await readFile(join(root, "prefs.json"), "utf8")).toBe(before);
+    } finally { await service.close(); }
+  });
 });

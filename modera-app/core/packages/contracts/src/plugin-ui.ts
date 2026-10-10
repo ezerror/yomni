@@ -2,9 +2,27 @@ import type { PluginPermission, ToolContext } from "./plugins";
 
 /** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
 export type PluginUiNode =
-  | { type: "configuration-link"; label: string; value?: string; action: string; icon?: "branch" | "environment" }
-  | { type: "toggle"; label: string; checked: boolean; action: string; disabled?: boolean; description?: string }
-  | { type: "table"; caption?: string; columns: readonly string[]; rows: readonly (readonly string[])[] }
+  | {
+      type: "configuration-link";
+      label: string;
+      value?: string;
+      action: string;
+      icon?: "branch" | "environment";
+    }
+  | {
+      type: "toggle";
+      label: string;
+      checked: boolean;
+      action: string;
+      disabled?: boolean;
+      description?: string;
+    }
+  | {
+      type: "table";
+      caption?: string;
+      columns: readonly string[];
+      rows: readonly (readonly string[])[];
+    }
   | { type: "skill-import"; label: string; path: string }
   | {
       type: "conversation-link";
@@ -117,7 +135,21 @@ export type PluginUiNode =
 
 export interface PluginUiView {
   /** Read-only content presence for a host-owned conversation workbench empty state. */
-  conversationView?: { hasContent: boolean; workspaceKey?: string; composerDrafts?: readonly { id: string; revision: number; reference: import("./composer").ComposerContextReference; consumedReferences?: readonly import("./composer").ComposerConsumedReference[] }[]; followupContexts?: readonly { sessionId: string; messageId: string; reference: import("./composer").ComposerContextReference }[] };
+  conversationView?: {
+    hasContent: boolean;
+    workspaceKey?: string;
+    composerDrafts?: readonly {
+      id: string;
+      revision: number;
+      reference: import("./composer").ComposerContextReference;
+      consumedReferences?: readonly import("./composer").ComposerConsumedReference[];
+    }[];
+    followupContexts?: readonly {
+      sessionId: string;
+      messageId: string;
+      reference: import("./composer").ComposerContextReference;
+    }[];
+  };
   /** Readiness for the host-owned audio control; preparation stays plugin-owned. */
   audioInput?: {
     ready: boolean;
@@ -145,16 +177,46 @@ export interface PluginUiView {
 }
 export interface PluginUiDescriptor {
   /** Opt-in bounds for frontend or trusted renderer actions; legacy controls retain 4000 chars/5s. */
-  actionLimits?: { readonly maxValueChars: number; readonly timeoutMs?: number };
+  actionLimits?: {
+    readonly maxValueChars: number;
+    readonly timeoutMs?: number;
+  };
   /** Opt-in data bounds for frontend workbenches/panels and trusted tool/inline renderers. */
   viewLimits?: { readonly maxChars: number; readonly maxValues: number };
   /** Host-owned microphone control routed to a same-owner composer action. */
   audioInput?: { contributionId: string; prepareAction?: string };
   /** Full application workbench; its frontend owns optional sidebar and main content. */
-  workbench?: { title: string; icon?: "box" | "calendar" | "clock" | "files" | "network" | "waypoints" | "kanban"; order?: number; locales?: import("./localization").MetadataLocales };
+  workbench?: {
+    title: string;
+    icon?:
+      | "box"
+      | "calendar"
+      | "clock"
+      | "files"
+      | "network"
+      | "waypoints"
+      | "kanban";
+    order?: number;
+    locales?: import("./localization").MetadataLocales;
+  };
   /** Opt-in alternate view of the current native conversation. Workbench frontend only.
    * The host owns the view switch and passes the same project/session identity. */
-  conversationView?: { title: string; placement?: "conversation" | "workbench"; canvasOnly?: boolean; materials?: boolean; materialDropAction?: string; sessionMountAction?: string; nativeRequests?: boolean; nativeComposer?: boolean; draftCommitAction?: string; draftStageAction?: string; followupStageAction?: string; draftReferencesAction?: string; roleTasks?: boolean; locales?: import("./localization").MetadataLocales };
+  conversationView?: {
+    title: string;
+    placement?: "conversation" | "workbench";
+    canvasOnly?: boolean;
+    materials?: boolean;
+    materialDropAction?: string;
+    sessionMountAction?: string;
+    nativeRequests?: boolean;
+    nativeComposer?: boolean;
+    draftCommitAction?: string;
+    draftStageAction?: string;
+    followupStageAction?: string;
+    draftReferencesAction?: string;
+    roleTasks?: boolean;
+    locales?: import("./localization").MetadataLocales;
+  };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */
   stageId?: string;
   /** Plugin-owned immersive conversation presentation. */
@@ -256,11 +318,29 @@ export interface PluginUiContribution extends Omit<
   actions?: readonly string[];
   /** Host-only hooks for fresh native role tasks. No policy or owner comes from the renderer. */
   roleTasks?: {
-    catalog(request: PluginUiRequest, context: ToolContext): Promise<readonly { id: string; name: string; description: string }[]>;
-    start(input: { workspaceKey: string; roleId: string; content: string; selection: import("./models").ModelSelection; attachmentIds?: readonly string[]; contextMode?: "compiled"; contextInput?: string }, request: PluginUiRequest, context: ToolContext): Promise<import("./plugin-surface").NativeConversationReceipt>;
+    catalog(
+      request: PluginUiRequest,
+      context: ToolContext,
+    ): Promise<readonly { id: string; name: string; description: string }[]>;
+    start(
+      input: {
+        workspaceKey: string;
+        roleId: string;
+        content: string;
+        selection: import("./models").ModelSelection;
+        attachmentIds?: readonly string[];
+        contextMode?: "compiled";
+        contextInput?: string;
+      },
+      request: PluginUiRequest,
+      context: ToolContext,
+    ): Promise<import("./plugin-surface").NativeConversationReceipt>;
   };
   /** Real-time PTY binding; requires panel + terminal native capability. */
-  bindTerminal?(request: PluginUiRequest, context: ToolContext): import("./terminal").PluginTerminalPort;
+  bindTerminal?(
+    request: PluginUiRequest,
+    context: ToolContext,
+  ): import("./terminal").PluginTerminalPort;
   render(request: PluginUiRequest, context: ToolContext): Promise<PluginUiView>;
   act?(
     action: { id: string; value?: string },
@@ -269,6 +349,8 @@ export interface PluginUiContribution extends Omit<
   ): Promise<void>;
 }
 export interface PluginUiChange {
+  /** Host-only development code replacement; invalidates compiled renderer modules. */
+  codeChanged?: boolean;
   owner?: string;
   sessionId?: string;
 }
