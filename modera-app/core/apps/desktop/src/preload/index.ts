@@ -200,6 +200,8 @@ const api: DesktopApi = {
   },
   plugins: {
     market: {
+      installationProgress: () =>
+        ipcRenderer.invoke("plugins:market:installation-progress"),
       addRepository: (repository) =>
         ipcRenderer.invoke("plugins:market:add-repository", repository),
       cancelPending: () => ipcRenderer.invoke("plugins:market:cancel-pending"),

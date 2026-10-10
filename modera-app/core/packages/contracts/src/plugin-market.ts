@@ -20,7 +20,22 @@ export interface PluginMarketEntry {
   platforms: string[];
   notes: string;
 }
+export interface PluginInstallProgress {
+  id: string;
+  rootId: string;
+  phase:
+    | "queued"
+    | "downloading"
+    | "verifying"
+    | "installing"
+    | "completed"
+    | "failed";
+  received: number;
+  total: number;
+  error?: string;
+}
 export interface PluginMarketSnapshot {
+  installations?: PluginInstallProgress[];
   source: PluginMarketSource;
   entries: PluginMarketEntry[];
   fetchedAt?: string;
@@ -52,6 +67,7 @@ export interface PluginInstallPlan {
   restartRequired: boolean;
 }
 export interface PluginMarketApi {
+  installationProgress(): Promise<PluginInstallProgress[]>;
   planInstall(
     id: string,
     digest: string,

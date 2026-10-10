@@ -275,6 +275,9 @@ it("reviews the full set, grants it once, enables dependencies and blocks uninst
   expect(f.service.list("p").plugins).toHaveLength(0);
   await f.market.confirmInstall(plan.token);
   expect(
+    (await f.market.snapshot()).installations?.map((item) => item.phase),
+  ).toEqual(["completed", "completed", "completed"]);
+  expect(
     f.service
       .list("p")
       .plugins.every((item) => item.granted && item.state === "inactive"),
@@ -327,6 +330,11 @@ it("does not install any plugin when a later package download fails validation",
   const plan = await f.select();
   f.corrupt(board.entry.repository!);
   await expect(f.market.confirmInstall(plan.token)).rejects.toThrow("checksum");
+  expect(
+    (await f.market.snapshot()).installations?.every(
+      (item) => item.phase === "failed" && item.error?.includes("checksum"),
+    ),
+  ).toBe(true);
   expect(f.service.list("p").plugins).toHaveLength(0);
   expect(
     await readFile(join(f.root, "plugins.json"), "utf8").catch(() => "absent"),

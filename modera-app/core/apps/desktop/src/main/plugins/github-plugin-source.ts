@@ -78,13 +78,27 @@ export async function githubDownload(
   }
 }
 /** Public release assets avoid spending the anonymous API quota on each download. */
-export async function githubAssetDownload(publicUrl: string, apiUrl: string, limit: number, request: typeof fetch = fetch): Promise<Buffer> {
+export async function githubAssetDownload(
+  publicUrl: string,
+  apiUrl: string,
+  limit: number,
+  request: typeof fetch = fetch,
+  onProgress?: (received: number) => void,
+): Promise<Buffer> {
   const endpoint = apiPath(apiUrl);
-  const repo = endpoint.match(/^repos\/([^/]+\/[^/]+)\/releases\/assets\/[^/?]+$/)?.[1];
-  if (!repo || !publicUrl.startsWith(`https://github.com/${repo}/releases/download/`))
+  const repo = endpoint.match(
+    /^repos\/([^/]+\/[^/]+)\/releases\/assets\/[^/?]+$/,
+  )?.[1];
+  if (
+    !repo ||
+    !publicUrl.startsWith(`https://github.com/${repo}/releases/download/`)
+  )
     throw new Error("Invalid GitHub release asset address");
-  try { return await download(publicUrl, limit, false, request); }
-  catch { return githubDownload(apiUrl, limit, request, true); }
+  try {
+    return await download(publicUrl, limit, false, request, onProgress);
+  } catch {
+    return githubDownload(apiUrl, limit, request, true);
+  }
 }
 const asset = z.object({
   name: z.string(),
@@ -98,27 +112,25 @@ const release = z.object({
   prerelease: z.boolean(),
   assets: z.array(asset).max(100),
 });
-const releaseDocument = z
-    .object({
-      format: z.literal(1),
-      repository: z.string(),
-      tag: z.string(),
-      entries: z
-        .array(
-          z.object({
-            manifest: z.unknown(),
-            sha256: z.string().regex(/^[a-f0-9]{64}$/),
-            bytes: z.number().int().positive().max(PACKAGE_LIMIT),
-            url: z.string(),
-            minHostVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
-            maxHostVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
-            platforms: z.array(z.string()).min(1).max(12),
-            notes: z.string().max(6000),
-          }),
-        )
-        .max(100),
-    })
-;
+const releaseDocument = z.object({
+  format: z.literal(1),
+  repository: z.string(),
+  tag: z.string(),
+  entries: z
+    .array(
+      z.object({
+        manifest: z.unknown(),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/),
+        bytes: z.number().int().positive().max(PACKAGE_LIMIT),
+        url: z.string(),
+        minHostVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+        maxHostVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+        platforms: z.array(z.string()).min(1).max(12),
+        notes: z.string().max(6000),
+      }),
+    )
+    .max(100),
+});
 export async function githubReleaseEntries(
   repository: string,
   request: typeof fetch = fetch,
@@ -134,29 +146,61 @@ export async function githubReleaseEntries(
   // Historical releases still use the API when they differ from stable latest.
   let publicBytes: Buffer | undefined;
   try {
-    publicBytes = await download(`https://github.com/${repo}/releases/latest/download/plugin-release.json`, 2 * 1024 * 1024, false, request);
-  } catch { /* Private repositories and older release layouts use the authenticated API fallback. */ }
+    publicBytes = await download(
+      `https://github.com/${repo}/releases/latest/download/plugin-release.json`,
+      2 * 1024 * 1024,
+      false,
+      request,
+    );
+  } catch {
+    /* Private repositories and older release layouts use the authenticated API fallback. */
+  }
   if (publicBytes) {
-    const document = releaseDocument.parse(JSON.parse(publicBytes.toString("utf8")));
-    if (document.repository.toLowerCase() !== repo) throw new Error("Release repository or tag mismatch");
-    z.string().regex(/^v\d+\.\d+\.\d+$/).max(45).parse(document.tag);
+    const document = releaseDocument.parse(
+      JSON.parse(publicBytes.toString("utf8")),
+    );
+    if (document.repository.toLowerCase() !== repo)
+      throw new Error("Release repository or tag mismatch");
+    z.string()
+      .regex(/^v\d+\.\d+\.\d+$/)
+      .max(45)
+      .parse(document.tag);
     if (!tag || tag === document.tag) {
       const ids = new Set<string>();
-      return document.entries.map(item => {
+      return document.entries.map((item) => {
         const manifest = parsePluginManifest(item.manifest);
-        z.string().regex(/^\d+\.\d+\.\d+$/).max(40).parse(manifest.version);
+        z.string()
+          .regex(/^\d+\.\d+\.\d+$/)
+          .max(40)
+          .parse(manifest.version);
         const [owner] = repo.split("/");
         if (owner === "modera-ai") {
-          if (!manifest.id.startsWith("modera.") || repo !== `modera-ai/plugin-${manifest.id.slice(7)}`)
-            throw new Error("Official plugin identity does not match repository");
-        } else if (!manifest.id.startsWith(`${owner}.`) || manifest.id.startsWith("modera."))
+          if (
+            !manifest.id.startsWith("modera.") ||
+            repo !== `modera-ai/plugin-${manifest.id.slice(7)}`
+          )
+            throw new Error(
+              "Official plugin identity does not match repository",
+            );
+        } else if (
+          !manifest.id.startsWith(`${owner}.`) ||
+          manifest.id.startsWith("modera.")
+        )
           throw new Error("Plugin namespace must match its GitHub owner");
-        if (ids.has(manifest.id)) throw new Error("Duplicate plugin in release");
+        if (ids.has(manifest.id))
+          throw new Error("Duplicate plugin in release");
         ids.add(manifest.id);
         const url = new URL(item.url);
         const prefix = `https://github.com/${repo}/releases/download/${document.tag}/`;
         const name = item.url.slice(prefix.length);
-        if (!item.url.startsWith(prefix) || url.username || url.password || url.search || url.hash || !/^[a-zA-Z0-9._-]+\.moderax$/.test(name))
+        if (
+          !item.url.startsWith(prefix) ||
+          url.username ||
+          url.password ||
+          url.search ||
+          url.hash ||
+          !/^[a-zA-Z0-9._-]+\.moderax$/.test(name)
+        )
           throw new Error("Package must be an asset of the selected release");
         return { ...item, manifest, repository: repo, tag: document.tag };
       });
@@ -189,8 +233,17 @@ export async function githubReleaseEntries(
   )
     throw new Error("Missing plugin-release.json");
   const document = releaseDocument.parse(
-      JSON.parse((await githubAssetDownload(metadata.browser_download_url, metadata.url, 2 * 1024 * 1024, request)).toString("utf8")),
-    );
+    JSON.parse(
+      (
+        await githubAssetDownload(
+          metadata.browser_download_url,
+          metadata.url,
+          2 * 1024 * 1024,
+          request,
+        )
+      ).toString("utf8"),
+    ),
+  );
   if (
     document.repository.toLowerCase() !== repo ||
     document.tag !== latest.tag_name

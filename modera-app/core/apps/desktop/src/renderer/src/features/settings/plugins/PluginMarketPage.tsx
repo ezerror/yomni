@@ -97,6 +97,65 @@ export function PluginMarketPage({
     bytes < 1024 * 1024
       ? `${Math.max(1, Math.round(bytes / 1024))} KB`
       : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  useEffect(() => {
+    let disposed = false;
+    const timer = setInterval(() => {
+      void window.modera.plugins.market
+        .installationProgress()
+        .then((installations) => {
+          if (!disposed)
+            setCatalog((current) =>
+              current ? { ...current, installations } : current,
+            );
+        })
+        .catch(() => {});
+    }, 500);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, []);
+  const progressFor = (id: string) =>
+    catalog?.installations?.find((item) => item.id === id);
+  const activeInstall = catalog?.installations?.some(
+    (item) => !["completed", "failed"].includes(item.phase),
+  );
+  const renderProgress = (id: string) => {
+    const progress = progressFor(id);
+    if (!progress) return null;
+    const labels = {
+      queued: zh ? "等待下载" : "Queued",
+      downloading: zh ? "下载中" : "Downloading",
+      verifying: zh ? "校验中" : "Verifying",
+      installing: zh ? "安装中" : "Installing",
+      completed: zh ? "安装完成" : "Installed",
+      failed: zh ? "安装失败，可重试" : "Failed; retry",
+    };
+    return (
+      <div
+        className="market-install-progress"
+        role="status"
+        title={progress.error}
+      >
+        <span>
+          {labels[progress.phase]}
+          {progress.phase === "downloading"
+            ? ` · ${sizeLabel(progress.received)} / ${sizeLabel(progress.total)}`
+            : ""}
+        </span>
+        {!["completed", "failed"].includes(progress.phase) && (
+          <progress
+            max={progress.total || 1}
+            value={progress.phase === "queued" ? 0 : progress.received}
+            aria-label={labels[progress.phase]}
+          />
+        )}
+        {progress.error && (
+          <span className="market-install-error">{progress.error}</span>
+        )}
+      </div>
+    );
+  };
   const [history, setHistory] = useState<PluginPackageRecord[]>([]);
   const refresh = async (remote: boolean) => {
     setLoading(true);
@@ -146,7 +205,7 @@ export function PluginMarketPage({
     );
   });
   const install = (entry: PluginMarketEntry) => {
-    if (busy || installingId) return;
+    if (busy || installingId || activeInstall) return;
     setInstallingId(entry.manifest.id);
     void perform(async () => {
       setNotice("");
@@ -161,6 +220,7 @@ export function PluginMarketPage({
     const entry = plan.items.find(
       (item) => item.manifest.id === plan.rootId,
     )!.entry!;
+    setInstallPlan(undefined);
     setInstallingId(plan.rootId);
     void perform(async () => {
       await pluginMarketApi.confirmInstall(plan.token);
@@ -192,6 +252,8 @@ export function PluginMarketPage({
       item && version(entry.manifest.version, item.manifest.version) > 0;
     const disabled =
       loading ||
+      !!activeInstall ||
+      !!installingId ||
       !compatible(entry) ||
       (!!item && ((!item.package && item.origin !== "bundled") || !newer));
     if (item)
@@ -548,7 +610,7 @@ export function PluginMarketPage({
               {zh ? "为你的工作台添加新能力" : "Make your workspace your own"}
             </span>
           </div>
-          <CardGrid columns={2} className="market-grid">
+          <CardGrid className="market-grid">
             {entries.map((entry) => {
               const manifest = localizeMetadata(entry.manifest, i18n.language);
               return (
@@ -606,6 +668,7 @@ export function PluginMarketPage({
                   </div>
                   <CardContent>
                     v{manifest.version} · {sizeLabel(entry.bytes)}
+                    {renderProgress(manifest.id)}
                   </CardContent>
                   <CardFooter>
                     <span className="market-card-status">
@@ -636,12 +699,12 @@ export function PluginMarketPage({
               <Package size={20} />
               <span>
                 {updates
-                    ? zh
-                      ? "没有可用更新，点击刷新检查最新版本。"
-                      : "No updates. Refresh to check."
-                    : zh
-                      ? "暂无匹配插件，点击刷新获取目录。"
-                      : "No matches. Refresh the catalog."}
+                  ? zh
+                    ? "没有可用更新，点击刷新检查最新版本。"
+                    : "No updates. Refresh to check."
+                  : zh
+                    ? "暂无匹配插件，点击刷新获取目录。"
+                    : "No matches. Refresh the catalog."}
               </span>
             </DialogNotice>
           )}

@@ -17,6 +17,7 @@ import type {
   PluginPackageRecord,
   PluginInstallPlan,
   PluginManifest,
+  PluginInstallProgress,
 } from "@modera/contracts";
 import {
   HOST_CAPABILITIES,
@@ -88,6 +89,7 @@ export async function download(
   limit: number,
   loopback: boolean,
   request: typeof fetch,
+  onProgress?: (received: number) => void,
 ): Promise<Buffer> {
   const signal = AbortSignal.timeout(120_000);
   for (let redirect = 0; redirect < 6; redirect++) {
@@ -105,10 +107,15 @@ export async function download(
       continue;
     }
     if (!response.ok || !response.body) {
-      const exhausted = response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0";
+      const exhausted =
+        response.status === 403 &&
+        response.headers.get("x-ratelimit-remaining") === "0";
       const reset = Number(response.headers.get("x-ratelimit-reset"));
       await response.body?.cancel();
-      if (exhausted) throw new Error(`GitHub API 请求额度已耗尽 / rate limit exceeded (HTTP 403)${reset > 0 ? "; retry after " + new Date(reset * 1000).toISOString() : ""}`);
+      if (exhausted)
+        throw new Error(
+          `GitHub API 请求额度已耗尽 / rate limit exceeded (HTTP 403)${reset > 0 ? "; retry after " + new Date(reset * 1000).toISOString() : ""}`,
+        );
       throw new Error(`Download failed: HTTP ${response.status}`);
     }
     if (Number(response.headers.get("content-length")) > limit) {
@@ -125,6 +132,7 @@ export async function download(
         size += value.length;
         if (size > limit) throw new Error("Download too large");
         chunks.push(Buffer.from(value));
+        onProgress?.(size);
       }
     } finally {
       await reader.cancel();
@@ -139,6 +147,7 @@ export class PluginMarket {
   private fetchedAt: string | undefined;
   private error: string | undefined;
   private pending = false;
+  private installations = new Map<string, PluginInstallProgress>();
   private githubRefresh: Promise<void> | undefined;
   constructor(
     private root: string,
@@ -151,13 +160,21 @@ export class PluginMarket {
   ) {}
   async initialize() {
     try {
-      const fallback = this.defaults ? await readJson<Record<string, unknown>>(this.defaults, {}) : {};
-      const stored = await readJson<Record<string, unknown>>(join(this.root, "source.json"), fallback);
+      const fallback = this.defaults
+        ? await readJson<Record<string, unknown>>(this.defaults, {})
+        : {};
+      const stored = await readJson<Record<string, unknown>>(
+        join(this.root, "source.json"),
+        fallback,
+      );
       // Retired signed catalogs are never parsed or requested. Preserve update preferences.
-      const legacy = stored.mode !== "github" && ("url" in stored || "publicKey" in stored);
+      const legacy =
+        stored.mode !== "github" && ("url" in stored || "publicKey" in stored);
       this.source = marketSourceSchema.parse({
         mode: "github",
-        repositories: legacy ? fallback.repositories ?? [] : stored.repositories ?? fallback.repositories ?? [],
+        repositories: legacy
+          ? (fallback.repositories ?? [])
+          : (stored.repositories ?? fallback.repositories ?? []),
         autoUpdate: stored.autoUpdate ?? fallback.autoUpdate ?? true,
       });
       await writeJson(join(this.root, "source.json"), this.source);
@@ -177,14 +194,22 @@ export class PluginMarket {
       this.error = undefined;
     });
   }
+  installationProgress() {
+    return [...this.installations.values()].map((item) => ({ ...item }));
+  }
   async snapshot(refresh = false): Promise<PluginMarketSnapshot> {
-    if (refresh && (!this.fetchedAt || Date.now() - Date.parse(this.fetchedAt) >= this.refreshCooldownMs)) {
+    if (
+      refresh &&
+      (!this.fetchedAt ||
+        Date.now() - Date.parse(this.fetchedAt) >= this.refreshCooldownMs)
+    ) {
       this.githubRefresh ??= this.refreshGithub().finally(() => {
         this.githubRefresh = undefined;
       });
       await this.githubRefresh;
     }
     return {
+      installations: this.installationProgress(),
       source: this.source,
       entries: this.entries.map((entry) => ({
         ...entry,
@@ -370,86 +395,112 @@ export class PluginMarket {
         );
       const items = saved.plan.items.filter((item) => item.action !== "reuse");
       const prepared: Awaited<ReturnType<PluginMarket["prepareEntry"]>>[] = [];
+      this.installations.clear();
       for (const item of items)
-        prepared.push(await this.prepareEntry(item.entry!));
-      if (
-        saved.fingerprint !== this.fingerprint() ||
-        saved.source !== JSON.stringify(this.source)
-      )
-        throw new Error(
-          "Installed plugins changed during download; review a new plan",
-        );
-      // Re-resolve against the current graph before applying the exact reviewed set.
-      resolveInstallPlan(
-        saved.plan.items.find((item) => item.manifest.id === saved.plan.rootId)!
-          .entry!,
-        saved.plan.items.flatMap((item) => (item.entry ? [item.entry] : [])),
-        this.plugins.packageCandidates(),
-        (value) =>
-          compatible(
-            value,
-            this.hostVersion,
-            `${process.platform}-${process.arch}`,
-          ),
-      );
-      const approvals = saved.plan.items
-        .filter((item) => item.reviewRequired)
-        .map((item) => item.manifest);
-      if (saved.plan.restartRequired) {
-        const pending = await this.pendingUpdates();
-        const ids = new Set(saved.plan.items.map((item) => item.manifest.id));
-        if (pending.some((item) => ids.has(item.entry.manifest.id)))
-          throw new Error(
-            "A pending update overlaps this installation; restart before retrying",
-          );
-        const batchId = randomUUID();
-        const baseline = this.plugins
-          .packageCandidates()
-          .filter((item) => ids.has(item.manifest.id))
-          .map(({ manifest, repository, digest, granted }) => ({
-            manifest,
-            repository,
-            digest,
-            granted,
-          }))
-          .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
-        await writeJson(join(this.root, "pending.json"), [
-          ...pending,
-          ...prepared.map((item, i) => ({
-            folder: item.folder,
-            record: item.record,
-            entry: items[i]!.entry!,
-            automatic: false,
-            batchId,
-            approvals,
-            baseline,
-            batchIds: [...ids],
-            batchRoot: saved.plan.items.find(
-              (item) => item.manifest.id === saved.plan.rootId,
-            )!.entry!,
-          })),
-        ]);
-      } else {
-        await this.plugins.installPackages(
-          prepared,
-          approvals,
-          saved.fingerprint,
-        );
-      }
-      // History is auxiliary: a history write failure must not report a committed install as failed.
-      for (const item of prepared) {
-        try {
-          const records = await this.versions(item.manifest.id);
-          await writeJson(
-            join(this.root, "history", `${item.manifest.id}.json`),
-            [
-              { ...item.record, compatibility: item.compatibility },
-              ...records.filter((value) => value.digest !== item.record.digest),
-            ].slice(0, 20),
-          );
-        } catch (cause) {
-          this.error = `Installed; version history unavailable: ${String(cause)}`;
+        this.installations.set(item.manifest.id, {
+          id: item.manifest.id,
+          rootId: saved.plan.rootId,
+          phase: "queued",
+          received: 0,
+          total: item.entry!.bytes,
+        });
+      try {
+        for (const item of items) {
+          this.installations.get(item.manifest.id)!.phase = "downloading";
+          prepared.push(await this.prepareEntry(item.entry!));
         }
+        for (const progress of this.installations.values())
+          progress.phase = "installing";
+        if (
+          saved.fingerprint !== this.fingerprint() ||
+          saved.source !== JSON.stringify(this.source)
+        )
+          throw new Error(
+            "Installed plugins changed during download; review a new plan",
+          );
+        // Re-resolve against the current graph before applying the exact reviewed set.
+        resolveInstallPlan(
+          saved.plan.items.find(
+            (item) => item.manifest.id === saved.plan.rootId,
+          )!.entry!,
+          saved.plan.items.flatMap((item) => (item.entry ? [item.entry] : [])),
+          this.plugins.packageCandidates(),
+          (value) =>
+            compatible(
+              value,
+              this.hostVersion,
+              `${process.platform}-${process.arch}`,
+            ),
+        );
+        const approvals = saved.plan.items
+          .filter((item) => item.reviewRequired)
+          .map((item) => item.manifest);
+        if (saved.plan.restartRequired) {
+          const pending = await this.pendingUpdates();
+          const ids = new Set(saved.plan.items.map((item) => item.manifest.id));
+          if (pending.some((item) => ids.has(item.entry.manifest.id)))
+            throw new Error(
+              "A pending update overlaps this installation; restart before retrying",
+            );
+          const batchId = randomUUID();
+          const baseline = this.plugins
+            .packageCandidates()
+            .filter((item) => ids.has(item.manifest.id))
+            .map(({ manifest, repository, digest, granted }) => ({
+              manifest,
+              repository,
+              digest,
+              granted,
+            }))
+            .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
+          await writeJson(join(this.root, "pending.json"), [
+            ...pending,
+            ...prepared.map((item, i) => ({
+              folder: item.folder,
+              record: item.record,
+              entry: items[i]!.entry!,
+              automatic: false,
+              batchId,
+              approvals,
+              baseline,
+              batchIds: [...ids],
+              batchRoot: saved.plan.items.find(
+                (item) => item.manifest.id === saved.plan.rootId,
+              )!.entry!,
+            })),
+          ]);
+        } else {
+          await this.plugins.installPackages(
+            prepared,
+            approvals,
+            saved.fingerprint,
+          );
+        }
+        // History is auxiliary: a history write failure must not report a committed install as failed.
+        for (const item of prepared) {
+          try {
+            const records = await this.versions(item.manifest.id);
+            await writeJson(
+              join(this.root, "history", `${item.manifest.id}.json`),
+              [
+                { ...item.record, compatibility: item.compatibility },
+                ...records.filter(
+                  (value) => value.digest !== item.record.digest,
+                ),
+              ].slice(0, 20),
+            );
+          } catch (cause) {
+            this.error = `Installed; version history unavailable: ${String(cause)}`;
+          }
+        }
+        for (const progress of this.installations.values())
+          progress.phase = "completed";
+      } catch (cause) {
+        for (const progress of this.installations.values()) {
+          progress.phase = "failed";
+          progress.error = String(cause);
+        }
+        throw cause;
       }
     });
   }
@@ -469,7 +520,8 @@ export class PluginMarket {
         )
       )
         throw new Error(`Release withdrawn or changed: ${entry.manifest.id}`);
-    } else throw new Error("Release repository required; refresh and review again");
+    } else
+      throw new Error("Release repository required; refresh and review again");
     return (await this.admit(
       await this.entryBytes(entry),
       `github:${entry.repository}`,
@@ -730,7 +782,11 @@ export class PluginMarket {
           repositories.add(repo);
       } catch (cause) {
         if (!repositories.size) errors.push(String(cause));
-        else console.warn("[PluginMarket] optional repository discovery unavailable", String(cause));
+        else
+          console.warn(
+            "[PluginMarket] optional repository discovery unavailable",
+            String(cause),
+          );
       }
       const entries: PluginMarketEntry[] = [];
       const list = [...repositories].slice(0, 100);
@@ -764,7 +820,26 @@ export class PluginMarket {
   }
   private async entryBytes(entry: PluginMarketEntry) {
     if (!entry.repository) throw new Error("Release repository required");
-    const bytes = entry.assetApiUrl ? await githubAssetDownload(entry.url, entry.assetApiUrl, entry.bytes, this.request) : await download(entry.url, entry.bytes, false, this.request);
+    const progress = this.installations.get(entry.manifest.id);
+    const onProgress = (received: number) => {
+      if (progress) {
+        progress.received = received;
+        progress.phase = "downloading";
+      }
+    };
+    const bytes = entry.assetApiUrl
+      ? await githubAssetDownload(
+          entry.url,
+          entry.assetApiUrl,
+          entry.bytes,
+          this.request,
+          onProgress,
+        )
+      : await download(entry.url, entry.bytes, false, this.request, onProgress);
+    if (progress) {
+      progress.received = bytes.length;
+      progress.phase = "verifying";
+    }
     if (bytes.length !== entry.bytes || digest(bytes) !== entry.sha256)
       throw new Error("Plugin download checksum mismatch");
     return bytes;
@@ -895,7 +970,10 @@ export class PluginMarket {
               hostCompatibilityIssues(value.entry.manifest).length
             )
               throw new Error("Queued installation is incompatible");
-            if (!value.entry.repository) throw new Error("Queued release repository required; cancel and reinstall from GitHub");
+            if (!value.entry.repository)
+              throw new Error(
+                "Queued release repository required; cancel and reinstall from GitHub",
+              );
             if (value.entry.repository) {
               const published = await githubReleaseEntries(
                 value.entry.repository,

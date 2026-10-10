@@ -29,6 +29,9 @@ export function registerPluginIpc(
     if (!market) throw new Error("Plugin market unavailable");
     return market;
   };
+  ipcMain.handle("plugins:market:installation-progress", () =>
+    marketService().installationProgress(),
+  );
   ipcMain.handle("plugins:market:snapshot", (_event, value: unknown) =>
     marketService().snapshot(z.boolean().optional().parse(value)),
   );
