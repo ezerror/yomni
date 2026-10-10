@@ -10,7 +10,7 @@ const guideNames = [
   "component-template",
 ];
 const guideRoot = new URL(
-  "../modera-docs/docs/ui-library/guides/",
+  "../../modera-docs/docs/ui-library/guides/",
   import.meta.url,
 );
 const loadGuides = () =>
@@ -37,6 +37,7 @@ llms += Object.keys(guides)
   .map((name) => `\n- Raw guide: /guides/${name}.md`)
   .join("");
 export default defineConfig({
+  optimizeDeps: { exclude: ["@modera/ui"] },
   plugins: [
     react(),
     {

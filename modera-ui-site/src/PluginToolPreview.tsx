@@ -1,16 +1,16 @@
 import { useState } from "react";
 import type { ComponentType } from "react";
 import type { PluginToolRendererProps } from "../../modera-app/core/packages/contracts/src/plugin-ui";
-import QuestionResult from "../../modera-plugins/plugins/interaction/ui/question-result";
-import TerminalResult from "../../modera-plugins/plugins/terminal/ui/terminal-result";
-import WebResult from "../../modera-plugins/plugins/websearch/ui/web-result";
+import QuestionResult from "../../../plugins/plugin-interaction/ui/question-result";
+import TerminalResult from "../../../plugins/plugin-terminal/ui/terminal-result";
+import WebResult from "../../../plugins/plugin-websearch/ui/web-result";
 import WriteResult from "../../../plugins/plugin-filesystem/ui/write-result";
-import TodoResult from "../../modera-plugins/plugins/todo/ui/todo-result";
-import questionSource from "../../modera-plugins/plugins/interaction/ui/question-result.tsx?raw";
-import terminalSource from "../../modera-plugins/plugins/terminal/ui/terminal-result.tsx?raw";
-import webSource from "../../modera-plugins/plugins/websearch/ui/web-result.tsx?raw";
+import TodoResult from "../../../plugins/plugin-todo/ui/todo-result";
+import questionSource from "../../../plugins/plugin-interaction/ui/question-result.tsx?raw";
+import terminalSource from "../../../plugins/plugin-terminal/ui/terminal-result.tsx?raw";
+import webSource from "../../../plugins/plugin-websearch/ui/web-result.tsx?raw";
 import writeSource from "../../../plugins/plugin-filesystem/ui/write-result.tsx?raw";
-import todoSource from "../../modera-plugins/plugins/todo/ui/todo-result.tsx?raw";
+import todoSource from "../../../plugins/plugin-todo/ui/todo-result.tsx?raw";
 import type { Fixture } from "./ToolGalleryData";
 import type { ToolExecutionState } from "@modera/ui";
 

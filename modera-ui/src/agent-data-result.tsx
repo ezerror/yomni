@@ -110,13 +110,13 @@ export function AgentDataResult({
   if (depth > 4)
     return (
       <span className="mu-result-empty">
-        {zh ? "嵌套数据请查看原始结果" : "See raw output for nested data"}
+        {zh ? "嵌套内容过深" : "Nested content exceeds display depth"}
       </span>
     );
   if (Array.isArray(value)) {
     if (!value.length)
       return <div className="mu-result-empty">{zh ? "没有匹配项" : "No items"}</div>;
-    const rows = value.slice(0, more ? 100 : 8);
+    const rows = value.slice(0, more ? value.length : 8);
     return (
       <div className="mu-result-data-list">
         {rows.map((item, i) => (
@@ -144,8 +144,8 @@ export function AgentDataResult({
           ) : (
             <span className="mu-result-empty">
               {zh
-                ? "其余项目请查看调用详情"
-                : "See call details for remaining items"}
+                ? "还有更多项目"
+                : "More items available"}
             </span>
           ))}
       </div>

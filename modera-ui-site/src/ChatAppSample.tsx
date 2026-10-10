@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { X, Paperclip, Archive, Copy, Folder, FolderPlus, ListFilter, MessageSquarePlus, Pencil, Pin, Settings2, Sparkles, Trash2 } from "lucide-react";
 import moderaIcon from "./assets/modera.png";
 import lucaIcon from "./assets/luca.png";
-import WebResult from "../../modera-plugins/plugins/websearch/ui/web-result";
+import WebResult from "../../../plugins/plugin-websearch/ui/web-result";
 import { CardContent, CardDescription, AgentWebResults, ChatAttachments, type ChatAttachment, Select, Dialog, Input, Button, AgentActivity, AgentContextUsage, AgentReasoning, AgentToolApproval, AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarFooter, AnimatedSidebarGroup, AnimatedSidebarHeader, AnimatedSidebarItem, ChatApp, ChatComposerDock, ChatEmptyState, ChatMessage, ChatMessageList, ChatSidebarSection, ChatSidebarSectionHeader, ChatSidePanelButton, ChatStage, ChatToolbarButton, ChatTopbar, ConversationList, Menu, ModelSelector, PromptInput, ScrollArea, useUi, type Locale } from "@modera/ui";
 
 type Stage = "thinking" | "searching" | "approval" | "reading" | "finishing" | "complete" | "denied" | "stopped" | "failed";

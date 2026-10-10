@@ -1,6 +1,7 @@
 "use client";
 import {
   FileText,
+  Image as ImageIcon,
   Folder,
   Globe2,
   CheckCircle2,
@@ -24,8 +25,14 @@ const fileHref = (value: unknown) => {
 };
 function FileIcon({ name, directory }: { name: string; directory?: boolean }) {
   const code = /\.(tsx?|jsx?|json|html|css|ya?ml)$/.test(name);
+  const image = /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
+  const pdf = /\.pdf$/i.test(name);
   return directory ? (
     <Folder size={14} className="mu-result-file-folder" />
+  ) : image ? (
+    <ImageIcon size={14} className="mu-result-file-image" />
+  ) : pdf ? (
+    <FileText size={14} className="mu-result-file-pdf" />
   ) : code ? (
     <Code2 size={14} className="mu-result-file-code" />
   ) : (
@@ -35,6 +42,8 @@ function FileIcon({ name, directory }: { name: string; directory?: boolean }) {
 
 type ResultProps = { value: unknown; zh?: boolean };
 export function AgentFileResult({value, zh = true}: ResultProps) {
+  if (record(value) && (value.type === "image" || Array.isArray(value.images)))
+    return <div className="mu-result-compact-output"><div className="mu-result-output-caption"><ImageIcon size={13} /><span>{str(value.path)}</span></div>{typeof value.warning === "string" && <small>{value.warning}</small>}</div>;
   if (record(value) && Array.isArray(value.entries))
     return (
       <div className="mu-result-compact-output">

@@ -20,7 +20,7 @@
   max-height: 300px;
   overflow: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0 18px;
 }
 .mu-result-directory-list > div {
@@ -28,7 +28,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 4px 2px;
+  padding: 7px 2px;
 }
 .mu-result-directory-list span {
   overflow: hidden;
@@ -320,3 +320,7 @@ pre.mu-result-text-block {
 .mu-result-data-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .mu-result-compact-output a{color:var(--mu-accent);text-decoration:none}
 .mu-result-compact-output a:hover{text-decoration:underline}
+
+.mu-result-directory-list a { color: var(--mu-fg, inherit); overflow-wrap: anywhere; }
+.mu-result-file-image { color: light-dark(#805aa3,#c5a8e1) !important; }
+.mu-result-file-pdf { color: light-dark(#bd4545,#ec9d9d) !important; }

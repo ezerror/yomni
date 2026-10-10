@@ -147,19 +147,6 @@ export function QuestionInteraction({
           {error || submitError}
         </p>
       )}
-      <details className="mu-question-call-details">
-        <summary>{t("调用详情", "Call details")}</summary>
-        <div>
-          <span>{t("参数", "Arguments")}</span>
-          <pre>{JSON.stringify(input, null, 2)}</pre>
-          {output !== undefined && (
-            <>
-              <span>{t("结果", "Result")}</span>
-              <pre>{JSON.stringify(output, null, 2)}</pre>
-            </>
-          )}
-        </div>
-      </details>
     </section>
   );
 }

@@ -149,3 +149,22 @@ test('all tool scenarios produce inspectable preview captures', async ({ page })
     await result.screenshot({ path: `../artifacts/ui-migration-review/all-tools/${fixture.id}.png` });
   }
 });
+
+test('file results use a quiet filename header and one-column directory without raw details', async ({ page }) => {
+  await page.goto('/#/components/tools/filesystem_read');
+  const result = page.locator('.tools-fixture-preview');
+  await expect(result.locator('.mu-tool-execution-raw')).toHaveCount(0);
+  await expect(result.getByText('调用详情', { exact: true })).toHaveCount(0);
+  const rows = result.locator('.mu-result-directory-list > div');
+  await expect(rows.first()).toBeVisible();
+  if (await rows.count() > 1) {
+    const first = await rows.nth(0).boundingBox(), second = await rows.nth(1).boundingBox();
+    expect(second!.y).toBeGreaterThan(first!.y);
+    expect(second!.x).toBe(first!.x);
+  }
+  await result.screenshot({ path: '../artifacts/filesystem-result-redesign/directory.png' });
+  await page.getByRole('combobox', { name: '结果场景', exact: true }).click();
+  await page.getByRole('option', { name: 'file-content', exact: true }).click();
+  await expect(result.locator('.mu-result-source-content')).toBeVisible();
+  await result.screenshot({ path: '../artifacts/filesystem-result-redesign/text.png' });
+});
