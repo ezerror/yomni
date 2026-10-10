@@ -551,13 +551,13 @@ app.whenReady().then(async () => {
     models,
     journal,
     (event) => {
-      if (event.type === "run.completed" || event.type === "run.failed") {
+      if (event.type === "run.failed") {
         void conversations.get(event.sessionId).then(conversation => {
           if (!conversation || conversation.deletedAt) return;
           if (notificationHost.isViewingConversation(conversation.projectId, event.sessionId)) return;
           return notifications.publish("system", "Modera", { key: `run:${event.runId}`,
-            title: event.type === "run.completed" ? "对话已完成" : "对话运行失败",
-            body: conversation.title, level: event.type === "run.completed" ? "success" : "error",
+            title: "对话运行失败",
+            body: conversation.title, level: "error",
             target: { type: "conversation", sessionId: event.sessionId } }, conversation.projectId);
         }).catch(error => console.warn("Run notification failed", error));
       }
