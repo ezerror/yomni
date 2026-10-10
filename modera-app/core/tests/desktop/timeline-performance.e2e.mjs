@@ -19,7 +19,7 @@ for (let n = 0; n < 3; n++) {
       content: "",
       createdAt: now,
       toolCalls: [
-        { id: `c${i}`, name: "workspace_read", input: { path: "." } },
+        { id: `c${i}`, name: "filesystem_read", input: { path: "." } },
       ],
     });
     messages.push({

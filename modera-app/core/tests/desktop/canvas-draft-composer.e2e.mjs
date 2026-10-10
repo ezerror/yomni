@@ -29,7 +29,7 @@ const server = createServer(async (req, res) => {
     const mode = JSON.stringify(request.messages).includes("CANVAS_NATIVE_APPROVAL_ALLOW") ? "allow" : "deny";
     const result = request.messages.find(message => message.role === "tool" && message.tool_call_id === "canvas-native-write");
     const delta = result ? { content: `CANVAS_NATIVE_APPROVAL_${mode.toUpperCase()}_COMPLETED` }
-      : { tool_calls: [{ index: 0, id: "canvas-native-write", type: "function", function: { name: "workspace_create", arguments: JSON.stringify({ path: `canvas-approval-${mode}.txt`, content: `Canvas approved ${mode}\n` }) } }] };
+      : { tool_calls: [{ index: 0, id: "canvas-native-write", type: "function", function: { name: "filesystem_create", arguments: JSON.stringify({ path: `canvas-approval-${mode}.txt`, content: `Canvas approved ${mode}\n` }) } }] };
     res.end(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`);
     return;
   }
@@ -101,7 +101,7 @@ try {
   await page.evaluate(baseUrl => window.modera.models.saveProfile({ name: "Draft fixture", protocol: "openai-chat", baseUrl, defaultModel: "test", models: ["test", "test-draft"], apiKey: "test-only" }), `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload(); await expect(page.locator(".workspace.new-conversation")).toBeVisible();
   await page.evaluate(async () => {
-    for (const id of ["modera.interaction", "modera.canvas", "modera.workspace"]) {
+    for (const id of ["modera.interaction", "modera.canvas", "modera.filesystem"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const result = await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);

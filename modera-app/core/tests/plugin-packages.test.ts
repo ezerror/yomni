@@ -36,7 +36,7 @@ const shipped = [
   "usage",
   "voice-input",
   "websearch",
-  "workspace",
+  "filesystem",
 ];
 
 async function pluginDirectories(): Promise<string[]> {

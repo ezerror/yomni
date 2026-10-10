@@ -147,8 +147,8 @@
       "repository": "modera-ai/plugin-workflow"
     },
     {
-      "id": "modera.workspace",
-      "directory": "workspace",
+      "id": "modera.filesystem",
+      "directory": "filesystem",
       "repository": "modera-ai/plugin-workspace"
     },
     {

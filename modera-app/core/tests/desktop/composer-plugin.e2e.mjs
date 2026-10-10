@@ -3,7 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 const data = await mkdtemp(join(tmpdir(), "modera-composer-plugin-"));
-const plugin = resolve("../../plugins/plugin-workspace");
+const plugin = resolve("../../plugins/plugin-filesystem");
 let app;
 try {
   app = await electron.launch({ args: [resolve("core/tests/desktop/bootstrap.mjs")], env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" } });
@@ -18,8 +18,8 @@ try {
   }, plugin);
   await page.evaluate(async () => {
     await window.modera.plugins.importDirectory();
-    const ticket = await window.modera.plugins.prepareEnable("modera.workspace", null, true);
-    await window.modera.plugins.setEnabled("modera.workspace", null, true, ticket.value.token);
+    const ticket = await window.modera.plugins.prepareEnable("modera.filesystem", null, true);
+    await window.modera.plugins.setEnabled("modera.filesystem", null, true, ticket.value.token);
   });
   const input = page.locator(".composer textarea");
   await input.fill("Read @composer-reference suffix");

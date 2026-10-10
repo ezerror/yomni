@@ -22,7 +22,7 @@ export function cliToolPresentation(
     /^(Write|Edit|MultiEdit|apply_patch)$/.test(tool)
   )
     return { label: zh ? "修改文件" : "Edit files", icon: "edit" };
-  if (/^(Read|Glob|Grep|LS|workspace_read)$/.test(tool))
+  if (/^(Read|Glob|Grep|LS|filesystem_read)$/.test(tool))
     return { label: zh ? "读取文件" : "Read files", icon: "file" };
   if (tool === "webSearch" || /search/i.test(tool))
     return { label: zh ? "搜索网页" : "Search web", icon: "search" };

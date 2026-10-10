@@ -33,7 +33,7 @@ function manifestOf(id: string) {
     ),
   );
 }
-const workspaceManifest = manifestOf("workspace");
+const workspaceManifest = manifestOf("filesystem");
 const searchManifest = manifestOf("search");
 
 export type CodingToolCombination = "workspace" | "workspace+search";
@@ -75,8 +75,8 @@ export async function codingWorkspace(
   );
   runtime.add({
     manifest: workspaceManifest,
-    load: async () => loadPlugin("workspace"),
-    readFrontend: frontendAssets(pluginPath("workspace"), workspaceManifest),
+    load: async () => loadPlugin("filesystem"),
+    readFrontend: frontendAssets(pluginPath("filesystem"), workspaceManifest),
   });
   if (toolCombination === "workspace+search")
     runtime.add({

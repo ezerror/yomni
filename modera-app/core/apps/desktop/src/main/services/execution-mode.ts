@@ -1,6 +1,6 @@
 import type { AgentToolExecutor, ChatMessage, StartRunInput, ToolCall, ToolContext, ToolDefinition } from "@modera/contracts";
 
-const PLAN_READ_TOOLS = new Set(["workspace_read", "glob_files", "grep_search", "research_project", "web_search", "web_fetch", "attachment_read", "skill_resource_read", "tool_result_read", "terminal_read", "terminal_list", "ask_user_question", "approve_plan"]);
+const PLAN_READ_TOOLS = new Set(["filesystem_read", "workspace_read", "glob_files", "grep_search", "research_project", "web_search", "web_fetch", "attachment_read", "skill_resource_read", "tool_result_read", "terminal_read", "terminal_list", "ask_user_question", "approve_plan"]);
 
 /** Some models omit the internal marker while explicitly reporting verified completion. */
 export function goalCompletionSignal(content: string): boolean {

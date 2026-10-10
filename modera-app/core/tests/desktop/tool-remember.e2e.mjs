@@ -12,7 +12,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.workspace": true },
+    global: { "modera.filesystem": true },
     projects: {},
   }),
 );
@@ -35,7 +35,7 @@ const server = createServer(async (request, response) => {
           index: 0,
           id: "call-directory",
           type: "function",
-          function: { name: "workspace_read", arguments: '{"path":"."}' },
+          function: { name: "filesystem_read", arguments: '{"path":"."}' },
         },
       ],
     });

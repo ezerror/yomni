@@ -4,22 +4,22 @@ import type { PluginToolRendererProps } from "../../modera-app/core/packages/con
 import QuestionResult from "../../modera-plugins/plugins/interaction/ui/question-result";
 import TerminalResult from "../../modera-plugins/plugins/terminal/ui/terminal-result";
 import WebResult from "../../modera-plugins/plugins/websearch/ui/web-result";
-import WriteResult from "../../modera-plugins/plugins/workspace/ui/write-result";
+import WriteResult from "../../../plugins/plugin-filesystem/ui/write-result";
 import TodoResult from "../../modera-plugins/plugins/todo/ui/todo-result";
 import questionSource from "../../modera-plugins/plugins/interaction/ui/question-result.tsx?raw";
 import terminalSource from "../../modera-plugins/plugins/terminal/ui/terminal-result.tsx?raw";
 import webSource from "../../modera-plugins/plugins/websearch/ui/web-result.tsx?raw";
-import writeSource from "../../modera-plugins/plugins/workspace/ui/write-result.tsx?raw";
+import writeSource from "../../../plugins/plugin-filesystem/ui/write-result.tsx?raw";
 import todoSource from "../../modera-plugins/plugins/todo/ui/todo-result.tsx?raw";
 import type { Fixture } from "./ToolGalleryData";
 import type { ToolExecutionState } from "@modera/ui";
 
 export const pluginRenderers: Record<string, ComponentType<PluginToolRendererProps>> = {
   ask_user_question: QuestionResult, terminal_execute: TerminalResult, terminal_session: TerminalResult,
-  web_search: WebResult, web_fetch: WebResult, workspace_create: WriteResult, workspace_replace_edit: WriteResult,
-  workspace_batch_edit: WriteResult, todo_manage: TodoResult,
+  web_search: WebResult, web_fetch: WebResult, filesystem_create: WriteResult, filesystem_replace_edit: WriteResult,
+  todo_manage: TodoResult,
 };
-export const pluginRendererSource: Record<string, string> = { ask_user_question: questionSource, terminal_execute: terminalSource, terminal_session: terminalSource, web_search: webSource, web_fetch: webSource, workspace_create: writeSource, workspace_replace_edit: writeSource, workspace_batch_edit: writeSource, todo_manage: todoSource };
+export const pluginRendererSource: Record<string, string> = { ask_user_question: questionSource, terminal_execute: terminalSource, terminal_session: terminalSource, web_search: webSource, web_fetch: webSource, filesystem_create: writeSource, filesystem_replace_edit: writeSource, todo_manage: todoSource };
 
 /** Only the host adapter is simulated; the rendered component is the actual plugin module. */
 export function PluginToolPreview({ fixture, state, title, locale, onStateChange }: { fixture: Fixture; state: ToolExecutionState; title: string; locale: "zh" | "en"; onStateChange: (state: ToolExecutionState) => void }) {

@@ -17,7 +17,7 @@ const file = {
   bytes: 84,
 };
 export const samples: Record<string, { input: unknown; output: unknown }> = {
-  workspace_read: {
+  filesystem_read: {
     input: { path: "src/" },
     output: {
       type: "directory",
@@ -30,11 +30,11 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
       hasMore: false,
     },
   },
-  workspace_create: {
+  filesystem_create: {
     input: { path: "src/theme.ts", content: file.after },
     output: { ...file, before: "" },
   },
-  workspace_replace_edit: {
+  filesystem_replace_edit: {
     input: {
       path: file.path,
       searchContent: "#666666",
@@ -42,25 +42,7 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
     },
     output: { ...file },
   },
-  workspace_batch_edit: {
-    input: {
-      files: [
-        {
-          path: "src/theme.ts",
-          edits: [{ searchContent: "#666666", replaceContent: "#3977f6" }],
-        },
-        {
-          path: "src/App.tsx",
-          edits: [{ searchContent: "Hello", replaceContent: "Welcome" }],
-        },
-      ],
-    },
-    output: {
-      status: "applied",
-      files: [file, { ...file, path: "src/App.tsx" }],
-    },
-  },
-  grep_search: {
+ grep_search: {
     input: { pattern: "accent", path: "src", glob: "*.ts" },
     output: {
       matches: [
@@ -300,7 +282,7 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
 export const extraSamples = [
   {
     id: "file-content",
-    tool: "workspace_read",
+    tool: "filesystem_read",
     input: { path: "src/theme.ts" },
     output: {
       path: "src/theme.ts",

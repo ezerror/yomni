@@ -1074,6 +1074,19 @@ export class PluginService {
         ? { overlay: this.overlayCompositionPath }
         : {}),
     });
+    // Carry an old user's enable/disable choice forward only when the old provider is absent.
+    // A grant is still checked against the new manifest; identity migration never transfers trust.
+    if (this.sources.has("modera.filesystem") && !this.sources.has("modera.workspace")) {
+      for (const layer of layers) {
+        for (const profile of Object.values(layer.document?.profiles ?? {})) {
+          const plugins = profile.plugins;
+          if (plugins && "modera.workspace" in plugins) {
+            plugins["modera.filesystem"] ??= plugins["modera.workspace"];
+            delete plugins["modera.workspace"];
+          }
+        }
+      }
+    }
     // Scoped config keeps its own revision-checked editor; composition only
     // reads the outcome so there is a single place that decides a value.
     const withConfig: CompositionLayer[] = layers.map((layer) => {

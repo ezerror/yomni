@@ -11,22 +11,14 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.workspace": true, "modera.search": true },
+    global: { "modera.filesystem": true, "modera.search": true },
     projects: {},
   }),
 );
 const steps = [
-  ["workspace_create", { path: "a.txt", content: "before" }],
-  ["workspace_create", { path: "b.txt", content: "before" }],
-  [
-    "workspace_batch_edit",
-    {
-      files: ["a.txt", "b.txt"].map((path) => ({
-        path,
-        edits: [{ searchContent: "before", replaceContent: "after" }],
-      })),
-    },
-  ],
+  ["filesystem_create", { path: "a.txt", content: "before" }],
+  ["filesystem_create", { path: "b.txt", content: "before" }],
+  ...["a.txt", "b.txt"].map((path) => ["filesystem_replace_edit", { path, searchContent: "before", replaceContent: "after" }]),
   ["grep_search", { pattern: "^after$", regex: true, glob: "*.txt" }],
   ["glob_files", { glob: "*.txt" }],
 ];

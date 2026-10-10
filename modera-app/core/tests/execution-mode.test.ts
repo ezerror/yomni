@@ -15,10 +15,10 @@ describe("execution modes", () => {
   it("keeps write tools unavailable even when invoked without being offered", async () => {
     const tool = (id: string): ToolDefinition => ({ id, title: id, description: id, inputSchema: {}, requiredPermissions: [] });
     const execute = vi.fn(async (call: { name: string }) => call.name === "approve_plan" ? JSON.stringify({ approved: true }) : "ok");
-    const executor = { definitions: () => [tool("workspace_read"), tool("grep_search"), tool("web_search"), tool("ask_user_question"), tool("approve_plan"), tool("terminal_execute")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute } satisfies AgentToolExecutor;
+    const executor = { definitions: () => [tool("filesystem_read"), tool("grep_search"), tool("web_search"), tool("ask_user_question"), tool("approve_plan"), tool("terminal_execute")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute } satisfies AgentToolExecutor;
     const guarded = planningExecutor(executor);
     const context = { sessionId: "session", runId: "run", signal: new AbortController().signal };
-    expect(guarded.definitions(context).map(item => item.id)).toEqual(["workspace_read", "grep_search", "web_search", "ask_user_question", "approve_plan"]);
+    expect(guarded.definitions(context).map(item => item.id)).toEqual(["filesystem_read", "grep_search", "web_search", "ask_user_question", "approve_plan"]);
     await expect(guarded.execute({ id: "call", name: "terminal_execute", input: {} }, context)).rejects.toThrow("unavailable in plan mode");
     expect(execute).not.toHaveBeenCalled();
     await expect(guarded.execute({ id: "read", name: "web_search", input: {} }, context)).resolves.toBe("ok");
@@ -32,13 +32,13 @@ describe("execution modes", () => {
   it("keeps writes locked when plan approval is declined or malformed", async () => {
     const tool = (id: string): ToolDefinition => ({ id, title: id, description: id, inputSchema: {}, requiredPermissions: [] });
     for (const result of ['{"approved":false}', '{"error":"cancelled"}', 'invalid']) {
-      const executor = { definitions: () => [tool("approve_plan"), tool("workspace_create")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute: vi.fn(async () => result) } satisfies AgentToolExecutor;
+      const executor = { definitions: () => [tool("approve_plan"), tool("filesystem_create")], guidance: () => [], title: (name: string) => name, completedCall: () => undefined, execute: vi.fn(async () => result) } satisfies AgentToolExecutor;
       const guarded = planningExecutor(executor);
       const context = { sessionId: "session", runId: "run", signal: new AbortController().signal };
       await guarded.execute({ id: "approval", name: "approve_plan", input: { plan: "# Plan" } }, context);
       expect(guarded.isApproved()).toBe(false);
       expect(guarded.definitions(context).map(item => item.id)).toEqual(["approve_plan"]);
-      await expect(guarded.execute({ id: "write", name: "workspace_create", input: {} }, context)).rejects.toThrow("unavailable in plan mode");
+      await expect(guarded.execute({ id: "write", name: "filesystem_create", input: {} }, context)).rejects.toThrow("unavailable in plan mode");
     }
   });
 

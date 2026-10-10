@@ -47,6 +47,23 @@ async function setup(activationScope?: "global" | "scoped", development = false)
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("carries a legacy filesystem project disable forward without overwriting an explicit new choice", async () => {
+    const { directory, manifest, service, projects } = await setup("scoped");
+    try {
+      await writeFile(join(directory, "plugin.json"), JSON.stringify({ ...manifest, id: "modera.filesystem" }));
+      await service.importDirectory(directory);
+      await service.setEnabled("modera.filesystem", null, true);
+      const config = join(projects[0]!.path, ".modera"); await mkdir(config, { recursive: true });
+      const file = join(config, "config.yml");
+      await writeFile(file, JSON.stringify({ version: 1, profiles: { default: { plugins: { "modera.workspace": { enabled: false } } } } }));
+      await service.refresh();
+      expect(service.list("one").plugins[0]).toMatchObject({ effectiveEnabled: false, projectOverride: false });
+      expect(await readFile(file, "utf8")).toContain("modera.workspace");
+      await writeFile(file, JSON.stringify({ version: 1, profiles: { default: { plugins: { "modera.workspace": { enabled: false }, "modera.filesystem": { enabled: true } } } } }));
+      await service.refresh();
+      expect(service.list("one").plugins[0]).toMatchObject({ effectiveEnabled: true, projectOverride: true });
+    } finally { await service.close(); }
+  });
   it("enforces global activation across projects and rejects project writes", async () => {
     const { directory, service, projects } = await setup("global");
     try {

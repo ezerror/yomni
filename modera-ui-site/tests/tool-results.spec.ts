@@ -4,7 +4,7 @@ const fixtures = JSON.parse(readFileSync(new URL('../src/tool-gallery-fixtures.j
 
 test('tool result typography follows theme sizes and code font', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('modera-ui-appearance', JSON.stringify({ typography: { uiSize: 18, codeSize: 17, codeFont: 'consolas', lineHeight: 1.8 } })));
-  await page.goto('/#/components/tools/workspace_read');
+  await page.goto('/#/components/tools/filesystem_read');
   await expect(page.locator('.mu-result-compact-output')).toHaveCSS('font-size', '16px');
   await page.getByRole('combobox', { name: '结果场景', exact: true }).click();
   await page.getByRole('option', { name: 'file-content', exact: true }).click();
@@ -21,7 +21,7 @@ test('tool result typography follows theme sizes and code font', async ({ page }
     return field.width / row.width;
   })).toBeGreaterThan(0.7);
 
-  await page.goto('/#/components/tools/workspace_replace_edit');
+  await page.goto('/#/components/tools/filesystem_replace_edit');
   await expect(page.locator('.mu-agent-diff-cell').first()).toHaveCSS('font-size', '16px');
   await expect(page.locator('.mu-agent-diff-cell').first()).toHaveCSS('font-family', 'Consolas, monospace');
   await expect(page.locator('.mu-agent-diff-cell').first()).toHaveCSS('line-height', '28.8px');
@@ -35,7 +35,7 @@ for (const theme of ['light', 'dark']) for (const execution of ['cards', 'timeli
       localStorage.setItem('modera-ui-appearance', JSON.stringify({ execution }));
     }, { theme, execution });
     for (const [tool, scenario, content] of [
-      ['workspace_read', 'file-content', 'export const theme'],
+      ['filesystem_read', 'file-content', 'export const theme'],
       ['browser_devtools', 'cookie-list', 'session'],
       ['browser_devtools', 'cookie-delete', '已删除 Cookie'],
       ['browser_devtools', 'console', 'App initialized'],
@@ -61,7 +61,7 @@ test('every tool exposes running, failed and interrupted states without stale su
   test.setTimeout(180000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  const pluginTools = new Set(['ask_user_question', 'terminal_execute', 'terminal_session', 'web_search', 'web_fetch', 'workspace_create', 'workspace_replace_edit', 'workspace_batch_edit', 'todo_manage']);
+  const pluginTools = new Set(['ask_user_question', 'terminal_execute', 'terminal_session', 'web_search', 'web_fetch', 'filesystem_create', 'filesystem_replace_edit', 'todo_manage']);
   for (const tool of fixtures.definitions) {
     await page.goto(`/#/components/tools/${tool.id}`);
     for (const [label, state] of [['持续等待', 'running'], ['执行失败', 'failed'], ['已中断', 'interrupted']]) {
@@ -92,7 +92,7 @@ test('every registered tool has its own live preview without renderer errors', a
 });
 
 test('file, search and browser results retain source navigation and semantic fields', async ({ page }) => {
-  await page.goto('/#/components/tools/workspace_read');
+  await page.goto('/#/components/tools/filesystem_read');
   await expect(page.locator('.mu-result-directory-list').getByRole('link', { name: 'App.tsx' })).toHaveAttribute('href', './src/App.tsx');
   await expect(page.locator('.mu-result-directory-list').getByText('components')).toBeVisible();
   await page.goto('/#/components/tools/grep_search');

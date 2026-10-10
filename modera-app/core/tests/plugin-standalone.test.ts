@@ -9,7 +9,7 @@ import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin
 
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolRegistry } from "@modera/agent-host";
-const manifest = pluginManifest("workspace");
+const manifest = pluginManifest("filesystem");
 
 it("passes package resources through the runtime to an independently loaded worker plugin", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-worker-plugin-"));
@@ -37,11 +37,11 @@ it("passes package resources through the runtime to an independently loaded work
   }
 });
 
-it("builds workspace as an independent CJS plugin and loads it through the local loader", async () => {
+it("builds filesystem as an independent CJS plugin and loads it through the local loader", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-standalone-plugin-"));
   try {
     await build({
-      entryPoints: [pluginPath("workspace/src/index.ts")],
+      entryPoints: [pluginPath("filesystem/src/index.ts")],
       bundle: true,
       platform: "node",
       format: "cjs",
@@ -57,7 +57,7 @@ it("builds workspace as an independent CJS plugin and loads it through the local
       grantedPermissions: new Set(manifest.permissions),
       signal: new AbortController().signal,
     });
-    expect(contribution!.tools![0]!.definition.id).toBe("workspace_read");
+    expect(contribution!.tools![0]!.definition.id).toBe("filesystem_read");
     expect(
       await contribution!.tools![0]!.execute(
         { path: "." },

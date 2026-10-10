@@ -73,7 +73,7 @@ async function prepareCorePlugins(parent) {
   const { prepareBundledPackages } =
     await import("../modera-app/core/tools/distribution/bundled-packages.mjs");
   const pkg = JSON.parse(await readFile(join(host, "package.json"), "utf8"));
-  return prepareBundledPackages(
+  const plugins = await prepareBundledPackages(
     join(host, "core/config/bundled-plugins.lock.json"),
     join(parent, "plugins"),
     {
@@ -81,6 +81,9 @@ async function prepareCorePlugins(parent) {
       hostVersion: pkg.version,
     },
   );
+  const { writeBundledComposition } = await import("../modera-app/core/tools/distribution/bundled-composition.mjs");
+  const composition = await writeBundledComposition(config, plugins, join(parent, "default.yml"));
+  return { plugins, composition };
 }
 
 switch (command) {
@@ -125,15 +128,15 @@ switch (command) {
       mkdtempSync(join(profiles, "core-")),
       true,
     );
-    process.stdout.write(`Modera plugins: ${corePlugins}\n`);
+    process.stdout.write(`Modera plugins: ${corePlugins.plugins}\n`);
     runWithEnv(
       host,
-      firstPartyEnv({ MODERA_TRUSTED_CORE_PLUGINS_DIR: corePlugins }),
+      firstPartyEnv({ MODERA_TRUSTED_CORE_PLUGINS_DIR: corePlugins.plugins, MODERA_DEFAULT_CONFIG: corePlugins.composition }),
       "run",
       "dev",
       "--",
       "--plugins-dir",
-      corePlugins,
+      corePlugins.plugins,
       ...forwarded,
     );
     break;
@@ -163,18 +166,19 @@ switch (command) {
     const dataDir = mkdtempSync(join(profiles, "profile-"));
     const freshPlugins = await prepareCorePlugins(dataDir, true);
     process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
-    process.stdout.write(`Fresh Modera plugins: ${freshPlugins}\n`);
+    process.stdout.write(`Fresh Modera plugins: ${freshPlugins.plugins}\n`);
     runWithEnv(
       host,
       firstPartyEnv({
         MODERA_DATA_DIR: dataDir,
-        MODERA_TRUSTED_CORE_PLUGINS_DIR: freshPlugins,
+        MODERA_TRUSTED_CORE_PLUGINS_DIR: freshPlugins.plugins,
+        MODERA_DEFAULT_CONFIG: freshPlugins.composition,
       }),
       "run",
       "dev",
       "--",
       "--plugins-dir",
-      freshPlugins,
+      freshPlugins.plugins,
       ...forwarded,
     );
     break;

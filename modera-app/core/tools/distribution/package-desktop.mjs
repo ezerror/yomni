@@ -20,6 +20,7 @@ import { parse, stringify } from "yaml";
 import { pluginsRoot } from "../workspace-paths.mjs";
 import { corePluginDirectories } from "./core-selection.mjs";
 import { prepareBundledPackages } from "./bundled-packages.mjs";
+import { writeBundledComposition } from "./bundled-composition.mjs";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 if (process.platform !== "win32")
@@ -97,8 +98,13 @@ const packagedPluginsRoot = bundledLock
       },
     )
   : pluginsRoot;
+const shippedComposition = await writeBundledComposition(
+  resolve(process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG || join(root, "core/config/default.yml")),
+  packagedPluginsRoot,
+  join(resources, "config/default.yml"),
+);
 const core = await corePluginDirectories(
-  join(root, "core/config/default.yml"),
+  shippedComposition,
   packagedPluginsRoot,
   ["modera.find-skills"],
 );
@@ -107,11 +113,6 @@ await writeFile(
   join(resources, "bundled-plugins.json"),
   JSON.stringify(bundled),
 );
-if (process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG)
-  await cp(
-    resolve(process.env.MODERA_CONFIG || process.env.MODERA_DEFAULT_CONFIG),
-    join(resources, "config/default.yml"),
-  );
 const composition = parse(
   await readFile(join(resources, "config/default.yml"), "utf8"),
 );

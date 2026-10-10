@@ -37,7 +37,7 @@ const server = createServer(async (request, response) => {
             id: "child-read",
             type: "function",
             function: {
-              name: "workspace_read",
+              name: "filesystem_read",
               arguments: JSON.stringify({ path: "." }),
             },
           },
@@ -179,7 +179,7 @@ try {
     .toBe("只读探索与资料查证");
   await guest("document.querySelector('#add').click()");
   await guest(
-    `(() => { const f = document.querySelector('#editor'); for (const [key,value] of Object.entries({id:'news_custom',name:'新闻智能体',description:'搜索新闻并核实来源',prompt:'Gather evidence using available read tools',maxSteps:'15',duration:'120',maxTokens:'10000'})) f.elements.namedItem(key).value=value; f.elements.namedItem('customModel').checked=true; f.elements.namedItem('profileId').value=${JSON.stringify(profile.id)}; f.elements.namedItem('model').value='test'; f.elements.namedItem('policy').value='custom'; f.elements.namedItem('tools').value='workspace_read'; f.dispatchEvent(new Event('change',{bubbles:true})); f.requestSubmit(); })()`,
+    `(() => { const f = document.querySelector('#editor'); for (const [key,value] of Object.entries({id:'news_custom',name:'新闻智能体',description:'搜索新闻并核实来源',prompt:'Gather evidence using available read tools',maxSteps:'15',duration:'120',maxTokens:'10000'})) f.elements.namedItem(key).value=value; f.elements.namedItem('customModel').checked=true; f.elements.namedItem('profileId').value=${JSON.stringify(profile.id)}; f.elements.namedItem('model').value='test'; f.elements.namedItem('policy').value='custom'; f.elements.namedItem('tools').value='filesystem_read'; f.dispatchEvent(new Event('change',{bubbles:true})); f.requestSubmit(); })()`,
   );
   await expect
     .poll(() => guest("document.querySelector('#message').innerText"))
@@ -229,7 +229,7 @@ try {
   );
   await page.waitForFunction(async () =>
     (await window.modera.approvals.list()).some(
-      (item) => item.call.name === "workspace_read",
+      (item) => item.call.name === "filesystem_read",
     ),
   );
   await expect(page.locator(".workspace .delegation-card-body")).toContainText(
@@ -377,7 +377,7 @@ try {
     enabled: true,
     profileId: profile.id,
     model: "test",
-    tools: "workspace_read",
+    tools: "filesystem_read",
     maxSteps: "15",
     duration: "120",
   });

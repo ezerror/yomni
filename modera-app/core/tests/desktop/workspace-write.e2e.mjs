@@ -11,7 +11,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.workspace": true },
+    global: { "modera.filesystem": true },
     projects: {},
   }),
 );
@@ -40,7 +40,7 @@ const server = createServer(async (request, response) => {
               type: "function",
               function: {
                 name:
-                  current >= 1 ? "workspace_replace_edit" : "workspace_create",
+                  current >= 1 ? "filesystem_replace_edit" : "filesystem_create",
                 arguments: JSON.stringify(args),
               },
             },

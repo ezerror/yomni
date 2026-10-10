@@ -122,7 +122,7 @@ export function toolGroupLabel(
   const labels = new Set(
     calls.map(({ name }) => {
       if (
-        /^(workspace_read|glob_files|grep_search|research_project)$/.test(name)
+        /^(filesystem_read|glob_files|grep_search|research_project)$/.test(name)
       )
         return zh ? "读取和搜索文件" : "Read and searched files";
       if (/^workspace_/.test(name)) return zh ? "编辑文件" : "Edited files";

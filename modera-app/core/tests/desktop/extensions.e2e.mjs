@@ -66,7 +66,7 @@ try {
     .filter({ hasText: "文件系统" })
     .click();
   await expect(page.locator(".extension-detail")).toContainText(
-    "workspace_read",
+    "filesystem_read",
   );
   await expect(page.locator(".extension-detail")).toContainText("SKILL");
   await page.screenshot({ path: join(artifacts, "plugin-detail.png") });

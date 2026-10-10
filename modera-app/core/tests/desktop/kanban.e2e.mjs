@@ -44,14 +44,14 @@ const analysisReport = {
 const deliveryReport = {
   action: "delivery",
   summary: "Created the delivery file and read back its exact content",
-  evidence: [{ label: criterion, result: "passed", details: "workspace_create succeeded; workspace_read returned kanban-desktop-verified-delivery" }],
+  evidence: [{ label: criterion, result: "passed", details: "filesystem_create succeeded; filesystem_read returned kanban-desktop-verified-delivery" }],
   artifacts: [{ title: "Verified delivery", path: outputPath }],
 };
 const reviewReport = {
   action: "review",
   summary: "Independently read the delivery file and verified the acceptance criterion",
   verdict: "passed",
-  evidence: [{ label: criterion, result: "passed", details: "Reviewer workspace_read returned kanban-desktop-verified-delivery" }],
+  evidence: [{ label: criterion, result: "passed", details: "Reviewer filesystem_read returned kanban-desktop-verified-delivery" }],
   artifacts: [],
 };
 const blockedReport = { action: "blocked", summary: blockedReason };
@@ -112,10 +112,10 @@ function assertToolSuccess(message, name) {
 function modelDelta(input, phase, blocked, recovery) {
   if (recovery) {
     assert.equal(phase, "analysis", "Missing-report recovery must stay in the original phase");
-    assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Recovery analysis must remain read-only");
+    assert.ok(!input.tools.some(tool => tool.function?.name === "filesystem_create"), "Recovery analysis must remain read-only");
     const result = suffix => input.messages.find(message => message.role === "tool" && message.tool_call_id === `kanban-recovery-${suffix}`);
-    if (!result("read")) return toolDelta(input, "recovery", "read", "workspace_read", { path: seedPath });
-    assertToolSuccess(result("read"), "workspace_read");
+    if (!result("read")) return toolDelta(input, "recovery", "read", "filesystem_read", { path: seedPath });
+    assertToolSuccess(result("read"), "filesystem_read");
     assert.ok(textOf(result("read")).includes("kanban-fixture-source"));
     if (!input.messages.some(message => message.role === "user" && textOf(message) === recoveryFollowUp)) {
       assert.equal(++recoveryFinalResponses.unreported, 1, "End the initial turn without a business report once");
@@ -135,14 +135,14 @@ function modelDelta(input, phase, blocked, recovery) {
   assert.ok(input.tools.some(tool => tool.function?.name === "kanban_report"), "The main Kanban plugin must expose kanban_report to every role");
   if (blocked) {
     assert.equal(phase, "analysis", "A blocked report must not dispatch execution or review");
-    assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Blocked analysis must be read-only");
-    if (!result("read")) return toolDelta(input, key, "read", "workspace_read", { path: seedPath });
-    assertToolSuccess(result("read"), "workspace_read");
+    assert.ok(!input.tools.some(tool => tool.function?.name === "filesystem_create"), "Blocked analysis must be read-only");
+    if (!result("read")) return toolDelta(input, key, "read", "filesystem_read", { path: seedPath });
+    assertToolSuccess(result("read"), "filesystem_read");
     assert.ok(textOf(result("read")).includes("kanban-fixture-source"));
   } else if (phase === "analysis") {
-    assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Analysis must be read-only");
-    if (!result("read")) return toolDelta(input, phase, "read", "workspace_read", { path: seedPath });
-    assertToolSuccess(result("read"), "workspace_read");
+    assert.ok(!input.tools.some(tool => tool.function?.name === "filesystem_create"), "Analysis must be read-only");
+    if (!result("read")) return toolDelta(input, phase, "read", "filesystem_read", { path: seedPath });
+    assertToolSuccess(result("read"), "filesystem_read");
     assert.ok(textOf(result("read")).includes("kanban-fixture-source"), "Analysis must receive actual seed file content");
     if (!result("question")) {
       assert.equal(++questionCalls, 1, "Ask once and wait for the real native answer");
@@ -153,15 +153,15 @@ function modelDelta(input, phase, blocked, recovery) {
     assert.equal(answer.cancelled, false);
     assert.deepEqual(answer.answers, [clarificationAnswer], "Analysis must receive the native question tool result");
   } else if (phase === "execution") {
-    if (!result("create")) return toolDelta(input, phase, "create", "workspace_create", { path: outputPath, content: outputText });
-    assertToolSuccess(result("create"), "workspace_create");
-    if (!result("read")) return toolDelta(input, phase, "read", "workspace_read", { path: outputPath });
-    assertToolSuccess(result("read"), "workspace_read");
+    if (!result("create")) return toolDelta(input, phase, "create", "filesystem_create", { path: outputPath, content: outputText });
+    assertToolSuccess(result("create"), "filesystem_create");
+    if (!result("read")) return toolDelta(input, phase, "read", "filesystem_read", { path: outputPath });
+    assertToolSuccess(result("read"), "filesystem_read");
     assert.ok(textOf(result("read")).includes(outputText.trim()), "Executor must receive actual output file content");
   } else {
-    assert.ok(!input.tools.some(tool => tool.function?.name === "workspace_create"), "Review must be read-only");
-    if (!result("read")) return toolDelta(input, phase, "read", "workspace_read", { path: outputPath });
-    assertToolSuccess(result("read"), "workspace_read");
+    assert.ok(!input.tools.some(tool => tool.function?.name === "filesystem_create"), "Review must be read-only");
+    if (!result("read")) return toolDelta(input, phase, "read", "filesystem_read", { path: outputPath });
+    assertToolSuccess(result("read"), "filesystem_read");
     assert.ok(textOf(result("read")).includes(outputText.trim()), "Reviewer must independently read the actual output");
   }
   const report = { analysis: analysisReport, execution: deliveryReport, review: reviewReport, blocked: blockedReport }[key];
@@ -190,9 +190,9 @@ const server = createServer(async (request, response) => {
       const create = input.messages.find(message => message.role === "tool" && message.tool_call_id === "kanban-worktree-create");
       const commit = input.messages.find(message => message.role === "tool" && message.tool_call_id === "kanban-worktree-commit");
       let delta;
-      if (!create) delta = toolDelta(input, "worktree", "create", "workspace_create", { path: worktreeFile, content: worktreeText });
+      if (!create) delta = toolDelta(input, "worktree", "create", "filesystem_create", { path: worktreeFile, content: worktreeText });
       else if (!commit) {
-        assertToolSuccess(create, "workspace_create");
+        assertToolSuccess(create, "filesystem_create");
         delta = toolDelta(input, "worktree", "commit", "terminal_execute", { description: "提交工作副本任务改动", command: worktreeCommitCommand });
       } else {
         assertToolSuccess(commit, "terminal_execute");
@@ -315,14 +315,14 @@ async function approveFixtureTools(task) {
   for (const item of pending) {
     const run = task.runs.find(run => run.target?.sessionId === item.sessionId && run.runId === item.runId);
     assert.ok(run, "Only approve this fixture task's exact run");
-    assert.ok(["workspace_read", "workspace_create", "kanban_report"].includes(item.call.name), `Unexpected approval: ${item.call.name}`);
+    assert.ok(["filesystem_read", "filesystem_create", "kanban_report"].includes(item.call.name), `Unexpected approval: ${item.call.name}`);
     if (item.call.name === "kanban_report") {
       const expectedReport = task.title === blockedTitle ? blockedReport : task.title === recoveryTitle ? recoveryReport : { analysis: analysisReport, execution: deliveryReport, review: reviewReport }[run.phase];
       assert.deepEqual(item.call.input, expectedReport, "Approve only this phase's exact fixture report");
     } else {
-      const expectedPath = item.call.name === "workspace_create" ? outputPath : run.phase === "analysis" ? seedPath : outputPath;
+      const expectedPath = item.call.name === "filesystem_create" ? outputPath : run.phase === "analysis" ? seedPath : outputPath;
       assert.equal(item.call.input.path, expectedPath);
-      if (item.call.name === "workspace_create") assert.equal(item.call.input.content, outputText);
+      if (item.call.name === "filesystem_create") assert.equal(item.call.input.content, outputText);
     }
     // Native authority stays in the parent renderer; never exposed to the guest.
     if (nativeSessionId === item.sessionId) {
@@ -336,12 +336,12 @@ async function approveFixtureTools(task) {
 async function approveWorktreeTools() {
   const pending = await page.evaluate(() => window.modera.approvals.list());
   for (const item of pending) {
-    assert.ok(["workspace_create", "terminal_execute"].includes(item.call.name), `Unexpected Worktree approval: ${item.call.name}`);
+    assert.ok(["filesystem_create", "terminal_execute"].includes(item.call.name), `Unexpected Worktree approval: ${item.call.name}`);
     const conversation = await page.evaluate(id => window.modera.conversations.get(id), item.sessionId);
     assert.ok(conversation.ok, JSON.stringify(conversation));
     assert.equal(conversation.value.scheduledSource.owner, "modera.worktree");
     assert.equal(conversation.value.run.runId, item.runId);
-    if (item.call.name === "workspace_create") assert.deepEqual(item.call.input, { path: worktreeFile, content: worktreeText });
+    if (item.call.name === "filesystem_create") assert.deepEqual(item.call.input, { path: worktreeFile, content: worktreeText });
     else assert.deepEqual(item.call.input, { description: "提交工作副本任务改动", command: worktreeCommitCommand });
     await page.evaluate(id => window.modera.approvals.resolve(id, true, false), item.id);
     worktreeApprovals.push({ name: item.call.name, sessionId: item.sessionId, runId: item.runId });
@@ -414,7 +414,7 @@ try {
   await page.reload();
   await page.waitForFunction(() => !!window.modera);
   const plugins = await page.evaluate(id => window.modera.plugins.list(id), projectId);
-  for (const id of ["modera.default-agent", "modera.workspace", "modera.subagents", "modera.interaction", "modera.kanban", "modera.worktree", "modera.workflow"]) {
+  for (const id of ["modera.default-agent", "modera.filesystem", "modera.subagents", "modera.interaction", "modera.kanban", "modera.worktree", "modera.workflow"]) {
     const plugin = plugins.plugins.find(plugin => plugin.manifest.id === id);
     assert.equal(plugin?.state, "active", JSON.stringify({ id, state: plugin?.state, error: plugin?.error, issues: plugin?.issues }));
   }
@@ -780,7 +780,7 @@ try {
   assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1, blocked: 0 });
   assert.equal(questionCalls, 1);
   assert.deepEqual(reportCalls.map(call => call.input), [analysisReport, deliveryReport, reviewReport]);
-  assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
+  assert.deepEqual(approvals.map(item => item.name), ["filesystem_read", "kanban_report", "filesystem_create", "filesystem_read", "kanban_report", "filesystem_read", "kanban_report"]);
   assert.equal(new Set(reviewed.runs.map(run => run.target.sessionId)).size, 3);
   assert.deepEqual(reviewed.runs[1].evidence, deliveryReport.evidence);
   assert.deepEqual(reviewed.runs[1].artifacts, deliveryReport.artifacts);
@@ -1001,7 +1001,7 @@ try {
   assert.deepEqual(finalResponses, { analysis: 1, execution: 1, review: 1, blocked: 1 });
   assert.equal(questionCalls, 1);
   assert.deepEqual(recoveryFinalResponses, { unreported: 1, reported: 1 });
-  assert.deepEqual(approvals.map(item => item.name), ["workspace_read", "kanban_report", "workspace_create", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report", "workspace_read", "kanban_report"]);
+  assert.deepEqual(approvals.map(item => item.name), ["filesystem_read", "kanban_report", "filesystem_create", "filesystem_read", "kanban_report", "filesystem_read", "kanban_report", "filesystem_read", "kanban_report", "filesystem_read", "kanban_report"]);
   const actualFileArtifact = join(artifacts, "kanban-result.txt");
   await writeFile(actualFileArtifact, actualFileContent);
   const screenshotNames = ["waiting-board", "awaiting-native-answer", "native-answer-resolved", "awaiting-acceptance", "accepted", "blocked-native-chat", "blocked-board", "awaiting-report-native-chat", "report-recovered-native-chat", "restarted", "restarted-native-chat"].flatMap(name => [name + ".png", name + "-desktop.png"]).concat("workflow-graph.png", "workflow-parallel-approval-desktop.png", "workflow-native-parallel-desktop.png");
@@ -1012,8 +1012,8 @@ try {
       conversations: conversations.length, modelRequests: requests.length,
       approvals: approvals.length,
       nativeQuestions: questionCalls, taskReports: reportCalls.length,
-      workspaceCreates: approvals.filter(item => item.name === "workspace_create").length,
-      workspaceReads: approvals.filter(item => item.name === "workspace_read").length,
+      workspaceCreates: approvals.filter(item => item.name === "filesystem_create").length,
+      workspaceReads: approvals.filter(item => item.name === "filesystem_read").length,
       screenshots: screenshotNames.length,
     },
     phaseCompletions: finalResponses,

@@ -14,7 +14,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
     const controller = new AbortController();
     // The workspace plugin is the vehicle for the approval flow; it is loaded
     // from its built package like any installed plugin.
-    const workspace = await builtPlugin("workspace");
+    const workspace = await builtPlugin("filesystem");
     try {
       const grants = new Set<"workspace.read" | "workspace.write">([
         "workspace.read",
@@ -54,7 +54,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
         await executor.execute(
           {
             id: "call",
-            name: "workspace_create",
+            name: "filesystem_create",
             input: { path: "a.txt", content: "one\ntwo\nthree" },
           },
           {
@@ -78,7 +78,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
         else await expect(readFile(join(root, "a.txt"))).rejects.toThrow();
       }
       const properties =
-        registry.get("workspace_create")!.contribution.definition.inputSchema
+        registry.get("filesystem_create")!.contribution.definition.inputSchema
           .properties;
       expect(properties).not.toHaveProperty("mode");
       expect(properties).not.toHaveProperty("previewId");

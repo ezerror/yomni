@@ -4,7 +4,7 @@ import { ToolRegistry } from "@modera/agent-host";
 
 const tool: ToolContribution = {
   definition: {
-    id: "workspace_readFile",
+    id: "filesystem_readFile",
     title: "Read file",
     description: "Reads one workspace file",
     inputSchema: { type: "object" },

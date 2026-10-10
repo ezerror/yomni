@@ -13,7 +13,7 @@ await writeFile(
       id: randomUUID(),
       key: `fixture-${i}`,
       name: [
-        "workspace_create",
+        "filesystem_create",
         "browser_click",
         "terminal_exec",
         "memory_recall",

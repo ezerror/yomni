@@ -15,7 +15,7 @@ profiles:
       modera.default-agent: { enabled: true }
       modera.prompt-manager: { enabled: true }
       modera.interaction: { enabled: true }
-      modera.workspace: { enabled: true }
+      modera.filesystem: { enabled: true }
       modera.terminal: { enabled: true }
       modera.search: { enabled: true }
       modera.browser: { enabled: true }

@@ -42,7 +42,7 @@ try {
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${output}/terminal.png` });
   await page.getByLabel("工具状态").selectOption("done");
-  await search.fill("workspace_replace_edit");
+  await search.fill("filesystem_replace_edit");
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${output}/diff.png` });
   await page.getByRole("button", { name: "对话排版", exact: true }).click();
