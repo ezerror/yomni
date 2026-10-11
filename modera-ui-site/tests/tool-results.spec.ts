@@ -10,16 +10,24 @@ const fixtures = JSON.parse(
   fixtures: { id: string; tool: string }[];
 };
 
-test("filesystem cut preview shows both files and never labels applied output as preview-only", async ({ page }) => {
+test("filesystem cut preview shows both files and never labels applied output as preview-only", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/#/components/tools/filesystem_copy");
   const panel = page.locator(".tools-fixture-preview");
-  await expect(panel.getByText("src/theme.ts", { exact: true }).first()).toBeVisible();
-  await expect(panel.getByText("src/legacy-theme.ts", { exact: true }).first()).toBeVisible();
+  await expect(
+    panel.getByText("src/theme.ts", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("src/legacy-theme.ts", { exact: true }).first(),
+  ).toBeVisible();
   await expect(panel.locator(".mu-agent-diff")).toHaveCount(2);
   await expect(panel).not.toContainText("仅预览，尚未修改文件");
-  await panel.screenshot({ path: "test-results/tool-visuals/filesystem-copy.png" });
+  await panel.screenshot({
+    path: "test-results/tool-visuals/filesystem-copy.png",
+  });
   expect(errors).toEqual([]);
 });
 

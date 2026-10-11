@@ -96,25 +96,67 @@ it.each(["allow", "deny", "conflict", "cancel"])(
     const controller = new AbortController();
     try {
       const plugin = await builtPlugin("filesystem");
-      const grants = new Set<"workspace.read" | "workspace.write">(["workspace.read", "workspace.write"]);
-      const contributions = await plugin.module.activate({ pluginId: plugin.source.manifest.id, storagePath: root, grantedPermissions: grants, signal: controller.signal });
+      const grants = new Set<"workspace.read" | "workspace.write">([
+        "workspace.read",
+        "workspace.write",
+      ]);
+      const contributions = await plugin.module.activate({
+        pluginId: plugin.source.manifest.id,
+        storagePath: root,
+        grantedPermissions: grants,
+        signal: controller.signal,
+      });
       const registry = new ToolRegistry();
-      for (const tool of contributions!.tools!) registry.register("filesystem", tool);
+      for (const tool of contributions!.tools!)
+        registry.register("filesystem", tool);
       await writeFile(join(root, "source.txt"), "a\nb\nc\n");
       await writeFile(join(root, "target.txt"), "x\ny\n");
-      const input = { path: "target.txt", sourceFilePath: "source.txt", sourceStartLine: 2, mode: "replace", targetLine: 1, targetEndLine: 1, deleteSource: true };
+      const input = {
+        path: "target.txt",
+        sourceFilePath: "source.txt",
+        sourceStartLine: 2,
+        mode: "replace",
+        targetLine: 1,
+        targetEndLine: 1,
+        deleteSource: true,
+      };
       let approvals = 0;
-      const executor = new ToolExecutor(registry, async (call) => {
-        approvals++;
-        expect(call.input).toEqual(input);
-        expect(call.approvalPreview).toMatchObject({ status: "preview", changes: [{ path: "target.txt", after: "b\ny\n" }, { path: "source.txt", after: "a\nc\n" }] });
-        expect(await readFile(join(root, "source.txt"), "utf8")).toBe("a\nb\nc\n");
-        expect(await readFile(join(root, "target.txt"), "utf8")).toBe("x\ny\n");
-        if (decision === "conflict") await writeFile(join(root, "source.txt"), "external");
-        if (decision === "cancel") controller.abort();
-        return decision !== "deny";
-      }, grants);
-      const result = JSON.parse(await executor.execute({ id: "copy", name: "filesystem_copy", input }, { sessionId: "s", runId: "r", workspacePath: root, signal: controller.signal }));
+      const executor = new ToolExecutor(
+        registry,
+        async (call) => {
+          approvals++;
+          expect(call.input).toEqual(input);
+          expect(call.approvalPreview).toMatchObject({
+            status: "preview",
+            changes: [
+              { path: "target.txt", after: "b\ny\n" },
+              { path: "source.txt", after: "a\nc\n" },
+            ],
+          });
+          expect(await readFile(join(root, "source.txt"), "utf8")).toBe(
+            "a\nb\nc\n",
+          );
+          expect(await readFile(join(root, "target.txt"), "utf8")).toBe(
+            "x\ny\n",
+          );
+          if (decision === "conflict")
+            await writeFile(join(root, "source.txt"), "external");
+          if (decision === "cancel") controller.abort();
+          return decision !== "deny";
+        },
+        grants,
+      );
+      const result = JSON.parse(
+        await executor.execute(
+          { id: "copy", name: "filesystem_copy", input },
+          {
+            sessionId: "s",
+            runId: "r",
+            workspacePath: root,
+            signal: controller.signal,
+          },
+        ),
+      );
       expect(approvals).toBe(1);
       if (decision === "allow") {
         expect(result.status).toBe("applied");
@@ -122,10 +164,15 @@ it.each(["allow", "deny", "conflict", "cancel"])(
         expect(await readFile(join(root, "target.txt"), "utf8")).toBe("b\ny\n");
       } else {
         expect(result.error).toBeTruthy();
-        expect(await readFile(join(root, "source.txt"), "utf8")).toBe(decision === "conflict" ? "external" : "a\nb\nc\n");
+        expect(await readFile(join(root, "source.txt"), "utf8")).toBe(
+          decision === "conflict" ? "external" : "a\nb\nc\n",
+        );
         expect(await readFile(join(root, "target.txt"), "utf8")).toBe("x\ny\n");
       }
-    } finally { controller.abort(); await rm(root, { recursive: true, force: true }); }
+    } finally {
+      controller.abort();
+      await rm(root, { recursive: true, force: true });
+    }
   },
 );
 

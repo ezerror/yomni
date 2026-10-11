@@ -43,12 +43,26 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
     output: { ...file },
   },
   filesystem_copy: {
-    input: { path: "src/theme.ts", sourceFilePath: "src/legacy-theme.ts", sourceStartLine: 1, sourceEndLine: 2, deleteSource: true },
+    input: {
+      path: "src/theme.ts",
+      sourceFilePath: "src/legacy-theme.ts",
+      sourceStartLine: 1,
+      sourceEndLine: 2,
+      deleteSource: true,
+    },
     output: {
-      status: "applied", path: "src/theme.ts", sourceFilePath: "src/legacy-theme.ts", deleteSource: true,
+      status: "applied",
+      path: "src/theme.ts",
+      sourceFilePath: "src/legacy-theme.ts",
+      deleteSource: true,
       changes: [
         { path: "src/theme.ts", before: "", after: file.after, startLine: 1 },
-        { path: "src/legacy-theme.ts", before: file.after, after: "", startLine: 1 },
+        {
+          path: "src/legacy-theme.ts",
+          before: file.after,
+          after: "",
+          startLine: 1,
+        },
       ],
     },
   },
