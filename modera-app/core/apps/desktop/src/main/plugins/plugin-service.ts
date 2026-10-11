@@ -1109,6 +1109,11 @@ export class PluginService {
   list(projectId: string): {
     plugins: PluginStatus[];
     errors: { id: string; message: string }[];
+    configurationDiagnostics: {
+      level: CompositionLayer["level"];
+      severity: "error" | "warning";
+      message: string;
+    }[];
   } {
     const global = this.resolved();
     const scoped = this.resolved(projectId);
@@ -1157,26 +1162,29 @@ export class PluginService {
           issues: [...(scopedEntry?.issues ?? [])],
         };
       }),
-      errors: [...this.discoveryErrors, ...this.compositionWarnings()].map(
-        ([id, message]) => ({ id, message }),
-      ),
+      errors: [...this.discoveryErrors].map(([id, message]) => ({
+        id,
+        message,
+      })),
+      configurationDiagnostics: this.compositionWarnings(projectId),
     };
   }
-  private compositionWarnings(): [string, string][] {
-    const resolved = this.resolved();
+  private compositionWarnings(projectId: string) {
+    const resolved = this.resolved(projectId);
     return [
       // A layer that failed to load must be visible: otherwise a typo in a
       // configuration file looks exactly like a plugin that was never enabled.
       ...(resolved?.layers ?? [])
         .filter((layer) => layer.error)
-        .map(
-          (layer) =>
-            [`composition:${layer.level}`, layer.error!] as [string, string],
-        ),
-      ...(resolved?.warnings ?? []).map(
-        (warning) =>
-          [`composition:${warning.level}`, warning.message] as [string, string],
-      ),
+        .map((layer) => ({
+          level: layer.level,
+          severity: "error" as const,
+          message: layer.error!,
+        })),
+      ...(resolved?.warnings ?? []).map((warning) => ({
+        ...warning,
+        severity: "warning" as const,
+      })),
     ];
   }
   translations(projectId: string) {

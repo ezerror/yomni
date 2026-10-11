@@ -169,6 +169,7 @@ export function resolveComposition(input: {
   const enabledStacks = new Map<string, Stack<boolean>[]>();
   const configStacks = new Map<string, Map<string, Stack<unknown>[]>>();
   const named = new Set<string>();
+  const namedSources = new Map<string, CompositionLevel>();
   const serviceBindings: Record<
     string,
     Record<string, import("@modera/contracts").ServiceBinding>
@@ -194,6 +195,7 @@ export function resolveComposition(input: {
     ]);
     for (const id of ids) {
       named.add(id);
+      namedSources.set(id, layer.level);
       const entry = declared[id];
       if (entry?.enabled !== undefined) {
         if (
@@ -249,7 +251,7 @@ export function resolveComposition(input: {
       enabledStacks.get(id)?.at(-1)?.value !== false
     )
       warnings.push({
-        level: "default",
+        level: enabledStacks.get(id)?.at(-1)?.level ?? namedSources.get(id)!,
         message: `"${id}" is configured but not installed`,
       });
 

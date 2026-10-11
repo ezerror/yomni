@@ -120,7 +120,7 @@ describe("trusted child-process preview", () => {
         importDirectory: async () => {},
         replaceRevision: async () => {},
         setEnabled: async () => {},
-        list: () => ({ plugins: [], errors: [] }),
+        list: () => ({ plugins: [], errors: [], configurationDiagnostics: [] }),
       },
       { runner, confirm: async () => false },
     );

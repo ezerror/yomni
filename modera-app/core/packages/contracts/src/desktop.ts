@@ -142,6 +142,11 @@ export interface DesktopApi {
     list(projectId: string): Promise<{
       plugins: readonly import("./plugins").PluginStatus[];
       errors: readonly { id: string; message: string }[];
+      configurationDiagnostics?: readonly {
+        level: "default" | "global" | "project" | "overlay";
+        severity: "error" | "warning";
+        message: string;
+      }[];
     }>;
     themeBackground(id: string, projectId: string): Promise<string | null>;
     hostInjection(

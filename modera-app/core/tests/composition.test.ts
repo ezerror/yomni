@@ -53,7 +53,7 @@ describe("composition resolution", () => {
       [],
     );
     expect(result.warnings).toContainEqual({
-      level: "default",
+      level: "overlay",
       message: '"test.alpha" is configured but not installed',
     });
   });
@@ -165,6 +165,7 @@ describe("composition resolution", () => {
     ]);
     expect(resolved.warnings).toHaveLength(1);
     expect(resolved.warnings[0]!.message).toContain("test.missing");
+    expect(resolved.warnings[0]!.level).toBe("global");
     expect(resolved.plugins["test.missing"]).toBeDefined();
   });
 

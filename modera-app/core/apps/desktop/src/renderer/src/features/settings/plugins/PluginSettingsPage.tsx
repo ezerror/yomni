@@ -11,6 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@modera/ui";
+import { PluginConfigurationNotice } from "./PluginConfigurationNotice";
 import { usePluginSettings } from "./usePluginSettings";
 import { ExtensionList } from "./ExtensionList";
 import { PluginDetail } from "./PluginDetail";
@@ -396,6 +397,9 @@ function InstalledPluginsPage({
             />
             <span>{t("extensions.scopeHint")}</span>
           </div>
+          <PluginConfigurationNotice
+            diagnostics={snapshot.configurationDiagnostics}
+          />
           {snapshot.errors.map((item) => (
             <div className="extension-load-error" key={item.id}>
               <div className="extension-error-content">

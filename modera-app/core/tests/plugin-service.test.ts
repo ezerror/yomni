@@ -62,6 +62,79 @@ async function setup(activationScope?: "global" | "scoped") {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("still reports genuine plugin discovery failures", async () => {
+    const root = await mkdtemp(join(tmpdir(), "modera-plugin-test-"));
+    roots.push(root);
+    const plugins = join(root, "catalog");
+    const broken = join(plugins, "broken-plugin");
+    await mkdir(broken, { recursive: true });
+    await writeFile(join(broken, "plugin.json"), "{broken");
+    const service = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      new ToolRegistry(),
+      [],
+      { pluginDirectories: [plugins] },
+    );
+    try {
+      await service.initialize();
+      expect(service.list("").errors).toEqual([
+        expect.objectContaining({ id: "broken-plugin" }),
+      ]);
+      expect(service.list("").configurationDiagnostics).toEqual([]);
+    } finally {
+      await service.close();
+    }
+  });
+  it("keeps stale global configuration out of plugin load failures", async () => {
+    const { root, service } = await setup();
+    const ids = ["modera.scheduler", "modera.thoughtdag", "modera.imagegen"];
+    await writeFile(
+      join(root, "config.yml"),
+      JSON.stringify({
+        version: 1,
+        profiles: {
+          default: {
+            plugins: Object.fromEntries(
+              ids.map((id) => [id, { enabled: true }]),
+            ),
+          },
+        },
+      }),
+    );
+    try {
+      await service.refresh();
+      const snapshot = service.list("one");
+      expect(snapshot.errors).toEqual([]);
+      expect(snapshot.plugins).toEqual([]);
+      expect(snapshot.configurationDiagnostics).toEqual(
+        ids.map((id) => ({
+          level: "global",
+          severity: "warning",
+          message: `"${id}" is configured but not installed`,
+        })),
+      );
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("reports broken project configuration separately from plugin discovery", async () => {
+    const { service, projects } = await setup();
+    const directory = join(projects[0]!.path, ".modera");
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "config.yml"), "version: [broken");
+    try {
+      await service.refresh();
+      expect(service.list("one").errors).toEqual([]);
+      expect(service.list("one").configurationDiagnostics).toEqual([
+        expect.objectContaining({ level: "project", severity: "error" }),
+      ]);
+      expect(service.list("two").configurationDiagnostics).toEqual([]);
+    } finally {
+      await service.close();
+    }
+  });
   it("enforces global activation across projects and rejects project writes", async () => {
     const { directory, service, projects } = await setup("global");
     try {
