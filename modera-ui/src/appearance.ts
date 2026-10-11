@@ -51,6 +51,7 @@ export interface Appearance {
   panelRadius: number;
   sidebarWidth: number;
   conversationWidth: number;
+  conversationWidthMode: "auto" | "fixed";
   conversationPadding: number;
   controlRadius: number;
   shadow: "none" | "soft";
@@ -62,7 +63,7 @@ export interface Appearance {
   typography: Typography;
 }
 export type AppearancePreset = "modera" | "codex" | "compact" | "soft";
-const base = { executionOverflow: "expanded", palette: "modera", motionSpeed: 1, motionIntensity: 1, messageStyle: "bubble", controlRadius: 10, shadow: "soft", density: "comfortable", motion: "system", colors: {}, typography: defaultTypography } as const;
+const base = { conversationWidthMode: "auto", executionOverflow: "expanded", palette: "modera", motionSpeed: 1, motionIntensity: 1, messageStyle: "bubble", controlRadius: 10, shadow: "soft", density: "comfortable", motion: "system", colors: {}, typography: defaultTypography } as const;
 export const appearancePresets: Record<AppearancePreset, Readonly<Appearance>> = {
   modera: { ...base, layout: "separated", execution: "standard", outerSpacing: 8, panelGap: 12, panelRadius: 18, sidebarWidth: 256, conversationWidth: 800, conversationPadding: 20 },
   codex: { ...base, palette: "codex", shadow: "none", layout: "connected", execution: "standard", outerSpacing: 0, panelGap: 0, panelRadius: 0, sidebarWidth: 260, conversationWidth: 800, conversationPadding: 20 },
@@ -80,6 +81,7 @@ export function resolveAppearance(input: unknown = {}): Appearance {
   };
   return {
     palette: value.palette === "codex" || value.palette === "graphite" || value.palette === "warm" ? value.palette : "modera",
+    conversationWidthMode: value.conversationWidthMode === "fixed" || (value.conversationWidthMode === undefined && typeof value.conversationWidth === "number" && ![760, 800, 840].includes(value.conversationWidth)) ? "fixed" : "auto",
     messageStyle: value.messageStyle === "plain" ? "plain" : "bubble",
     typography: resolveTypography(value.typography),
     controlRadius: number("controlRadius", 0, 24),
@@ -125,7 +127,7 @@ export function appearanceVariables(value: Appearance): CSSProperties {
     "--mu-ui-size": `${typography.uiSize}px`, "--mu-content-size": `${typography.contentSize}px`, "--mu-code-size": `${typography.codeSize}px`, "--mu-content-line-height": typography.lineHeight,
     "--mu-chat-outer-spacing": `${value.outerSpacing}px`, "--mu-chat-panel-gap": `${value.layout === "connected" ? 0 : value.panelGap}px`,
     "--mu-chat-panel-radius": `${value.layout === "connected" ? 0 : value.panelRadius}px`, "--mu-chat-sidebar-width": `${value.sidebarWidth}px`,
-    "--mu-conversation-width": `${value.conversationWidth}px`, "--mu-conversation-padding": `${value.conversationPadding}px`,
+    "--mu-conversation-width": value.conversationWidthMode === "auto" ? "calc(var(--mu-responsive-conversation-width, 720px) + 2 * var(--mu-conversation-padding))" : `${value.conversationWidth}px`, "--mu-conversation-padding": `${value.conversationPadding}px`,
     "--mu-control-radius": `${value.controlRadius}px`,
     "--mu-elevation": value.shadow === "none" ? "none" : "0 12px 32px rgb(25 35 55 / .07)",
     "--mu-page": value.colors.background ?? palette.page,

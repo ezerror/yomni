@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "lucide-react";
 import { lineDiff } from "./line-diff.js";
 import { useLabel } from "./provider.js";
@@ -8,6 +8,7 @@ export { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-
 import { AgentDataResult } from "./agent-data-result.js";
 import { AgentResultLink } from "./agent-result-link.js";
 import { ToolExecutionData } from "./tool-execution.js";
+import { FileTypeIcon } from "./file-icon.js";
 
 export type AgentToolNode = { type: string; [key: string]: unknown };
 export type AgentToolViewData = { title?: string; badge?: string; children?: AgentToolNode[] };
@@ -28,13 +29,38 @@ export function AgentDocumentResult({ label, meta, value, preview }: { label: st
     try { await navigator.clipboard.writeText(value); setCopied(true); setError(false); window.setTimeout(() => setCopied(false), 1400); }
     catch { setError(true); }
   };
-  return <section className={`mu-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileText size={14} />{label}</span><span className="mu-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="mu-agent-document-body">{expanded ? value : preview ?? value}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
+  return <section className={`mu-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileTypeIcon path={label} />{label}</span><span className="mu-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="mu-agent-document-body">{expanded ? value : preview ?? value}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
 }
 
 export function AgentDiffResult({ before = "", after, startLine = 1, truncated = false }: { before?: string; after: string; startLine?: number; truncated?: boolean }) {
+  const container = useRef<HTMLElement>(null);
+  const [unified, setUnified] = useState(true);
+  useEffect(() => {
+    const node = container.current;
+    if (!node) return;
+    const observer = new ResizeObserver(entries => setUnified((entries[0]?.contentRect.width ?? 0) < 720));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const diff = useMemo(() => lineDiff(before, after, startLine), [before, after, startLine]);
   const t = useLabel();
-  return <section className="mu-agent-diff"><div className="mu-agent-diff-stats"><span>+{diff.added}</span><span>−{diff.removed}</span>{(truncated || diff.truncated) && <small>{t("仅展示节选", "Excerpt")}</small>}{diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}</div><div className="mu-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>{diff.rows.map((row,index) => <div className="mu-agent-diff-row" role="row" key={index}>{(["left","right"] as const).map(side => <div key={side} role="cell" className={`mu-agent-diff-cell ${row[side]?.changed ? side === "left" ? "removed" : "added" : ""}`}><span>{row[side]?.line}</span><code>{row[side] ? `${row[side]!.changed ? side === "left" ? "− " : "+ " : "  "}${row[side]!.text}` : ""}</code></div>)}</div>)}</div></section>;
+  const unifiedRows = useMemo(() => {
+    const result: typeof diff.rows = [], removed: typeof diff.rows = [], added: typeof diff.rows = [];
+    const flush = () => { result.push(...removed, ...added); removed.length = 0; added.length = 0; };
+    for (const row of diff.rows) {
+      if (row.left?.changed || row.right?.changed) {
+        if (row.left) removed.push({ left: row.left });
+        if (row.right) added.push({ right: row.right });
+      } else {
+        flush();
+        result.push({ right: row.right ?? row.left });
+      }
+    }
+    flush();
+    return result;
+  }, [diff]);
+  const rows = unified ? unifiedRows : diff.rows;
+  return <section ref={container} className="mu-agent-diff" data-diff-mode={unified ? "unified" : "split"}><div className="mu-agent-diff-stats"><span>+{diff.added}</span><span>−{diff.removed}</span>{(truncated || diff.truncated) && <small>{t("仅展示节选", "Excerpt")}</small>}{diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}</div><div className="mu-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>{rows.map((row,index) => <div className="mu-agent-diff-row" role="row" key={index}>{(unified ? [row.left ? "left" as const : "right" as const] : ["left", "right"] as const).map(side => <div key={side} role="cell" className={`mu-agent-diff-cell ${row[side]?.changed ? side === "left" ? "removed" : "added" : ""}`}><span>{row[side]?.line}</span><code>{row[side] ? `${row[side]!.changed ? side === "left" ? "− " : "+ " : "  "}${row[side]!.text}` : ""}</code></div>)}</div>)}</div></section>;
 }
 
 export function AgentConsoleResult({ command, output, status, cwd, description }: { command?: string; output?: string; status?: string; cwd?: string; description?: string }) {

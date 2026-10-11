@@ -101,6 +101,7 @@ export function ToolCard({
   return (
     <ToolExecution
       name={call.name}
+      kind={presentation?.kind}
       title={label}
       target={target}
       metric={metric}
@@ -119,6 +120,22 @@ export function ToolCard({
           <img
             key={index}
             className="tool-image"
+            style={
+              presentation?.kind === "file" &&
+              output &&
+              typeof output === "object" &&
+              "originalWidth" in output &&
+              typeof output.originalWidth === "number"
+                ? {
+                    width: Math.min(output.originalWidth, 480),
+                    maxWidth: "100%",
+                    maxHeight: 300,
+                    height: "auto",
+                    margin: "10px 0 0",
+                    objectFit: "contain",
+                  }
+                : undefined
+            }
             alt={zh ? "工具截图" : "Tool screenshot"}
             src={`data:${image.mimeType};base64,${image.data}`}
           />

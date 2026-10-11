@@ -1,0 +1,64 @@
+/* Snow's content width tiers; explicit widths still come from appearance settings. */
+.mu-agent-diff[data-diff-mode="unified"] .mu-agent-diff-row { grid-template-columns: minmax(0, 1fr); }
+.mu-file-type-icon { flex: none; vertical-align: middle; }
+@media (prefers-color-scheme: light) {
+  .mu-file-type-icon[data-file-icon-theme="system"] > .mu-file-icon-light { display: inline !important; }
+  .mu-file-type-icon[data-file-icon-theme="system"] > .mu-file-icon-dark { display: none !important; }
+}
+.mu-scope { --mu-responsive-conversation-width: 720px; }
+@media (min-width: 1024px) { .mu-scope { --mu-responsive-conversation-width: 860px; } }
+@media (min-width: 1280px) { .mu-scope { --mu-responsive-conversation-width: 1000px; } }
+@media (min-width: 1440px) { .mu-scope { --mu-responsive-conversation-width: 1120px; } }
+@media (min-width: 1920px) { .mu-scope { --mu-responsive-conversation-width: 1240px; } }
+@media (min-width: 2560px) { .mu-scope { --mu-responsive-conversation-width: 1400px; } }
+
+/* Result-specific refinements deliberately exclude tasks and questions. */
+.mu-tool-execution:is([data-kind="web"], [data-kind="browser"], [data-kind="terminal"], [data-kind="search"], [data-kind="file"], [data-kind="edit"]) .mu-tool-execution-body {
+  min-width: 0;
+  font-size: calc(var(--mu-ui-size, 14px) - 2px);
+  line-height: 1.6;
+}
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-result-items { gap: 4px; }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-result-items article {
+  padding: 8px 10px 8px 28px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  min-width: 0;
+}
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-result-items article:hover { background: var(--mu-soft); }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-result-items a { font-size: calc(var(--mu-ui-size, 14px) - 1.5px); }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-result-items small,
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-result-meta { font-size: calc(var(--mu-ui-size, 14px) - 3px); }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-result-rank { background: transparent; color: var(--mu-muted); }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-console {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--mu-code-font, Consolas, monospace);
+  font-size: var(--mu-code-size, 12px);
+}
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-console > div,
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-console .mu-agent-console-description {
+  padding: 3px 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-console pre {
+  border: 0;
+  padding: 6px 0;
+  background: transparent;
+  font-size: var(--mu-code-size, 12px);
+  line-height: var(--mu-content-line-height, 1.55);
+}
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-console small { padding: 3px 0; background: transparent; }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-result-browser-tab-results > div { padding: 7px 8px; border: 0; }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-result-browser-tab-results > div:hover { background: var(--mu-soft); }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-document > header { padding: 6px 0; background: transparent; border: 0; }
+.mu-tool-execution:not([data-kind="tasks"]):not([data-kind="question"]) .mu-agent-document-body { padding-inline: 0; }
+
+/* Keep existing task/question heading sizes when sharing the execution shell. */
+.mu-tool-execution[data-variant="standard"]:is([data-kind="tasks"], [data-kind="question"]) .mu-tool-execution-summary,
+.mu-tool-execution[data-variant="standard"]:is([data-kind="tasks"], [data-kind="question"]) .mu-tool-execution-target { font-size: 12px; }
+.mu-tool-execution[data-variant="standard"]:is([data-kind="tasks"], [data-kind="question"]) .mu-tool-execution-badge,
+.mu-tool-execution[data-variant="standard"]:is([data-kind="tasks"], [data-kind="question"]) .mu-tool-execution-metric { font-size: 11px; }

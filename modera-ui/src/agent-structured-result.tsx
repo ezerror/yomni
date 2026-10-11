@@ -1,7 +1,5 @@
 "use client";
 import {
-  FileText,
-  Folder,
   Globe2,
   CheckCircle2,
   Code2,
@@ -12,6 +10,7 @@ import {
 } from "lucide-react";
 import { AgentResultLink as PreviewLink } from "./agent-result-link.js";
 import { AgentDataResult } from "./agent-data-result.js";
+import { FileTypeIcon } from "./file-icon.js";
 
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -23,79 +22,12 @@ const fileHref = (value: unknown) => {
     : `./${path.replace(/^[.\\/]+/, "")}`;
 };
 function FileIcon({ name, directory }: { name: string; directory?: boolean }) {
-  const code = /\.(tsx?|jsx?|json|html|css|ya?ml)$/.test(name);
-  return directory ? (
-    <Folder size={14} className="mu-result-file-folder" />
-  ) : code ? (
-    <Code2 size={14} className="mu-result-file-code" />
-  ) : (
-    <FileText size={14} />
-  );
+  return <FileTypeIcon path={name} kind={directory ? "directory" : "file"} />;
 }
 
 type ResultProps = { value: unknown; zh?: boolean };
-export function AgentFileResult({value, zh = true}: ResultProps) {
-  if (record(value) && Array.isArray(value.entries))
-    return (
-      <div className="mu-result-compact-output">
-        <div className="mu-result-output-caption">
-          <Folder size={13} />
-          {str(value.path)}
-        </div>
-        <div className="mu-result-directory-list">
-          {value.entries.map(
-            (entry, i) =>
-              record(entry) && (
-                <div key={i}>
-                  <FileIcon
-                    name={str(entry.name)}
-                    directory={entry.type === "directory"}
-                  />
-                  {entry.type === "directory" ? (
-                    <span>{str(entry.name)}</span>
-                  ) : (
-                    <PreviewLink
-                      href={fileHref(
-                        `${str(value.path).replace(/[\\/]$/, "")}/${str(entry.name)}`,
-                      )}
-                    >
-                      {str(entry.name)}
-                    </PreviewLink>
-                  )}
-                  {entry.type === "symlink" && <small>link</small>}
-                </div>
-              ),
-          )}
-        </div>
-        {value.hasMore === true && (
-          <p className="mu-result-output-caption">
-            {zh ? "还有更多目录项" : "More entries available"}
-          </p>
-        )}
-      </div>
-    );
-  if (record(value) && typeof value.content === "string")
-    return (
-      <div className="mu-result-compact-output">
-        <div className="mu-result-output-caption">
-          <FileText size={13} />
-          <PreviewLink href={fileHref(value.path)}>
-            {str(value.path)}
-          </PreviewLink>
-          <small>
-            {str(value.encoding)} · {str(value.totalLines ?? "")}{" "}
-            {zh ? "行" : "lines"}
-          </small>
-        </div>
-        <pre className="mu-result-source-content">{value.content}</pre>
-        {value.hasMore === true && (
-          <small>{zh ? "内容未全部读取" : "Partial content"}</small>
-        )}
-      </div>
-    );
-  return <AgentDataResult value={value} zh={zh} />;
-}
-export function AgentSearchResult({value, zh = true}: ResultProps) {
+export { AgentFilesystemResult as AgentFileResult } from "./agent-filesystem-result.js";
+export function AgentSearchResult({ value, zh = true }: ResultProps) {
   if (record(value)) {
     if (Array.isArray(value.files))
       return (
@@ -121,7 +53,7 @@ export function AgentSearchResult({value, zh = true}: ResultProps) {
               record(match) && (
                 <div key={i}>
                   <span className="mu-result-match-location">
-                    <Search size={12} />
+                    <FileTypeIcon path={str(match.path)} />
                     <PreviewLink href={fileHref(match.path)}>
                       {str(match.path)}
                     </PreviewLink>
@@ -137,7 +69,7 @@ export function AgentSearchResult({value, zh = true}: ResultProps) {
   }
   return <AgentDataResult value={value} zh={zh} />;
 }
-export function AgentBrowserResult({value, zh = true}: ResultProps) {
+export function AgentBrowserResult({ value, zh = true }: ResultProps) {
   if (
     Array.isArray(value) &&
     value.every((v) => record(v) && "instanceId" in v)
@@ -266,18 +198,16 @@ export function AgentBrowserResult({value, zh = true}: ResultProps) {
   };
   const key = Object.keys(actions).find((k) => k in value);
   const actionResult = key ? (
-      <div className="mu-result-browser-action-result">
-        <CheckCircle2 size={16} />
-        <span>{actions[key]}</span>
-        {typeof value[key] !== "boolean" && (
-          <code>
-            {Array.isArray(value[key])
-              ? value[key].join(", ")
-              : str(value[key])}
-          </code>
-        )}
-      </div>
-    ) : null;
+    <div className="mu-result-browser-action-result">
+      <CheckCircle2 size={16} />
+      <span>{actions[key]}</span>
+      {typeof value[key] !== "boolean" && (
+        <code>
+          {Array.isArray(value[key]) ? value[key].join(", ") : str(value[key])}
+        </code>
+      )}
+    </div>
+  ) : null;
   if (typeof value.url === "string")
     return (
       <div className="mu-result-compact-output">

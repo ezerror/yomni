@@ -1,82 +1,8 @@
 import { useState } from "react";
-import {
-  ChevronDown,
-  ChevronRight,
-  Database,
-  File,
-  FileCode2,
-  FileCog,
-  FileJson,
-  FileText,
-  Folder,
-  FolderOpen,
-  Image,
-  Package,
-  TerminalSquare,
-} from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+export { FileTypeIcon } from "./file-icon.js";
+import { FileTypeIcon } from "./file-icon.js";
 
-/** Shared by workspace browsing and change review. Does not read files. */
-export function FileTypeIcon({
-  path,
-  kind = "file",
-  open = false,
-}: {
-  path: string;
-  kind?: "file" | "directory";
-  open?: boolean;
-}) {
-  if (kind === "directory")
-    return open ? (
-      <FolderOpen className="folder-icon" />
-    ) : (
-      <Folder className="folder-icon" />
-    );
-  const name = path.split(/[\\/]/).at(-1)?.toLowerCase() ?? "";
-  const ext = name.split(".").at(-1) ?? "";
-  if (["dockerfile", ".gitignore", ".ignore", ".gitattributes"].includes(name))
-    return <FileCog className="config-icon" />;
-  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "ico"].includes(ext))
-    return <Image className="image-icon" />;
-  if (["md", "markdown", "txt", "log"].includes(ext))
-    return <FileText className="text-icon" />;
-  if (["json", "jsonc", "json5"].includes(ext))
-    return <FileJson className="json-icon" />;
-  if (["sql", "sqlite", "db"].includes(ext))
-    return <Database className="database-icon" />;
-  if (["sh", "bash", "zsh", "fish", "ps1", "psm1"].includes(ext))
-    return <TerminalSquare className="shell-icon" />;
-  if (["yaml", "yml", "toml", "ini", "properties"].includes(ext))
-    return <FileCog className="config-icon" />;
-  if (["lock", "zip", "tar", "gz", "7z"].includes(ext))
-    return <Package className="package-icon" />;
-  if (
-    [
-      "js",
-      "jsx",
-      "ts",
-      "tsx",
-      "css",
-      "html",
-      "py",
-      "rs",
-      "go",
-      "java",
-      "c",
-      "cpp",
-      "h",
-      "hpp",
-      "cs",
-      "php",
-      "rb",
-      "lua",
-      "xml",
-      "diff",
-      "patch",
-    ].includes(ext)
-  )
-    return <FileCode2 className="code-icon" />;
-  return <File />;
-}
 export interface FileNavigationItem {
   path: string;
   added?: number;

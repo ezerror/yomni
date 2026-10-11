@@ -37,6 +37,7 @@ llms += Object.keys(guides)
   .map((name) => `\n- Raw guide: /guides/${name}.md`)
   .join("");
 export default defineConfig({
+  optimizeDeps: { exclude: ["@modera/ui"] },
   plugins: [
     react(),
     {
@@ -96,5 +97,5 @@ export default defineConfig({
       ],
     },
   },
-  resolve: { dedupe: ["react", "react-dom"] },
+  resolve: { dedupe: ["react", "react-dom", "@modera/ui"] },
 });

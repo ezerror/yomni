@@ -1,3 +1,4 @@
+import { FileTypeIcon } from "@modera/ui/files";
 import { Tooltip } from "@modera/ui";
 import {
   ChatAttachments,
@@ -14,7 +15,6 @@ import {
   LoaderCircle,
   Square,
   Paperclip,
-  FileText,
   X,
   Command,
   Brain,
@@ -686,7 +686,7 @@ export function ChatComposer({
                 >
                   {pasted ? (
                     <span className="attachment-pasted-icon">
-                      <FileText size={20} aria-hidden="true" />
+                      <FileTypeIcon path={file.name} />
                     </span>
                   ) : image ? (
                     <button
@@ -700,7 +700,7 @@ export function ChatComposer({
                       <AttachmentThumbnail file={file} />
                     </button>
                   ) : (
-                    <FileText size={20} aria-hidden="true" />
+                    <FileTypeIcon path={file.name} />
                   )}
                   <span className="attachment-chip-label">
                     {pasted

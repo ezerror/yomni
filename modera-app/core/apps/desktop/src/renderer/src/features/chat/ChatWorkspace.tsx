@@ -1103,12 +1103,13 @@ export function ChatWorkspace({
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
     if (!element || !content) return;
+    scrollToPending();
     const observer = new ResizeObserver(() => {
-      scrollToPending();
+      if (running) scrollToPending();
     });
     observer.observe(content);
     return () => observer.disconnect();
-  }, [conversation?.id, scrollToPending]);
+  }, [conversation?.id, scrollToPending, running]);
   useEffect(() => {
     if (!sourceTarget || sourceTarget.sessionId !== conversation?.id) return;
     const target = messagesRef.current?.querySelector<HTMLElement>(

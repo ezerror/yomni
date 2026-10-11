@@ -17,11 +17,11 @@
       "id": "modera.file-manager",
       "version": "0.3.0",
       "directory": "file-manager",
-      "package": "modera.file-manager-0.3.0-0c2202dcd5d3.moderax",
-      "sha256": "0c2202dcd5d3bcaeef3e1249b2c12f2b3db7f1f8b033526039ab7f7297ebeac7",
+      "package": "modera.file-manager-0.3.0-a94b2de06d4d.moderax",
+      "sha256": "a94b2de06d4d45b9426511f2090581ac0d693b3efc476059495e78597f8e5c14",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "2d21996ec7e4d1f7ec3c225b94c0c865d62a0897",
+        "commit": "c10109347047e4a42f3ce879771e94696497ca19",
         "dirty": false
       }
     },
@@ -29,11 +29,11 @@
       "id": "modera.filesystem",
       "version": "0.4.1",
       "directory": "filesystem",
-      "package": "modera.filesystem-0.4.1-b56ba7ca8a43.moderax",
-      "sha256": "b56ba7ca8a435ef2328e9bb1a8266e2062669c818495a8147987a0583f6ee0ca",
+      "package": "modera.filesystem-0.4.1-b5fa27da5a89.moderax",
+      "sha256": "b5fa27da5a8971d21cc599d287dda4bf6923cc1914b8cb6116854631543ca845",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "e86fe8a0966254280ab827711eb38c91fec7f66d",
+        "commit": "aa76753fcbbc44318e1c14d9a54f2ab048276057",
         "dirty": false
       }
     },

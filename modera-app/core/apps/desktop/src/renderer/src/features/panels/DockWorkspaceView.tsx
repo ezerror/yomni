@@ -28,14 +28,14 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       ? saved
       : 0.35;
   });
-  useEffect(() => {
-    localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
-  }, [rightRatio]);
-  useEffect(() => {
-    localStorage.setItem("modera:dock-bottom-ratio", String(bottomRatio));
-  }, [bottomRatio]);
   const [expanded, setExpanded] = useState<DockRegion | null>(null);
   const [resizing, setResizing] = useState<DockRegion | null>(null);
+  useEffect(() => {
+    if (!resizing) localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
+  }, [rightRatio, resizing]);
+  useEffect(() => {
+    if (!resizing) localStorage.setItem("modera:dock-bottom-ratio", String(bottomRatio));
+  }, [bottomRatio, resizing]);
   const upperRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
@@ -55,6 +55,9 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     if (event.button !== 0) return;
     stopDrag.current?.();
     event.preventDefault();
+    const handle = event.currentTarget;
+    const pointerId = event.pointerId;
+    handle.setPointerCapture(pointerId);
     const upper = upperRef.current!;
     const layout = layoutRef.current!;
     const upperRect = upper.getBoundingClientRect();
@@ -64,23 +67,8 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
         ? upperRect.width * rightRatio
         : layoutRect.height * bottomRatio;
     const draw = () => {
-      if (region === "right") {
-        const x = Math.round(upperRect.right - nextSize);
-        layout.style.setProperty("--dock-guide-x", `${x - layoutRect.left}px`);
-        layout.style.setProperty(
-          "--panel-resize-guide-x",
-          `${x - layoutRect.left}px`,
-        );
-        window.modera.surfaces.resizeGuide({
-          x,
-          y: Math.round(upperRect.top),
-          height: Math.round(upperRect.height),
-        });
-      } else
-        layout.style.setProperty(
-          "--dock-guide-y",
-          `${layoutRect.height - nextSize}px`,
-        );
+      if (region === "right") setRightRatio(nextSize / upperRect.width);
+      else setBottomRatio(nextSize / layoutRect.height);
     };
     setResizing(region);
     draw();
@@ -107,14 +95,10 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       draw();
     };
     const done = () => {
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
       if (region === "right") setRightRatio(nextSize / upperRect.width);
       else setBottomRatio(nextSize / layoutRect.height);
       setResizing(null);
-      layout.style.removeProperty(
-        region === "right" ? "--dock-guide-x" : "--dock-guide-y",
-      );
-      layout.style.removeProperty("--panel-resize-guide-x");
-      window.modera.surfaces.resizeGuide(null);
       window.removeEventListener("pointermove", update);
       window.removeEventListener("pointerup", done);
       window.removeEventListener("pointercancel", done);

@@ -24,7 +24,7 @@
   white-space: pre-wrap;
 }
 .message-row.user.is-editing .message-content {
-  width: min(100%, 760px);
+  width: min(100%, var(--conversation-width));
   max-width: 100%;
   padding: 14px 16px;
 }
@@ -85,7 +85,7 @@
   background: transparent;
 }
 .message-row.user.is-editing[data-variant="plain"] .message-content {
-  width: min(100%, 760px);
+  width: min(100%, var(--conversation-width));
   max-width: 100%;
   padding: 14px 16px;
   background: var(--mu-soft);

@@ -182,6 +182,7 @@ select:focus-visible {
 }
 .workspace {
   display: grid;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 52px minmax(0, 1fr) auto;
   min-width: 0;
@@ -432,7 +433,7 @@ body:has(.native-workbench) {
 .native-workbench > .composer-with-accessory {
   grid-column: 1;
   grid-row: 3;
-  width: min(760px, calc(100% - 40px));
+  width: min(var(--conversation-width), calc(100% - 40px));
 }
 .native-detail-shell {
   position: absolute;
@@ -580,7 +581,7 @@ body:has(.native-workbench) {
   .workspace.native-workbench.native-detail-open
   > .composer-with-accessory {
   justify-self: start;
-  width: min(760px, calc(100% - var(--native-detail-width, 480px) - 64px));
+  width: min(var(--conversation-width), calc(100% - var(--native-detail-width, 480px) - 64px));
   margin-left: 20px;
   margin-right: 0;
 }

@@ -32,6 +32,8 @@
   transform: rotate(90deg);
 }
 .tool-timeline-list {
+  --mu-tool-indicator-left: -23px;
+  --mu-tool-summary-inset: 6px;
   margin-left: 10px;
   padding: 1px 0 4px 17px;
   border-left: 1px solid var(--border);

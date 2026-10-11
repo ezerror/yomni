@@ -14,28 +14,6 @@
   position: relative;
   overflow: hidden;
 }
-.panel-workspace-layout[data-resize-region]::after {
-  position: absolute;
-  z-index: 80;
-  pointer-events: none;
-  content: "";
-  background: var(--mu-accent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--mu-accent) 60%, transparent);
-}
-.panel-workspace-layout[data-resize-region="right"]::after {
-  left: var(--dock-guide-x);
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  transform: translateX(-50%);
-}
-.panel-workspace-layout[data-resize-region="bottom"]::after {
-  top: var(--dock-guide-y);
-  left: 0;
-  right: 0;
-  height: 3px;
-  transform: translateY(-50%);
-}
 .panel-workspace-layout[data-resize-region="right"],
 .panel-workspace-layout[data-resize-region="right"] * {
   cursor: col-resize !important;

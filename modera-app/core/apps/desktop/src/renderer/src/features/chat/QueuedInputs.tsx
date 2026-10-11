@@ -2,7 +2,8 @@ import { Tooltip } from "@modera/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Menu } from "@modera/ui";
-import { CornerDownRight, FileText, Trash2 } from "lucide-react";
+import { CornerDownRight, Trash2 } from "lucide-react";
+import { FileTypeIcon } from "@modera/ui/files";
 import {
   unwrapHostResult,
   type ChatMessage,
@@ -290,7 +291,7 @@ export function QueuedInputs({
                         <AttachmentThumbnail file={images[0]} />
                       </button>
                     ) : (
-                      <FileText size={18} aria-hidden="true" />
+                      <FileTypeIcon path={files[0]?.name ?? ""} />
                     )}
                   </span>
                 )}

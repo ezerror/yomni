@@ -1,3 +1,4 @@
+import { FileTypeIcon } from "@modera/ui/files";
 import {
   Button,
   Select,
@@ -457,7 +458,7 @@ function PluginDocument({
     >
       <header>
         <span>
-          <FileText size={14} />
+          <FileTypeIcon path={node.label ?? ""} />
           {node.label}
         </span>
         <span className="plugin-document-actions">

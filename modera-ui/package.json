@@ -47,9 +47,10 @@
     "./tokens.css": "./dist/tokens.css"
   },
   "scripts": {
+    "icons:build": "node scripts/build-file-icons.mjs",
     "build": "tsc -p tsconfig.json && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run build && node scripts/check.mjs",
+    "check": "npm run typecheck && npm run build && node scripts/check.mjs && node scripts/check-file-icons.mjs",
     "prepack": "npm run build"
   },
   "peerDependencies": {
@@ -72,6 +73,7 @@
     "@tailwindcss/postcss": "^4.1.18",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "material-icon-theme": "^5.39.0",
     "postcss": "^8.5.29",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

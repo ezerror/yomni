@@ -23,6 +23,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
   const zh = locale !== "en";
   const viewport = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null);
   const railFollowing = useRef(true);
+  const readingAnchor = useRef<{ target: HTMLElement; offset: number } | null>(null);
   const following = useRef(true), scrolling = useRef(false), timer = useRef<number | undefined>(undefined);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [active, setActive] = useState(""), [preview, setPreview] = useState<string | null>(null);
@@ -35,7 +36,13 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
   const navigationCache = useRef<{ entries: Entry[]; tops: number[]; bottom: number }>({ entries: [], tops: [], bottom: 0 });
   const measure = useCallback((rebuild = false) => {
     const view = viewport.current, body = content.current;
-    if (!view || !body || navigation !== "rail") return;
+    if (!view || !body) return;
+    const viewportTop = view.getBoundingClientRect().top;
+    const candidates = Array.from(body.querySelectorAll<HTMLElement>("[data-message-id], [data-slot=message], p, pre, .mu-tool-execution"));
+    const anchor = candidates.find(node => { const rect = node.getBoundingClientRect(); return rect.top >= viewportTop && rect.top < viewportTop + view.clientHeight; })
+      ?? candidates.find(node => node.getBoundingClientRect().bottom > viewportTop);
+    readingAnchor.current = anchor ? { target: anchor, offset: anchor.getBoundingClientRect().top - viewportTop } : null;
+    if (navigation !== "rail") return;
     if (rebuild) {
     const rows = Array.from(body.querySelectorAll<HTMLElement>("[data-message-id], [data-slot=message]"));
     const text = (row?: HTMLElement) => (row?.querySelector(".message-content, [data-slot=message-content]")?.textContent ?? row?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -72,8 +79,14 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
     const body = content.current, view = viewport.current;
     if (!body || !view) return;
     let frame = 0, timeout = 0;
+    let previousWidth = view.clientWidth;
     const update = () => { if (frame || timeout) return; timeout = window.setTimeout(() => { timeout = 0; frame = requestAnimationFrame(() => { frame = 0;
-      if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
+      const widthChanged = view.clientWidth !== previousWidth;
+      previousWidth = view.clientWidth;
+      const anchor = readingAnchor.current;
+      if (widthChanged && (!following.current || !busy) && anchor && body.contains(anchor.target)) {
+        view.scrollTop += anchor.target.getBoundingClientRect().top - view.getBoundingClientRect().top - anchor.offset;
+      } else if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
       measure(true);
     }); }, busy ? 150 : 0); };
     const resize = new ResizeObserver(update); resize.observe(body); resize.observe(view);

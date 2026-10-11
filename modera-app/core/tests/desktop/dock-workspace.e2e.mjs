@@ -125,6 +125,14 @@ try {
 
   const right = page.locator(".panel-region-right");
   const beforeWidth = (await right.boundingBox()).width;
+  const handle = page.getByRole("separator", { name: "调整面板宽度" });
+  const bounds = await handle.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x - 80, bounds.y + bounds.height / 2, { steps: 8 });
+  await expect.poll(async () => (await right.boundingBox()).width).toBeGreaterThan(beforeWidth + 40);
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 8 });
+  await page.mouse.up();
   await page.getByRole("separator", { name: "调整面板宽度" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect

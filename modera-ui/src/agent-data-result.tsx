@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { CheckCircle2, Circle, Folder, FileText, ChevronDown } from "lucide-react";
+import { CheckCircle2, Circle, ChevronDown } from "lucide-react";
+import { FileTypeIcon } from "./file-icon.js";
 import { AgentResultLink } from "./agent-result-link.js";
 const labels: Record<string, string> = {
   url: "页面地址",
@@ -122,11 +123,7 @@ export function AgentDataResult({
         {rows.map((item, i) => (
           <div className="mu-result-data-row" key={i}>
             <span className="mu-result-row-icon">
-              {record(item) && item.type === "directory" ? (
-                <Folder size={14} />
-              ) : (
-                <FileText size={14} />
-              )}
+              <FileTypeIcon path={record(item) ? String(item.path ?? item.name ?? "") : typeof item === "string" ? item : ""} kind={record(item) && item.type === "directory" ? "directory" : "file"} />
             </span>
             <div>
               <AgentDataResult value={item} zh={zh} depth={depth + 1} />

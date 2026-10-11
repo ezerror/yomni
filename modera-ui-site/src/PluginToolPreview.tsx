@@ -51,7 +51,7 @@ export function PluginToolPreview({
   onStateChange,
 }: {
   fixture: Fixture;
-  state: ToolExecutionState;
+  state: Exclude<ToolExecutionState, "pending">;
   title: string;
   locale: "zh" | "en";
   onStateChange: (state: ToolExecutionState) => void;
