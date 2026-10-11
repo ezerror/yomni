@@ -16,7 +16,8 @@ export type AgentToolViewData = { title?: string; badge?: string; children?: Age
 const text = (node: AgentToolNode, key: string) => String(node[key] ?? "");
 
 export function AgentWebResults({ items, query, queryLabel, countLabel = "results" }: { items: readonly Record<string, unknown>[]; query?: string; queryLabel?: string; countLabel?: string }) {
-  return <section className="mu-agent-web-results">{query && <div className="mu-agent-result-meta"><span><Search size={12} />{queryLabel && <em>{queryLabel}</em>}<code>{query}</code></span><small>{items.length} {countLabel}</small></div>}<div className="mu-agent-result-items">{items.map((item, index) => { const url = String(item.url ?? ""); let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = String(item.source ?? ""); } return <article key={`${url}:${index}`}><span className="mu-agent-result-rank">{index + 1}</span><AgentResultLink href={url}>{String(item.title ?? url)}<ArrowUpRight size={12} /></AgentResultLink><small><Globe2 size={11} />{host}</small>{item.description || item.snippet ? <p>{String(item.description ?? item.snippet)}</p> : null}</article>; })}</div></section>;
+  const t = useLabel();
+  return <section className="mu-agent-web-results">{query && <div className="mu-agent-result-meta"><span><Search size={12} />{queryLabel && <em>{queryLabel}</em>}<code>{query}</code></span><small>{items.length} {countLabel}</small></div>}{!items.length && <div className="mu-agent-empty"><Search size={14} />{t("没有搜索结果", "No search results")}</div>}<div className="mu-agent-result-items">{items.map((item, index) => { const url = String(item.url ?? ""); let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = String(item.source ?? ""); } return <article key={`${url}:${index}`}><span className="mu-agent-result-rank">{index + 1}</span><AgentResultLink href={url} title={url}><span>{String(item.title ?? url)}</span><ArrowUpRight size={12} /></AgentResultLink><small><Globe2 size={11} />{host}</small>{item.description || item.snippet ? <p>{String(item.description ?? item.snippet)}</p> : null}</article>; })}</div></section>;
 }
 
 export function AgentDocumentResult({ label, meta, value, preview }: { label: string; meta?: string; value: string; preview?: string }) {
@@ -25,11 +26,14 @@ export function AgentDocumentResult({ label, meta, value, preview }: { label: st
   const [error, setError] = useState(false);
   const t = useLabel();
   const long = value.length > 360 || value.split("\n").length > 6;
+  // Preserve line breaks when a plugin supplies a whitespace-collapsed excerpt.
+  const excerpt = preview && preview !== value.replace(/\s+/g, " ").trim().slice(0, preview.length)
+    ? preview : value.slice(0, 1200);
   const copy = async () => {
     try { await navigator.clipboard.writeText(value); setCopied(true); setError(false); window.setTimeout(() => setCopied(false), 1400); }
     catch { setError(true); }
   };
-  return <section className={`mu-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileTypeIcon path={label} />{label}</span><span className="mu-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="mu-agent-document-body">{expanded ? value : preview ?? value}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
+  return <section className={`mu-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileTypeIcon path={label} />{label}</span><span className="mu-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="mu-agent-document-body">{expanded ? value : excerpt}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
 }
 
 export function AgentDiffResult({ before = "", after, startLine = 1, truncated = false }: { before?: string; after: string; startLine?: number; truncated?: boolean }) {

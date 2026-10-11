@@ -62,3 +62,58 @@
 .mu-tool-execution[data-variant="standard"]:is([data-kind="tasks"], [data-kind="question"]) .mu-tool-execution-target { font-size: 12px; }
 .mu-tool-execution[data-variant="standard"]:is([data-kind="tasks"], [data-kind="question"]) .mu-tool-execution-badge,
 .mu-tool-execution[data-variant="standard"]:is([data-kind="tasks"], [data-kind="question"]) .mu-tool-execution-metric { font-size: 11px; }
+
+/* Search groups use one file heading and a separate code line gutter. */
+.mu-result-search-group { min-width: 0; margin-bottom: 12px; border: 1px solid var(--mu-line); border-radius: 6px; overflow: hidden; }
+.mu-result-search-group > header { padding: 6px 8px; background: var(--mu-soft); align-items: center; }
+.mu-result-search-group > header a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mu-ink); }
+.mu-result-search-group > header small { margin-left: auto; flex: none; }
+.mu-result-search-line { display: grid; grid-template-columns: 42px minmax(0, 1fr); font: var(--mu-code-size, 12px)/var(--mu-content-line-height, 1.6) var(--mu-code-font, monospace); }
+.mu-result-search-line > span { padding: 3px 7px; text-align: right; color: var(--mu-muted); background: var(--mu-soft); user-select: none; }
+.mu-result-search-matches .mu-result-search-line > code { padding: 3px 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mu-result-search-research > details { margin-top: 8px; }
+.mu-result-search-research summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 5px 0; color: var(--mu-muted); }
+.mu-result-search-research summary::before { content: "›"; width: 8px; flex: none; text-align: center; }
+.mu-result-search-research details[open] > summary::before { transform: rotate(90deg); }
+.mu-result-search-research summary code { min-width: 0; overflow-wrap: anywhere; color: var(--mu-ink); }
+.mu-result-search-research summary small { margin-left: auto; flex: none; }
+.mu-result-search-notice { color: light-dark(#926000, #e6bd6e); overflow-wrap: anywhere; }
+
+/* SERP hierarchy: a compact title, source, and a bounded excerpt. */
+.mu-tool-execution .mu-agent-web-results .mu-agent-result-items { max-height: 420px; overflow: auto; border: 0; }
+.mu-tool-execution .mu-agent-web-results .mu-agent-result-items article { grid-template-columns: 18px minmax(0, 1fr); padding: 8px 6px; gap: 3px 7px; }
+.mu-tool-execution .mu-agent-web-results .mu-agent-result-rank { width: 18px; height: 18px; font-family: var(--mu-code-font, monospace); }
+.mu-agent-web-results .mu-agent-result-items a { min-width: 0; }
+.mu-agent-web-results .mu-agent-result-items a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-agent-web-results .mu-agent-result-items a > svg { flex: none; opacity: 0; }
+.mu-agent-web-results article:hover a > svg, .mu-agent-web-results a:focus-visible > svg { opacity: 1; }
+.mu-agent-web-results .mu-agent-result-items small { min-width: 0; overflow-wrap: anywhere; font-family: var(--mu-code-font, monospace); }
+.mu-agent-web-results .mu-agent-result-items p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: calc(var(--mu-ui-size, 14px) - 2.5px); }
+
+/* Page excerpts keep their whitespace and full content stays independently scrollable. */
+.mu-tool-execution[data-kind="web"] .mu-agent-tool-view > a { color: var(--mu-ink); font-size: calc(var(--mu-ui-size, 14px) - 1.5px); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.mu-tool-execution[data-kind="web"] .mu-agent-tool-view > a:hover { color: var(--mu-accent); text-decoration: underline; }
+.mu-tool-execution[data-kind="web"] .mu-agent-document-body { padding: 8px 10px; border: 1px solid var(--mu-line); border-radius: 5px; background: var(--mu-soft); font: var(--mu-code-size, 12px)/var(--mu-content-line-height, 1.6) var(--mu-code-font, monospace); }
+.mu-tool-execution[data-kind="web"] .mu-agent-document.expandable:not(.expanded) .mu-agent-document-body { white-space: pre-wrap; mask-image: none; max-height: 180px; }
+.mu-tool-execution[data-kind="web"] .mu-agent-document header { flex-wrap: wrap; gap: 4px 10px; font-size: calc(var(--mu-ui-size, 14px) - 3px); }
+.mu-tool-execution[data-kind="web"] .mu-agent-document footer { justify-content: flex-start; padding-inline: 0; }
+
+/* Browser results stay compact; only their payload scrolls. */
+.mu-tool-execution[data-kind="browser"] .mu-result-browser-page-result { align-items: flex-start; padding: 6px 0; }
+.mu-tool-execution[data-kind="browser"] .mu-result-browser-page-result > svg { width: 14px; height: 14px; margin-top: 3px; color: var(--mu-muted); }
+.mu-tool-execution[data-kind="browser"] .mu-result-browser-tab-results { max-height: 360px; overflow: auto; }
+.mu-tool-execution[data-kind="browser"] .mu-result-browser-action-result { flex-wrap: wrap; gap: 5px; }
+.mu-tool-execution[data-kind="browser"] .mu-result-browser-console > div { display: grid; grid-template-columns: 12px 38px minmax(0, 1fr); border: 0; align-items: baseline; }
+.mu-tool-execution[data-kind="browser"] .mu-result-browser-console code { overflow-wrap: anywhere; font: var(--mu-code-size, 12px)/1.6 var(--mu-code-font, monospace); }
+.mu-result-browser-console [data-level="error"], .mu-result-browser-console [data-level="3"] { color: light-dark(#c83349, #ff8798); }
+.mu-result-browser-console [data-level="warning"], .mu-result-browser-console [data-level="warn"], .mu-result-browser-console [data-level="2"] { color: light-dark(#926000, #e6bd6e); }
+.mu-tool-execution[data-kind="browser"] .mu-result-element-results > div { grid-template-columns: minmax(30px, .5fr) minmax(40px, .8fr) minmax(0, 3fr); }
+.mu-tool-execution[data-kind="browser"] .mu-result-element-results > div > * { overflow-wrap: anywhere; min-width: 0; }
+
+/* The command remains distinct from terminal output, without an outer card. */
+.mu-tool-execution[data-kind="terminal"] .mu-agent-console .mu-agent-console-command { padding: 7px 9px; border-radius: 5px; background: var(--mu-soft); }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-console pre:not(.mu-agent-console-command) { padding: 8px 9px; max-height: 320px; border-left: 2px solid var(--mu-line); }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-console small { font-family: var(--mu-font, inherit); }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal > button { align-self: flex-start; min-height: 26px; padding: 3px 8px; font-size: calc(var(--mu-ui-size, 14px) - 3px); }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal-input { padding-top: 7px; gap: 6px; }
+.mu-tool-execution[data-kind="terminal"] .mu-agent-terminal-input button { min-height: 30px; padding: 4px 10px; font-size: calc(var(--mu-ui-size, 14px) - 2px); }

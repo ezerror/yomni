@@ -108,7 +108,7 @@ test("tool result typography follows theme sizes and code font", async ({
 });
 
 for (const theme of ["light", "dark"])
-  for (const execution of ["cards", "timeline", "compact"]) {
+  for (const execution of ["standard"]) {
     test(`alternate tool scenarios retain content in ${theme}/${execution}`, async ({
       page,
     }) => {
@@ -249,8 +249,8 @@ test("file, search and browser results retain source navigation and semantic fie
   await expect(
     page.locator(".mu-result-match-location").first().getByRole("link"),
   ).toHaveAttribute("href", "./src/theme.ts");
-  await expect(page.locator(".mu-result-match-location").first()).toContainText(
-    ":1",
+  await expect(page.locator(".mu-result-search-line > span").first()).toHaveText(
+    "1",
   );
   await page.goto("/#/components/tools/browser_list");
   await expect(

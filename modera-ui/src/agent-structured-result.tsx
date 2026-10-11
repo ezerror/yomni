@@ -29,6 +29,14 @@ type ResultProps = { value: unknown; zh?: boolean };
 export { AgentFilesystemResult as AgentFileResult } from "./agent-filesystem-result.js";
 export function AgentSearchResult({ value, zh = true }: ResultProps) {
   if (record(value)) {
+    if (Array.isArray(value.groups)) return <div className="mu-result-search-research">
+      {typeof value.objective === "string" && <p>{value.objective}</p>}
+      {value.groups.filter(record).map((group, index) => <details key={index} open>
+        <summary><Search size={12} /><code>{str(group.pattern)}</code><small>{Array.isArray(group.evidence) ? group.evidence.length : 0} {zh ? "处匹配" : "matches"}</small></summary>
+        <AgentSearchResult value={{ matches: group.evidence ?? [] }} zh={zh} />
+        {Array.isArray(group.uncertainties) && group.uncertainties.length > 0 && <p className="mu-result-search-notice" role="status">{group.uncertainties.map(str).join(" · ")}</p>}
+      </details>)}
+    </div>;
     if (Array.isArray(value.files))
       return (
         <div className="mu-result-compact-output">
@@ -45,27 +53,26 @@ export function AgentSearchResult({ value, zh = true }: ResultProps) {
           )}
         </div>
       );
-    if (Array.isArray(value.matches))
+    if (Array.isArray(value.matches)) {
+      const groups = new Map<string, Record<string, unknown>[]>();
+      for (const match of value.matches) {
+        if (!record(match)) continue;
+        const path = str(match.path ?? match.file);
+        const rows = groups.get(path) ?? [];
+        rows.push(match);
+        groups.set(path, rows);
+      }
       return (
         <div className="mu-result-compact-output mu-result-search-matches">
-          {value.matches.map(
-            (match, i) =>
-              record(match) && (
-                <div key={i}>
-                  <span className="mu-result-match-location">
-                    <FileTypeIcon path={str(match.path)} />
-                    <PreviewLink href={fileHref(match.path)}>
-                      {str(match.path)}
-                    </PreviewLink>
-                    <b>:{str(match.line)}</b>
-                  </span>
-                  <code>{str(match.text)}</code>
-                </div>
-              ),
-          )}
+          {[...groups].map(([path, matches]) => <section className="mu-result-search-group" key={path}>
+            <header className="mu-result-match-location"><FileTypeIcon path={path} /><PreviewLink href={fileHref(path)}>{path}</PreviewLink><small>{matches.length}</small></header>
+            {matches.map((match, i) => <div className="mu-result-search-line" key={i}><span>{str(match.line ?? match.lineNumber)}</span><code>{str(match.text ?? match.content)}</code></div>)}
+          </section>)}
           {!value.matches.length && <p>{zh ? "没有匹配内容" : "No matches"}</p>}
+          {(value.hasMore === true || value.truncated === true) && <small>{zh ? "仅展示部分匹配结果" : "Partial matches shown"}</small>}
         </div>
       );
+    }
   }
   return <AgentDataResult value={value} zh={zh} />;
 }
@@ -103,7 +110,7 @@ export function AgentBrowserResult({ value, zh = true }: ResultProps) {
         {value.map(
           (entry, i) =>
             record(entry) && (
-              <div key={i}>
+              <div key={i} data-level={str(entry.level)}>
                 <Terminal size={12} />
                 <small>{str(entry.level)}</small>
                 <code>{str(entry.message)}</code>

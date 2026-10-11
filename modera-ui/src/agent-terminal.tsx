@@ -30,7 +30,7 @@ export function AgentTerminal({ data, busy, error, locale = "zh", onAction }: { 
   }
   const log = data.log;
   const statuses: Record<string, string> = { running: data.inputReady ? t("交互式 · 等待输入或命令完成", "Interactive · waiting for input or completion") : t("运行中", "Running"), completed: t("执行完成", "Completed"), timed_out: t("执行超时", "Timed out"), cancelled: t("已取消", "Cancelled"), output_limit: t("输出超限，已停止", "Output limit"), failed: t("执行失败", "Failed") };
-  return <section className="mu-agent-tool-view">
+  return <section className="mu-agent-tool-view mu-agent-terminal">
     <AgentConsoleResult command={data.command} description={data.description} cwd={data.cwd} output={data.output} status={[statuses[data.status ?? ""] ?? data.status, data.pid && `PID ${data.pid}`, data.exitCode !== undefined && `${t("退出码", "Exit code")} ${data.exitCode}`].filter(Boolean).join(" · ")} />
     {data.sessions?.map((session) => <AgentConsoleResult key={session.sessionId} command={session.command} status={`${session.sessionId} · ${session.status ?? ""}`} />)}
     {data.logs?.map((item) => <p key={item.id}>{item.id}<br />{item.path}</p>)}
