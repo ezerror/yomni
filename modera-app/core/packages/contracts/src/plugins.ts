@@ -211,6 +211,7 @@ export interface ToolContext {
 }
 
 export interface ToolContribution {
+  definitionForContext?(context: ToolContext): ToolDefinition;
   /** Read-only preparation before approval. Internal input never goes to the model. */
   prepare?(
     input: unknown,

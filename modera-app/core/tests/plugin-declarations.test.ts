@@ -261,10 +261,10 @@ it("exposes a declared skill and revokes its model loader when disabled", async 
   try {
     await runtime.reconcile(new Set([manifest.id]));
     expect(runtime.list()[0]?.state).toBe("active");
-    const execute = tools.get("skills_execute")!.contribution.execute;
+    const execute = tools.get("skill_execute")!.contribution.execute;
     expect(
       await execute(
-        { action: "read", skillId: skill.id },
+        { skill: skill.id },
         {
           projectId: "p",
           sessionId: "s",
@@ -274,13 +274,13 @@ it("exposes a declared skill and revokes its model loader when disabled", async 
       ),
     ).toMatchObject({ instructions: "Declared instructions" });
     await runtime.reconcile(new Set());
-    expect(tools.get("skills_execute")).toBeUndefined();
+    expect(tools.get("skill_execute")).toBeUndefined();
   } finally {
     await runtime.close();
   }
 });
 it.each(["absent", "changed", "duplicate", "missing"])(
-  "rejects %s skill declarations without exposing skills_execute",
+  "rejects %s skill declarations without exposing skill_execute",
   async (mode) => {
     const skill = { id: manifest.id, name: "Skill", description: "Original" };
     const tools = new ToolRegistry();
@@ -314,7 +314,7 @@ it.each(["absent", "changed", "duplicate", "missing"])(
     try {
       await runtime.reconcile(new Set([manifest.id]));
       expect(runtime.list()[0]?.state).toBe("error");
-      expect(tools.get("skills_execute")).toBeUndefined();
+      expect(tools.get("skill_execute")).toBeUndefined();
       expect(read).not.toHaveBeenCalled();
     } finally {
       await runtime.close();

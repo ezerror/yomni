@@ -298,7 +298,7 @@ export class SkillInstaller {
           hash: view.hash,
           message:
             activation === "enable"
-              ? "Skill is available now. Load it with skills_execute and continue the user's task."
+              ? "Skill is available now. Load it with skill_execute and continue the user's task."
               : "Skill imported. Enable it in settings when needed.",
         };
       } catch (error) {

@@ -6,15 +6,20 @@ export function ToolOutput({
   value,
   kind,
   zh,
+  name,
+  input,
 }: {
   value: unknown;
   kind?: ToolPresentation["kind"] | undefined;
   zh: boolean;
+  name: string;
+  input?: unknown;
 }) {
   return (
     <AgentResultProvider link={PreviewLink}>
       <AgentToolOutput
-        name=""
+        name={name}
+        input={input}
         value={value}
         kind={kind}
         locale={zh ? "zh" : "en"}

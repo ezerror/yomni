@@ -457,8 +457,8 @@
   padding-left: 2px;
 }
 .markdown li::marker {
-  color: var(--text-secondary);
-  font-weight: 600;
+  color: inherit;
+  font-weight: 400;
 }
 .markdown blockquote {
   border-left: 3px solid var(--border-strong);
@@ -480,6 +480,14 @@
 .markdown a {
   text-decoration: none;
   text-underline-offset: 3px;
+}
+.markdown a[href^="https://"],
+.markdown a[href^="http://"] {
+  color: light-dark(#2563b8, #80b4ff);
+  overflow-wrap: anywhere;
+}
+.markdown li > p:last-child {
+  margin-bottom: 0;
 }
 .markdown a:hover {
   text-decoration: underline;

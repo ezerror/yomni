@@ -76,28 +76,36 @@ export function AgentSearchResult({ value, zh = true }: ResultProps) {
   }
   return <AgentDataResult value={value} zh={zh} />;
 }
-export function AgentBrowserResult({ value, zh = true }: ResultProps) {
+export function AgentBrowserResult({ value, zh = true, name, input }: ResultProps & { name?: string; input?: unknown }) {
+  const args = record(input) ? input : {};
+  const t = (cn: string, en: string) => zh ? cn : en;
+  const shortId = (id: unknown) => str(id).length > 24 ? `${str(id).slice(0, 12)}…${str(id).slice(-6)}` : str(id);
+  const receipt = (label: string) => <div className="mu-result-browser-action-result"><CheckCircle2 size={13} /><span>{label}</span></div>;
+  const parameter = (label: string, content: unknown) => content === undefined ? null : <div className="mu-browser-parameter"><small>{label}</small><code>{str(content)}</code></div>;
+  if (name === "browser_evaluate") return <div className="mu-result-compact-output">{parameter(t("脚本", "Expression"), args.expression)}<pre className="mu-result-source-content">{JSON.stringify(value, null, 2) ?? str(value)}</pre></div>;
+  if (record(value) && name === "browser_screenshot") return <div className="mu-result-compact-output">{receipt(t("截图已生成", "Screenshot captured"))}{parameter(t("截图范围", "Capture area"), args.fullPage ? t("整个页面", "Full page") : t("当前视口", "Viewport"))}{Array.isArray(value.images) && value.images.filter(record).map((image, index) => typeof image.data === "string" && /^image\//.test(str(image.mimeType)) ? <img key={index} className="mu-browser-screenshot" alt={t("网页截图", "Page screenshot")} src={`data:${str(image.mimeType)};base64,${image.data}`} /> : null)}</div>;
+  if (record(value) && ["browser_focus", "browser_close", "browser_back", "browser_forward"].includes(name ?? "")) return <div className="mu-result-compact-output">{receipt(name === "browser_focus" ? t("已切换到标签", "Tab focused") : name === "browser_close" ? t("标签已关闭", "Tab closed") : name === "browser_back" ? t("已返回上一页", "Navigated back") : t("已前进到下一页", "Navigated forward"))}{name !== "browser_close" && typeof value.url === "string" && <PreviewLink href={value.url}>{str(value.title) || value.url}</PreviewLink>}</div>;
   if (
     Array.isArray(value) &&
-    value.every((v) => record(v) && "instanceId" in v)
+    (value.length > 0 || name === "browser_list") && value.every((v) => record(v) && "instanceId" in v)
   )
     return (
       <div className="mu-result-browser-tab-results">
         {value.map(
           (tab, i) =>
             record(tab) && (
-              <div key={i} className={tab.active ? "mu-result-active" : ""}>
+              <div key={i} className={tab.active || tab.isActive ? "mu-result-active" : ""}>
                 <Globe2 size={14} />
                 <div>
                   <strong>{str(tab.title) || str(tab.url)}</strong>
                   <PreviewLink href={str(tab.url)}>{str(tab.url)}</PreviewLink>
                 </div>
-                {tab.active === true && (
+                {(tab.active === true || tab.isActive === true) && (
                   <small className="mu-result-active-label">
                     {zh ? "当前" : "Active"}
                   </small>
                 )}
-                <code>{str(tab.instanceId)}</code>
+                <code title={str(tab.instanceId)}>{shortId(tab.instanceId)}</code>
               </div>
             ),
         )}
@@ -107,6 +115,7 @@ export function AgentBrowserResult({ value, zh = true }: ResultProps) {
   if (Array.isArray(value))
     return (
       <div className="mu-result-browser-console">
+        {!value.length && <small>{t("暂无控制台消息", "No console messages")}</small>}
         {value.map(
           (entry, i) =>
             record(entry) && (
@@ -119,7 +128,7 @@ export function AgentBrowserResult({ value, zh = true }: ResultProps) {
         )}
       </div>
     );
-  if (!record(value)) return undefined;
+  if (!record(value)) return <pre className="mu-result-source-content">{str(value)}</pre>;
   if (Array.isArray(value.cookies))
     return (
       <div className="mu-result-compact-output">
@@ -169,6 +178,7 @@ export function AgentBrowserResult({ value, zh = true }: ResultProps) {
     const nodes = (value.nodes ?? value.elements) as unknown[];
     return (
       <div className="mu-result-compact-output">
+        {typeof value.url === "string" && <div className="mu-result-browser-page-result"><Globe2 size={14} /><div><strong>{str(value.title) || value.url}</strong><PreviewLink href={value.url}>{value.url}</PreviewLink></div></div>}
         <div className="mu-result-output-caption">
           <Code2 size={14} />
           {nodes.length} {zh ? "个页面元素" : "page elements"}
@@ -179,7 +189,7 @@ export function AgentBrowserResult({ value, zh = true }: ResultProps) {
               record(node) && (
                 <div key={i}>
                   <code>{str(node.ref ?? node.backendDOMNodeId ?? i)}</code>
-                  <small>{str(node.role)}</small>
+                  <small>{str(node.role ?? node.tag)}</small>
                   <span>{str(node.name ?? node.text)}</span>
                 </div>
               ),
@@ -188,6 +198,7 @@ export function AgentBrowserResult({ value, zh = true }: ResultProps) {
         {typeof value.text === "string" && (
           <pre className="mu-result-source-content">{value.text}</pre>
         )}
+        {value.truncated === true && <small role="status">{t("页面内容已截断", "Page content truncated")}</small>}
       </div>
     );
   }
@@ -225,13 +236,13 @@ export function AgentBrowserResult({ value, zh = true }: ResultProps) {
             <strong>{str(value.title) || value.url}</strong>
             <PreviewLink href={value.url}>{value.url}</PreviewLink>
           </div>
-          <code>{str(value.instanceId)}</code>
+          <code title={str(value.instanceId)}>{shortId(value.instanceId)}</code>
         </div>
         {typeof value.text === "string" && (
           <pre className="mu-result-source-content">{value.text}</pre>
         )}
       </div>
     );
-  if (actionResult) return actionResult;
+  if (actionResult) return <div className="mu-result-compact-output">{parameter(t("目标", "Target"), args.selector ?? args.ref ?? args.targetText)}{name === "browser_type" && parameter(t("输入", "Input"), args.text)}{name === "browser_upload_file" && parameter(t("文件", "Files"), Array.isArray(args.files) ? args.files.join("\n") : undefined)}{name === "browser_wait" && parameter(t("等待条件", "Wait condition"), args.state ?? args.text ?? (typeof args.timeMs === "number" ? `${args.timeMs} ms` : undefined))}{actionResult}</div>;
   return <AgentDataResult value={value} zh={zh} />;
 }

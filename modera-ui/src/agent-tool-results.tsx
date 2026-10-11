@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "lucide-react";
+import { AgentTerminalControlResult } from "./agent-terminal-control.js";
+import { AgentExtensionResult } from "./agent-extension-result.js";
+import { AgentBrowserOperationResult } from "./agent-browser-operation.js";
 import { lineDiff } from "./line-diff.js";
 import { useLabel } from "./provider.js";
 import { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
@@ -15,9 +18,9 @@ export type AgentToolViewData = { title?: string; badge?: string; children?: Age
 
 const text = (node: AgentToolNode, key: string) => String(node[key] ?? "");
 
-export function AgentWebResults({ items, query, queryLabel, countLabel = "results" }: { items: readonly Record<string, unknown>[]; query?: string; queryLabel?: string; countLabel?: string }) {
+export function AgentWebResults({ items, query, queryLabel, countLabel = "results", engine, maxResults }: { items: readonly Record<string, unknown>[]; query?: string; queryLabel?: string; countLabel?: string; engine?: string; maxResults?: number }) {
   const t = useLabel();
-  return <section className="mu-agent-web-results">{query && <div className="mu-agent-result-meta"><span><Search size={12} />{queryLabel && <em>{queryLabel}</em>}<code>{query}</code></span><small>{items.length} {countLabel}</small></div>}{!items.length && <div className="mu-agent-empty"><Search size={14} />{t("没有搜索结果", "No search results")}</div>}<div className="mu-agent-result-items">{items.map((item, index) => { const url = String(item.url ?? ""); let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = String(item.source ?? ""); } return <article key={`${url}:${index}`}><span className="mu-agent-result-rank">{index + 1}</span><AgentResultLink href={url} title={url}><span>{String(item.title ?? url)}</span><ArrowUpRight size={12} /></AgentResultLink><small><Globe2 size={11} />{host}</small>{item.description || item.snippet ? <p>{String(item.description ?? item.snippet)}</p> : null}</article>; })}</div></section>;
+  return <section className="mu-agent-web-results">{query && <div className="mu-agent-result-meta"><span><Search size={12} />{queryLabel && <em>{queryLabel}</em>}<code>{query}</code></span><small>{items.length} {countLabel}</small></div>}{(engine || maxResults !== undefined) && <div className="mu-web-search-parameters">{engine && <span>{engine}</span>}{maxResults !== undefined && <span>{t("结果上限", "Result limit")}: {maxResults}</span>}</div>}{!items.length && <div className="mu-agent-empty"><Search size={14} />{t("没有搜索结果", "No search results")}</div>}<div className="mu-agent-result-items">{items.map((item, index) => { const url = String(item.url ?? ""); let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = String(item.source ?? ""); } return <article key={`${url}:${index}`}><div className="mu-web-result-head"><span className="mu-agent-result-rank">{index + 1}</span><AgentResultLink href={url} title={url}><span>{String(item.title ?? url)}</span></AgentResultLink>{/^https?:\/\//.test(url) && <AgentResultLink href={url} data-open-external="true" className="mu-web-result-external" title={t("在系统浏览器打开", "Open in system browser")} aria-label={t("在系统浏览器打开", "Open in system browser")}><ExternalLink size={11} /></AgentResultLink>}</div><small><Globe2 size={11} />{String(item.displayUrl ?? host)}</small>{item.description || item.snippet ? <p>{String(item.description ?? item.snippet)}</p> : null}</article>; })}</div></section>;
 }
 
 export function AgentDocumentResult({ label, meta, value, preview }: { label: string; meta?: string; value: string; preview?: string }) {
@@ -93,14 +96,16 @@ export function AgentTaskResult({ items }: { items: readonly Record<string, unkn
 }
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
-export function AgentToolOutput({ name, kind, value, locale = "zh" }: { name: string; kind?: string | undefined; value: unknown; locale?: "zh" | "en" }) {
+export function AgentToolOutput({ name, kind, value, input, locale = "zh" }: { name: string; kind?: string | undefined; value: unknown; input?: unknown; locale?: "zh" | "en" }) {
   const zh = locale !== "en";
+  if (["skill_execute", "extensions_manage", "skill_resource_read"].includes(name)) return <AgentExtensionResult name={name} value={value} zh={zh} />;
+  if (["terminal_open", "terminal_send", "terminal_read", "terminal_wait", "terminal_resize", "terminal_focus", "terminal_close", "terminal_list"].includes(name)) return <AgentTerminalControlResult name={name} value={value} input={input} zh={zh} />;
   if (kind === "file") return <AgentFileResult value={value} zh={zh} />;
   if (kind === "search") return <AgentSearchResult value={value} zh={zh} />;
-  if (kind === "browser") return <AgentBrowserResult value={value} zh={zh} />;
-  if (kind === "terminal" && record(value)) return <><AgentConsoleResult command={typeof value.command === "string" ? value.command : undefined} output={String(value.stdout ?? value.output ?? "")} status={String(value.status ?? "")} cwd={typeof value.cwd === "string" ? value.cwd : undefined} />{typeof value.stderr === "string" && value.stderr && <AgentConsoleResult output={value.stderr} />}<AgentDataResult value={Object.fromEntries(Object.entries(value).filter(([key]) => !["command", "stdout", "stderr", "output", "cwd", "status"].includes(key)))} zh={zh} /></>;
+  if (kind === "browser") return <AgentBrowserOperationResult name={name} input={input} value={value} zh={zh} />;
+  if (kind === "terminal" && record(value)) return <AgentConsoleResult command={typeof value.command === "string" ? value.command : undefined} output={String(value.stdout ?? value.output ?? value.text ?? "")} status={typeof value.exitCode === "number" ? `${zh ? "退出码" : "Exit code"} ${value.exitCode}` : String(value.status ?? "")} description={typeof value.description === "string" ? value.description : undefined} />;
   if (kind === "tasks" && record(value) && Array.isArray(value.todos)) return <AgentTaskResult items={value.todos.filter(record)} />;
-  if (kind === "web" && record(value) && Array.isArray(value.results)) return <AgentWebResults items={value.results.filter(record)} />;
+  if (kind === "web" && record(value) && Array.isArray(value.results)) return <AgentWebResults items={value.results.filter(record)} query={typeof value.query === "string" ? value.query : undefined} queryLabel={zh ? "查询" : "Query"} countLabel={zh ? "条结果" : "results"} />;
   return <AgentDataResult value={value} zh={zh} />;
 }
 
@@ -131,4 +136,3 @@ export function AgentToolViewNode({ node, onAction }: { node: AgentToolNode; onA
   if ((node.type === "stack" || node.type === "row") && Array.isArray(node.children)) return <div className={`mu-agent-${node.type}`}><AgentToolView view={{ children: node.children as AgentToolNode[] }} onAction={onAction} /></div>;
   return <ToolExecutionData value={node} />;
 }
-

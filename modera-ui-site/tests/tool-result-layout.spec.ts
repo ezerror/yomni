@@ -29,6 +29,8 @@ test("terminal compact controls retain input and stop interactions", async ({ pa
   await page.goto("/#/components/tools/terminal_execute");
   const panel = page.locator(".tools-fixture-preview");
   const stop = panel.getByRole("button", { name: "终止", exact: true });
+  await expect(panel.locator(".mu-tool-execution-header-actions").getByRole("button", { name: "终止", exact: true })).toBeVisible();
+  await expect(panel.locator(".mu-agent-terminal-input button svg")).toBeVisible();
   expect((await stop.boundingBox())!.width).toBeLessThan(100);
   await panel.getByRole("textbox", { name: "终端输入", exact: true }).fill("n");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
@@ -38,6 +40,8 @@ test("terminal compact controls retain input and stop interactions", async ({ pa
   await page.reload();
   await stop.click();
   await expect(panel.locator(".mu-tool-execution")).toHaveAttribute("data-state", "interrupted");
+  await expect(panel.locator(".mu-agent-console")).toContainText("用户已手动终止");
+  await expect(panel.locator(".mu-tool-execution-metric")).toHaveText("用户终止");
 });
 
 test("five tool result layouts fit narrow containers in light and dark themes", async ({ page }) => {

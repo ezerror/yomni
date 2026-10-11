@@ -108,10 +108,10 @@ export function PluginToolPreview({
     data =
       fixture.tool === "ask_user_question"
         ? { question: input, answer: { error: "模拟执行失败" } }
-        : { ...input, status: "failed", error: "模拟执行失败" };
+        : { ...output, ...input, status: "failed", error: "模拟执行失败" };
   }
   if (state === "interrupted" && fixture.tool === "terminal_execute")
-    data = { ...input, status: "cancelled", output: terminalInput };
+    data = { ...output, ...input, status: "cancelled", output: terminalInput };
   async function act(action: string, value?: string) {
     setError("");
     if (action === "answer") {
@@ -151,6 +151,8 @@ export function PluginToolPreview({
         question: input.question,
         cancelled: true,
         status: "cancelled",
+        stoppedBy: "user",
+        reason: "user",
         output: terminalInput,
       });
       onStateChange("interrupted");
@@ -191,7 +193,7 @@ export function PluginToolPreview({
           ? {}
           : {
               result: JSON.stringify(
-                state === "failed" ? { error: "模拟执行失败" } : output,
+                state === "failed" ? { ...output, error: "模拟执行失败" } : output,
               ),
             })}
       />

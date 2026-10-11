@@ -61,7 +61,7 @@ it("blocks loading dependent skill instructions after source invalidation or pro
     }),
   });
   await runtime.reconcile(new Set(["source", "dependent"]));
-  const execute = tools.get("skills_execute")!.contribution.execute;
+  const execute = tools.get("skill_execute")!.contribution.execute;
   const context = {
     projectId: "p",
     sessionId: "s",
@@ -70,22 +70,22 @@ it("blocks loading dependent skill instructions after source invalidation or pro
   };
   try {
     expect(
-      await execute({ action: "read", skillId: "dependent" }, context),
+      await execute({ skill: "dependent" }, context),
     ).toMatchObject({ instructions: "current repair" });
     valid = false;
     await expect(
-      execute({ action: "read", skillId: "dependent" }, context),
+      execute({ skill: "dependent" }, context),
     ).rejects.toThrow("source unavailable or stale");
     valid = true;
     await expect(
       execute(
-        { action: "read", skillId: "dependent" },
+        { skill: "dependent" },
         { ...context, projectId: "other" },
       ),
     ).rejects.toThrow("source unavailable or stale");
     enabled = false;
     await expect(
-      execute({ action: "read", skillId: "dependent" }, context),
+      execute({ skill: "dependent" }, context),
     ).rejects.toThrow("source unavailable or stale");
     expect(reads).toBe(1);
   } finally {

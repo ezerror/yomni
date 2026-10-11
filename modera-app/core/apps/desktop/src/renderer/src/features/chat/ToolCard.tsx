@@ -69,7 +69,7 @@ export function ToolCard({
         </div>
       </div>
     ) : message ? (
-      <ToolOutput value={output} kind={presentation?.kind} zh={zh} />
+      <ToolOutput name={call.name} input={call.input} value={output} kind={presentation?.kind} zh={zh} />
     ) : (
       <div className={`tool-live-stage ${state}`} role="status">
         <div className="tool-live-orbit">

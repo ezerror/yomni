@@ -125,7 +125,7 @@ app.setName("Modera");
 if (process.platform === "win32") app.setAppUserModelId("com.modera.desktop");
 // Use the product data directory unless an explicit isolated path is supplied.
 if (!process.env.MODERA_TEST_DATA && !process.env.MODERA_DATA_DIR)
-  app.setPath("userData", join(app.getPath("appData"), "Modera"));
+  app.setPath("userData", join(app.getPath("home"), ".modera"));
 // Explicit data location supports portable installations and isolated acceptance runs.
 if (process.env.MODERA_DATA_DIR)
   app.setPath("userData", resolve(process.env.MODERA_DATA_DIR));

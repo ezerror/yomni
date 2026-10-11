@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   Braces,
@@ -22,6 +22,13 @@ import { FileTypeIcon } from "./files.js";
 import { lineDiff } from "./line-diff.js";
 
 export type ToolExecutionState = "pending" | "running" | "done" | "failed" | "interrupted";
+const ToolHeaderActions = createContext<HTMLDivElement | null>(null);
+export function useToolHeaderActions() { return useContext(ToolHeaderActions); }
+
+/** Gives tool previews and composed flows one shared rail and content inset. */
+export function ToolExecutionChain({ children, locale = "zh", count = 1 }: { children: ReactNode; locale?: "zh" | "en"; count?: number }) {
+  return <section className="mu-tool-execution-chain" aria-label={locale === "en" ? "Tool execution chain" : "工具执行链"}><div className="mu-tool-execution-chain-label">{count} {locale === "en" ? "tools" : "个工具"}</div><div className="mu-tool-execution-chain-content">{children}</div></section>;
+}
 /** Preserve plain-text errors and output instead of making a renderer fail to load. */
 export function parseToolOutput(result?: string): unknown {
   if (result === undefined) return undefined;
@@ -102,7 +109,26 @@ export function ToolExecution({
   variant,
   awaitingInput = false,
 }: ToolExecutionProps) {
-  const displayTarget = target?.trim() || toolInputTarget(input);
+  if (name === "terminal_execute" && state === "done" && output && typeof output === "object") {
+    const execution = output as Record<string, unknown>;
+    if (execution.status === "cancelled") state = "interrupted";
+    else if (["timed_out", "output_limit", "failed"].includes(String(execution.status)) || (typeof execution.exitCode === "number" && execution.exitCode !== 0)) state = "failed";
+  }
+  const description = name === "terminal_execute" && input && typeof input === "object" && "description" in input && typeof input.description === "string" ? input.description.trim() : "";
+  const terminalArgs = input && typeof input === "object" ? input as Record<string, unknown> : {};
+  const terminalResult = output && typeof output === "object" ? output as Record<string, unknown> : {};
+  const terminalId = String(terminalArgs.tabId ?? terminalResult.tabId ?? "");
+  const shortTerminalId = terminalId.length > 20 ? `${terminalId.slice(0, 12)}…${terminalId.slice(-6)}` : terminalId;
+  const controlTarget = name === "terminal_send"
+    ? Array.isArray(terminalArgs.keys) && terminalArgs.keys.length ? terminalArgs.keys.join(" + ") : String(terminalArgs.input ?? "").replace(/\r?\n/g, "↵")
+    : name === "terminal_open" ? String(terminalArgs.cwd ?? terminalResult.cwd ?? "")
+    : name === "terminal_resize" ? `${terminalArgs.cols ?? terminalResult.cols ?? 80} × ${terminalArgs.rows ?? terminalResult.rows ?? 24}`
+    : ["terminal_read", "terminal_wait", "terminal_focus", "terminal_close"].includes(name ?? "") ? shortTerminalId ? `${locale === "en" ? "Terminal" : "终端"} ${shortTerminalId}` : ""
+    : name === "terminal_list" ? "" : undefined;
+  const browserTarget = kind === "browser" ? terminalArgs.selector ?? terminalArgs.ref ?? terminalArgs.targetText ?? terminalArgs.key ?? terminalArgs.expression ?? terminalArgs.url : undefined;
+  const extensionTarget = ["skill_execute", "extensions_manage", "skill_resource_read"].includes(name ?? "")
+    ? String(terminalResult.name ?? terminalArgs.skill ?? terminalArgs.skillId ?? terminalArgs.path ?? terminalArgs.source ?? ({ list: name === "skill_execute" ? locale === "en" ? "Available skills" : "可用技能" : locale === "en" ? "Extensions" : "扩展列表", read: locale === "en" ? "Skill instructions" : "技能指令", resolve: locale === "en" ? "Resolve source" : "解析来源", install: locale === "en" ? "Install extension" : "安装扩展", connect: locale === "en" ? "Connect MCP" : "连接 MCP", enable: locale === "en" ? "Update skill state" : "更新技能状态" } as Record<string, string>)[String(terminalArgs.action)] ?? "") : undefined;
+  const displayTarget = extensionTarget ?? controlTarget ?? (typeof browserTarget === "string" ? browserTarget : description || target?.trim() || toolInputTarget(input));
   const Glyph = kind
     ? {
         web: Globe2,
@@ -121,6 +147,7 @@ export function ToolExecution({
   const currentOpen =
     awaitingInput || (open ?? internalOpen ?? state === "running");
   const id = useId();
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(null);
   const zh = locale !== "en";
   const file = kind === "file" || kind === "edit";
   const result =
@@ -134,7 +161,9 @@ export function ToolExecution({
         .replace(/[\\/]+$/, "")
         .split(/[\\/]/)
         .at(-1) || displayTarget
-    : displayTarget;
+    : kind === "terminal" && /^[\da-f]{8}-[\da-f-]{27}$/i.test(displayTarget)
+      ? `${displayTarget.slice(0, 12)}…${displayTarget.slice(-6)}`
+      : displayTarget;
   const displayTitle =
     file && /^(读取文件或目录|Read file or directory)$/.test(title)
       ? directory
@@ -154,9 +183,15 @@ export function ToolExecution({
     file && firstLine
       ? `L${firstLine[1]}–${Number(firstLine[1]) + contentLines.length - 1}`
       : undefined;
-  const displayMetric = directory
+  const terminalMetric = name === "terminal_execute" && result
+    ? result.status === "timed_out" ? zh ? "超时" : "Timed out"
+      : result.status === "cancelled" ? result.stoppedBy === "user" ? zh ? "用户终止" : "Stopped by user" : zh ? "已取消" : "Cancelled"
+      : result.status === "running" && result.pid ? `${zh ? "后台运行" : "Background"} · PID ${result.pid}`
+      : typeof result.exitCode === "number" ? `${zh ? "退出码" : "Exit code"} ${result.exitCode}` : undefined
+    : undefined;
+  const displayMetric = terminalMetric ?? (directory
     ? `${Array.isArray(result?.entries) ? result.entries.length : 0} ${zh ? "项" : "items"}`
-    : (lineMetric ?? metric);
+    : (lineMetric ?? metric));
   const editFiles = kind === "edit" && result ? (Array.isArray(result.files) ? result.files : Array.isArray(result.changes) ? result.changes : [result]) : [];
   const editStats = editFiles.reduce<{ added: number; removed: number } | undefined>((stats, item) => {
     if (!item || typeof item !== "object" || !("before" in item) || !("after" in item) || typeof item.before !== "string" || typeof item.after !== "string") return stats;
@@ -197,6 +232,7 @@ export function ToolExecution({
     onOpenChange?.(!currentOpen);
   };
   return (
+    <ToolHeaderActions.Provider value={actionsTarget}>
     <section
       className={cx("mu-tool-execution", className)}
       data-kind={kind}
@@ -209,7 +245,7 @@ export function ToolExecution({
       <span className="mu-tool-execution-indicator" role="img" aria-label={status}>
         <span className="mu-tool-execution-dot" />
       </span>
-      <button
+      <div className="mu-tool-execution-header-row"><button
         type="button"
         className="mu-tool-execution-summary"
         aria-expanded={currentOpen}
@@ -235,7 +271,7 @@ export function ToolExecution({
             </strong>
           </>
         )}
-        {(state === "running" || (state === "done" && (editStats || displayMetric))) && <span className={`mu-tool-execution-metric${editStats ? " mu-tool-execution-diff-metric" : ""}`} data-state={state}>
+        {(state === "running" || terminalMetric || (state === "done" && (editStats || displayMetric))) && <span className={`mu-tool-execution-metric${editStats ? " mu-tool-execution-diff-metric" : ""}`} data-state={state} data-terminal-status={name === "terminal_execute" ? result?.status === "timed_out" ? "timed_out" : state === "failed" ? "failed" : result?.status as string : undefined}>
           {state === "running" ? (
             <>
               <span className="mu-tool-execution-pulse">
@@ -248,7 +284,7 @@ export function ToolExecution({
           ) : state === "done" ? (
             editStats ? <><span className="added">+{editStats.added}</span>{editStats.removed > 0 && <span className="removed">−{editStats.removed}</span>}</> : displayMetric
           ) : (
-            status
+            terminalMetric ?? status
           )}
         </span>}
         <ChevronRight
@@ -259,7 +295,7 @@ export function ToolExecution({
               : "mu-tool-execution-chevron"
           }
         />
-      </button>
+      </button><div className="mu-tool-execution-header-actions" ref={setActionsTarget} /></div>
       <AgentDisclosure open={currentOpen} id={id}>
         <div className="mu-tool-execution-detail">
           <div className="mu-tool-execution-body">
@@ -284,8 +320,12 @@ export function ToolExecution({
                       ? String(output.error)
                       : typeof output === "string"
                         ? output
-                        : status)}
+                        : name === "terminal_execute" && result?.status === "timed_out" ? zh ? "命令执行超时" : "Command timed out" : status)}
                 </div>
+                {kind === "terminal" && result && (typeof result.output === "string" || typeof result.stdout === "string") && <div className="mu-terminal-failure-console">
+                  {typeof result.command === "string" && <pre className="mu-terminal-control-command"><span>$ </span>{result.command}</pre>}
+                  <pre className="mu-terminal-control-output">{String(result.output ?? result.stdout)}</pre>
+                </div>}
               </>
             ) : (
               (children ?? <ToolExecutionData value={output} />)
@@ -308,6 +348,7 @@ export function ToolExecution({
         </div>
       </AgentDisclosure>
     </section>
+    </ToolHeaderActions.Provider>
   );
 }
 

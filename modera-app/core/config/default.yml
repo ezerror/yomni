@@ -21,6 +21,7 @@ profiles:
       modera.todo: { enabled: true }
       modera.usage: { enabled: true }
       modera.websearch: { enabled: true }
+      modera.browser: { enabled: true }
       modera.git: { enabled: true }
       modera.find-skills: { enabled: true }
       modera.notifications: { enabled: true }

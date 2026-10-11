@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AgentToolOutput } from "../dist/agent-tool-results.js";
+
+const render = (name, value, locale = "en") => renderToStaticMarkup(createElement(AgentToolOutput, { name, value, locale }));
+const skills = render("skill_execute", { skills: [{ id: "test.pdf", name: "PDF", description: "Read documents", rootPath: "C:/skills/pdf" }] });
+assert.match(skills, /mu-extension-item/);
+assert.match(skills, /Read documents/);
+assert.match(skills, /C:\/skills\/pdf/);
+assert.match(skills, /<strong>PDF<\/strong>/);
+assert.doesNotMatch(skills, /mu-data-/);
+const read = render("skill_execute", { skillId: "test.pdf", instructions: "Never omit source content", rootPath: "C:/skills/pdf" }, "zh");
+assert.match(read, /技能指令/);
+assert.match(read, /Never omit source content/);
+assert.match(read, /mu-extension-content" open/);
+assert.doesNotMatch(read, /mu-extension-item/);
+const extensions = render("extensions_manage", { skills: [{ manifest: { id: "test.pdf", name: "PDF", description: "Read documents" }, enabled: false }], mcp: [] });
+assert.match(extensions, /Disabled/);
+assert.match(extensions, /No items/);
+assert.match(render("extensions_manage", { kind: "skill", plans: [{ id: "plan-id", name: "PDF", hash: "source-hash" }] }), /source-hash/);
+assert.match(render("skill_resource_read", { path: "references/a.txt", content: "resource body", nextOffset: 16000 }), /Next offset/);
+console.log("5 skill and extension result scenarios passed.");

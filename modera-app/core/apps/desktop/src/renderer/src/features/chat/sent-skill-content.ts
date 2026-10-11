@@ -6,7 +6,7 @@ export interface SentSkillPart {
 // The instruction is kept in the stored message for the model, copy, export, and edit flows.
 // Only its presentation in the conversation is replaced with the inline skill token.
 const skillInstruction =
-  /(?:\r?\n){0,2}Use the ([^\r\n]+) skill for this request\. First call skills_execute with action=read and skillId=([a-zA-Z0-9._-]+), then follow its instructions\.(?:\r?\n){0,2}/g;
+  /(?:\r?\n){0,2}Use the ([^\r\n]+) skill for this request\. First call skill_execute with skill=([a-zA-Z0-9._-]+), then follow its instructions\.(?:\r?\n){0,2}/g;
 
 export function sentSkillParts(content: string): SentSkillPart[] {
   const parts: SentSkillPart[] = [];

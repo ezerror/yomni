@@ -27,7 +27,7 @@ const server = createServer(async (request, response) => {
     const tool = input.messages.findLast((message) => message.role === "tool");
     if (!tool) {
       response.end(
-        `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "load-skill", type: "function", function: { name: "skills_execute", arguments: JSON.stringify({ action: "read", skillId }) } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`,
+        `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "load-skill", type: "function", function: { name: "skill_execute", arguments: JSON.stringify({ action: "read", skillId }) } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`,
       );
       return;
     }
@@ -251,7 +251,7 @@ try {
             for (const request of await window.modera.approvals.list()) {
               if (
                 request.sessionId === id &&
-                request.call.name === "skills_execute"
+                request.call.name === "skill_execute"
               )
                 await window.modera.approvals.resolve(request.id, true);
             }

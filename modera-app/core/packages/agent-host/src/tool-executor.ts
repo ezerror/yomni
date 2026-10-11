@@ -97,7 +97,7 @@ export class ToolExecutor implements AgentToolExecutor {
 
   definitions(context?: ToolContext) {
     const definitions = this.available(context).map(
-      (item) => item.contribution.definition,
+      (item) => context && item.contribution.definitionForContext ? item.contribution.definitionForContext(context) : item.contribution.definition,
     );
     return context && this.results.has(context)
       ? [...definitions, resultReadDefinition]

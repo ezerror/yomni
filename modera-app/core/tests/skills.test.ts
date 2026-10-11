@@ -35,15 +35,15 @@ it("imports a standalone skill, exposes one scoped loader and reads its current 
       signal: new AbortController().signal,
     };
     expect(executor.definitions(context).map((tool) => tool.id)).toEqual([
-      "skills_execute",
+      "skill_execute",
     ]);
     expect(executor.definitions({ ...context, projectId: "two" })).toEqual([]);
     await writeFile(path, header + "Updated instructions");
     const result = await executor.execute(
       {
         id: "call",
-        name: "skills_execute",
-        input: { action: "read", skillId: id },
+        name: "skill_execute",
+        input: { skill: id },
       },
       context,
     );
@@ -93,8 +93,8 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
     const result = await executor.execute(
       {
         id: "call",
-        name: "skills_execute",
-        input: { action: "read", skillId: "modera.find-skills" },
+        name: "skill_execute",
+        input: { skill: "modera.find-skills" },
       },
       {
         projectId: "one",

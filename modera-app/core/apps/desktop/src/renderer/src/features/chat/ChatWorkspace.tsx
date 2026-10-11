@@ -1416,7 +1416,7 @@ export function ChatWorkspace({
     }
     const selectedSkill = override === undefined ? skill : undefined;
     const skillInstruction = selectedSkill
-      ? `Use the ${selectedSkill.name} skill for this request. First call skills_execute with action=read and skillId=${selectedSkill.id}, then follow its instructions.`
+      ? `Use the ${selectedSkill.name} skill for this request. First call skill_execute with skill=${selectedSkill.id}, then follow its instructions.`
       : "";
     const content = selectedSkill
       ? input.includes(composerSkillMarker)

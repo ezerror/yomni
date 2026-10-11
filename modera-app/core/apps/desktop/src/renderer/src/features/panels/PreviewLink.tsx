@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { WebsiteFavicon } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 /** Capability routing keeps chat rendering independent of the installed preview plugin. */
 export function PreviewLink({
@@ -14,6 +15,7 @@ export function PreviewLink({
       target="_blank"
       rel="noreferrer"
       onClick={(event) => {
+        if (event.currentTarget.dataset.openExternal === "true") return;
         if (
           !href ||
           event.ctrlKey ||
@@ -67,6 +69,7 @@ export function PreviewLink({
         }
       }}
     >
+      {!props["aria-label"] && <WebsiteFavicon href={href} />}
       {children}
     </a>
   );

@@ -38,9 +38,9 @@ it("loads imagegen through the real runtime and exposes its settings and skill",
     expect(
       await runtime.settingsAction(manifest.id, null, { id: "status" }),
     ).toEqual({ configured: false });
-    const skillTool = tools.get("skills_execute")!.contribution;
+    const skillTool = tools.get("skill_execute")!.contribution;
     const result = await skillTool.execute(
-      { action: "read", skillId: "modera.imagegen" },
+      { skill: "modera.imagegen" },
       { sessionId: "s", runId: "r", signal: new AbortController().signal },
     );
     expect(result).toMatchObject({ skillId: "modera.imagegen" });

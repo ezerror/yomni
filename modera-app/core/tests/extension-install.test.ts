@@ -113,8 +113,8 @@ it("installs the complete ZIP, loads resources immediately, survives source remo
     await executor.execute(
       {
         id: "load",
-        name: "skills_execute",
-        input: { action: "read", skillId: installed.skillId },
+        name: "skill_execute",
+        input: { skill: installed.skillId },
       },
       h.context,
     ),
@@ -299,15 +299,15 @@ it("the same agent loop resolves, installs and sees the new skill in its next mo
           input: { action: "install", planId: result.plans[0].id },
         };
       } else if (step === 3) {
-        expect(request.tools.some((tool) => tool.id === "skills_execute")).toBe(
+        expect(request.tools.some((tool) => tool.id === "skill_execute")).toBe(
           true,
         );
         const result = JSON.parse(results.at(-1)!.content);
         yield {
           type: "tool-call",
           id: "load",
-          name: "skills_execute",
-          input: { action: "read", skillId: result.skillId },
+          name: "skill_execute",
+          input: { skill: result.skillId },
         };
       } else {
         expect(results.at(-1)!.content).toContain("references/guide.txt");

@@ -59,8 +59,8 @@ const server = createServer(async (req, res) => {
   } else if (requests === 3) {
     const result = JSON.parse(results.at(-1).content);
     assert.equal(result.status, "installed");
-    assert(input.tools.some((tool) => tool.function.name === "skills_execute"));
-    delta = call("skills_execute", { action: "read", skillId: result.skillId });
+    assert(input.tools.some((tool) => tool.function.name === "skill_execute"));
+    delta = call("skill_execute", { skill: result.skillId });
   } else if (requests === 4) {
     const result = JSON.parse(results.at(-1).content);
     assert(result.rootPath);
