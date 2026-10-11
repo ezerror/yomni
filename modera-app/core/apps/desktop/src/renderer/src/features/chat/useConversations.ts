@@ -86,8 +86,8 @@ export function useConversations(
     void refresh().catch((cause: unknown) => setError(String(cause)));
   }, [refresh]);
 
-  function newDraft(): void {
-    resetNewComposerDraft(projectId);
+  function newDraft(targetProjectId = projectId): void {
+    resetNewComposerDraft(targetProjectId);
     setArchived(false);
     selectionVersion.current += 1;
     activeRef.current = null;

@@ -5,17 +5,21 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
 const data = await mkdtemp(join(tmpdir(), "modera-layout-"));
+await mkdir(join(data, "plugins"));
+const env = {
+  ...process.env,
+  MODERA_TEST_DATA: data,
+  MODERA_PLUGINS_DIR: join(data, "plugins"),
+  ELECTRON_RENDERER_URL: "",
+};
+delete env.ELECTRON_RUN_AS_NODE;
 const artifacts = resolve("artifacts/desktop/layout");
 await mkdir(artifacts, { recursive: true });
 let app;
 try {
   app = await electron.launch({
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
-    env: {
-      ...process.env,
-      MODERA_TEST_DATA: data,
-      ELECTRON_RENDERER_URL: "",
-    },
+    env,
   });
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);
@@ -26,17 +30,33 @@ try {
       filePaths: [directory],
     });
   }, data);
+  await page.getByRole("button", { name: "添加项目…", exact: true }).click();
   await page
-    .getByRole("button", { name: "新建项目（选择父目录）", exact: true })
+    .getByRole("menuitem", { name: "新建项目（选择父目录）", exact: true })
     .click();
   await page
     .getByRole("textbox", { name: "项目名称", exact: true })
     .fill("Sample");
   await page.locator(".project-picker form button").click();
   await expect(page.locator(".project-select")).toHaveCount(2);
+  await expect(page.locator(".conversation-list-heading h2")).toHaveText(
+    "Sample",
+  );
   const removedProjectId = await page.evaluate(
     async () => (await window.modera.projects.list()).activeId,
   );
+  assert.notEqual(removedProjectId, "independent");
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+  });
+  await page.getByRole("button", { name: "添加项目…", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "导入已有文件夹", exact: true })
+    .click();
+  await expect(page.locator(".conversation-list-heading h2")).toHaveText(
+    "Sample",
+  );
+  await expect(page.locator(".project-select")).toHaveCount(2);
   await page.evaluate((id) => {
     localStorage.setItem(
       `modera.composer.draft.v1:${encodeURIComponent(id)}:new`,

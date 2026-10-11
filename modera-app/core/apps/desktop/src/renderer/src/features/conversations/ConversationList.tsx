@@ -18,7 +18,9 @@ import {
 import "./conversations.css";
 
 export interface ConversationListProps {
-  readonly scopeControl?: React.ReactNode;
+  readonly scopeKey?: string | undefined;
+  readonly resetKey?: number | undefined;
+  readonly scopeDescription?: string | undefined;
   readonly projectLabels?: Readonly<Record<string, string>> | undefined;
   readonly scopeLabel?: string | undefined;
   readonly items: readonly ConversationSummary[];
@@ -34,7 +36,9 @@ export interface ConversationListProps {
 }
 
 export function ConversationList({
-  scopeControl,
+  scopeKey,
+  resetKey,
+  scopeDescription,
   projectLabels,
   scopeLabel,
   items,
@@ -51,12 +55,14 @@ export function ConversationList({
   const [now, setNow] = useState(() => new Date());
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
+  const listRef = useRef<HTMLElement>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<SessionId | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [selected, setSelected] = useState<Set<SessionId>>(new Set());
   const [deleting, setDeleting] = useState<SessionId[] | null>(null);
+  const [limit, setLimit] = useState(20);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
@@ -66,7 +72,12 @@ export function ConversationList({
     setSelecting(false);
     setEditing(null);
     setError("");
-  }, [archived, showHidden, scopeLabel]);
+    setLimit(20);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [archived, showHidden, scopeKey, resetKey]);
+  useEffect(() => {
+    setShowHidden(false);
+  }, [scopeKey, resetKey]);
   const groups = groupConversations(
     items.filter((item) =>
       showHidden ? item.hidden === true : item.hidden !== true,
@@ -74,10 +85,39 @@ export function ConversationList({
     archived,
     now,
   );
-  const visibleIds = groups.flatMap((group) =>
+  const activePosition = groups
+    .filter((group) => group.key !== "pinned")
+    .flatMap((group) => group.items)
+    .findIndex((item) => item.id === activeId);
+  useEffect(() => {
+    if (activePosition >= 20)
+      setLimit((value) => Math.max(value, activePosition + 1));
+  }, [activePosition, activeId, scopeKey, resetKey]);
+  let remaining = limit;
+  const displayedGroups = groups
+    .map((group) => {
+      if (group.key === "pinned") return group;
+      const displayed = group.items.slice(0, remaining);
+      remaining -= displayed.length;
+      return { ...group, items: displayed };
+    })
+    .filter((group) => group.items.length > 0);
+  const hasMore =
+    displayedGroups.reduce((count, group) => count + group.items.length, 0) <
+    groups.reduce((count, group) => count + group.items.length, 0);
+  const visibleIds = displayedGroups.flatMap((group) =>
     group.items.map((item) => item.id),
   );
   const selectedIds = visibleIds.filter((id) => selected.has(id));
+  useEffect(() => {
+    if (!activeId) return;
+    const frame = window.requestAnimationFrame(() => {
+      listRef.current
+        ?.querySelector<HTMLElement>("[aria-current='page']")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeId, visibleIds.length, scopeKey]);
   function toggle(ids: readonly SessionId[]): void {
     if (locked.current) return;
     setSelected((previous) => {
@@ -158,7 +198,7 @@ export function ConversationList({
     <>
       <ChatSidebarSection>
         <ConversationListToolbar
-          scopeControl={scopeControl}
+          scopeDescription={scopeDescription}
           scopeLabel={scopeLabel}
           archived={archived}
           showHidden={showHidden}
@@ -179,12 +219,13 @@ export function ConversationList({
           onAction={(action) => batch(selectedIds, action)}
         />
         <nav
+          ref={listRef}
           className="conversation-list"
           aria-label={t(
             archived ? "conversations.archived" : "navigation.conversations",
           )}
         >
-          {groups.map((group) => (
+          {displayedGroups.map((group) => (
             <section
               key={group.key}
               className="conversation-group"
@@ -236,6 +277,15 @@ export function ConversationList({
               ))}
             </section>
           ))}
+          {hasMore && (
+            <button
+              type="button"
+              className="conversation-list-more"
+              onClick={() => setLimit((value) => value + 20)}
+            >
+              {t("conversations.showMore")}
+            </button>
+          )}
           {!groups.length && (
             <p className="conversation-empty">
               {t(

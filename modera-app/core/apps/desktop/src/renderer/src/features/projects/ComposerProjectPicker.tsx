@@ -12,11 +12,13 @@ export function ComposerProjectPicker({
   busy,
   perform,
   onSelectProject,
+  onProjectAdded,
 }: {
   snapshot: ProjectSnapshot;
   busy: boolean;
   perform: (action: () => Promise<void>) => Promise<void>;
   onSelectProject: (id: string) => void;
+  onProjectAdded?: ((id: string) => void) | undefined;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
   const [open, setOpen] = useState(false);
@@ -100,7 +102,15 @@ export function ComposerProjectPicker({
             onClick={() => {
               setOpen(false);
               trigger.current?.focus();
-              void perform(() => window.modera.projects.importDirectory());
+              void perform(async () => {
+                await window.modera.projects.importDirectory();
+                const next = await window.modera.projects.list();
+                if (
+                  next.activeId !== snapshot.activeId ||
+                  next.items.length !== snapshot.items.length
+                )
+                  onProjectAdded?.(next.activeId);
+              });
             }}
           >
             <Plus size={16} />

@@ -1,12 +1,20 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const data = await mkdtemp(join(tmpdir(), "modera-command-search-"));
+await mkdir(join(data, "plugins"));
+const env = {
+  ...process.env,
+  MODERA_TEST_DATA: data,
+  MODERA_PLUGINS_DIR: join(data, "plugins"),
+  ELECTRON_RENDERER_URL: "",
+};
+delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({
   args: [resolve("core/tests/desktop/bootstrap.mjs")],
-  env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+  env,
 });
 try {
   const page = await app.firstWindow();
@@ -19,7 +27,7 @@ try {
     });
     if (!updated.ok) throw Error(updated.error.message);
   });
-  await page.getByRole("button", { name: "搜索对话或命令" }).click();
+  await page.getByRole("button", { name: "搜索对话", exact: true }).click();
   const input = page.getByRole("combobox", { name: "搜索对话或运行命令…" });
   await expect(input).toBeFocused();
   await expect(

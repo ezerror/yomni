@@ -7,7 +7,6 @@ import "./workbench.css";
 import { useRunStreams } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { ConversationScopePicker } from "../features/conversations/ConversationScopePicker";
 import { projectLabel } from "../features/projects/project-label";
 import { useTranslation } from "react-i18next";
 import { PanelProvider } from "../features/panels/PanelProvider";
@@ -40,20 +39,24 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (
       projects.snapshot &&
+      !projects.busy &&
       scope !== "recent" &&
       scope !== "independent" &&
       !projects.snapshot.items.some((item) => item.id === scope)
     )
       changeScope("recent");
-  }, [projects.snapshot, scope]);
-  const changeScope = (value: string) => {
-    setScope(value);
-    void projects.perform(async () => {
+  }, [projects.snapshot, projects.busy, scope]);
+  const changeScope = async (value: string): Promise<boolean> => {
+    let selected = false;
+    await projects.perform(async () => {
       const result = await window.modera.projects.select(
         value === "recent" ? "independent" : value,
       );
       if (!result.ok) throw Error(result.error.message);
+      setScope(value);
+      selected = true;
     });
+    return selected;
   };
   const [navigation, setNavigation] = useState<{
     projectId?: string;
@@ -76,9 +79,10 @@ export function App(): React.JSX.Element {
             target: { type: "conversation", sessionId: value.sessionId },
             key: Date.now(),
           });
+          if (scope !== "recent" && value.projectId) setScope(value.projectId);
         })();
       }),
-    [projects.snapshot?.activeId],
+    [projects.snapshot?.activeId, scope],
   );
   useEffect(
     () =>
@@ -95,9 +99,10 @@ export function App(): React.JSX.Element {
               if (!result.ok) throw Error(result.error.message);
             });
           setNavigation({ ...value, key: Date.now() });
+          if (scope !== "recent" && value.projectId) setScope(value.projectId);
         })();
       }),
-    [projects.snapshot?.activeId],
+    [projects.snapshot?.activeId, scope],
   );
   if (!projects.snapshot)
     return (
@@ -108,6 +113,7 @@ export function App(): React.JSX.Element {
   return (
     <ProjectApp
       projectId={projects.snapshot.activeId}
+      projectBusy={projects.busy}
       scope={scope}
       projectItems={projects.snapshot.items}
       onScopeChange={changeScope}
@@ -125,11 +131,13 @@ export function App(): React.JSX.Element {
             target: { type: "conversation", sessionId: item.id },
             key: Date.now(),
           });
+          if (scope !== "recent") setScope(item.projectId);
         })();
       }}
       navigation={navigation}
       projectSelector={
         <ComposerProjectPicker
+          onProjectAdded={setScope}
           snapshot={projects.snapshot}
           busy={projects.busy}
           perform={projects.perform}
@@ -138,6 +146,7 @@ export function App(): React.JSX.Element {
       }
       picker={
         <ProjectPicker
+          onProjectAdded={setScope}
           snapshot={projects.snapshot}
           selectedProject={
             scope === "recent" || scope === "independent" ? undefined : scope
@@ -157,17 +166,19 @@ function ProjectApp({
   onScopeChange,
   onOpenConversation,
   projectId,
+  projectBusy,
   picker,
   projectSelector,
   navigation,
 }: {
   scope: string;
   projectItems: import("@modera/contracts").ProjectSnapshot["items"];
-  onScopeChange: (value: string) => void;
+  onScopeChange: (value: string) => Promise<boolean>;
   onOpenConversation: (
     item: import("@modera/contracts").ConversationSummary,
   ) => void;
   projectId: string;
+  projectBusy: boolean;
   picker: React.ReactNode;
   projectSelector: React.ReactNode;
   navigation?:
@@ -191,16 +202,28 @@ function ProjectApp({
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
+  const scopeProject = projectItems.find((item) => item.id === scope);
+  const scopeLabel = scopeProject
+    ? projectLabel(scopeProject, t)
+    : t(
+        scope === "independent"
+          ? "project.independent"
+          : "conversations.recentScope",
+      );
   const [sourceTarget, setSourceTarget] = useState<{
     sessionId: string;
     messageId: string;
     key: number;
   }>();
-  function newDraft(): void {
-    if (projectId !== (scope === "recent" ? "independent" : scope))
-      onScopeChange(scope);
-    conversations.newDraft();
+  async function newDraft(): Promise<void> {
+    if (projectBusy) return;
+    const targetProject = scope === "recent" ? "independent" : scope;
+    if (projectId !== targetProject && !(await onScopeChange(scope))) return;
+    conversations.newDraft(targetProject);
   }
+  useEffect(() => {
+    conversations.setArchived(false);
+  }, [scope]);
   useEffect(
     () =>
       window.modera.surfaces.onOpenSettings((value) => {
@@ -463,14 +486,25 @@ function ProjectApp({
         className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}
         sidebar={
           <Sidebar
-            scopeControl={
-              <ConversationScopePicker
-                value={scope}
-                projects={projectItems}
-                onChange={onScopeChange}
-              />
+            recent={scope === "recent"}
+            busy={projectBusy}
+            newProjectLabel={
+              scope === "recent" || scope === "independent"
+                ? t("project.independent")
+                : scopeLabel
             }
-            scopeLabel={scope}
+            onRecent={() => void onScopeChange("recent")}
+            onCollapse={() => setSidebarCollapsed(true)}
+            scopeLabel={scopeLabel}
+            scopeDescription={
+              scope === "recent"
+                ? undefined
+                : scope === "independent"
+                  ? t("project.independentHint")
+                  : t("conversations.projectScopeHint")
+            }
+            scopeKey={scope}
+            resetKey={conversations.draftGeneration}
             projectLabels={
               scope === "recent"
                 ? Object.fromEntries(

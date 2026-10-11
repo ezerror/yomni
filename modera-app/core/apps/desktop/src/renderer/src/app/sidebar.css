@@ -1,0 +1,180 @@
+.mu-chat-app .app-sidebar .mu-animated-sidebar-content {
+  box-sizing: border-box;
+  overflow: hidden;
+  gap: 6px;
+  padding: 16px 12px 10px;
+}
+.mu-chat-app .app-sidebar .mu-animated-sidebar-header {
+  flex: none;
+  margin: 0 0 8px;
+  padding: 0 8px;
+}
+.app-sidebar-collapse {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--mu-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.app-sidebar-collapse:hover {
+  color: var(--mu-ink);
+  background: var(--mu-soft);
+}
+.app-sidebar-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  min-height: 38px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: var(--mu-accent);
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.app-sidebar-new:hover {
+  background: color-mix(in srgb, var(--mu-accent) 88%, black);
+}
+.app-sidebar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.app-sidebar button:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: -2px;
+}
+.mu-chat-app .app-sidebar .app-sidebar-search {
+  min-height: 36px;
+  border: 1px solid var(--mu-line);
+  border-radius: 8px;
+  color: var(--mu-muted);
+}
+.app-sidebar-search kbd {
+  font: inherit;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.app-sidebar-search .mu-animated-sidebar-item-label {
+  flex: 1;
+  min-width: 0;
+}
+.mu-chat-app .app-sidebar .app-sidebar-recent {
+  margin-top: 6px;
+  border-radius: 8px;
+  color: var(--mu-ink);
+}
+.mu-chat-app .app-sidebar .project-picker {
+  flex: none;
+  margin: 4px 0 0;
+}
+.app-sidebar .project-list {
+  max-height: min(220px, 25vh);
+  scrollbar-width: thin;
+}
+.app-sidebar .project-select {
+  color: var(--mu-ink);
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.app-sidebar .project-select svg {
+  color: var(--mu-muted);
+}
+.app-sidebar .project-row.active {
+  background: color-mix(in srgb, var(--mu-accent) 8%, var(--mu-page));
+}
+.app-sidebar .project-row.active .project-select svg {
+  color: var(--mu-accent);
+}
+.project-list-more,
+.conversation-list-more {
+  display: block;
+  flex: none;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--mu-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.project-list-more:hover,
+.conversation-list-more:hover {
+  color: var(--mu-ink);
+  background: var(--mu-soft);
+}
+.app-sidebar .mu-chat-sidebar-section {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mu-line);
+}
+.app-sidebar .conversation-list {
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+.mu-chat-app .app-sidebar .mu-animated-sidebar-footer {
+  flex: none;
+  padding-top: 6px;
+}
+.app-sidebar .mu-animated-sidebar-footer .mu-animated-sidebar-item {
+  min-height: 34px;
+}
+@media (max-height: 700px) {
+  .mu-chat-app .app-sidebar .mu-animated-sidebar-content {
+    padding-top: 8px;
+    gap: 4px;
+  }
+  .mu-chat-app .app-sidebar .mu-animated-sidebar-header {
+    margin-bottom: 0;
+    min-height: 30px;
+    height: 30px;
+  }
+  .mu-chat-app .app-sidebar .mu-animated-sidebar-item {
+    min-height: 32px;
+    padding-block: 6px;
+    line-height: 20px;
+  }
+  .app-sidebar-new {
+    min-height: 34px;
+  }
+  .mu-chat-app .app-sidebar .app-sidebar-recent {
+    margin-top: 2px;
+  }
+  .app-sidebar .mu-animated-sidebar-group-label {
+    min-height: 24px;
+    padding-block: 4px;
+  }
+  .app-sidebar .project-row {
+    min-height: 28px;
+    margin-block: 1px;
+  }
+  .app-sidebar .project-select {
+    padding-block: 4px;
+    line-height: 20px;
+  }
+  .app-sidebar .project-list {
+    padding-bottom: 0;
+  }
+  .app-sidebar .project-list-more {
+    padding-block: 6px;
+  }
+  .app-sidebar .conversation-group h3 {
+    margin-top: 10px;
+  }
+}

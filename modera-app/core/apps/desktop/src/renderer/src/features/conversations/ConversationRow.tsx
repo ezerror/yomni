@@ -10,6 +10,7 @@ import {
   Trash2,
   Eye,
   EyeOff,
+  MessageSquare,
 } from "lucide-react";
 import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
@@ -102,12 +103,14 @@ export function ConversationRow({
             aria-current={active ? "page" : undefined}
             onClick={onSelect}
             disabled={busy}
+            title={item.title}
           >
             {activity && (
               <span
                 className={`conversation-activity ${activity}`}
 
                 role="status"
+                aria-label={t(`conversations.activity.${activity}`)}
               >
                 {activity === "running" ? (
                   <LoaderCircle size={15} />
@@ -118,16 +121,37 @@ export function ConversationRow({
                 )}
               </span>
             )}
-            {item.pinned && <Pin size={12} />}
-            <span>{item.title}</span>
-            {item.delegationSource && (
-              <small className="conversation-project-tag">
-                {t("conversation.subagent")}
-              </small>
-            )}
-            {projectLabel && (
-              <small className="conversation-project-tag">{projectLabel}</small>
-            )}
+            {!activity &&
+              (item.pinned ? <Pin size={14} /> : <MessageSquare size={15} />)}
+            <span
+              className={`conversation-row-content${activity ? " has-activity" : ""}`}
+            >
+              <span className="conversation-row-title">{item.title}</span>
+              {(activity || projectLabel || item.delegationSource) && (
+                <span className="conversation-row-meta">
+                  {activity && (
+                    <small
+                      className={`conversation-activity-label ${activity}`}
+                    >
+                      {t(`conversations.activity.${activity}`)}
+                    </small>
+                  )}
+                  {item.delegationSource && (
+                    <small className="conversation-project-tag">
+                      {t("conversation.subagent")}
+                    </small>
+                  )}
+                  {projectLabel && (
+                    <small
+                      className="conversation-project-tag"
+                      title={projectLabel}
+                    >
+                      {projectLabel}
+                    </small>
+                  )}
+                </span>
+              )}
+            </span>
           </button>
         </>
       )}

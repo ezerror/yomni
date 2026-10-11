@@ -1,6 +1,18 @@
 import type { zhCN } from "./zh-CN";
 
 export const en: Record<keyof typeof zhCN, string> = {
+  "navigation.searchConversations": "Search chats",
+  "navigation.openSettings": "Open settings",
+  "navigation.collapseSidebar": "Collapse sidebar",
+  "navigation.newInProject": "New chat in: {{project}}",
+  "project.showAll": "View all projects…",
+  "project.showLess": "Show fewer projects",
+  "conversations.projectScopeHint": "Chats in this project",
+  "conversations.listActions": "More chat list actions",
+  "conversations.showMore": "View more chats…",
+  "conversations.activity.running": "Running",
+  "conversations.activity.waiting": "Waiting for confirmation",
+  "conversations.activity.failed": "Failed or interrupted",
   "conversation.addBookmark": "Bookmark message",
   "conversation.moreActions": "More message actions",
   "conversation.deleteTurn": "Delete this turn",

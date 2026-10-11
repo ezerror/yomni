@@ -1,4 +1,4 @@
-import { Tooltip } from "@modera/ui";
+import { Menu, Tooltip, type MenuItem } from "@modera/ui";
 import {
   Archive,
   ArchiveRestore,
@@ -9,12 +9,13 @@ import {
   X,
   Eye,
   EyeOff,
+  ArrowLeft,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export type BatchAction = "pin" | "unpin" | "archive" | "delete";
 export function ConversationListToolbar({
-  scopeControl,
+  scopeDescription,
   scopeLabel,
   archived,
   showHidden,
@@ -28,7 +29,7 @@ export function ConversationListToolbar({
   onSelectAll,
   onAction,
 }: {
-  readonly scopeControl?: React.ReactNode;
+  readonly scopeDescription?: string | undefined;
   readonly scopeLabel?: string | undefined;
   readonly archived: boolean;
   readonly showHidden: boolean;
@@ -44,78 +45,72 @@ export function ConversationListToolbar({
 }): React.JSX.Element {
   const { t } = useTranslation("core");
   const ArchiveIcon = archived ? ArchiveRestore : Archive;
+  const items: MenuItem[] = [
+    {
+      label: t(
+        selecting ? "conversations.exitSelection" : "conversations.multiSelect",
+      ),
+      icon: selecting ? X : ListChecks,
+      disabled: busy,
+      onSelect: onSelectMode,
+    },
+    {
+      label: t(
+        archived ? "conversations.showActive" : "conversations.showArchive",
+      ),
+      icon: ArchiveIcon,
+      disabled: busy,
+      onSelect: onArchiveView,
+    },
+    {
+      label: t(
+        showHidden ? "conversations.showNormal" : "conversations.showHidden",
+      ),
+      icon: showHidden ? Eye : EyeOff,
+      disabled: busy,
+      onSelect: onHiddenView,
+    },
+  ];
   return (
     <div className="conversation-list-tools">
-      <div className="conversation-list-heading">
-        <span>
-          {scopeControl ?? scopeLabel ?? t("navigation.conversations")}
-          {archived && <small> · {t("conversations.archived")}</small>}
-          {showHidden && <small> · {t("conversations.hidden")}</small>}
-        </span>
-        <Tooltip
-          content={t(
-            selecting
-              ? "conversations.exitSelection"
-              : "conversations.multiSelect",
+      <Menu
+        className="conversation-list-heading"
+        label={t("conversations.listActions")}
+        items={items}
+      >
+        <div className="conversation-list-heading-text">
+          <h2 title={scopeLabel}>
+            {scopeLabel ?? t("navigation.conversations")}
+          </h2>
+          {scopeDescription && !archived && !showHidden && (
+            <p>{scopeDescription}</p>
           )}
-        >
-          <button
-            type="button"
-            disabled={busy}
-
-            aria-label={t(
-              selecting
-                ? "conversations.exitSelection"
-                : "conversations.multiSelect",
-            )}
-            aria-pressed={selecting}
-            onClick={onSelectMode}
-          >
-            {selecting ? <X size={14} /> : <ListChecks size={14} />}
-          </button>
-        </Tooltip>
-        <Tooltip
-          content={t(
-            showHidden
-              ? "conversations.showNormal"
-              : "conversations.showHidden",
+          {(archived || showHidden) && (
+            <p>
+              {[
+                archived && t("conversations.archived"),
+                showHidden && t("conversations.hidden"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           )}
+        </div>
+      </Menu>
+      {(archived || showHidden) && (
+        <button
+          className="conversation-list-back"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (archived) onArchiveView();
+            if (showHidden) onHiddenView();
+          }}
         >
-          <button
-            type="button"
-            disabled={busy}
-            aria-label={t(
-              showHidden
-                ? "conversations.showNormal"
-                : "conversations.showHidden",
-            )}
-            aria-pressed={showHidden}
-            onClick={onHiddenView}
-          >
-            {showHidden ? <Eye size={14} /> : <EyeOff size={14} />}
-          </button>
-        </Tooltip>
-        <Tooltip
-          content={t(
-            archived ? "conversations.showActive" : "conversations.showArchive",
-          )}
-        >
-          <button
-            type="button"
-            disabled={busy}
-
-            aria-label={t(
-              archived
-                ? "conversations.showActive"
-                : "conversations.showArchive",
-            )}
-            aria-pressed={archived}
-            onClick={onArchiveView}
-          >
-            <ArchiveIcon size={14} />
-          </button>
-        </Tooltip>
-      </div>
+          <ArrowLeft size={14} />
+          {t("conversations.showActive")}
+        </button>
+      )}
       {selecting && (
         <div className="conversation-batch-toolbar">
           <label>
@@ -148,6 +143,16 @@ export function ConversationListToolbar({
               </button>
             </Tooltip>
           ))}
+          <Tooltip content={t("conversations.exitSelection")}>
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={t("conversations.exitSelection")}
+              onClick={onSelectMode}
+            >
+              <X size={14} />
+            </button>
+          </Tooltip>
         </div>
       )}
     </div>
