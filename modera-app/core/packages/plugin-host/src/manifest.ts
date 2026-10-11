@@ -10,6 +10,7 @@ const permissionSchema = z.enum([
   "plugins.manage",
   "history.read",
   "runs.observe",
+  "tools.intercept",
   "notifications.show",
   "runs.schedule",
   "runs.delegate",
@@ -121,6 +122,32 @@ const manifestSchema = z.object({
       ]),
     )
     .max(7)
+    .optional(),
+  contributions: z
+    .array(
+      z.enum([
+        "commands",
+        "composer",
+        "services",
+        "openers",
+        "translations",
+        "runChanges",
+        "contextProviders",
+        "promptSections",
+        "promptPolicy",
+        "promptEditor",
+        "runCompleted",
+        "observationSchedule",
+        "sessionDeleted",
+        "validateSkillSource",
+        "toolHooks",
+      ]),
+    )
+    .max(15)
+    .refine(
+      (values) => new Set(values).size === values.length,
+      "Duplicate contribution declaration",
+    )
     .optional(),
   icon: z
     .string()

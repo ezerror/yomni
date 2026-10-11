@@ -1,5 +1,7 @@
 import type { PluginPermission, ToolContribution } from "@modera/contracts";
 
+import { ToolHookRegistry } from "./tool-hook-registry";
+
 export interface RegisteredTool {
   readonly version?: string;
   readonly ownerPluginId: string;
@@ -7,6 +9,7 @@ export interface RegisteredTool {
 }
 
 export class ToolRegistry {
+  readonly hooks = new ToolHookRegistry();
   readonly #tools = new Map<string, RegisteredTool>();
   readonly #guidance = new Map<string, string>();
   readonly #disabledTools = new Set<string>();

@@ -11,6 +11,7 @@ export type PluginPermission =
   | "plugins.manage"
   | "history.read"
   | "runs.observe"
+  | "tools.intercept"
   | "notifications.show"
   | "runs.schedule"
   | "runs.delegate"
@@ -31,6 +32,8 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Explicit opt-in to native cross-tool guards and result observation. */
+  readonly contributions?: readonly (keyof PluginContributions)[];
   /** Explicitly trusted code and styles running in the host renderer, not an isolated plugin surface. */
   readonly hostInjection?: {
     readonly frontend: string;
@@ -341,6 +344,7 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  readonly toolHooks?: readonly import("./tool-hooks").ToolHookContribution[];
   /** User-invoked actions shown in the host command palette. */
   readonly commands?: readonly PluginCommandContribution[];
   readonly runChanges?: import("./run-changes").RunChangesContribution;

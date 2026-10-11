@@ -8,6 +8,11 @@ import type {
 } from "@modera/contracts";
 import { ToolRegistry } from "./tool-registry";
 import { ToolResultStore, resultReadDefinition } from "./tool-result-store";
+import {
+  hookAbortable,
+  observeToolResult,
+  toolHookRequest,
+} from "./tool-hook-registry";
 
 export type ToolApproval = (
   call: ToolCall,
@@ -50,7 +55,9 @@ export class ToolExecutor implements AgentToolExecutor {
       call: ToolCall;
       content: string;
       at: number;
-      toolProvenance?: NonNullable<import("@modera/contracts").ChatMessage["toolProvenance"]>;
+      toolProvenance?: NonNullable<
+        import("@modera/contracts").ChatMessage["toolProvenance"]
+      >;
       images?: readonly import("@modera/contracts").ToolImage[];
     }
   >();
@@ -63,7 +70,9 @@ export class ToolExecutor implements AgentToolExecutor {
     return this.active.get(JSON.stringify([sessionId, callId]));
   }
   ownsActiveCall(owner: string, context: ToolContext): boolean {
-    const call = context.toolCallId && this.activeCall(context.sessionId, context.toolCallId);
+    const call =
+      context.toolCallId &&
+      this.activeCall(context.sessionId, context.toolCallId);
     return !!call && this.registry.get(call.name)?.ownerPluginId === owner;
   }
   ownsTool(owner: string, id: string): boolean {
@@ -96,10 +105,12 @@ export class ToolExecutor implements AgentToolExecutor {
   }
 
   guidance(context: ToolContext): readonly string[] {
-    return this.guidanceSources(context).map(item => item.text);
+    return this.guidanceSources(context).map((item) => item.text);
   }
 
-  guidanceSources(context: ToolContext): readonly { owner: string; text: string }[] {
+  guidanceSources(
+    context: ToolContext,
+  ): readonly { owner: string; text: string }[] {
     const owners = new Set(
       this.available(context).map((item) => item.ownerPluginId),
     );
@@ -137,9 +148,10 @@ export class ToolExecutor implements AgentToolExecutor {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
     context = { ...context, toolCallId: call.id };
+    const hooks = this.registry.hooks.list(call.name, context);
     let images: import("@modera/contracts").ToolImage[] | undefined;
     let toolProvenance: import("@modera/contracts").ChatMessage["toolProvenance"];
-    const finish = (content: string) => {
+    const finish = async (content: string) => {
       this.completed.set(key, {
         call,
         content,
@@ -149,6 +161,11 @@ export class ToolExecutor implements AgentToolExecutor {
       });
       if (this.completed.size > 128)
         this.completed.delete(this.completed.keys().next().value!);
+      await observeToolResult(hooks, {
+        call,
+        context,
+        content,
+      });
       return content;
     };
     let prepared:
@@ -225,6 +242,33 @@ export class ToolExecutor implements AgentToolExecutor {
         );
       }
       context.signal.throwIfAborted();
+      const executionCall = {
+        ...call,
+        input: prepared ? prepared.input : call.input,
+      };
+      for (const entry of hooks) {
+        if (!entry.hook.guard) continue;
+        const request = toolHookRequest(entry, {
+          call: executionCall,
+          context,
+        });
+        const decision = await hookAbortable(
+          entry.hook.guard(request),
+          request.context.signal,
+        );
+        request.context.signal.throwIfAborted();
+        toolHookRequest(entry, { call: executionCall, context });
+        if (
+          decision !== undefined &&
+          typeof decision !== "boolean" &&
+          typeof decision !== "string"
+        )
+          throw new Error("INVALID_TOOL_GUARD_DECISION");
+        if (decision === false || typeof decision === "string")
+          throw new Error(
+            `TOOL_POLICY_DENIED: ${entry.owner}/${entry.hook.id}${typeof decision === "string" ? `: ${decision}` : ""}`,
+          );
+      }
       if (
         !interaction &&
         !(await this.approve(
@@ -247,17 +291,24 @@ export class ToolExecutor implements AgentToolExecutor {
       context.signal.throwIfAborted();
       // Another concurrent approval in this group may have been declined while we waited.
       if (this.wasDeclined(call.name, context))
-        return finish(JSON.stringify({
-          error: "PERMISSION_DENIED",
-          reason: "user_rejected",
-          retryable: false,
-          message: "The user declined this group of actions in this run. Continue without this action.",
-        }));
+        return finish(
+          JSON.stringify({
+            error: "PERMISSION_DENIED",
+            reason: "user_rejected",
+            retryable: false,
+            message:
+              "The user declined this group of actions in this run. Continue without this action.",
+          }),
+        );
       if (
         this.registry.get(call.name)?.contribution !== tool ||
         (tool.isAvailable && !tool.isAvailable(context))
       )
         throw new Error("TOOL_CHANGED: retry with current tools");
+      for (const entry of hooks) {
+        if (entry.hook.guard)
+          toolHookRequest(entry, { call: executionCall, context });
+      }
       const budget = prepared?.executionTimeoutMs ?? 60_000;
       if (!Number.isSafeInteger(budget) || budget < 100 || budget > 1_805_000)
         throw new Error("INVALID_EXECUTION_BUDGET");
@@ -267,7 +318,12 @@ export class ToolExecutor implements AgentToolExecutor {
       ]);
       this.active.set(key, call);
       const registered = this.registry.get(call.name);
-      if (registered?.version) toolProvenance = { tool: call.name, owner: registered.ownerPluginId, version: registered.version };
+      if (registered?.version)
+        toolProvenance = {
+          tool: call.name,
+          owner: registered.ownerPluginId,
+          version: registered.version,
+        };
       const result = await abortable(
         tool.execute(prepared ? prepared.input : call.input, {
           ...context,
@@ -278,7 +334,11 @@ export class ToolExecutor implements AgentToolExecutor {
       let output = result;
       if (result && typeof result === "object" && "images" in result) {
         const candidate = result.images;
-        const imageLimit = call.name === "image_generate" && this.registry.get(call.name)?.ownerPluginId === "modera.imagegen" ? 35_000_000 : 1_000_000;
+        const imageLimit =
+          call.name === "image_generate" &&
+          this.registry.get(call.name)?.ownerPluginId === "modera.imagegen"
+            ? 35_000_000
+            : 1_000_000;
         if (
           !Array.isArray(candidate) ||
           candidate.length > 1 ||

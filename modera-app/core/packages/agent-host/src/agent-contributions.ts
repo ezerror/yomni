@@ -43,6 +43,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     "observationSchedule",
     "sessionDeleted",
     "validateSkillSource",
+    "toolHooks",
   ];
   private readonly entries = new Map<string, Entry>();
   private taskSequence = 0;
@@ -383,6 +384,28 @@ export class AgentContributions implements PluginRuntimeExtension {
     const entry = source as Entry;
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
+    if (contributions?.toolHooks?.length) {
+      if (!entry.source.manifest.contributions?.includes("toolHooks"))
+        throw new Error("Undeclared contribution: toolHooks");
+      if (
+        contributions.toolHooks.some((hook) => hook.guard) &&
+        !entry.source.manifest.permissions.includes("tools.intercept")
+      )
+        throw new Error("Tool guards require tools.intercept");
+      if (
+        contributions.toolHooks.some((hook) => hook.result) &&
+        !entry.source.manifest.permissions.includes("runs.observe")
+      )
+        throw new Error("Tool result observation requires runs.observe");
+      entry.disposers.push(
+        this.tools.hooks.register(
+          id,
+          contributions.toolHooks,
+          controller.signal,
+          (projectId) => this.isAvailable(id, projectId),
+        ),
+      );
+    }
     if (contributions?.promptPolicy)
       entry.disposers.push(
         this.promptDocuments.registerPolicy(id, contributions.promptPolicy),
