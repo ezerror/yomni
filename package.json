@@ -13,6 +13,7 @@
     "dev:fresh": "node tools/workspace.mjs dev:fresh",
     "build": "node tools/workspace.mjs build",
     "build:plugins": "node tools/workspace.mjs build:plugins",
+    "sync:plugins": "node tools/bundled-plugins.mjs sync",
     "package:plugins": "node tools/workspace.mjs package:plugins",
     "package:desktop": "node tools/workspace.mjs package:desktop"
   }

@@ -1,7 +1,7 @@
 import Ajv from "ajv";
 import { readFileSync } from "node:fs";
 import browser from "@modera-fixtures/browser/plugin.json";
-import workspace from "@modera-fixtures/workspace/plugin.json";
+import workspace from "@modera-fixtures/filesystem/plugin.json";
 import search from "@modera-fixtures/search/plugin.json";
 import terminal from "@modera-fixtures/terminal/plugin.json";
 import todo from "@modera-fixtures/todo/plugin.json";
@@ -9,7 +9,7 @@ import question from "@modera-fixtures/interaction/plugin.json";
 import web from "@modera-fixtures/websearch/plugin.json";
 import { searchUi } from "@modera-fixtures/websearch/src/search";
 import { fetchUi } from "@modera-fixtures/websearch/src/fetch-ui";
-import { writeUi } from "@modera-fixtures/workspace/src/ui";
+import { writeUi } from "@modera-fixtures/filesystem/src/ui";
 import { todoUi } from "@modera-fixtures/todo/src/ui";
 import { terminalUi } from "@modera-fixtures/terminal/src/ui";
 import { sessionUi } from "@modera-fixtures/terminal/src/session-ui";

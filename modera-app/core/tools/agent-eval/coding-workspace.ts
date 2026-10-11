@@ -19,21 +19,19 @@ import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { parsePluginManifest } from "../../packages/plugin-host/src/manifest";
 import { createRequire } from "node:module";
 import type { PluginModule } from "@modera/contracts";
-const loadPlugin = (id: string): PluginModule => createRequire(join(process.cwd(), "package.json"))(pluginPath(id, "dist/index.cjs"));
+const loadPlugin = (id: string): PluginModule =>
+  createRequire(join(process.cwd(), "package.json"))(
+    pluginPath(id, "dist/index.cjs"),
+  );
 import type { CodingFixture } from "./coding-fixtures";
 
 /** Manifests are read from the plugin directories, the way the host reads them. */
 function manifestOf(id: string) {
   return parsePluginManifest(
-    JSON.parse(
-      readFileSync(
-        pluginPath(`${id}/plugin.json`),
-        "utf8",
-      ),
-    ),
+    JSON.parse(readFileSync(pluginPath(`${id}/plugin.json`), "utf8")),
   );
 }
-const workspaceManifest = manifestOf("workspace");
+const workspaceManifest = manifestOf("filesystem");
 const searchManifest = manifestOf("search");
 
 export type CodingToolCombination = "workspace" | "workspace+search";
@@ -75,8 +73,8 @@ export async function codingWorkspace(
   );
   runtime.add({
     manifest: workspaceManifest,
-    load: async () => loadPlugin("workspace"),
-    readFrontend: frontendAssets(pluginPath("workspace"), workspaceManifest),
+    load: async () => loadPlugin("filesystem"),
+    readFrontend: frontendAssets(pluginPath("filesystem"), workspaceManifest),
   });
   if (toolCombination === "workspace+search")
     runtime.add({

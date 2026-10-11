@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { resolve } from "node:path";
-import { pluginPath } from "../workspace-paths.mjs";
+import { pluginPath, pluginSourcesRoot } from "../workspace-paths.mjs";
 
 const root = pluginPath();
 const file = resolve("core/tools/agent-eval/tsconfig.json");
@@ -16,7 +16,7 @@ const parsed = ts.parseJsonConfigFileContent(
 );
 parsed.options.paths = {
   ...parsed.options.paths,
-  "@modera-fixtures/*": [resolve(root, "*")],
+  "@modera-fixtures/*": [resolve(pluginSourcesRoot, "plugin-*")],
 };
 const program = ts.createProgram(parsed.fileNames, parsed.options);
 const errors = [...parsed.errors, ...ts.getPreEmitDiagnostics(program)];

@@ -27,7 +27,7 @@ const staging = join(run, "staging");
 const appDir = join(staging, "app");
 const resources = join(staging, "resources");
 await mkdir(appDir, { recursive: true });
-await mkdir(join(resources, "plugins"), { recursive: true });
+await mkdir(join(resources, "plugin-packages"), { recursive: true });
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const electronVersion = JSON.parse(
   await readFile(join(root, "node_modules/electron/package.json"), "utf8"),
@@ -63,7 +63,10 @@ await cp(join(root, "core/config"), join(resources, "config"), {
 await cp(join(root, "core/skills"), join(resources, "skills"), {
   recursive: true,
 });
-await cp(join(root, "core/market-source.json"), join(resources, "market-source.json"));
+await cp(
+  join(root, "core/market-source.json"),
+  join(resources, "market-source.json"),
+);
 await cp(
   join(root, "core/packages/plugin-build/dist"),
   join(resources, "plugin-build"),
@@ -101,38 +104,22 @@ for (const profile of Object.values(composition.profiles))
   for (const id of Object.keys(profile.plugins ?? {}))
     if (!bundledIds.has(id)) delete profile.plugins[id];
 await writeFile(join(resources, "config/default.yml"), stringify(composition));
-for (const id of bundled.core) {
-  const source = join(pluginsRoot, id);
-  const manifest = JSON.parse(
-    await readFile(join(source, "plugin.json"), "utf8"),
+const packageRoot = join(root, "core/plugin-packages");
+const lock = JSON.parse(await readFile(join(packageRoot, "lock.json"), "utf8"));
+const selectedPackages = lock.plugins.filter((item) =>
+  bundled.core.includes(item.directory),
+);
+if (selectedPackages.length !== bundled.core.length)
+  throw new Error("Bundled package inventory is incomplete");
+for (const item of selectedPackages)
+  await cp(
+    join(packageRoot, item.package),
+    join(resources, "plugin-packages", item.package),
   );
-  const files = new Set([
-    "plugin.json",
-    manifest.main.split(/[\\/]/)[0],
-    "package.json",
-    "LICENSE",
-    "NOTICE",
-    ...Object.values(manifest.frontends ?? {}).map((frontend) => frontend.root),
-  ]);
-  for (const file of files) {
-    if (
-      [...files].some(
-        (parent) => file !== parent && file.startsWith(parent + "/"),
-      )
-    )
-      continue;
-    await mkdir(join(resources, "plugins", id), { recursive: true });
-    await cp(join(source, file), join(resources, "plugins", id, file), {
-      recursive: true,
-    }).catch((error) => {
-      if (
-        error.code !== "ENOENT" ||
-        !["package.json", "LICENSE", "NOTICE"].includes(file)
-      )
-        throw error;
-    });
-  }
-}
+await writeFile(
+  join(resources, "plugin-packages/lock.json"),
+  JSON.stringify({ format: 1, plugins: selectedPackages }, null, 2),
+);
 await cp(join(root, "LICENSE"), join(resources, "LICENSE"));
 const hasNotices = await access(join(root, "third-party")).then(
   () => true,
@@ -147,13 +134,18 @@ const npm =
   join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
 async function npmRun(args, label) {
   try {
-    const result = await exec(process.execPath, [npm, ...args], {
-      cwd: appDir,
-      env: Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !/^npm_/i.test(key)),
-      ),
-      maxBuffer: 32 * 1024 * 1024,
-    });
+    const registry = process.env.MODERA_NPM_REGISTRY;
+    const result = await exec(
+      process.execPath,
+      [npm, ...args, ...(registry ? ["--registry", registry] : [])],
+      {
+        cwd: appDir,
+        env: Object.fromEntries(
+          Object.entries(process.env).filter(([key]) => !/^npm_/i.test(key)),
+        ),
+        maxBuffer: 32 * 1024 * 1024,
+      },
+    );
     await writeFile(join(run, `${label}.txt`), result.stdout + result.stderr);
   } catch (error) {
     await writeFile(
@@ -250,7 +242,8 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     extraResource: [
       join(resources, "LICENSE"),
       ...(hasNotices ? [join(resources, "third-party")] : []),
-      join(resources, "plugins"),
+      join(resources, "plugin-packages"),
+      join(resources, "skills"),
       join(resources, "config"),
       join(resources, "bundled-plugins.json"),
       join(resources, "market-source.json"),

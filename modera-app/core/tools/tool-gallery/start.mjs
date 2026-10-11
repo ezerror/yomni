@@ -1,4 +1,4 @@
-import { pluginsRoot, pluginPath } from "../workspace-paths.mjs";
+import { pluginSourceAliases, pluginPath } from "../workspace-paths.mjs";
 import { build } from "esbuild";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
@@ -10,7 +10,7 @@ const root = resolve("core/tools/tool-gallery");
 await mkdir(resolve(root, ".generated"), { recursive: true });
 const outfile = resolve(root, ".generated/collect.cjs");
 await build({
-    alias: pluginsRoot ? { "@modera-fixtures": pluginsRoot } : {},
+  alias: pluginSourceAliases(),
   entryPoints: [resolve(root, "collect.ts")],
   outfile,
   bundle: true,

@@ -10,7 +10,7 @@ const guideNames = [
   "component-template",
 ];
 const guideRoot = new URL(
-  "../modera-docs/docs/ui-library/guides/",
+  "../../modera-docs/architecture/ui-library/",
   import.meta.url,
 );
 const loadGuides = () =>
@@ -92,6 +92,7 @@ export default defineConfig({
       allow: [
         fileURLToPath(new URL("./", import.meta.url)),
         fileURLToPath(new URL("../modera-ui/", import.meta.url)),
+        fileURLToPath(new URL("../../plugins/", import.meta.url)),
       ],
     },
   },

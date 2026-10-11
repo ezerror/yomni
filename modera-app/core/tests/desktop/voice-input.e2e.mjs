@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, symlink, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -47,7 +48,7 @@ try {
       canceled: false,
       filePaths: [path],
     });
-  }, resolve("../modera-plugins/plugins/voice-input"));
+  }, bundledPluginPath("voice-input"));
   await page.evaluate(async () => {
     const imported = await window.modera.plugins.importDirectory();
     if (!imported.ok) throw Error(JSON.stringify(imported));

@@ -5,7 +5,8 @@ import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const png = (await readFile("core/assets/modera.png")).toString("base64");
-const markdown = "![本地图片](assets/example.png)\n\n| 文件 |\n| --- |\n| `assets/table.png` |\n\n![用户文件](file:///C:/data/output.png)";
+const markdown =
+  "![本地图片](assets/example.png)\n\n| 文件 |\n| --- |\n| `assets/table.png` |\n\n![用户文件](file:///C:/data/output.png)";
 const source = `data:image/png;base64,${png}`;
 const bundle = await build({
   stdin: {
@@ -60,9 +61,7 @@ const server = createServer(async (req, res) => {
           : "text/html",
     );
     res.end(
-      await readFile(
-        `../modera-plugins/plugins/${match[1]}/dist/ui/${match[2]}`,
-      ),
+      await readFile(bundledPluginPath(`${match[1]}/dist/ui/${match[2]}`)),
     );
   } catch (e) {
     res.statusCode = 500;
@@ -82,12 +81,13 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(
     ({ source }) => {
-      document.addEventListener('DOMContentLoaded', () => {
-      const style = document.createElement('style');
-      style.textContent = ':root {--mu-page:#fafafa;--mu-card:#f5f5f5;--mu-ink:#242831;--mu-muted:#747b87;--mu-line:#e3e6eb;--mu-soft:#f0f3f7} @media(prefers-color-scheme:dark) {:root {--mu-page:#17191d;--mu-card:#22252a;--mu-ink:#e7e8eb;--mu-muted:#9aa1ad;--mu-line:#343941;--mu-soft:#252a31}}';
-      document.head.append(style);
-    });
-    const file = {
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent =
+          ":root {--mu-page:#fafafa;--mu-card:#f5f5f5;--mu-ink:#242831;--mu-muted:#747b87;--mu-line:#e3e6eb;--mu-soft:#f0f3f7} @media(prefers-color-scheme:dark) {:root {--mu-page:#17191d;--mu-card:#22252a;--mu-ink:#e7e8eb;--mu-muted:#9aa1ad;--mu-line:#343941;--mu-soft:#252a31}}";
+        document.head.append(style);
+      });
+      const file = {
         path: "picture.png",
         content: "",
         version: "1",

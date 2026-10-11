@@ -43,7 +43,7 @@ it("passes search definitions and guidance to the model, then searches before a 
       async *stream(request) {
         const ids = request.tools.map((tool) => tool.id);
         expect(ids).toContain("grep_search");
-        expect(ids).toContain("workspace_read");
+        expect(ids).toContain("filesystem_read");
         expect(request.messages[0]?.content).toContain(
           "Use filename or text search to locate relevant project evidence",
         );
@@ -65,7 +65,7 @@ it("passes search definitions and guidance to the model, then searches before a 
           yield {
             type: "tool-call",
             id: "read",
-            name: "workspace_read",
+            name: "filesystem_read",
             input: { path: "lib/config.cjs", startLine: 1, maxLines: 20 },
           };
         } else {
@@ -92,7 +92,7 @@ it("passes search definitions and guidance to the model, then searches before a 
       events
         .filter((event) => event.type === "tool-started")
         .map((event) => event.call.name),
-    ).toEqual(["grep_search", "workspace_read"]);
+    ).toEqual(["grep_search", "filesystem_read"]);
     expect(events.at(-1)?.type).toBe("completed");
   } finally {
     await workspace.close();

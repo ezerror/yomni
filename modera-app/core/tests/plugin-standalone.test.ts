@@ -1,4 +1,4 @@
-import { pluginPath } from "../tools/workspace-paths.mjs";
+import { pluginPath, pluginSourcePath } from "../tools/workspace-paths.mjs";
 import { build } from "esbuild";
 import { mkdtemp, writeFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,15 +9,34 @@ import { localPluginSource } from "../apps/desktop/src/main/plugins/local-plugin
 
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolRegistry } from "@modera/agent-host";
-const manifest = pluginManifest("workspace");
+const manifest = pluginManifest("filesystem");
 
 it("passes package resources through the runtime to an independently loaded worker plugin", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-worker-plugin-"));
-  const runtime = new PluginRuntime(new ToolRegistry(), () => true, async () => join(root, "storage"));
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    () => true,
+    async () => join(root, "storage"),
+  );
   try {
-    await writeFile(join(root, "plugin.json"), JSON.stringify({ apiVersion: 1, id: "example.worker", name: "Worker", version: "1.0.0", main: "index.cjs", permissions: [] }));
-    await writeFile(join(root, "backend.cjs"), 'require("node:worker_threads").parentPort.postMessage("resource loaded")');
-    await writeFile(join(root, "index.cjs"), `
+    await writeFile(
+      join(root, "plugin.json"),
+      JSON.stringify({
+        apiVersion: 1,
+        id: "example.worker",
+        name: "Worker",
+        version: "1.0.0",
+        main: "index.cjs",
+        permissions: [],
+      }),
+    );
+    await writeFile(
+      join(root, "backend.cjs"),
+      'require("node:worker_threads").parentPort.postMessage("resource loaded")',
+    );
+    await writeFile(
+      join(root, "index.cjs"),
+      `
       const { Worker } = require("node:worker_threads");
       const { join } = require("node:path");
       exports.activate = async host => {
@@ -27,7 +46,8 @@ it("passes package resources through the runtime to an independently loaded work
         if (result !== "resource loaded") throw new Error("Missing worker result");
         return {};
       };
-    `);
+    `,
+    );
     runtime.add(await localPluginSource(root));
     await runtime.reconcile(new Set(["example.worker"]));
     expect(runtime.list()[0]).toMatchObject({ state: "active" });
@@ -37,11 +57,11 @@ it("passes package resources through the runtime to an independently loaded work
   }
 });
 
-it("builds workspace as an independent CJS plugin and loads it through the local loader", async () => {
+it("builds filesystem as an independent CJS plugin and loads it through the local loader", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-standalone-plugin-"));
   try {
     await build({
-      entryPoints: [pluginPath("workspace/src/index.ts")],
+      entryPoints: [pluginSourcePath("filesystem", "src/index.ts")],
       bundle: true,
       platform: "node",
       format: "cjs",
@@ -57,7 +77,7 @@ it("builds workspace as an independent CJS plugin and loads it through the local
       grantedPermissions: new Set(manifest.permissions),
       signal: new AbortController().signal,
     });
-    expect(contribution!.tools![0]!.definition.id).toBe("workspace_read");
+    expect(contribution!.tools![0]!.definition.id).toBe("filesystem_read");
     expect(
       await contribution!.tools![0]!.execute(
         { path: "." },

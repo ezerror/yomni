@@ -235,7 +235,7 @@ export function scriptedCodingModel(
           yield {
             type: "tool-call",
             id: randomUUID(),
-            name: "workspace_create",
+            name: "filesystem_create",
             input: { path, content, overwrite: true },
           };
       } else if (round === 2)

@@ -1,4 +1,4 @@
-import { pluginsRoot } from "../workspace-paths.mjs";
+import { pluginSourceAliases } from "../workspace-paths.mjs";
 import { build } from "esbuild";
 import { mkdir, mkdtemp, unlink, rmdir, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -10,7 +10,7 @@ const dir = await mkdtemp(join(artifactRoot, ".coding-"));
 const outfile = join(dir, "coding.cjs");
 try {
   await build({
-    alias: pluginsRoot ? { "@modera-fixtures": pluginsRoot } : {},
+    alias: pluginSourceAliases(),
     entryPoints: ["core/tools/agent-eval/coding.ts"],
     outfile,
     bundle: true,

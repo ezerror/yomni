@@ -13,11 +13,46 @@ const message = (
   extra: Partial<ChatMessage> = {},
 ): ChatMessage => ({ id, role: "assistant", content, createdAt: "", ...extra });
 it("keeps interleaved interactions outside collapsible activity in chronological order", () => {
-  const calls = ["read", "ask", "write", "ask-again", "verify"].map(id => ({ id, name: id, input: {} }));
-  const items = projectProcess([message("thinking", "", { thinking: "Inspect" }), message("batch", "", { toolCalls: calls })], true).items;
-  const sections = partitionProcessInteractions(items, call => call.name.startsWith("ask"));
-  expect(sections.map(section => section.kind)).toEqual(["activity", "interaction", "activity", "interaction", "activity"]);
-  expect(sections.flatMap(section => section.kind === "interaction" ? [section.call.id] : section.items.flatMap(item => item.kind === "tools" ? item.calls.map(call => call.id) : [item.id]))).toEqual(["thinking-thinking", "read", "ask", "write", "ask-again", "verify"]);
+  const calls = ["read", "ask", "write", "ask-again", "verify"].map((id) => ({
+    id,
+    name: id,
+    input: {},
+  }));
+  const items = projectProcess(
+    [
+      message("thinking", "", { thinking: "Inspect" }),
+      message("batch", "", { toolCalls: calls }),
+    ],
+    true,
+  ).items;
+  const sections = partitionProcessInteractions(items, (call) =>
+    call.name.startsWith("ask"),
+  );
+  expect(sections.map((section) => section.kind)).toEqual([
+    "activity",
+    "interaction",
+    "activity",
+    "interaction",
+    "activity",
+  ]);
+  expect(
+    sections.flatMap((section) =>
+      section.kind === "interaction"
+        ? [section.call.id]
+        : section.items.flatMap((item) =>
+            item.kind === "tools"
+              ? item.calls.map((call) => call.id)
+              : [item.id],
+          ),
+    ),
+  ).toEqual([
+    "thinking-thinking",
+    "read",
+    "ask",
+    "write",
+    "ask-again",
+    "verify",
+  ]);
   expect(items[1]?.kind === "tools" && items[1].calls).toEqual(calls);
 });
 it("shows one tool card while persisted and live snapshots overlap", () => {
@@ -47,18 +82,29 @@ it("shows one tool card while persisted and live snapshots overlap", () => {
 
 it("places the plan boundary after research and before implementation tools", () => {
   const calls = [
-    { id: "read", name: "workspace_read", input: {} },
+    { id: "read", name: "filesystem_read", input: {} },
     { id: "approve", name: "approve_plan", input: { plan: "# Plan" } },
-    { id: "write", name: "workspace_create", input: {} },
+    { id: "write", name: "filesystem_create", input: {} },
   ];
-  const items = projectProcess([
-    message("research", "Inspecting"),
-    message("tools", "", { toolCalls: calls }),
-    message("implementation", "Building"),
-  ], true).items;
+  const items = projectProcess(
+    [
+      message("research", "Inspecting"),
+      message("tools", "", { toolCalls: calls }),
+      message("implementation", "Building"),
+    ],
+    true,
+  ).items;
   const { before, after } = splitProcessAtTool(items, "approve");
-  expect(before.flatMap(item => item.kind === "tools" ? item.calls.map(call => call.id) : [item.id])).toEqual(["research", "read"]);
-  expect(after.flatMap(item => item.kind === "tools" ? item.calls.map(call => call.id) : [item.id])).toEqual(["write", "implementation"]);
+  expect(
+    before.flatMap((item) =>
+      item.kind === "tools" ? item.calls.map((call) => call.id) : [item.id],
+    ),
+  ).toEqual(["research", "read"]);
+  expect(
+    after.flatMap((item) =>
+      item.kind === "tools" ? item.calls.map((call) => call.id) : [item.id],
+    ),
+  ).toEqual(["write", "implementation"]);
 });
 
 it("keeps unphased text in the process until the round completes", () => {
@@ -110,7 +156,7 @@ it("keeps commentary as body text, merges consecutive tool rounds, and renders f
   const raw = [
     message("a", "Inspecting project", {
       thinking: "Plan",
-      toolCalls: [{ id: "c1", name: "workspace_read", input: {} }],
+      toolCalls: [{ id: "c1", name: "filesystem_read", input: {} }],
     }),
     message("b", "", {
       toolCalls: [{ id: "c2", name: "grep_search", input: {} }],

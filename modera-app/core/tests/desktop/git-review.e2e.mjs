@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { mkdtemp, mkdir, writeFile, access } from "node:fs/promises";
@@ -60,8 +61,8 @@ try {
     env: {
       ...process.env,
       MODERA_TEST_DATA: data,
-      MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
-      MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
+      MODERA_PLUGINS_DIR: bundledPluginPath(""),
+      MODERA_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -149,15 +150,40 @@ try {
   await expect
     .poll(() => evaluateGuest("document.body.innerText"))
     .toContain("value15 = 99");
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").focus()');
-  await expect.poll(() => evaluateGuest('document.querySelector(".mu-tooltip")?.textContent ?? ""')).toContain("左右对照");
-  assert.equal(await evaluateGuest('(()=>{const s=getComputedStyle(document.querySelector(".mu-tooltip"));const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)<sum(s.color);})()'),true);
-  await evaluateGuest('document.activeElement.blur()');
-  await evaluateGuest('document.querySelector(".review-tools .review-menu").open = true; document.querySelector(".review-main").dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))');
-  assert.equal(await evaluateGuest('document.querySelector(".review-tools .review-menu").open'),false);
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").focus()',
+  );
+  await expect
+    .poll(() =>
+      evaluateGuest('document.querySelector(".mu-tooltip")?.textContent ?? ""'),
+    )
+    .toContain("左右对照");
+  assert.equal(
+    await evaluateGuest(
+      '(()=>{const s=getComputedStyle(document.querySelector(".mu-tooltip"));const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)<sum(s.color);})()',
+    ),
+    true,
+  );
+  await evaluateGuest("document.activeElement.blur()");
+  await evaluateGuest(
+    'document.querySelector(".review-tools .review-menu").open = true; document.querySelector(".review-main").dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))',
+  );
+  assert.equal(
+    await evaluateGuest(
+      'document.querySelector(".review-tools .review-menu").open',
+    ),
+    false,
+  );
   if (!ordinary) {
-    await evaluateGuest('document.querySelector(".review-heading .review-menu").open = true; document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
-    assert.equal(await evaluateGuest('document.querySelector(".review-heading .review-menu").open'),false);
+    await evaluateGuest(
+      'document.querySelector(".review-heading .review-menu").open = true; document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))',
+    );
+    assert.equal(
+      await evaluateGuest(
+        'document.querySelector(".review-heading .review-menu").open',
+      ),
+      false,
+    );
   }
   await evaluateGuest(
     'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").click()',
@@ -168,25 +194,75 @@ try {
         'document.querySelectorAll(".cm-mergeView .cm-editor").length',
       ),
     )
-      .toBe(4);
-  assert.equal(await evaluateGuest('Array.from(document.querySelectorAll(".cm-changedText")).every(e => getComputedStyle(e).backgroundImage === "none" && getComputedStyle(e).textDecorationLine === "none")'), true);
+    .toBe(4);
+  assert.equal(
+    await evaluateGuest(
+      'Array.from(document.querySelectorAll(".cm-changedText")).every(e => getComputedStyle(e).backgroundImage === "none" && getComputedStyle(e).textDecorationLine === "none")',
+    ),
+    true,
+  );
   if (!ordinary) {
-    const savedClipboard = await app.evaluate(({clipboard}) => clipboard.readText());
+    const savedClipboard = await app.evaluate(({ clipboard }) =>
+      clipboard.readText(),
+    );
     try {
-      await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("复制 git apply 命令")).click()');
-      await expect.poll(() => app.evaluate(({clipboard}) => clipboard.readText())).toContain("git apply <<");
-      assert.ok((await app.evaluate(({clipboard}) => clipboard.readText())).includes("a/example.ts"));
-    } finally {await app.evaluate(({clipboard},text) => clipboard.writeText(text),savedClipboard);}
+      await evaluateGuest(
+        'Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("复制 git apply 命令")).click()',
+      );
+      await expect
+        .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
+        .toContain("git apply <<");
+      assert.ok(
+        (await app.evaluate(({ clipboard }) => clipboard.readText())).includes(
+          "a/example.ts",
+        ),
+      );
+    } finally {
+      await app.evaluate(
+        ({ clipboard }, text) => clipboard.writeText(text),
+        savedClipboard,
+      );
+    }
   }
-  assert.equal(await evaluateGuest('document.querySelectorAll("[data-file=\\"new.md\\"] .cm-changedText").length'), 0);
-  assert.equal(await evaluateGuest('document.querySelectorAll(".review-check").length >= 2'), true);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "收起全部差异").click()');
-  await expect.poll(() => evaluateGuest('document.querySelectorAll(".review-diff").length')).toBe(0);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "展开全部差异").click()');
-  await expect.poll(() => evaluateGuest('document.querySelectorAll(".review-diff").length')).toBe(2);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "切换为单列差异").click()');
-  await expect.poll(() => evaluateGuest('document.querySelectorAll(".cm-mergeView").length')).toBe(0);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").click()');
+  assert.equal(
+    await evaluateGuest(
+      'document.querySelectorAll("[data-file=\\"new.md\\"] .cm-changedText").length',
+    ),
+    0,
+  );
+  assert.equal(
+    await evaluateGuest(
+      'document.querySelectorAll(".review-check").length >= 2',
+    ),
+    true,
+  );
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "收起全部差异").click()',
+  );
+  await expect
+    .poll(() =>
+      evaluateGuest('document.querySelectorAll(".review-diff").length'),
+    )
+    .toBe(0);
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "展开全部差异").click()',
+  );
+  await expect
+    .poll(() =>
+      evaluateGuest('document.querySelectorAll(".review-diff").length'),
+    )
+    .toBe(2);
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "切换为单列差异").click()',
+  );
+  await expect
+    .poll(() =>
+      evaluateGuest('document.querySelectorAll(".cm-mergeView").length'),
+    )
+    .toBe(0);
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "左右对照").click()',
+  );
   await evaluateGuest(
     'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "文件导航").click()',
   );
@@ -200,13 +276,30 @@ try {
   );
   await expect
     .poll(() =>
-      evaluateGuest('document.querySelector("[data-file=\\"new.md\\"] .review-diff")?.innerText ?? ""'),
+      evaluateGuest(
+        'document.querySelector("[data-file=\\"new.md\\"] .review-diff")?.innerText ?? ""',
+      ),
     )
     .toContain("New file");
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("渲染预览")).click()');
-  await expect.poll(() => evaluateGuest('document.querySelector("[data-file=\\"new.md\\"] .review-markdown h1")?.textContent ?? ""')).toBe("New file");
-  assert.equal(await evaluateGuest('document.querySelectorAll("[data-file=\\"new.md\\"] .review-markdown").length'),2);
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("渲染预览")).click()');
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("渲染预览")).click()',
+  );
+  await expect
+    .poll(() =>
+      evaluateGuest(
+        'document.querySelector("[data-file=\\"new.md\\"] .review-markdown h1")?.textContent ?? ""',
+      ),
+    )
+    .toBe("New file");
+  assert.equal(
+    await evaluateGuest(
+      'document.querySelectorAll("[data-file=\\"new.md\\"] .review-markdown").length',
+    ),
+    2,
+  );
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("渲染预览")).click()',
+  );
   await evaluateGuest(
     'Array.from(document.querySelectorAll(".mu-file-nav-row")).find(b => b.textContent.includes("example.ts")).click()',
   );
@@ -238,10 +331,20 @@ try {
       evaluateGuest('document.querySelector(".review-app")?.dataset.theme'),
     )
     .toBe("dark");
-  await evaluateGuest('Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "切换为单列差异").focus()');
-  await expect.poll(() => evaluateGuest('!!document.querySelector(".mu-tooltip")')).toBe(true);
-  await expect.poll(() => evaluateGuest('(()=>{const e=document.querySelector(".mu-tooltip");if(!e)return false;const s=getComputedStyle(e);const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)>sum(s.color);})()')).toBe(true);
-  await evaluateGuest('document.activeElement.blur()');
+  await evaluateGuest(
+    'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "切换为单列差异").focus()',
+  );
+  await expect
+    .poll(() => evaluateGuest('!!document.querySelector(".mu-tooltip")'))
+    .toBe(true);
+  await expect
+    .poll(() =>
+      evaluateGuest(
+        '(()=>{const e=document.querySelector(".mu-tooltip");if(!e)return false;const s=getComputedStyle(e);const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)>sum(s.color);})()',
+      ),
+    )
+    .toBe(true);
+  await evaluateGuest("document.activeElement.blur()");
   const png = await app.evaluate(async ({ BrowserWindow }) =>
     (await BrowserWindow.getAllWindows()[0].capturePage())
       .toPNG()

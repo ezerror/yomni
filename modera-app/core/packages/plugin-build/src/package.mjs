@@ -2,7 +2,14 @@
 import { buildPlugin } from "./build.mjs";
 import { execFileSync } from "node:child_process";
 // Build inert binary-capable packages. Run build:plugins first; no package scripts are embedded/executed.
-import { readFile, writeFile, mkdir, readdir, lstat } from "node:fs/promises";
+import {
+  readFile,
+  writeFile,
+  mkdir,
+  readdir,
+  lstat,
+  access,
+} from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import {
@@ -14,8 +21,14 @@ import {
 import { fileURLToPath } from "node:url";
 
 const [command = "help", target, ...args] = process.argv.slice(2);
-if (!["pack", "release"].includes(command) || !target || target.startsWith("-")) {
-  console.log("modera-plugin pack <directory> [--out release]\nmodera-plugin release <directory> --repo OWNER/REPO --tag vX --key /path/private.pem [--publish]");
+if (
+  !["pack", "release"].includes(command) ||
+  !target ||
+  target.startsWith("-")
+) {
+  console.log(
+    "modera-plugin pack <directory> [--out release]\nmodera-plugin release <directory> --repo OWNER/REPO --tag vX --key /path/private.pem [--publish]",
+  );
   process.exit(command === "help" || command === "--help" ? 0 : 1);
 }
 const pluginDirectory = resolve(target);
@@ -44,9 +57,20 @@ if (key && key.asymmetricKeyType !== "ed25519")
   throw new Error("Use an Ed25519 signing key");
 if (key && !base)
   throw new Error("Signing requires --repo and --tag, or --base-url");
-if (command === "release" && !key) throw new Error("Release needs --key and --repo/--tag (or --base-url).");
-if (args.includes("--publish") && (command !== "release" || !key || !repo || !tag)) throw new Error("Publishing requires release, --repo, --tag and --key");
-await buildPlugin(pluginDirectory);
+if (command === "release" && !key)
+  throw new Error("Release needs --key and --repo/--tag (or --base-url).");
+if (
+  args.includes("--publish") &&
+  (command !== "release" || !key || !repo || !tag)
+)
+  throw new Error("Publishing requires release, --repo, --tag and --key");
+if (
+  await access(join(pluginDirectory, "src/index.ts")).then(
+    () => true,
+    () => false,
+  )
+)
+  await buildPlugin(pluginDirectory);
 const compatibility = {
   minHostVersion: option("--min-host", "0.1.0"),
   maxHostVersion: option("--max-host", "0.2.0"),
@@ -77,7 +101,12 @@ for (const plugin of [pluginDirectory]) {
     ...Object.values(manifest.frontends ?? {}).map((frontend) => frontend.root),
   ]);
   for (const name of ["README.md", "LICENSE", "NOTICE"]) {
-    try { await lstat(join(plugin,name)); roots.add(name); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    try {
+      await lstat(join(plugin, name));
+      roots.add(name);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
   }
   for (const path of roots)
     if (path !== "dist" && path.startsWith("dist/")) continue;
@@ -135,9 +164,26 @@ if (key) {
   );
 }
 
-if (command === "release" && !key) throw new Error("Release needs --key and --repo/--tag (or --base-url).");
+if (command === "release" && !key)
+  throw new Error("Release needs --key and --repo/--tag (or --base-url).");
 if (args.includes("--publish")) {
-  if (command !== "release" || !key || !repo || !tag) throw new Error("Publishing requires release, --repo, --tag and --key");
-  const assets=[...producedAssets,"catalog.json","market-source.json"];
-  execFileSync("gh", ["release","create",tag,"--repo",repo,"--title",tag,"--notes",`Modera plugin release ${tag}`,...assets.map(name=>join(output,name))], {stdio:"inherit",shell:false});
+  if (command !== "release" || !key || !repo || !tag)
+    throw new Error("Publishing requires release, --repo, --tag and --key");
+  const assets = [...producedAssets, "catalog.json", "market-source.json"];
+  execFileSync(
+    "gh",
+    [
+      "release",
+      "create",
+      tag,
+      "--repo",
+      repo,
+      "--title",
+      tag,
+      "--notes",
+      `Modera plugin release ${tag}`,
+      ...assets.map((name) => join(output, name)),
+    ],
+    { stdio: "inherit", shell: false },
+  );
 }

@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { UiProvider } from "@modera/ui";
-import QuestionResult from "../../modera-plugins/plugins/interaction/ui/question-result";
-import TodoPanel from "../../modera-plugins/plugins/todo/ui/todo-panel";
-import type {
-  Question,
-  Answer,
-} from "../../modera-plugins/plugins/interaction/src/questions";
+import QuestionResult from "../../../plugins/plugin-interaction/ui/question-result";
+import TodoPanel from "../../../plugins/plugin-todo/ui/todo-panel";
+import {
+  normalizeQuestion,
+  type Answer,
+} from "../../../plugins/plugin-interaction/src/questions";
 import type { AskUserAnswer } from "@modera/ui";
 import "@modera/ui/styles.css";
 
-const question = {
+const question = normalizeQuestion({
   questions: [
     {
       id: "delivery",
@@ -45,7 +45,7 @@ const question = {
       skippable: true,
     },
   ],
-} as Question;
+});
 function Preview() {
   const [answer, setAnswer] = useState<Answer>();
   const [failed, setFailed] = useState(false);

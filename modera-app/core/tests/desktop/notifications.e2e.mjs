@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ await writeFile(
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async function(host) {
-    const interaction = await require(${JSON.stringify(resolve("../modera-plugins/plugins/interaction/dist/index.cjs"))}).activate(host);
+    const interaction = await require(${JSON.stringify(bundledPluginPath("interaction/dist/index.cjs"))}).activate(host);
     return { ui: [{ id:'test.notices.panel', slot:'panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
       async act(action,context) {
         if(action.id==='publish') await host.notifications.publish(JSON.parse(action.value),context);
@@ -180,7 +181,9 @@ try {
   );
   await page.locator(".notification-entry").click();
   await expect(overlay.locator(".notification-center")).toBeVisible();
-  await expect(overlay.getByRole("button", { name: "待处理", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    overlay.getByRole("button", { name: "待处理", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await overlay.getByRole("button", { name: "全部已读", exact: true }).click();
   await expect
     .poll(() =>
@@ -191,7 +194,9 @@ try {
       ),
     )
     .toBe(true);
-  await expect(overlay.locator(".notification-center-list > .mu-notification-card")).toHaveCount(0);
+  await expect(
+    overlay.locator(".notification-center-list > .mu-notification-card"),
+  ).toHaveCount(0);
   await overlay.getByRole("button", { name: "全部", exact: true }).click();
   await expect(overlay.getByLabel("已阅", { exact: true })).toBeVisible();
   await overlay.getByRole("button", { name: "消息设置", exact: true }).click();
@@ -444,13 +449,29 @@ try {
     "overlay must not inherit the host body minimum width",
   );
   await screenshot("center-light.png");
-  const stamp = overlay.locator('.mu-notification-state-badge[data-state="processed"]').first();
+  const stamp = overlay
+    .locator('.mu-notification-state-badge[data-state="processed"]')
+    .first();
   await stamp.scrollIntoViewIfNeeded();
-  const stampsInside = await overlay.locator('.mu-notification-state-badge').evaluateAll(stamps => stamps.every(stamp => {
-    const badge = stamp.getBoundingClientRect(), card = stamp.closest('.mu-notification-card').getBoundingClientRect();
-    return badge.left >= card.left && badge.right <= card.right && badge.top >= card.top && badge.bottom <= card.bottom && getComputedStyle(stamp).transform !== 'none';
-  }));
-  assert.ok(stampsInside, 'Tilted status stamps must stay entirely inside their cards');
+  const stampsInside = await overlay
+    .locator(".mu-notification-state-badge")
+    .evaluateAll((stamps) =>
+      stamps.every((stamp) => {
+        const badge = stamp.getBoundingClientRect(),
+          card = stamp.closest(".mu-notification-card").getBoundingClientRect();
+        return (
+          badge.left >= card.left &&
+          badge.right <= card.right &&
+          badge.top >= card.top &&
+          badge.bottom <= card.bottom &&
+          getComputedStyle(stamp).transform !== "none"
+        );
+      }),
+    );
+  assert.ok(
+    stampsInside,
+    "Tilted status stamps must stay entirely inside their cards",
+  );
   await screenshot("status-stamp-light.png");
   await page.evaluate(() => {
     const preferences = JSON.parse(
@@ -514,11 +535,17 @@ try {
   await page.waitForTimeout(700);
   const previewBounds = await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0];
-    const view = window.contentView.children.find(child => child.webContents?.getURL().endsWith("#notification-overlay"));
+    const view = window.contentView.children.find((child) =>
+      child.webContents?.getURL().endsWith("#notification-overlay"),
+    );
     return view && { visible: view.getVisible(), bounds: view.getBounds() };
   });
   const bellBounds = await page.locator(".notification-entry").boundingBox();
-  assert.ok(previewBounds?.visible && previewBounds.bounds.x >= bellBounds.x + bellBounds.width, JSON.stringify(previewBounds));
+  assert.ok(
+    previewBounds?.visible &&
+      previewBounds.bounds.x >= bellBounds.x + bellBounds.width,
+    JSON.stringify(previewBounds),
+  );
   await expect(
     overlay.locator(".notification-preview .mu-notification-stack"),
   ).toHaveAttribute("data-expanded", "false");
@@ -527,14 +554,27 @@ try {
     overlay.locator(".notification-preview .mu-notification-stack"),
   ).toHaveAttribute("data-expanded", "true");
   await screenshot("preview-dark.png");
-  await expect(overlay.locator('.notification-preview')).not.toContainText('Background export complete');
+  await expect(overlay.locator(".notification-preview")).not.toContainText(
+    "Background export complete",
+  );
   await overlay.getByRole("button", { name: /查看待处理/ }).click();
   await expect(overlay.locator(".notification-center")).toBeVisible();
-  await expect(overlay.getByRole("button", { name: "待处理", exact: true })).toHaveAttribute("aria-pressed", "true");
-  const attentionCount = await page.evaluate(async () => (await window.modera.notifications.snapshot()).items.filter(item => item.pending || (!item.read && !item.resolvedAt)).length);
-  await expect(overlay.locator(".notification-center-list > .mu-notification-card")).toHaveCount(attentionCount);
+  await expect(
+    overlay.getByRole("button", { name: "待处理", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const attentionCount = await page.evaluate(
+    async () =>
+      (await window.modera.notifications.snapshot()).items.filter(
+        (item) => item.pending || (!item.read && !item.resolvedAt),
+      ).length,
+  );
+  await expect(
+    overlay.locator(".notification-center-list > .mu-notification-card"),
+  ).toHaveCount(attentionCount);
   await overlay.getByRole("button", { name: "全部", exact: true }).click();
-  await expect(overlay.getByLabel("已处理", { exact: true }).first()).toBeVisible();
+  await expect(
+    overlay.getByLabel("已处理", { exact: true }).first(),
+  ).toBeVisible();
   await expect(
     overlay.locator(".notification-center-list > .mu-notification-card"),
   ).toHaveCount(8);

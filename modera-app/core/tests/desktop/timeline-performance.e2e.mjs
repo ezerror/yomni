@@ -19,7 +19,7 @@ for (let n = 0; n < 3; n++) {
       content: "",
       createdAt: now,
       toolCalls: [
-        { id: `c${i}`, name: "workspace_read", input: { path: "." } },
+        { id: `c${i}`, name: "filesystem_read", input: { path: "." } },
       ],
     });
     messages.push({
@@ -146,9 +146,13 @@ try {
   await page.screenshot({ path: join(evidence, "collapsed.png") });
   const hint = page.locator(".stat-hint").first();
   await hint.hover();
-  expect(await hint.evaluate(el => getComputedStyle(el, "::after").visibility)).toBe("visible");
+  expect(
+    await hint.evaluate((el) => getComputedStyle(el, "::after").visibility),
+  ).toBe("visible");
   await hint.focus();
-  expect(await hint.evaluate(el => getComputedStyle(el, "::after").content)).not.toBe('""');
+  expect(
+    await hint.evaluate((el) => getComputedStyle(el, "::after").content),
+  ).not.toBe('""');
   await expect(page.locator(".process-toggle")).not.toContainText("0分钟");
 
   await page.locator(".process-toggle").click();

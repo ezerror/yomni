@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
-if (!process.env.MODERA_PLUGINS_DIR || !process.env.MODERA_EXAMPLES_DIR)
-  throw new Error("Set MODERA_PLUGINS_DIR and MODERA_EXAMPLES_DIR");
+import { pluginsRoot, examplesRoot } from "./workspace-paths.mjs";
+process.env.MODERA_PLUGINS_DIR = pluginsRoot;
+process.env.MODERA_EXAMPLES_DIR = examplesRoot;
 const build = spawnSync(
   process.execPath,
   [resolve("core/tools/plugin-build/build.mjs")],

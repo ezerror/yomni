@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -6,7 +7,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
 const data = await mkdtemp(join(tmpdir(), "modera-trusted-renderer-"));
-const plugins = resolve("../modera-plugins/plugins");
+const plugins = bundledPluginPath("");
 const server = createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
@@ -46,8 +47,9 @@ try {
     },
   });
   const page = await app.firstWindow();
-  const nativeViewsBefore = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0]?.contentView.children.length,
+  const nativeViewsBefore = await app.evaluate(
+    ({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.contentView.children.length,
   );
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -74,18 +76,23 @@ try {
     .click();
   await expect(page.getByText("待办已添加。")).toBeVisible({ timeout: 15000 });
   const processToggle = page.locator(".process-toggle").last();
-  if (await processToggle.getAttribute("aria-expanded") === "false") await processToggle.click();
+  if ((await processToggle.getAttribute("aria-expanded")) === "false")
+    await processToggle.click();
   const groupToggle = page.locator(".process-group-toggle").last();
-  if (await groupToggle.getAttribute("aria-expanded") === "false") await groupToggle.click();
-  await expect(page.locator(".mu-tool-execution[data-state='done']")).toHaveCount(1);
+  if ((await groupToggle.getAttribute("aria-expanded")) === "false")
+    await groupToggle.click();
+  await expect(
+    page.locator(".mu-tool-execution[data-state='done']"),
+  ).toHaveCount(1);
   await expect(page.locator(".tool-node")).toHaveCount(0);
   await page.locator(".mu-tool-execution-summary").click();
   await expect(page.locator(".mu-tool-execution-body")).toContainText(
     "检查渲染器",
   );
   await expect(page.locator(".plugin-frontend")).toHaveCount(0);
-  const nativeViewsAfter = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0]?.contentView.children.length,
+  const nativeViewsAfter = await app.evaluate(
+    ({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.contentView.children.length,
   );
   assert.equal(nativeViewsAfter, nativeViewsBefore);
   const project = await page.evaluate(() => window.modera.projects.list());

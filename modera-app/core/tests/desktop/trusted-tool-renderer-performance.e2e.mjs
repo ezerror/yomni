@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -18,20 +19,46 @@ for (const count of sizes) {
     input: { action: "get" },
   }));
   const messages = [
-    { id: "user", role: "user", content: `Show ${count} tool calls`, createdAt: now },
-    { id: "assistant-tools", role: "assistant", content: "", toolCalls: calls, createdAt: now },
+    {
+      id: "user",
+      role: "user",
+      content: `Show ${count} tool calls`,
+      createdAt: now,
+    },
+    {
+      id: "assistant-tools",
+      role: "assistant",
+      content: "",
+      toolCalls: calls,
+      createdAt: now,
+    },
     ...calls.map((call, index) => ({
       id: `result-${index}`,
       role: "tool",
       toolCallId: call.id,
-      content: JSON.stringify({ todos: [{ content: `Task ${index}`, status: "completed" }] }),
+      content: JSON.stringify({
+        todos: [{ content: `Task ${index}`, status: "completed" }],
+      }),
       createdAt: now,
     })),
-    { id: "assistant-done", role: "assistant", content: "Finished.", createdAt: now },
+    {
+      id: "assistant-done",
+      role: "assistant",
+      content: "Finished.",
+      createdAt: now,
+    },
   ];
-  const summary = { id, projectId: "default", title: `Tool benchmark ${count}`, updatedAt: now };
+  const summary = {
+    id,
+    projectId: "default",
+    title: `Tool benchmark ${count}`,
+    updatedAt: now,
+  };
   summaries.push(summary);
-  await writeFile(join(root, "sessions/conversations", `${id}.json`), JSON.stringify({ ...summary, createdAt: now, messages }));
+  await writeFile(
+    join(root, "sessions/conversations", `${id}.json`),
+    JSON.stringify({ ...summary, createdAt: now, messages }),
+  );
 }
 await writeFile(join(root, "sessions/index.json"), JSON.stringify(summaries));
 
@@ -42,8 +69,8 @@ try {
     env: {
       ...process.env,
       MODERA_TEST_DATA: root,
-      MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
-      MODERA_TRUSTED_CORE_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
+      MODERA_PLUGINS_DIR: bundledPluginPath(""),
+      MODERA_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -67,23 +94,35 @@ try {
   };
   const show = async (count, selector) => {
     const started = performance.now();
-    await page.getByRole("button", { name: `Tool benchmark ${count}`, exact: true }).click();
-    await expect(page.locator(".topbar")).toContainText(`Tool benchmark ${count}`);
+    await page
+      .getByRole("button", { name: `Tool benchmark ${count}`, exact: true })
+      .click();
+    await expect(page.locator(".topbar")).toContainText(
+      `Tool benchmark ${count}`,
+    );
     const process = page.locator(".process-toggle");
-    if (await process.getAttribute("aria-expanded") === "false") await process.click();
+    if ((await process.getAttribute("aria-expanded")) === "false")
+      await process.click();
     const group = page.locator(".process-group-toggle").first();
-    if (await group.getAttribute("aria-expanded") === "false") await group.click();
+    if ((await group.getAttribute("aria-expanded")) === "false")
+      await group.click();
     await expect(page.locator(selector)).toHaveCount(count, { timeout: 20000 });
     await page.evaluate(() => new Promise(requestAnimationFrame));
     return Math.round(performance.now() - started);
   };
   const firstLoadMs = await show(1, ".mu-tool-execution");
-  const moduleLoadMs = await page.evaluate(() => Object.fromEntries(
-    ["fetch", "ui", "module"].map((phase) => [
-      phase,
-      Math.round(performance.getEntriesByName(`modera:trusted-renderer:${phase}`).at(-1)?.duration ?? 0),
-    ]),
-  ));
+  const moduleLoadMs = await page.evaluate(() =>
+    Object.fromEntries(
+      ["fetch", "ui", "module"].map((phase) => [
+        phase,
+        Math.round(
+          performance
+            .getEntriesByName(`modera:trusted-renderer:${phase}`)
+            .at(-1)?.duration ?? 0,
+        ),
+      ]),
+    ),
+  );
   const coldHundredMs = await show(100, ".mu-tool-execution");
   const warmHundredMs = [];
   for (let repeat = 0; repeat < 3; repeat++) {
@@ -92,10 +131,15 @@ try {
   }
   const pluginHeapBefore = await heap();
   const threeHundredMs = await show(300, ".mu-tool-execution");
-  const moduleLoads = await page.evaluate(() => performance.getEntriesByName("modera:trusted-renderer:module").length);
+  const moduleLoads = await page.evaluate(
+    () => performance.getEntriesByName("modera:trusted-renderer:module").length,
+  );
   const pluginHeapAfter = await heap();
   const project = await page.evaluate(() => window.modera.projects.list());
-  await page.evaluate((id) => window.modera.plugins.setEnabled("modera.todo", id, false), project.activeId);
+  await page.evaluate(
+    (id) => window.modera.plugins.setEnabled("modera.todo", id, false),
+    project.activeId,
+  );
   await expect(page.locator(".tool-node")).toHaveCount(300);
   const fallbackHundredMs = [];
   for (let repeat = 0; repeat < 3; repeat++) {
@@ -126,5 +170,10 @@ try {
   console.log(JSON.stringify(metrics, null, 2));
 } finally {
   await app?.close();
-  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 }

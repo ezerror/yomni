@@ -17,7 +17,7 @@ const file = {
   bytes: 84,
 };
 export const samples: Record<string, { input: unknown; output: unknown }> = {
-  workspace_read: {
+  filesystem_read: {
     input: { path: "src/" },
     output: {
       type: "directory",
@@ -30,11 +30,11 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
       hasMore: false,
     },
   },
-  workspace_create: {
+  filesystem_create: {
     input: { path: "src/theme.ts", content: file.after },
     output: { ...file, before: "" },
   },
-  workspace_replace_edit: {
+  filesystem_replace_edit: {
     input: {
       path: file.path,
       searchContent: "#666666",
@@ -42,7 +42,17 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
     },
     output: { ...file },
   },
-  workspace_batch_edit: {
+  filesystem_copy: {
+    input: { path: "src/theme.ts", sourceFilePath: "src/legacy-theme.ts", sourceStartLine: 1, sourceEndLine: 2, deleteSource: true },
+    output: {
+      status: "applied", path: "src/theme.ts", sourceFilePath: "src/legacy-theme.ts", deleteSource: true,
+      changes: [
+        { path: "src/theme.ts", before: "", after: file.after, startLine: 1 },
+        { path: "src/legacy-theme.ts", before: file.after, after: "", startLine: 1 },
+      ],
+    },
+  },
+  filesystem_batch_edit: {
     input: {
       files: [
         {
@@ -175,14 +185,46 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
       output: "Local: http://localhost:5173/",
     },
   },
-  terminal_open: { input: { cwd: "D:/projects/modera" }, output: { tabId: "preview-terminal", cwd: "D:/projects/modera", status: "running" } },
-  terminal_send: { input: { tabId: "preview-terminal", input: "npm run build" }, output: { tabId: "preview-terminal", sent: true } },
-  terminal_read: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", output: "Build completed successfully.", nextCursor: 29 } },
-  terminal_resize: { input: { tabId: "preview-terminal", cols: 100, rows: 30 }, output: { tabId: "preview-terminal", cols: 100, rows: 30 } },
-  terminal_wait: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", status: "running" } },
-  terminal_close: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", closed: true } },
-  terminal_focus: { input: { tabId: "preview-terminal" }, output: { tabId: "preview-terminal", focused: true } },
-  terminal_list: { input: {}, output: { tabs: [{ tabId: "preview-terminal", status: "running" }] } },
+  terminal_open: {
+    input: { cwd: "D:/projects/modera" },
+    output: {
+      tabId: "preview-terminal",
+      cwd: "D:/projects/modera",
+      status: "running",
+    },
+  },
+  terminal_send: {
+    input: { tabId: "preview-terminal", input: "npm run build" },
+    output: { tabId: "preview-terminal", sent: true },
+  },
+  terminal_read: {
+    input: { tabId: "preview-terminal" },
+    output: {
+      tabId: "preview-terminal",
+      output: "Build completed successfully.",
+      nextCursor: 29,
+    },
+  },
+  terminal_resize: {
+    input: { tabId: "preview-terminal", cols: 100, rows: 30 },
+    output: { tabId: "preview-terminal", cols: 100, rows: 30 },
+  },
+  terminal_wait: {
+    input: { tabId: "preview-terminal" },
+    output: { tabId: "preview-terminal", status: "running" },
+  },
+  terminal_close: {
+    input: { tabId: "preview-terminal" },
+    output: { tabId: "preview-terminal", closed: true },
+  },
+  terminal_focus: {
+    input: { tabId: "preview-terminal" },
+    output: { tabId: "preview-terminal", focused: true },
+  },
+  terminal_list: {
+    input: {},
+    output: { tabs: [{ tabId: "preview-terminal", status: "running" }] },
+  },
   todo_manage: {
     input: { action: "get" },
     output: {
@@ -300,7 +342,7 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
 export const extraSamples = [
   {
     id: "file-content",
-    tool: "workspace_read",
+    tool: "filesystem_read",
     input: { path: "src/theme.ts" },
     output: {
       path: "src/theme.ts",

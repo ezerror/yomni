@@ -1,4 +1,4 @@
-import { pluginsRoot } from "../workspace-paths.mjs";
+import { pluginSourceAliases } from "../workspace-paths.mjs";
 import { build } from "esbuild";
 import { mkdtemp, unlink, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ const dir = await mkdtemp(join(tmpdir(), "modera-live-eval-"));
 const outfile = join(dir, "live.cjs");
 try {
   await build({
-    alias: pluginsRoot ? { "@modera-fixtures": pluginsRoot } : {},
+    alias: pluginSourceAliases(),
     entryPoints: ["core/tools/agent-eval/live.ts"],
     outfile,
     bundle: true,

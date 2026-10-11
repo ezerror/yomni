@@ -36,7 +36,7 @@ const shipped = [
   "usage",
   "voice-input",
   "websearch",
-  "workspace",
+  "filesystem",
 ];
 
 async function pluginDirectories(): Promise<string[]> {
@@ -74,7 +74,9 @@ it("ships every first-party plugin as a directory shaped like a third-party one"
     expect(manifest.main).toBe("dist/index.cjs");
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg.name).toBe(`@modera-plugin/${name}`);
-    expect(pkg.scripts.build, name).toMatch(/(?:^|&&\s*)modera-plugin-build \.$/);
+    expect(pkg.scripts.build, name).toMatch(
+      /(?:^|&&\s*)modera-plugin-build \.$/,
+    );
     expect(pkg.devDependencies["@modera/plugin-build"]).toBe("0.1.0");
   }
 });

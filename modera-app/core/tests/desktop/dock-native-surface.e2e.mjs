@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -10,7 +11,7 @@ try {
     args: [
       resolve("core/tests/desktop/bootstrap.mjs"),
       "--plugins-dir",
-      resolve("../modera-plugins/plugins"),
+      bundledPluginPath(""),
     ],
     env: {
       ...process.env,

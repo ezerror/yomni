@@ -19,10 +19,14 @@ export function distributionPaths(
   pluginsDirectory = pluginDirectoryArgument(process.argv) ??
     process.env.MODERA_PLUGINS_DIR,
   defaultConfig = process.env.MODERA_DEFAULT_CONFIG,
+  bundledDirectory?: string,
 ) {
   return {
     pluginDirectories: [
-      ...(packaged ? [join(resources, "plugins")] : []),
+      ...(packaged ? [bundledDirectory ?? join(resources, "plugins")] : []),
+      ...(!packaged && !pluginsDirectory && bundledDirectory
+        ? [bundledDirectory]
+        : []),
       ...(pluginsDirectory ? [resolve(pluginsDirectory)] : []),
     ],
     ...(packaged
@@ -30,7 +34,12 @@ export function distributionPaths(
       : defaultConfig
         ? { defaultComposition: resolve(defaultConfig) }
         : pluginsDirectory
-          ? { defaultComposition: resolve(mainDirectory, "../../core/config/default.yml") }
+          ? {
+              defaultComposition: resolve(
+                mainDirectory,
+                "../../core/config/default.yml",
+              ),
+            }
           : {}),
   };
 }

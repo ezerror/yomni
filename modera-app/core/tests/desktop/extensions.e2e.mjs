@@ -23,11 +23,18 @@ try {
     },
   });
   const page = await app.firstWindow();
-  assert.equal(await page.evaluate(async () => {
-    const project = (await window.modera.projects.list()).activeId;
-    const result = await window.modera.plugins.setEnabled("modera.terminal", project, true);
-    return result.ok === false && result.error.code === "INVALID_STATE";
-  }), true);
+  assert.equal(
+    await page.evaluate(async () => {
+      const project = (await window.modera.projects.list()).activeId;
+      const result = await window.modera.plugins.setEnabled(
+        "modera.terminal",
+        project,
+        true,
+      );
+      return result.ok === false && result.error.code === "INVALID_STATE";
+    }),
+    true,
+  );
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.getByRole("button", { name: "设置", exact: true }).click();
@@ -66,7 +73,7 @@ try {
     .filter({ hasText: "文件系统" })
     .click();
   await expect(page.locator(".extension-detail")).toContainText(
-    "workspace_read",
+    "filesystem_read",
   );
   await expect(page.locator(".extension-detail")).toContainText("SKILL");
   await page.screenshot({ path: join(artifacts, "plugin-detail.png") });

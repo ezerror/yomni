@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -25,7 +26,7 @@ const launch = () =>
     args: [
       resolve("core/tests/desktop/bootstrap.mjs"),
       "--plugins-dir",
-      resolve("../modera-plugins/plugins"),
+      bundledPluginPath(""),
     ],
     env: {
       ...process.env,

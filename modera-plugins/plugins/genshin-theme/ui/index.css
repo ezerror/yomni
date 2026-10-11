@@ -1,7 +1,0 @@
-body{margin:0;background:var(--mu-page);color:var(--mu-ink)}
-.adventure-preview{min-height:100vh}
-.adventure-preview .mu-settings-panel{max-width:740px}
-.adventure-landscape{height:210px;background:linear-gradient(0deg,var(--mu-page),transparent 65%),url("fantasy-chat-landscape.png") center 43%/cover;border:1px solid var(--mu-line);border-radius:var(--mu-theme-radius,12px);margin-bottom:18px}
-.adventure-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.adventure-grid .mu-card{min-height:0}
-.adventure-grid p{color:var(--mu-muted)}

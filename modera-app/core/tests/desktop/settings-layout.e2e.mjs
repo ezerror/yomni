@@ -13,7 +13,7 @@ await writeFile(
       id: randomUUID(),
       key: `fixture-${i}`,
       name: [
-        "workspace_create",
+        "filesystem_create",
         "browser_click",
         "terminal_exec",
         "memory_recall",
@@ -259,10 +259,14 @@ try {
   await apiName.fill("Saved service");
   await page.locator(".api-editor button[type=submit]").click();
   await expect(page.locator(".api-editor")).toHaveCount(0);
-  expect(await page.evaluate(async (id) => {
-    const p = (await window.modera.models.listProfiles()).find(p => p.id === id);
-    return { name: p.name, enabled: p.enabled };
-  }, fixtureId)).toEqual({ name: "Saved service", enabled: false });
+  expect(
+    await page.evaluate(async (id) => {
+      const p = (await window.modera.models.listProfiles()).find(
+        (p) => p.id === id,
+      );
+      return { name: p.name, enabled: p.enabled };
+    }, fixtureId),
+  ).toEqual({ name: "Saved service", enabled: false });
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setSize(1000, 760),
   );

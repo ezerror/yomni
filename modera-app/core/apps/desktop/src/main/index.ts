@@ -29,7 +29,10 @@ import {
   protocol,
 } from "electron";
 import { SurfaceService } from "./plugin-surfaces/surface-service";
-import { ComposerStartJournal, type ComposerDraftStartGuard } from "./plugin-surfaces/composer-start-journal";
+import {
+  ComposerStartJournal,
+  type ComposerDraftStartGuard,
+} from "./plugin-surfaces/composer-start-journal";
 import { marketFetch } from "./plugins/market-fetch";
 import { registerDocumentProtocol } from "./plugin-surfaces/document-protocol";
 import { registerSurfaces } from "./plugin-surfaces/register-surfaces";
@@ -72,7 +75,11 @@ import { registerProjectIpc } from "./ipc/register-project-ipc";
 import { PluginService } from "./plugins/plugin-service";
 import { registerPluginIpc } from "./ipc/register-plugin-ipc";
 import { registerPluginUiIpc } from "./ipc/register-plugin-ui-ipc";
-import { distributionPaths } from "./plugins/distribution-paths";
+import {
+  distributionPaths,
+  pluginDirectoryArgument,
+} from "./plugins/distribution-paths";
+import { unpackBundledPlugins } from "./plugins/bundled-plugin-packages";
 import { PluginMarket } from "./plugins/plugin-market";
 import product from "../../../../../package.json";
 import { readJson } from "./infrastructure/atomic-json";
@@ -130,7 +137,12 @@ protocol.registerSchemesAsPrivileged([
   },
   {
     scheme: "df-plugin-ui",
-    privileges: { standard: true, secure: true, supportFetchAPI: false, stream: true },
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: false,
+      stream: true,
+    },
   },
 ]);
 
@@ -171,6 +183,26 @@ function createWindow(): BrowserWindow {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
+  const bundledConfig = app.isPackaged
+    ? join(process.resourcesPath, "config/default.yml")
+    : resolve(__dirname, "../../core/config/default.yml");
+  const selectedPluginRoot =
+    pluginDirectoryArgument(process.argv) ?? process.env.MODERA_PLUGINS_DIR;
+  const packageRoot = app.isPackaged
+    ? join(process.resourcesPath, "plugin-packages")
+    : resolve(__dirname, "../../core/plugin-packages");
+  const bundledIds = Object.keys(
+    parse(await readFile(bundledConfig, "utf8")).profiles.default.plugins,
+  ).filter((id) => id !== "modera.find-skills");
+  const bundledRoot =
+    app.isPackaged || !selectedPluginRoot
+      ? await unpackBundledPlugins(
+          packageRoot,
+          join(dataPath, "bundled-plugins"),
+          app.getVersion(),
+          bundledIds,
+        )
+      : selectedPluginRoot;
   configureImageArtifacts(dataPath);
   // Apply the outbound proxy before any window, fetch, or CLI child exists so
   // the whole host (renderer, main fetch, codex/claude/acp children) shares it.
@@ -179,25 +211,40 @@ app.whenReady().then(async () => {
   );
   await networkProxy.initialize();
   registerNetworkIpc(networkProxy);
-  const notificationStore = new NotificationStore(join(dataPath, "system-notifications.json"));
+  const notificationStore = new NotificationStore(
+    join(dataPath, "system-notifications.json"),
+  );
   await notificationStore.initialize();
   const notifications = new NotificationService(notificationStore);
   // Pending decisions belong to the old process and cannot be acted on after restart.
-  await notifications.mutate(next => next.items.forEach(item => { if (item.pending) { item.pending = false; item.body = "此请求已结束，请打开原对话查看状态。"; } }));
+  await notifications.mutate((next) =>
+    next.items.forEach((item) => {
+      if (item.pending) {
+        item.pending = false;
+        item.body = "此请求已结束，请打开原对话查看状态。";
+      }
+    }),
+  );
   const projects = new ProjectService(
     new JsonProjectRepository(join(dataPath, "projects.json")),
     join(dataPath, "workspace"),
     new NodeWorkspaceDirectory(),
   );
   await projects.initialize();
-  notifications.projectLabel = id => projects.get(id).name;
+  notifications.projectLabel = (id) => projects.get(id).name;
   const eventStore = new JsonlSessionEventStore(join(dataPath, "events"));
   const historyIndex = new HistoryIndexClient(
     join(__dirname, "history-index.worker.cjs"),
     join(dataPath, "history-index.sqlite"),
   );
-  const attachmentText = new AttachmentTextClient(join(__dirname, "attachment-text.worker.cjs"));
-  const attachments = new AttachmentService(join(dataPath, "attachments"), (metadata, bytes, signal) => attachmentText.extract(metadata, bytes, signal));
+  const attachmentText = new AttachmentTextClient(
+    join(__dirname, "attachment-text.worker.cjs"),
+  );
+  const attachments = new AttachmentService(
+    join(dataPath, "attachments"),
+    (metadata, bytes, signal) =>
+      attachmentText.extract(metadata, bytes, signal),
+  );
   const conversations = new ConversationService(
     new JsonConversationRepository(
       join(dataPath, "sessions"),
@@ -258,19 +305,34 @@ app.whenReady().then(async () => {
     {
       // Plugins are discovered from disk, never imported by the host. In a
       // packaged build the same directories are shipped as resources.
-      ...distributionPaths(app.isPackaged, process.resourcesPath, __dirname),
-      bundledSkills: [await localSkillSource(app.isPackaged
-        ? join(process.resourcesPath, "skills/find-skills/SKILL.md")
-        : resolve(__dirname, "../../core/skills/find-skills/SKILL.md"), "modera.find-skills")],
+      ...distributionPaths(
+        app.isPackaged,
+        process.resourcesPath,
+        __dirname,
+        selectedPluginRoot,
+        process.env.MODERA_DEFAULT_CONFIG ?? bundledConfig,
+        bundledRoot,
+      ),
+      bundledSkills: [
+        await localSkillSource(
+          app.isPackaged
+            ? join(process.resourcesPath, "skills/find-skills/SKILL.md")
+            : resolve(__dirname, "../../core/skills/find-skills/SKILL.md"),
+          "modera.find-skills",
+        ),
+      ],
       trustedBundled: app.isPackaged
         ? await trustedShippedPlugins(
-            join(process.resourcesPath, "plugins"),
+            bundledRoot,
             join(process.resourcesPath, "config/default.yml"),
           )
-        : process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR
+        : process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR || !selectedPluginRoot
           ? await trustedShippedPlugins(
-              resolve(process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR),
-              resolve(__dirname, "../../core/config/default.yml"),
+              process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR
+                ? resolve(process.env.MODERA_TRUSTED_CORE_PLUGINS_DIR)
+                : bundledRoot,
+              process.env.MODERA_DEFAULT_CONFIG ??
+                resolve(__dirname, "../../core/config/default.yml"),
             )
           : {},
       removableDirectories: app.isPackaged
@@ -298,28 +360,78 @@ app.whenReady().then(async () => {
         ? { overlayComposition: resolve(process.env.MODERA_CONFIG) }
         : {}),
       projects: () =>
-        [...projects.snapshot().items, projects.get("independent")].map((item) => ({ id: item.id, path: item.path })),
+        [...projects.snapshot().items, projects.get("independent")].map(
+          (item) => ({ id: item.id, path: item.path }),
+        ),
     },
   );
   plugins.notifications = notifications;
   await plugins.initialize();
   plugins.onUiChanged(() => {
-    const obsolete = notifications.snapshot().items.filter(item => item.pending && item.source !== "system" &&
-      !plugins.list(item.projectId ?? "").plugins.some(plugin => plugin.manifest.id === item.source && plugin.effectiveEnabled && plugin.state === "active"));
-    if (obsolete.length) void notifications.mutate(next => {
-      for (const item of next.items) if (obsolete.some(old => old.id === item.id)) { item.pending = false; item.body = "此请求已结束或来源插件已停用。"; }
-    }).catch(error => console.warn("Notification source cleanup failed", error));
+    const obsolete = notifications
+      .snapshot()
+      .items.filter(
+        (item) =>
+          item.pending &&
+          item.source !== "system" &&
+          !plugins
+            .list(item.projectId ?? "")
+            .plugins.some(
+              (plugin) =>
+                plugin.manifest.id === item.source &&
+                plugin.effectiveEnabled &&
+                plugin.state === "active",
+            ),
+      );
+    if (obsolete.length)
+      void notifications
+        .mutate((next) => {
+          for (const item of next.items)
+            if (obsolete.some((old) => old.id === item.id)) {
+              item.pending = false;
+              item.body = "此请求已结束或来源插件已停用。";
+            }
+        })
+        .catch((error) =>
+          console.warn("Notification source cleanup failed", error),
+        );
   });
-  plugins.history = new PluginHistoryService(conversations, historyIndex, attachments);
+  plugins.history = new PluginHistoryService(
+    conversations,
+    historyIndex,
+    attachments,
+  );
   plugins.imageAttachment = async (id, context) => {
     context.signal.throwIfAborted();
-    const conversation = await conversations.get(context.sessionId as import("@modera/contracts").SessionId);
-    if (!context.projectId || conversation?.deletedAt || conversation?.projectId !== context.projectId || !conversation.messages.some(message => message.attachments?.some(file => file.id === id))) throw new Error("IMAGE_ATTACHMENT_OUTSIDE_CONVERSATION");
+    const conversation = await conversations.get(
+      context.sessionId as import("@modera/contracts").SessionId,
+    );
+    if (
+      !context.projectId ||
+      conversation?.deletedAt ||
+      conversation?.projectId !== context.projectId ||
+      !conversation.messages.some((message) =>
+        message.attachments?.some((file) => file.id === id),
+      )
+    )
+      throw new Error("IMAGE_ATTACHMENT_OUTSIDE_CONVERSATION");
     const file = await attachments.get(id);
-    if (file.size > 25 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.mimeType)) throw new Error("IMAGE_ATTACHMENT_INVALID");
+    if (
+      file.size > 25 * 1024 * 1024 ||
+      !["image/png", "image/jpeg", "image/webp"].includes(file.mimeType)
+    )
+      throw new Error("IMAGE_ATTACHMENT_INVALID");
     const handle = await open(file.path, "r");
     let bytes: Buffer;
-    try { bytes = await readExactFile(handle, file.size, "IMAGE_ATTACHMENT_CHANGED"); } finally { await handle.close(); }
+    try {
+      bytes = await readExactFile(
+        handle,
+        file.size,
+        "IMAGE_ATTACHMENT_CHANGED",
+      );
+    } finally {
+      await handle.close();
+    }
     context.signal.throwIfAborted();
     return bytes;
   };
@@ -386,14 +498,29 @@ app.whenReady().then(async () => {
     registry,
   );
   await approvalGrants.initialize();
-  const approvalMode = new ApprovalModeStore(join(dataPath, "approval-mode.json"));
+  const approvalMode = new ApprovalModeStore(
+    join(dataPath, "approval-mode.json"),
+  );
   await approvalMode.initialize();
-  const readOnlyPermissions = new Set(["workspace.read", "storage.read", "history.read"]);
-  const approvals = new ApprovalService(approvalGrants, approvalMode, (call) => {
-    const tool = registry.get(call.name);
-    return !!tool && tool.contribution.definition.requiredPermissions.length > 0 &&
-      tool.contribution.definition.requiredPermissions.every((permission) => readOnlyPermissions.has(permission));
-  });
+  const readOnlyPermissions = new Set([
+    "workspace.read",
+    "storage.read",
+    "history.read",
+  ]);
+  const approvals = new ApprovalService(
+    approvalGrants,
+    approvalMode,
+    (call) => {
+      const tool = registry.get(call.name);
+      return (
+        !!tool &&
+        tool.contribution.definition.requiredPermissions.length > 0 &&
+        tool.contribution.definition.requiredPermissions.every((permission) =>
+          readOnlyPermissions.has(permission),
+        )
+      );
+    },
+  );
   const connections = new ConnectionService(
     new ConnectionStore(join(app.getPath("userData"), "connections")),
     (url) => shell.openExternal(url),
@@ -409,7 +536,8 @@ app.whenReady().then(async () => {
   connections.file = cliFileResolver(attachments);
   plugins.imageCli = {
     connections: () => connections.imageConnections(),
-    generate: (input, context) => connections.generateImage(input, context, plugins.imageAttachment),
+    generate: (input, context) =>
+      connections.generateImage(input, context, plugins.imageAttachment),
   };
   models.connections = connections;
   registerConnections(connections);
@@ -450,10 +578,23 @@ app.whenReady().then(async () => {
     ]),
   );
   registerToolIpc(mcp, approvals, toolSettings);
-  const composerStartGuard: ComposerDraftStartGuard = (event, binding, projectId, workbenchId, execute) => {
+  const composerStartGuard: ComposerDraftStartGuard = (
+    event,
+    binding,
+    projectId,
+    workbenchId,
+    execute,
+  ) => {
     const parent = BrowserWindow.fromWebContents(event.sender);
-    if (!parent || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    return surfaces.startComposerDraft(parent, binding, projectId, workbenchId, execute);
+    if (!parent || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Host renderer required");
+    return surfaces.startComposerDraft(
+      parent,
+      binding,
+      projectId,
+      workbenchId,
+      execute,
+    );
   };
   const requestUi = registerPluginUiIpc(
     plugins,
@@ -474,35 +615,80 @@ app.whenReady().then(async () => {
     new ComposerStartJournal(join(dataPath, "composer-start-journal.json")),
     () => models.list(),
   );
-  const notificationHost = new NotificationHost(notifications, async (window, notice) => {
-    let target = notice.target!;
-    if (notice.projectId) projects.get(notice.projectId);
-    if (target.type !== "settings") {
-      const conversation = await conversations.get(target.sessionId as import("@modera/contracts").SessionId);
-      if (!conversation || conversation.deletedAt || conversation.projectId !== notice.projectId) throw Error("原对话或项目已不可用");
-    }
-    if (target.type === "file") {
-      const descriptor = plugins.uiList(notice.projectId!).find(item => item.slot === "panel" && item.accepts === "file");
-      if (!descriptor) throw Error("没有可用的文件浏览器");
-      target = { type: "panel", id: descriptor.id, resource: JSON.stringify({ path: target.path }), sessionId: target.sessionId };
-    } else if (target.type === "panel") {
-      if (!notice.projectId) throw Error("Panel project required");
-      const panelId = target.id;
-      const descriptor = plugins.uiList(notice.projectId).find(item => item.id === panelId && item.owner === notice.source && item.slot === "panel");
-      if (!descriptor) throw Error("插件面板已不可用");
-    }
-    window.webContents.send("notifications:navigate", { projectId: notice.projectId, target });
-  }, is.dev ? process.env.ELECTRON_RENDERER_URL : undefined);
+  const notificationHost = new NotificationHost(
+    notifications,
+    async (window, notice) => {
+      let target = notice.target!;
+      if (notice.projectId) projects.get(notice.projectId);
+      if (target.type !== "settings") {
+        const conversation = await conversations.get(
+          target.sessionId as import("@modera/contracts").SessionId,
+        );
+        if (
+          !conversation ||
+          conversation.deletedAt ||
+          conversation.projectId !== notice.projectId
+        )
+          throw Error("原对话或项目已不可用");
+      }
+      if (target.type === "file") {
+        const descriptor = plugins
+          .uiList(notice.projectId!)
+          .find((item) => item.slot === "panel" && item.accepts === "file");
+        if (!descriptor) throw Error("没有可用的文件浏览器");
+        target = {
+          type: "panel",
+          id: descriptor.id,
+          resource: JSON.stringify({ path: target.path }),
+          sessionId: target.sessionId,
+        };
+      } else if (target.type === "panel") {
+        if (!notice.projectId) throw Error("Panel project required");
+        const panelId = target.id;
+        const descriptor = plugins
+          .uiList(notice.projectId)
+          .find(
+            (item) =>
+              item.id === panelId &&
+              item.owner === notice.source &&
+              item.slot === "panel",
+          );
+        if (!descriptor) throw Error("插件面板已不可用");
+      }
+      window.webContents.send("notifications:navigate", {
+        projectId: notice.projectId,
+        target,
+      });
+    },
+    is.dev ? process.env.ELECTRON_RENDERER_URL : undefined,
+  );
   notificationHost.register();
-  notifications.isViewed = (input, projectId) => !!projectId && input.target?.type === "conversation" && notificationHost.isViewingConversation(projectId, input.target.sessionId);
-  surfaces.onMounted = window => notificationHost.raise(window);
+  notifications.isViewed = (input, projectId) =>
+    !!projectId &&
+    input.target?.type === "conversation" &&
+    notificationHost.isViewingConversation(projectId, input.target.sessionId);
+  surfaces.onMounted = (window) => notificationHost.raise(window);
   approvals.onPending = (request, context) => {
-    void notifications.publish("system", "Modera", { key: `approval:${request.id}`, title: "需要你的确认", body: request.title,
-      level: "warning", pending: true, target: { type: "conversation", sessionId: context.sessionId } }, context.projectId)
-      .catch(error => console.warn("Approval notification failed", error));
+    void notifications
+      .publish(
+        "system",
+        "Modera",
+        {
+          key: `approval:${request.id}`,
+          title: "需要你的确认",
+          body: request.title,
+          level: "warning",
+          pending: true,
+          target: { type: "conversation", sessionId: context.sessionId },
+        },
+        context.projectId,
+      )
+      .catch((error) => console.warn("Approval notification failed", error));
   };
   approvals.onSettled = (id, context) => {
-    void notifications.settle("system", `approval:${id}`, context.projectId).catch(error => console.warn("Notification settlement failed", error));
+    void notifications
+      .settle("system", `approval:${id}`, context.projectId)
+      .catch((error) => console.warn("Notification settlement failed", error));
   };
   registerSurfaces(surfaces);
   const terminals = new TerminalService(
@@ -510,8 +696,17 @@ app.whenReady().then(async () => {
     plugins,
     async (id, sessionId) => {
       const task = await conversations.scheduledWorkspace(sessionId, id);
-      if (task?.released) throw new Error("Task workspace was released; this conversation cannot run again");
-      return task?.path ?? projects.workspacePath(id, await conversations.workspaceSession(sessionId, id))!;
+      if (task?.released)
+        throw new Error(
+          "Task workspace was released; this conversation cannot run again",
+        );
+      return (
+        task?.path ??
+        projects.workspacePath(
+          id,
+          await conversations.workspaceSession(sessionId, id),
+        )!
+      );
     },
   );
   registerTerminal(terminals);
@@ -552,14 +747,34 @@ app.whenReady().then(async () => {
     journal,
     (event) => {
       if (event.type === "run.completed" || event.type === "run.failed") {
-        void conversations.get(event.sessionId).then(conversation => {
-          if (!conversation || conversation.deletedAt) return;
-          if (notificationHost.isViewingConversation(conversation.projectId, event.sessionId)) return;
-          return notifications.publish("system", "Modera", { key: `run:${event.runId}`,
-            title: event.type === "run.completed" ? "对话已完成" : "对话运行失败",
-            body: conversation.title, level: event.type === "run.completed" ? "success" : "error",
-            target: { type: "conversation", sessionId: event.sessionId } }, conversation.projectId);
-        }).catch(error => console.warn("Run notification failed", error));
+        void conversations
+          .get(event.sessionId)
+          .then((conversation) => {
+            if (!conversation || conversation.deletedAt) return;
+            if (
+              notificationHost.isViewingConversation(
+                conversation.projectId,
+                event.sessionId,
+              )
+            )
+              return;
+            return notifications.publish(
+              "system",
+              "Modera",
+              {
+                key: `run:${event.runId}`,
+                title:
+                  event.type === "run.completed"
+                    ? "对话已完成"
+                    : "对话运行失败",
+                body: conversation.title,
+                level: event.type === "run.completed" ? "success" : "error",
+                target: { type: "conversation", sessionId: event.sessionId },
+              },
+              conversation.projectId,
+            );
+          })
+          .catch((error) => console.warn("Run notification failed", error));
       }
       for (const window of BrowserWindow.getAllWindows()) {
         if (!window.isDestroyed()) window.webContents.send("runs:event", event);
@@ -569,8 +784,17 @@ app.whenReady().then(async () => {
     executor,
     async (id, sessionId) => {
       const task = await conversations.scheduledWorkspace(sessionId, id);
-      if (task?.released) throw new Error("Task workspace was released; this conversation cannot run again");
-      return task?.path ?? projects.ensureWorkspace(id, await conversations.workspaceSession(sessionId, id));
+      if (task?.released)
+        throw new Error(
+          "Task workspace was released; this conversation cannot run again",
+        );
+      return (
+        task?.path ??
+        projects.ensureWorkspace(
+          id,
+          await conversations.workspaceSession(sessionId, id),
+        )
+      );
     },
     attachments,
     (request) => plugins.collectContext(request),
@@ -585,88 +809,288 @@ app.whenReady().then(async () => {
     plugins.createAgent,
     (context) => plugins.beginRunChanges(context),
     (owner, projectId) => plugins.canDelegate(owner, projectId),
-    (owner, projectId) => plugins.canSchedule(owner, projectId) && plugins.canDelegate(owner, projectId),
+    (owner, projectId) =>
+      plugins.canSchedule(owner, projectId) &&
+      plugins.canDelegate(owner, projectId),
   );
   plugins.delegation = runs.delegation;
-  registerIpc(conversations, models, runs, projects, attachments, historyIndex, composerStartGuard);
+  registerIpc(
+    conversations,
+    models,
+    runs,
+    projects,
+    attachments,
+    historyIndex,
+    composerStartGuard,
+  );
   plugins.scheduledWorkspaceAllocator = gitTaskWorkspaceAllocator(
     join(app.getPath("userData"), "task-worktrees"),
-    projectId => projects.workspacePath(projectId),
+    (projectId) => projects.workspacePath(projectId),
   );
-  const scheduledWorkspaces = new ScheduledWorkspaceService(conversations, () => plugins.scheduledWorkspaceAllocator, sessionId => runs.isSessionBusy(sessionId));
+  const scheduledWorkspaces = new ScheduledWorkspaceService(
+    conversations,
+    () => plugins.scheduledWorkspaceAllocator,
+    (sessionId) => runs.isSessionBusy(sessionId),
+  );
   plugins.scheduling = {
     options: async (projectId) => {
       projects.get(projectId);
       return {
         isolatedWorkspaces: await scheduledWorkspaces.available(projectId),
-        projects: projects.snapshot().items.map(item => ({ id: item.id, name: item.name })),
-        conversations: (await conversations.list(projectId)).filter(item => !item.archived).slice(0, 200).map(item => ({ id: item.id, title: item.title })),
-        models: await Promise.all((await models.list()).filter(item => item.enabled).map(async item => ({ profileId: item.id, name: item.name, models: [...new Set([item.defaultModel, ...item.models])].filter(Boolean), efforts: Object.fromEntries(item.models.map(model => [model, modelEfforts(item, model)])) }))),
+        projects: projects
+          .snapshot()
+          .items.map((item) => ({ id: item.id, name: item.name })),
+        conversations: (await conversations.list(projectId))
+          .filter((item) => !item.archived)
+          .slice(0, 200)
+          .map((item) => ({ id: item.id, title: item.title })),
+        models: await Promise.all(
+          (await models.list())
+            .filter((item) => item.enabled)
+            .map(async (item) => ({
+              profileId: item.id,
+              name: item.name,
+              models: [...new Set([item.defaultModel, ...item.models])].filter(
+                Boolean,
+              ),
+              efforts: Object.fromEntries(
+                item.models.map((model) => [model, modelEfforts(item, model)]),
+              ),
+            })),
+        ),
       };
     },
     target: async (projectId, sessionId, selection, authorizationProjectId) => {
       projects.get(projectId);
-      if (authorizationProjectId !== undefined) projects.get(authorizationProjectId);
-      const parsed = (await import("./ipc/schemas")).startRunSchema.parse({ projectId, sessionId: sessionId || "00000000-0000-4000-8000-000000000000", selection, content: "Schedule target validation" });
-      const conversation = sessionId ? await conversations.get(parsed.sessionId as import("@modera/contracts").SessionId) : null;
-      if (sessionId && (!conversation || conversation.deletedAt || conversation.archived || conversation.projectId !== projectId)) throw new Error("Scheduled conversation is unavailable");
-      const profile = (await models.list()).find(item => item.id === parsed.selection.profileId && item.enabled);
-      if (!profile || ![profile.defaultModel, ...profile.models].includes(parsed.selection.model)) throw new Error("Scheduled model is unavailable");
-      if (!modelEfforts(profile, parsed.selection.model).includes(parsed.selection.reasoningEffort)) throw new Error("Scheduled reasoning effort is unavailable");
-      return { projectId, sessionId: conversation?.id ?? "", selection: parsed.selection, ...(projectId === "independent" && authorizationProjectId ? { authorizationProjectId } : {}) };
+      if (authorizationProjectId !== undefined)
+        projects.get(authorizationProjectId);
+      const parsed = (await import("./ipc/schemas")).startRunSchema.parse({
+        projectId,
+        sessionId: sessionId || "00000000-0000-4000-8000-000000000000",
+        selection,
+        content: "Schedule target validation",
+      });
+      const conversation = sessionId
+        ? await conversations.get(
+            parsed.sessionId as import("@modera/contracts").SessionId,
+          )
+        : null;
+      if (
+        sessionId &&
+        (!conversation ||
+          conversation.deletedAt ||
+          conversation.archived ||
+          conversation.projectId !== projectId)
+      )
+        throw new Error("Scheduled conversation is unavailable");
+      const profile = (await models.list()).find(
+        (item) => item.id === parsed.selection.profileId && item.enabled,
+      );
+      if (
+        !profile ||
+        ![profile.defaultModel, ...profile.models].includes(
+          parsed.selection.model,
+        )
+      )
+        throw new Error("Scheduled model is unavailable");
+      if (
+        !modelEfforts(profile, parsed.selection.model).includes(
+          parsed.selection.reasoningEffort,
+        )
+      )
+        throw new Error("Scheduled reasoning effort is unavailable");
+      return {
+        projectId,
+        sessionId: conversation?.id ?? "",
+        selection: parsed.selection,
+        ...(projectId === "independent" && authorizationProjectId
+          ? { authorizationProjectId }
+          : {}),
+      };
     },
     prepare: async (target, title, fresh, source) => {
       target = structuredClone(target);
       source = source ? structuredClone(source) : undefined;
-      const validated = await plugins.scheduling!.target!(target.projectId, fresh ? "" : target.sessionId, target.selection, target.authorizationProjectId);
-      if (source && (typeof source.owner !== "string" || !source.owner || typeof source.taskId !== "string" || !source.taskId || source.taskId.length > 200 || typeof source.workbenchId !== "string" || !source.workbenchId || source.workbenchId.length > 200)) throw new Error("Invalid scheduled conversation source");
-      if (source?.workspace !== undefined && source.workspace !== "git-worktree") throw new Error("Invalid task workspace request");
-      if (source?.baseCommit !== undefined && (source.workspace !== "git-worktree" || !/^[0-9a-f]{40,64}$/i.test(source.baseCommit))) throw new Error("Invalid task base commit");
-      if (source?.conversationMode !== undefined && source.conversationMode !== "native") throw new Error("Invalid task conversation mode");
-      if (source?.workspace && source.checkout !== "branch" && source.checkout !== "detached") throw new Error("Explicit worktree checkout mode is required");
-      if (source?.includeLocalChanges !== undefined && (source.workspace !== "git-worktree" || typeof source.includeLocalChanges !== "boolean")) throw new Error("Invalid local changes request");
-      const workspace = source?.workspace ? await scheduledWorkspaces.resolve(target.projectId, source) : undefined;
-      if (workspace && workspace.path === projects.workspacePath(target.projectId)) throw new Error("Task worktree cannot be the shared project directory");
+      const validated = await plugins.scheduling!.target!(
+        target.projectId,
+        fresh ? "" : target.sessionId,
+        target.selection,
+        target.authorizationProjectId,
+      );
+      if (
+        source &&
+        (typeof source.owner !== "string" ||
+          !source.owner ||
+          typeof source.taskId !== "string" ||
+          !source.taskId ||
+          source.taskId.length > 200 ||
+          typeof source.workbenchId !== "string" ||
+          !source.workbenchId ||
+          source.workbenchId.length > 200)
+      )
+        throw new Error("Invalid scheduled conversation source");
+      if (
+        source?.workspace !== undefined &&
+        source.workspace !== "git-worktree"
+      )
+        throw new Error("Invalid task workspace request");
+      if (
+        source?.baseCommit !== undefined &&
+        (source.workspace !== "git-worktree" ||
+          !/^[0-9a-f]{40,64}$/i.test(source.baseCommit))
+      )
+        throw new Error("Invalid task base commit");
+      if (
+        source?.conversationMode !== undefined &&
+        source.conversationMode !== "native"
+      )
+        throw new Error("Invalid task conversation mode");
+      if (
+        source?.workspace &&
+        source.checkout !== "branch" &&
+        source.checkout !== "detached"
+      )
+        throw new Error("Explicit worktree checkout mode is required");
+      if (
+        source?.includeLocalChanges !== undefined &&
+        (source.workspace !== "git-worktree" ||
+          typeof source.includeLocalChanges !== "boolean")
+      )
+        throw new Error("Invalid local changes request");
+      const workspace = source?.workspace
+        ? await scheduledWorkspaces.resolve(target.projectId, source)
+        : undefined;
+      if (
+        workspace &&
+        workspace.path === projects.workspacePath(target.projectId)
+      )
+        throw new Error("Task worktree cannot be the shared project directory");
       const markSource = async (id: import("@modera/contracts").SessionId) => {
         if (!source?.owner) return;
         const current = await conversations.get(id);
-        const retainedWorkspace = workspace ?? current?.scheduledSource?.workspace;
-        await runs.bindScheduledSource(id, { owner: source.owner, taskId: source.taskId, workbenchId: source.workbenchId, projectId: target.authorizationProjectId ?? target.projectId, ...(retainedWorkspace ? { workspace: retainedWorkspace } : {}), ...(source.baseCommit ? { baseCommit: source.baseCommit } : {}), ...(source.conversationMode ? { conversationMode: source.conversationMode } : {}) });
+        const retainedWorkspace =
+          workspace ?? current?.scheduledSource?.workspace;
+        await runs.bindScheduledSource(id, {
+          owner: source.owner,
+          taskId: source.taskId,
+          workbenchId: source.workbenchId,
+          projectId: target.authorizationProjectId ?? target.projectId,
+          ...(retainedWorkspace ? { workspace: retainedWorkspace } : {}),
+          ...(source.baseCommit ? { baseCommit: source.baseCommit } : {}),
+          ...(source.conversationMode
+            ? { conversationMode: source.conversationMode }
+            : {}),
+        });
       };
-      if (validated.sessionId) { await markSource(validated.sessionId as import("@modera/contracts").SessionId); return validated; }
+      if (validated.sessionId) {
+        await markSource(
+          validated.sessionId as import("@modera/contracts").SessionId,
+        );
+        return validated;
+      }
       const conversation = await conversations.create(target.projectId);
-      if (!workspace) await projects.ensureWorkspace(target.projectId, conversation.id);
-      await conversations.update(conversation.id, { title: title.trim().slice(0, 120) || "定时任务" });
+      if (!workspace)
+        await projects.ensureWorkspace(target.projectId, conversation.id);
+      await conversations.update(conversation.id, {
+        title: title.trim().slice(0, 120) || "定时任务",
+      });
       await markSource(conversation.id);
       return { ...validated, sessionId: conversation.id };
     },
     workspace: (owner, target) => runs.scheduledTaskWorkspace(owner, target),
     archiveWorkspace: async (owner, target) => {
       const workspace = await runs.scheduledTaskWorkspace(owner, target);
-      const conversation = await conversations.get(target.sessionId as import("@modera/contracts").SessionId);
+      const conversation = await conversations.get(
+        target.sessionId as import("@modera/contracts").SessionId,
+      );
       const source = conversation?.scheduledSource;
-      if (!workspace || !source || source.owner !== owner || source.projectId !== target.projectId)
-        throw new Error("Task workspace is not owned by this plugin and project");
-      return scheduledWorkspaces.archive(target.projectId, { projectId: target.projectId, owner, taskId: source.taskId, workbenchId: source.workbenchId });
+      if (
+        !workspace ||
+        !source ||
+        source.owner !== owner ||
+        source.projectId !== target.projectId
+      )
+        throw new Error(
+          "Task workspace is not owned by this plugin and project",
+        );
+      return scheduledWorkspaces.archive(target.projectId, {
+        projectId: target.projectId,
+        owner,
+        taskId: source.taskId,
+        workbenchId: source.workbenchId,
+      });
     },
     workspaceStatus: async (owner, target) => {
       const workspace = await runs.scheduledTaskWorkspace(owner, target);
-      const source = (await conversations.get(target.sessionId as import("@modera/contracts").SessionId))?.scheduledSource;
-      if (!workspace || !source || source.owner !== owner || source.projectId !== target.projectId) throw new Error("Task workspace is not owned by this plugin and project");
-      return scheduledWorkspaces.manage(target.projectId, { projectId: target.projectId, owner, taskId: source.taskId, workbenchId: source.workbenchId }, workspace) as Promise<{ head: string; branch?: string; changes: string; dirty: boolean }>;
+      const source = (
+        await conversations.get(
+          target.sessionId as import("@modera/contracts").SessionId,
+        )
+      )?.scheduledSource;
+      if (
+        !workspace ||
+        !source ||
+        source.owner !== owner ||
+        source.projectId !== target.projectId
+      )
+        throw new Error(
+          "Task workspace is not owned by this plugin and project",
+        );
+      return scheduledWorkspaces.manage(
+        target.projectId,
+        {
+          projectId: target.projectId,
+          owner,
+          taskId: source.taskId,
+          workbenchId: source.workbenchId,
+        },
+        workspace,
+      ) as Promise<{
+        head: string;
+        branch?: string;
+        changes: string;
+        dirty: boolean;
+      }>;
     },
     createWorkspaceBranch: async (owner, target, name) => {
       const workspace = await runs.scheduledTaskWorkspace(owner, target);
-      const source = (await conversations.get(target.sessionId as import("@modera/contracts").SessionId))?.scheduledSource;
-      if (!workspace || !source || source.owner !== owner || source.projectId !== target.projectId) throw new Error("Task workspace is not owned by this plugin and project");
-      return scheduledWorkspaces.manage(target.projectId, { projectId: target.projectId, owner, taskId: source.taskId, workbenchId: source.workbenchId }, workspace, name) as Promise<import("@modera/contracts").ScheduledTaskWorkspace>;
+      const source = (
+        await conversations.get(
+          target.sessionId as import("@modera/contracts").SessionId,
+        )
+      )?.scheduledSource;
+      if (
+        !workspace ||
+        !source ||
+        source.owner !== owner ||
+        source.projectId !== target.projectId
+      )
+        throw new Error(
+          "Task workspace is not owned by this plugin and project",
+        );
+      return scheduledWorkspaces.manage(
+        target.projectId,
+        {
+          projectId: target.projectId,
+          owner,
+          taskId: source.taskId,
+          workbenchId: source.workbenchId,
+        },
+        workspace,
+        name,
+      ) as Promise<import("@modera/contracts").ScheduledTaskWorkspace>;
     },
-    inspect: (target, runId, owner) => runs.inspectScheduledTarget(target, runId, owner),
-    startRole: (owner, target, role, prompt, signal, options) => runs.startScheduledRole(owner, target, role, prompt, signal, options),
-    continueRole: (owner, target, previousRunId, prompt, signal) => runs.continueScheduledRole(owner, target, previousRunId, prompt, signal),
+    inspect: (target, runId, owner) =>
+      runs.inspectScheduledTarget(target, runId, owner),
+    startRole: (owner, target, role, prompt, signal, options) =>
+      runs.startScheduledRole(owner, target, role, prompt, signal, options),
+    continueRole: (owner, target, previousRunId, prompt, signal) =>
+      runs.continueScheduledRole(owner, target, previousRunId, prompt, signal),
     stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),
-    result: (owner, target, runId) => runs.scheduledRunResult(owner, target, runId),
-    snapshot: (owner, target, runId) => runs.scheduledRunSnapshot(owner, target, runId),
+    result: (owner, target, runId) =>
+      runs.scheduledRunResult(owner, target, runId),
+    snapshot: (owner, target, runId) =>
+      runs.scheduledRunSnapshot(owner, target, runId),
     capture: async (context) => runs.captureScheduledTarget(context),
     start: async (target, prompt, signal) => {
       signal.throwIfAborted();
@@ -685,7 +1109,9 @@ app.whenReady().then(async () => {
       )
         throw new Error("Scheduled conversation is unavailable");
       if (conversation.delegateExecution)
-        throw new Error("Use the host conversation input path to follow up on a role task");
+        throw new Error(
+          "Use the host conversation input path to follow up on a role task",
+        );
       signal.throwIfAborted();
       return runs.start({
         ...input,

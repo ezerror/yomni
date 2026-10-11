@@ -1,7 +1,12 @@
-import { expect, it } from "vitest";
+import { afterAll, expect, it } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ToolRegistry } from "@modera/agent-host";
 import { ToolExecutor } from "../packages/agent-host/src/tool-executor";
 import { builtPlugin } from "./built-plugin";
+const storagePath = await mkdtemp(join(tmpdir(), "modera-terminal-test-"));
+afterAll(() => rm(storagePath, { recursive: true, force: true }));
 
 it("runs a command through the terminal plugin built and loaded as a package", async () => {
   // Same shape as plugin-standalone: the plugin is bundled by the plugin build
@@ -14,7 +19,7 @@ it("runs a command through the terminal plugin built and loaded as a package", a
       void task(new AbortController().signal);
     },
     pluginId: manifest.id,
-    storagePath: terminal.resourcePath,
+    storagePath,
     grantedPermissions: new Set(manifest.permissions),
     signal: new AbortController().signal,
   });

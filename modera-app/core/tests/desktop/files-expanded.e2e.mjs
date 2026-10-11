@@ -11,15 +11,15 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.workspace": true, "modera.search": true },
+    global: { "modera.filesystem": true, "modera.search": true },
     projects: {},
   }),
 );
 const steps = [
-  ["workspace_create", { path: "a.txt", content: "before" }],
-  ["workspace_create", { path: "b.txt", content: "before" }],
+  ["filesystem_create", { path: "a.txt", content: "before" }],
+  ["filesystem_create", { path: "b.txt", content: "before" }],
   [
-    "workspace_batch_edit",
+    "filesystem_batch_edit",
     {
       files: ["a.txt", "b.txt"].map((path) => ({
         path,
@@ -91,12 +91,8 @@ try {
     const allow = page.getByRole("button", { name: "允许本次", exact: true });
     await expect(allow).toBeVisible();
     if (index === 2) {
-      await expect(page.locator(".tool-approval")).toContainText(
-        "a.txt",
-      );
-      await expect(page.locator(".tool-approval")).toContainText(
-        "b.txt",
-      );
+      await expect(page.locator(".tool-approval")).toContainText("a.txt");
+      await expect(page.locator(".tool-approval")).toContainText("b.txt");
       await page.screenshot({ path: join(artifacts, "batch-approval.png") });
     }
     await allow.click();

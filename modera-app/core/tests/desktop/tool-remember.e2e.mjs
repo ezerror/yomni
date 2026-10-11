@@ -12,7 +12,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.workspace": true },
+    global: { "modera.filesystem": true },
     projects: {},
   }),
 );
@@ -35,7 +35,7 @@ const server = createServer(async (request, response) => {
           index: 0,
           id: "call-directory",
           type: "function",
-          function: { name: "workspace_read", arguments: '{"path":"."}' },
+          function: { name: "filesystem_read", arguments: '{"path":"."}' },
         },
       ],
     });
@@ -116,10 +116,7 @@ try {
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect.poll(() => calls).toBe(4);
   await expect(approval).toHaveCount(0);
-  await page.evaluate(
-    (id) => window.modera.approvals.revoke(id),
-    grants[0].id,
-  );
+  await page.evaluate((id) => window.modera.approvals.revoke(id), grants[0].id);
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("撤销后再看一次");

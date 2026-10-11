@@ -1,4 +1,5 @@
 import Module, { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { delimiter, dirname } from "node:path";
 
 /**
@@ -37,7 +38,8 @@ export function hostModulePaths(from?: string): string[] {
   // The main process is bundled to CommonJS, so __dirname is the built entry's
   // directory. Under a test runner or a build tool the module is ESM and this
   // falls back to the working directory, which resolves the same node_modules.
-  const base = from ?? (typeof __dirname === "string" ? __dirname : process.cwd());
+  const base =
+    from ?? (typeof __dirname === "string" ? __dirname : process.cwd());
   return nodeModulePaths(base);
 }
 
@@ -59,7 +61,9 @@ export function hostModulePaths(from?: string): string[] {
  * worker is covered.
  */
 export function exposeHostModulesToWorkers(paths: readonly string[]): void {
-  const existing = (process.env.NODE_PATH ?? "").split(delimiter).filter(Boolean);
+  const existing = (process.env.NODE_PATH ?? "")
+    .split(delimiter)
+    .filter(Boolean);
   process.env.NODE_PATH = [...new Set([...existing, ...paths])].join(delimiter);
 }
 
@@ -81,7 +85,8 @@ export function loadPluginModule(
   const loaded = new LoadableModule(entry, null);
   loaded.filename = entry;
   loaded.paths = [...nodeModulePaths(dirname(entry)), ...hostPaths];
-  if (verifiedContent === undefined) loaded.load(entry);
-  else loaded._compile(verifiedContent, entry);
+  // Module.load resets paths, discarding the host paths needed by packages
+  // unpacked outside the application directory.
+  loaded._compile(verifiedContent ?? readFileSync(entry, "utf8"), entry);
   return loaded.exports;
 }

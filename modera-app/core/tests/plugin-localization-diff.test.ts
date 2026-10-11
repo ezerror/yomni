@@ -3,7 +3,7 @@ import { localizeMetadata } from "../packages/contracts/src/localization";
 import { parsePluginManifest } from "../packages/plugin-host/src/manifest";
 import { lineDiff } from "../apps/desktop/src/renderer/src/features/plugin-ui/lineDiff";
 import { pluginManifest } from "./plugin-manifest";
-const manifest = pluginManifest("workspace");
+const manifest = pluginManifest("filesystem");
 it("static metadata survives manifest parsing, supports locale fallback and keeps schema/IDs stable", () => {
   const parsed = parsePluginManifest(manifest);
   expect(localizeMetadata(parsed, "zh-CN").name).toBe("文件系统");

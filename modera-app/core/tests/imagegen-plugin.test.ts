@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { PluginContext } from "@modera/contracts";
-import { activate } from "../../../modera-plugins/plugins/imagegen/src/index";
-import manifest from "../../../modera-plugins/plugins/imagegen/plugin.json";
+import { activate } from "../../../../plugins/plugin-imagegen/src/index";
+import manifest from "../../../../plugins/plugin-imagegen/plugin.json";
 import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
 import { parsePluginManifest } from "@modera/plugin-host";
 it("loads imagegen through the real runtime and exposes its settings and skill", async () => {
@@ -99,17 +99,41 @@ it("publishes skill, settings and an approval-prepared paid tool without exposin
   expect(JSON.stringify(tool.definition)).not.toContain("secret");
 });
 it("passes the independent CLI provider configuration through the same image tool", async () => {
-  const generate = vi.fn(async (_input: unknown, _context: unknown) => ({ kind: "generated-image" }));
+  const generate = vi.fn(async (_input: unknown, _context: unknown) => ({
+    kind: "generated-image",
+  }));
   const host = {
     localData: { imagegen: { generate } },
-    config: { read: async () => ({ values: { provider: "codex-cli", connectionId: "image-account", cliModel: "cli-model" } }) },
+    config: {
+      read: async () => ({
+        values: {
+          provider: "codex-cli",
+          connectionId: "image-account",
+          cliModel: "cli-model",
+        },
+      }),
+    },
     signal: new AbortController().signal,
   } as unknown as PluginContext;
   const plugin = await activate(host);
   if (!plugin) throw new Error("Missing contributions");
   const tool = plugin.tools![0]!;
-  const context = { sessionId: "s", runId: "r", signal: new AbortController().signal };
-  expect(await tool.prepare!({ prompt: "dog" }, context)).toMatchObject({ executionTimeoutMs: 650000, preview: { operation: "Codex CLI image generation (uses account quota)" } });
+  const context = {
+    sessionId: "s",
+    runId: "r",
+    signal: new AbortController().signal,
+  };
+  expect(await tool.prepare!({ prompt: "dog" }, context)).toMatchObject({
+    executionTimeoutMs: 650000,
+    preview: { operation: "Codex CLI image generation (uses account quota)" },
+  });
   await tool.execute({ prompt: "dog", references: ["dog.png"] }, context);
-  expect(generate.mock.calls[0]?.[0]).toEqual({ prompt: "dog", references: ["dog.png"], model: "gpt-image-1.5", provider: "codex-cli", connectionId: "image-account", cliModel: "cli-model" });
+  expect(generate.mock.calls[0]?.[0]).toEqual({
+    prompt: "dog",
+    references: ["dog.png"],
+    model: "gpt-image-1.5",
+    provider: "codex-cli",
+    connectionId: "image-account",
+    cliModel: "cli-model",
+  });
 });

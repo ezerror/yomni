@@ -1,3 +1,4 @@
+import { bundledPluginPath } from "./bundled-plugins.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +10,7 @@ const app = await electron.launch({
   env: {
     ...process.env,
     MODERA_TEST_DATA: data,
-    MODERA_PLUGINS_DIR: resolve("../modera-plugins/plugins"),
+    MODERA_PLUGINS_DIR: bundledPluginPath(""),
     ELECTRON_RENDERER_URL: "",
   },
 });
@@ -79,9 +80,11 @@ try {
     .toContain("0.53");
   await expect
     .poll(() =>
-      page.locator(".desktop-appearance").evaluate((element) =>
-        getComputedStyle(element, "::before").backgroundImage,
-      ),
+      page
+        .locator(".desktop-appearance")
+        .evaluate(
+          (element) => getComputedStyle(element, "::before").backgroundImage,
+        ),
     )
     .toContain("radial-gradient");
   await page.screenshot({ path: join(data, "glass-chat-light.png") });
