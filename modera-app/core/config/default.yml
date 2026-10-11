@@ -9,28 +9,16 @@ profiles:
         agent: { provider: modera.default-agent, service: modera.default-agent.runtime }
     plugins:
       modera.default-agent: { enabled: true }
-      modera.instructions: { enabled: false }
-      modera.prompt-manager: { enabled: true }
       modera.interaction: { enabled: true }
       modera.file-manager: { enabled: true }
       modera.filesystem: { enabled: true }
       modera.terminal: { enabled: true }
       modera.search: { enabled: true }
-      modera.browser: { enabled: true }
       modera.todo: { enabled: true }
-      modera.subagents: { enabled: true }
-      modera.kanban: { enabled: true }
-      modera.worktree: { enabled: true }
-      modera.workflow: { enabled: true }
-      modera.thoughtdag: { enabled: true }
       modera.usage: { enabled: true }
       modera.websearch: { enabled: true }
-      modera.imagegen: { enabled: true }
       modera.git: { enabled: true }
       modera.find-skills: { enabled: true }
       modera.notifications: { enabled: true }
-      modera.database: { enabled: false }
-      modera.scheduler: { enabled: false }
-      modera.lsp: { enabled: false }
   minimal:
     plugins: {}
