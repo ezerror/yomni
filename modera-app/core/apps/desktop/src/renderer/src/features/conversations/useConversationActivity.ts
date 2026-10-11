@@ -12,10 +12,7 @@ export function useConversationActivity() {
       runs: readonly import("@modera/contracts").RunSnapshot[],
     ) => {
       if (!alive) return;
-      const restored: Record<
-        string,
-        "running" | "waiting" | "failed"
-      > = {};
+      const restored: Record<string, "running" | "waiting" | "failed"> = {};
       for (const run of runs) {
         if (run.status === "interrupted" || run.status === "failed")
           restored[run.sessionId] = "failed";

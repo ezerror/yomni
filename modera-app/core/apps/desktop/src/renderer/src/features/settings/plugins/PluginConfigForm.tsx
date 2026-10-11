@@ -62,7 +62,8 @@ function ConfigEditor({
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     let active = true;
-    pluginApi.config(manifest.id, scope)
+    pluginApi
+      .config(manifest.id, scope)
       .then((value) => {
         if (active) {
           setSnapshot(value);
@@ -246,7 +247,9 @@ function ConfigEditor({
         </div>
       </fieldset>
       {error && <DialogNotice tone="error">{error}</DialogNotice>}
-      {saved && <DialogNotice tone="success">{zh ? "已保存" : "Saved"}</DialogNotice>}
+      {saved && (
+        <DialogNotice tone="success">{zh ? "已保存" : "Saved"}</DialogNotice>
+      )}
     </form>
   );
 }

@@ -6,7 +6,10 @@ export function NotificationEntry() {
   const { snapshot, error } = useNotifications();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const count = snapshot?.items.filter((item) => item.pending || (!item.read && !item.resolvedAt)).length ?? 0;
+  const count =
+    snapshot?.items.filter(
+      (item) => item.pending || (!item.read && !item.resolvedAt),
+    ).length ?? 0;
   return (
     <button
       className="notification-entry"

@@ -1,5 +1,9 @@
 import type { RevisionFiles } from "@modera/contracts";
-import { PluginRevisionStore, RevisionError, type RevisionBuilder } from "./plugin-revisions";
+import {
+  PluginRevisionStore,
+  RevisionError,
+  type RevisionBuilder,
+} from "./plugin-revisions";
 import type { PluginService } from "./plugin-service";
 import type { RevisionPreviewRunner } from "./revision-preview";
 
@@ -45,7 +49,11 @@ export class PluginRevisionService {
     if (!(await this.previewOptions.confirm(record, "preview"))) return null;
     signal?.throwIfAborted();
     if ((await this.store.get(id)).artifactDigest !== record.artifactDigest)
-      throw new RevisionError("CONFLICT", "Candidate changed after confirmation", true);
+      throw new RevisionError(
+        "CONFLICT",
+        "Candidate changed after confirmation",
+        true,
+      );
     return this.previewOptions.runner.run(id, record.artifactDigest!, signal);
   }
   async execute(

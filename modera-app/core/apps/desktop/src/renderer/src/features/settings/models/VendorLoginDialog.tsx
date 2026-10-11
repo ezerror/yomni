@@ -88,7 +88,20 @@ export function VendorLoginDialog({
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title={vendor.name} description={zh ? "厂商账户" : "Vendor account"} className="vendor-login-dialog" footer={<Button variant="outline" onClick={onClose}>{done ? (zh ? "完成" : "Done") : zh ? "取消" : "Cancel"}</Button>}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={vendor.name}
+      description={zh ? "厂商账户" : "Vendor account"}
+      className="vendor-login-dialog"
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          {done ? (zh ? "完成" : "Done") : zh ? "取消" : "Cancel"}
+        </Button>
+      }
+    >
       <div className="vendor-login-body">
         {done ? (
           <div className="vendor-login-success">
@@ -134,7 +147,16 @@ export function VendorLoginDialog({
           <div className="vendor-prompt">
             <label htmlFor="vendor-login-answer">{latestPrompt.message}</label>
             {latestPrompt.promptType === "select" ? (
-              <Select label={latestPrompt.message} value={answer} placeholder={zh ? "请选择" : "Select"} onValueChange={setAnswer} options={(latestPrompt.options ?? []).map((option) => ({ value: option.id, label: option.label }))} />
+              <Select
+                label={latestPrompt.message}
+                value={answer}
+                placeholder={zh ? "请选择" : "Select"}
+                onValueChange={setAnswer}
+                options={(latestPrompt.options ?? []).map((option) => ({
+                  value: option.id,
+                  label: option.label,
+                }))}
+              />
             ) : (
               <Input
                 id="vendor-login-answer"

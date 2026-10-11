@@ -115,10 +115,7 @@ try {
     remote.id,
   );
   await expect.poll(() => run(remote.id, "document.title")).toBe("Second");
-  await run(
-    guest.id,
-    "window.moderaPlugin.webPreview.command({type:'back'})",
-  );
+  await run(guest.id, "window.moderaPlugin.webPreview.command({type:'back'})");
   await expect.poll(() => run(remote.id, "document.title")).toBe("First");
   await run(
     guest.id,

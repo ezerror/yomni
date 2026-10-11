@@ -9,17 +9,36 @@ it("ships exactly the plugins named in the default composition", async () => {
   try {
     const plugins = join(root, "plugins");
     await mkdir(plugins);
-    for (const [directory, id] of [["agent", "modera.agent"], ["market", "modera.market"]] as const) {
+    for (const [directory, id] of [
+      ["agent", "modera.agent"],
+      ["market", "modera.market"],
+    ] as const) {
       await mkdir(join(plugins, directory));
-      await writeFile(join(plugins, directory, "plugin.json"), JSON.stringify({ id }));
+      await writeFile(
+        join(plugins, directory, "plugin.json"),
+        JSON.stringify({ id }),
+      );
     }
     const config = join(root, "default.yml");
-    await writeFile(config, "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.agent: { enabled: true }\n");
+    await writeFile(
+      config,
+      "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.agent: { enabled: true }\n",
+    );
     expect(await corePluginDirectories(config, plugins)).toEqual(["agent"]);
-    await writeFile(config, "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.agent: { enabled: true }\n      modera.find-skills: { enabled: true }\n");
-    expect(await corePluginDirectories(config, plugins, ["modera.find-skills"])).toEqual(["agent"]);
-    await writeFile(config, "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.missing: { enabled: false }\n");
-    await expect(corePluginDirectories(config, plugins)).rejects.toThrow("Default plugin is missing");
+    await writeFile(
+      config,
+      "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.agent: { enabled: true }\n      modera.find-skills: { enabled: true }\n",
+    );
+    expect(
+      await corePluginDirectories(config, plugins, ["modera.find-skills"]),
+    ).toEqual(["agent"]);
+    await writeFile(
+      config,
+      "version: 1\nprofiles:\n  default:\n    plugins:\n      modera.missing: { enabled: false }\n",
+    );
+    await expect(corePluginDirectories(config, plugins)).rejects.toThrow(
+      "Default plugin is missing",
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

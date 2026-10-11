@@ -1,21 +1,52 @@
 import type { PluginUiRequest, PluginUiView } from "./plugin-ui";
 import type { ReasoningEffort } from "./models";
-export interface NativeConversationReceipt { sessionId: string; runId: string; messageId: string }
-export interface NativeComposerDraftInput { workspaceKey: string; draftId: string; revision: number }
-export interface NativeComposerDraftSlot { draftId: string; revision: number; x: number; y: number; width: number; height: number; scale?: number }
+export interface NativeConversationReceipt {
+  sessionId: string;
+  runId: string;
+  messageId: string;
+}
+export interface NativeComposerDraftInput {
+  workspaceKey: string;
+  draftId: string;
+  revision: number;
+}
+export interface NativeComposerDraftSlot {
+  draftId: string;
+  revision: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale?: number;
+}
 /** Closed set for opaque workbench frames; never an IPC channel or arbitrary method name. */
 export type ComposerWorkbenchCall =
   | { kind: "ready" | "snapshot" }
   | { kind: "action"; id: string; value?: string }
   | { kind: "focusDraft"; input: NativeComposerDraftInput }
-  | { kind: "focusMessage"; messageId: string; sessionId?: string; mode?: "open" | "select" }
+  | {
+      kind: "focusMessage";
+      messageId: string;
+      sessionId?: string;
+      mode?: "open" | "select";
+    }
   | { kind: "requestConversation"; input: NativeConversationInput }
-  | { kind: "uploadMaterials"; files: readonly { name: string; bytes: Uint8Array }[] }
+  | {
+      kind: "uploadMaterials";
+      files: readonly { name: string; bytes: Uint8Array }[];
+    }
   | { kind: "resolveMaterials"; ids: readonly string[] }
   | { kind: "extractMaterial"; id: string }
-  | { kind: "extractAttachment"; sessionId: string; messageId: string; attachmentId: string };
+  | {
+      kind: "extractAttachment";
+      sessionId: string;
+      messageId: string;
+      attachmentId: string;
+    };
 export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
-  projectId: string; workbenchId: string; surfaceId: string;
+  projectId: string;
+  workbenchId: string;
+  surfaceId: string;
   reference: import("./composer").ComposerContextReference;
   consumedReferences?: readonly import("./composer").ComposerConsumedReference[];
 }
@@ -42,9 +73,18 @@ export interface NativeConversationRequest extends NativeConversationInput {
 /** Current native transcript projection. Read-only; never an execution input. */
 export interface ConversationViewState {
   actor?: import("./plugin-history").ConversationActor;
-  run?: Pick<import("./session").RunLifecycle, "startMessageId" | "status"> & { readonly model?: string };
+  run?: Pick<import("./session").RunLifecycle, "startMessageId" | "status"> & {
+    readonly model?: string;
+  };
   sessionId: string;
-  messages: readonly { id: string; role: "user" | "assistant" | "tool"; text: string; model?: string; truncated?: boolean; outcome?: import("./session").ChatMessage["outcome"] }[];
+  messages: readonly {
+    id: string;
+    role: "user" | "assistant" | "tool";
+    text: string;
+    model?: string;
+    truncated?: boolean;
+    outcome?: import("./session").ChatMessage["outcome"];
+  }[];
   live?: { text: string; thinking: string; runId: string };
   omittedMessages: number;
 }
@@ -84,34 +124,68 @@ export interface PluginSurfaceTheme {
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
   /** Public labels and identifiers of enabled host models; no credentials or endpoints. */
-  listModels(): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly ReasoningEffort[]; defaultEffort: ReasoningEffort; agentRuntime?: string }[]>;
+  listModels(): Promise<
+    readonly {
+      id: string;
+      name: string;
+      provider: string;
+      vision: boolean;
+      efforts: readonly ReasoningEffort[];
+      defaultEffort: ReasoningEffort;
+      agentRuntime?: string;
+    }[]
+  >;
   /** Select a local execution directory using the host's system dialog. */
   pickWorkspaceDirectory(): Promise<string | null>;
   /** Request a new standard native conversation using the host's current model and execution controls. */
-  requestConversation(input: NativeConversationInput): Promise<NativeConversationReceipt>;
+  requestConversation(
+    input: NativeConversationInput,
+  ): Promise<NativeConversationReceipt>;
   /** Bind host input to an existing unsent node; no session creation or execution. */
   focusComposerDraft(input: NativeComposerDraftInput): Promise<void>;
   /** Presentation-only input slot inside an opaque native-composer workbench frame. */
   layoutComposerDraft(slot: NativeComposerDraftSlot | null): Promise<void>;
   /** Host-owned independent materials. Requires a conversation workbench with history.read and storage.write. */
   materials: {
-    upload(files: readonly { name: string; bytes: Uint8Array }[]): Promise<readonly import("./session").Attachment[]>;
-    resolve(ids: readonly string[]): Promise<readonly import("./session").Attachment[]>;
+    upload(
+      files: readonly { name: string; bytes: Uint8Array }[],
+    ): Promise<readonly import("./session").Attachment[]>;
+    resolve(
+      ids: readonly string[],
+    ): Promise<readonly import("./session").Attachment[]>;
     extract(id: string): Promise<import("./session").AttachmentExtraction>;
   };
   /** Owner and project are derived by the host from the current surface. */
   notifications: {
-    publish(input: import("./notifications").NotificationInput): Promise<import("./notifications").NotificationRecord>;
-    update(id: string, patch: Partial<Pick<import("./notifications").NotificationInput, "title" | "body" | "pending">>): Promise<void>;
+    publish(
+      input: import("./notifications").NotificationInput,
+    ): Promise<import("./notifications").NotificationRecord>;
+    update(
+      id: string,
+      patch: Partial<
+        Pick<
+          import("./notifications").NotificationInput,
+          "title" | "body" | "pending"
+        >
+      >,
+    ): Promise<void>;
   };
   /** Opens this plugin's settings; `plugin-details:<installed-plugin-id>` opens the host plugin detail page. */
   openSettings(page?: string): Promise<void>;
   /** User navigation only; host validates the destination belongs to this surface's project. */
   openConversation(sessionId: string): Promise<void>;
   /** Focus a saved native message. "select" follows an already open detail panel without opening it. */
-  focusConversationMessage(messageId: string, sessionId?: string, mode?: "open" | "select"): Promise<void>;
+  focusConversationMessage(
+    messageId: string,
+    sessionId?: string,
+    mode?: "open" | "select",
+  ): Promise<void>;
   /** Read a native attachment only through its saved message provenance; requires history.read. */
-  extractConversationAttachment(sessionId: string, messageId: string, attachmentId: string): Promise<import("./session").AttachmentExtraction>;
+  extractConversationAttachment(
+    sessionId: string,
+    messageId: string,
+    attachmentId: string,
+  ): Promise<import("./session").AttachmentExtraction>;
   ready(): Promise<void>;
   settings: import("./plugin-settings").PluginSettingsApi;
   openPanel(id: string, resource?: string): Promise<void>;
@@ -130,10 +204,28 @@ export interface PluginFrontendApi {
 }
 export interface PluginSurfaceBounds {
   themePluginId?: string | undefined;
-  components?: import("./plugins").PluginThemeDefinition["components"] | undefined;
+  components?:
+    import("./plugins").PluginThemeDefinition["components"] | undefined;
   mode?: "light" | "dark" | undefined;
   accent?: string | undefined;
-  colors?: Readonly<{ page?: string | undefined; card?: string | undefined; control?: string | undefined; ink?: string | undefined; muted?: string | undefined; line?: string | undefined; soft?: string | undefined; sidebar?: string | undefined; sidebarActive?: string | undefined; project?: string | undefined; chatTint?: string | undefined; thinking?: string | undefined; tool?: string | undefined; settings?: string | undefined }> | undefined;
+  colors?:
+    | Readonly<{
+        page?: string | undefined;
+        card?: string | undefined;
+        control?: string | undefined;
+        ink?: string | undefined;
+        muted?: string | undefined;
+        line?: string | undefined;
+        soft?: string | undefined;
+        sidebar?: string | undefined;
+        sidebarActive?: string | undefined;
+        project?: string | undefined;
+        chatTint?: string | undefined;
+        thinking?: string | undefined;
+        tool?: string | undefined;
+        settings?: string | undefined;
+      }>
+    | undefined;
   x: number;
   y: number;
   width: number;
@@ -148,20 +240,52 @@ export interface PluginResizeGuideBounds {
 }
 export interface PluginSurfaceApi {
   composerWorkbenchDocument(id: string): Promise<string>;
-  composerWorkbenchCall(id: string, call: ComposerWorkbenchCall): Promise<unknown>;
-  commitComposerDraft(binding: NativeComposerDraftBinding, started: { sessionId: string; runId: string }): Promise<NativeConversationReceipt>;
-  composerDraftReceipt(binding: NativeComposerDraftBinding): Promise<{ revision: number; receipt?: NativeConversationReceipt } | undefined>;
+  composerWorkbenchCall(
+    id: string,
+    call: ComposerWorkbenchCall,
+  ): Promise<unknown>;
+  commitComposerDraft(
+    binding: NativeComposerDraftBinding,
+    started: { sessionId: string; runId: string },
+  ): Promise<NativeConversationReceipt>;
+  composerDraftReceipt(
+    binding: NativeComposerDraftBinding,
+  ): Promise<
+    { revision: number; receipt?: NativeConversationReceipt } | undefined
+  >;
   onFrontendChanged(listener: (id: string) => void): () => void;
-  onFocusComposerDraft(listener: (binding: NativeComposerDraftBinding) => void): () => void;
-  onConversationRequest(listener: (request: NativeConversationRequest) => void): () => void;
+  onFocusComposerDraft(
+    listener: (binding: NativeComposerDraftBinding) => void,
+  ): () => void;
+  onConversationRequest(
+    listener: (request: NativeConversationRequest) => void,
+  ): () => void;
   claimConversationRequest(requestId: string): Promise<void>;
-  completeConversationRequest(requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void>;
+  completeConversationRequest(
+    requestId: string,
+    error?: string,
+    started?: { sessionId: string; runId: string },
+  ): Promise<void>;
   /** Deliver files dropped on the host's empty workbench to its declared material action. */
-  importMaterials(request: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void>;
-  onFocusConversationMessage(listener: (value: { projectId: string; sessionId: string; messageId: string; mode?: "open" | "select" }) => void): () => void;
+  importMaterials(request: {
+    id: string;
+    projectId: string;
+    locale: string;
+    files: readonly { name: string; bytes: Uint8Array }[];
+  }): Promise<void>;
+  onFocusConversationMessage(
+    listener: (value: {
+      projectId: string;
+      sessionId: string;
+      messageId: string;
+      mode?: "open" | "select";
+    }) => void,
+  ): () => void;
   updateConversation(id: string, state: ConversationViewState): Promise<void>;
   rebindConversation(id: string, sessionId: string): Promise<void>;
-  onOpenConversation(listener: (value: { projectId: string; sessionId: string }) => void): () => void;
+  onOpenConversation(
+    listener: (value: { projectId: string; sessionId: string }) => void,
+  ): () => void;
   stageDocument(request: { id: string; projectId: string }): Promise<string>;
   document(html: string): Promise<string>;
   releaseDocument(url: string): Promise<void>;

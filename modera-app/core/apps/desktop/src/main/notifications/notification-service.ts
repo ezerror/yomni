@@ -175,10 +175,17 @@ export class NotificationService {
     }
   }
   constructor(readonly store: NotificationStore) {}
-  async markConversationRead(projectId: string, sessionId: string): Promise<void> {
-    const matches = (item: NotificationRecord) => !item.read && item.projectId === projectId && (item.target?.type === "conversation" || item.target?.type === "panel") && item.target.sessionId === sessionId;
+  async markConversationRead(
+    projectId: string,
+    sessionId: string,
+  ): Promise<void> {
+    const matches = (item: NotificationRecord) =>
+      !item.read &&
+      item.projectId === projectId &&
+      (item.target?.type === "conversation" || item.target?.type === "panel") &&
+      item.target.sessionId === sessionId;
     if (!this.snapshot().items.some(matches)) return;
-    await this.mutate(next => {
+    await this.mutate((next) => {
       for (const item of next.items) if (matches(item)) item.read = true;
     });
   }

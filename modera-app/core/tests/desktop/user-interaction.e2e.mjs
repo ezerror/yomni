@@ -51,7 +51,7 @@ const server = createServer(async (request, response) => {
       : { content: `已收到第 ${Math.floor(count / 2) + 1} 次回复` };
   response.writeHead(200, { "Content-Type": "text/event-stream" });
   response.write(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`);
-  if (count === 1) await new Promise(done => setTimeout(done, 1200));
+  if (count === 1) await new Promise((done) => setTimeout(done, 1200));
   response.end("data: [DONE]\n\n");
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));

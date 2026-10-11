@@ -34,7 +34,18 @@ it("shares a bounded recovery allowance with callers", async () => {
     .fn()
     .mockResolvedValue(new Response("busy", { status: 503 }));
   vi.stubGlobal("fetch", fetch);
-  const recovery = { limit: 1, used: 0, tryConsume() { if (this.used === this.limit) return false; this.used++; return true; }, resetAfterSuccess() { this.used = 0; } };
+  const recovery = {
+    limit: 1,
+    used: 0,
+    tryConsume() {
+      if (this.used === this.limit) return false;
+      this.used++;
+      return true;
+    },
+    resetAfterSuccess() {
+      this.used = 0;
+    },
+  };
   expect(
     (await fetchModel("https://fixture.test", {}, 5, recovery)).status,
   ).toBe(503);

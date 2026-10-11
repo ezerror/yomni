@@ -2371,15 +2371,13 @@ try {
         type: "text/plain",
       }),
     );
-    document
-      .querySelector(".workspace.native-workbench")
-      .dispatchEvent(
-        new DragEvent("drop", {
-          dataTransfer: transfer,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+    document.querySelector(".workspace.native-workbench").dispatchEvent(
+      new DragEvent("drop", {
+        dataTransfer: transfer,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
   });
   await expect(
     page.locator(".workspace.native-conversation-empty"),
@@ -3106,15 +3104,13 @@ try {
         type: "text/plain",
       }),
     );
-    document
-      .querySelector(".workspace.native-workbench")
-      .dispatchEvent(
-        new DragEvent("drop", {
-          dataTransfer: transfer,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+    document.querySelector(".workspace.native-workbench").dispatchEvent(
+      new DragEvent("drop", {
+        dataTransfer: transfer,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
   });
   await expect
     .poll(

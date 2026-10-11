@@ -114,8 +114,20 @@ export function NotificationOverlay() {
       level={item.level}
       unread={!item.read}
       pending={item.pending}
-      status={item.pending ? undefined : item.resolvedAt ? "processed" : item.read ? "read" : undefined}
-      statusLabel={!item.pending && item.resolvedAt ? text("已处理", "Handled") : text("已阅", "Read")}
+      status={
+        item.pending
+          ? undefined
+          : item.resolvedAt
+            ? "processed"
+            : item.read
+              ? "read"
+              : undefined
+      }
+      statusLabel={
+        !item.pending && item.resolvedAt
+          ? text("已处理", "Handled")
+          : text("已阅", "Read")
+      }
       pendingLabel={text("待处理", "Pending")}
       meta={`${item.sourceLabel}${item.projectId ? ` · ${item.projectLabel ?? item.projectId.slice(0, 8)}` : ""} · ${new Date(item.createdAt).toLocaleString(i18n.language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`}
       actions={
@@ -176,7 +188,8 @@ export function NotificationOverlay() {
       Number(b.pending) - Number(a.pending) ||
       b.createdAt.localeCompare(a.createdAt),
   );
-  const needsAttention = (item: NotificationRecord) => item.pending || (!item.read && !item.resolvedAt);
+  const needsAttention = (item: NotificationRecord) =>
+    item.pending || (!item.read && !item.resolvedAt);
   const attention = sorted.filter(needsAttention);
   const items = sorted.filter((item) =>
     filter === "pending"

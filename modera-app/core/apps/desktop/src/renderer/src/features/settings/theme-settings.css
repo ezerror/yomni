@@ -1,17 +1,117 @@
-.theme-settings-hint{margin:0 0 12px;color:var(--mu-muted);font-size:13px;line-height:1.5}
-.theme-mode-tabs{display:flex;gap:4px;width:max-content;padding:4px;margin-bottom:14px;background:var(--mu-soft);border-radius:12px}
-.theme-mode-tabs button{border:0;border-radius:9px;background:transparent;color:var(--mu-muted);padding:7px 13px;cursor:pointer;font:inherit}
-.theme-mode-tabs button[aria-pressed=true]{background:var(--mu-card);color:var(--mu-ink);box-shadow:0 1px 5px color-mix(in srgb,var(--mu-ink) 12%,transparent)}
-.theme-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:10px}
-.theme-card{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:9px;border:1px solid var(--mu-line);border-radius:14px;background:var(--mu-card);color:var(--mu-ink);text-align:left;cursor:pointer;font:inherit}
-.theme-card:hover{border-color:var(--mu-accent)}
-.theme-card[aria-pressed=true]{border:2px solid var(--mu-accent);padding:8px}
-.theme-card:focus-visible,.theme-mode-tabs button:focus-visible{outline:2px solid var(--mu-accent);outline-offset:2px}
-.theme-card-preview{position:relative;display:flex;gap:5px;align-items:flex-end;width:100%;height:67px;padding:10px;border-radius:9px;border:1px solid color-mix(in srgb,currentColor 12%,transparent);overflow:hidden}
-.theme-card-preview i{height:100%;width:24%;border-radius:5px;opacity:.8}
-.theme-card-preview span{height:70%;width:30%;border:1px solid currentColor;border-radius:5px;opacity:.34}
-.theme-card-preview span:last-child{height:44%;width:26%}
-.theme-card-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.theme-card small{font-size:11px;color:var(--mu-muted)}
-.theme-settings-fallback{color:var(--mu-ink);background:var(--mu-soft);padding:9px 11px;border-radius:9px;font-size:12px}
-.theme-advanced-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;color:var(--mu-ink)}
+.theme-settings-hint {
+  margin: 0 0 12px;
+  color: var(--mu-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.theme-mode-tabs {
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  padding: 4px;
+  margin-bottom: 14px;
+  background: var(--mu-soft);
+  border-radius: 12px;
+}
+.theme-mode-tabs button {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mu-muted);
+  padding: 7px 13px;
+  cursor: pointer;
+  font: inherit;
+}
+.theme-mode-tabs button[aria-pressed="true"] {
+  background: var(--mu-card);
+  color: var(--mu-ink);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--mu-ink) 12%, transparent);
+}
+.theme-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 10px;
+}
+.theme-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--mu-line);
+  border-radius: 14px;
+  background: var(--mu-card);
+  color: var(--mu-ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.theme-card:hover {
+  border-color: var(--mu-accent);
+}
+.theme-card[aria-pressed="true"] {
+  border: 2px solid var(--mu-accent);
+  padding: 8px;
+}
+.theme-card:focus-visible,
+.theme-mode-tabs button:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 2px;
+}
+.theme-card-preview {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  align-items: flex-end;
+  width: 100%;
+  height: 67px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  overflow: hidden;
+}
+.theme-card-preview i {
+  height: 100%;
+  width: 24%;
+  border-radius: 5px;
+  opacity: 0.8;
+}
+.theme-card-preview span {
+  height: 70%;
+  width: 30%;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  opacity: 0.34;
+}
+.theme-card-preview span:last-child {
+  height: 44%;
+  width: 26%;
+}
+.theme-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.theme-card small {
+  font-size: 11px;
+  color: var(--mu-muted);
+}
+.theme-settings-fallback {
+  color: var(--mu-ink);
+  background: var(--mu-soft);
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.theme-advanced-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  color: var(--mu-ink);
+}

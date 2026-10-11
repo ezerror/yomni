@@ -62,11 +62,7 @@ export function VendorAccountsSection({
   );
   return (
     <section className="vendor-accounts-section">
-      {error && (
-        <DialogNotice tone="error">
-          {error}
-        </DialogNotice>
-      )}
+      {error && <DialogNotice tone="error">{error}</DialogNotice>}
       {accounts.length === 0 && (
         <p className="vendor-empty">
           {zh
@@ -80,7 +76,12 @@ export function VendorAccountsSection({
             <ManageItem
               variant="row"
               className="vendor-account-summary"
-              icon={<ModelBrandIcon model={account.selectedModelIds[0] ?? account.vendorId} size={21} />}
+              icon={
+                <ModelBrandIcon
+                  model={account.selectedModelIds[0] ?? account.vendorId}
+                  size={21}
+                />
+              }
               title={account.label}
               description={`${vendor.name} · ${account.selectedModelIds.length} ${zh ? "个模型" : "models"}${!account.connected ? ` · ${zh ? "需要重新登录" : "Sign-in required"}` : ""}`}
               enabled={account.enabled}
@@ -90,32 +91,34 @@ export function VendorAccountsSection({
                   window.modera.vendorAccounts.setEnabled(account.id, enabled),
                 )
               }
-              actions={<>
-                <IconButton
-                  variant="quiet"
-                  size="small"
-                  title={zh ? "刷新模型" : "Refresh models"}
-                  aria-label={zh ? "刷新模型" : "Refresh models"}
-                  disabled={busy === account.id}
-                  onClick={() =>
-                    void action(account.id, () =>
-                      window.modera.vendorAccounts.refresh(account.id),
-                    )
-                  }
-                >
-                  <RefreshCw size={15} />
-                </IconButton>
-                <IconButton
-                  variant="quiet"
-                  size="small"
-                  title={zh ? "删除账户" : "Remove account"}
-                  aria-label={zh ? "删除账户" : "Remove account"}
-                  disabled={busy === account.id}
-                  onClick={() => setRemoving(account)}
-                >
-                  <Trash2 size={15} />
-                </IconButton>
-              </>}
+              actions={
+                <>
+                  <IconButton
+                    variant="quiet"
+                    size="small"
+                    title={zh ? "刷新模型" : "Refresh models"}
+                    aria-label={zh ? "刷新模型" : "Refresh models"}
+                    disabled={busy === account.id}
+                    onClick={() =>
+                      void action(account.id, () =>
+                        window.modera.vendorAccounts.refresh(account.id),
+                      )
+                    }
+                  >
+                    <RefreshCw size={15} />
+                  </IconButton>
+                  <IconButton
+                    variant="quiet"
+                    size="small"
+                    title={zh ? "删除账户" : "Remove account"}
+                    aria-label={zh ? "删除账户" : "Remove account"}
+                    disabled={busy === account.id}
+                    onClick={() => setRemoving(account)}
+                  >
+                    <Trash2 size={15} />
+                  </IconButton>
+                </>
+              }
             />
             <Button
               variant="quiet"
@@ -184,33 +187,55 @@ export function VendorAccountsSection({
           }
           icon={<UserRound size={19} />}
         >
-            <div className="vendor-picker-list">
-              {vendors.map((vendor) => (
-                <ActionTile
-                  key={vendor.id}
-                  icon={<ModelBrandIcon model={vendor.id} size={20} />}
-                  title={vendor.name}
-                  description={vendor.loginLabel}
-                  onClick={() => {
-                    setPicker(false);
-                    setLogin(vendor);
-                  }}
-                />
-              ))}
-            </div>
+          <div className="vendor-picker-list">
+            {vendors.map((vendor) => (
+              <ActionTile
+                key={vendor.id}
+                icon={<ModelBrandIcon model={vendor.id} size={20} />}
+                title={vendor.name}
+                description={vendor.loginLabel}
+                onClick={() => {
+                  setPicker(false);
+                  setLogin(vendor);
+                }}
+              />
+            ))}
+          </div>
         </Dialog>
       )}
       {removing && (
         <Dialog
           open
-          onOpenChange={(open) => { if (!open && busy !== removing.id) setRemoving(undefined); }}
+          onOpenChange={(open) => {
+            if (!open && busy !== removing.id) setRemoving(undefined);
+          }}
           title={zh ? "删除厂商账户" : "Remove provider account"}
-          footer={<>
-            <Button variant="quiet" disabled={busy === removing.id} onClick={() => setRemoving(undefined)}>{zh ? "取消" : "Cancel"}</Button>
-            <Button variant="primary" disabled={busy === removing.id} onClick={() => void action(removing.id, () => window.modera.vendorAccounts.remove(removing.id)).then(() => setRemoving(undefined))}>{zh ? "删除" : "Remove"}</Button>
-          </>}
+          footer={
+            <>
+              <Button
+                variant="quiet"
+                disabled={busy === removing.id}
+                onClick={() => setRemoving(undefined)}
+              >
+                {zh ? "取消" : "Cancel"}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy === removing.id}
+                onClick={() =>
+                  void action(removing.id, () =>
+                    window.modera.vendorAccounts.remove(removing.id),
+                  ).then(() => setRemoving(undefined))
+                }
+              >
+                {zh ? "删除" : "Remove"}
+              </Button>
+            </>
+          }
         >
-          <DialogNotice tone="warning">{zh ? `删除 ${removing.label}？` : `Remove ${removing.label}?`}</DialogNotice>
+          <DialogNotice tone="warning">
+            {zh ? `删除 ${removing.label}？` : `Remove ${removing.label}?`}
+          </DialogNotice>
         </Dialog>
       )}
       {login && (

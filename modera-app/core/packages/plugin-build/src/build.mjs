@@ -24,7 +24,14 @@
  * binary-shipping packages cannot be bundled and must be provided by the host;
  * they are listed in host-modules.json.
  */
-import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { createRequire, isBuiltin } from "node:module";
 import {
@@ -45,8 +52,9 @@ const repoRoot = process.cwd(); // Display paths only; never used to resolve bui
 const hostModulesFile = join(here, "host-modules.json");
 
 /** Modules the host resolves at runtime. Everything else is bundled. */
-export const hostProvided = JSON.parse(readFileSync(hostModulesFile, "utf8"))
-  .modules.map((entry) => entry.name);
+export const hostProvided = JSON.parse(
+  readFileSync(hostModulesFile, "utf8"),
+).modules.map((entry) => entry.name);
 
 /**
  * Optional dependencies of bundled libraries, such as the native accelerators
@@ -55,55 +63,119 @@ export const hostProvided = JSON.parse(readFileSync(hostModulesFile, "utf8"))
  * error. Without this list a plugin pulling in `puppeteer-core` would fail to
  * build over three modules nobody ever installs.
  */
-export const optionalProvided = JSON.parse(readFileSync(hostModulesFile, "utf8"))
-  .optional.map((entry) => entry.name);
+export const optionalProvided = JSON.parse(
+  readFileSync(hostModulesFile, "utf8"),
+).optional.map((entry) => entry.name);
 
 /** The plugin entry is a fixed convention so every plugin builds the same way. */
 const entryFile = "src/index.ts";
 
-const { parsePluginManifest } = createRequire(import.meta.url)("./manifest.cjs");
+const { parsePluginManifest } = createRequire(import.meta.url)(
+  "./manifest.cjs",
+);
 
 /** In-memory candidate compilation. No candidate scripts or filesystem imports. */
 export async function buildCandidate(sources) {
   const files = Object.fromEntries(Object.entries(sources));
-  if (Object.keys(files).length > 512 || Object.values(files).some(value => typeof value !== "string") ||
-      Object.values(files).reduce((size, text) => size + Buffer.byteLength(text), 0) > 8 * 1024 * 1024)
+  if (
+    Object.keys(files).length > 512 ||
+    Object.values(files).some((value) => typeof value !== "string") ||
+    Object.values(files).reduce(
+      (size, text) => size + Buffer.byteLength(text),
+      0,
+    ) >
+      8 * 1024 * 1024
+  )
     throw new Error("Candidate source limits exceeded");
   for (const path of Object.keys(files))
-    if (path.startsWith("/") || /[\\:\x00]/.test(path) || path.split("/").some(part => !part || part === "." || part === ".."))
+    if (
+      path.startsWith("/") ||
+      /[\\:\x00]/.test(path) ||
+      path.split("/").some((part) => !part || part === "." || part === "..")
+    )
       throw new Error("Invalid candidate source path");
-  const manifest = parsePluginManifest(JSON.parse(files["plugin.json"] ?? "null"));
+  const manifest = parsePluginManifest(
+    JSON.parse(files["plugin.json"] ?? "null"),
+  );
   resolveEntry("/candidate", manifest.main);
-  if (manifest.frontends || Object.keys(files).some(path => path.endsWith(".worker.ts")))
-    throw new Error("Candidate compiler currently supports backend plugins without frontends or workers");
+  if (
+    manifest.frontends ||
+    Object.keys(files).some((path) => path.endsWith(".worker.ts"))
+  )
+    throw new Error(
+      "Candidate compiler currently supports backend plugins without frontends or workers",
+    );
   const pkg = JSON.parse(files["package.json"] ?? "{}");
-  const declared = new Set(Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }));
+  const declared = new Set(
+    Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }),
+  );
   const result = await build({
-    entryPoints: ["src/index.ts"], write: false, bundle: true, platform: "node",
-    format: "esm", target: "node22", metafile: true, logLevel: "silent",
+    entryPoints: ["src/index.ts"],
+    write: false,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    metafile: true,
+    logLevel: "silent",
     tsconfigRaw: {},
-    plugins: [{ name: "candidate-snapshot", setup(builder) {
-      builder.onResolve({ filter: /.*/ }, args => {
-        if (args.kind !== "entry-point" && isBuiltin(args.path)) return { path: args.path, external: true };
-        if (args.kind !== "entry-point" && !args.path.startsWith(".")) {
-          if (hostProvided.includes(args.path) && declared.has(args.path)) return { path: args.path, external: true };
-          return { errors: [{ text: `Candidate dependency must be vendored as source or explicitly host-provided: ${args.path}` }] };
-        }
-        const path = args.kind === "entry-point" ? args.path : posix.join(posix.dirname(args.importer), args.path);
-        if (path.startsWith("../") || path.startsWith("/")) return { errors: [{ text: "Candidate import escapes snapshot" }] };
-        const found = [path, `${path}.ts`, `${path}.js`, `${path}.json`, `${path}/index.ts`, `${path}/index.js`]
-          .find(name => Object.hasOwn(files, name));
-        return found ? { path: found, namespace: "candidate" } : { errors: [{ text: `Candidate source not found: ${path}` }] };
-      });
-      builder.onLoad({ filter: /.*/, namespace: "candidate" }, args => ({
-        contents: files[args.path], loader: args.path.endsWith(".json") ? "json" : "ts",
-      }));
-    } }],
+    plugins: [
+      {
+        name: "candidate-snapshot",
+        setup(builder) {
+          builder.onResolve({ filter: /.*/ }, (args) => {
+            if (args.kind !== "entry-point" && isBuiltin(args.path))
+              return { path: args.path, external: true };
+            if (args.kind !== "entry-point" && !args.path.startsWith(".")) {
+              if (hostProvided.includes(args.path) && declared.has(args.path))
+                return { path: args.path, external: true };
+              return {
+                errors: [
+                  {
+                    text: `Candidate dependency must be vendored as source or explicitly host-provided: ${args.path}`,
+                  },
+                ],
+              };
+            }
+            const path =
+              args.kind === "entry-point"
+                ? args.path
+                : posix.join(posix.dirname(args.importer), args.path);
+            if (path.startsWith("../") || path.startsWith("/"))
+              return {
+                errors: [{ text: "Candidate import escapes snapshot" }],
+              };
+            const found = [
+              path,
+              `${path}.ts`,
+              `${path}.js`,
+              `${path}.json`,
+              `${path}/index.ts`,
+              `${path}/index.js`,
+            ].find((name) => Object.hasOwn(files, name));
+            return found
+              ? { path: found, namespace: "candidate" }
+              : { errors: [{ text: `Candidate source not found: ${path}` }] };
+          });
+          builder.onLoad({ filter: /.*/, namespace: "candidate" }, (args) => ({
+            contents: files[args.path],
+            loader: args.path.endsWith(".json") ? "json" : "ts",
+          }));
+        },
+      },
+    ],
   });
-  if (!Object.values(result.metafile.outputs).some(output => output.exports.includes("activate")))
+  if (
+    !Object.values(result.metafile.outputs).some((output) =>
+      output.exports.includes("activate"),
+    )
+  )
     throw new Error("Plugin must export activate()");
   assertResolvableAtRuntime(result);
-  const output = await transform(result.outputFiles[0].text, { format: "cjs", target: "node22" });
+  const output = await transform(result.outputFiles[0].text, {
+    format: "cjs",
+    target: "node22",
+  });
   return { "plugin.json": files["plugin.json"], [manifest.main]: output.code };
 }
 
@@ -181,7 +253,9 @@ async function buildFrontend(root, manifest, dependencyCheck) {
     const worker = await build({
       // Electron workers do not reliably add NODE_PATH to CommonJS lookup paths.
       // Keep plugin-local modules first, then explicitly append the host's fallback paths.
-      banner: { js: 'if (process.env.NODE_PATH) module.paths.push(...process.env.NODE_PATH.split(require("node:path").delimiter).filter(Boolean));' },
+      banner: {
+        js: 'if (process.env.NODE_PATH) module.paths.push(...process.env.NODE_PATH.split(require("node:path").delimiter).filter(Boolean));',
+      },
       entryPoints: [join(source, entry.name)],
       outfile,
       bundle: true,
@@ -198,27 +272,48 @@ async function buildFrontend(root, manifest, dependencyCheck) {
     written.push(outfile);
   }
   const frontendRoots = new Set(
-    [...Object.values(manifest.frontends ?? {}), ...Object.values(manifest.hostRenderers ?? {})]
-      .map((frontend) => frontend.root),
+    [
+      ...Object.values(manifest.frontends ?? {}),
+      ...Object.values(manifest.hostRenderers ?? {}),
+    ].map((frontend) => frontend.root),
   );
-  const hostEntries = new Set(Object.values(manifest.hostRenderers ?? {}).map((renderer) => `${renderer.root}/${renderer.entry}`.replaceAll("\\", "/")));
-  const names = async (specifier) => Object.keys(await import(pathToFileURL(
-    specifier.startsWith("@modera/ui") ? join(dirname(pluginRequire.resolve("@modera/ui/styles.css")), specifier === "@modera/ui" ? "index.js" : "tool-execution.js") : pluginRequire.resolve(specifier)
-  ).href))
-    .filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
+  const hostEntries = new Set(
+    Object.values(manifest.hostRenderers ?? {}).map((renderer) =>
+      `${renderer.root}/${renderer.entry}`.replaceAll("\\", "/"),
+    ),
+  );
+  const names = async (specifier) =>
+    Object.keys(
+      await import(
+        pathToFileURL(
+          specifier.startsWith("@modera/ui")
+            ? join(
+                dirname(pluginRequire.resolve("@modera/ui/styles.css")),
+                specifier === "@modera/ui" ? "index.js" : "tool-execution.js",
+              )
+            : pluginRequire.resolve(specifier),
+        ).href
+      ),
+    ).filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
   const reactExports = hostEntries.size ? await names("react") : [];
   const uiExports = hostEntries.size ? await names("@modera/ui") : [];
-  const toolUiExports = hostEntries.size ? await names("@modera/ui/tool-execution") : [];
+  const toolUiExports = hostEntries.size
+    ? await names("@modera/ui/tool-execution")
+    : [];
   const hostImports = {
     name: "trusted-host-react-imports",
     setup(builder) {
-      builder.onResolve({ filter: /^(react|@modera\/ui(?:\/tool-execution)?)$/ }, (args) => ({ path: args.path, namespace: "host-react" }));
+      builder.onResolve(
+        { filter: /^(react|@modera\/ui(?:\/tool-execution)?)$/ },
+        (args) => ({ path: args.path, namespace: "host-react" }),
+      );
       builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
-        contents: args.path === "react"
-          ? `const React = globalThis.__moderaTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
-          : args.path === "@modera/ui/tool-execution"
-            ? `const UI = globalThis.__moderaTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
-            : `const UI = globalThis.__moderaTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
+        contents:
+          args.path === "react"
+            ? `const React = globalThis.__moderaTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
+            : args.path === "@modera/ui/tool-execution"
+              ? `const UI = globalThis.__moderaTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+              : `const UI = globalThis.__moderaTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
         loader: "js",
       }));
     },
@@ -227,7 +322,11 @@ async function buildFrontend(root, manifest, dependencyCheck) {
   for (const relativeRoot of frontendRoots) {
     const directory = resolve(root, relativeRoot);
     const inside = relative(root, directory);
-    if (isAbsolute(inside) || inside.startsWith("..") || (!inside.startsWith("dist" + sep) && inside !== "ui"))
+    if (
+      isAbsolute(inside) ||
+      inside.startsWith("..") ||
+      (!inside.startsWith("dist" + sep) && inside !== "ui")
+    )
       throw new Error("Frontend output must be ui or a directory inside dist");
     // A plugin whose frontend is already final (hand-written, or compiled by
     // its own tooling) points `root` at its sources; then there is no copy.
@@ -242,7 +341,9 @@ async function buildFrontend(root, manifest, dependencyCheck) {
     for (const entry of await readdir(from, { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.endsWith(".tsx")) continue;
       const outfile = join(directory, entry.name.replace(/\.tsx$/, ".js"));
-      const hostModule = hostEntries.has(relative(root, outfile).replaceAll("\\", "/"));
+      const hostModule = hostEntries.has(
+        relative(root, outfile).replaceAll("\\", "/"),
+      );
       await build({
         entryPoints: [join(from, entry.name)],
         outfile,
@@ -250,14 +351,25 @@ async function buildFrontend(root, manifest, dependencyCheck) {
         platform: "browser",
         // Preserve package-local fonts in frontend CSS without requiring data:
         // fonts or widening the isolated surface's self-only CSP.
-        loader: { ".ttf": "file", ".woff": "file", ".woff2": "file", ".otf": "file" },
+        loader: {
+          ".ttf": "file",
+          ".woff": "file",
+          ".woff2": "file",
+          ".otf": "file",
+        },
         assetNames: "assets/[name]-[hash]",
         format: hostModule ? "esm" : "iife",
         jsx: hostModule ? "transform" : "automatic",
-        ...(hostModule ? { jsxFactory: "React.createElement", jsxFragment: "React.Fragment" } : {}),
-        tsconfigRaw: { compilerOptions: { jsx: hostModule ? "react" : "react-jsx" } },
+        ...(hostModule
+          ? { jsxFactory: "React.createElement", jsxFragment: "React.Fragment" }
+          : {}),
+        tsconfigRaw: {
+          compilerOptions: { jsx: hostModule ? "react" : "react-jsx" },
+        },
         minify: true,
-        plugins: hostModule ? [dependencyCheck, hostImports] : [dependencyCheck, reactSingleton],
+        plugins: hostModule
+          ? [dependencyCheck, hostImports]
+          : [dependencyCheck, reactSingleton],
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",
       });
@@ -318,7 +430,8 @@ async function pruneInto(directory, prefix, wanted) {
       await pruneInto(join(directory, entry.name), name, wanted);
       continue;
     }
-    if (entry.isFile() && !wanted.has(name)) await rm(join(directory, entry.name), { force: true });
+    if (entry.isFile() && !wanted.has(name))
+      await rm(join(directory, entry.name), { force: true });
   }
   if (prefix && !(await readdir(directory)).length)
     await rm(directory, { recursive: true, force: true });
@@ -332,18 +445,48 @@ export async function buildPlugin(directory) {
   const manifest = await readManifest(root);
   const outfile = resolveEntry(root, manifest.main);
   let pkg;
-  try { pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")); }
-  catch (error) { if (error.code !== "ENOENT") throw error; }
-  const declared = new Set(Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies, ...pkg?.peerDependencies, ...pkg?.optionalDependencies }));
+  try {
+    pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  const declared = new Set(
+    Object.keys({
+      ...pkg?.dependencies,
+      ...pkg?.devDependencies,
+      ...pkg?.peerDependencies,
+      ...pkg?.optionalDependencies,
+    }),
+  );
   const dependencyCheck = {
     name: "declared-plugin-dependencies",
     setup(builder) {
-      builder.onResolve({ filter: /^[^./\\]/ }, args => {
-        if (!pkg || !args.importer || isBuiltin(args.path) || isAbsolute(args.path)) return;
+      builder.onResolve({ filter: /^[^./\\]/ }, (args) => {
+        if (
+          !pkg ||
+          !args.importer ||
+          isBuiltin(args.path) ||
+          isAbsolute(args.path)
+        )
+          return;
         const inside = relative(root, args.importer);
-        if (inside.startsWith("..") || isAbsolute(inside) || inside.split(sep).includes("node_modules")) return;
-        const name = args.path.startsWith("@") ? args.path.split("/").slice(0, 2).join("/") : args.path.split("/")[0];
-        if (!declared.has(name)) return { errors: [{ text: `Undeclared dependency "${name}" in plugin package.json` }] };
+        if (
+          inside.startsWith("..") ||
+          isAbsolute(inside) ||
+          inside.split(sep).includes("node_modules")
+        )
+          return;
+        const name = args.path.startsWith("@")
+          ? args.path.split("/").slice(0, 2).join("/")
+          : args.path.split("/")[0];
+        if (!declared.has(name))
+          return {
+            errors: [
+              {
+                text: `Undeclared dependency "${name}" in plugin package.json`,
+              },
+            ],
+          };
       });
     },
   };
@@ -370,10 +513,16 @@ export async function buildPlugin(directory) {
     throw new Error(explainFailure(root, cause));
   }
   assertResolvableAtRuntime(result);
-  const exported = Object.values(result.metafile.outputs).flatMap(output => output.exports);
-  if (!exported.includes("activate")) throw new Error("Plugin must export activate()");
+  const exported = Object.values(result.metafile.outputs).flatMap(
+    (output) => output.exports,
+  );
+  if (!exported.includes("activate"))
+    throw new Error("Plugin must export activate()");
   // Inspect ESM exports statically, then emit the CJS format the host loads.
-  const commonjs = await transform(result.outputFiles[0].text, { format: "cjs", target: "node22" });
+  const commonjs = await transform(result.outputFiles[0].text, {
+    format: "cjs",
+    target: "node22",
+  });
   await writeFile(outfile, commonjs.code);
 
   let frontend = [];
@@ -423,7 +572,9 @@ function explainFailure(directory, cause) {
       );
       continue;
     }
-    const native = /No loader is configured for "\.node" files: (.+)$/.exec(text);
+    const native = /No loader is configured for "\.node" files: (.+)$/.exec(
+      text,
+    );
     if (native) {
       lines.push(
         `${name}: a native module cannot be bundled into a plugin (${native[1]}).`,
@@ -435,7 +586,9 @@ function explainFailure(directory, cause) {
     }
     lines.push(`${name}: ${text}`);
   }
-  return lines.length ? lines.join("\n") : `${name}: ${cause?.message ?? cause}`;
+  return lines.length
+    ? lines.join("\n")
+    : `${name}: ${cause?.message ?? cause}`;
 }
 
 async function main() {
@@ -462,5 +615,8 @@ async function main() {
   if (failed) process.exitCode = 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url)))
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))
+)
   await main();

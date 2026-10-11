@@ -5,7 +5,8 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.model-service-dialog button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch) {
+.model-service-dialog
+  button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -19,10 +20,12 @@
   font: inherit;
   font-size: 12px;
 }
-.model-service-dialog button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):hover {
+.model-service-dialog
+  button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-.model-service-dialog button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):disabled {
+.model-service-dialog
+  button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -444,44 +447,164 @@
 }
 
 /* Parameter columns share title and field baselines; content never stretches. */
-.service-model-details { align-items: start; }
+.service-model-details {
+  align-items: start;
+}
 .service-model-details .model-budget-fields,
-.service-model-details .model-detail-fields { align-content: start; gap: 12px; }
-.service-model-details .model-fields-title { margin: 0; font-size: 12px; font-weight: 600; line-height: 18px; color: var(--text); }
-.service-model-details label { line-height: 18px; }
-.service-budget-grid { align-items: start; }
-.service-model-details details[open] > label { margin-top: 12px; }
-.service-model-details details[open] > button { margin-top: 8px; }
-.service-model-details .model-actions { gap: 8px 12px; padding: 6px 0; }
-.service-model-details .model-budget-fields { padding: 0; border: 0; margin: 0; }
+.service-model-details .model-detail-fields {
+  align-content: start;
+  gap: 12px;
+}
+.service-model-details .model-fields-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--text);
+}
+.service-model-details label {
+  line-height: 18px;
+}
+.service-budget-grid {
+  align-items: start;
+}
+.service-model-details details[open] > label {
+  margin-top: 12px;
+}
+.service-model-details details[open] > button {
+  margin-top: 8px;
+}
+.service-model-details .model-actions {
+  gap: 8px 12px;
+  padding: 6px 0;
+}
+.service-model-details .model-budget-fields {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
 
-.model-catalog-reference { grid-column: 1 / -1; display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 11px; line-height: 1.6; }
-.model-catalog-reference > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.model-catalog-reference {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.model-catalog-reference > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-.model-parameter-section { display: grid; gap: 12px; }
-.model-parameter-section > button { justify-self: start; }
-.service-custom-model { margin: 0 0 14px; }
+.model-parameter-section {
+  display: grid;
+  gap: 12px;
+}
+.model-parameter-section > button {
+  justify-self: start;
+}
+.service-custom-model {
+  margin: 0 0 14px;
+}
 
-.service-model-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.service-custom-model { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--settings-card); }
-.service-model-card.model-located,.mu-model-card.model-located { box-shadow: inset 3px 0 var(--accent); background: var(--accent-soft); transition: background 250ms; }
+.service-model-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.service-custom-model {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--settings-card);
+}
+.service-model-card.model-located,
+.mu-model-card.model-located {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--accent-soft);
+  transition: background 250ms;
+}
 
+.model-service-dialog input:not([type="checkbox"]) {
+  background: var(--surface);
+}
+.model-service-dialog input:disabled {
+  background: var(--surface-hover);
+}
 
-.model-service-dialog input:not([type="checkbox"]) { background: var(--surface); }
-.model-service-dialog input:disabled { background: var(--surface-hover); }
+.model-parameter-section > .model-effort-staircase {
+  margin-top: 7px;
+}
+.service-card-actions {
+  display: flex;
+  gap: 4px;
+}
+.service-card-actions button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.service-card-actions button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.model-save-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 24px #0002;
+}
+.agent-connections-section {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.connection-model-option {
+  display: flex !important;
+  padding: 10px;
+  gap: 10px !important;
+  border-bottom: 1px solid var(--border);
+}
+.connection-model-option small {
+  margin-left: auto;
+  color: var(--text-muted);
+}
 
-.model-parameter-section > .model-effort-staircase { margin-top: 7px; }
-.service-card-actions { display: flex; gap: 4px; }
-.service-card-actions button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); cursor: pointer; }
-.service-card-actions button:hover { background: var(--surface-hover); color: var(--text); }
-.model-save-toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 100; padding: 10px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: 0 6px 24px #0002; }
-.agent-connections-section { display: grid; gap: 10px; margin-top: 18px; }
-.connection-model-option { display: flex !important; padding: 10px; gap: 10px !important; border-bottom: 1px solid var(--border); }
-.connection-model-option small { margin-left: auto; color: var(--text-muted); }
-
-.connection-model-entry { display: flex; gap: 10px; margin-block: 12px; }
-.connection-model-entry input { flex: 1; min-width: 0; }
-.connection-model-entry button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.connection-model-entry {
+  display: flex;
+  gap: 10px;
+  margin-block: 12px;
+}
+.connection-model-entry input {
+  flex: 1;
+  min-width: 0;
+}
+.connection-model-entry button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
 
 /* Keep the product editor on the same component recipe as the UI site sample. */
 .model-service-ui-dialog.mu-dialog-wide {
@@ -568,7 +691,21 @@
   }
 }
 
-.cli-launch-args { grid-column: 1 / -1; }
-.cli-discovery { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.cli-discovery button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.cli-discovery small { overflow-wrap: anywhere; }
+.cli-launch-args {
+  grid-column: 1 / -1;
+}
+.cli-discovery {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.cli-discovery button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cli-discovery small {
+  overflow-wrap: anywhere;
+}

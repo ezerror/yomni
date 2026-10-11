@@ -12,8 +12,14 @@ import type {
   SessionEvent,
   SessionId,
 } from "@modera/contracts";
-import { ModelStreamInterruptedError, type ModelAdapter } from "@modera/contracts";
-import { SessionEventJournal, type SessionEventStore } from "@modera/agent-host";
+import {
+  ModelStreamInterruptedError,
+  type ModelAdapter,
+} from "@modera/contracts";
+import {
+  SessionEventJournal,
+  type SessionEventStore,
+} from "@modera/agent-host";
 import { RunService } from "./fixtures/default-agent";
 import { AttachmentService } from "../apps/desktop/src/main/extensions/attachment-service";
 import { openAiMessages } from "../apps/desktop/src/main/model/tool-wire";
@@ -97,7 +103,9 @@ function harness(
     },
   };
   const models = {
-    async supportsImages() { return true; },
+    async supportsImages() {
+      return true;
+    },
     async resolve() {
       return {
         id: "profile",
@@ -144,29 +152,57 @@ describe("RunService", () => {
     const server = createServer(async (request, response) => {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+      body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<
+        string,
+        unknown
+      >;
       response.writeHead(200, { "Content-Type": "text/event-stream" });
-      response.end('data: {"choices":[{"delta":{"content":"seen"}}]}\n\ndata: [DONE]\n\n');
+      response.end(
+        'data: {"choices":[{"delta":{"content":"seen"}}]}\n\ndata: [DONE]\n\n',
+      );
     });
     try {
       server.listen(0, "127.0.0.1");
       await once(server, "listening");
       const address = server.address();
-      if (!address || typeof address === "string") throw new Error("Missing test server address");
+      if (!address || typeof address === "string")
+        throw new Error("Missing test server address");
       const attachments = new AttachmentService(root);
-      const file = await attachments.upload("screen.png", Buffer.from([1, 2, 3]));
-      const adapter = new OpenAiChatAdapter({ baseUrl: `http://127.0.0.1:${address.port}/v1`, apiKey: "test", model: "deepseek-flash", reasoningEffort: "none" });
-      const { service, events } = harness(adapter, undefined, undefined, attachments);
+      const file = await attachments.upload(
+        "screen.png",
+        Buffer.from([1, 2, 3]),
+      );
+      const adapter = new OpenAiChatAdapter({
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        apiKey: "test",
+        model: "deepseek-flash",
+        reasoningEffort: "none",
+      });
+      const { service, events } = harness(
+        adapter,
+        undefined,
+        undefined,
+        attachments,
+      );
       await service.start({ ...input, attachmentIds: [file.id] });
-      await waitFor(() => events.some(event => event.type === "run.completed"));
+      await waitFor(() =>
+        events.some((event) => event.type === "run.completed"),
+      );
       const messages = body?.messages as { role: string; content: unknown }[];
       expect(body?.model).toBe("deepseek-flash");
-      expect(messages.find(message => message.role === "user")?.content).toEqual(expect.arrayContaining([
-        { type: "image_url", image_url: { url: "data:image/png;base64,AQID" } },
-      ]));
+      expect(
+        messages.find((message) => message.role === "user")?.content,
+      ).toEqual(
+        expect.arrayContaining([
+          {
+            type: "image_url",
+            image_url: { url: "data:image/png;base64,AQID" },
+          },
+        ]),
+      );
     } finally {
       server.closeAllConnections();
-      await new Promise<void>(resolve => server.close(() => resolve()));
+      await new Promise<void>((resolve) => server.close(() => resolve()));
       await rm(root, { recursive: true, force: true });
     }
   });
@@ -174,21 +210,36 @@ describe("RunService", () => {
     const root = await mkdtemp(join(tmpdir(), "modera-vision-run-"));
     try {
       const attachments = new AttachmentService(root);
-      const file = await attachments.upload("screen.png", Buffer.from([1, 2, 3]));
+      const file = await attachments.upload(
+        "screen.png",
+        Buffer.from([1, 2, 3]),
+      );
       let received: ReturnType<typeof openAiMessages> | undefined;
-      const { service, events } = harness({
-        async *stream(request) {
-          received = openAiMessages(request.messages);
-          yield { type: "text-delta", text: "image received" };
-          yield { type: "completed" };
+      const { service, events } = harness(
+        {
+          async *stream(request) {
+            received = openAiMessages(request.messages);
+            yield { type: "text-delta", text: "image received" };
+            yield { type: "completed" };
+          },
         },
-      }, undefined, undefined, attachments);
+        undefined,
+        undefined,
+        attachments,
+      );
       await service.start({ ...input, attachmentIds: [file.id] });
-      await waitFor(() => events.some(event => event.type === "run.completed"));
-      const user = received?.find(message => message.role === "user");
-      expect(user?.content).toEqual(expect.arrayContaining([
-        { type: "image_url", image_url: { url: "data:image/png;base64,AQID" } },
-      ]));
+      await waitFor(() =>
+        events.some((event) => event.type === "run.completed"),
+      );
+      const user = received?.find((message) => message.role === "user");
+      expect(user?.content).toEqual(
+        expect.arrayContaining([
+          {
+            type: "image_url",
+            image_url: { url: "data:image/png;base64,AQID" },
+          },
+        ]),
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }

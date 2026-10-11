@@ -101,7 +101,12 @@ test("built plugins activate via the host and their management panels pass host 
     [
       notificationExtension(
         () => true,
-        () => ({ publish: async () => ({} as import("@modera/contracts").NotificationRecord), update: async () => {}, onAction: () => () => {} }),
+        () => ({
+          publish: async () =>
+            ({}) as import("@modera/contracts").NotificationRecord,
+          update: async () => {},
+          onAction: () => () => {},
+        }),
       ),
       schedulingExtension(
         () => true,
@@ -142,7 +147,9 @@ test("built plugins activate via the host and their management panels pass host 
       workspacePath: root,
       signal: new AbortController().signal,
     };
-    for (const name of names.filter((name) => ["git", "database"].includes(name))) {
+    for (const name of names.filter((name) =>
+      ["git", "database"].includes(name),
+    )) {
       const view = await runtime.ui.request(
         { id: `modera.${name}.panel`, sessionId: "s", locale: "zh-CN" },
         context,
@@ -150,7 +157,12 @@ test("built plugins activate via the host and their management panels pass host 
       expect(view.title).toBeTruthy();
     }
     const schedulerView = await runtime.ui.request(
-      { id: "modera.scheduler.workbench", sessionId: "s", projectId: "p", locale: "zh-CN" },
+      {
+        id: "modera.scheduler.workbench",
+        sessionId: "s",
+        projectId: "p",
+        locale: "zh-CN",
+      },
       context,
     );
     expect(schedulerView.title).toBeTruthy();

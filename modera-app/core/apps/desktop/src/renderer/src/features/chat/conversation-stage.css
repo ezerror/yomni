@@ -7,10 +7,28 @@
 .workspace {
   position: relative;
 }
-.conversation-scroller { flex: 1; min-height: 0; height: auto; }
-.workspace.new-conversation > .conversation-scroller { display: none; }
-.conversation-scroller .messages { height: 100%; padding: 0; }
-.conversation-scroller .standard-conversation { width: min(var(--conversation-width), calc(100% - 2 * var(--mu-conversation-padding) - var(--chat-accessory-reserve, 0px))); margin-inline: auto; }
+.conversation-scroller {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.workspace.new-conversation > .conversation-scroller {
+  display: none;
+}
+.conversation-scroller .messages {
+  height: 100%;
+  padding: 0;
+}
+.conversation-scroller .standard-conversation {
+  width: min(
+    var(--conversation-width),
+    calc(
+      100% - 2 * var(--mu-conversation-padding) -
+        var(--chat-accessory-reserve, 0px)
+    )
+  );
+  margin-inline: auto;
+}
 .standard-conversation {
   display: flex;
   flex: none;

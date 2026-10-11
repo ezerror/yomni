@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Folder,
-  FolderOpen,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { Folder, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
@@ -48,17 +43,41 @@ export function ProjectRow({
       cancelled = true;
     };
   }, [menu, project.id]);
-  const reveal = () => void perform(() => window.modera.projects.reveal(project.id));
+  const reveal = () =>
+    void perform(() => window.modera.projects.reveal(project.id));
   const items: MenuItem[] = [
-    { label: t("project.reveal"), icon: FolderOpen, disabled: busy, onSelect: reveal },
+    {
+      label: t("project.reveal"),
+      icon: FolderOpen,
+      disabled: busy,
+      onSelect: reveal,
+    },
     ...openers.map((opener) => ({
       label: t("project.openWith", { editor: opener.label }),
       icon: FolderOpen,
       disabled: busy,
-      onSelect: () => void perform(() => window.modera.projects.openWith(project.id, opener.id)),
+      onSelect: () =>
+        void perform(() =>
+          window.modera.projects.openWith(project.id, opener.id),
+        ),
     })),
-    { label: t("project.rename"), icon: Pencil, disabled: busy, separatorBefore: true, onSelect: () => { setName(project.name); setEditing(true); } },
-    { label: t("project.remove"), icon: Trash2, disabled: busy || project.source === "builtin", danger: true, onSelect: () => setRemoving(true) },
+    {
+      label: t("project.rename"),
+      icon: Pencil,
+      disabled: busy,
+      separatorBefore: true,
+      onSelect: () => {
+        setName(project.name);
+        setEditing(true);
+      },
+    },
+    {
+      label: t("project.remove"),
+      icon: Trash2,
+      disabled: busy || project.source === "builtin",
+      danger: true,
+      onSelect: () => setRemoving(true),
+    },
   ];
   return (
     <div className="project-row-wrap">
@@ -68,9 +87,7 @@ export function ProjectRow({
             onSubmit={(event) => {
               event.preventDefault();
               if (name.trim()) {
-                void perform(() =>
-                  projectApi.rename(project.id, name.trim()),
-                );
+                void perform(() => projectApi.rename(project.id, name.trim()));
                 setEditing(false);
               }
             }}
@@ -104,7 +121,9 @@ export function ProjectRow({
             aria-current={active ? "true" : undefined}
             disabled={busy}
             onClick={() =>
-              onSelect ? onSelect(project.id) : void perform(() => projectApi.select(project.id))
+              onSelect
+                ? onSelect(project.id)
+                : void perform(() => projectApi.select(project.id))
             }
           >
             {active ? <FolderOpen size={15} /> : <Folder size={15} />}

@@ -1,9 +1,6 @@
 import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
-import {
-  parsePluginManifest,
-  type PluginSource,
-} from "@modera/plugin-host";
+import { parsePluginManifest, type PluginSource } from "@modera/plugin-host";
 import type { PluginModule } from "@modera/contracts";
 import { frontendAssets } from "./frontend-assets";
 import { loadPluginModule } from "./host-modules";

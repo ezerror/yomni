@@ -24,7 +24,11 @@ import { ResizeGuideService } from "./resize-guide";
 import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
 import { ComposerStartJournal } from "./composer-start-journal";
-import { modelDefaultEffort, modelEfforts, modelLabel } from "@modera/model-catalog";
+import {
+  modelDefaultEffort,
+  modelEfforts,
+  modelLabel,
+} from "@modera/model-catalog";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
@@ -36,7 +40,10 @@ export interface Surface {
   pickedWorkspaceDirectories?: Set<string>;
   /** No plugin code is loaded in the control view; actual frontend is an opaque frame. */
   composerFrame?: boolean;
-  composerBindings?: Map<string, import("@modera/contracts").NativeComposerDraftBinding>;
+  composerBindings?: Map<
+    string,
+    import("@modera/contracts").NativeComposerDraftBinding
+  >;
   composerFocusSequence?: number;
   conversation?: import("@modera/contracts").ConversationViewState;
   visible?: boolean;
@@ -70,139 +77,431 @@ export class SurfaceService {
   private nativeRequests = new NativeConversationRequests();
   private frontendChanged(entry: Surface): void {
     if (entry.composerFrame) {
-      if (!entry.parent.isDestroyed()) entry.parent.webContents.send("surfaces:frontend-changed", entry.id);
+      if (!entry.parent.isDestroyed())
+        entry.parent.webContents.send("surfaces:frontend-changed", entry.id);
     } else entry.view.webContents.send("frontend:changed");
   }
   composerWorkbenchAssets(parent: BrowserWindow, id: string) {
     const entry = this.composerWorkbench(parent, id);
-    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner)!;
-    return this.plugins.frontend(entry.owner, entry.projectId, descriptor.frontend!);
+    const descriptor = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      )!;
+    return this.plugins.frontend(
+      entry.owner,
+      entry.projectId,
+      descriptor.frontend!,
+    );
   }
   private composerWorkbench(parent: BrowserWindow, id: string): Surface {
     const entry = this.owned(parent, id);
-    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-    if (!entry.composerFrame || "kind" in entry.request || !descriptor?.conversationView?.nativeComposer || !descriptor.conversationView.nativeRequests || descriptor.conversationView.placement !== "workbench" || !this.plugins.canReadHistory(entry.owner, entry.projectId) || entry.view.webContents.isDestroyed()) throw new Error("Native composer frame unavailable");
+    const descriptor = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
+    if (
+      !entry.composerFrame ||
+      "kind" in entry.request ||
+      !descriptor?.conversationView?.nativeComposer ||
+      !descriptor.conversationView.nativeRequests ||
+      descriptor.conversationView.placement !== "workbench" ||
+      !this.plugins.canReadHistory(entry.owner, entry.projectId) ||
+      entry.view.webContents.isDestroyed()
+    )
+      throw new Error("Native composer frame unavailable");
     return entry;
   }
-  async composerWorkbenchCall(parent: BrowserWindow, id: string, call: import("@modera/contracts").ComposerWorkbenchCall): Promise<unknown> {
+  async composerWorkbenchCall(
+    parent: BrowserWindow,
+    id: string,
+    call: import("@modera/contracts").ComposerWorkbenchCall,
+  ): Promise<unknown> {
     const entry = this.composerWorkbench(parent, id);
-    if (entry.visible === false) throw new Error("Native composer frame hidden");
+    if (entry.visible === false)
+      throw new Error("Native composer frame hidden");
     const sender = entry.view.webContents;
     switch (call.kind) {
-      case "ready": this.ready(sender); return;
-      case "snapshot": return this.invoke(sender);
-      case "action": return this.invoke(sender, { id: call.id, ...(call.value !== undefined ? { value: call.value } : {}) });
-      case "focusDraft": return this.focusComposerDraft(sender, call.input);
-      case "focusMessage": return this.focusConversationMessage(sender, call.messageId, call.sessionId, call.mode ?? "open");
-      case "requestConversation": return this.requestConversation(sender, call.input);
-      case "uploadMaterials": return this.uploadMaterials(sender, call.files);
-      case "resolveMaterials": return this.resolveMaterials(sender, call.ids);
-      case "extractMaterial": return this.extractMaterial(sender, call.id);
-      case "extractAttachment": return this.extractConversationAttachment(sender, call.sessionId, call.messageId, call.attachmentId);
+      case "ready":
+        this.ready(sender);
+        return;
+      case "snapshot":
+        return this.invoke(sender);
+      case "action":
+        return this.invoke(sender, {
+          id: call.id,
+          ...(call.value !== undefined ? { value: call.value } : {}),
+        });
+      case "focusDraft":
+        return this.focusComposerDraft(sender, call.input);
+      case "focusMessage":
+        return this.focusConversationMessage(
+          sender,
+          call.messageId,
+          call.sessionId,
+          call.mode ?? "open",
+        );
+      case "requestConversation":
+        return this.requestConversation(sender, call.input);
+      case "uploadMaterials":
+        return this.uploadMaterials(sender, call.files);
+      case "resolveMaterials":
+        return this.resolveMaterials(sender, call.ids);
+      case "extractMaterial":
+        return this.extractMaterial(sender, call.id);
+      case "extractAttachment":
+        return this.extractConversationAttachment(
+          sender,
+          call.sessionId,
+          call.messageId,
+          call.attachmentId,
+        );
     }
   }
-  async focusComposerDraft(sender: WebContents, input: import("@modera/contracts").NativeComposerDraftInput): Promise<void> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || "kind" in entry.request) throw new Error("Native composer workbench unavailable");
+  async focusComposerDraft(
+    sender: WebContents,
+    input: import("@modera/contracts").NativeComposerDraftInput,
+  ): Promise<void> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || "kind" in entry.request)
+      throw new Error("Native composer workbench unavailable");
     const sourceRequest = entry.request;
-    const sequence = entry.composerFocusSequence = (entry.composerFocusSequence ?? 0) + 1;
+    const sequence = (entry.composerFocusSequence =
+      (entry.composerFocusSequence ?? 0) + 1);
     const valid = () => {
-      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === sourceRequest.id && item.owner === entry.owner);
-      if (this.entries.get(entry.id) !== entry || entry.composerFocusSequence !== sequence || entry.request !== sourceRequest || entry.visible === false || entry.parent.isDestroyed() || sender.isDestroyed() || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native composer workbench unavailable");
+      const descriptor = this.plugins
+        .uiList(entry.projectId)
+        .find(
+          (item) => item.id === sourceRequest.id && item.owner === entry.owner,
+        );
+      if (
+        this.entries.get(entry.id) !== entry ||
+        entry.composerFocusSequence !== sequence ||
+        entry.request !== sourceRequest ||
+        entry.visible === false ||
+        entry.parent.isDestroyed() ||
+        sender.isDestroyed() ||
+        descriptor?.conversationView?.placement !== "workbench" ||
+        !descriptor.conversationView.nativeRequests ||
+        !this.plugins.canReadHistory(entry.owner, entry.projectId)
+      )
+        throw new Error("Native composer workbench unavailable");
     };
     valid();
     const read = async () => {
-      const view = await this.requestUi({ ...sourceRequest, projectId: entry.projectId });
+      const view = await this.requestUi({
+        ...sourceRequest,
+        projectId: entry.projectId,
+      });
       valid();
-      const draft = view.conversationView?.composerDrafts?.find(item => item.id === input.draftId);
-      if (view.conversationView?.workspaceKey !== input.workspaceKey || !draft || draft.revision !== input.revision) throw new Error("Composer draft changed; refresh and retry");
-      if (!this.plugins.composerList(entry.projectId).some(provider => provider.id === draft.reference.providerId && provider.owner === entry.owner)) throw new Error("Composer draft reference outside plugin scope");
-      if (draft.consumedReferences?.some(reference => !this.plugins.composerList(entry.projectId).some(provider => provider.id === reference.providerId && provider.owner === entry.owner))) throw new Error("Consumed draft reference outside plugin scope");
+      const draft = view.conversationView?.composerDrafts?.find(
+        (item) => item.id === input.draftId,
+      );
+      if (
+        view.conversationView?.workspaceKey !== input.workspaceKey ||
+        !draft ||
+        draft.revision !== input.revision
+      )
+        throw new Error("Composer draft changed; refresh and retry");
+      if (
+        !this.plugins
+          .composerList(entry.projectId)
+          .some(
+            (provider) =>
+              provider.id === draft.reference.providerId &&
+              provider.owner === entry.owner,
+          )
+      )
+        throw new Error("Composer draft reference outside plugin scope");
+      if (
+        draft.consumedReferences?.some(
+          (reference) =>
+            !this.plugins
+              .composerList(entry.projectId)
+              .some(
+                (provider) =>
+                  provider.id === reference.providerId &&
+                  provider.owner === entry.owner,
+              ),
+        )
+      )
+        throw new Error("Consumed draft reference outside plugin scope");
       return draft;
     };
-    const draft = await read(), current = await read();
-    if (JSON.stringify(draft) !== JSON.stringify(current)) throw new Error("Composer draft changed; refresh and retry");
+    const draft = await read(),
+      current = await read();
+    if (JSON.stringify(draft) !== JSON.stringify(current))
+      throw new Error("Composer draft changed; refresh and retry");
     valid();
-    const binding = { ...input, projectId: entry.projectId, workbenchId: sourceRequest.id, surfaceId: entry.id, reference: current.reference, ...(current.consumedReferences ? { consumedReferences: current.consumedReferences } : {}) } satisfies import("@modera/contracts").NativeComposerDraftBinding;
-    (entry.composerBindings ??= new Map()).set(input.draftId, structuredClone(binding));
+    const binding = {
+      ...input,
+      projectId: entry.projectId,
+      workbenchId: sourceRequest.id,
+      surfaceId: entry.id,
+      reference: current.reference,
+      ...(current.consumedReferences
+        ? { consumedReferences: current.consumedReferences }
+        : {}),
+    } satisfies import("@modera/contracts").NativeComposerDraftBinding;
+    (entry.composerBindings ??= new Map()).set(
+      input.draftId,
+      structuredClone(binding),
+    );
     entry.parent.webContents.send("surfaces:focus-composer-draft", binding);
   }
   private async validateComposerStartup(parent: BrowserWindow, raw: unknown) {
-    const binding = composerDraftBindingSchema.parse(raw) as import("@modera/contracts").NativeComposerDraftBinding;
+    const binding = composerDraftBindingSchema.parse(
+      raw,
+    ) as import("@modera/contracts").NativeComposerDraftBinding;
     const entry = this.composerWorkbench(parent, binding.surfaceId);
     const valid = () => {
       const providers = this.plugins.composerList(entry.projectId);
-      const available = (providerId: string) => providers.some(provider => provider.id === providerId && provider.owner === entry.owner);
-      if (entry.visible === false || entry.parent.isDestroyed() || binding.projectId !== entry.projectId || binding.workbenchId !== entry.request.id || this.composerWorkbench(parent, binding.surfaceId) !== entry || JSON.stringify(entry.composerBindings?.get(binding.draftId)) !== JSON.stringify(binding) || !available(binding.reference.providerId) || binding.consumedReferences?.some(reference => !available(reference.providerId))) throw new Error("Composer startup binding changed");
+      const available = (providerId: string) =>
+        providers.some(
+          (provider) =>
+            provider.id === providerId && provider.owner === entry.owner,
+        );
+      if (
+        entry.visible === false ||
+        entry.parent.isDestroyed() ||
+        binding.projectId !== entry.projectId ||
+        binding.workbenchId !== entry.request.id ||
+        this.composerWorkbench(parent, binding.surfaceId) !== entry ||
+        JSON.stringify(entry.composerBindings?.get(binding.draftId)) !==
+          JSON.stringify(binding) ||
+        !available(binding.reference.providerId) ||
+        binding.consumedReferences?.some(
+          (reference) => !available(reference.providerId),
+        )
+      )
+        throw new Error("Composer startup binding changed");
     };
     valid();
     const view = await this.requestUi({ ...entry.request });
     valid();
-    const draft = view.conversationView?.composerDrafts?.find(draft => draft.id === binding.draftId);
-    if (view.conversationView?.workspaceKey !== binding.workspaceKey || !draft || draft.revision !== binding.revision || JSON.stringify(draft.reference) !== JSON.stringify(binding.reference)) throw new Error("Composer startup draft changed");
-    if (JSON.stringify(draft.consumedReferences ?? []) !== JSON.stringify(binding.consumedReferences ?? [])) throw new Error("Composer startup consumed references changed");
-    return { binding, entry, scope: { owner: entry.owner, projectId: entry.projectId, workbenchId: binding.workbenchId, workspaceKey: binding.workspaceKey, draftId: binding.draftId, revision: binding.revision } };
+    const draft = view.conversationView?.composerDrafts?.find(
+      (draft) => draft.id === binding.draftId,
+    );
+    if (
+      view.conversationView?.workspaceKey !== binding.workspaceKey ||
+      !draft ||
+      draft.revision !== binding.revision ||
+      JSON.stringify(draft.reference) !== JSON.stringify(binding.reference)
+    )
+      throw new Error("Composer startup draft changed");
+    if (
+      JSON.stringify(draft.consumedReferences ?? []) !==
+      JSON.stringify(binding.consumedReferences ?? [])
+    )
+      throw new Error("Composer startup consumed references changed");
+    return {
+      binding,
+      entry,
+      scope: {
+        owner: entry.owner,
+        projectId: entry.projectId,
+        workbenchId: binding.workbenchId,
+        workspaceKey: binding.workspaceKey,
+        draftId: binding.draftId,
+        revision: binding.revision,
+      },
+    };
   }
-  async startComposerDraft(parent: BrowserWindow, raw: unknown, projectId: string, workbenchId: string | undefined, execute: () => Promise<{ sessionId: string; runId: string }>) {
-    if (!this.composerStartJournal) throw new Error("Composer startup journal unavailable");
+  async startComposerDraft(
+    parent: BrowserWindow,
+    raw: unknown,
+    projectId: string,
+    workbenchId: string | undefined,
+    execute: () => Promise<{ sessionId: string; runId: string }>,
+  ) {
+    if (!this.composerStartJournal)
+      throw new Error("Composer startup journal unavailable");
     const { binding, scope } = await this.validateComposerStartup(parent, raw);
-    if (projectId !== scope.projectId || (workbenchId !== undefined && workbenchId !== scope.workbenchId)) throw new Error("Composer startup execution scope changed");
-    return this.composerStartJournal.start(scope, async () => { await this.validateComposerStartup(parent, binding); }, async () => {
-      const started = await execute();
-      const conversation = await this.conversations.get(started.sessionId as import("@modera/contracts").SessionId);
-      const messageId = conversation?.run?.startMessageId;
-      if (!conversation || conversation.projectId !== scope.projectId || conversation.deletedAt || conversation.run?.runId !== started.runId || !messageId || !conversation.messages.some(message => message.id === messageId && message.role === "user" && message.contextMode === "compiled")) throw new Error("Exact native startup receipt unavailable; do not resend");
-      return { ...started, messageId };
-    });
+    if (
+      projectId !== scope.projectId ||
+      (workbenchId !== undefined && workbenchId !== scope.workbenchId)
+    )
+      throw new Error("Composer startup execution scope changed");
+    return this.composerStartJournal.start(
+      scope,
+      async () => {
+        await this.validateComposerStartup(parent, binding);
+      },
+      async () => {
+        const started = await execute();
+        const conversation = await this.conversations.get(
+          started.sessionId as import("@modera/contracts").SessionId,
+        );
+        const messageId = conversation?.run?.startMessageId;
+        if (
+          !conversation ||
+          conversation.projectId !== scope.projectId ||
+          conversation.deletedAt ||
+          conversation.run?.runId !== started.runId ||
+          !messageId ||
+          !conversation.messages.some(
+            (message) =>
+              message.id === messageId &&
+              message.role === "user" &&
+              message.contextMode === "compiled",
+          )
+        )
+          throw new Error(
+            "Exact native startup receipt unavailable; do not resend",
+          );
+        return { ...started, messageId };
+      },
+    );
   }
   async composerDraftReceipt(parent: BrowserWindow, raw: unknown) {
-    if (!this.composerStartJournal) throw new Error("Composer startup journal unavailable");
+    if (!this.composerStartJournal)
+      throw new Error("Composer startup journal unavailable");
     const { scope } = await this.validateComposerStartup(parent, raw);
     const record = await this.composerStartJournal.lookup(scope);
     await this.validateComposerStartup(parent, raw);
-    if (record && record.revision !== scope.revision) throw new Error("Draft sources changed after startup; inspect native conversations without resending");
+    if (record && record.revision !== scope.revision)
+      throw new Error(
+        "Draft sources changed after startup; inspect native conversations without resending",
+      );
     return record;
   }
-  async commitComposerDraft(parent: BrowserWindow, binding: import("@modera/contracts").NativeComposerDraftBinding, started: { sessionId: string; runId: string }): Promise<import("@modera/contracts").NativeConversationReceipt> {
+  async commitComposerDraft(
+    parent: BrowserWindow,
+    binding: import("@modera/contracts").NativeComposerDraftBinding,
+    started: { sessionId: string; runId: string },
+  ): Promise<import("@modera/contracts").NativeConversationReceipt> {
     const entry = this.composerWorkbench(parent, binding.surfaceId);
     const validate = () => {
-      if (this.composerWorkbench(parent, binding.surfaceId) !== entry || JSON.stringify(entry.composerBindings?.get(binding.draftId)) !== JSON.stringify(binding)) throw new Error("Composer draft binding changed");
-      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === binding.workbenchId && item.owner === entry.owner);
-      if (!descriptor?.conversationView?.draftCommitAction) throw new Error("Composer draft commit action unavailable");
+      if (
+        this.composerWorkbench(parent, binding.surfaceId) !== entry ||
+        JSON.stringify(entry.composerBindings?.get(binding.draftId)) !==
+          JSON.stringify(binding)
+      )
+        throw new Error("Composer draft binding changed");
+      const descriptor = this.plugins
+        .uiList(entry.projectId)
+        .find(
+          (item) =>
+            item.id === binding.workbenchId && item.owner === entry.owner,
+        );
+      if (!descriptor?.conversationView?.draftCommitAction)
+        throw new Error("Composer draft commit action unavailable");
       return descriptor.conversationView.draftCommitAction;
     };
     validate();
-    const record = this.composerStartJournal ? await this.composerStartJournal.lookup({ owner: entry.owner, projectId: entry.projectId, workbenchId: binding.workbenchId, workspaceKey: binding.workspaceKey, draftId: binding.draftId, revision: binding.revision }) : undefined;
+    const record = this.composerStartJournal
+      ? await this.composerStartJournal.lookup({
+          owner: entry.owner,
+          projectId: entry.projectId,
+          workbenchId: binding.workbenchId,
+          workspaceKey: binding.workspaceKey,
+          draftId: binding.draftId,
+          revision: binding.revision,
+        })
+      : undefined;
     validate();
-    if (this.composerStartJournal && (!record?.receipt || record.revision !== binding.revision || record.receipt.sessionId !== started.sessionId || record.receipt.runId !== started.runId)) throw new Error("Authoritative draft startup receipt unavailable; do not resend");
-    const conversation = await this.conversations.get(started.sessionId as import("@modera/contracts").SessionId);
-    const messageId = record?.receipt?.messageId ?? conversation?.run?.startMessageId;
-    if (!conversation || conversation.projectId !== entry.projectId || conversation.deletedAt || (!record?.receipt && conversation.run?.runId !== started.runId) || !messageId || !conversation.messages.some(message => message.id === messageId && message.role === "user" && message.contextMode === "compiled")) throw new Error("Exact native draft startup receipt unavailable; do not resend");
+    if (
+      this.composerStartJournal &&
+      (!record?.receipt ||
+        record.revision !== binding.revision ||
+        record.receipt.sessionId !== started.sessionId ||
+        record.receipt.runId !== started.runId)
+    )
+      throw new Error(
+        "Authoritative draft startup receipt unavailable; do not resend",
+      );
+    const conversation = await this.conversations.get(
+      started.sessionId as import("@modera/contracts").SessionId,
+    );
+    const messageId =
+      record?.receipt?.messageId ?? conversation?.run?.startMessageId;
+    if (
+      !conversation ||
+      conversation.projectId !== entry.projectId ||
+      conversation.deletedAt ||
+      (!record?.receipt && conversation.run?.runId !== started.runId) ||
+      !messageId ||
+      !conversation.messages.some(
+        (message) =>
+          message.id === messageId &&
+          message.role === "user" &&
+          message.contextMode === "compiled",
+      )
+    )
+      throw new Error(
+        "Exact native draft startup receipt unavailable; do not resend",
+      );
     const action = validate();
-    await this.invoke(entry.view.webContents, { id: action, value: JSON.stringify({ canvasId: binding.workspaceKey, draftId: binding.draftId, revision: binding.revision, sessionId: started.sessionId, messageId }) });
+    await this.invoke(entry.view.webContents, {
+      id: action,
+      value: JSON.stringify({
+        canvasId: binding.workspaceKey,
+        draftId: binding.draftId,
+        revision: binding.revision,
+        sessionId: started.sessionId,
+        messageId,
+      }),
+    });
     validate();
     entry.composerBindings?.delete(binding.draftId);
     return { ...started, messageId };
   }
-  async requestConversation(sender: WebContents, input: import("@modera/contracts").NativeConversationInput): Promise<import("@modera/contracts").NativeConversationReceipt> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || "kind" in entry.request) throw new Error("Native conversation workbench unavailable");
+  async requestConversation(
+    sender: WebContents,
+    input: import("@modera/contracts").NativeConversationInput,
+  ): Promise<import("@modera/contracts").NativeConversationReceipt> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || "kind" in entry.request)
+      throw new Error("Native conversation workbench unavailable");
     const sourceRequest = entry.request;
-    const initialDescriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-    if (entry.visible === false || entry.parent.isDestroyed() || initialDescriptor?.conversationView?.placement !== "workbench" || !initialDescriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench unavailable");
-    if (input.workspacePath && (!isAbsolute(input.workspacePath) || !(await stat(input.workspacePath).catch(() => null))?.isDirectory())) throw new Error("Workspace directory is unavailable");
-    if (input.workspacePath && !entry.pickedWorkspaceDirectories?.has(input.workspacePath)) {
+    const initialDescriptor = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
+    if (
+      entry.visible === false ||
+      entry.parent.isDestroyed() ||
+      initialDescriptor?.conversationView?.placement !== "workbench" ||
+      !initialDescriptor.conversationView.nativeRequests ||
+      !this.plugins.canReadHistory(entry.owner, entry.projectId)
+    )
+      throw new Error("Native conversation workbench unavailable");
+    if (
+      input.workspacePath &&
+      (!isAbsolute(input.workspacePath) ||
+        !(await stat(input.workspacePath).catch(() => null))?.isDirectory())
+    )
+      throw new Error("Workspace directory is unavailable");
+    if (
+      input.workspacePath &&
+      !entry.pickedWorkspaceDirectories?.has(input.workspacePath)
+    ) {
       const confirmation = await dialog.showMessageBox(entry.parent, {
-        type: "question", buttons: ["取消", "允许本次会话"], defaultId: 0, cancelId: 0,
-        title: "确认画布工作目录", message: "允许画布会话使用此工作目录？", detail: input.workspacePath,
+        type: "question",
+        buttons: ["取消", "允许本次会话"],
+        defaultId: 0,
+        cancelId: 0,
+        title: "确认画布工作目录",
+        message: "允许画布会话使用此工作目录？",
+        detail: input.workspacePath,
       });
-      if (confirmation.response !== 1) throw new Error("Workspace directory was not authorized");
+      if (confirmation.response !== 1)
+        throw new Error("Workspace directory was not authorized");
       (entry.pickedWorkspaceDirectories ??= new Set()).add(input.workspacePath);
     }
     if (input.workspaceGuard === "allow") {
       const profileId = input.modelId?.split("::", 1)[0];
-      const profile = (await this.modelCatalog?.())?.find(item => item.id === profileId && item.enabled);
-      if (profile?.connection?.kind !== "agent") throw new Error("Direct execution is only available for Agent models");
+      const profile = (await this.modelCatalog?.())?.find(
+        (item) => item.id === profileId && item.enabled,
+      );
+      if (profile?.connection?.kind !== "agent")
+        throw new Error("Direct execution is only available for Agent models");
       const confirmation = await dialog.showMessageBox(entry.parent, {
         type: "warning",
         buttons: ["取消", "允许本次执行"],
@@ -210,95 +509,295 @@ export class SurfaceService {
         cancelId: 0,
         title: "确认画布执行权限",
         message: "允许本次画布会话在所选目录之外直接执行操作？",
-        detail: "这会为本次 Agent 执行放行工具权限请求；Codex 还会关闭工作区沙箱。请仅在信任当前请求时允许。",
+        detail:
+          "这会为本次 Agent 执行放行工具权限请求；Codex 还会关闭工作区沙箱。请仅在信任当前请求时允许。",
       });
-      if (confirmation.response !== 1) throw new Error("Workspace permission was not granted");
+      if (confirmation.response !== 1)
+        throw new Error("Workspace permission was not granted");
     }
     const validateScope = () => {
-      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-      if (this.entries.get(entry.id) !== entry || entry.visible === false || entry.parent.isDestroyed() || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench unavailable");
-      if (input.sourceMaterial && (!descriptor.conversationView.materials || !this.attachmentFiles)) throw new Error("Native material source unavailable");
+      const descriptor = this.plugins
+        .uiList(entry.projectId)
+        .find(
+          (item) => item.id === entry.request.id && item.owner === entry.owner,
+        );
+      if (
+        this.entries.get(entry.id) !== entry ||
+        entry.visible === false ||
+        entry.parent.isDestroyed() ||
+        descriptor?.conversationView?.placement !== "workbench" ||
+        !descriptor.conversationView.nativeRequests ||
+        !this.plugins.canReadHistory(entry.owner, entry.projectId)
+      )
+        throw new Error("Native conversation workbench unavailable");
+      if (
+        input.sourceMaterial &&
+        (!descriptor.conversationView.materials || !this.attachmentFiles)
+      )
+        throw new Error("Native material source unavailable");
       const providers = this.plugins.composerList(entry.projectId);
-      if (input.references.some(reference => !providers.some(provider => provider.id === reference.providerId && provider.owner === entry.owner))) throw new Error("Native conversation reference outside plugin scope");
+      if (
+        input.references.some(
+          (reference) =>
+            !providers.some(
+              (provider) =>
+                provider.id === reference.providerId &&
+                provider.owner === entry.owner,
+            ),
+        )
+      )
+        throw new Error("Native conversation reference outside plugin scope");
     };
     const validate = async () => {
       validateScope();
       if (input.sourceMaterial) {
-        const source = await this.attachmentFiles!.extractMaterial({ owner: entry.owner, projectId: entry.projectId }, input.sourceMaterial.id);
-        if (source.revision !== input.sourceMaterial.revision) throw new Error("Material source changed; reopen the reader before asking");
+        const source = await this.attachmentFiles!.extractMaterial(
+          { owner: entry.owner, projectId: entry.projectId },
+          input.sourceMaterial.id,
+        );
+        if (source.revision !== input.sourceMaterial.revision)
+          throw new Error(
+            "Material source changed; reopen the reader before asking",
+          );
         validateScope();
       }
-      const view = await this.requestUi({ id: sourceRequest.id, projectId: entry.projectId, sessionId: sourceRequest.sessionId, locale: sourceRequest.locale });
+      const view = await this.requestUi({
+        id: sourceRequest.id,
+        projectId: entry.projectId,
+        sessionId: sourceRequest.sessionId,
+        locale: sourceRequest.locale,
+      });
       validateScope();
-      if (view.conversationView?.workspaceKey !== input.workspaceKey) throw new Error("Native conversation workspace changed");
+      if (view.conversationView?.workspaceKey !== input.workspaceKey)
+        throw new Error("Native conversation workspace changed");
     };
     let workspacePath = input.workspacePath;
     if (!workspacePath && entry.owner === "modera.thoughtdag") {
-      const key = createHash("sha256").update(`${entry.projectId}\u0000${input.canvasId ?? input.workspaceKey}`).digest("hex");
-      workspacePath = join(app.getPath("userData"), "thoughtdag-workspaces", key);
+      const key = createHash("sha256")
+        .update(
+          `${entry.projectId}\u0000${input.canvasId ?? input.workspaceKey}`,
+        )
+        .digest("hex");
+      workspacePath = join(
+        app.getPath("userData"),
+        "thoughtdag-workspaces",
+        key,
+      );
       await mkdir(workspacePath, { recursive: true });
     }
-    const receipt = await this.nativeRequests.request(entry.parent.id, { ...input, ...(workspacePath ? { workspacePath } : {}), projectId: entry.projectId, workbenchId: entry.request.id }, validate, request => entry.parent.webContents.send("surfaces:conversation-request", request));
-    if (!receipt) throw new Error("Native conversation startup identity unavailable; do not automatically retry");
+    const receipt = await this.nativeRequests.request(
+      entry.parent.id,
+      {
+        ...input,
+        ...(workspacePath ? { workspacePath } : {}),
+        projectId: entry.projectId,
+        workbenchId: entry.request.id,
+      },
+      validate,
+      (request) =>
+        entry.parent.webContents.send("surfaces:conversation-request", request),
+    );
+    if (!receipt)
+      throw new Error(
+        "Native conversation startup identity unavailable; do not automatically retry",
+      );
     return receipt;
   }
   async pickWorkspaceDirectory(sender: WebContents): Promise<string | null> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || "kind" in entry.request || entry.slot !== "workbench" || entry.visible === false) throw new Error("Native conversation workbench unavailable");
-    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-    if (descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.nativeRequests || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench unavailable");
-    const result = await dialog.showOpenDialog(entry.parent, { properties: ["openDirectory"] });
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (
+      !entry ||
+      "kind" in entry.request ||
+      entry.slot !== "workbench" ||
+      entry.visible === false
+    )
+      throw new Error("Native conversation workbench unavailable");
+    const descriptor = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
+    if (
+      descriptor?.conversationView?.placement !== "workbench" ||
+      !descriptor.conversationView.nativeRequests ||
+      !this.plugins.canReadHistory(entry.owner, entry.projectId)
+    )
+      throw new Error("Native conversation workbench unavailable");
+    const result = await dialog.showOpenDialog(entry.parent, {
+      properties: ["openDirectory"],
+    });
     if (result.canceled || !result.filePaths[0]) return null;
-    if (this.entries.get(entry.id) !== entry) throw new Error("Native conversation workbench changed");
+    if (this.entries.get(entry.id) !== entry)
+      throw new Error("Native conversation workbench changed");
     (entry.pickedWorkspaceDirectories ??= new Set()).add(result.filePaths[0]);
     return result.filePaths[0];
   }
-  claimConversationRequest(parent: BrowserWindow, requestId: string): Promise<void> { return this.nativeRequests.claim(parent.id, requestId); }
-  async listModels(sender: WebContents): Promise<readonly { id: string; name: string; provider: string; vision: boolean; efforts: readonly import("@modera/contracts").ReasoningEffort[]; defaultEffort: import("@modera/contracts").ReasoningEffort; agentRuntime?: string }[]> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || "kind" in entry.request || !this.modelCatalog || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Model catalog unavailable");
-    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-    if (!descriptor?.conversationView?.nativeRequests) throw new Error("Model catalog unavailable");
-    const profiles = await this.modelCatalog();
-    return profiles.filter(profile => profile.enabled).flatMap(profile => [...new Set([profile.defaultModel, ...profile.models])].filter(Boolean).map(model => ({ id: `${profile.id}::${model}`, name: modelLabel(profile, model), provider: profile.name, vision: profile.modelConfigurations?.[model]?.supportsImages === true, efforts: modelEfforts(profile, model), defaultEffort: modelDefaultEffort(profile, model), ...(profile.connection?.kind === "agent" ? { agentRuntime: profile.connection.adapterId } : {}) })));
+  claimConversationRequest(
+    parent: BrowserWindow,
+    requestId: string,
+  ): Promise<void> {
+    return this.nativeRequests.claim(parent.id, requestId);
   }
-  async completeConversationRequest(parent: BrowserWindow, requestId: string, error?: string, started?: { sessionId: string; runId: string }): Promise<void> {
-    if (error) { this.nativeRequests.complete(parent.id, requestId, error); return; }
+  async listModels(sender: WebContents): Promise<
+    readonly {
+      id: string;
+      name: string;
+      provider: string;
+      vision: boolean;
+      efforts: readonly import("@modera/contracts").ReasoningEffort[];
+      defaultEffort: import("@modera/contracts").ReasoningEffort;
+      agentRuntime?: string;
+    }[]
+  > {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (
+      !entry ||
+      "kind" in entry.request ||
+      !this.modelCatalog ||
+      !this.plugins.canReadHistory(entry.owner, entry.projectId)
+    )
+      throw new Error("Model catalog unavailable");
+    const descriptor = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
+    if (!descriptor?.conversationView?.nativeRequests)
+      throw new Error("Model catalog unavailable");
+    const profiles = await this.modelCatalog();
+    return profiles
+      .filter((profile) => profile.enabled)
+      .flatMap((profile) =>
+        [...new Set([profile.defaultModel, ...profile.models])]
+          .filter(Boolean)
+          .map((model) => ({
+            id: `${profile.id}::${model}`,
+            name: modelLabel(profile, model),
+            provider: profile.name,
+            vision:
+              profile.modelConfigurations?.[model]?.supportsImages === true,
+            efforts: modelEfforts(profile, model),
+            defaultEffort: modelDefaultEffort(profile, model),
+            ...(profile.connection?.kind === "agent"
+              ? { agentRuntime: profile.connection.adapterId }
+              : {}),
+          })),
+      );
+  }
+  async completeConversationRequest(
+    parent: BrowserWindow,
+    requestId: string,
+    error?: string,
+    started?: { sessionId: string; runId: string },
+  ): Promise<void> {
+    if (error) {
+      this.nativeRequests.complete(parent.id, requestId, error);
+      return;
+    }
     const request = this.nativeRequests.claimedRequest(parent.id, requestId);
-    if (!started) throw new Error("Native conversation startup identity required");
-    const source = await this.conversations.get(started.sessionId as import("@modera/contracts").SessionId);
-    if (!source || source.deletedAt || source.projectId !== request.projectId || source.run?.runId !== started.runId || !source.run.startMessageId || !source.messages.some(message => message.id === source.run!.startMessageId && message.role === "user")) throw new Error("Native conversation startup identity unavailable");
-    this.nativeRequests.complete(parent.id, requestId, undefined, { sessionId: source.id, runId: started.runId, messageId: source.run.startMessageId });
+    if (!started)
+      throw new Error("Native conversation startup identity required");
+    const source = await this.conversations.get(
+      started.sessionId as import("@modera/contracts").SessionId,
+    );
+    if (
+      !source ||
+      source.deletedAt ||
+      source.projectId !== request.projectId ||
+      source.run?.runId !== started.runId ||
+      !source.run.startMessageId ||
+      !source.messages.some(
+        (message) =>
+          message.id === source.run!.startMessageId && message.role === "user",
+      )
+    )
+      throw new Error("Native conversation startup identity unavailable");
+    this.nativeRequests.complete(parent.id, requestId, undefined, {
+      sessionId: source.id,
+      runId: started.runId,
+      messageId: source.run.startMessageId,
+    });
   }
   private materialDrops = new Set<number>();
-  async importMaterials(parent: BrowserWindow, input: { id: string; projectId: string; locale: string; files: readonly { name: string; bytes: Uint8Array }[] }): Promise<void> {
+  async importMaterials(
+    parent: BrowserWindow,
+    input: {
+      id: string;
+      projectId: string;
+      locale: string;
+      files: readonly { name: string; bytes: Uint8Array }[];
+    },
+  ): Promise<void> {
     this.validateProject(input.projectId);
-    const descriptor = this.plugins.uiList(input.projectId).find(item => item.id === input.id);
+    const descriptor = this.plugins
+      .uiList(input.projectId)
+      .find((item) => item.id === input.id);
     const action = descriptor?.conversationView?.materialDropAction;
     const validate = () => {
-      const current = this.plugins.uiList(input.projectId).find(item => item.id === input.id && item.owner === descriptor?.owner);
-      if (parent.isDestroyed() || !descriptor || !action || current?.conversationView?.placement !== "workbench" || !current.conversationView.materials || current.conversationView.materialDropAction !== action || !this.plugins.canReadHistory(descriptor.owner, input.projectId)) throw new Error("Material workbench unavailable");
+      const current = this.plugins
+        .uiList(input.projectId)
+        .find(
+          (item) => item.id === input.id && item.owner === descriptor?.owner,
+        );
+      if (
+        parent.isDestroyed() ||
+        !descriptor ||
+        !action ||
+        current?.conversationView?.placement !== "workbench" ||
+        !current.conversationView.materials ||
+        current.conversationView.materialDropAction !== action ||
+        !this.plugins.canReadHistory(descriptor.owner, input.projectId)
+      )
+        throw new Error("Material workbench unavailable");
     };
     validate();
     if (!this.attachmentFiles) throw new Error("Material storage unavailable");
-    if (this.materialDrops.has(parent.id)) throw new Error("Material import already pending");
+    if (this.materialDrops.has(parent.id))
+      throw new Error("Material import already pending");
     this.materialDrops.add(parent.id);
-    let uploaded: import("@modera/contracts").Attachment[] = [], handedOff = false;
+    let uploaded: import("@modera/contracts").Attachment[] = [],
+      handedOff = false;
     try {
-      const request = { id: input.id, projectId: input.projectId, sessionId: "", locale: input.locale };
+      const request = {
+        id: input.id,
+        projectId: input.projectId,
+        sessionId: "",
+        locale: input.locale,
+      };
       const view = await this.requestUi(request);
       const canvasId = view.conversationView?.workspaceKey;
       if (!canvasId) throw new Error("Material workspace unavailable");
       validate();
-      uploaded = await this.attachmentFiles.uploadMaterials({ owner: descriptor!.owner, projectId: input.projectId }, input.files);
+      uploaded = await this.attachmentFiles.uploadMaterials(
+        { owner: descriptor!.owner, projectId: input.projectId },
+        input.files,
+      );
       validate();
       // An action may commit before a reply fails. Retain handed-off source files.
       handedOff = true;
-      await this.requestUi({ ...request, action: { id: action!, value: JSON.stringify({ canvasId, attachmentIds: uploaded.map(item => item.id), x: 0, y: 0 }) } });
+      await this.requestUi({
+        ...request,
+        action: {
+          id: action!,
+          value: JSON.stringify({
+            canvasId,
+            attachmentIds: uploaded.map((item) => item.id),
+            x: 0,
+            y: 0,
+          }),
+        },
+      });
     } catch (cause) {
-      if (!handedOff && uploaded.length) await this.attachmentFiles.remove(uploaded.map(item => item.id));
+      if (!handedOff && uploaded.length)
+        await this.attachmentFiles.remove(uploaded.map((item) => item.id));
       throw cause;
-    } finally { this.materialDrops.delete(parent.id); }
+    } finally {
+      this.materialDrops.delete(parent.id);
+    }
   }
   onMounted?: (window: BrowserWindow) => void;
   readonly resizeGuide = new ResizeGuideService();
@@ -482,7 +981,9 @@ export class SurfaceService {
     private validateProject: (id: string) => void = () => {},
     private readonly attachmentFiles?: import("../extensions/attachment-service").AttachmentService,
     private readonly composerStartJournal?: ComposerStartJournal,
-    private readonly modelCatalog?: () => Promise<readonly import("@modera/contracts").ModelProfile[]>,
+    private readonly modelCatalog?: () => Promise<
+      readonly import("@modera/contracts").ModelProfile[]
+    >,
   ) {
     this.watchdog = setInterval(() => {
       for (const entry of this.entries.values()) {
@@ -603,18 +1104,20 @@ export class SurfaceService {
     request: PluginUiRequest | PluginSettingsRequest,
   ): Promise<string> {
     const settings = "kind" in request;
-    const conversation = settings || request.projectId !== undefined
-      ? null
-      : await this.conversations.get(
-          request.sessionId as import("@modera/contracts").SessionId,
-        );
-    if (!settings && !conversation && !request.projectId) throw new Error("Conversation unavailable");
+    const conversation =
+      settings || request.projectId !== undefined
+        ? null
+        : await this.conversations.get(
+            request.sessionId as import("@modera/contracts").SessionId,
+          );
+    if (!settings && !conversation && !request.projectId)
+      throw new Error("Conversation unavailable");
     if (!settings && request.projectId) this.validateProject(request.projectId);
     if (settings && request.projectId !== null)
       this.validateProject(request.projectId);
     const projectId = settings
       ? (request.projectId ?? "")
-      : request.projectId ?? conversation!.projectId;
+      : (request.projectId ?? conversation!.projectId);
     const descriptor = settings
       ? this.plugins
           .settingsList(request.projectId)
@@ -637,7 +1140,11 @@ export class SurfaceService {
       settings,
     );
     const id = randomUUID();
-    const { view, url } = await createFrontendView(descriptor.owner, projectId, assets);
+    const { view, url } = await createFrontendView(
+      descriptor.owner,
+      projectId,
+      assets,
+    );
     if (
       parent.isDestroyed() ||
       !(
@@ -657,7 +1164,11 @@ export class SurfaceService {
       owner: descriptor.owner,
       projectId,
       slot: descriptor.slot,
-      ...(!settings && "conversationView" in descriptor && descriptor.conversationView?.nativeComposer ? { composerFrame: true } : {}),
+      ...(!settings &&
+      "conversationView" in descriptor &&
+      descriptor.conversationView?.nativeComposer
+        ? { composerFrame: true }
+        : {}),
       persistentSession:
         "persistentSession" in descriptor &&
         descriptor.persistentSession === true,
@@ -702,11 +1213,12 @@ export class SurfaceService {
         this.layout(entry.parent, entry.id, entry.pendingBounds);
     });
     // Loading errors stay local. No failed plugin promise may tear down the application window.
-    if (!entry.composerFrame) void view.webContents
-      .loadURL(
-        url + ("kind" in request && request.page ? "#" + request.page : ""),
-      )
-      .catch(closed);
+    if (!entry.composerFrame)
+      void view.webContents
+        .loadURL(
+          url + ("kind" in request && request.page ? "#" + request.page : ""),
+        )
+        .catch(closed);
     return id;
   }
   ready(sender: WebContents): void {
@@ -725,18 +1237,41 @@ export class SurfaceService {
     if (entry.composerFrame) {
       const [width = 0, height = 0] = parent.getContentSize();
       const zoom = parent.webContents.getZoomFactor();
-      entry.visible = Number.isFinite(zoom) && zoom > 0 && bounds.visible && bounds.width > 0 && bounds.height > 0 && bounds.x >= 0 && bounds.y >= 0 && (bounds.x + bounds.width) * zoom <= width && (bounds.y + bounds.height) * zoom <= height;
+      entry.visible =
+        Number.isFinite(zoom) &&
+        zoom > 0 &&
+        bounds.visible &&
+        bounds.width > 0 &&
+        bounds.height > 0 &&
+        bounds.x >= 0 &&
+        bounds.y >= 0 &&
+        (bounds.x + bounds.width) * zoom <= width &&
+        (bounds.y + bounds.height) * zoom <= height;
       return;
     }
-    if (entry.themeReady !== true && !entry.themeRetry && (entry.themeRetryCount ?? 0) < 30) {
+    if (
+      entry.themeReady !== true &&
+      !entry.themeRetry &&
+      (entry.themeRetryCount ?? 0) < 30
+    ) {
       entry.themeRetryCount = (entry.themeRetryCount ?? 0) + 1;
       entry.themeRetry = setTimeout(() => {
         entry.themeRetry = undefined;
-        if (this.entries.get(entry.id) === entry && entry.pendingBounds && !entry.themeReady)
+        if (
+          this.entries.get(entry.id) === entry &&
+          entry.pendingBounds &&
+          !entry.themeReady
+        )
           this.layout(entry.parent, entry.id, entry.pendingBounds);
       }, 100);
     }
-    const themeSignature = JSON.stringify({ mode: bounds.mode, accent: bounds.accent, colors: bounds.colors, themePluginId: bounds.themePluginId, components: bounds.components });
+    const themeSignature = JSON.stringify({
+      mode: bounds.mode,
+      accent: bounds.accent,
+      colors: bounds.colors,
+      themePluginId: bounds.themePluginId,
+      components: bounds.components,
+    });
     if (
       bounds.accent &&
       (entry.themeSignature !== themeSignature || entry.themeReady !== true) &&
@@ -744,7 +1279,7 @@ export class SurfaceService {
     ) {
       entry.themeReady = false;
       entry.view.setVisible(false);
-      const revision = entry.themeRevision = (entry.themeRevision ?? 0) + 1;
+      const revision = (entry.themeRevision = (entry.themeRevision ?? 0) + 1);
       entry.accent = bounds.accent;
       entry.themeSignature = themeSignature;
       void entry.view.webContents
@@ -773,10 +1308,20 @@ export class SurfaceService {
           })()`,
         )
         .then(() => {
-          if (entry.themeSignature !== themeSignature || this.entries.get(entry.id) !== entry) return;
+          if (
+            entry.themeSignature !== themeSignature ||
+            this.entries.get(entry.id) !== entry
+          )
+            return;
           entry.themeReady = true;
           entry.themeRetryCount = 0;
-          entry.view.webContents.send("frontend:theme-changed", { mode: bounds.mode ?? "light", accent: bounds.accent!, colors: bounds.colors ?? {}, ...(bounds.themePluginId ? { pluginId: bounds.themePluginId } : {}), ...(bounds.components ? { components: bounds.components } : {}) });
+          entry.view.webContents.send("frontend:theme-changed", {
+            mode: bounds.mode ?? "light",
+            accent: bounds.accent!,
+            colors: bounds.colors ?? {},
+            ...(bounds.themePluginId ? { pluginId: bounds.themePluginId } : {}),
+            ...(bounds.components ? { components: bounds.components } : {}),
+          });
           if (entry.pendingBounds && this.entries.get(entry.id) === entry)
             this.layout(entry.parent, entry.id, entry.pendingBounds);
         })
@@ -837,27 +1382,75 @@ export class SurfaceService {
     entry.stage = state;
     this.frontendChanged(entry);
   }
-  updateConversation(parent: BrowserWindow, id: string, state: import("@modera/contracts").ConversationViewState): void {
+  updateConversation(
+    parent: BrowserWindow,
+    id: string,
+    state: import("@modera/contracts").ConversationViewState,
+  ): void {
     const entry = this.owned(parent, id);
-    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView);
-    if (!descriptor || "kind" in entry.request || state.sessionId !== entry.request.sessionId)
+    const descriptor = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) =>
+          item.id === entry.request.id &&
+          item.owner === entry.owner &&
+          item.conversationView,
+      );
+    if (
+      !descriptor ||
+      "kind" in entry.request ||
+      state.sessionId !== entry.request.sessionId
+    )
       throw new Error("Native conversation view binding required");
-    entry.conversation = { ...state, messages: state.messages.map(message => ({ ...message, text: redactHistory(message.text) })), ...(state.live ? { live: { ...state.live, text: redactHistory(state.live.text), thinking: redactHistory(state.live.thinking) } } : {}) };
+    entry.conversation = {
+      ...state,
+      messages: state.messages.map((message) => ({
+        ...message,
+        text: redactHistory(message.text),
+      })),
+      ...(state.live
+        ? {
+            live: {
+              ...state.live,
+              text: redactHistory(state.live.text),
+              thinking: redactHistory(state.live.thinking),
+            },
+          }
+        : {}),
+    };
     this.frontendChanged(entry);
   }
-  async rebindConversation(parent: BrowserWindow, id: string, sessionId: string): Promise<void> {
+  async rebindConversation(
+    parent: BrowserWindow,
+    id: string,
+    sessionId: string,
+  ): Promise<void> {
     const entry = this.owned(parent, id);
     const validate = () => {
-      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-      if (this.owned(parent, id) !== entry || "kind" in entry.request || descriptor?.conversationView?.placement !== "workbench" || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native conversation workbench binding required");
+      const descriptor = this.plugins
+        .uiList(entry.projectId)
+        .find(
+          (item) => item.id === entry.request.id && item.owner === entry.owner,
+        );
+      if (
+        this.owned(parent, id) !== entry ||
+        "kind" in entry.request ||
+        descriptor?.conversationView?.placement !== "workbench" ||
+        !this.plugins.canReadHistory(entry.owner, entry.projectId)
+      )
+        throw new Error("Native conversation workbench binding required");
     };
     validate();
     if (sessionId) {
-      const source = await this.conversations.get(sessionId as import("@modera/contracts").SessionId);
-      if (!source || source.deletedAt || source.projectId !== entry.projectId) throw new Error("Native conversation outside workbench project");
+      const source = await this.conversations.get(
+        sessionId as import("@modera/contracts").SessionId,
+      );
+      if (!source || source.deletedAt || source.projectId !== entry.projectId)
+        throw new Error("Native conversation outside workbench project");
     }
     validate();
-    if ("kind" in entry.request) throw new Error("Native conversation workbench binding required");
+    if ("kind" in entry.request)
+      throw new Error("Native conversation workbench binding required");
     entry.request = { ...entry.request, sessionId };
     delete entry.conversation;
     this.frontendChanged(entry);
@@ -912,7 +1505,21 @@ export class SurfaceService {
         locale: entry.request.locale,
         slot: entry.slot,
         view,
-        ...(entry.pendingBounds ? { theme: { mode: entry.pendingBounds.mode ?? "light", accent: entry.pendingBounds.accent ?? "#3978f6", colors: entry.pendingBounds.colors ?? {}, ...(entry.pendingBounds.themePluginId ? { pluginId: entry.pendingBounds.themePluginId } : {}), ...(entry.pendingBounds.components ? { components: entry.pendingBounds.components } : {}) } } : {}),
+        ...(entry.pendingBounds
+          ? {
+              theme: {
+                mode: entry.pendingBounds.mode ?? "light",
+                accent: entry.pendingBounds.accent ?? "#3978f6",
+                colors: entry.pendingBounds.colors ?? {},
+                ...(entry.pendingBounds.themePluginId
+                  ? { pluginId: entry.pendingBounds.themePluginId }
+                  : {}),
+                ...(entry.pendingBounds.components
+                  ? { components: entry.pendingBounds.components }
+                  : {}),
+              },
+            }
+          : {}),
         ...(entry.stage ? { stage: entry.stage } : {}),
         ...(entry.conversation ? { conversation: entry.conversation } : {}),
         ...(entry.visible === undefined ? {} : { visible: entry.visible }),
@@ -927,92 +1534,261 @@ export class SurfaceService {
     );
     if (entry) entry.lastPong = Date.now();
   }
-  async openConversation(sender: WebContents, sessionId: string): Promise<void> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || entry.slot !== "workbench" || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id)) throw new Error("Workbench unavailable");
-    const conversation = await this.conversations.get(sessionId as import("@modera/contracts").SessionId);
-    if (!conversation || conversation.deletedAt || !this.entries.has(entry.id)) throw new Error("Conversation unavailable");
-    if (conversation.projectId !== entry.projectId && (conversation.projectId === "independent"
-      ? !this.plugins.canSchedule(entry.owner, entry.projectId)
-      : !this.plugins.canSchedule(entry.owner, conversation.projectId) || !this.plugins.uiList(conversation.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner))) throw new Error("Conversation outside workbench scope");
-    entry.parent.webContents.send("surfaces:open-conversation", { projectId: conversation.projectId, sessionId });
+  async openConversation(
+    sender: WebContents,
+    sessionId: string,
+  ): Promise<void> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (
+      !entry ||
+      entry.slot !== "workbench" ||
+      !this.plugins
+        .uiList(entry.projectId)
+        .some((item) => item.id === entry.request.id)
+    )
+      throw new Error("Workbench unavailable");
+    const conversation = await this.conversations.get(
+      sessionId as import("@modera/contracts").SessionId,
+    );
+    if (!conversation || conversation.deletedAt || !this.entries.has(entry.id))
+      throw new Error("Conversation unavailable");
+    if (
+      conversation.projectId !== entry.projectId &&
+      (conversation.projectId === "independent"
+        ? !this.plugins.canSchedule(entry.owner, entry.projectId)
+        : !this.plugins.canSchedule(entry.owner, conversation.projectId) ||
+          !this.plugins
+            .uiList(conversation.projectId)
+            .some(
+              (item) =>
+                item.id === entry.request.id && item.owner === entry.owner,
+            ))
+    )
+      throw new Error("Conversation outside workbench scope");
+    entry.parent.webContents.send("surfaces:open-conversation", {
+      projectId: conversation.projectId,
+      sessionId,
+    });
   }
-  async extractConversationAttachment(sender: WebContents, sessionId: string, messageId: string, attachmentId: string): Promise<import("@modera/contracts").AttachmentExtraction> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+  async extractConversationAttachment(
+    sender: WebContents,
+    sessionId: string,
+    messageId: string,
+    attachmentId: string,
+  ): Promise<import("@modera/contracts").AttachmentExtraction> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
     const validate = async () => {
-      if (!entry || this.entries.get(entry.id) !== entry || "kind" in entry.request || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native attachment history unavailable");
-      const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView);
-      if (!descriptor || (sessionId !== entry.request.sessionId && descriptor.conversationView?.placement !== "workbench")) throw new Error("Attachment outside conversation view scope");
-      const conversation = await this.conversations.get(sessionId as import("@modera/contracts").SessionId);
-      if (!conversation || conversation.deletedAt || conversation.projectId !== entry.projectId || !conversation.messages.find(message => message.id === messageId)?.attachments?.some(attachment => attachment.id === attachmentId)) throw new Error("Native attachment source unavailable");
-      if (this.entries.get(entry.id) !== entry || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Native attachment history revoked");
+      if (
+        !entry ||
+        this.entries.get(entry.id) !== entry ||
+        "kind" in entry.request ||
+        !this.plugins.canReadHistory(entry.owner, entry.projectId)
+      )
+        throw new Error("Native attachment history unavailable");
+      const descriptor = this.plugins
+        .uiList(entry.projectId)
+        .find(
+          (item) =>
+            item.id === entry.request.id &&
+            item.owner === entry.owner &&
+            item.conversationView,
+        );
+      if (
+        !descriptor ||
+        (sessionId !== entry.request.sessionId &&
+          descriptor.conversationView?.placement !== "workbench")
+      )
+        throw new Error("Attachment outside conversation view scope");
+      const conversation = await this.conversations.get(
+        sessionId as import("@modera/contracts").SessionId,
+      );
+      if (
+        !conversation ||
+        conversation.deletedAt ||
+        conversation.projectId !== entry.projectId ||
+        !conversation.messages
+          .find((message) => message.id === messageId)
+          ?.attachments?.some((attachment) => attachment.id === attachmentId)
+      )
+        throw new Error("Native attachment source unavailable");
+      if (
+        this.entries.get(entry.id) !== entry ||
+        !this.plugins.canReadHistory(entry.owner, entry.projectId)
+      )
+        throw new Error("Native attachment history revoked");
     };
     await validate();
-    if (!this.attachmentFiles) throw new Error("Native attachment extraction unavailable");
+    if (!this.attachmentFiles)
+      throw new Error("Native attachment extraction unavailable");
     const result = await this.attachmentFiles.extract(attachmentId);
     await validate();
     return result;
   }
   setTheme(sender: WebContents, mode: "system" | "light" | "dark"): void {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || entry.parent.isDestroyed()) throw new Error("Frontend unavailable");
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.parent.isDestroyed())
+      throw new Error("Frontend unavailable");
     entry.parent.webContents.send("app:plugin-theme-request", mode);
   }
   private materialGuest(sender: WebContents): Surface {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    const descriptor = entry && this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-    if (!entry || "kind" in entry.request || entry.slot !== "workbench" || descriptor?.conversationView?.placement !== "workbench" || !descriptor.conversationView.materials || !this.plugins.canReadHistory(entry.owner, entry.projectId)) throw new Error("Material workbench unavailable");
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    const descriptor =
+      entry &&
+      this.plugins
+        .uiList(entry.projectId)
+        .find(
+          (item) => item.id === entry.request.id && item.owner === entry.owner,
+        );
+    if (
+      !entry ||
+      "kind" in entry.request ||
+      entry.slot !== "workbench" ||
+      descriptor?.conversationView?.placement !== "workbench" ||
+      !descriptor.conversationView.materials ||
+      !this.plugins.canReadHistory(entry.owner, entry.projectId)
+    )
+      throw new Error("Material workbench unavailable");
     return entry;
   }
-  async uploadMaterials(sender: WebContents, files: readonly { name: string; bytes: Uint8Array }[]): Promise<import("@modera/contracts").Attachment[]> {
+  async uploadMaterials(
+    sender: WebContents,
+    files: readonly { name: string; bytes: Uint8Array }[],
+  ): Promise<import("@modera/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
     if (!this.attachmentFiles) throw new Error("Material storage unavailable");
     const release = await this.beginRequest(entry);
     let uploaded: import("@modera/contracts").Attachment[] = [];
     try {
-      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
-      uploaded = await this.attachmentFiles.uploadMaterials({ owner: entry.owner, projectId: entry.projectId }, files);
-      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      if (this.materialGuest(sender) !== entry)
+        throw new Error("Material workbench changed");
+      uploaded = await this.attachmentFiles.uploadMaterials(
+        { owner: entry.owner, projectId: entry.projectId },
+        files,
+      );
+      if (this.materialGuest(sender) !== entry)
+        throw new Error("Material workbench changed");
       return uploaded;
     } catch (cause) {
-      if (uploaded.length) await this.attachmentFiles.remove(uploaded.map(item => item.id));
+      if (uploaded.length)
+        await this.attachmentFiles.remove(uploaded.map((item) => item.id));
       throw cause;
-    } finally { release(); }
+    } finally {
+      release();
+    }
   }
-  async resolveMaterials(sender: WebContents, ids: readonly string[]): Promise<import("@modera/contracts").Attachment[]> {
+  async resolveMaterials(
+    sender: WebContents,
+    ids: readonly string[],
+  ): Promise<import("@modera/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
     if (!this.attachmentFiles) throw new Error("Material storage unavailable");
     const release = await this.beginRequest(entry);
     try {
-      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
-      const result = await this.attachmentFiles.resolveMaterials({ owner: entry.owner, projectId: entry.projectId }, ids);
-      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      if (this.materialGuest(sender) !== entry)
+        throw new Error("Material workbench changed");
+      const result = await this.attachmentFiles.resolveMaterials(
+        { owner: entry.owner, projectId: entry.projectId },
+        ids,
+      );
+      if (this.materialGuest(sender) !== entry)
+        throw new Error("Material workbench changed");
       return result;
-    } finally { release(); }
+    } finally {
+      release();
+    }
   }
-  async extractMaterial(sender: WebContents, id: string): Promise<import("@modera/contracts").AttachmentExtraction> {
+  async extractMaterial(
+    sender: WebContents,
+    id: string,
+  ): Promise<import("@modera/contracts").AttachmentExtraction> {
     const entry = this.materialGuest(sender);
-    if (!this.attachmentFiles) throw new Error("Material extraction unavailable");
+    if (!this.attachmentFiles)
+      throw new Error("Material extraction unavailable");
     const release = await this.beginRequest(entry);
     try {
-      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
-      const result = await this.attachmentFiles.extractMaterial({ owner: entry.owner, projectId: entry.projectId }, id);
-      if (this.materialGuest(sender) !== entry) throw new Error("Material workbench changed");
+      if (this.materialGuest(sender) !== entry)
+        throw new Error("Material workbench changed");
+      const result = await this.attachmentFiles.extractMaterial(
+        { owner: entry.owner, projectId: entry.projectId },
+        id,
+      );
+      if (this.materialGuest(sender) !== entry)
+        throw new Error("Material workbench changed");
       return result;
-    } finally { release(); }
+    } finally {
+      release();
+    }
   }
-  async focusConversationMessage(sender: WebContents, messageId: string, sessionId?: string, mode: "open" | "select" = "open"): Promise<void> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || "kind" in entry.request || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))
+  async focusConversationMessage(
+    sender: WebContents,
+    messageId: string,
+    sessionId?: string,
+    mode: "open" | "select" = "open",
+  ): Promise<void> {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (
+      !entry ||
+      "kind" in entry.request ||
+      !this.plugins
+        .uiList(entry.projectId)
+        .some(
+          (item) =>
+            item.id === entry.request.id &&
+            item.owner === entry.owner &&
+            item.conversationView,
+        )
+    )
       throw new Error("Native conversation view unavailable");
-    const descriptor = this.plugins.uiList(entry.projectId).find(item => item.id === entry.request.id && item.owner === entry.owner);
-    if (sessionId && sessionId !== entry.request.sessionId && descriptor?.conversationView?.placement !== "workbench") throw new Error("Cross-session focus requires a conversation workbench");
-    const conversation = await this.conversations.get((sessionId ?? entry.request.sessionId) as import("@modera/contracts").SessionId);
-    if (!conversation || conversation.deletedAt || conversation.projectId !== entry.projectId || !conversation.messages.some(message => message.id === messageId))
+    const descriptor = this.plugins
+      .uiList(entry.projectId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
+    if (
+      sessionId &&
+      sessionId !== entry.request.sessionId &&
+      descriptor?.conversationView?.placement !== "workbench"
+    )
+      throw new Error("Cross-session focus requires a conversation workbench");
+    const conversation = await this.conversations.get(
+      (sessionId ??
+        entry.request.sessionId) as import("@modera/contracts").SessionId,
+    );
+    if (
+      !conversation ||
+      conversation.deletedAt ||
+      conversation.projectId !== entry.projectId ||
+      !conversation.messages.some((message) => message.id === messageId)
+    )
       throw new Error("Native message unavailable");
-    if (!this.entries.has(entry.id) || !this.plugins.uiList(entry.projectId).some(item => item.id === entry.request.id && item.owner === entry.owner && item.conversationView))
+    if (
+      !this.entries.has(entry.id) ||
+      !this.plugins
+        .uiList(entry.projectId)
+        .some(
+          (item) =>
+            item.id === entry.request.id &&
+            item.owner === entry.owner &&
+            item.conversationView,
+        )
+    )
       throw new Error("Native conversation view revoked");
-    entry.parent.webContents.send("surfaces:focus-conversation-message", { projectId: entry.projectId, sessionId: conversation.id, messageId, mode });
+    entry.parent.webContents.send("surfaces:focus-conversation-message", {
+      projectId: entry.projectId,
+      sessionId: conversation.id,
+      messageId,
+      mode,
+    });
   }
   openSettings(sender: WebContents, page = ""): void {
     const entry = [...this.entries.values()].find(
@@ -1026,8 +1802,14 @@ export class SurfaceService {
         .some((item) => item.id === entry.owner)
     )
       throw new Error("Settings unavailable");
-    if (page.startsWith("plugin-details:") &&
-      !this.plugins.list(entry.projectId).plugins.some(item => item.manifest.id === page.slice("plugin-details:".length)))
+    if (
+      page.startsWith("plugin-details:") &&
+      !this.plugins
+        .list(entry.projectId)
+        .plugins.some(
+          (item) => item.manifest.id === page.slice("plugin-details:".length),
+        )
+    )
       throw new Error("Plugin unavailable");
     entry.parent.webContents.send("surfaces:open-settings", {
       id: entry.owner,
@@ -1071,38 +1853,96 @@ export class SurfaceService {
     }
   }
   async openFile(sender: WebContents, path: string): Promise<void> {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
     if (!entry || entry.slot === "tool.approval" || "kind" in entry.request)
       throw new Error("File navigation unavailable");
-    if (/^(?:[A-Za-z]:|[\\/])/.test(path) || path.includes("\0") || path.split(/[\\/]/).some(part => part === ".." || part.toLowerCase() === ".git"))
+    if (
+      /^(?:[A-Za-z]:|[\\/])/.test(path) ||
+      path.includes("\0") ||
+      path
+        .split(/[\\/]/)
+        .some((part) => part === ".." || part.toLowerCase() === ".git")
+    )
       throw new Error("Expected a workspace-relative file path");
     const descriptors = this.plugins.uiList(entry.projectId);
-    if (!descriptors.some(item => item.owner === entry.owner && item.id === entry.request.id))
+    if (
+      !descriptors.some(
+        (item) => item.owner === entry.owner && item.id === entry.request.id,
+      )
+    )
       throw new Error("Source plugin unavailable");
-    const target = descriptors.find(item => item.slot === "panel" && item.accepts === "file");
-    if (!target) throw new Error("没有可用的文件浏览器 / No file viewer enabled");
+    const target = descriptors.find(
+      (item) => item.slot === "panel" && item.accepts === "file",
+    );
+    if (!target)
+      throw new Error("没有可用的文件浏览器 / No file viewer enabled");
     const release = await this.beginRequest(entry);
     try {
       const resource = JSON.stringify({ path });
-      const view = await this.requestUi({ id: target.id, resource, sessionId: entry.request.sessionId, locale: entry.request.locale });
+      const view = await this.requestUi({
+        id: target.id,
+        resource,
+        sessionId: entry.request.sessionId,
+        locale: entry.request.locale,
+      });
       if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
-      entry.parent.webContents.send("surfaces:open-panel", { id: target.id, resource, sessionId: entry.request.sessionId, title: view.title });
-    } finally { release(); }
+      entry.parent.webContents.send("surfaces:open-panel", {
+        id: target.id,
+        resource,
+        sessionId: entry.request.sessionId,
+        title: view.title,
+      });
+    } finally {
+      release();
+    }
   }
   copyText(sender: WebContents, text: string): void {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || entry.parent.isDestroyed() || sender.isDestroyed()) throw Error("Unknown plugin surface");
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.parent.isDestroyed() || sender.isDestroyed())
+      throw Error("Unknown plugin surface");
     clipboard.writeText(text);
   }
-  notification(sender: WebContents, operation: "publish" | "update", input: unknown) {
-    const entry = [...this.entries.values()].find(item => item.view.webContents === sender);
-    if (!entry || entry.parent.isDestroyed()) throw Error("Unknown plugin surface");
-    const status = this.plugins.list(entry.projectId).plugins.find(item => item.manifest.id === entry.owner);
-    if (!status?.effectiveEnabled || status.state !== "active" || !status.manifest.permissions.includes("notifications.show")) throw Error("Notification capability unavailable");
+  notification(
+    sender: WebContents,
+    operation: "publish" | "update",
+    input: unknown,
+  ) {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.parent.isDestroyed())
+      throw Error("Unknown plugin surface");
+    const status = this.plugins
+      .list(entry.projectId)
+      .plugins.find((item) => item.manifest.id === entry.owner);
+    if (
+      !status?.effectiveEnabled ||
+      status.state !== "active" ||
+      !status.manifest.permissions.includes("notifications.show")
+    )
+      throw Error("Notification capability unavailable");
     const service = this.plugins.notifications;
     if (!service) throw Error("System notifications unavailable");
-    if (operation === "publish") return service.publish(entry.owner, status.manifest.name, input as import("@modera/contracts").NotificationInput, entry.projectId);
-    const value = input as { id: string; patch: Partial<Pick<import("@modera/contracts").NotificationInput, "title" | "body" | "pending">> };
+    if (operation === "publish")
+      return service.publish(
+        entry.owner,
+        status.manifest.name,
+        input as import("@modera/contracts").NotificationInput,
+        entry.projectId,
+      );
+    const value = input as {
+      id: string;
+      patch: Partial<
+        Pick<
+          import("@modera/contracts").NotificationInput,
+          "title" | "body" | "pending"
+        >
+      >;
+    };
     return service.update(entry.owner, value.id, value.patch, entry.projectId);
   }
   disposeAll(): void {
@@ -1174,7 +2014,10 @@ export class SurfaceService {
     };
     await previous;
     try {
-      if (entry.calls >= UI_REQUESTS_PER_SECOND && Date.now() - entry.lastCall < 1000)
+      if (
+        entry.calls >= UI_REQUESTS_PER_SECOND &&
+        Date.now() - entry.lastCall < 1000
+      )
         await new Promise((resolve) =>
           setTimeout(resolve, 1000 - (Date.now() - entry.lastCall)),
         );
@@ -1196,7 +2039,8 @@ export class SurfaceService {
     entry.disposeVisibility?.();
     for (const attachment of this.attachments) attachment.close(entry);
     if (!entry.parent.isDestroyed()) {
-      if (!entry.composerFrame) entry.parent.contentView.removeChildView(entry.view);
+      if (!entry.composerFrame)
+        entry.parent.contentView.removeChildView(entry.view);
       entry.parent.webContents.send("surfaces:closed", entry.id);
     }
     const contents = entry.view.webContents;

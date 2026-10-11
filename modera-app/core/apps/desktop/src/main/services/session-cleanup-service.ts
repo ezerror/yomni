@@ -4,7 +4,11 @@ import type { ConversationService } from "./conversation-service";
 export interface SessionCleanupDelivery {
   owners(): string[];
   setPending?(owners: readonly string[]): void;
-  deliver(owner: string, event: SessionDeletedEvent, signal: AbortSignal): Promise<boolean>;
+  deliver(
+    owner: string,
+    event: SessionDeletedEvent,
+    signal: AbortSignal,
+  ): Promise<boolean>;
 }
 
 /** Durable deletion and plugin cleanup replay, independent of run execution. */
@@ -25,14 +29,19 @@ export class SessionCleanupService {
     if (this.shutdown.signal.aborted) return Promise.resolve();
     if (!this.timer) {
       this.timer = setInterval(() => {
-        void this.process().catch(error => console.warn("[Session cleanup replay]", error));
+        void this.process().catch((error) =>
+          console.warn("[Session cleanup replay]", error),
+        );
       }, 60_000);
       this.timer.unref();
     }
     return this.process();
   }
 
-  async deleteSession(sessionId: SessionId, forgetDerivedData = false): Promise<void> {
+  async deleteSession(
+    sessionId: SessionId,
+    forgetDerivedData = false,
+  ): Promise<void> {
     const owners = this.delivery?.owners() ?? [];
     let cleanupFailure: { error: unknown } | undefined;
     try {
@@ -43,10 +52,12 @@ export class SessionCleanupService {
       cleanupFailure = { error };
     }
     this.revision++;
-    owners.forEach(owner => this.pendingOwners.add(owner));
+    owners.forEach((owner) => this.pendingOwners.add(owner));
     this.delivery?.setPending?.([...this.pendingOwners]);
     this.cancelSession(sessionId);
-    void this.process().catch(error => console.warn("[Session cleanup]", error));
+    void this.process().catch((error) =>
+      console.warn("[Session cleanup]", error),
+    );
     if (cleanupFailure) throw cleanupFailure.error;
   }
 
@@ -56,14 +67,19 @@ export class SessionCleanupService {
     this.running = (async () => {
       if (!this.delivery || this.shutdown.signal.aborted) return;
       const events = await this.conversations.pendingPluginCleanups();
-      events.forEach(event => event.owners.forEach(owner => this.pendingOwners.add(owner)));
+      events.forEach((event) =>
+        event.owners.forEach((owner) => this.pendingOwners.add(owner)),
+      );
       this.delivery.setPending?.([...this.pendingOwners]);
       for (const event of events) {
         for (const owner of event.owners) {
           if (this.shutdown.signal.aborted) return;
           try {
             if (await this.delivery.deliver(owner, event, this.shutdown.signal))
-              await this.conversations.acknowledgePluginCleanup(event.sessionId as SessionId, owner);
+              await this.conversations.acknowledgePluginCleanup(
+                event.sessionId as SessionId,
+                owner,
+              );
           } catch (error) {
             console.warn("[Session cleanup delivery]", owner, error);
           }
@@ -73,14 +89,18 @@ export class SessionCleanupService {
       const remaining = await this.conversations.pendingPluginCleanups();
       if (revision === this.revision) {
         this.pendingOwners.clear();
-        remaining.forEach(event => event.owners.forEach(owner => this.pendingOwners.add(owner)));
+        remaining.forEach((event) =>
+          event.owners.forEach((owner) => this.pendingOwners.add(owner)),
+        );
         this.delivery.setPending?.([...this.pendingOwners]);
       }
     })().finally(() => {
       this.running = undefined;
       // Drain deletions that arrived after this pass captured its queue snapshot.
       if (this.revision !== startedRevision && !this.shutdown.signal.aborted)
-        void this.process().catch(error => console.warn("[Session cleanup follow-up]", error));
+        void this.process().catch((error) =>
+          console.warn("[Session cleanup follow-up]", error),
+        );
     });
     return this.running;
   }

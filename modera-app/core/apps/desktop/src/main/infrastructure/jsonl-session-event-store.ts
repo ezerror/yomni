@@ -26,7 +26,8 @@ export class JsonlSessionEventStore implements SessionEventStore {
 
   async append(event: SessionEvent): Promise<void> {
     return this.serialize(event.sessionId, async () => {
-      if (await this.deleted(event.sessionId)) throw new Error("Session event history was deleted");
+      if (await this.deleted(event.sessionId))
+        throw new Error("Session event history was deleted");
       await mkdir(this.rootPath, { recursive: true });
       await appendFile(
         this.pathFor(event.sessionId),
@@ -50,9 +51,14 @@ export class JsonlSessionEventStore implements SessionEventStore {
 
   private serialize<T>(id: SessionId, operation: () => Promise<T>): Promise<T> {
     const result = (this.queues.get(id) ?? Promise.resolve()).then(operation);
-    const settled = result.then(() => undefined, () => undefined);
+    const settled = result.then(
+      () => undefined,
+      () => undefined,
+    );
     this.queues.set(id, settled);
-    void settled.then(() => { if (this.queues.get(id) === settled) this.queues.delete(id); });
+    void settled.then(() => {
+      if (this.queues.get(id) === settled) this.queues.delete(id);
+    });
     return result;
   }
 

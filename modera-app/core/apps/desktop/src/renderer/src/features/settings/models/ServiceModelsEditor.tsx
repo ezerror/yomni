@@ -30,9 +30,7 @@ export function ServiceModelsEditor({
     catalog?.models.filter(
       (m) => m.providerId === form.providerId && m.output.includes("text"),
     ) ?? [];
-  const candidates = [
-    ...new Set([...models, ...form.availableModels]),
-  ].filter(
+  const candidates = [...new Set([...models, ...form.availableModels])].filter(
     (id) =>
       (!enabledOnly || models.includes(id)) &&
       `${id} ${known.find((m) => m.id === id)?.name ?? ""} ${form.modelConfigurations[id]?.alias ?? ""}`
@@ -48,12 +46,22 @@ export function ServiceModelsEditor({
   }
   useEffect(() => {
     if (!located) return;
-    const row = Array.from(list.current?.querySelectorAll<HTMLElement>("[data-model-id]") ?? []).find(el => el.dataset.modelId === located.id);
+    const row = Array.from(
+      list.current?.querySelectorAll<HTMLElement>("[data-model-id]") ?? [],
+    ).find((el) => el.dataset.modelId === located.id);
     row?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    row?.querySelector<HTMLButtonElement>(".mu-model-card-title")?.focus({ preventScroll: true });
+    row
+      ?.querySelector<HTMLButtonElement>(".mu-model-card-title")
+      ?.focus({ preventScroll: true });
     row?.classList.remove("model-located");
-    if (row) { void row.offsetWidth; row.classList.add("model-located"); }
-    const timer = setTimeout(() => row?.classList.remove("model-located"), 1400);
+    if (row) {
+      void row.offsetWidth;
+      row.classList.add("model-located");
+    }
+    const timer = setTimeout(
+      () => row?.classList.remove("model-located"),
+      1400,
+    );
     return () => clearTimeout(timer);
   }, [located]);
   function cancelAdd() {
@@ -87,17 +95,26 @@ export function ServiceModelsEditor({
           <p>{t("models.selectionHelp")}</p>
         </div>
         <div className="service-model-heading-actions">
-        <Button variant="quiet" size="small" ref={addTrigger} aria-expanded={adding} onClick={() => setAdding(true)}><Plus size={14} />{t("models.addModel")}</Button>
-        <Button
-          variant="quiet"
-          size="small"
-          className="service-fetch"
-          loading={editor.busy}
-          onClick={() => void editor.fetchModels()}
-        >
-          <RefreshCw size={14} />
-          {t("models.fetch")}
-        </Button>
+          <Button
+            variant="quiet"
+            size="small"
+            ref={addTrigger}
+            aria-expanded={adding}
+            onClick={() => setAdding(true)}
+          >
+            <Plus size={14} />
+            {t("models.addModel")}
+          </Button>
+          <Button
+            variant="quiet"
+            size="small"
+            className="service-fetch"
+            loading={editor.busy}
+            onClick={() => void editor.fetchModels()}
+          >
+            <RefreshCw size={14} />
+            {t("models.fetch")}
+          </Button>
         </div>
       </header>
       <div className="service-model-toolbar">
@@ -119,54 +136,91 @@ export function ServiceModelsEditor({
           <span>{models.length}</span>
         </Button>
       </div>
-      {adding && <div className="service-custom-model">
-        <div>
+      {adding && (
+        <div className="service-custom-model">
           <div>
-            <Input
-              label={t("models.customId")}
-              hideLabel
-              autoFocus
-              value={custom}
-              maxLength={200}
-              placeholder="my-model-id"
-              onChange={setCustom}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelAdd(); }
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  addCustom();
-                }
-              }}
-            />
-            <Button variant="primary" disabled={!custom.trim()} onClick={() => addCustom()}>
-              <Plus size={14} />
-              {t("models.addModel")}
-            </Button>
-            <Button variant="quiet" onClick={cancelAdd}>{t("settings.cancel")}</Button>
+            <div>
+              <Input
+                label={t("models.customId")}
+                hideLabel
+                autoFocus
+                value={custom}
+                maxLength={200}
+                placeholder="my-model-id"
+                onChange={setCustom}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cancelAdd();
+                  }
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    addCustom();
+                  }
+                }}
+              />
+              <Button
+                variant="primary"
+                disabled={!custom.trim()}
+                onClick={() => addCustom()}
+              >
+                <Plus size={14} />
+                {t("models.addModel")}
+              </Button>
+              <Button variant="quiet" onClick={cancelAdd}>
+                {t("settings.cancel")}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>}
+      )}
       <div className="service-model-list" ref={list}>
         {candidates.map((id) => (
-      <ServiceModelRow
+          <ServiceModelRow
             key={id}
             id={id}
-            catalogSupportsImages={known.find(model => model.id === id)?.input.includes("image")}
+            catalogSupportsImages={known
+              .find((model) => model.id === id)
+              ?.input.includes("image")}
             editor={editor}
             enabled={models.includes(id)}
             expanded={expanded === id}
             onToggle={(enabled) => toggle(id, enabled)}
             onExpand={() => setExpanded(expanded === id ? "" : id)}
             onRemove={() => {
-              update("availableModels", form.availableModels.filter(m => m !== id));
-              update("models", models.filter(m => m !== id).join("\n"));
+              update(
+                "availableModels",
+                form.availableModels.filter((m) => m !== id),
+              );
+              update("models", models.filter((m) => m !== id).join("\n"));
               setExpanded("");
             }}
           />
         ))}
         {!candidates.length && (
-          <div className="service-empty"><p>{t(models.length || form.availableModels.length || query ? "models.noCandidates" : "models.fetchHint")}</p>
-            {query.trim() && query.trim().length <= 200 ? <Button variant="outline" onClick={() => addCustom(query)}><Plus size={14} />{t("models.addSearchId", { id: query.trim() })}</Button> : !form.availableModels.length && !models.length && <Button variant="outline" onClick={() => setAdding(true)}><Plus size={14} />{t("models.customId")}</Button>}
+          <div className="service-empty">
+            <p>
+              {t(
+                models.length || form.availableModels.length || query
+                  ? "models.noCandidates"
+                  : "models.fetchHint",
+              )}
+            </p>
+            {query.trim() && query.trim().length <= 200 ? (
+              <Button variant="outline" onClick={() => addCustom(query)}>
+                <Plus size={14} />
+                {t("models.addSearchId", { id: query.trim() })}
+              </Button>
+            ) : (
+              !form.availableModels.length &&
+              !models.length && (
+                <Button variant="outline" onClick={() => setAdding(true)}>
+                  <Plus size={14} />
+                  {t("models.customId")}
+                </Button>
+              )
+            )}
           </div>
         )}
       </div>

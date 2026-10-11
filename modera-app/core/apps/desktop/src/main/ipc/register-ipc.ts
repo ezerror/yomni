@@ -57,7 +57,12 @@ export function registerIpc(
   const projectId = (input: unknown): string => {
     const parsed = z.string().min(1).max(80).safeParse(input);
     if (!parsed.success)
-      throw new HostError("INVALID_STATE", "project-catalog", "无效的项目标识", false);
+      throw new HostError(
+        "INVALID_STATE",
+        "project-catalog",
+        "无效的项目标识",
+        false,
+      );
     return projects.get(parsed.data).id;
   };
   ipcMain.handle("conversations:set-bookmark", (event, raw: unknown) => {
@@ -98,11 +103,13 @@ export function registerIpc(
       )
         throw new Error("Host window required");
       const input = messageDeletionSchema.parse(raw);
-      return hostIpcResult(() => conversations.previewMessageDeletion(
-        input.id as SessionId,
-        projectId(input.projectId),
-        input.messageId,
-      ));
+      return hostIpcResult(() =>
+        conversations.previewMessageDeletion(
+          input.id as SessionId,
+          projectId(input.projectId),
+          input.messageId,
+        ),
+      );
     },
   );
   ipcMain.handle("conversations:delete-message-turn", (event, raw: unknown) => {
@@ -114,12 +121,14 @@ export function registerIpc(
     const input = messageDeletionSchema
       .extend({ revision: z.string().regex(/^[a-f0-9]{64}$/) })
       .parse(raw);
-    return hostIpcResult(() => runs.deleteMessageTurn(
-      input.id as SessionId,
-      projectId(input.projectId),
-      input.messageId,
-      input.revision,
-    ));
+    return hostIpcResult(() =>
+      runs.deleteMessageTurn(
+        input.id as SessionId,
+        projectId(input.projectId),
+        input.messageId,
+        input.revision,
+      ),
+    );
   });
   ipcMain.handle("conversations:fork", (event, raw: unknown) => {
     if (
@@ -164,12 +173,14 @@ export function registerIpc(
       })
       .strict()
       .parse(raw);
-    return hostIpcResult(() => conversations.clearQueuedInputs(
-      input.id as SessionId,
-      projectId(input.projectId),
-      input.expectedIds,
-      input.expectedContents,
-    ));
+    return hostIpcResult(() =>
+      conversations.clearQueuedInputs(
+        input.id as SessionId,
+        projectId(input.projectId),
+        input.expectedIds,
+        input.expectedContents,
+      ),
+    );
   });
   ipcMain.handle(
     "conversations:change-queued-input",
@@ -192,57 +203,141 @@ export function registerIpc(
         })
         .strict()
         .parse(input);
-      return hostIpcResult(() => conversations.changeQueuedInput(
-        value.id as SessionId,
-        projectId(value.projectId),
-        value.messageId,
-        value.change,
-      ));
+      return hostIpcResult(() =>
+        conversations.changeQueuedInput(
+          value.id as SessionId,
+          projectId(value.projectId),
+          value.messageId,
+          value.change,
+        ),
+      );
     },
   );
   ipcMain.handle("conversations:list", (_event, input: unknown) =>
     hostIpcResult(() => conversations.list(projectId(input))),
   );
-  ipcMain.handle("conversations:search", (event, input: unknown) => hostIpcResult(async () => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame)
-      throw new HostError("INVALID_STATE", "conversation-search", "Conversation search requires the host window", false);
-    const request = z.object({ projectIds: z.array(z.string().min(1).max(80)).min(1).max(100), query: z.string().max(200) }).strict().parse(input);
-    const ids = [...new Set(request.projectIds.map(projectId))];
-    return searchConversations(conversations, historyIndex, ids, request.query);
-  }));
+  ipcMain.handle("conversations:search", (event, input: unknown) =>
+    hostIpcResult(async () => {
+      if (
+        !BrowserWindow.fromWebContents(event.sender) ||
+        event.senderFrame !== event.sender.mainFrame
+      )
+        throw new HostError(
+          "INVALID_STATE",
+          "conversation-search",
+          "Conversation search requires the host window",
+          false,
+        );
+      const request = z
+        .object({
+          projectIds: z.array(z.string().min(1).max(80)).min(1).max(100),
+          query: z.string().max(200),
+        })
+        .strict()
+        .parse(input);
+      const ids = [...new Set(request.projectIds.map(projectId))];
+      return searchConversations(
+        conversations,
+        historyIndex,
+        ids,
+        request.query,
+      );
+    }),
+  );
   ipcMain.handle("attachments:local-image", async (event, input: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    const value = z.object({ projectId: z.string().min(1).max(200), sessionId: z.string().uuid(), path: z.string().min(1).max(2000) }).strict().parse(input);
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    const value = z
+      .object({
+        projectId: z.string().min(1).max(200),
+        sessionId: z.string().uuid(),
+        path: z.string().min(1).max(2000),
+      })
+      .strict()
+      .parse(input);
     if (!/\.(png|jpe?g|webp|gif|bmp)$/i.test(value.path)) return null;
-    const workspace = await conversationWorkspace(projects, conversations, projectId(value.projectId), value.sessionId);
+    const workspace = await conversationWorkspace(
+      projects,
+      conversations,
+      projectId(value.projectId),
+      value.sessionId,
+    );
     if (!workspace.path) return null;
     let target: string;
     if (isAbsolute(value.path)) {
-      try { target = await imagePath(workspace.path, relative(workspace.path, value.path)); }
-      catch { target = await imageReferencePath(workspace.path, value.path); }
-    } else target = await imagePath(workspace.path, value.path.replace(/^\.\//, ""));
+      try {
+        target = await imagePath(
+          workspace.path,
+          relative(workspace.path, value.path),
+        );
+      } catch {
+        target = await imageReferencePath(workspace.path, value.path);
+      }
+    } else
+      target = await imagePath(workspace.path, value.path.replace(/^\.\//, ""));
     const handle = await open(target, "r");
     try {
       const info = await handle.stat();
       if (!info.isFile() || info.size > 25 * 1024 * 1024) return null;
-      const bytes = await readExactFile(handle, info.size, "Image changed while reading");
+      const bytes = await readExactFile(
+        handle,
+        info.size,
+        "Image changed while reading",
+      );
       const image = nativeImage.createFromBuffer(bytes);
       if (image.isEmpty()) return null;
       const size = image.getSize();
       const scale = Math.min(1, 1800 / size.width, 1400 / size.height);
-      return image.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) }).toDataURL();
-    } finally { await handle.close(); }
+      return image
+        .resize({
+          width: Math.max(1, Math.round(size.width * scale)),
+          height: Math.max(1, Math.round(size.height * scale)),
+        })
+        .toDataURL();
+    } finally {
+      await handle.close();
+    }
   });
-  ipcMain.handle("conversations:workspace", (event, input: unknown) => hostIpcResult(async () => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new HostError("INVALID_STATE", "conversation-workspace", "Conversation workspace requires the host window", false);
-    const value = z.object({ projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional() }).strict().parse(input);
-    return conversationWorkspace(projects, conversations, projectId(value.projectId), value.sessionId);
-  }));
+  ipcMain.handle("conversations:workspace", (event, input: unknown) =>
+    hostIpcResult(async () => {
+      if (
+        !BrowserWindow.fromWebContents(event.sender) ||
+        event.senderFrame !== event.sender.mainFrame
+      )
+        throw new HostError(
+          "INVALID_STATE",
+          "conversation-workspace",
+          "Conversation workspace requires the host window",
+          false,
+        );
+      const value = z
+        .object({
+          projectId: z.string().min(1).max(200),
+          sessionId: z.string().uuid().optional(),
+        })
+        .strict()
+        .parse(input);
+      return conversationWorkspace(
+        projects,
+        conversations,
+        projectId(value.projectId),
+        value.sessionId,
+      );
+    }),
+  );
   ipcMain.handle("conversations:update", (_event, input: unknown) => {
     return hostIpcResult(() => {
       const parsed = conversationUpdateSchema.safeParse(input);
       if (!parsed.success)
-        throw new HostError("INVALID_STATE", "session-update", "无效的对话更新内容", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "session-update",
+          "无效的对话更新内容",
+          false,
+        );
       const { id, patch } = parsed.data;
       return conversations.update(id as SessionId, patch as ConversationPatch);
     });
@@ -256,26 +351,45 @@ export function registerIpc(
         ])
         .safeParse(input);
       if (!request.success)
-        throw new HostError("INVALID_STATE", "session-delete", "无效的对话删除请求", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "session-delete",
+          "无效的对话删除请求",
+          false,
+        );
       await runs.deleteSession(
         request.data.id as SessionId,
         request.data.forgetDerivedData,
       );
     }),
   );
-  ipcMain.handle("conversations:create", (_event, input: unknown, options: unknown) =>
-    hostIpcResult(async () => {
-      const parsed = z.object({ hidden: z.boolean().optional() }).strict().optional().parse(options);
-      const conversation = await conversations.create(input === null ? "independent" : projectId(input), parsed?.hidden === true ? { hidden: true } : undefined);
-      await projects.ensureWorkspace(conversation.projectId, conversation.id);
-      return conversation;
-    }),
+  ipcMain.handle(
+    "conversations:create",
+    (_event, input: unknown, options: unknown) =>
+      hostIpcResult(async () => {
+        const parsed = z
+          .object({ hidden: z.boolean().optional() })
+          .strict()
+          .optional()
+          .parse(options);
+        const conversation = await conversations.create(
+          input === null ? "independent" : projectId(input),
+          parsed?.hidden === true ? { hidden: true } : undefined,
+        );
+        await projects.ensureWorkspace(conversation.projectId, conversation.id);
+        return conversation;
+      }),
   );
   ipcMain.handle("conversations:get", (_event, input: unknown) =>
     hostIpcResult(() => {
       const id = idSchema.safeParse(input);
       if (!id.success)
-        throw new HostError("INVALID_STATE", "session-read", "无效的对话标识", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "session-read",
+          "无效的对话标识",
+          false,
+        );
       return conversations.get(id.data as SessionId);
     }),
   );
@@ -321,12 +435,29 @@ export function registerIpc(
     });
   });
   handleRun("runs:start", async (event, raw: unknown) => {
-    const envelope = z.object({ input: z.unknown(), draftBinding: z.unknown().optional() }).strict().safeParse(raw);
+    const envelope = z
+      .object({ input: z.unknown(), draftBinding: z.unknown().optional() })
+      .strict()
+      .safeParse(raw);
     if (envelope.success) {
-      if (!composerStartGuard || envelope.data.draftBinding === undefined) throw new Error("Composer startup guard unavailable");
+      if (!composerStartGuard || envelope.data.draftBinding === undefined)
+        throw new Error("Composer startup guard unavailable");
       const input = startRunSchema.parse(envelope.data.input);
-      if (input.contextMode !== "compiled") throw new Error("Composer drafts require compiled native context");
-      const receipt = await composerStartGuard(event, envelope.data.draftBinding, input.projectId, undefined, async () => ({ ...await runs.start({ ...input, sessionId: input.sessionId as SessionId }), sessionId: input.sessionId }));
+      if (input.contextMode !== "compiled")
+        throw new Error("Composer drafts require compiled native context");
+      const receipt = await composerStartGuard(
+        event,
+        envelope.data.draftBinding,
+        input.projectId,
+        undefined,
+        async () => ({
+          ...(await runs.start({
+            ...input,
+            sessionId: input.sessionId as SessionId,
+          })),
+          sessionId: input.sessionId,
+        }),
+      );
       return { runId: receipt.runId as RunId };
     }
     const input = startRunSchema.parse(raw);

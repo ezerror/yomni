@@ -55,7 +55,9 @@ export function ContextUsage({
       ]
     : [];
   return (
-    <div className={`context-usage ${compacting ? "compacting" : ""} ${(percent ?? 0) >= 85 ? "near-limit" : ""}`}>
+    <div
+      className={`context-usage ${compacting ? "compacting" : ""} ${(percent ?? 0) >= 85 ? "near-limit" : ""}`}
+    >
       <button type="button" aria-label={zh ? "上下文占用" : "Context usage"}>
         <svg viewBox="0 0 32 32" aria-hidden="true">
           <circle cx="16" cy="16" r="13" className="context-track" />

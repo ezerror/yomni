@@ -1,14 +1,26 @@
-import type { ContextContribution, ContextRequest, ContextSnippet } from "@modera/contracts";
+import type {
+  ContextContribution,
+  ContextRequest,
+  ContextSnippet,
+} from "@modera/contracts";
 
 /** Owner-scoped, disposable context. Content remains historical data, never policy. */
 export class ContextRegistry {
   private readonly entries = new Map<string, readonly ContextContribution[]>();
-  constructor(private readonly available: (owner: string, projectId?: string) => boolean) {}
+  constructor(
+    private readonly available: (owner: string, projectId?: string) => boolean,
+  ) {}
 
-  register(owner: string, contributions: readonly ContextContribution[]): () => void {
-    if (this.entries.has(owner)) throw new Error(`Duplicate context owner: ${owner}`);
+  register(
+    owner: string,
+    contributions: readonly ContextContribution[],
+  ): () => void {
+    if (this.entries.has(owner))
+      throw new Error(`Duplicate context owner: ${owner}`);
     this.entries.set(owner, contributions);
-    return () => { if (this.entries.get(owner) === contributions) this.entries.delete(owner); };
+    return () => {
+      if (this.entries.get(owner) === contributions) this.entries.delete(owner);
+    };
   }
 
   async collect(request: ContextRequest): Promise<readonly ContextSnippet[]> {
@@ -20,7 +32,8 @@ export class ContextRegistry {
     for (const [owner, contributions] of this.entries) {
       if (!remaining || !this.available(owner, request.projectId)) continue;
       for (const contribution of contributions) {
-        if (!remaining || result.length >= 24 || performance.now() >= deadline) break;
+        if (!remaining || result.length >= 24 || performance.now() >= deadline)
+          break;
         request.signal.throwIfAborted();
         const controller = new AbortController();
         const abort = () => controller.abort(request.signal.reason);
@@ -28,18 +41,50 @@ export class ContextRegistry {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           const snippets = await Promise.race([
-            contribution.provide({ ...request, maxChars: remaining, signal: controller.signal }),
+            contribution.provide({
+              ...request,
+              maxChars: remaining,
+              signal: controller.signal,
+            }),
             new Promise<never>((_, reject) => {
-              timer = setTimeout(() => { controller.abort(); reject(new Error("Context timeout")); }, Math.max(1, deadline - performance.now()));
-              controller.signal.addEventListener("abort", () => reject(new Error("Context cancelled")), { once: true });
+              timer = setTimeout(
+                () => {
+                  controller.abort();
+                  reject(new Error("Context timeout"));
+                },
+                Math.max(1, deadline - performance.now()),
+              );
+              controller.signal.addEventListener(
+                "abort",
+                () => reject(new Error("Context cancelled")),
+                { once: true },
+              );
             }),
           ]);
-          if (!this.available(owner, request.projectId) || this.entries.get(owner) !== contributions) continue;
+          if (
+            !this.available(owner, request.projectId) ||
+            this.entries.get(owner) !== contributions
+          )
+            continue;
           for (const snippet of snippets) {
             if (!remaining || result.length >= 24) break;
-            if (!snippet || typeof snippet.id !== "string" || snippet.id.length > 200 || typeof snippet.text !== "string" || !snippet.text.trim()) continue;
+            if (
+              !snippet ||
+              typeof snippet.id !== "string" ||
+              snippet.id.length > 200 ||
+              typeof snippet.text !== "string" ||
+              !snippet.text.trim()
+            )
+              continue;
             const text = snippet.text.slice(0, remaining);
-            result.push({ owner, id: snippet.id, text, ...(snippet.revision === undefined ? {} : { revision: snippet.revision }) });
+            result.push({
+              owner,
+              id: snippet.id,
+              text,
+              ...(snippet.revision === undefined
+                ? {}
+                : { revision: snippet.revision }),
+            });
             remaining -= text.length;
           }
         } catch {

@@ -63,13 +63,17 @@ try {
   if (process.env.MODERA_CODEX_LIVE === "1") {
     const result = await page.evaluate(async () => {
       const [profile] = await window.modera.models.listProfiles();
-      const conversation = await window.modera.conversations.create("default").then((result) => result.value);
+      const conversation = await window.modera.conversations
+        .create("default")
+        .then((result) => result.value);
       const selection = {
         profileId: profile.id,
         model: profile.models[0],
         reasoningEffort:
           profile.modelConfigurations[profile.models[0]].reasoningEfforts[0],
-        cliReasoning: profile.modelConfigurations[profile.models[0]].cliReasoningOptions?.find(option => option.id === "medium")?.id,
+        cliReasoning: profile.modelConfigurations[
+          profile.models[0]
+        ].cliReasoningOptions?.find((option) => option.id === "medium")?.id,
       };
       async function turn(content) {
         return new Promise((resolve, reject) => {
@@ -137,14 +141,16 @@ try {
             sessionId: conversation.id,
             projectId: "default",
             selection,
-            content: "Reply with only FIRST. Do not use tools, read files, or modify anything.",
+            content:
+              "Reply with only FIRST. Do not use tools, read files, or modify anything.",
           });
           if (!startedResult.ok) throw new Error(startedResult.error.message);
           const queuedResult = await window.modera.runs.enqueue({
             runId: startedResult.value.runId,
             sessionId: conversation.id,
             projectId: "default",
-            content: "Reply with only SECOND. Do not use tools, read files, or modify anything.",
+            content:
+              "Reply with only SECOND. Do not use tools, read files, or modify anything.",
           });
           if (!queuedResult.ok) throw new Error(queuedResult.error.message);
         } catch (error) {
@@ -155,24 +161,31 @@ try {
       });
       const processEvents = [];
       const offProcess = window.modera.runs.onEvent((event) => {
-        if (event.sessionId === conversation.id &&
-            ["tool.started", "tool.finished", "model.thinking.delta"].includes(event.type))
+        if (
+          event.sessionId === conversation.id &&
+          ["tool.started", "tool.finished", "model.thinking.delta"].includes(
+            event.type,
+          )
+        )
           processEvents.push(event);
       });
       const toolAnswer = await turn(
         "Use the terminal tool to run pwd once, then reply with the working directory. Do not modify files.",
       );
       offProcess();
-      const saved = await window.modera.conversations.get(conversation.id).then((result) => result.value);
+      const saved = await window.modera.conversations
+        .get(conversation.id)
+        .then((result) => result.value);
       return {
         first,
         second,
         queued,
         toolAnswer,
-        processTypes: processEvents.map(event => event.type),
+        processTypes: processEvents.map((event) => event.type),
         savedToolCount: saved.messages.filter((m) => m.role === "tool").length,
-        assistantCount: saved.messages.filter((m) => m.role === "assistant" && !m.toolCalls?.length)
-          .length,
+        assistantCount: saved.messages.filter(
+          (m) => m.role === "assistant" && !m.toolCalls?.length,
+        ).length,
       };
     });
     expect(result.first).toContain("OK");
@@ -183,11 +196,12 @@ try {
     expect(result.processTypes).toContain("tool.started");
     expect(result.processTypes).toContain("tool.finished");
     expect(result.savedToolCount).toBeGreaterThan(0);
-    console.log("Live CLI text, queued turn, tool lifecycle and assistant persistence passed.", result.processTypes);
+    console.log(
+      "Live CLI text, queued turn, tool lifecycle and assistant persistence passed.",
+      result.processTypes,
+    );
   }
-  console.log(
-    "CLI discovery, settings persistence and chat selection passed.",
-  );
+  console.log("CLI discovery, settings persistence and chat selection passed.");
 } finally {
   await app?.close();
 }

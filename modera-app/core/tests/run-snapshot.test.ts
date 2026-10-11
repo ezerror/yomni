@@ -93,9 +93,14 @@ it("keeps tool state in the active snapshot and clears it after persistence", ()
 it("tracks concurrent native input waits and ignores stale run events", () => {
   const live = new RunLiveState();
   live.begin(snapshot);
-  const wait = (toolCallId: string, waiting: boolean, runId = snapshot.runId) => live.apply({
-    type: "run.input.wait", sessionId: snapshot.sessionId, runId, toolCallId, waiting,
-  });
+  const wait = (toolCallId: string, waiting: boolean, runId = snapshot.runId) =>
+    live.apply({
+      type: "run.input.wait",
+      sessionId: snapshot.sessionId,
+      runId,
+      toolCallId,
+      waiting,
+    });
   wait("first", true);
   wait("first", true);
   wait("second", true);
@@ -103,7 +108,11 @@ it("tracks concurrent native input waits and ignores stale run events", () => {
   expect(live.merge([snapshot])[0]?.awaitingInput).toEqual(["first", "second"]);
   wait("first", false);
   expect(live.merge([snapshot])[0]?.awaitingInput).toEqual(["second"]);
-  live.apply({ type: "run.cancelled", sessionId: snapshot.sessionId, runId: snapshot.runId });
+  live.apply({
+    type: "run.cancelled",
+    sessionId: snapshot.sessionId,
+    runId: snapshot.runId,
+  });
   expect(live.merge([snapshot])[0]?.awaitingInput).toEqual([]);
 });
 it("does not resurrect a completed task from an older list result", async () => {

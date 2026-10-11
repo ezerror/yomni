@@ -10,7 +10,10 @@ import type {
 } from "@modera/contracts";
 import type { ConversationRepository } from "../services/conversation-service";
 import { readJson, writeJson } from "./atomic-json";
-import { conversationTombstone, conversationAttachmentIds } from "../services/conversation-tombstone";
+import {
+  conversationTombstone,
+  conversationAttachmentIds,
+} from "../services/conversation-tombstone";
 
 export class JsonConversationRepository implements ConversationRepository {
   private writeQueue: Promise<void> = Promise.resolve();
@@ -18,10 +21,18 @@ export class JsonConversationRepository implements ConversationRepository {
     SessionId,
     { runId: RunId; revision: string; deleted: boolean }
   >();
-  constructor(private readonly rootPath: string,
+  constructor(
+    private readonly rootPath: string,
     private readonly purgeDeletedSession?: (id: SessionId) => Promise<void>,
-    private readonly attachmentStorage?: { validate(ids: readonly string[]): Promise<void>; remove(ids: readonly string[]): Promise<void> },
-    private readonly historyIndex?: { update(value: Conversation): Promise<void>; remove(id: string): Promise<void>; prune(ids: readonly string[]): Promise<void> },
+    private readonly attachmentStorage?: {
+      validate(ids: readonly string[]): Promise<void>;
+      remove(ids: readonly string[]): Promise<void>;
+    },
+    private readonly historyIndex?: {
+      update(value: Conversation): Promise<void>;
+      remove(id: string): Promise<void>;
+      prune(ids: readonly string[]): Promise<void>;
+    },
   ) {}
 
   async list(): Promise<readonly ConversationSummary[]> {
@@ -125,18 +136,27 @@ export class JsonConversationRepository implements ConversationRepository {
         }
       }
       await writeJson(this.indexPath(), index);
-      await this.historyIndex?.prune(index.filter(item => !item.deletedAt).map(item => item.id));
+      await this.historyIndex?.prune(
+        index.filter((item) => !item.deletedAt).map((item) => item.id),
+      );
     });
     this.writeQueue = result.catch(() => undefined);
     return result;
   }
 
   private async persist(conversation: Conversation): Promise<void> {
-    if (conversation.deletedAt) conversation = conversationTombstone(conversation);
+    if (conversation.deletedAt)
+      conversation = conversationTombstone(conversation);
     else if (this.attachmentStorage) {
       const previous = await this.get(conversation.id);
-      const existing = new Set(previous ? conversationAttachmentIds(previous) : []);
-      await this.attachmentStorage.validate(conversationAttachmentIds(conversation).filter(id => !existing.has(id)));
+      const existing = new Set(
+        previous ? conversationAttachmentIds(previous) : [],
+      );
+      await this.attachmentStorage.validate(
+        conversationAttachmentIds(conversation).filter(
+          (id) => !existing.has(id),
+        ),
+      );
     }
     if (conversation.run)
       conversation = {
@@ -159,7 +179,9 @@ export class JsonConversationRepository implements ConversationRepository {
 
   private summary(conversation: Conversation): ConversationSummary {
     return {
-      ...(conversation.delegationSource ? { delegationSource: conversation.delegationSource } : {}),
+      ...(conversation.delegationSource
+        ? { delegationSource: conversation.delegationSource }
+        : {}),
       projectId: conversation.projectId,
       ...(conversation.run
         ? {
@@ -182,7 +204,9 @@ export class JsonConversationRepository implements ConversationRepository {
       ...(conversation.archived !== undefined
         ? { archived: conversation.archived }
         : {}),
-      ...(conversation.hidden !== undefined ? { hidden: conversation.hidden } : {}),
+      ...(conversation.hidden !== undefined
+        ? { hidden: conversation.hidden }
+        : {}),
       ...(conversation.deletedAt ? { deletedAt: conversation.deletedAt } : {}),
       id: conversation.id,
       title: conversation.title,
@@ -197,23 +221,36 @@ export class JsonConversationRepository implements ConversationRepository {
     await this.purgeUnreferencedAttachments(conversation);
   }
 
-  private async purgeUnreferencedAttachments(conversation: Conversation): Promise<void> {
-    if (!this.attachmentStorage || !conversation.pendingAttachmentCleanup?.length) return;
+  private async purgeUnreferencedAttachments(
+    conversation: Conversation,
+  ): Promise<void> {
+    if (
+      !this.attachmentStorage ||
+      !conversation.pendingAttachmentCleanup?.length
+    )
+      return;
     const unreferenced = new Set(conversation.pendingAttachmentCleanup);
     // A failed cleanup may be retried after this same conversation has attached
     // one of the IDs again. Its current references are authoritative too.
     if (!conversation.deletedAt)
-      conversationAttachmentIds(conversation).forEach(id => unreferenced.delete(id));
+      conversationAttachmentIds(conversation).forEach((id) =>
+        unreferenced.delete(id),
+      );
     // All conversation commits and deletion reconciliation use the same write queue.
     // Read authoritative files, since the shared index may have been interrupted.
     for (const file of await readdir(join(this.rootPath, "conversations"))) {
       if (!/^[0-9a-f-]{36}\.json$/i.test(file)) continue;
       const other = await this.get(file.slice(0, -5) as SessionId);
       if (other && !other.deletedAt)
-        conversationAttachmentIds(other).forEach(id => unreferenced.delete(id));
+        conversationAttachmentIds(other).forEach((id) =>
+          unreferenced.delete(id),
+        );
     }
     await this.attachmentStorage.remove([...unreferenced]);
-    await writeJson(this.conversationPath(conversation.id), { ...conversation, pendingAttachmentCleanup: [] });
+    await writeJson(this.conversationPath(conversation.id), {
+      ...conversation,
+      pendingAttachmentCleanup: [],
+    });
   }
 
   private async readIndex(): Promise<ConversationSummary[]> {

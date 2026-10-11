@@ -1,8 +1,5 @@
 import { z } from "zod";
-import type {
-  PluginConfigField,
-  PluginConfigValues,
-} from "@modera/contracts";
+import type { PluginConfigField, PluginConfigValues } from "@modera/contracts";
 
 export const configSchema = z
   .record(

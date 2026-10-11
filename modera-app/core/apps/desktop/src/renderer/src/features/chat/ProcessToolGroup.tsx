@@ -17,8 +17,15 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   definitions?: readonly ToolDefinition[] | undefined;
 }) {
   const [open, setOpen] = useState(true);
-  return <ToolTimeline calls={item.calls} results={results} running={running}
-    groupOpen={open} onGroupOpenChange={setOpen}
-    autoFollow={false}
-    {...(definitions ? { definitions } : {})} />;
+  return (
+    <ToolTimeline
+      calls={item.calls}
+      results={results}
+      running={running}
+      groupOpen={open}
+      onGroupOpenChange={setOpen}
+      autoFollow={false}
+      {...(definitions ? { definitions } : {})}
+    />
+  );
 });

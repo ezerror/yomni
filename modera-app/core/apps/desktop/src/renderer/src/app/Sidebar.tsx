@@ -1,4 +1,9 @@
-import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarHeader, AnimatedSidebarItem } from "@modera/ui";
+import {
+  AnimatedSidebar,
+  AnimatedSidebarContent,
+  AnimatedSidebarHeader,
+  AnimatedSidebarItem,
+} from "@modera/ui";
 import { MessageSquarePlus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppMark } from "./AppMark";
@@ -33,28 +38,44 @@ export function Sidebar({
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
   return (
-    <AnimatedSidebar><AnimatedSidebarContent>
-      <AnimatedSidebarHeader>
-        <AppMark />
-        <span>{t("brand.name")}</span>
-        <button className="app-sidebar-search" type="button" title={t("navigation.search", { defaultValue: "搜索对话或命令" })} aria-label={t("navigation.search", { defaultValue: "搜索对话或命令" })} onClick={onSearch}><Search size={18} aria-hidden="true" /></button>
-      </AnimatedSidebarHeader>
-      <AnimatedSidebarItem active={!activeId && !settingsOpen} icon={<MessageSquarePlus size={17} />} onClick={onNew}>
-        {t("conversation.new")}
-      </AnimatedSidebarItem>
-      {projects}
-      <ConversationList
-        scopeControl={scopeControl}
-        projectLabels={projectLabels}
-        scopeLabel={scopeLabel}
-        items={items}
-        activeId={settingsOpen ? undefined : activeId}
-        archived={archived}
-        onArchiveView={onArchiveView}
-        onSelect={onSelect}
-        onUpdate={onUpdate}
-        onDelete={onDelete}
-      />
-    </AnimatedSidebarContent></AnimatedSidebar>
+    <AnimatedSidebar>
+      <AnimatedSidebarContent>
+        <AnimatedSidebarHeader>
+          <AppMark />
+          <span>{t("brand.name")}</span>
+          <button
+            className="app-sidebar-search"
+            type="button"
+            title={t("navigation.search", { defaultValue: "搜索对话或命令" })}
+            aria-label={t("navigation.search", {
+              defaultValue: "搜索对话或命令",
+            })}
+            onClick={onSearch}
+          >
+            <Search size={18} aria-hidden="true" />
+          </button>
+        </AnimatedSidebarHeader>
+        <AnimatedSidebarItem
+          active={!activeId && !settingsOpen}
+          icon={<MessageSquarePlus size={17} />}
+          onClick={onNew}
+        >
+          {t("conversation.new")}
+        </AnimatedSidebarItem>
+        {projects}
+        <ConversationList
+          scopeControl={scopeControl}
+          projectLabels={projectLabels}
+          scopeLabel={scopeLabel}
+          items={items}
+          activeId={settingsOpen ? undefined : activeId}
+          archived={archived}
+          onArchiveView={onArchiveView}
+          onSelect={onSelect}
+          onUpdate={onUpdate}
+          onDelete={onDelete}
+        />
+      </AnimatedSidebarContent>
+    </AnimatedSidebar>
   );
 }

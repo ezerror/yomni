@@ -157,36 +157,101 @@ export class ConnectionService {
     for (const adapter of this.registry.values()) adapter.close?.();
   }
   async imageConnections() {
-    return (await this.store.list()).filter(c => c.enabled && c.adapterId === "codex").map(c => ({ id: c.id, name: c.name, models: c.models }));
+    return (await this.store.list())
+      .filter((c) => c.enabled && c.adapterId === "codex")
+      .map((c) => ({ id: c.id, name: c.name, models: c.models }));
   }
-  async generateImage(input: ImageRequest, context: ToolContext, attachment?: (id: string, context: ToolContext) => Promise<Buffer>) {
-    if (!input.connectionId) throw new Error("CODEX_IMAGE_NOT_CONFIGURED: choose a Codex connection in Image generation settings / 请在生图设置中选择 Codex 连接");
+  async generateImage(
+    input: ImageRequest,
+    context: ToolContext,
+    attachment?: (id: string, context: ToolContext) => Promise<Buffer>,
+  ) {
+    if (!input.connectionId)
+      throw new Error(
+        "CODEX_IMAGE_NOT_CONFIGURED: choose a Codex connection in Image generation settings / 请在生图设置中选择 Codex 连接",
+      );
     const connection = await this.store.get(input.connectionId);
     const model = input.cliModel || connection.models[0];
-    if (!connection.enabled || connection.adapterId !== "codex" || !model || !connection.models.includes(model)) throw new Error("CODEX_IMAGE_CONNECTION_DISABLED");
+    if (
+      !connection.enabled ||
+      connection.adapterId !== "codex" ||
+      !model ||
+      !connection.models.includes(model)
+    )
+      throw new Error("CODEX_IMAGE_CONNECTION_DISABLED");
     const jobPath = join(this.store.root, "image-jobs", `${randomUUID()}.json`);
-    let trace = { connectionId: connection.id, model, sessionId: context.sessionId, toolCallId: context.toolCallId ?? "", phase: "preparing", threadId: "", turnId: "", detail: "", updatedAt: new Date().toISOString() };
-    const progress = async (phase: string, threadId: string, turnId: string, detail?: string) => {
-      trace = { ...trace, phase, threadId, turnId, detail: detail ?? trace.detail, updatedAt: new Date().toISOString() };
+    let trace = {
+      connectionId: connection.id,
+      model,
+      sessionId: context.sessionId,
+      toolCallId: context.toolCallId ?? "",
+      phase: "preparing",
+      threadId: "",
+      turnId: "",
+      detail: "",
+      updatedAt: new Date().toISOString(),
+    };
+    const progress = async (
+      phase: string,
+      threadId: string,
+      turnId: string,
+      detail?: string,
+    ) => {
+      trace = {
+        ...trace,
+        phase,
+        threadId,
+        turnId,
+        detail: detail ?? trace.detail,
+        updatedAt: new Date().toISOString(),
+      };
       await writeJson(jobPath, trace);
     };
     await progress("preparing", "", "");
     try {
-    const result = await codexImageTask(input, context, async references => this.adapter("codex").runtime(connection, {
-      projectId: context.projectId ?? "", sessionId: context.sessionId as import("@modera/contracts").SessionId, content: input.prompt,
-      selection: { profileId: connection.id, model, reasoningEffort: "medium" },
-    }, {
-      imageTask: { references, progress }, load: async () => undefined, save: async () => {},
-      approve: async () => false, approvalMode: () => "ask",
-    }), attachment);
-    await progress("completed", trace.threadId, trace.turnId);
-    return result;
+      const result = await codexImageTask(
+        input,
+        context,
+        async (references) =>
+          this.adapter("codex").runtime(
+            connection,
+            {
+              projectId: context.projectId ?? "",
+              sessionId:
+                context.sessionId as import("@modera/contracts").SessionId,
+              content: input.prompt,
+              selection: {
+                profileId: connection.id,
+                model,
+                reasoningEffort: "medium",
+              },
+            },
+            {
+              imageTask: { references, progress },
+              load: async () => undefined,
+              save: async () => {},
+              approve: async () => false,
+              approvalMode: () => "ask",
+            },
+          ),
+        attachment,
+      );
+      await progress("completed", trace.threadId, trace.turnId);
+      return result;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Codex CLI request failed";
+      const message =
+        error instanceof Error ? error.message : "Codex CLI request failed";
       const previous = trace.detail;
       const phase = trace.phase;
-      await progress(context.signal.aborted ? "cancelled" : "failed", trace.threadId, trace.turnId, message.slice(0, 1000));
-      throw new Error(`${message}\nCodex 阶段: ${phase}; 任务: ${trace.threadId || "尚未创建"}${previous ? `; CLI 错误: ${previous}` : ""}`);
+      await progress(
+        context.signal.aborted ? "cancelled" : "failed",
+        trace.threadId,
+        trace.turnId,
+        message.slice(0, 1000),
+      );
+      throw new Error(
+        `${message}\nCodex 阶段: ${phase}; 任务: ${trace.threadId || "尚未创建"}${previous ? `; CLI 错误: ${previous}` : ""}`,
+      );
     }
   }
 }

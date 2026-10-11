@@ -21,7 +21,10 @@ export interface AgentModel {
   reasoningEfforts: readonly ReasoningEffort[];
   reasoningOptions?: readonly CliReasoningOption[];
 }
-export interface CliReasoningOption { id: string; label: string }
+export interface CliReasoningOption {
+  id: string;
+  label: string;
+}
 export interface ConnectionInspection {
   connected: boolean;
   account: {
@@ -43,7 +46,12 @@ export interface ConnectionsApi {
   cancelLogin(id: string): Promise<void>;
   remove(id: string): Promise<void>;
 }
-export interface CliInstallation { adapterId: string; executable?: string; version?: string; error?: string }
+export interface CliInstallation {
+  adapterId: string;
+  executable?: string;
+  version?: string;
+  error?: string;
+}
 export interface ConnectionAdapterDescriptor {
   id: string;
   name: string;

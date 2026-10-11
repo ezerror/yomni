@@ -23,30 +23,124 @@ const request = { locale: "en", query: "" };
 it("routes only fresh, explicitly selected submissions through permissioned handlers", async () => {
   const registry = new ComposerRegistry(() => true);
   const permissions = ["runs.schedule", "runs.delegate"] as const;
-  const receipt = { sessionId: "11111111-1111-4111-8111-111111111111", runId: "22222222-2222-4222-8222-222222222222" };
-  registry.register("demo", [command({ handlesSubmit: true, requiredPermissions: permissions, submit: async () => receipt })], permissions, new AbortController().signal);
-  const input = { ...request, selection: { profileId: "model", model: "test", reasoningEffort: "medium" as const } };
-  await expect(registry.call("demo.command", "submit", input, context())).rejects.toThrow("new-conversation");
-  await expect(registry.call("demo.command", "submit", request, { ...context(), sessionId: "" })).rejects.toThrow();
-  await expect(registry.call("demo.command", "submit", input, { ...context(), sessionId: "" })).resolves.toEqual(receipt);
-  expect(() => registry.register("other", [command({ id: "other.command", handlesSubmit: true, submit: async () => receipt })], [], new AbortController().signal)).toThrow("permissions");
+  const receipt = {
+    sessionId: "11111111-1111-4111-8111-111111111111",
+    runId: "22222222-2222-4222-8222-222222222222",
+  };
+  registry.register(
+    "demo",
+    [
+      command({
+        handlesSubmit: true,
+        requiredPermissions: permissions,
+        submit: async () => receipt,
+      }),
+    ],
+    permissions,
+    new AbortController().signal,
+  );
+  const input = {
+    ...request,
+    selection: {
+      profileId: "model",
+      model: "test",
+      reasoningEffort: "medium" as const,
+    },
+  };
+  await expect(
+    registry.call("demo.command", "submit", input, context()),
+  ).rejects.toThrow("new-conversation");
+  await expect(
+    registry.call("demo.command", "submit", request, {
+      ...context(),
+      sessionId: "",
+    }),
+  ).rejects.toThrow();
+  await expect(
+    registry.call("demo.command", "submit", input, {
+      ...context(),
+      sessionId: "",
+    }),
+  ).resolves.toEqual(receipt);
+  expect(() =>
+    registry.register(
+      "other",
+      [
+        command({
+          id: "other.command",
+          handlesSubmit: true,
+          submit: async () => receipt,
+        }),
+      ],
+      [],
+      new AbortController().signal,
+    ),
+  ).toThrow("permissions");
 });
 
 it("configuration commands cannot open another contribution's configuration", async () => {
   const registry = new ComposerRegistry(() => true);
-  registry.register("demo", [command({ configurationUiId: "demo.config", execute: async () => [{ type: "configure", uiId: "foreign.config" }] })], [], new AbortController().signal);
-  await expect(registry.call("demo.command", "execute", request, context())).rejects.toThrow("Configuration UI");
+  registry.register(
+    "demo",
+    [
+      command({
+        configurationUiId: "demo.config",
+        execute: async () => [{ type: "configure", uiId: "foreign.config" }],
+      }),
+    ],
+    [],
+    new AbortController().signal,
+  );
+  await expect(
+    registry.call("demo.command", "execute", request, context()),
+  ).rejects.toThrow("Configuration UI");
 });
 
 it("resolved coverage is bounded, unique, pinned and limited to the resolving provider", async () => {
-  const consumed = { providerId: "demo.nodes", resourceId: "ancestor", revision: "body" };
+  const consumed = {
+    providerId: "demo.nodes",
+    resourceId: "ancestor",
+    revision: "body",
+  };
   let values = [consumed];
   const registry = new ComposerRegistry(() => true);
-  registry.register("demo", [{ id: "demo.nodes", title: "Nodes", kind: "mentionProvider", requiredPermissions: [], search: async () => ({ items: [] }), resolve: async () => ({ text: "graph body", revision: "graph", truncated: false, consumedReferences: values }) }], [], new AbortController().signal);
-  expect(await registry.call("demo.nodes", "resolve", request, context())).toMatchObject({ consumedReferences: [consumed] });
-  for (const invalid of [[{ ...consumed, providerId: "demo.other" }], [{ ...consumed, providerId: "foreign.nodes" }], [consumed, consumed], [{ ...consumed, revision: "" }], Array.from({ length: 1001 }, (_, i) => ({ ...consumed, resourceId: `a-${i}` }))]) {
+  registry.register(
+    "demo",
+    [
+      {
+        id: "demo.nodes",
+        title: "Nodes",
+        kind: "mentionProvider",
+        requiredPermissions: [],
+        search: async () => ({ items: [] }),
+        resolve: async () => ({
+          text: "graph body",
+          revision: "graph",
+          truncated: false,
+          consumedReferences: values,
+        }),
+      },
+    ],
+    [],
+    new AbortController().signal,
+  );
+  expect(
+    await registry.call("demo.nodes", "resolve", request, context()),
+  ).toMatchObject({ consumedReferences: [consumed] });
+  for (const invalid of [
+    [{ ...consumed, providerId: "demo.other" }],
+    [{ ...consumed, providerId: "foreign.nodes" }],
+    [consumed, consumed],
+    [{ ...consumed, revision: "" }],
+    Array.from({ length: 1001 }, (_, i) => ({
+      ...consumed,
+      resourceId: `a-${i}`,
+    })),
+  ]) {
     values = invalid;
-    await expect(registry.call("demo.nodes", "resolve", request, context())).rejects.toThrow();
+    await expect(
+      registry.call("demo.nodes", "resolve", request, context()),
+    ).rejects.toThrow();
   }
 });
 

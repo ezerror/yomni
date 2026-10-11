@@ -5,7 +5,15 @@ import { RunStatistics } from "./RunStatistics";
 
 export type RunPanelActivity = "waiting" | "generating" | "tool";
 
-export function ComposerRunPanel({ children, running, runKey, metrics, startedAt, activity, outcome }: {
+export function ComposerRunPanel({
+  children,
+  running,
+  runKey,
+  metrics,
+  startedAt,
+  activity,
+  outcome,
+}: {
   readonly children: ReactNode;
   readonly running: boolean;
   readonly runKey?: string | undefined;
@@ -15,7 +23,9 @@ export function ComposerRunPanel({ children, running, runKey, metrics, startedAt
   readonly outcome?: "completed" | "cancelled" | "failed" | undefined;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
-  const [phase, setPhase] = useState<"open" | "closing" | "hidden">(running ? "open" : "hidden");
+  const [phase, setPhase] = useState<"open" | "closing" | "hidden">(
+    running ? "open" : "hidden",
+  );
   const [retained, setRetained] = useState<RunMetrics>();
   const latest = useRef<RunMetrics>(undefined);
   const previousRun = useRef(runKey);
@@ -48,7 +58,10 @@ export function ComposerRunPanel({ children, running, runKey, metrics, startedAt
     setRetained(latest.current);
     const close = window.setTimeout(() => setPhase("closing"), 3000);
     const hide = window.setTimeout(() => setPhase("hidden"), 3480);
-    return () => { window.clearTimeout(close); window.clearTimeout(hide); };
+    return () => {
+      window.clearTimeout(close);
+      window.clearTimeout(hide);
+    };
   }, [running, runKey]);
 
   useEffect(() => {
@@ -64,35 +77,65 @@ export function ComposerRunPanel({ children, running, runKey, metrics, startedAt
     const timer = window.setInterval(() => setClock(Date.now()), 250);
     return () => window.clearInterval(timer);
   }, [running, runKey]);
-  const displayed = running && metrics ? { ...metrics, durationMs: startedAt ? Math.max(metrics.durationMs, clock - startedAt) : metrics.durationMs } : retained;
+  const displayed =
+    running && metrics
+      ? {
+          ...metrics,
+          durationMs: startedAt
+            ? Math.max(metrics.durationMs, clock - startedAt)
+            : metrics.durationMs,
+        }
+      : retained;
 
-  const status = running ? activity : finalOutcome ?? "completed";
-  const targetSpeed = displayed && displayed.durationMs > 0
-    ? displayed.usage.outputTokens / (displayed.durationMs / 1000) : 0;
+  const status = running ? activity : (finalOutcome ?? "completed");
+  const targetSpeed =
+    displayed && displayed.durationMs > 0
+      ? displayed.usage.outputTokens / (displayed.durationMs / 1000)
+      : 0;
   const speed = useSmoothedSpeed(targetSpeed, running, runKey);
   const label = t(`stats.status.${status}`);
 
   return (
-    <div className={`composer-stack${expanded ? " composer-stack-running" : ""}`}>
+    <div
+      className={`composer-stack${expanded ? " composer-stack-running" : ""}`}
+    >
       {children}
       {visible && (
-        <div className={`composer-run-panel${expanded ? "" : " composer-run-panel-closing"}`} data-status={status}>
-          <span className="composer-run-status" role="status" aria-label={label} title={label}>
+        <div
+          className={`composer-run-panel${expanded ? "" : " composer-run-panel-closing"}`}
+          data-status={status}
+        >
+          <span
+            className="composer-run-status"
+            role="status"
+            aria-label={label}
+            title={label}
+          >
             <span className="composer-run-status-dot" aria-hidden="true" />
           </span>
-          {displayed && <RunStatistics metrics={displayed} compact speedOverride={speed} />}
+          {displayed && (
+            <RunStatistics metrics={displayed} compact speedOverride={speed} />
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function useSmoothedSpeed(target: number, running: boolean, runKey?: string): number {
+function useSmoothedSpeed(
+  target: number,
+  running: boolean,
+  runKey?: string,
+): number {
   const [value, setValue] = useState(target);
   const current = useRef(target);
   const previousRun = useRef(runKey);
   useEffect(() => {
-    if (!running || previousRun.current !== runKey || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      !running ||
+      previousRun.current !== runKey ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       previousRun.current = runKey;
       current.current = target;
       setValue(target);

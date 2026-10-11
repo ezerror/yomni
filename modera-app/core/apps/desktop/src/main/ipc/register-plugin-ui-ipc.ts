@@ -48,59 +48,186 @@ export function registerPluginUiIpc(
   const roleStarts = new Map<number, AbortController>();
   const roleRequest = (input: unknown) => {
     const request = requestSchema.parse(input);
-    if (!request.projectId || request.sessionId || request.action || request.tool || request.toolCallId || request.approvalId || request.resource) throw new Error("Role tasks require a fresh project workbench request");
+    if (
+      !request.projectId ||
+      request.sessionId ||
+      request.action ||
+      request.tool ||
+      request.toolCallId ||
+      request.approvalId ||
+      request.resource
+    )
+      throw new Error("Role tasks require a fresh project workbench request");
     const project = projects.get(request.projectId);
-    const descriptor = plugins.uiList(project.id).find(item => item.id === request.id);
-    if (descriptor?.slot !== "workbench" || !descriptor.frontend || descriptor.conversationView?.placement !== "workbench" || !descriptor.conversationView.roleTasks) throw new Error("Role task workbench unavailable");
-    return { request: { id: request.id, projectId: project.id, sessionId: "", locale: request.locale }, context: { projectId: project.id, sessionId: "", runId: "user-interface" } };
+    const descriptor = plugins
+      .uiList(project.id)
+      .find((item) => item.id === request.id);
+    if (
+      descriptor?.slot !== "workbench" ||
+      !descriptor.frontend ||
+      descriptor.conversationView?.placement !== "workbench" ||
+      !descriptor.conversationView.roleTasks
+    )
+      throw new Error("Role task workbench unavailable");
+    return {
+      request: {
+        id: request.id,
+        projectId: project.id,
+        sessionId: "",
+        locale: request.locale,
+      },
+      context: {
+        projectId: project.id,
+        sessionId: "",
+        runId: "user-interface",
+      },
+    };
   };
   ipcMain.handle("plugins:role-task-catalog", (event, input: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
     const { request, context } = roleRequest(input);
-    return plugins.roleTaskCatalog(request, { ...context, signal: AbortSignal.timeout(5000) });
+    return plugins.roleTaskCatalog(request, {
+      ...context,
+      signal: AbortSignal.timeout(5000),
+    });
   });
   ipcMain.handle("plugins:role-task-start", async (event, raw: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    const value = z.object({ request: requestSchema, input: z.unknown(), draftBinding: z.unknown().optional() }).strict().parse(raw);
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    const value = z
+      .object({
+        request: requestSchema,
+        input: z.unknown(),
+        draftBinding: z.unknown().optional(),
+      })
+      .strict()
+      .parse(raw);
     const { request, context } = roleRequest(value.request);
-    if (roleStarts.has(event.sender.id)) throw new Error("Role task startup already pending");
+    if (roleStarts.has(event.sender.id))
+      throw new Error("Role task startup already pending");
     const controller = new AbortController();
     roleStarts.set(event.sender.id, controller);
     const destroyed = () => controller.abort(new Error("Host renderer closed"));
     event.sender.once("destroyed", destroyed);
     try {
-      const execute = () => plugins.startRoleTask(request, value.input as Parameters<PluginService["startRoleTask"]>[1], { ...context, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) });
+      const execute = () =>
+        plugins.startRoleTask(
+          request,
+          value.input as Parameters<PluginService["startRoleTask"]>[1],
+          {
+            ...context,
+            signal: AbortSignal.any([
+              controller.signal,
+              AbortSignal.timeout(30000),
+            ]),
+          },
+        );
       if (value.draftBinding !== undefined) {
-        if (!composerStartGuard) throw new Error("Composer startup guard unavailable");
-        if ((value.input as { contextMode?: unknown })?.contextMode !== "compiled") throw new Error("Composer drafts require compiled native context");
-        return await composerStartGuard(event, value.draftBinding, request.projectId, request.id, execute);
+        if (!composerStartGuard)
+          throw new Error("Composer startup guard unavailable");
+        if (
+          (value.input as { contextMode?: unknown })?.contextMode !== "compiled"
+        )
+          throw new Error("Composer drafts require compiled native context");
+        return await composerStartGuard(
+          event,
+          value.draftBinding,
+          request.projectId,
+          request.id,
+          execute,
+        );
       }
       return await execute();
     } finally {
       event.sender.removeListener("destroyed", destroyed);
-      if (roleStarts.get(event.sender.id) === controller) roleStarts.delete(event.sender.id);
+      if (roleStarts.get(event.sender.id) === controller)
+        roleStarts.delete(event.sender.id);
     }
   });
-  const composerCallKey = (sender: number, requestId: string) => `${sender}:${requestId}`;
+  const composerCallKey = (sender: number, requestId: string) =>
+    `${sender}:${requestId}`;
   ipcMain.handle("composer:cancel", (event, input: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    composerCalls.get(composerCallKey(event.sender.id, z.string().uuid().parse(input)))?.abort(new Error("Composer operation cancelled"));
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    composerCalls
+      .get(composerCallKey(event.sender.id, z.string().uuid().parse(input)))
+      ?.abort(new Error("Composer operation cancelled"));
   });
   ipcMain.handle("composer:list", (event, input: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    return plugins.composerList(projects.get(z.string().min(1).max(200).parse(input)).id);
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    return plugins.composerList(
+      projects.get(z.string().min(1).max(200).parse(input)).id,
+    );
   });
   ipcMain.handle("composer:call", async (event, input: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    const value = z.object({
-      projectId: z.string().min(1).max(200), sessionId: z.string().uuid().optional(),
-      requestId: z.string().uuid().optional(),
-      id: z.string().min(1).max(200), operation: z.enum(["search", "execute", "resolve", "submit"]),
-      request: z.object({ locale: z.string().max(30), query: z.string().max(1000000), selection: startRunSchema.shape.selection.optional(), attachmentIds: z.array(z.string().uuid()).max(8).optional(), contextMode: z.literal("compiled").optional(), contextInput: z.string().max(100000).optional(), cursor: z.string().max(200).optional(), resourceId: z.string().max(200).optional(), attachmentId: z.string().uuid().optional(), audio: z.object({ mimeType: z.literal("audio/wav"), base64: z.string().min(60).max(5_120_060).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict().optional(), audioSession: z.object({ id: z.string().uuid(), operation: z.enum(["chunk", "close"]), sequence: z.number().int().min(0).max(1000).optional() }).strict().optional(), audioTask: z.enum(["transcribe", "polish"]).optional() }).strict(),
-    }).strict().parse(input);
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    const value = z
+      .object({
+        projectId: z.string().min(1).max(200),
+        sessionId: z.string().uuid().optional(),
+        requestId: z.string().uuid().optional(),
+        id: z.string().min(1).max(200),
+        operation: z.enum(["search", "execute", "resolve", "submit"]),
+        request: z
+          .object({
+            locale: z.string().max(30),
+            query: z.string().max(1000000),
+            selection: startRunSchema.shape.selection.optional(),
+            attachmentIds: z.array(z.string().uuid()).max(8).optional(),
+            contextMode: z.literal("compiled").optional(),
+            contextInput: z.string().max(100000).optional(),
+            cursor: z.string().max(200).optional(),
+            resourceId: z.string().max(200).optional(),
+            attachmentId: z.string().uuid().optional(),
+            audio: z
+              .object({
+                mimeType: z.literal("audio/wav"),
+                base64: z
+                  .string()
+                  .min(60)
+                  .max(5_120_060)
+                  .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+              })
+              .strict()
+              .optional(),
+            audioSession: z
+              .object({
+                id: z.string().uuid(),
+                operation: z.enum(["chunk", "close"]),
+                sequence: z.number().int().min(0).max(1000).optional(),
+              })
+              .strict()
+              .optional(),
+            audioTask: z.enum(["transcribe", "polish"]).optional(),
+          })
+          .strict(),
+      })
+      .strict()
+      .parse(input);
     const controller = new AbortController();
-    const key = value.requestId ? composerCallKey(event.sender.id, value.requestId) : undefined;
-    if (key && composerCalls.has(key)) throw new Error("Duplicate composer request");
+    const key = value.requestId
+      ? composerCallKey(event.sender.id, value.requestId)
+      : undefined;
+    if (key && composerCalls.has(key))
+      throw new Error("Duplicate composer request");
     if (key) composerCalls.set(key, controller);
     const destroyed = () => controller.abort(new Error("Host renderer closed"));
     event.sender.once("destroyed", destroyed);
@@ -108,47 +235,120 @@ export function registerPluginUiIpc(
       const project = projects.get(value.projectId);
       let taskWorkspacePath: string | undefined;
       if (value.sessionId) {
-        const conversation = await conversations.get(value.sessionId as SessionId);
-        if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
-        if (conversation.scheduledSource?.workspace?.released) throw new Error("Task workspace was released; this conversation cannot use its composer");
+        const conversation = await conversations.get(
+          value.sessionId as SessionId,
+        );
+        if (
+          !conversation ||
+          conversation.deletedAt ||
+          conversation.projectId !== project.id
+        )
+          throw new Error("Conversation unavailable in this project");
+        if (conversation.scheduledSource?.workspace?.released)
+          throw new Error(
+            "Task workspace was released; this conversation cannot use its composer",
+          );
         taskWorkspacePath = conversation.scheduledSource?.workspace?.path;
       }
-      const workspacePath = taskWorkspacePath ?? projects.workspacePath(project.id, value.sessionId);
-      const result = await plugins.composerCall(value.id, value.operation, value.request as import("@modera/contracts").ComposerRequest, {
-        projectId: project.id, ...(workspacePath ? { workspacePath } : {}), sessionId: value.sessionId ?? "", runId: "composer", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(value.request.audio || value.operation === "submit" ? 120000 : 10000)]),
-      });
+      const workspacePath =
+        taskWorkspacePath ??
+        projects.workspacePath(project.id, value.sessionId);
+      const result = await plugins.composerCall(
+        value.id,
+        value.operation,
+        value.request as import("@modera/contracts").ComposerRequest,
+        {
+          projectId: project.id,
+          ...(workspacePath ? { workspacePath } : {}),
+          sessionId: value.sessionId ?? "",
+          runId: "composer",
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(
+              value.request.audio || value.operation === "submit"
+                ? 120000
+                : 10000,
+            ),
+          ]),
+        },
+      );
       if (value.operation === "submit" && result && "sessionId" in result) {
-        const conversation = await conversations.get(result.sessionId as SessionId);
-        const owner = plugins.composerList(project.id).find(item => item.id === value.id)?.owner;
-        if (!conversation || conversation.projectId !== project.id || conversation.scheduledSource?.owner !== owner || conversation.run?.runId !== result.runId) throw new Error("Submission receipt ownership mismatch");
+        const conversation = await conversations.get(
+          result.sessionId as SessionId,
+        );
+        const owner = plugins
+          .composerList(project.id)
+          .find((item) => item.id === value.id)?.owner;
+        if (
+          !conversation ||
+          conversation.projectId !== project.id ||
+          conversation.scheduledSource?.owner !== owner ||
+          conversation.run?.runId !== result.runId
+        )
+          throw new Error("Submission receipt ownership mismatch");
       }
       return result;
-    } finally { if (key) composerCalls.delete(key); event.sender.removeListener("destroyed", destroyed); }
+    } finally {
+      if (key) composerCalls.delete(key);
+      event.sender.removeListener("destroyed", destroyed);
+    }
   });
   ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
     plugins.uiList(projects.get(z.string().parse(id)).id),
   );
   ipcMain.handle("plugins:command-list", (event, id: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
     return plugins.commandList(projects.get(z.string().parse(id)).id);
   });
   ipcMain.handle("plugins:command-execute", async (event, input: unknown) => {
-    if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Host renderer required");
-    const value = z.object({ id: z.string().min(1).max(100), projectId: z.string(), sessionId: z.string() }).strict().parse(input);
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+    const value = z
+      .object({
+        id: z.string().min(1).max(100),
+        projectId: z.string(),
+        sessionId: z.string(),
+      })
+      .strict()
+      .parse(input);
     const project = projects.get(value.projectId);
     if (value.sessionId) {
-      const conversation = await conversations.get(value.sessionId as SessionId);
-      if (!conversation || conversation.deletedAt || conversation.projectId !== project.id) throw new Error("Conversation unavailable in this project");
+      const conversation = await conversations.get(
+        value.sessionId as SessionId,
+      );
+      if (
+        !conversation ||
+        conversation.deletedAt ||
+        conversation.projectId !== project.id
+      )
+        throw new Error("Conversation unavailable in this project");
     }
     await plugins.commandExecute(value.id, project.id, value.sessionId);
   });
   ipcMain.handle("plugins:workbenches", (_event, id: unknown) => {
     const scope = projects.get(z.string().parse(id)).id;
-    const scopes = scope === "independent" ? [scope, ...projects.snapshot().items.map(item => item.id)] : [scope];
-    const result = new Map<string, import("@modera/contracts").PluginUiDescriptor & { scopeProjectId: string }>();
-    for (const scopeProjectId of scopes) for (const item of plugins.uiList(scopeProjectId)) {
-      if (item.slot === "workbench" && !result.has(item.id)) result.set(item.id, { ...item, scopeProjectId });
-    }
+    const scopes =
+      scope === "independent"
+        ? [scope, ...projects.snapshot().items.map((item) => item.id)]
+        : [scope];
+    const result = new Map<
+      string,
+      import("@modera/contracts").PluginUiDescriptor & {
+        scopeProjectId: string;
+      }
+    >();
+    for (const scopeProjectId of scopes)
+      for (const item of plugins.uiList(scopeProjectId)) {
+        if (item.slot === "workbench" && !result.has(item.id))
+          result.set(item.id, { ...item, scopeProjectId });
+      }
     return [...result.values()];
   });
   ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
@@ -170,7 +370,11 @@ export function registerPluginUiIpc(
       .find((item) => item.id === id);
     if (
       !descriptor ||
-      !["tool.result", "tool.approval", "conversation.before-composer"].includes(descriptor.slot) ||
+      ![
+        "tool.result",
+        "tool.approval",
+        "conversation.before-composer",
+      ].includes(descriptor.slot) ||
       !descriptor.hostRenderer
     )
       throw new Error("Host renderer unavailable");
@@ -186,33 +390,80 @@ export function registerPluginUiIpc(
     const request = requestSchema.parse(input);
     if (request.projectId !== undefined) {
       const project = projects.get(request.projectId);
-      const contribution = plugins.uiList(project.id).find(item => item.id === request.id);
+      const contribution = plugins
+        .uiList(project.id)
+        .find((item) => item.id === request.id);
       const configuration = contribution?.slot === "composer.environment";
-      const projectComposer = contribution?.slot === "conversation.composer" && !!contribution.audioInput;
-      const conversationView = contribution?.slot === "workbench" && !!contribution.conversationView && !!contribution.frontend;
-      if ((!configuration && !projectComposer && contribution?.slot !== "workbench") || (request.sessionId && !conversationView) || request.tool || request.toolCallId || request.approvalId)
+      const projectComposer =
+        contribution?.slot === "conversation.composer" &&
+        !!contribution.audioInput;
+      const conversationView =
+        contribution?.slot === "workbench" &&
+        !!contribution.conversationView &&
+        !!contribution.frontend;
+      if (
+        (!configuration &&
+          !projectComposer &&
+          contribution?.slot !== "workbench") ||
+        (request.sessionId && !conversationView) ||
+        request.tool ||
+        request.toolCallId ||
+        request.approvalId
+      )
         throw new Error("Invalid project workbench request");
       if (request.sessionId) {
-        const conversation = await conversations.get(request.sessionId as SessionId);
-        if (!conversation || conversation.deletedAt || conversation.projectId !== project.id)
+        const conversation = await conversations.get(
+          request.sessionId as SessionId,
+        );
+        if (
+          !conversation ||
+          conversation.deletedAt ||
+          conversation.projectId !== project.id
+        )
           throw new Error("Conversation unavailable in this project");
       }
-      return plugins.uiRequest(request as import("@modera/contracts").PluginUiRequest, { sessionId: request.sessionId, projectId: project.id, ...(projects.workspacePath(project.id) ? { workspacePath: projects.workspacePath(project.id)! } : {}), runId: "user-interface", signal: AbortSignal.timeout(5000) });
+      return plugins.uiRequest(
+        request as import("@modera/contracts").PluginUiRequest,
+        {
+          sessionId: request.sessionId,
+          projectId: project.id,
+          ...(projects.workspacePath(project.id)
+            ? { workspacePath: projects.workspacePath(project.id)! }
+            : {}),
+          runId: "user-interface",
+          signal: AbortSignal.timeout(5000),
+        },
+      );
     }
     const conversation = await conversations.get(
       request.sessionId as SessionId,
     );
-    if (!conversation || conversation.deletedAt) throw new Error("Conversation unavailable");
+    if (!conversation || conversation.deletedAt)
+      throw new Error("Conversation unavailable");
     const project = projects.get(conversation.projectId);
     const contribution = plugins
       .uiList(project.id)
       .find((item) => item.id === request.id);
     if (contribution?.slot === "workbench" && contribution.conversationView) {
-      if (!contribution.frontend || request.tool || request.toolCallId || request.approvalId)
+      if (
+        !contribution.frontend ||
+        request.tool ||
+        request.toolCallId ||
+        request.approvalId
+      )
         throw new Error("Invalid conversation view request");
     } else if (contribution?.slot === "workbench") {
       const source = conversation.scheduledSource;
-      if (!conversation.delegateExecution || conversation.delegationSource || source?.owner !== contribution.owner || source.workbenchId !== contribution.id || source.projectId !== project.id || request.tool || request.toolCallId || request.approvalId)
+      if (
+        !conversation.delegateExecution ||
+        conversation.delegationSource ||
+        source?.owner !== contribution.owner ||
+        source.workbenchId !== contribution.id ||
+        source.projectId !== project.id ||
+        request.tool ||
+        request.toolCallId ||
+        request.approvalId
+      )
         throw new Error("Invalid task conversation workbench request");
       request.resource = source.taskId;
     }
@@ -284,7 +535,19 @@ export function registerPluginUiIpc(
       {
         sessionId: conversation.id,
         projectId: project.id,
-        ...(!conversation.scheduledSource?.workspace?.released ? { workspacePath: conversation.scheduledSource?.workspace?.path ?? await projects.ensureWorkspace(project.id, await conversations.workspaceSession(conversation.id, project.id)) } : {}),
+        ...(!conversation.scheduledSource?.workspace?.released
+          ? {
+              workspacePath:
+                conversation.scheduledSource?.workspace?.path ??
+                (await projects.ensureWorkspace(
+                  project.id,
+                  await conversations.workspaceSession(
+                    conversation.id,
+                    project.id,
+                  ),
+                )),
+            }
+          : {}),
         runId: "user-interface",
         signal: AbortSignal.timeout(5000),
       },

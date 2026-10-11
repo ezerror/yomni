@@ -152,7 +152,9 @@ export function useRunStreams(onFinished: () => Promise<void>) {
             };
             break;
         }
-        return next === current ? previous : { ...previous, [event.sessionId]: next };
+        return next === current
+          ? previous
+          : { ...previous, [event.sessionId]: next };
       });
       if (
         event.type === "run.input.queued" ||

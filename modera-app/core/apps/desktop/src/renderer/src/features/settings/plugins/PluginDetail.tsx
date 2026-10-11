@@ -63,8 +63,14 @@ export function PluginDetail({
       />
       <div className="extension-scope-note">
         <span>
-          {t(item.manifest.activationScope === "global" ? "plugins.globalManaged" : scope === "global" ? "plugins.global" : "plugins.project")} ·{" "}
-          {t(`plugins.${item.state}`)}
+          {t(
+            item.manifest.activationScope === "global"
+              ? "plugins.globalManaged"
+              : scope === "global"
+                ? "plugins.global"
+                : "plugins.project",
+          )}{" "}
+          · {t(`plugins.${item.state}`)}
         </span>
         {scope === "project" && item.manifest.activationScope !== "global" && (
           <Button
@@ -104,8 +110,12 @@ export function PluginDetail({
         skills={item.skills}
         source={t(`plugins.${item.origin}`)}
       />
-      {item.pendingGrant && <DialogNotice tone="warning">{t("plugins.pendingGrant")}</DialogNotice>}
-      {item.issues.length > 0 && <DialogNotice tone="error">{item.issues.join("; ")}</DialogNotice>}
+      {item.pendingGrant && (
+        <DialogNotice tone="warning">{t("plugins.pendingGrant")}</DialogNotice>
+      )}
+      {item.issues.length > 0 && (
+        <DialogNotice tone="error">{item.issues.join("; ")}</DialogNotice>
+      )}
       {!skill && <p className="extension-footnote">{t("plugins.warning")}</p>}
     </div>
   );

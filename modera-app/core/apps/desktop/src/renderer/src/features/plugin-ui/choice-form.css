@@ -23,8 +23,11 @@
   background: var(--surface);
 }
 .plugin-choice-form .plugin-choice-option.selected {
-  border-color: light-dark(#7296f5,var(--border-strong));
-  background: light-dark(#edf3ff,color-mix(in srgb,#edf3ff 12%,var(--surface)));
+  border-color: light-dark(#7296f5, var(--border-strong));
+  background: light-dark(
+    #edf3ff,
+    color-mix(in srgb, #edf3ff 12%, var(--surface))
+  );
 }
 .plugin-choice-form .plugin-choice-option input {
   width: 15px;

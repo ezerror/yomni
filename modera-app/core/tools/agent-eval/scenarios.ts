@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { AgentLoop } from "./runtime";
-import { ModelLimitError, ModelStreamInterruptedError, type ModelAdapter, type ModelRequest } from "@modera/contracts";
+import {
+  ModelLimitError,
+  ModelStreamInterruptedError,
+  type ModelAdapter,
+  type ModelRequest,
+} from "@modera/contracts";
 
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import type {
@@ -250,7 +255,23 @@ async function recoveryFaults() {
     for await (const _ of new AgentLoop({ model: boundedModel }).run({
       ...request,
       messages: [first],
-      recovery: (() => { let used = 0; return { limit: 1, get used() { return used; }, tryConsume() { if (used >= 1) return false; used++; return true; }, resetAfterSuccess() { used = 0; } }; })(),
+      recovery: (() => {
+        let used = 0;
+        return {
+          limit: 1,
+          get used() {
+            return used;
+          },
+          tryConsume() {
+            if (used >= 1) return false;
+            used++;
+            return true;
+          },
+          resetAfterSuccess() {
+            used = 0;
+          },
+        };
+      })(),
     })) {
       /* consume */
     }

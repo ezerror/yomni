@@ -6,10 +6,21 @@ it.each([
   ["CONFLICT", "queue.changed"],
   ["NOT_FOUND", "queue.unavailable"],
   ["INVALID_STATE", "queue.invalidState"],
-] as const)("maps typed %s queue failures without parsing text", (code, key) => {
-  expect(queueManagementErrorKey(new RemoteHostError(code, "session-queue", "opaque", false))).toBe(key);
-});
+] as const)(
+  "maps typed %s queue failures without parsing text",
+  (code, key) => {
+    expect(
+      queueManagementErrorKey(
+        new RemoteHostError(code, "session-queue", "opaque", false),
+      ),
+    ).toBe(key);
+  },
+);
 
 it("does not misclassify another domain's error", () => {
-  expect(queueManagementErrorKey(new RemoteHostError("CONFLICT", "plugin-config", "Queue changed", true))).toBeNull();
+  expect(
+    queueManagementErrorKey(
+      new RemoteHostError("CONFLICT", "plugin-config", "Queue changed", true),
+    ),
+  ).toBeNull();
 });

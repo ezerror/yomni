@@ -49,15 +49,33 @@ it("shows the call description before commands and result targets, including fai
   const call = {
     id: "c1",
     name: "any_plugin_tool",
-    input: { command: "node core/tools/models/update-catalog.mjs", description: "刷新内置 models.dev 快照" },
+    input: {
+      command: "node core/tools/models/update-catalog.mjs",
+      description: "刷新内置 models.dev 快照",
+    },
   };
   const message: ChatMessage = {
-    id: "r1", role: "tool", toolCallId: "c1", createdAt: "",
-    content: '{"error":"INVALID_ARGUMENTS: data must NOT have additional properties"}',
+    id: "r1",
+    role: "tool",
+    toolCallId: "c1",
+    createdAt: "",
+    content:
+      '{"error":"INVALID_ARGUMENTS: data must NOT have additional properties"}',
     outcome: "failed",
   };
   expect(toolTarget(call)).toBe(call.input.description);
-  expect(toolTarget(call, message, { icon: "terminal", tone: "teal", kind: "terminal", targets: ["command"] })).toBe(call.input.description);
-  expect(toolTarget(call, { ...message, content: '{"path":"output.log"}' })).toBe(call.input.description);
-  expect(toolTarget({ ...call, input: { ...call.input, description: "  " } })).toBe(call.input.command);
+  expect(
+    toolTarget(call, message, {
+      icon: "terminal",
+      tone: "teal",
+      kind: "terminal",
+      targets: ["command"],
+    }),
+  ).toBe(call.input.description);
+  expect(
+    toolTarget(call, { ...message, content: '{"path":"output.log"}' }),
+  ).toBe(call.input.description);
+  expect(
+    toolTarget({ ...call, input: { ...call.input, description: "  " } }),
+  ).toBe(call.input.command);
 });

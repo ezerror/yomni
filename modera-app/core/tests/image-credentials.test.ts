@@ -25,16 +25,39 @@ import { localData } from "../apps/desktop/src/main/plugins/local-data";
 it("routes CLI independently of secure API credentials and never falls back to API", async () => {
   state.secure = false;
   const generate = vi.fn(async () => ({ kind: "generated-image" }));
-  const api = localData("modera.imagegen", () => true, () => false, () => true, undefined, {
-    connections: async () => [{ id: "codex", name: "CLI account", models: ["cli-model"] }], generate,
-  }).imagegen!;
+  const api = localData(
+    "modera.imagegen",
+    () => true,
+    () => false,
+    () => true,
+    undefined,
+    {
+      connections: async () => [
+        { id: "codex", name: "CLI account", models: ["cli-model"] },
+      ],
+      generate,
+    },
+  ).imagegen!;
   expect(await api.status()).toMatchObject({ connections: [{ id: "codex" }] });
-  const input = { prompt: "dog", model: "gpt-image-1.5", provider: "codex-cli", connectionId: "codex" };
-  const context = { sessionId: "s", runId: "r", signal: new AbortController().signal };
-  expect(await api.generate(input, context)).toEqual({ kind: "generated-image" });
+  const input = {
+    prompt: "dog",
+    model: "gpt-image-1.5",
+    provider: "codex-cli",
+    connectionId: "codex",
+  };
+  const context = {
+    sessionId: "s",
+    runId: "r",
+    signal: new AbortController().signal,
+  };
+  expect(await api.generate(input, context)).toEqual({
+    kind: "generated-image",
+  });
   expect(generate).toHaveBeenCalledExactlyOnceWith(input, context);
   generate.mockRejectedValueOnce(new Error("CLI quota exceeded"));
-  await expect(api.generate(input, context)).rejects.toThrow("CLI quota exceeded");
+  await expect(api.generate(input, context)).rejects.toThrow(
+    "CLI quota exceeded",
+  );
   expect(generate).toHaveBeenCalledTimes(2);
 });
 beforeEach(async () => {

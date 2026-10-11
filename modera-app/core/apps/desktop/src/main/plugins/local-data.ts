@@ -12,8 +12,13 @@ export function localData(
     context: import("@modera/contracts").ToolContext,
   ) => Promise<Buffer>,
   cli?: {
-    connections(): Promise<readonly { id: string; name: string; models: readonly string[] }[]>;
-    generate(input: import("./image-generation").ImageRequest, context: import("@modera/contracts").ToolContext): Promise<unknown>;
+    connections(): Promise<
+      readonly { id: string; name: string; models: readonly string[] }[]
+    >;
+    generate(
+      input: import("./image-generation").ImageRequest,
+      context: import("@modera/contracts").ToolContext,
+    ): Promise<unknown>;
   },
 ): NonNullable<PluginContext["localData"]> {
   const check = () => {
@@ -46,7 +51,10 @@ export function localData(
                 join(app.getPath("userData"), "image-credentials.json"),
                 {},
               );
-              return { configured: !!record.key, ...(cli ? { connections: await cli.connections() } : {}) };
+              return {
+                configured: !!record.key,
+                ...(cli ? { connections: await cli.connections() } : {}),
+              };
             },
             save: async (key: string) => {
               check();
@@ -83,7 +91,8 @@ export function localData(
                 if (!cli) throw new Error("CODEX_IMAGE_UNAVAILABLE");
                 return cli.generate(input, context);
               }
-              if (input.provider && input.provider !== "openai") throw new Error("IMAGE_PROVIDER_UNSUPPORTED");
+              if (input.provider && input.provider !== "openai")
+                throw new Error("IMAGE_PROVIDER_UNSUPPORTED");
               const secure = await encryption();
               const { app, nativeImage } = await import("electron");
               const record = await readJson<{ key?: string }>(

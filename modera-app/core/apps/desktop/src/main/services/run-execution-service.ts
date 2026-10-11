@@ -45,8 +45,16 @@ export class RunExecutionService {
     private readonly terminal: Pick<RunTerminalCommitter, "complete" | "stop">,
     private readonly registry: Pick<RunRegistry, "get" | "deactivate">,
     private readonly continueQueue: (input: StartRunInput) => Promise<void>,
-    private readonly settleGoal: (input: StartRunInput, runId: RunId, complete: boolean) => Promise<import("@modera/contracts").Conversation["goal"]>,
-    private readonly continueGoal: (input: StartRunInput, runId: RunId, goal: import("@modera/contracts").Conversation["goal"]) => Promise<void>,
+    private readonly settleGoal: (
+      input: StartRunInput,
+      runId: RunId,
+      complete: boolean,
+    ) => Promise<import("@modera/contracts").Conversation["goal"]>,
+    private readonly continueGoal: (
+      input: StartRunInput,
+      runId: RunId,
+      goal: import("@modera/contracts").Conversation["goal"],
+    ) => Promise<void>,
     private readonly observeRunEnabled: boolean,
     private readonly beginChanges?: import("@modera/contracts").BeginRunChanges,
     private readonly delegation?: import("./delegation-service").DelegationService,
@@ -102,7 +110,8 @@ export class RunExecutionService {
       });
       const conversation = await this.conversations.get(input.sessionId);
       const delegate = conversation?.delegateExecution;
-      const independent = !!conversation?.scheduledSource && !conversation.delegationSource;
+      const independent =
+        !!conversation?.scheduledSource && !conversation.delegationSource;
       const loop = await this.agentResolver.resolve(
         profile,
         input,
@@ -133,13 +142,17 @@ export class RunExecutionService {
           ? {
               execution: delegate,
               independent,
-              executor: this.delegation.scopedExecutor(delegate, {
-                projectId: input.projectId,
-                sessionId: input.sessionId,
-                runId,
-                signal: controller.signal,
-                ...(workspacePath ? { workspacePath } : {}),
-              }, independent),
+              executor: this.delegation.scopedExecutor(
+                delegate,
+                {
+                  projectId: input.projectId,
+                  sessionId: input.sessionId,
+                  runId,
+                  signal: controller.signal,
+                  ...(workspacePath ? { workspacePath } : {}),
+                },
+                independent,
+              ),
             }
           : undefined,
         context.messages,
@@ -147,8 +160,12 @@ export class RunExecutionService {
       const checkpoint = (await this.conversations.get(input.sessionId))
         ?.contextCheckpoint;
       for await (const event of loop.run({
-        ...(input.workspaceGuard ? { workspaceGuard: input.workspaceGuard } : {}),
-        ...(checkpoint && !context.compiled ? { contextCheckpoint: checkpoint } : {}),
+        ...(input.workspaceGuard
+          ? { workspaceGuard: input.workspaceGuard }
+          : {}),
+        ...(checkpoint && !context.compiled
+          ? { contextCheckpoint: checkpoint }
+          : {}),
         projectId: input.projectId,
         sessionId: input.sessionId,
         runId,
@@ -159,25 +176,58 @@ export class RunExecutionService {
       })) {
         if (await projection.accept(event)) break;
         const active = this.registry.get(runId);
-        if (active && event.type === "tool-started" && this.delegation?.isInteraction(event.call.name, {
-          projectId: input.projectId, sessionId: input.sessionId, runId, signal: controller.signal,
-          ...(workspacePath ? { workspacePath } : {}),
-        })) {
+        if (
+          active &&
+          event.type === "tool-started" &&
+          this.delegation?.isInteraction(event.call.name, {
+            projectId: input.projectId,
+            sessionId: input.sessionId,
+            runId,
+            signal: controller.signal,
+            ...(workspacePath ? { workspacePath } : {}),
+          })
+        ) {
           (active.waitingForInput ??= new Set()).add(event.call.id);
-          await this.events.publish({ type: "run.input.wait", waiting: true, toolCallId: event.call.id, sessionId: input.sessionId, runId });
-        } else if (active && event.type === "tool-finished" && event.message.toolCallId && active.waitingForInput?.delete(event.message.toolCallId)) {
-          await this.events.publish({ type: "run.input.wait", waiting: false, toolCallId: event.message.toolCallId, sessionId: input.sessionId, runId });
+          await this.events.publish({
+            type: "run.input.wait",
+            waiting: true,
+            toolCallId: event.call.id,
+            sessionId: input.sessionId,
+            runId,
+          });
+        } else if (
+          active &&
+          event.type === "tool-finished" &&
+          event.message.toolCallId &&
+          active.waitingForInput?.delete(event.message.toolCallId)
+        ) {
+          await this.events.publish({
+            type: "run.input.wait",
+            waiting: false,
+            toolCallId: event.message.toolCallId,
+            sessionId: input.sessionId,
+            runId,
+          });
         }
       }
       await cliTools.finish();
       if (controller.signal.aborted)
         throw new DOMException("Aborted", "AbortError");
-      const hasGoalMarker = input.executionMode === "goal" && projection.content.trimEnd().endsWith("[[MODERA_GOAL_COMPLETE]]");
-      const goalComplete = input.executionMode === "goal" && goalCompletionSignal(projection.content);
+      const hasGoalMarker =
+        input.executionMode === "goal" &&
+        projection.content.trimEnd().endsWith("[[MODERA_GOAL_COMPLETE]]");
+      const goalComplete =
+        input.executionMode === "goal" &&
+        goalCompletionSignal(projection.content);
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
         role: "assistant",
-        content: hasGoalMarker ? projection.content.trimEnd().slice(0, -"[[MODERA_GOAL_COMPLETE]]".length).trimEnd() : projection.content,
+        content: hasGoalMarker
+          ? projection.content
+              .trimEnd()
+              .slice(0, -"[[MODERA_GOAL_COMPLETE]]".length)
+              .trimEnd()
+          : projection.content,
         createdAt: new Date().toISOString(),
         thinking: projection.thinking,
         ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
@@ -229,7 +279,9 @@ export class RunExecutionService {
           const goal = await this.settleGoal(input, runId, goalComplete);
           return () => {
             this.registry.deactivate(runId);
-            void this.continueQueue(input).then(() => this.continueGoal(input, runId, goal));
+            void this.continueQueue(input).then(() =>
+              this.continueGoal(input, runId, goal),
+            );
           };
         },
       );
@@ -284,7 +336,9 @@ export class RunExecutionService {
         ...(terminalError ? { error: terminalError } : {}),
       });
       if (input.executionMode === "goal")
-        await this.conversations.update(input.sessionId, { goalAction: "pause" }).catch(error => console.warn("[Goal pause]", error));
+        await this.conversations
+          .update(input.sessionId, { goalAction: "pause" })
+          .catch((error) => console.warn("[Goal pause]", error));
     } finally {
       this.delegation?.finishParent(runId);
       this.delegation?.settled(input.sessionId);

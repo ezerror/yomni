@@ -27,7 +27,13 @@ describe("ModelProfileRepository", () => {
     const original = await repository.save({
       name: "original",
       contextInputBudget: 96000,
-      modelBudgets: { model: { contextInputBudget: 32000, maxOutputTokens: 2048, contextWindowTokens: 64000 } },
+      modelBudgets: {
+        model: {
+          contextInputBudget: 32000,
+          maxOutputTokens: 2048,
+          contextWindowTokens: 64000,
+        },
+      },
       promptCaching: true,
       protocol: "openai-chat",
       baseUrl: "https://example.test/v1",
@@ -47,8 +53,15 @@ describe("ModelProfileRepository", () => {
     const reopened = new ModelProfileRepository(path, codec);
     expect((await reopened.resolve(copy.id)).enabled).toBe(true);
     expect((await reopened.resolve(copy.id)).contextInputBudget).toBe(96000);
-    expect((await reopened.resolve(copy.id)).modelBudgets).toEqual(original.modelBudgets);
-    await expect(reopened.save({ ...copy, modelBudgets: { model: { maxOutputTokens: -1 } } })).rejects.toThrow("Invalid model runtime budget");
+    expect((await reopened.resolve(copy.id)).modelBudgets).toEqual(
+      original.modelBudgets,
+    );
+    await expect(
+      reopened.save({
+        ...copy,
+        modelBudgets: { model: { maxOutputTokens: -1 } },
+      }),
+    ).rejects.toThrow("Invalid model runtime budget");
     const cleared = await reopened.save({ ...copy, modelBudgets: {} });
     expect(cleared.modelBudgets).toEqual({});
     await reopened.delete(original.id);

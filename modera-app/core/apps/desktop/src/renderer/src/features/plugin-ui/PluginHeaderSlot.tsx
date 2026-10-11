@@ -47,12 +47,7 @@ function HeaderItem({
     };
   }, [shown, open]);
   const Icon = item.icon === "checklist" ? ListChecks : Box;
-  if (!view)
-    return error ? (
-      <span className="plugin-view-error" >
-        !
-      </span>
-    ) : null;
+  if (!view) return error ? <span className="plugin-view-error">!</span> : null;
   if (!view.children.length && !view.badge) return null;
   return (
     <div className="plugin-header-item" ref={ref}>

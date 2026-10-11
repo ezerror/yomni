@@ -69,10 +69,7 @@ try {
     async () => (await window.modera.projects.list()).activeId,
   );
   await page.evaluate(async (failure) => {
-    const config = await window.modera.plugins.config(
-      "modera.websearch",
-      null,
-    );
+    const config = await window.modera.plugins.config("modera.websearch", null);
     await window.modera.plugins.saveConfig({
       id: "modera.websearch",
       projectId: null,
@@ -92,12 +89,13 @@ try {
       apiKey: "test-only",
     });
     for (const id of ["modera.websearch", "modera.browser"]) {
-      const ticket = await window.modera.plugins.prepareEnable(
+      const ticket = await window.modera.plugins.prepareEnable(id, null, true);
+      await window.modera.plugins.setEnabled(
         id,
         null,
         true,
+        ticket.value.token,
       );
-      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
     }
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();
@@ -129,7 +127,9 @@ try {
     );
     const states = await page.evaluate(async (projectId) => {
       const session = (
-        await window.modera.conversations.list(projectId).then((result) => result.value)
+        await window.modera.conversations
+          .list(projectId)
+          .then((result) => result.value)
       )[0];
       const request = {
         id: "modera.websearch.search-result",

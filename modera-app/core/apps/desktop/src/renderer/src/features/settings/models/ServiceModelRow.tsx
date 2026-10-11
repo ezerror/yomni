@@ -16,7 +16,16 @@ interface Props {
   onRemove(): void;
 }
 
-export function ServiceModelRow({ id, catalogSupportsImages, editor, enabled, expanded, onToggle, onExpand, onRemove }: Props) {
+export function ServiceModelRow({
+  id,
+  catalogSupportsImages,
+  editor,
+  enabled,
+  expanded,
+  onToggle,
+  onExpand,
+  onRemove,
+}: Props) {
   const { t } = useTranslation("core");
   const { form, update } = editor;
   const configuration = form.modelConfigurations[id];
@@ -51,11 +60,20 @@ export function ServiceModelRow({ id, catalogSupportsImages, editor, enabled, ex
         <ModelConfigurationFields
           value={configuration ?? {}}
           catalogSupportsImages={catalogSupportsImages}
-          onChange={(value) => update("modelConfigurations", { ...form.modelConfigurations, [id]: value })}
+          onChange={(value) =>
+            update("modelConfigurations", {
+              ...form.modelConfigurations,
+              [id]: value,
+            })
+          }
         />
       </ModelCardSection>
       <ModelCardSection title={t("settings.modelBudgets")}>
-        <ModelBudgetFields form={form} model={id} onChange={(value) => update("modelBudgets", value)} />
+        <ModelBudgetFields
+          form={form}
+          model={id}
+          onChange={(value) => update("modelBudgets", value)}
+        />
       </ModelCardSection>
     </ModelCard>
   );

@@ -16,7 +16,15 @@ if (!root) throw new Error("Renderer root element is missing");
 
 createRoot(root).render(
   <StrictMode>
-    {notificationOverlay ? <NotificationOverlay /> : <><WindowTitlebar />
-    <DesktopAppearanceProvider><App /></DesktopAppearanceProvider></>}
+    {notificationOverlay ? (
+      <NotificationOverlay />
+    ) : (
+      <>
+        <WindowTitlebar />
+        <DesktopAppearanceProvider>
+          <App />
+        </DesktopAppearanceProvider>
+      </>
+    )}
   </StrictMode>,
 );

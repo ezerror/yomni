@@ -48,29 +48,33 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
             <span className="removed">−{summary.removed}</span>
           </span>
         </div>
-        <Tooltip content={
+        <Tooltip
+          content={
             !available
               ? zh
                 ? "请启用变更记录插件后查看"
                 : "Enable the changes plugin to review"
               : undefined
-          }><button
-          className="turn-changes-review"
-          disabled={!available}
-
-          onClick={() => open()}
+          }
         >
-          {zh ? "查看变更" : "Review changes"}
-        </button></Tooltip>
+          <button
+            className="turn-changes-review"
+            disabled={!available}
+
+            onClick={() => open()}
+          >
+            {zh ? "查看变更" : "Review changes"}
+          </button>
+        </Tooltip>
       </header>
       {expanded && (
         <div className="turn-changes-files">
           {(all ? summary.files : summary.files.slice(0, 6)).map((file) => (
-            <button key={file.path}
+            <button
+              key={file.path}
 
               disabled={!available}
               onClick={() => open(file.resource ?? summary.resource)}
-
             >
               <FileTypeIcon path={file.path} />
               <span>{file.path}</span>
@@ -86,11 +90,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
                     : ""}
               </small>
               {file.unavailable ? (
-                <small
-
-                >
-                  —
-                </small>
+                <small>—</small>
               ) : (
                 <small className="turn-changes-counts">
                   <span className="added">+{file.added}</span>

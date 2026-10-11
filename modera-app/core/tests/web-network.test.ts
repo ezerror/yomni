@@ -28,11 +28,7 @@ vi.mock("node:https", async () => {
     },
   };
 });
-import {
-  publicAddress,
-  webUrl,
-  readWeb,
-} from "../packages/plugin-sdk/src/net";
+import { publicAddress, webUrl, readWeb } from "../packages/plugin-sdk/src/net";
 const server = createServer((request, response) => {
   if (request.url === "/private") {
     response.writeHead(302, { location: "http://127.0.0.1/secret" });

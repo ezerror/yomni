@@ -149,10 +149,16 @@ it("childProxyEnv returns a copy untouched in system mode", () => {
 });
 it("forwards resolved Windows system proxy to a desktop-launched CLI with no proxy environment", () => {
   setCurrentNetworkProxySettings({ mode: "system" }, "http://127.0.0.1:7897");
-  expect(childProxyEnv({ PATH: "/bin" })).toMatchObject({ PATH: "/bin", HTTPS_PROXY: "http://127.0.0.1:7897", HTTP_PROXY: "http://127.0.0.1:7897" });
+  expect(childProxyEnv({ PATH: "/bin" })).toMatchObject({
+    PATH: "/bin",
+    HTTPS_PROXY: "http://127.0.0.1:7897",
+    HTTP_PROXY: "http://127.0.0.1:7897",
+  });
   expect(currentNetworkProxySettings()).toEqual({ mode: "system" });
   setCurrentNetworkProxySettings({ mode: "direct" });
-  expect(childProxyEnv({ HTTPS_PROXY: "http://127.0.0.1:7897" }).HTTPS_PROXY).toBeUndefined();
+  expect(
+    childProxyEnv({ HTTPS_PROXY: "http://127.0.0.1:7897" }).HTTPS_PROXY,
+  ).toBeUndefined();
   setCurrentNetworkProxySettings({ mode: "system" });
 });
 

@@ -31,11 +31,21 @@ async function fixture() {
     discardDrafts: vi.fn((_projectId: string) => {}),
   };
   const plugins = { forgetProject: vi.fn(async (_projectId: string) => {}) };
-  return { projects, id, sessions, plugins, removal: new ProjectRemovalService(projects, sessions, plugins), failCatalogSave: () => { failSave = true; } };
+  return {
+    projects,
+    id,
+    sessions,
+    plugins,
+    removal: new ProjectRemovalService(projects, sessions, plugins),
+    failCatalogSave: () => {
+      failSave = true;
+    },
+  };
 }
 
 it("preserves drafts if project removal cannot be persisted", async () => {
-  const { projects, id, sessions, plugins, removal, failCatalogSave } = await fixture();
+  const { projects, id, sessions, plugins, removal, failCatalogSave } =
+    await fixture();
   failCatalogSave();
   await expect(removal.remove(id)).rejects.toThrow("catalog unavailable");
   expect(projects.get(id).id).toBe(id);
@@ -47,7 +57,7 @@ it("allows removing a project with persisted sessions without inspecting or dele
   const { projects, id, sessions, plugins, removal } = await fixture();
   sessions.hasPersistedSessions.mockResolvedValue(true);
   await removal.remove(id);
-  expect(projects.snapshot().items.map(item => item.id)).toEqual(["default"]);
+  expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
   expect(sessions.hasPersistedSessions).not.toHaveBeenCalled();
   expect(plugins.forgetProject).toHaveBeenCalledWith(id);
   expect(sessions.discardDrafts).toHaveBeenCalledWith(id);
@@ -70,7 +80,9 @@ it("keeps failed plugin cleanup pending and replays it without restoring the pro
   plugins.forgetProject.mockRejectedValueOnce(new Error("storage unavailable"));
   try {
     await removal.remove(id);
-    expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
+    expect(projects.snapshot().items.map((item) => item.id)).toEqual([
+      "default",
+    ]);
     expect(projects.pendingPluginCleanupIds()).toEqual([id]);
     await removal.replayPending();
     expect(plugins.forgetProject).toHaveBeenCalledTimes(2);
@@ -83,7 +95,8 @@ it("keeps failed plugin cleanup pending and replays it without restoring the pro
 it("preserves the builtin project protection", async () => {
   const { projects, plugins, removal } = await fixture();
   await expect(removal.remove("default")).rejects.toMatchObject({
-    code: "INVALID_STATE", source: "project-catalog",
+    code: "INVALID_STATE",
+    source: "project-catalog",
   });
   expect(projects.get("default").id).toBe("default");
   expect(plugins.forgetProject).not.toHaveBeenCalled();

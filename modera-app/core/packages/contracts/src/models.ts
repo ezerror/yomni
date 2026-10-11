@@ -115,8 +115,19 @@ export interface RunSnapshot extends RunLifecycle {
 
 export type RunEvent = RunEventPayload & { readonly eventSequence?: number };
 type RunEventPayload =
-  | { readonly type: "run.input.wait"; readonly waiting: boolean; readonly toolCallId: string; readonly sessionId: SessionId; readonly runId: RunId }
-  | { readonly type: "run.delegation.wait"; readonly waiting: boolean; readonly sessionId: SessionId; readonly runId: RunId }
+  | {
+      readonly type: "run.input.wait";
+      readonly waiting: boolean;
+      readonly toolCallId: string;
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
+  | {
+      readonly type: "run.delegation.wait";
+      readonly waiting: boolean;
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+    }
   | {
       readonly type: "model.message.phase";
       readonly phase: "commentary" | "final_answer";

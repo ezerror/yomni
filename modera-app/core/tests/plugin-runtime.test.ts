@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluginRuntime as HostPluginRuntime, type PluginSource } from "@modera/plugin-host";
+import {
+  PluginRuntime as HostPluginRuntime,
+  type PluginSource,
+} from "@modera/plugin-host";
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import type {
@@ -20,7 +23,11 @@ const tool: ToolContribution = {
   },
   execute: async (input) => input,
 };
-const source = (id: string, module: PluginModule, tools: PluginManifest["tools"] = []): PluginSource => ({
+const source = (
+  id: string,
+  module: PluginModule,
+  tools: PluginManifest["tools"] = [],
+): PluginSource => ({
   manifest: {
     apiVersion: 1,
     id,
@@ -28,6 +35,8 @@ const source = (id: string, module: PluginModule, tools: PluginManifest["tools"]
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
+    extensions: ["conversation.header"],
+    contributions: ["services", "translations"],
     tools,
   },
   load: async () => module,
@@ -40,9 +49,16 @@ const context = {
 };
 it("uses machine enablement for global plugins and revokes them globally", async () => {
   let enabled = true;
-  const runtime = new HostPluginRuntime([], (_id, projectId) => enabled && !projectId, async () => "storage");
+  const runtime = new HostPluginRuntime(
+    [],
+    (_id, projectId) => enabled && !projectId,
+    async () => "storage",
+  );
   const plugin = source("example.global", { activate: async () => ({}) });
-  runtime.add({ ...plugin, manifest: { ...plugin.manifest, activationScope: "global" } });
+  runtime.add({
+    ...plugin,
+    manifest: { ...plugin.manifest, activationScope: "global" },
+  });
   try {
     await runtime.reconcile(new Set(["example.global"]));
     expect(runtime.available("example.global", "one")).toBe(true);
@@ -50,25 +66,35 @@ it("uses machine enablement for global plugins and revokes them globally", async
     enabled = false;
     await runtime.reconcile(new Set());
     expect(runtime.available("example.global", "one")).toBe(false);
-  } finally { await runtime.close(); }
+  } finally {
+    await runtime.close();
+  }
 });
 it("continues plugin cleanup when one extension disposer fails", async () => {
   const cleanup: string[] = [];
   const runtime = new HostPluginRuntime(
-    [{
-      activate(entry) {
-        entry.disposers.push(() => cleanup.push("first"));
-        entry.disposers.push(() => { throw new Error("cleanup failed"); });
-        entry.disposers.push(() => cleanup.push("last"));
+    [
+      {
+        activate(entry) {
+          entry.disposers.push(() => cleanup.push("first"));
+          entry.disposers.push(() => {
+            throw new Error("cleanup failed");
+          });
+          entry.disposers.push(() => cleanup.push("last"));
+        },
       },
-    }],
+    ],
     () => true,
     async () => "storage",
   );
-  runtime.add(source("example.cleanup", {
-    activate: async () => ({}),
-    deactivate: async () => { cleanup.push("deactivate"); },
-  }));
+  runtime.add(
+    source("example.cleanup", {
+      activate: async () => ({}),
+      deactivate: async () => {
+        cleanup.push("deactivate");
+      },
+    }),
+  );
   await runtime.reconcile(new Set(["example.cleanup"]));
   await runtime.reconcile(new Set());
   expect(cleanup).toEqual(["last", "first", "deactivate"]);
@@ -83,15 +109,26 @@ it("rolls back extension registrations when adding a plugin fails", () => {
   const runtime = new HostPluginRuntime(
     [
       {
-        add(entry) { registered.add(entry.source.manifest.id); },
-        remove(id) { registered.delete(id); removed.push(id); },
+        add(entry) {
+          registered.add(entry.source.manifest.id);
+        },
+        remove(id) {
+          registered.delete(id);
+          removed.push(id);
+        },
       },
-      { add() { throw new Error("adapter unavailable"); } },
+      {
+        add() {
+          throw new Error("adapter unavailable");
+        },
+      },
     ],
     () => true,
     async () => "storage",
   );
-  const candidate = source("example.add-rollback", { activate: async () => ({}) });
+  const candidate = source("example.add-rollback", {
+    activate: async () => ({}),
+  });
   expect(() => runtime.add(candidate)).toThrow("adapter unavailable");
   expect(runtime.list()).toEqual([]);
   expect(registered.size).toBe(0);
@@ -102,17 +139,31 @@ it("retries only failed extension removals without abandoning the runtime entry"
   let fail = true;
   const runtime = new HostPluginRuntime(
     [
-      { remove() { removed.push("first"); } },
-      { remove() { removed.push("second"); if (fail) throw new Error("adapter cleanup unavailable"); } },
-      { remove() { removed.push("third"); } },
+      {
+        remove() {
+          removed.push("first");
+        },
+      },
+      {
+        remove() {
+          removed.push("second");
+          if (fail) throw new Error("adapter cleanup unavailable");
+        },
+      },
+      {
+        remove() {
+          removed.push("third");
+        },
+      },
     ],
     () => true,
     async () => "storage",
   );
   runtime.add(source("example.remove-retry", { activate: async () => ({}) }));
   await runtime.reconcile(new Set(["example.remove-retry"]));
-  await expect(runtime.remove("example.remove-retry"))
-    .rejects.toThrow("adapter cleanup unavailable");
+  await expect(runtime.remove("example.remove-retry")).rejects.toThrow(
+    "adapter cleanup unavailable",
+  );
   expect(removed).toEqual(["first", "second", "third"]);
   expect(runtime.list()[0]).toMatchObject({ state: "error" });
   fail = false;
@@ -125,8 +176,26 @@ it("rejects overlapping plugin context capabilities instead of silently overridi
   const activate = vi.fn(async () => ({}));
   const runtime = new HostPluginRuntime(
     [
-      { context: () => ({ notifications: { onAction: vi.fn(), publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: true }) } }) },
-      { context: () => ({ notifications: { onAction: vi.fn(), publish: vi.fn(), update: vi.fn(), show: async () => ({ supported: false }) } }) },
+      {
+        context: () => ({
+          notifications: {
+            onAction: vi.fn(),
+            publish: vi.fn(),
+            update: vi.fn(),
+            show: async () => ({ supported: true }),
+          },
+        }),
+      },
+      {
+        context: () => ({
+          notifications: {
+            onAction: vi.fn(),
+            publish: vi.fn(),
+            update: vi.fn(),
+            show: async () => ({ supported: false }),
+          },
+        }),
+      },
     ],
     () => true,
     async () => "storage",
@@ -134,7 +203,10 @@ it("rejects overlapping plugin context capabilities instead of silently overridi
   runtime.add(source("example.context-collision", { activate }));
   await runtime.reconcile(new Set(["example.context-collision"]));
   expect(activate).not.toHaveBeenCalled();
-  expect(runtime.list()[0]).toMatchObject({ state: "error", error: expect.stringContaining("capability collision: notifications") });
+  expect(runtime.list()[0]).toMatchObject({
+    state: "error",
+    error: expect.stringContaining("capability collision: notifications"),
+  });
 });
 
 it("rejects extensions that try to supply host-owned context fields", async () => {
@@ -147,20 +219,29 @@ it("rejects extensions that try to supply host-owned context fields", async () =
   runtime.add(source("example.reserved-context", { activate }));
   await runtime.reconcile(new Set(["example.reserved-context"]));
   expect(activate).not.toHaveBeenCalled();
-  expect(runtime.list()[0]).toMatchObject({ state: "error", error: expect.stringContaining("capability collision: signal") });
+  expect(runtime.list()[0]).toMatchObject({
+    state: "error",
+    error: expect.stringContaining("capability collision: signal"),
+  });
 });
 
 it("requires one owner for each plugin contribution key", () => {
-  expect(() => new HostPluginRuntime(
-    [{ contributionKeys: ["custom"] }, { contributionKeys: ["custom"] }],
-    () => true,
-    async () => "storage",
-  )).toThrow("Plugin contribution ownership collision: custom");
-  expect(() => new HostPluginRuntime(
-    [{ contributionKeys: ["services"] }],
-    () => true,
-    async () => "storage",
-  )).toThrow("Plugin contribution ownership collision: services");
+  expect(
+    () =>
+      new HostPluginRuntime(
+        [{ contributionKeys: ["custom"] }, { contributionKeys: ["custom"] }],
+        () => true,
+        async () => "storage",
+      ),
+  ).toThrow("Plugin contribution ownership collision: custom");
+  expect(
+    () =>
+      new HostPluginRuntime(
+        [{ contributionKeys: ["services"] }],
+        () => true,
+        async () => "storage",
+      ),
+  ).toThrow("Plugin contribution ownership collision: services");
 });
 it("does not let UI context adapters replace host fields or one another", async () => {
   const render = vi.fn(async () => ({ title: "Safe", children: [] }));
@@ -169,52 +250,95 @@ it("does not let UI context adapters replace host fields or one another", async 
     () => true,
     async () => "storage",
   );
-  runtime.add(source("example.ui-context", {
-    activate: async () => ({ ui: [{
-      id: "example.ui-context.card",
-      slot: "conversation.header",
-      requiredPermissions: [],
-      render,
-    }] }),
-  }));
+  runtime.add(
+    source("example.ui-context", {
+      activate: async () => ({
+        ui: [
+          {
+            id: "example.ui-context.card",
+            slot: "conversation.header",
+            requiredPermissions: [],
+            render,
+          },
+        ],
+      }),
+    }),
+  );
   await runtime.reconcile(new Set(["example.ui-context"]));
-  await expect(runtime.ui.request({ id: "example.ui-context.card", sessionId: "s", locale: "en" }, context))
-    .rejects.toThrow("Plugin UI context capability collision: signal");
+  await expect(
+    runtime.ui.request(
+      { id: "example.ui-context.card", sessionId: "s", locale: "en" },
+      context,
+    ),
+  ).rejects.toThrow("Plugin UI context capability collision: signal");
   expect(render).not.toHaveBeenCalled();
   await runtime.close();
 
   const overlapping = new HostPluginRuntime(
-    [{ contextData: () => ({ toolVersions: {} }) }, { contextData: () => ({ toolVersions: {} }) }],
+    [
+      { contextData: () => ({ toolVersions: {} }) },
+      { contextData: () => ({ toolVersions: {} }) },
+    ],
     () => true,
     async () => "storage",
   );
-  overlapping.add(source("example.ui-overlap", {
-    activate: async () => ({ ui: [{
-      id: "example.ui-overlap.card",
-      slot: "conversation.header",
-      requiredPermissions: [],
-      render,
-    }] }),
-  }));
+  overlapping.add(
+    source("example.ui-overlap", {
+      activate: async () => ({
+        ui: [
+          {
+            id: "example.ui-overlap.card",
+            slot: "conversation.header",
+            requiredPermissions: [],
+            render,
+          },
+        ],
+      }),
+    }),
+  );
   await overlapping.reconcile(new Set(["example.ui-overlap"]));
-  await expect(overlapping.ui.request({ id: "example.ui-overlap.card", sessionId: "s", locale: "en" }, context))
-    .rejects.toThrow("Plugin UI context capability collision: toolVersions");
+  await expect(
+    overlapping.ui.request(
+      { id: "example.ui-overlap.card", sessionId: "s", locale: "en" },
+      context,
+    ),
+  ).rejects.toThrow("Plugin UI context capability collision: toolVersions");
   await overlapping.close();
 });
 it("revokes long-lived project resources on scope disable and renews them on re-enable", async () => {
   let enabled = true;
-  let scopeSignal: NonNullable<import("@modera/contracts").PluginContext["scopeSignal"]>;
-  const runtime = new PluginRuntime(new ToolRegistry(), (_id, project) => project !== "p" || enabled, async () => "storage");
-  runtime.add(source("example.scoped", { activate: async (host) => { scopeSignal = host.scopeSignal!; } }));
+  let scopeSignal: NonNullable<
+    import("@modera/contracts").PluginContext["scopeSignal"]
+  >;
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    (_id, project) => project !== "p" || enabled,
+    async () => "storage",
+  );
+  runtime.add(
+    source("example.scoped", {
+      activate: async (host) => {
+        scopeSignal = host.scopeSignal!;
+      },
+    }),
+  );
   await runtime.reconcile(new Set(["example.scoped"]));
-  const first = scopeSignal!("p"), other = scopeSignal!("other");
+  const first = scopeSignal!("p"),
+    other = scopeSignal!("other");
   expect(first.aborted).toBe(false);
-  enabled = false; await runtime.reconcile(new Set(["example.scoped"]));
-  expect(first.aborted).toBe(true); expect(other.aborted).toBe(false);
+  enabled = false;
+  await runtime.reconcile(new Set(["example.scoped"]));
+  expect(first.aborted).toBe(true);
+  expect(other.aborted).toBe(false);
   expect(() => scopeSignal!("p")).toThrow("DISABLED");
-  enabled = true; await runtime.reconcile(new Set(["example.scoped"]));
-  const next = scopeSignal!("p"); expect(next).not.toBe(first); expect(next.aborted).toBe(false);
-  await runtime.close(); expect(next.aborted).toBe(true); expect(other.aborted).toBe(true);
+  enabled = true;
+  await runtime.reconcile(new Set(["example.scoped"]));
+  const next = scopeSignal!("p");
+  expect(next).not.toBe(first);
+  expect(next.aborted).toBe(false);
+  await runtime.close();
+  expect(next.aborted).toBe(true);
+  expect(other.aborted).toBe(true);
 });
 /** Same as `source`, with manifest overrides for the service channel tests. */
 const plugin = (
@@ -228,9 +352,10 @@ const plugin = (
 const service = (
   apiVersion: number,
   requiredPermissions: PluginManifest["permissions"] = [],
-  call: (input: unknown, context: ServiceCallContext) => Promise<unknown> = async (
-    input,
-  ) => input,
+  call: (
+    input: unknown,
+    context: ServiceCallContext,
+  ) => Promise<unknown> = async (input) => input,
 ) => ({
   apiVersion,
   methods: {
@@ -243,13 +368,39 @@ const service = (
 describe("PluginRuntime", () => {
   it("rejects tools whose activated definitions differ from the manifest", async () => {
     const registry = new ToolRegistry();
-    const runtime = new PluginRuntime(registry, () => true, async () => "storage");
-    runtime.add(source("example.changed", {
-      activate: async () => ({ tools: [{ ...tool, definition: { ...tool.definition, description: "Changed" } }] }),
-    }, [tool.definition]));
-    runtime.add(source("example.hidden", { activate: async () => ({ tools: [tool] }) }));
+    const runtime = new PluginRuntime(
+      registry,
+      () => true,
+      async () => "storage",
+    );
+    runtime.add(
+      source(
+        "example.changed",
+        {
+          activate: async () => ({
+            tools: [
+              {
+                ...tool,
+                definition: { ...tool.definition, description: "Changed" },
+              },
+            ],
+          }),
+        },
+        [tool.definition],
+      ),
+    );
+    runtime.add(
+      source("example.hidden", { activate: async () => ({ tools: [tool] }) }),
+    );
     await runtime.reconcile(new Set(["example.changed", "example.hidden"]));
-    expect(runtime.list().every((entry) => entry.error?.includes("differ from manifest"))).toBe(true);
+    expect(
+      runtime.list().find((entry) => entry.manifest.id === "example.changed")
+        ?.error,
+    ).toContain("differ from manifest");
+    expect(
+      runtime.list().find((entry) => entry.manifest.id === "example.hidden")
+        ?.error,
+    ).toContain("Undeclared contribution: tools");
     expect(registry.entries()).toHaveLength(0);
   });
   it("loads lazily, applies project scope, and disposes tools and translations", async () => {
@@ -270,7 +421,9 @@ describe("PluginRuntime", () => {
       async () => "storage",
     );
     runtime.add({
-      ...source("example.echo", { activate: async () => {} }, [tool.definition]),
+      ...source("example.echo", { activate: async () => {} }, [
+        tool.definition,
+      ]),
       load,
     });
     expect(load).not.toHaveBeenCalled();
@@ -359,11 +512,15 @@ describe("PluginRuntime", () => {
       async () => "storage",
     );
     runtime.add(
-      source("example.echo", {
-        activate: async () => ({
-          tools: [{ ...tool, execute: async () => new Promise(() => {}) }],
-        }),
-      }, [tool.definition]),
+      source(
+        "example.echo",
+        {
+          activate: async () => ({
+            tools: [{ ...tool, execute: async () => new Promise(() => {}) }],
+          }),
+        },
+        [tool.definition],
+      ),
     );
     await runtime.reconcile(new Set(["example.echo"]));
     const executor = new ToolExecutor(registry, async () => true);
@@ -463,11 +620,14 @@ describe("PluginRuntime", () => {
       "Missing service",
     );
     expect(
-      await error({}, {
-        activate: async () => ({
-          services: { "example.provider.recall": service(2) },
-        }),
-      }),
+      await error(
+        {},
+        {
+          activate: async () => ({
+            services: { "example.provider.recall": service(2) },
+          }),
+        },
+      ),
     ).toContain("requires apiVersion 1, provider offers 2");
     expect(
       await error(
@@ -489,8 +649,12 @@ describe("PluginRuntime", () => {
       async () => "storage",
     );
     let handles: Readonly<Record<string, ServiceHandle>> | undefined = {
-      placeholder: { apiVersion: 0, call: async () => undefined,
-        stream: async function* () {}, subscribe: async function* () {} },
+      placeholder: {
+        apiVersion: 0,
+        call: async () => undefined,
+        stream: async function* () {},
+        subscribe: async function* () {},
+      },
     };
     runtime.add(
       plugin(
@@ -500,7 +664,9 @@ describe("PluginRuntime", () => {
             handles = context.services;
           },
         },
-        { consumes: { "example.absent.svc": { apiVersion: 1, optional: true } } },
+        {
+          consumes: { "example.absent.svc": { apiVersion: 1, optional: true } },
+        },
       ),
     );
     await runtime.reconcile(new Set(["example.consumer"]));
@@ -545,7 +711,8 @@ describe("PluginRuntime", () => {
     expect(handles!["example.provider.recall"]).toBeDefined();
     await runtime.reconcile(new Set(["example.consumer"]));
     expect(
-      runtime.list().find((item) => item.manifest.id === "example.consumer")?.state,
+      runtime.list().find((item) => item.manifest.id === "example.consumer")
+        ?.state,
     ).toBe("active");
     await expect(
       handles!["example.provider.recall"]!.call("run", {}),

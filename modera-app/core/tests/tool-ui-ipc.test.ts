@@ -14,36 +14,103 @@ it("allows project environment slots without allocating a conversation or requir
   const render = vi.fn(async () => ({ title: "Environment", children: [] }));
   const getConversation = vi.fn();
   const request = registerPluginUiIpc(
-    { uiList: () => [{ id: "environment.config", slot: "composer.environment", owner: "environment" }], uiRequest: render, onUiChanged() {} } as unknown as PluginService,
-    { get: (id: string) => ({ id }), workspacePath: () => "D:/project" } as unknown as ProjectService,
+    {
+      uiList: () => [
+        {
+          id: "environment.config",
+          slot: "composer.environment",
+          owner: "environment",
+        },
+      ],
+      uiRequest: render,
+      onUiChanged() {},
+    } as unknown as PluginService,
+    {
+      get: (id: string) => ({ id }),
+      workspacePath: () => "D:/project",
+    } as unknown as ProjectService,
     { get: getConversation } as unknown as ConversationService,
     { list: () => [] } as unknown as ApprovalService,
     {} as ToolExecutor,
   );
-  const input = { id: "environment.config", projectId: "project", sessionId: "", locale: "zh-CN" };
+  const input = {
+    id: "environment.config",
+    projectId: "project",
+    sessionId: "",
+    locale: "zh-CN",
+  };
   await request(input);
   expect(render).toHaveBeenCalledOnce();
   expect(getConversation).not.toHaveBeenCalled();
-  await expect(request({ ...input, sessionId: "11111111-1111-4111-8111-111111111111" })).rejects.toThrow("Invalid project workbench");
+  await expect(
+    request({ ...input, sessionId: "11111111-1111-4111-8111-111111111111" }),
+  ).rejects.toThrow("Invalid project workbench");
 });
 it("task conversation workbenches use the persisted owner, project and task identity", async () => {
   const sessionId = "11111111-1111-4111-8111-111111111111";
-  const source = {owner: "plugin", workbenchId: "plugin.board", taskId: "actual-task", projectId: "actual-project"};
-  let conversation: Record<string, unknown> = {id: sessionId, projectId: source.projectId, scheduledSource: source, delegateExecution: {}};
-  const render = vi.fn(async () => ({title: "Task", children: []}));
+  const source = {
+    owner: "plugin",
+    workbenchId: "plugin.board",
+    taskId: "actual-task",
+    projectId: "actual-project",
+  };
+  let conversation: Record<string, unknown> = {
+    id: sessionId,
+    projectId: source.projectId,
+    scheduledSource: source,
+    delegateExecution: {},
+  };
+  const render = vi.fn(async () => ({ title: "Task", children: [] }));
   const request = registerPluginUiIpc(
-    {composerList: () => [], uiList: () => [{id: "plugin.board", slot: "workbench", owner: "plugin"}], uiRequest: render, onUiChanged: () => {}} as unknown as PluginService,
-    {get: (id: string) => ({id}), ensureWorkspace: async () => "D:/actual-project", workspacePath: () => "D:/actual-project"} as unknown as ProjectService,
-    {get: async () => conversation, workspaceSession: async () => sessionId} as unknown as ConversationService,
-    {list: () => []} as unknown as ApprovalService,
+    {
+      composerList: () => [],
+      uiList: () => [
+        { id: "plugin.board", slot: "workbench", owner: "plugin" },
+      ],
+      uiRequest: render,
+      onUiChanged: () => {},
+    } as unknown as PluginService,
+    {
+      get: (id: string) => ({ id }),
+      ensureWorkspace: async () => "D:/actual-project",
+      workspacePath: () => "D:/actual-project",
+    } as unknown as ProjectService,
+    {
+      get: async () => conversation,
+      workspaceSession: async () => sessionId,
+    } as unknown as ConversationService,
+    { list: () => [] } as unknown as ApprovalService,
     {} as ToolExecutor,
   );
-  const input = {id: "plugin.board", sessionId, locale: "en", resource: "forged-task"};
+  const input = {
+    id: "plugin.board",
+    sessionId,
+    locale: "en",
+    resource: "forged-task",
+  };
   await request(input);
-  expect(render).toHaveBeenLastCalledWith(expect.objectContaining({resource: source.taskId}), expect.objectContaining({projectId: source.projectId, sessionId}));
-  await expect(request({...input, projectId: "foreign-project"})).rejects.toThrow("Invalid project workbench");
-  for (const patch of [{delegateExecution: undefined}, {delegationSource: {parentSessionId: "parent"}}, {scheduledSource: {...source, owner: "foreign"}}, {scheduledSource: {...source, workbenchId: "foreign.board"}}, {scheduledSource: {...source, projectId: "foreign-project"}}, {scheduledSource: undefined}]) {
-    conversation = {id: sessionId, projectId: source.projectId, scheduledSource: source, delegateExecution: {}, ...patch};
+  expect(render).toHaveBeenLastCalledWith(
+    expect.objectContaining({ resource: source.taskId }),
+    expect.objectContaining({ projectId: source.projectId, sessionId }),
+  );
+  await expect(
+    request({ ...input, projectId: "foreign-project" }),
+  ).rejects.toThrow("Invalid project workbench");
+  for (const patch of [
+    { delegateExecution: undefined },
+    { delegationSource: { parentSessionId: "parent" } },
+    { scheduledSource: { ...source, owner: "foreign" } },
+    { scheduledSource: { ...source, workbenchId: "foreign.board" } },
+    { scheduledSource: { ...source, projectId: "foreign-project" } },
+    { scheduledSource: undefined },
+  ]) {
+    conversation = {
+      id: sessionId,
+      projectId: source.projectId,
+      scheduledSource: source,
+      delegateExecution: {},
+      ...patch,
+    };
     await expect(request(input)).rejects.toThrow("Invalid task conversation");
   }
   expect(render).toHaveBeenCalledTimes(1);
@@ -74,7 +141,22 @@ it("handles streamed/persisting/failed results without trusting renderer data or
       workspacePath: () => "D:/fixture",
     } as unknown as ProjectService,
     {
-      get: async () => ({ id: sessionId, projectId: "p", messages, ...(taskWorkspacePath ? { scheduledSource: { owner: "plugin", taskId: "task", workbenchId: "plugin.board", projectId: "p", workspace: { kind: "git-worktree", path: taskWorkspacePath } } } : {}) }),
+      get: async () => ({
+        id: sessionId,
+        projectId: "p",
+        messages,
+        ...(taskWorkspacePath
+          ? {
+              scheduledSource: {
+                owner: "plugin",
+                taskId: "task",
+                workbenchId: "plugin.board",
+                projectId: "p",
+                workspace: { kind: "git-worktree", path: taskWorkspacePath },
+              },
+            }
+          : {}),
+      }),
       workspaceSession: async (id: SessionId) => id,
     } as unknown as ConversationService,
     { list: () => [] } as unknown as ApprovalService,

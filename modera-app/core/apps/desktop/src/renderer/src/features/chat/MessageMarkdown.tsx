@@ -4,10 +4,24 @@ import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
-const components = { a: PreviewLink, pre: MarkdownCode, table: MarkdownTable, img: MarkdownImage,
-  code: ({ children, className }: { children?: React.ReactNode; className?: string | undefined }) => {
+const components = {
+  a: PreviewLink,
+  pre: MarkdownCode,
+  table: MarkdownTable,
+  img: MarkdownImage,
+  code: ({
+    children,
+    className,
+  }: {
+    children?: React.ReactNode;
+    className?: string | undefined;
+  }) => {
     const path = typeof children === "string" ? children.trim() : "";
-    return !className && isLocalImage(path) ? <MarkdownImage src={path} alt={path.split(/[\\/]/).at(-1)} /> : <code className={className}>{children}</code>;
+    return !className && isLocalImage(path) ? (
+      <MarkdownImage src={path} alt={path.split(/[\\/]/).at(-1)} />
+    ) : (
+      <code className={className}>{children}</code>
+    );
   },
 };
 const cache = new Map<string, ReactElement>();
@@ -23,7 +37,8 @@ function renderedMarkdown(content: string): ReactElement {
     children: content,
     remarkPlugins: [remarkGfm],
     components,
-    urlTransform: (url, key) => key === "src" && isLocalImage(url) ? url : defaultUrlTransform(url),
+    urlTransform: (url, key) =>
+      key === "src" && isLocalImage(url) ? url : defaultUrlTransform(url),
   });
   // Bound cache by text volume as well as entry count; skip oversized entries.
   if (content.length <= 500_000) {

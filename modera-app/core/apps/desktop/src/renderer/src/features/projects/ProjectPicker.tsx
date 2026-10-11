@@ -28,77 +28,80 @@ export function ProjectPicker({
   const [name, setName] = useState("");
   return (
     <>
-    <AnimatedSidebarGroup
-      className="project-picker"
-      label={`${t("project.title")} ${snapshot.items.length}`}
-      actions={
-        <>
-          <ChatToolbarButton
-            disabled={busy}
-            aria-label={t("project.import")}
-            title={t("project.import")}
-            onClick={() =>
-              void perform(() => window.modera.projects.importDirectory())
-            }
-          >
-            <FolderOpen size={15} />
-          </ChatToolbarButton>
-          <ChatToolbarButton
-            disabled={busy}
-            aria-label={t("project.create")}
-            title={t("project.create")}
-            onClick={() => {
-              setCreating(true);
-              setName("");
+      <AnimatedSidebarGroup
+        className="project-picker"
+        label={`${t("project.title")} ${snapshot.items.length}`}
+        actions={
+          <>
+            <ChatToolbarButton
+              disabled={busy}
+              aria-label={t("project.import")}
+              title={t("project.import")}
+              onClick={() =>
+                void perform(() => window.modera.projects.importDirectory())
+              }
+            >
+              <FolderOpen size={15} />
+            </ChatToolbarButton>
+            <ChatToolbarButton
+              disabled={busy}
+              aria-label={t("project.create")}
+              title={t("project.create")}
+              onClick={() => {
+                setCreating(true);
+                setName("");
+              }}
+            >
+              <FolderPlus size={15} />
+            </ChatToolbarButton>
+          </>
+        }
+      >
+        <div className="project-list">
+          {snapshot.items.map((project) => (
+            <ProjectRow
+              key={project.id}
+              project={project}
+              active={
+                project.id ===
+                (onSelectProject ? selectedProject : snapshot.activeId)
+              }
+              onSelect={onSelectProject}
+              busy={busy}
+              perform={perform}
+            />
+          ))}
+        </div>
+        {creating && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (name.trim()) {
+                void perform(() =>
+                  window.modera.projects.createDirectory(name.trim()),
+                );
+                setCreating(false);
+              }
             }}
           >
-            <FolderPlus size={15} />
-          </ChatToolbarButton>
-        </>
-      }
-    >
-      <div className="project-list">
-        {snapshot.items.map((project) => (
-          <ProjectRow
-            key={project.id}
-            project={project}
-            active={project.id === (onSelectProject ? selectedProject : snapshot.activeId)}
-            onSelect={onSelectProject}
-            busy={busy}
-            perform={perform}
-          />
-        ))}
-      </div>
-      {creating && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (name.trim()) {
-              void perform(() =>
-                window.modera.projects.createDirectory(name.trim()),
-              );
-              setCreating(false);
-            }
-          }}
-        >
-          <input
-            autoFocus
-            maxLength={80}
-            value={name}
-            aria-label={t("project.name")}
-            placeholder={t("project.name")}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setCreating(false);
-            }}
-          />
-          <button disabled={!name.trim() || busy}>
-            {t("project.confirm")}
-          </button>
-        </form>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </AnimatedSidebarGroup>
+            <input
+              autoFocus
+              maxLength={80}
+              value={name}
+              aria-label={t("project.name")}
+              placeholder={t("project.name")}
+              onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setCreating(false);
+              }}
+            />
+            <button disabled={!name.trim() || busy}>
+              {t("project.confirm")}
+            </button>
+          </form>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </AnimatedSidebarGroup>
     </>
   );
 }

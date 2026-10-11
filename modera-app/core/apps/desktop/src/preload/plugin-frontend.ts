@@ -3,23 +3,42 @@ import type { PluginFrontendApi } from "@modera/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
 const api: PluginFrontendApi = {
   listModels: () => ipcRenderer.invoke("frontend:list-models"),
-  pickWorkspaceDirectory: () => ipcRenderer.invoke("frontend:pick-workspace-directory"),
-  requestConversation: input => ipcRenderer.invoke("frontend:request-conversation", input),
-  focusComposerDraft: input => ipcRenderer.invoke("frontend:focus-composer-draft", input),
-  layoutComposerDraft: async () => { throw new Error("Native composer slots require an opaque workbench frame"); },
+  pickWorkspaceDirectory: () =>
+    ipcRenderer.invoke("frontend:pick-workspace-directory"),
+  requestConversation: (input) =>
+    ipcRenderer.invoke("frontend:request-conversation", input),
+  focusComposerDraft: (input) =>
+    ipcRenderer.invoke("frontend:focus-composer-draft", input),
+  layoutComposerDraft: async () => {
+    throw new Error("Native composer slots require an opaque workbench frame");
+  },
   materials: {
-    upload: files => ipcRenderer.invoke("frontend:materials-upload", files),
-    resolve: ids => ipcRenderer.invoke("frontend:materials-resolve", ids),
-    extract: id => ipcRenderer.invoke("frontend:materials-extract", id),
+    upload: (files) => ipcRenderer.invoke("frontend:materials-upload", files),
+    resolve: (ids) => ipcRenderer.invoke("frontend:materials-resolve", ids),
+    extract: (id) => ipcRenderer.invoke("frontend:materials-extract", id),
   },
   notifications: {
-    publish: input => ipcRenderer.invoke("frontend:notification", "publish", input),
-    update: (id, patch) => ipcRenderer.invoke("frontend:notification", "update", { id, patch }),
+    publish: (input) =>
+      ipcRenderer.invoke("frontend:notification", "publish", input),
+    update: (id, patch) =>
+      ipcRenderer.invoke("frontend:notification", "update", { id, patch }),
   },
   openSettings: (page) => ipcRenderer.invoke("frontend:open-settings", page),
-  openConversation: (sessionId) => ipcRenderer.invoke("frontend:open-conversation", sessionId),
-  focusConversationMessage: (messageId, sessionId, mode) => ipcRenderer.invoke("frontend:focus-conversation-message", messageId, sessionId, mode),
-  extractConversationAttachment: (sessionId, messageId, attachmentId) => ipcRenderer.invoke("frontend:extract-conversation-attachment", { sessionId, messageId, attachmentId }),
+  openConversation: (sessionId) =>
+    ipcRenderer.invoke("frontend:open-conversation", sessionId),
+  focusConversationMessage: (messageId, sessionId, mode) =>
+    ipcRenderer.invoke(
+      "frontend:focus-conversation-message",
+      messageId,
+      sessionId,
+      mode,
+    ),
+  extractConversationAttachment: (sessionId, messageId, attachmentId) =>
+    ipcRenderer.invoke("frontend:extract-conversation-attachment", {
+      sessionId,
+      messageId,
+      attachmentId,
+    }),
   ready: () => ipcRenderer.invoke("frontend:ready"),
   settings: {
     read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),
@@ -91,11 +110,14 @@ const api: PluginFrontendApi = {
     };
   },
   onThemeChanged: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, theme: import("@modera/contracts").PluginSurfaceTheme) => listener(theme);
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      theme: import("@modera/contracts").PluginSurfaceTheme,
+    ) => listener(theme);
     ipcRenderer.on("frontend:theme-changed", handler);
     return () => ipcRenderer.removeListener("frontend:theme-changed", handler);
   },
-  setTheme: mode => ipcRenderer.invoke("frontend:set-theme", mode),
+  setTheme: (mode) => ipcRenderer.invoke("frontend:set-theme", mode),
   snapshot: () => ipcRenderer.invoke("frontend:snapshot"),
   action: (id, value) =>
     ipcRenderer.invoke("frontend:action", {
@@ -105,4 +127,8 @@ const api: PluginFrontendApi = {
 };
 contextBridge.exposeInMainWorld("moderaPlugin", api);
 ipcRenderer.on("frontend:ping", () => ipcRenderer.send("frontend:pong"));
-window.addEventListener("pointerdown", () => ipcRenderer.send("notifications:outside"), true);
+window.addEventListener(
+  "pointerdown",
+  () => ipcRenderer.send("notifications:outside"),
+  true,
+);

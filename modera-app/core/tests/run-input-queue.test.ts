@@ -79,9 +79,9 @@ it("does not consume pending instructions through an ordinary message append", a
     "u",
     "next",
   ]);
-  expect(records.get(conversation.id)?.pendingInputs?.map((m) => m.id)).toEqual([
-    "q",
-  ]);
+  expect(records.get(conversation.id)?.pendingInputs?.map((m) => m.id)).toEqual(
+    ["q"],
+  );
 });
 
 it("consumes a correction arriving during final text in the same run", async () => {

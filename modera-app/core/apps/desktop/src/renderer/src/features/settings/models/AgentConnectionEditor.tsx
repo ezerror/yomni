@@ -94,118 +94,118 @@ export function AgentConnectionEditor({
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
-      footerStart={<span className="muted">{t("connections.runtimeHint")}</span>}
+      footerStart={
+        <span className="muted">{t("connections.runtimeHint")}</span>
+      }
       footer={
         <Button
           variant="primary"
           disabled={busy}
-          onClick={() => void perform(async () => {
-            await persist();
-            onClose();
-          })}
+          onClick={() =>
+            void perform(async () => {
+              await persist();
+              onClose();
+            })
+          }
         >
           {t("models.saveService")}
         </Button>
       }
     >
       <fieldset className="service-dialog-body" disabled={busy}>
-          <DialogInset className="service-connection-card">
-            <ConnectionFields
-              form={form}
-              setForm={setForm}
-              adapters={adapters}
-              onIdentityChange={() => setInfo(null)}
-            />
-            <p className="settings-description">
-              {t(
-                form.authentication === "cli"
-                  ? "connections.cliHint"
-                  : "connections.managedHint",
-              )}
-            </p>
-            <Button variant="outline" onClick={() => void perform(inspect)}>
-              <RefreshCw size={14} />
-              {t(
-                descriptor?.capabilities.modelDiscovery
-                  ? "connections.inspect"
-                  : "connections.inspectOnly",
-              )}
-            </Button>
-            {form.authentication === "isolated-cli" && (
-              <div className="service-header-tools">
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    void perform(async () => {
-                      const saved = await persist();
-                      await window.modera.connections.login(saved.id);
-                    })
-                  }
-                >
-                  {t("connections.login")}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!form.id}
-                  onClick={() =>
-                    void perform(async () => {
-                      await window.modera.connections.cancelLogin(form.id!);
-                    })
-                  }
-                >
-                  {t("connections.cancelLogin")}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!form.id}
-                  onClick={() =>
-                    void perform(async () => {
-                      await window.modera.connections.logout(form.id!);
-                      await inspect();
-                    })
-                  }
-                >
-                  {t("connections.logout")}
-                </Button>
-              </div>
-            )}
-            {info && (
-              <p role="status">
-                {t(
-                  info.account.state === "connected"
-                    ? "connections.connected"
-                    : "connections.signInRequired",
-                )}{" "}
-                · {info.account.label}
-              </p>
-            )}
-          </DialogInset>
-          {error && (
-            <DialogNotice tone="error">
-              {error}
-            </DialogNotice>
-          )}
-          <ConnectionModels
-            key={form.adapterId}
-            models={info?.models ?? []}
-            available={form.availableModels ?? []}
-            onAdd={(id) =>
-              setForm({
-                ...form,
-                availableModels: [
-                  ...new Set([...(form.availableModels ?? []), id]),
-                ],
-              })
-            }
-            selected={form.models}
-            manual={descriptor?.capabilities.manualModels ?? false}
-            onChange={(models) => setForm({ ...form, models })}
+        <DialogInset className="service-connection-card">
+          <ConnectionFields
+            form={form}
+            setForm={setForm}
+            adapters={adapters}
+            onIdentityChange={() => setInfo(null)}
           />
-          {descriptor && !descriptor.capabilities.approvals && (
-            <p className="settings-description">
-              {t("connections.externalPermissions")}
+          <p className="settings-description">
+            {t(
+              form.authentication === "cli"
+                ? "connections.cliHint"
+                : "connections.managedHint",
+            )}
+          </p>
+          <Button variant="outline" onClick={() => void perform(inspect)}>
+            <RefreshCw size={14} />
+            {t(
+              descriptor?.capabilities.modelDiscovery
+                ? "connections.inspect"
+                : "connections.inspectOnly",
+            )}
+          </Button>
+          {form.authentication === "isolated-cli" && (
+            <div className="service-header-tools">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void perform(async () => {
+                    const saved = await persist();
+                    await window.modera.connections.login(saved.id);
+                  })
+                }
+              >
+                {t("connections.login")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!form.id}
+                onClick={() =>
+                  void perform(async () => {
+                    await window.modera.connections.cancelLogin(form.id!);
+                  })
+                }
+              >
+                {t("connections.cancelLogin")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!form.id}
+                onClick={() =>
+                  void perform(async () => {
+                    await window.modera.connections.logout(form.id!);
+                    await inspect();
+                  })
+                }
+              >
+                {t("connections.logout")}
+              </Button>
+            </div>
+          )}
+          {info && (
+            <p role="status">
+              {t(
+                info.account.state === "connected"
+                  ? "connections.connected"
+                  : "connections.signInRequired",
+              )}{" "}
+              · {info.account.label}
             </p>
           )}
+        </DialogInset>
+        {error && <DialogNotice tone="error">{error}</DialogNotice>}
+        <ConnectionModels
+          key={form.adapterId}
+          models={info?.models ?? []}
+          available={form.availableModels ?? []}
+          onAdd={(id) =>
+            setForm({
+              ...form,
+              availableModels: [
+                ...new Set([...(form.availableModels ?? []), id]),
+              ],
+            })
+          }
+          selected={form.models}
+          manual={descriptor?.capabilities.manualModels ?? false}
+          onChange={(models) => setForm({ ...form, models })}
+        />
+        {descriptor && !descriptor.capabilities.approvals && (
+          <p className="settings-description">
+            {t("connections.externalPermissions")}
+          </p>
+        )}
       </fieldset>
     </Dialog>
   );

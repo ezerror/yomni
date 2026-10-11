@@ -16,10 +16,20 @@ export interface ThreadBinding {
   pending?: boolean;
 }
 export interface RuntimePorts {
-  imageTask?: { references: readonly string[]; progress?: (phase: string, threadId: string, turnId: string, detail?: string) => Promise<void> };
+  imageTask?: {
+    references: readonly string[];
+    progress?: (
+      phase: string,
+      threadId: string,
+      turnId: string,
+      detail?: string,
+    ) => Promise<void>;
+  };
   approvalMode?(): import("@modera/contracts").ApprovalMode;
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
-  file?(id: string): Promise<{ path: string; mimeType: string; name: string; size: number }>;
+  file?(
+    id: string,
+  ): Promise<{ path: string; mimeType: string; name: string; size: number }>;
   mcpServers?(): Promise<
     readonly import("@modera/contracts").McpServerConfig[]
   >;

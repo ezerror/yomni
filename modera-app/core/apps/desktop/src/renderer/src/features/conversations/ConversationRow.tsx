@@ -18,7 +18,8 @@ import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
 import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 
-export type ConversationAction = "pin" | "archive" | "rename" | "hide" | "delete";
+export type ConversationAction =
+  "pin" | "archive" | "rename" | "hide" | "delete";
 interface Props {
   readonly projectLabel?: string | undefined;
   readonly background?: readonly BackgroundTask[];
@@ -67,7 +68,11 @@ export function ConversationRow({
       label: item.archived ? "restore" : "archive",
       Icon: item.archived ? ArchiveRestore : Archive,
     },
-    { action: "hide", label: item.hidden ? "unhide" : "hide", Icon: item.hidden ? Eye : EyeOff },
+    {
+      action: "hide",
+      label: item.hidden ? "unhide" : "hide",
+      Icon: item.hidden ? Eye : EyeOff,
+    },
     { action: "delete", label: "delete", Icon: Trash2 },
   ] as const;
   const content = (
@@ -115,12 +120,24 @@ export function ConversationRow({
             )}
             {item.pinned && <Pin size={12} />}
             <span>{item.title}</span>
-            {item.delegationSource && <small className="conversation-project-tag">{t("conversation.subagent")}</small>}
-            {projectLabel && <small className="conversation-project-tag">{projectLabel}</small>}
+            {item.delegationSource && (
+              <small className="conversation-project-tag">
+                {t("conversation.subagent")}
+              </small>
+            )}
+            {projectLabel && (
+              <small className="conversation-project-tag">{projectLabel}</small>
+            )}
           </button>
         </>
       )}
-      {!selecting && !editing && <BackgroundTasks tasks={background} failures={backgroundFailures} onDismiss={onDismissBackgroundFailure} />}
+      {!selecting && !editing && (
+        <BackgroundTasks
+          tasks={background}
+          failures={backgroundFailures}
+          onDismiss={onDismissBackgroundFailure}
+        />
+      )}
     </>
   );
   const className = `conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`;

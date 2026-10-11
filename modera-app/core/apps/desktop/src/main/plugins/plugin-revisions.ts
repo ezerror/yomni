@@ -123,7 +123,8 @@ export class PluginRevisionStore {
   async sources(id: string): Promise<RevisionFiles> {
     const record = await this.get(id);
     const files = await readRevisionFiles(join(this.directory(id), "source"));
-    if (revisionDigest(files) !== record.sourceDigest) throw new Error("Revision source content changed");
+    if (revisionDigest(files) !== record.sourceDigest)
+      throw new Error("Revision source content changed");
     return files;
   }
 
@@ -131,8 +132,11 @@ export class PluginRevisionStore {
     const artifact = await this.verifiedArtifact(id);
     const revision = await this.get(id);
     const preview: import("@modera/contracts").RevisionPreview = {
-      id: randomUUID(), revisionId: id, artifactDigest: revision.artifactDigest!,
-      createdAt: new Date().toISOString(), status: "running",
+      id: randomUUID(),
+      revisionId: id,
+      artifactDigest: revision.artifactDigest!,
+      createdAt: new Date().toISOString(),
+      status: "running",
     };
     const directory = join(this.directory(id), "previews", preview.id);
     await mkdir(join(directory, "storage"), { recursive: true });
@@ -140,24 +144,46 @@ export class PluginRevisionStore {
     return { preview, directory, artifact };
   }
 
-  async finishPreview(preview: import("@modera/contracts").RevisionPreview): Promise<void> {
+  async finishPreview(
+    preview: import("@modera/contracts").RevisionPreview,
+  ): Promise<void> {
     this.directory(preview.id); // Same UUID/path validation as revision IDs.
-    await writeJson(join(this.directory(preview.revisionId), "previews", preview.id, "result.json"), preview);
+    await writeJson(
+      join(
+        this.directory(preview.revisionId),
+        "previews",
+        preview.id,
+        "result.json",
+      ),
+      preview,
+    );
   }
 
-  async previews(id: string): Promise<import("@modera/contracts").RevisionPreview[]> {
+  async previews(
+    id: string,
+  ): Promise<import("@modera/contracts").RevisionPreview[]> {
     // An absent candidate is not an empty preview history.
     await this.get(id);
     const root = join(this.directory(id), "previews");
     let names: string[];
-    try { names = await readdir(root); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
+    try {
+      names = await readdir(root);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
     const results = [];
     for (const name of names) {
       this.directory(name);
-      results.push(JSON.parse(await readFile(join(root, name, "result.json"), "utf8")) as import("@modera/contracts").RevisionPreview);
+      results.push(
+        JSON.parse(
+          await readFile(join(root, name, "result.json"), "utf8"),
+        ) as import("@modera/contracts").RevisionPreview,
+      );
     }
-    return results.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
+    return results
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 100);
   }
 
   private directory(id: string): string {
@@ -173,7 +199,10 @@ export class PluginRevisionStore {
   async get(id: string): Promise<PluginRevision> {
     let contents: string;
     try {
-      contents = await readFile(join(this.directory(id), "revision.json"), "utf8");
+      contents = await readFile(
+        join(this.directory(id), "revision.json"),
+        "utf8",
+      );
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
         throw new RevisionError("NOT_FOUND", "Revision not found", false);
@@ -201,7 +230,8 @@ export class PluginRevisionStore {
         if (record.pluginId === pluginId) records.push(record);
       } catch (error) {
         // A process may exit after allocating a directory but before its first record.
-        if (!(error instanceof RevisionError && error.code === "NOT_FOUND")) throw error;
+        if (!(error instanceof RevisionError && error.code === "NOT_FOUND"))
+          throw error;
       }
     }
     return records.sort(
@@ -221,7 +251,11 @@ export class PluginRevisionStore {
     if (manifest.kind === "skill")
       throw new Error("Executable plugin candidate required");
     if (input.parent && (await this.get(input.parent)).pluginId !== manifest.id)
-      throw new RevisionError("INVALID_STATE", "Parent revision belongs to another plugin", false);
+      throw new RevisionError(
+        "INVALID_STATE",
+        "Parent revision belongs to another plugin",
+        false,
+      );
     const id = randomUUID();
     const directory = this.directory(id);
     await mkdir(this.root, { recursive: true });
@@ -279,7 +313,11 @@ export class PluginRevisionStore {
   async verifiedArtifact(id: string): Promise<string> {
     const record = await this.get(id);
     if (record.status !== "validated" || !record.artifactDigest)
-      throw new RevisionError("INVALID_STATE", "Candidate is not validated", false);
+      throw new RevisionError(
+        "INVALID_STATE",
+        "Candidate is not validated",
+        false,
+      );
     const directory = this.directory(id);
     if (
       revisionDigest(await readRevisionFiles(join(directory, "source"))) !==
@@ -287,7 +325,11 @@ export class PluginRevisionStore {
       revisionDigest(await readRevisionFiles(join(directory, "artifact"))) !==
         record.artifactDigest
     )
-      throw new RevisionError("CONFLICT", "Revision content changed after validation", false);
+      throw new RevisionError(
+        "CONFLICT",
+        "Revision content changed after validation",
+        false,
+      );
     return join(directory, "artifact");
   }
 }

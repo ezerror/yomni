@@ -8,14 +8,40 @@ export interface ConversationActor {
 
 export type HistoryCommand =
   | { readonly action: "conversations"; readonly cursor?: string }
-  | { readonly action: "conversation"; readonly sessionId: string; readonly cursor?: string }
-  | { readonly action: "search"; readonly query: string; readonly cursor?: string }
-  | { readonly action: "attachment"; readonly sessionId: string; readonly messageId: string; readonly attachmentId: string }
-  | { readonly action: "material"; readonly attachmentId: string; readonly mode?: "metadata" }
-  | { readonly action: "read"; readonly sessionId: string; readonly messageId: string; readonly offset?: number };
+  | {
+      readonly action: "conversation";
+      readonly sessionId: string;
+      readonly cursor?: string;
+    }
+  | {
+      readonly action: "search";
+      readonly query: string;
+      readonly cursor?: string;
+    }
+  | {
+      readonly action: "attachment";
+      readonly sessionId: string;
+      readonly messageId: string;
+      readonly attachmentId: string;
+    }
+  | {
+      readonly action: "material";
+      readonly attachmentId: string;
+      readonly mode?: "metadata";
+    }
+  | {
+      readonly action: "read";
+      readonly sessionId: string;
+      readonly messageId: string;
+      readonly offset?: number;
+    };
 
 export interface HistoryConversationCatalog {
-  readonly conversations: readonly { readonly id: string; readonly title: string; readonly updatedAt: string }[];
+  readonly conversations: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly updatedAt: string;
+  }[];
   readonly nextCursor: string | null;
   readonly historical: true;
 }
@@ -23,8 +49,15 @@ export interface HistoryConversationCatalog {
 /** Bounded text parts, not executable/provider-native history. Consume all pages before importing. */
 export interface HistoryConversationPage {
   readonly actor?: ConversationActor;
-  readonly run?: Pick<import("./session").RunLifecycle, "startMessageId" | "status"> & { readonly model?: string };
-  readonly branchedFrom?: { readonly sessionId: string; readonly messageId: string; readonly inheritedUserMessageIds: readonly string[] };
+  readonly run?: Pick<
+    import("./session").RunLifecycle,
+    "startMessageId" | "status"
+  > & { readonly model?: string };
+  readonly branchedFrom?: {
+    readonly sessionId: string;
+    readonly messageId: string;
+    readonly inheritedUserMessageIds: readonly string[];
+  };
   readonly sessionId: string;
   readonly title: string;
   readonly revision: string;
@@ -40,7 +73,11 @@ export interface HistoryConversationPage {
     readonly offset: number;
     readonly nextOffset: number | null;
     readonly toolCallId?: string;
-    readonly tools?: readonly { readonly id: string; readonly name: string; readonly input: unknown }[];
+    readonly tools?: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly input: unknown;
+    }[];
     readonly attachments?: readonly import("./session").Attachment[];
   }[];
   readonly nextCursor: string | null;
@@ -54,5 +91,9 @@ export interface PluginHistoryApi {
 
 /** Host adapter only. PluginContext receives execute, never this ownership entry point. */
 export interface PluginHistoryHost extends PluginHistoryApi {
-  executeOwned?(owner: string, command: HistoryCommand, context: ToolContext): Promise<unknown>;
+  executeOwned?(
+    owner: string,
+    command: HistoryCommand,
+    context: ToolContext,
+  ): Promise<unknown>;
 }

@@ -1,4 +1,12 @@
-import { Button, Select, Input, Textarea, Tooltip, ToggleRow, MenuAction } from "@modera/ui";
+import {
+  Button,
+  Select,
+  Input,
+  Textarea,
+  Tooltip,
+  ToggleRow,
+  MenuAction,
+} from "@modera/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -38,13 +46,53 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
       {nodes.map((node, index) => {
         switch (node.type) {
           case "configuration-link":
-            return <MenuAction key={index} icon={node.icon === "branch" ? <GitBranch size={14} /> : <Settings size={14} />} shortcut={`${node.value ?? ""} ›`} disabled={busy} onSelect={() => { void act(node.action); }}>{node.label}</MenuAction>;
+            return (
+              <MenuAction
+                key={index}
+                icon={
+                  node.icon === "branch" ? (
+                    <GitBranch size={14} />
+                  ) : (
+                    <Settings size={14} />
+                  )
+                }
+                shortcut={`${node.value ?? ""} ›`}
+                disabled={busy}
+                onSelect={() => {
+                  void act(node.action);
+                }}
+              >
+                {node.label}
+              </MenuAction>
+            );
           case "toggle":
-            return <ToggleRow key={index} label={node.label} checked={node.checked} description={node.description} disabled={busy || !!node.disabled} onCheckedChange={checked => { void act(node.action, String(checked)); }} />;
+            return (
+              <ToggleRow
+                key={index}
+                label={node.label}
+                checked={node.checked}
+                description={node.description}
+                disabled={busy || !!node.disabled}
+                onCheckedChange={(checked) => {
+                  void act(node.action, String(checked));
+                }}
+              />
+            );
           case "conversation-link":
-            return <ConversationLink key={index} label={node.label} sessionId={node.sessionId} messageId={node.messageId} open={openConversation} onNavigated={() => open("")} />;
+            return (
+              <ConversationLink
+                key={index}
+                label={node.label}
+                sessionId={node.sessionId}
+                messageId={node.messageId}
+                open={openConversation}
+                onNavigated={() => open("")}
+              />
+            );
           case "skill-import":
-            return <SkillImport key={index} label={node.label} path={node.path} />;
+            return (
+              <SkillImport key={index} label={node.label} path={node.path} />
+            );
           case "status":
             return (
               <div key={index} className={`plugin-status-row ${node.state}`}>
@@ -92,7 +140,6 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                     href={node.url}
                     target="_blank"
                     rel="noreferrer"
-
                   >
                     <ExternalLink size={11} />
                   </a>
@@ -142,11 +189,66 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
             );
           case "table":
             return (
-              <div key={index} style={{ overflow: "auto", maxHeight: 420, border: "1px solid var(--border)", borderRadius: 8 }} tabIndex={0}>
-                <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
-                  {node.caption && <caption style={{ textAlign: "left", padding: 8 }}>{node.caption}</caption>}
-                  <thead><tr>{node.columns.map((column, i) => <th key={i} scope="col" style={{ padding: 8, textAlign: "left", borderBottom: "1px solid var(--border)" }}>{column}</th>)}</tr></thead>
-                  <tbody>{node.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} style={{ padding: 8, verticalAlign: "top", whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: 360, borderBottom: "1px solid var(--border)" }}>{cell}</td>)}</tr>)}</tbody>
+              <div
+                key={index}
+                style={{
+                  overflow: "auto",
+                  maxHeight: 420,
+                  border: "1px solid var(--border)",
+                  borderRadius: 8,
+                }}
+                tabIndex={0}
+              >
+                <table
+                  style={{
+                    borderCollapse: "collapse",
+                    width: "100%",
+                    fontSize: 12,
+                  }}
+                >
+                  {node.caption && (
+                    <caption style={{ textAlign: "left", padding: 8 }}>
+                      {node.caption}
+                    </caption>
+                  )}
+                  <thead>
+                    <tr>
+                      {node.columns.map((column, i) => (
+                        <th
+                          key={i}
+                          scope="col"
+                          style={{
+                            padding: 8,
+                            textAlign: "left",
+                            borderBottom: "1px solid var(--border)",
+                          }}
+                        >
+                          {column}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {node.rows.map((row, i) => (
+                      <tr key={i}>
+                        {row.map((cell, j) => (
+                          <td
+                            key={j}
+                            style={{
+                              padding: 8,
+                              verticalAlign: "top",
+                              whiteSpace: "pre-wrap",
+                              overflowWrap: "anywhere",
+                              maxWidth: 360,
+                              borderBottom: "1px solid var(--border)",
+                            }}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             );
@@ -203,9 +305,32 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
               </button>
             );
           case "form":
-            return <PluginForm key={`${index}:${node.context ?? ""}`} node={node} busy={busy} act={act} />;
+            return (
+              <PluginForm
+                key={`${index}:${node.context ?? ""}`}
+                node={node}
+                busy={busy}
+                act={act}
+              />
+            );
           case "select":
-            return <Select key={`${index}:${node.context ?? ""}`} label={node.label} value={node.value} disabled={busy} options={node.options.map(option => ({ ...option }))} onValueChange={value => { void act(node.action, node.context === undefined ? value : JSON.stringify({ context: node.context, value })); }} />;
+            return (
+              <Select
+                key={`${index}:${node.context ?? ""}`}
+                label={node.label}
+                value={node.value}
+                disabled={busy}
+                options={node.options.map((option) => ({ ...option }))}
+                onValueChange={(value) => {
+                  void act(
+                    node.action,
+                    node.context === undefined
+                      ? value
+                      : JSON.stringify({ context: node.context, value }),
+                  );
+                }}
+              />
+            );
           case "button": {
             const Icon = node.icon
               ? {
@@ -216,17 +341,20 @@ export function PluginView({ nodes, busy, act }: Props): React.JSX.Element {
                 }[node.icon]
               : undefined;
             return (
-              <Tooltip key={index} content={node.label}><Button
+              <Tooltip key={index} content={node.label}>
+                <Button
+                  type="button"
+                  className={
+                    node.quiet ? "plugin-icon-action" : "plugin-action"
+                  }
+                  aria-label={node.label}
 
-                type="button"
-                className={node.quiet ? "plugin-icon-action" : "plugin-action"}
-                aria-label={node.label}
-
-                disabled={busy}
-                onClick={() => void act(node.action, node.value)}
-              >
-                {Icon ? <Icon size={15} /> : node.label}
-              </Button></Tooltip>
+                  disabled={busy}
+                  onClick={() => void act(node.action, node.value)}
+                >
+                  {Icon ? <Icon size={15} /> : node.label}
+                </Button>
+              </Tooltip>
             );
           }
         }
@@ -298,7 +426,6 @@ function PluginResultList({
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-
               >
                 <ExternalLink size={12} />
               </a>
@@ -335,19 +462,21 @@ function PluginDocument({
         </span>
         <span className="plugin-document-actions">
           {node.meta && <small>{node.meta}</small>}
-          <Tooltip content={chinese ? "复制" : "Copy"}><button
-            type="button"
-            aria-label={chinese ? "复制" : "Copy"}
+          <Tooltip content={chinese ? "复制" : "Copy"}>
+            <button
+              type="button"
+              aria-label={chinese ? "复制" : "Copy"}
 
-            onClick={() =>
-              void navigator.clipboard.writeText(node.text).then(() => {
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1400);
-              })
-            }
-          >
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button></Tooltip>
+              onClick={() =>
+                void navigator.clipboard.writeText(node.text).then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1400);
+                })
+              }
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+            </button>
+          </Tooltip>
         </span>
       </header>
       <div className="plugin-document-body">
@@ -365,17 +494,67 @@ function PluginDocument({
     </section>
   );
 }
-function ConversationLink({ label, sessionId, messageId, open, onNavigated }: { label: string; sessionId: string; messageId: string | undefined; open(id: string, messageId?: string): Promise<boolean>; onNavigated(): void }): React.JSX.Element {
+function ConversationLink({
+  label,
+  sessionId,
+  messageId,
+  open,
+  onNavigated,
+}: {
+  label: string;
+  sessionId: string;
+  messageId: string | undefined;
+  open(id: string, messageId?: string): Promise<boolean>;
+  onNavigated(): void;
+}): React.JSX.Element {
   const [unavailable, setUnavailable] = useState(false);
-  return <span><button className="plugin-action" onClick={() => { void open(sessionId, messageId).then(ok => { setUnavailable(!ok); if (ok) onNavigated(); }).catch(() => setUnavailable(true)); }}>{label}</button>{unavailable && <small role="status">来源不存在或不属于当前项目</small>}</span>;
+  return (
+    <span>
+      <button
+        className="plugin-action"
+        onClick={() => {
+          void open(sessionId, messageId)
+            .then((ok) => {
+              setUnavailable(!ok);
+              if (ok) onNavigated();
+            })
+            .catch(() => setUnavailable(true));
+        }}
+      >
+        {label}
+      </button>
+      {unavailable && <small role="status">来源不存在或不属于当前项目</small>}
+    </span>
+  );
 }
-function SkillImport({ label, path }: { label: string; path: string }): React.JSX.Element {
+function SkillImport({
+  label,
+  path,
+}: {
+  label: string;
+  path: string;
+}): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  return <div><button className="plugin-action" disabled={busy} onClick={() => {
-    setBusy(true); setError("");
-    void pluginApi.importSkill(path).catch(cause => setError(String(cause))).finally(() => setBusy(false));
-  }}>{label}</button>{error && <small role="alert">{error}</small>}</div>;
+  return (
+    <div>
+      <button
+        className="plugin-action"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setError("");
+          void pluginApi
+            .importSkill(path)
+            .catch((cause) => setError(String(cause)))
+            .finally(() => setBusy(false));
+        }}
+      >
+        {label}
+      </button>
+      {error && <small role="alert">{error}</small>}
+    </div>
+  );
 }
 
 function PluginForm({
@@ -394,34 +573,51 @@ function PluginForm({
       onSubmit={(event) => {
         event.preventDefault();
         const submitted = value;
-        void act(node.action, node.context === undefined ? submitted : JSON.stringify({ context: node.context, text: submitted })).then((ok) => {
-          if (ok && node.initialValue === undefined) setValue((current) => (current === submitted ? "" : current));
+        void act(
+          node.action,
+          node.context === undefined
+            ? submitted
+            : JSON.stringify({ context: node.context, text: submitted }),
+        ).then((ok) => {
+          if (ok && node.initialValue === undefined)
+            setValue((current) => (current === submitted ? "" : current));
         });
       }}
     >
-      {node.multiline ? <Textarea label={node.placeholder ?? node.label} hideLabel
-        aria-label={node.placeholder}
-        placeholder={node.placeholder}
-        maxLength={node.maxLength}
-        value={value}
-        onChange={event => setValue(event.target.value)}
-        disabled={busy}
-        rows={4}
-      /> : <Input label={node.placeholder ?? node.label} hideLabel
-        aria-label={node.placeholder}
-        placeholder={node.placeholder}
-        maxLength={node.maxLength}
-        value={value}
-        onChange={value => setValue(value)}
-        disabled={busy}
-      />}
-      <Tooltip content={node.label}><Button type="submit"
-        aria-label={node.label}
+      {node.multiline ? (
+        <Textarea
+          label={node.placeholder ?? node.label}
+          hideLabel
+          aria-label={node.placeholder}
+          placeholder={node.placeholder}
+          maxLength={node.maxLength}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          disabled={busy}
+          rows={4}
+        />
+      ) : (
+        <Input
+          label={node.placeholder ?? node.label}
+          hideLabel
+          aria-label={node.placeholder}
+          placeholder={node.placeholder}
+          maxLength={node.maxLength}
+          value={value}
+          onChange={(value) => setValue(value)}
+          disabled={busy}
+        />
+      )}
+      <Tooltip content={node.label}>
+        <Button
+          type="submit"
+          aria-label={node.label}
 
-        disabled={busy || !value.trim()}
-      >
-        {node.submitIcon === "send" ? <Send size={14} /> : node.label}
-      </Button></Tooltip>
+          disabled={busy || !value.trim()}
+        >
+          {node.submitIcon === "send" ? <Send size={14} /> : node.label}
+        </Button>
+      </Tooltip>
     </form>
   );
 }

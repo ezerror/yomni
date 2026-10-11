@@ -16,7 +16,9 @@ export declare const hostProvided: readonly string[];
 export declare const optionalProvided: readonly string[];
 
 /** Compile a bounded text snapshot without filesystem imports or code execution. */
-export declare function buildCandidate(sources: Readonly<Record<string, string>>): Promise<Record<string, string>>;
+export declare function buildCandidate(
+  sources: Readonly<Record<string, string>>,
+): Promise<Record<string, string>>;
 
 /** Builds a single plugin directory and returns its manifest and entry path. */
 export declare function buildPlugin(directory: string): Promise<{

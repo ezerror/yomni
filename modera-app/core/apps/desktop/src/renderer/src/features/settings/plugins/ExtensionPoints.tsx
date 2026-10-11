@@ -21,16 +21,28 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
   const labels = {
     workbench: [LayoutTemplate, "工作台", "Workbench"],
     panel: [PanelRight, "侧边栏", "Sidebar"],
-    "composer.environment": [Settings, "输入区环境配置", "Composer environment"],
+    "composer.environment": [
+      Settings,
+      "输入区环境配置",
+      "Composer environment",
+    ],
     "conversation.composer": [LayoutTemplate, "输入区", "Composer"],
     "window.overlay": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
     "conversation.header": [PanelTop, "顶栏右侧", "Header actions"],
-    "conversation.before-composer": [PanelTop, "对话输入框上方", "Above chat input"],
+    "conversation.before-composer": [
+      PanelTop,
+      "对话输入框上方",
+      "Above chat input",
+    ],
     "conversation.stage": [LayoutTemplate, "对话舞台", "Conversation stage"],
     "tool.result": [LayoutTemplate, "工具结果", "Tool results"],
     "tool.approval": [ShieldCheck, "工具审批展示", "Approval content"],
     settings: [Settings, "设置页面", "Settings page"],
-    "host.inject": [LayoutTemplate, "高权限宿主注入", "Privileged host injection"],
+    "host.inject": [
+      LayoutTemplate,
+      "高权限宿主注入",
+      "Privileged host injection",
+    ],
   } as const;
   return (
     <section className="extension-points">

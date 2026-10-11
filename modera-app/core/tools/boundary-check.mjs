@@ -29,7 +29,9 @@ const args = process.argv.slice(2);
 if (args.length && (args.length !== 2 || args[0] !== "--root"))
   throw new Error("Usage: boundary-check.mjs [--root <repository>]");
 const repoRoot = await realpath(
-  args.length ? resolve(args[1]) : resolve(dirname(fileURLToPath(import.meta.url)), "../.."),
+  args.length
+    ? resolve(args[1])
+    : resolve(dirname(fileURLToPath(import.meta.url)), "../.."),
 );
 if (!(await stat(join(repoRoot, "core"))).isDirectory())
   throw new Error("Boundary root must contain the core directory");
@@ -42,39 +44,95 @@ let compilerOptions = {
   allowJs: true,
 };
 const configPath = join(repoRoot, "tsconfig.json");
-const configExists = await stat(configPath).then(() => true, (error) => {
-  if (error.code === "ENOENT") return false;
-  throw error;
-});
+const configExists = await stat(configPath).then(
+  () => true,
+  (error) => {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  },
+);
 if (configExists) {
   const config = ts.readConfigFile(configPath, ts.sys.readFile);
   if (config.error)
-    throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, "\n"));
+    throw new Error(
+      ts.flattenDiagnosticMessageText(config.error.messageText, "\n"),
+    );
   const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, repoRoot);
   if (parsed.errors.length)
-    throw new Error(parsed.errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, "\n")).join("\n"));
+    throw new Error(
+      parsed.errors
+        .map((error) =>
+          ts.flattenDiagnosticMessageText(error.messageText, "\n"),
+        )
+        .join("\n"),
+    );
   compilerOptions = parsed.options;
 }
-const moduleCache = ts.createModuleResolutionCache(repoRoot, (path) => path, compilerOptions);
+const moduleCache = ts.createModuleResolutionCache(
+  repoRoot,
+  (path) => path,
+  compilerOptions,
+);
 
 const CODE = /\.(?:[cm]?ts|[cm]?js|tsx|jsx)$/;
-const SKIP = new Set(["node_modules", "dist", "out", "release", "coverage", "artifacts", ".git"]);
-const pluginRoot = args.length || !process.env.MODERA_PLUGINS_DIR ? "plugins" : relative(repoRoot, resolve(process.env.MODERA_PLUGINS_DIR)).split(sep).join("/");
-const pluginSourceRoots = (await readdir(join(repoRoot, pluginRoot), { withFileTypes: true }).catch(error => { if (error.code === "ENOENT") return []; throw error; }))
-  .filter(entry => entry.isDirectory()).map(entry => `${pluginRoot}/${entry.name}/src`);
-if (process.env.MODERA_EXAMPLES_DIR) pluginSourceRoots.push(relative(repoRoot, resolve(process.env.MODERA_EXAMPLES_DIR, "pass-through-agent/src")).split(sep).join("/"));
+const SKIP = new Set([
+  "node_modules",
+  "dist",
+  "out",
+  "release",
+  "coverage",
+  "artifacts",
+  ".git",
+]);
+const pluginRoot =
+  args.length || !process.env.MODERA_PLUGINS_DIR
+    ? "plugins"
+    : relative(repoRoot, resolve(process.env.MODERA_PLUGINS_DIR))
+        .split(sep)
+        .join("/");
+const pluginSourceRoots = (
+  await readdir(join(repoRoot, pluginRoot), { withFileTypes: true }).catch(
+    (error) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    },
+  )
+)
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => `${pluginRoot}/${entry.name}/src`);
+if (process.env.MODERA_EXAMPLES_DIR)
+  pluginSourceRoots.push(
+    relative(
+      repoRoot,
+      resolve(process.env.MODERA_EXAMPLES_DIR, "pass-through-agent/src"),
+    )
+      .split(sep)
+      .join("/"),
+  );
 
 /** Rules are `[roots, forbidden root, explanation]`. */
 const RULES = [
-  [pluginSourceRoots, "core/packages/agent-host", "plugin implementations must use public contracts, not host adapters"],
-  [pluginSourceRoots, "core/packages/plugin-host", "plugin implementations must not import host lifecycle internals"],
+  [
+    pluginSourceRoots,
+    "core/packages/agent-host",
+    "plugin implementations must use public contracts, not host adapters",
+  ],
+  [
+    pluginSourceRoots,
+    "core/packages/plugin-host",
+    "plugin implementations must not import host lifecycle internals",
+  ],
   [
     ["core/packages/plugin-host", "core/packages/contracts"],
     "core/packages/agent-host",
     "the generic substrate and contracts must not import Agent host adapters",
   ],
   [
-    ["core/packages/plugin-host", "core/packages/contracts", "core/packages/agent-host"],
+    [
+      "core/packages/plugin-host",
+      "core/packages/contracts",
+      "core/packages/agent-host",
+    ],
     "core/packages/kernel",
     "the retired kernel is not a fallback; load an independently delivered Agent provider",
   ],
@@ -128,19 +186,28 @@ async function* walk(directory) {
 function specifiersIn(source, file) {
   const found = new Set();
   const add = (node) => {
-    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)))
+    if (
+      node &&
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    )
       found.add(node.text);
   };
   const visit = (node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
       add(node.moduleSpecifier);
-    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference))
+    else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
+    )
       add(node.moduleReference.expression);
     else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
       add(node.argument.literal);
-    else if (ts.isCallExpression(node) &&
+    else if (
+      ts.isCallExpression(node) &&
       (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        (ts.isIdentifier(node.expression) && node.expression.text === "require")))
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === "require"))
+    )
       add(node.arguments[0]);
     ts.forEachChild(node, visit);
   };
@@ -155,14 +222,30 @@ function specifiersIn(source, file) {
  * directory, so `../../plugins/todo` and `../../plugins/todo/src` both land inside.
  */
 async function resolveInside(specifier, from) {
-  if (specifier.startsWith("node:") || specifier.startsWith("data:")) return undefined;
-  const module = ts.resolveModuleName(specifier, from, compilerOptions, ts.sys, moduleCache).resolvedModule;
-  const target = module?.resolvedFileName ??
-    (isAbsolute(specifier) ? specifier : specifier.startsWith(".") ? resolve(dirname(from), specifier) : undefined);
+  if (specifier.startsWith("node:") || specifier.startsWith("data:"))
+    return undefined;
+  const module = ts.resolveModuleName(
+    specifier,
+    from,
+    compilerOptions,
+    ts.sys,
+    moduleCache,
+  ).resolvedModule;
+  const target =
+    module?.resolvedFileName ??
+    (isAbsolute(specifier)
+      ? specifier
+      : specifier.startsWith(".")
+        ? resolve(dirname(from), specifier)
+        : undefined);
   if (!target) return undefined;
   const real = await realpath(target).catch(() => target);
   const inside = relative(repoRoot, real);
-  if ((inside.startsWith("..") || isAbsolute(inside)) && !real.startsWith(resolve(repoRoot, pluginRoot) + sep)) return undefined;
+  if (
+    (inside.startsWith("..") || isAbsolute(inside)) &&
+    !real.startsWith(resolve(repoRoot, pluginRoot) + sep)
+  )
+    return undefined;
   return inside.split(sep).join("/");
 }
 
@@ -176,7 +259,8 @@ async function collect(roots, forbidden, explanation) {
       for (const specifier of specifiersIn(source, file)) {
         const resolved = await resolveInside(specifier, file);
         if (!resolved) continue;
-        if (resolved !== forbidden && !resolved.startsWith(`${forbidden}/`)) continue;
+        if (resolved !== forbidden && !resolved.startsWith(`${forbidden}/`))
+          continue;
         found.push({
           file: relative(repoRoot, file).split(sep).join("/"),
           specifier,

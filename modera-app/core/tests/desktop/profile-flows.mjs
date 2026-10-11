@@ -20,7 +20,10 @@ export async function exerciseApiManagement(page, screenshotPath) {
     exact: true,
   });
   await original.locator(".api-more-trigger").click();
-  await original.locator(".api-more-menu").getByRole("button", { name: "复制", exact: true }).click();
+  await original
+    .locator(".api-more-menu")
+    .getByRole("button", { name: "复制", exact: true })
+    .click();
   const copy = page.getByRole("article", {
     name: "测试 DeepSeek 副本",
     exact: true,
@@ -31,10 +34,11 @@ export async function exerciseApiManagement(page, screenshotPath) {
     "false",
   );
   await copy.locator(".api-more-trigger").click();
-  await copy.locator(".api-more-menu").getByRole("button", { name: "编辑", exact: true }).click();
-  await expect(page.getByLabel("API 密钥", { exact: true })).toHaveValue(
-    "",
-  );
+  await copy
+    .locator(".api-more-menu")
+    .getByRole("button", { name: "编辑", exact: true })
+    .click();
+  await expect(page.getByLabel("API 密钥", { exact: true })).toHaveValue("");
   await page.getByLabel("配置名称", { exact: true }).fill("备用 API");
   await page.getByRole("button", { name: "保存配置", exact: true }).click();
   const backup = page.getByRole("article", { name: "备用 API", exact: true });
@@ -49,14 +53,20 @@ export async function exerciseApiManagement(page, screenshotPath) {
   await expect(page.locator(".api-profile-card")).toHaveCount(1);
   await page.getByLabel("搜索配置、模型或 API 地址").fill("");
   await backup.locator(".api-more-trigger").click();
-  await backup.locator(".api-more-menu").getByRole("button", { name: "删除", exact: true }).click();
+  await backup
+    .locator(".api-more-menu")
+    .getByRole("button", { name: "删除", exact: true })
+    .click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "取消", exact: true })
     .click();
   await expect(backup).toBeVisible();
   await backup.locator(".api-more-trigger").click();
-  await backup.locator(".api-more-menu").getByRole("button", { name: "删除", exact: true }).click();
+  await backup
+    .locator(".api-more-menu")
+    .getByRole("button", { name: "删除", exact: true })
+    .click();
   await page.getByRole("button", { name: "确认删除", exact: true }).click();
   await expect(backup).toHaveCount(0);
   await original.getByRole("switch").click();
@@ -66,7 +76,9 @@ export async function exerciseApiManagement(page, screenshotPath) {
   );
   const result = await page.evaluate(async () => {
     const [profile] = await window.modera.models.listProfiles();
-    const draft = await window.modera.conversations.create("default").then((result) => result.value);
+    const draft = await window.modera.conversations
+      .create("default")
+      .then((result) => result.value);
     try {
       const started = await window.modera.runs.start({
         projectId: "default",
@@ -85,8 +97,13 @@ export async function exerciseApiManagement(page, screenshotPath) {
   });
   assert.match(result, /已禁用/);
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
-      .length,
+    (
+      await page.evaluate(() =>
+        window.modera.conversations
+          .list("default")
+          .then((result) => result.value),
+      )
+    ).length,
     0,
   );
   await page.getByRole("button", { name: "返回对话", exact: true }).click();

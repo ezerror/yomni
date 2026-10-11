@@ -73,21 +73,65 @@ export function GeneralSettings(): React.JSX.Element {
           }
         >
           <Form>
-            <FormItem variant="inline" label={zh ? "批准模式" : "Approval mode"} description={zh ? "适用于所有对话；切换后，新操作按此模式执行。" : "Applies to all conversations; new actions use this mode."}>
-              <Select label={zh ? "批准模式" : "Approval mode"} width="compact" value={approval.mode} disabled={approval.busy} options={[
-                { value: "ask", label: zh ? "请求批准" : "Ask approval" },
-                { value: "smart", label: zh ? "帮我批准" : "Approve low-risk" },
-                { value: "full", label: zh ? "完全访问权限" : "Full access" },
-              ]} onValueChange={value => void approval.update(value as import("@modera/contracts").ApprovalMode)} />
+            <FormItem
+              variant="inline"
+              label={zh ? "批准模式" : "Approval mode"}
+              description={
+                zh
+                  ? "适用于所有对话；切换后，新操作按此模式执行。"
+                  : "Applies to all conversations; new actions use this mode."
+              }
+            >
+              <Select
+                label={zh ? "批准模式" : "Approval mode"}
+                width="compact"
+                value={approval.mode}
+                disabled={approval.busy}
+                options={[
+                  { value: "ask", label: zh ? "请求批准" : "Ask approval" },
+                  {
+                    value: "smart",
+                    label: zh ? "帮我批准" : "Approve low-risk",
+                  },
+                  { value: "full", label: zh ? "完全访问权限" : "Full access" },
+                ]}
+                onValueChange={(value) =>
+                  void approval.update(
+                    value as import("@modera/contracts").ApprovalMode,
+                  )
+                }
+              />
             </FormItem>
           </Form>
-          <p className="settings-description">{approval.mode === "ask" ? (zh ? "编辑文件和访问网络等操作会请求批准。" : "File changes and network access require approval.") : approval.mode === "smart" ? (zh ? "只自动批准已识别的低风险读取；不确定的操作仍会询问。" : "Only recognized low-risk reads are automatic; uncertain actions still ask.") : (zh ? "不再逐次询问。外部 Codex 新任务也可访问工作区外文件。请仅在信任当前任务时使用。" : "No per-action prompts. New external Codex runs can access files outside the workspace. Use only for trusted tasks.")}</p>
-          {approval.error && <p role="alert" className="settings-description">{approval.error}</p>}
+          <p className="settings-description">
+            {approval.mode === "ask"
+              ? zh
+                ? "编辑文件和访问网络等操作会请求批准。"
+                : "File changes and network access require approval."
+              : approval.mode === "smart"
+                ? zh
+                  ? "只自动批准已识别的低风险读取；不确定的操作仍会询问。"
+                  : "Only recognized low-risk reads are automatic; uncertain actions still ask."
+                : zh
+                  ? "不再逐次询问。外部 Codex 新任务也可访问工作区外文件。请仅在信任当前任务时使用。"
+                  : "No per-action prompts. New external Codex runs can access files outside the workspace. Use only for trusted tasks."}
+          </p>
+          {approval.error && (
+            <p role="alert" className="settings-description">
+              {approval.error}
+            </p>
+          )}
           <ToolApprovalSettings />
         </SettingsPanel>
       </SettingsColumns>
       <NetworkSettings />
-      <FullAccessConfirmation open={approval.confirmFull} busy={approval.busy} error={approval.error} onCancel={approval.cancelFull} onConfirm={() => void approval.approveFull()} />
+      <FullAccessConfirmation
+        open={approval.confirmFull}
+        busy={approval.busy}
+        error={approval.error}
+        onCancel={approval.cancelFull}
+        onConfirm={() => void approval.approveFull()}
+      />
     </SettingsPage>
   );
 }

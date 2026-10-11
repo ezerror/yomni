@@ -165,7 +165,9 @@ try {
     await page.waitForTimeout(200);
   }
   await expect(
-    page.getByText("已安装并读取技能参考资料，继续任务成功。", { exact: true }).last(),
+    page
+      .getByText("已安装并读取技能参考资料，继续任务成功。", { exact: true })
+      .last(),
   ).toBeVisible();
   assert.equal(requests, 5);
   assert.deepEqual(errors, []);
@@ -175,10 +177,12 @@ try {
   await page.screenshot({ path: join(artifact, "installed-and-used.png") });
   const saved = await page.evaluate(async () => {
     const projects = await window.modera.projects.list();
-    const conversations = await window.modera.conversations.list(
-      projects.activeId,
-    ).then((result) => result.value);
-    return window.modera.conversations.get(conversations[0].id).then((result) => result.value);
+    const conversations = await window.modera.conversations
+      .list(projects.activeId)
+      .then((result) => result.value);
+    return window.modera.conversations
+      .get(conversations[0].id)
+      .then((result) => result.value);
   });
   assert.equal(saved.messages[0].attachments[0].name, "demo.zip");
   await application.close();

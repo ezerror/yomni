@@ -45,13 +45,37 @@ export function ModelBudgetFields({
     onChange(all);
   }
   return (
-    <div className="model-budget-fields" role="group" aria-label={t("settings.modelBudgets")}>
+    <div
+      className="model-budget-fields"
+      role="group"
+      aria-label={t("settings.modelBudgets")}
+    >
       <Form columns={2}>
-        <TokenBudgetInput label={t("settings.contextWindowTokens")} kind="context" value={budget?.contextWindowTokens ?? ""} placeholder={String(preset?.contextWindowTokens ?? "")} onChange={(value) => update("contextWindowTokens", value)} />
-        <TokenBudgetInput label={t("settings.maxOutputTokens")} kind="output" value={budget?.maxOutputTokens ?? ""} placeholder={String(preset?.maxOutputTokens ?? "")} onChange={(value) => update("maxOutputTokens", value)} />
+        <TokenBudgetInput
+          label={t("settings.contextWindowTokens")}
+          kind="context"
+          value={budget?.contextWindowTokens ?? ""}
+          placeholder={String(preset?.contextWindowTokens ?? "")}
+          onChange={(value) => update("contextWindowTokens", value)}
+        />
+        <TokenBudgetInput
+          label={t("settings.maxOutputTokens")}
+          kind="output"
+          value={budget?.maxOutputTokens ?? ""}
+          placeholder={String(preset?.maxOutputTokens ?? "")}
+          onChange={(value) => update("maxOutputTokens", value)}
+        />
       </Form>
       <ModelCardSection title={t("models.inputBudget")}>
-        <Input label={t("settings.contextInputBudget")} type="number" min={16000} max={2000000} value={budget?.contextInputBudget ?? ""} placeholder={form.contextInputBudget} onChange={(value) => update("contextInputBudget", value)} />
+        <Input
+          label={t("settings.contextInputBudget")}
+          type="number"
+          min={16000}
+          max={2000000}
+          value={budget?.contextInputBudget ?? ""}
+          placeholder={form.contextInputBudget}
+          onChange={(value) => update("contextInputBudget", value)}
+        />
       </ModelCardSection>
     </div>
   );

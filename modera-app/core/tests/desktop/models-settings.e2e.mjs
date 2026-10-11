@@ -78,10 +78,16 @@ try {
   ).toHaveCount(0);
   await page.getByRole("button", { name: "添加 AI 服务", exact: true }).click();
   await expect(page.locator(".service-model-card")).toHaveCount(0);
-  const serviceSelect = page.locator(".service-connection-row .mu-select-trigger");
+  const serviceSelect = page.locator(
+    ".service-connection-row .mu-select-trigger",
+  );
   await expect(serviceSelect.locator("img.model-brand-icon")).toHaveCount(1);
   await serviceSelect.click();
-  await expect(page.getByRole("option", { name: "DeepSeek", exact: true }).locator("img.model-brand-icon")).toHaveCount(1);
+  await expect(
+    page
+      .getByRole("option", { name: "DeepSeek", exact: true })
+      .locator("img.model-brand-icon"),
+  ).toHaveCount(1);
   await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
 
   await page.getByRole("button", { name: "取消", exact: true }).click();
@@ -98,14 +104,33 @@ try {
   await expect(
     page.getByRole("checkbox", { name: "new-chat", exact: true }),
   ).toBeVisible();
-  expect(await page.getByRole("button", { name: "another-chat", exact: true }).evaluate(el => getComputedStyle(el).cursor)).toBe("pointer");
+  expect(
+    await page
+      .getByRole("button", { name: "another-chat", exact: true })
+      .evaluate((el) => getComputedStyle(el).cursor),
+  ).toBe("pointer");
   expect(await readFile(join(data, "models.json"), "utf8")).toBe(before);
   await page.getByRole("checkbox", { name: "new-chat", exact: true }).click();
   await page.getByLabel("显示别名（不改变请求中的模型 ID）").fill("我的新模型");
-  await page.locator(".service-model-card").filter({ has: page.getByRole("checkbox", { name: "new-chat", exact: true }) }).getByRole("button", { name: "测试此模型", exact: true }).click();
+  await page
+    .locator(".service-model-card")
+    .filter({
+      has: page.getByRole("checkbox", { name: "new-chat", exact: true }),
+    })
+    .getByRole("button", { name: "测试此模型", exact: true })
+    .click();
   await expect(page.getByRole("status")).toContainText("调用成功");
-  await page.locator(".service-dialog-body").evaluate(el => { el.scrollTop = 0; });
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+  await page.locator(".service-dialog-body").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   await page.screenshot({ path: join(artifacts, "service-editor.png") });
   await expect(page.locator(".service-custom-model input")).toHaveCount(0);
   await page.getByRole("button", { name: "添加模型", exact: true }).click();
@@ -116,16 +141,31 @@ try {
   await page.getByRole("button", { name: "添加模型", exact: true }).click();
   await page.locator(".service-custom-model input").fill("manual-retained");
   await page.locator(".service-custom-model input").press("Enter");
-  await page.getByRole("checkbox", { name: "manual-retained", exact: true }).uncheck();
-  await expect(page.getByRole("checkbox", { name: "manual-retained", exact: true })).toBeVisible();
+  await page
+    .getByRole("checkbox", { name: "manual-retained", exact: true })
+    .uncheck();
+  await expect(
+    page.getByRole("checkbox", { name: "manual-retained", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "添加模型", exact: true }).click();
   await page.locator(".service-custom-model input").fill("manual-retained");
   await page.locator(".service-custom-model input").press("Enter");
-  await expect(page.getByRole("checkbox", { name: "manual-retained", exact: true })).not.toBeChecked();
-  await page.getByRole("textbox", { name: "搜索模型名称或 ID" }).fill("search-added");
-  await page.getByRole("button", { name: "添加「search-added」", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "search-added", exact: true })).toBeChecked();
-  await page.locator('[data-model-id="search-added"]').getByRole("button", { name: /移除|删除/ }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "manual-retained", exact: true }),
+  ).not.toBeChecked();
+  await page
+    .getByRole("textbox", { name: "搜索模型名称或 ID" })
+    .fill("search-added");
+  await page
+    .getByRole("button", { name: "添加「search-added」", exact: true })
+    .click();
+  await expect(
+    page.getByRole("checkbox", { name: "search-added", exact: true }),
+  ).toBeChecked();
+  await page
+    .locator('[data-model-id="search-added"]')
+    .getByRole("button", { name: /移除|删除/ })
+    .click();
 
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -142,20 +182,41 @@ try {
   await edit();
   await page.getByRole("button", { name: "高级设置", exact: true }).click();
   await page.locator(".service-headers-editor summary").click();
-  await page.getByRole("combobox", { name: "请求头名称", exact: true }).fill("User-Agent");
-  await expect(page.getByRole("textbox", { name: "值", exact: true })).toHaveValue("Modera");
+  await page
+    .getByRole("combobox", { name: "请求头名称", exact: true })
+    .fill("User-Agent");
+  await expect(
+    page.getByRole("textbox", { name: "值", exact: true }),
+  ).toHaveValue("Modera");
   await page.getByRole("button", { name: "可用变量", exact: true }).click();
-  await page.locator(".header-variable-popup:popover-open").getByRole("button", { name: /session_id/ }).click();
-  await expect(page.getByRole("textbox", { name: "值", exact: true })).toHaveValue("Modera{{session_id}}");
-  await expect(page.getByRole("button", { name: "可用变量", exact: true }).locator("svg")).toBeVisible();
+  await page
+    .locator(".header-variable-popup:popover-open")
+    .getByRole("button", { name: /session_id/ })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "值", exact: true }),
+  ).toHaveValue("Modera{{session_id}}");
+  await expect(
+    page.getByRole("button", { name: "可用变量", exact: true }).locator("svg"),
+  ).toBeVisible();
   await page.getByRole("textbox", { name: "值", exact: true }).press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "User-Agent 值", exact: true })).toBeVisible();
-  await page.getByRole("textbox", { name: "User-Agent 值", exact: true }).press("Enter");
+  await expect(
+    page.getByRole("textbox", { name: "User-Agent 值", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "User-Agent 值", exact: true })
+    .press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("combobox", { name: "请求头名称", exact: true }).fill("X-Title");
-  await page.getByRole("combobox", { name: "请求头名称", exact: true }).press("Enter");
-  await expect(page.getByRole("textbox", { name: "值", exact: true })).toBeFocused();
+  await page
+    .getByRole("combobox", { name: "请求头名称", exact: true })
+    .fill("X-Title");
+  await page
+    .getByRole("combobox", { name: "请求头名称", exact: true })
+    .press("Enter");
+  await expect(
+    page.getByRole("textbox", { name: "值", exact: true }),
+  ).toBeFocused();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.screenshot({ path: join(artifacts, "header-editor.png") });
   await page.getByLabel("配置名称", { exact: true }).fill("Discard this edit");
@@ -198,12 +259,23 @@ try {
   );
   await edit();
   await page.getByRole("button", { name: "new-chat", exact: true }).click();
-  await page.locator(".service-dialog-body").evaluate(el => { el.scrollTop = 0; });
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+  await page.locator(".service-dialog-body").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   await page.screenshot({ path: join(artifacts, "service-redesign-dark.png") });
   const details = page.locator(".service-model-details");
 
-  await expect(details.getByText("默认思考等级", { exact: true })).toHaveCount(0);
+  await expect(details.getByText("默认思考等级", { exact: true })).toHaveCount(
+    0,
+  );
   const effort = details.getByRole("button", { name: "高", exact: true });
   await effort.click();
   await expect(effort).toHaveAttribute("aria-pressed", "false");
@@ -216,39 +288,59 @@ try {
   const end = await effort.boundingBox();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 20 });
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, {
+    steps: 20,
+  });
   await page.mouse.up();
-  for (const item of [low, medium, effort]) await expect(item).toHaveAttribute("aria-pressed", "false");
+  for (const item of [low, medium, effort])
+    await expect(item).toHaveAttribute("aria-pressed", "false");
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 20 });
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, {
+    steps: 20,
+  });
   await page.mouse.up();
-  for (const item of [low, medium, effort]) await expect(item).toHaveAttribute("aria-pressed", "true");
+  for (const item of [low, medium, effort])
+    await expect(item).toHaveAttribute("aria-pressed", "true");
   await low.focus();
   await low.press("Space");
   await expect(low).toHaveAttribute("aria-pressed", "false");
   await low.press("Space");
   await expect(low).toHaveAttribute("aria-pressed", "true");
-  const bottomAlignment = await details.evaluate(root => {
-    const control = root.querySelector(".model-effort-staircase").getBoundingClientRect();
-    const budget = root.querySelector(".model-budget-fields .model-parameter-section input").getBoundingClientRect();
+  const bottomAlignment = await details.evaluate((root) => {
+    const control = root
+      .querySelector(".model-effort-staircase")
+      .getBoundingClientRect();
+    const budget = root
+      .querySelector(".model-budget-fields .model-parameter-section input")
+      .getBoundingClientRect();
     return Math.abs(control.bottom - budget.bottom);
   });
   expect(bottomAlignment).toBeLessThanOrEqual(1);
-  const sectionAlignment = await details.evaluate(root => {
+  const sectionAlignment = await details.evaluate((root) => {
     const rows = root.querySelectorAll(".model-parameter-section");
-    return Math.abs(rows[0].getBoundingClientRect().top - rows[1].getBoundingClientRect().top);
+    return Math.abs(
+      rows[0].getBoundingClientRect().top - rows[1].getBoundingClientRect().top,
+    );
   });
   expect(sectionAlignment).toBeLessThanOrEqual(1);
-  const alignment = await details.evaluate(root => {
-    const alias = root.querySelector(".model-detail-fields input").getBoundingClientRect();
-    const budget = root.querySelector(".service-budget-grid input").getBoundingClientRect();
+  const alignment = await details.evaluate((root) => {
+    const alias = root
+      .querySelector(".model-detail-fields input")
+      .getBoundingClientRect();
+    const budget = root
+      .querySelector(".service-budget-grid input")
+      .getBoundingClientRect();
     return Math.abs(alias.top - budget.top);
   });
   expect(alignment).toBeLessThanOrEqual(1);
-  await expect(page.getByRole('button', { name: 'deepseek-flash', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "deepseek-flash", exact: true }),
+  ).toHaveCount(0);
   await details.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: join(artifacts, "model-parameters-aligned.png") });
+  await page.screenshot({
+    path: join(artifacts, "model-parameters-aligned.png"),
+  });
   const overflow = await page
     .locator(".model-service-dialog")
     .evaluate((root) =>
@@ -277,15 +369,32 @@ try {
     ),
   ).toBe(true);
   await page.getByRole("button", { name: "高级设置", exact: true }).click();
-  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.setMinimumSize(600, 500); win.setSize(700, 650); });
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    win.setMinimumSize(600, 500);
+    win.setSize(700, 650);
+  });
   await page.getByRole("button", { name: "添加模型", exact: true }).click();
   await page.locator(".service-custom-model input").scrollIntoViewIfNeeded();
   await expect(page.locator(".service-custom-model input")).toBeVisible();
-  await expect(page.getByRole("button", { name: "保存服务", exact: true })).toBeVisible();
-  expect(await page.locator(".model-service-dialog").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.screenshot({ path: join(artifacts, "service-redesign-small.png") });
+  await expect(
+    page.getByRole("button", { name: "保存服务", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page
+      .locator(".model-service-dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.screenshot({
+    path: join(artifacts, "service-redesign-small.png"),
+  });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await page.locator(".service-model-switch").first().evaluate(el => getComputedStyle(el).transitionDuration)).toBe("0s");
+  expect(
+    await page
+      .locator(".service-model-switch")
+      .first()
+      .evaluate((el) => getComputedStyle(el).transitionDuration),
+  ).toBe("0s");
   console.log(JSON.stringify({ ok: true, requests, screenshots: artifacts }));
 } finally {
   await app?.close();

@@ -28,8 +28,9 @@ export class NotificationStore {
       const next = this.snapshot();
       operation(next);
       for (const item of next.items) {
-        const previous = this.state.items.find(old => old.id === item.id);
-        if (previous?.pending && !item.pending) item.resolvedAt = new Date().toISOString();
+        const previous = this.state.items.find((old) => old.id === item.id);
+        if (previous?.pending && !item.pending)
+          item.resolvedAt = new Date().toISOString();
         if (item.pending) delete item.resolvedAt;
       }
       next.revision++;

@@ -41,7 +41,11 @@ export function ExtensionList({
             />
           }
           title={item.manifest.name}
-          badge={item.manifest.activationScope === "global" ? t("plugins.globalManaged") : undefined}
+          badge={
+            item.manifest.activationScope === "global"
+              ? t("plugins.globalManaged")
+              : undefined
+          }
           description={
             item.error
               ? t("plugins.error")

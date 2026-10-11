@@ -1,12 +1,62 @@
 import { z } from "zod";
-export const conversationViewStateSchema = z.object({
-  actor: z.object({ name: z.string().min(1).max(200), kind: z.enum(["role", "delegate"]) }).strict().optional(),
-  run: z.object({ startMessageId: z.string().min(1).max(200).optional(), model: z.string().min(1).max(400).optional(), status: z.enum(["starting", "running", "pause-requested", "paused", "completed", "cancelled", "failed", "interrupted"]) }).strict().optional(),
-  sessionId: z.string().max(200),
-  messages: z.array(z.object({ id: z.string().min(1).max(200), role: z.enum(["user", "assistant", "tool"]), text: z.string().max(100000), model: z.string().min(1).max(400).optional(), outcome: z.enum(["completed", "cancelled", "failed"]).optional(), truncated: z.boolean().optional() }).strict()).max(1000),
-  live: z.object({ text: z.string().max(100000), thinking: z.string().max(100000), runId: z.string().min(1).max(200) }).strict().optional(),
-  omittedMessages: z.number().int().nonnegative(),
-}).strict().refine(state => state.messages.reduce((sum, message) => sum + message.text.length, 0) <= 2000000, "Transcript presentation exceeds budget");
+export const conversationViewStateSchema = z
+  .object({
+    actor: z
+      .object({
+        name: z.string().min(1).max(200),
+        kind: z.enum(["role", "delegate"]),
+      })
+      .strict()
+      .optional(),
+    run: z
+      .object({
+        startMessageId: z.string().min(1).max(200).optional(),
+        model: z.string().min(1).max(400).optional(),
+        status: z.enum([
+          "starting",
+          "running",
+          "pause-requested",
+          "paused",
+          "completed",
+          "cancelled",
+          "failed",
+          "interrupted",
+        ]),
+      })
+      .strict()
+      .optional(),
+    sessionId: z.string().max(200),
+    messages: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(200),
+            role: z.enum(["user", "assistant", "tool"]),
+            text: z.string().max(100000),
+            model: z.string().min(1).max(400).optional(),
+            outcome: z.enum(["completed", "cancelled", "failed"]).optional(),
+            truncated: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .max(1000),
+    live: z
+      .object({
+        text: z.string().max(100000),
+        thinking: z.string().max(100000),
+        runId: z.string().min(1).max(200),
+      })
+      .strict()
+      .optional(),
+    omittedMessages: z.number().int().nonnegative(),
+  })
+  .strict()
+  .refine(
+    (state) =>
+      state.messages.reduce((sum, message) => sum + message.text.length, 0) <=
+      2000000,
+    "Transcript presentation exceeds budget",
+  );
 export const stageStateSchema = z
   .object({
     phase: z.enum([
@@ -36,19 +86,42 @@ export const stageStateSchema = z
   .strict();
 export const boundsSchema = z
   .object({
-    themePluginId: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/).optional(),
-    components: z.object({ radius: z.number().min(0).max(24), borderWidth: z.number().min(0).max(3), surface: z.enum(["flat", "raised", "glass"]) }).strict().optional(),
+    themePluginId: z
+      .string()
+      .regex(/^[a-z][a-z0-9.-]{0,119}$/)
+      .optional(),
+    components: z
+      .object({
+        radius: z.number().min(0).max(24),
+        borderWidth: z.number().min(0).max(3),
+        surface: z.enum(["flat", "raised", "glass"]),
+      })
+      .strict()
+      .optional(),
     mode: z.enum(["light", "dark"]).optional(),
     accent: z
       .string()
       .regex(/^#[0-9a-fA-F]{3,8}$/)
       .optional(),
-    colors: z.object({
-      page: z.string().max(64).optional(), card: z.string().max(64).optional(), control: z.string().max(64).optional(),
-      ink: z.string().max(64).optional(), muted: z.string().max(64).optional(), line: z.string().max(64).optional(), soft: z.string().max(64).optional(),
-      sidebar: z.string().max(64).optional(), sidebarActive: z.string().max(64).optional(), project: z.string().max(64).optional(),
-      chatTint: z.string().max(64).optional(), thinking: z.string().max(64).optional(), tool: z.string().max(64).optional(), settings: z.string().max(64).optional(),
-    }).strict().optional(),
+    colors: z
+      .object({
+        page: z.string().max(64).optional(),
+        card: z.string().max(64).optional(),
+        control: z.string().max(64).optional(),
+        ink: z.string().max(64).optional(),
+        muted: z.string().max(64).optional(),
+        line: z.string().max(64).optional(),
+        soft: z.string().max(64).optional(),
+        sidebar: z.string().max(64).optional(),
+        sidebarActive: z.string().max(64).optional(),
+        project: z.string().max(64).optional(),
+        chatTint: z.string().max(64).optional(),
+        thinking: z.string().max(64).optional(),
+        tool: z.string().max(64).optional(),
+        settings: z.string().max(64).optional(),
+      })
+      .strict()
+      .optional(),
     x: z.number().int().min(0),
     y: z.number().int().min(0),
     width: z.number().int().min(0).max(8000),

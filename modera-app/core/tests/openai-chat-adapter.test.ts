@@ -9,36 +9,99 @@ describe("OpenAiChatAdapter", () => {
     ["https://api.deepseek.com", "custom-alias", "high"],
     ["https://gateway.test/v1", "deepseek/deepseek-reasoner", "high"],
     ["https://api.deepseek.com/v1", "deepseek-chat", "none"],
-  ] as const)("replays all assistant reasoning for %s (%s, %s)", async (baseUrl, model, reasoningEffort) => {
-    let body: any;
-    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
-      body = JSON.parse(String(init?.body));
-      const missing = body.messages.some((message: any) => message.role === "assistant" && typeof message.reasoning_content !== "string");
-      return missing
-        ? new Response("The `reasoning_content` in the thinking mode must be passed back to the API.", { status: 400 })
-        : new Response("data: [DONE]\n\n");
-    });
-    const messages = [
-      { role: "assistant", content: "Context handoff" },
-      { role: "assistant", content: "Earlier answer", thinking: "original reasoning" },
-      { role: "user", content: "Continue" },
-      { role: "assistant", content: "", thinking: "", toolCalls: [{ id: "call", name: "lookup", input: {} }] },
-      { role: "tool", content: "result", toolCallId: "call" },
-    ].map((message, index) => ({ ...message, id: String(index), createdAt: "2026-09-14T00:00:00Z" })) as ChatMessage[];
-    const before = JSON.stringify(messages);
-    const adapter = new OpenAiChatAdapter({ baseUrl, model, reasoningEffort, apiKey: "" });
-    for await (const _ of adapter.stream({ sessionId: "s" as SessionId, runId: "r" as RunId, messages, tools: [], signal: new AbortController().signal })) { /* drain */ }
-    expect(body.messages.filter((message: any) => message.role === "assistant").map((message: any) => message.reasoning_content)).toEqual(["", "original reasoning", ""]);
-    expect(body.messages[2]).not.toHaveProperty("reasoning_content");
-    expect(body.thinking).toEqual({ type: reasoningEffort === "none" ? "disabled" : "enabled" });
-    expect(JSON.stringify(messages)).toBe(before);
-  });
+  ] as const)(
+    "replays all assistant reasoning for %s (%s, %s)",
+    async (baseUrl, model, reasoningEffort) => {
+      let body: any;
+      vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+        body = JSON.parse(String(init?.body));
+        const missing = body.messages.some(
+          (message: any) =>
+            message.role === "assistant" &&
+            typeof message.reasoning_content !== "string",
+        );
+        return missing
+          ? new Response(
+              "The `reasoning_content` in the thinking mode must be passed back to the API.",
+              { status: 400 },
+            )
+          : new Response("data: [DONE]\n\n");
+      });
+      const messages = [
+        { role: "assistant", content: "Context handoff" },
+        {
+          role: "assistant",
+          content: "Earlier answer",
+          thinking: "original reasoning",
+        },
+        { role: "user", content: "Continue" },
+        {
+          role: "assistant",
+          content: "",
+          thinking: "",
+          toolCalls: [{ id: "call", name: "lookup", input: {} }],
+        },
+        { role: "tool", content: "result", toolCallId: "call" },
+      ].map((message, index) => ({
+        ...message,
+        id: String(index),
+        createdAt: "2026-09-14T00:00:00Z",
+      })) as ChatMessage[];
+      const before = JSON.stringify(messages);
+      const adapter = new OpenAiChatAdapter({
+        baseUrl,
+        model,
+        reasoningEffort,
+        apiKey: "",
+      });
+      for await (const _ of adapter.stream({
+        sessionId: "s" as SessionId,
+        runId: "r" as RunId,
+        messages,
+        tools: [],
+        signal: new AbortController().signal,
+      })) {
+        /* drain */
+      }
+      expect(
+        body.messages
+          .filter((message: any) => message.role === "assistant")
+          .map((message: any) => message.reasoning_content),
+      ).toEqual(["", "original reasoning", ""]);
+      expect(body.messages[2]).not.toHaveProperty("reasoning_content");
+      expect(body.thinking).toEqual({
+        type: reasoningEffort === "none" ? "disabled" : "enabled",
+      });
+      expect(JSON.stringify(messages)).toBe(before);
+    },
+  );
   it("preserves provider phase metadata without inventing it", async () => {
-    vi.stubGlobal("fetch", async () => new Response('data: {"choices":[{"delta":{"phase":"commentary","content":"Inspecting"}}]}\n\ndata: [DONE]\n\n'));
-    const adapter = new OpenAiChatAdapter({ baseUrl: "https://example.test/v1", apiKey: "", model: "test", reasoningEffort: "none" });
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(
+          'data: {"choices":[{"delta":{"phase":"commentary","content":"Inspecting"}}]}\n\ndata: [DONE]\n\n',
+        ),
+    );
+    const adapter = new OpenAiChatAdapter({
+      baseUrl: "https://example.test/v1",
+      apiKey: "",
+      model: "test",
+      reasoningEffort: "none",
+    });
     const events = [];
-    for await (const event of adapter.stream({ sessionId: "s" as SessionId, runId: "r" as RunId, messages: [], tools: [], signal: new AbortController().signal })) events.push(event);
-    expect(events.slice(0, 2)).toEqual([{ type: "message-phase", phase: "commentary" }, { type: "text-delta", text: "Inspecting" }]);
+    for await (const event of adapter.stream({
+      sessionId: "s" as SessionId,
+      runId: "r" as RunId,
+      messages: [],
+      tools: [],
+      signal: new AbortController().signal,
+    }))
+      events.push(event);
+    expect(events.slice(0, 2)).toEqual([
+      { type: "message-phase", phase: "commentary" },
+      { type: "text-delta", text: "Inspecting" },
+    ]);
   });
   it("parses split SSE text, thinking and usage with one completion", async () => {
     const encoder = new TextEncoder();

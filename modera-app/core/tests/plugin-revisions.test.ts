@@ -53,13 +53,16 @@ afterEach(async () => {
 
 describe("plugin revision candidates", () => {
   it("distinguishes missing and unvalidated candidates", async () => {
-    await expect(store.get("11111111-1111-4111-8111-111111111111"))
-      .rejects.toMatchObject({ code: "NOT_FOUND", retryable: false });
+    await expect(
+      store.get("11111111-1111-4111-8111-111111111111"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", retryable: false });
     const failed = await store.prepare({ sources: source() }, async () => {
       throw new Error("compiler failed");
     });
-    await expect(store.verifiedArtifact(failed.id))
-      .rejects.toMatchObject({ code: "INVALID_STATE", retryable: false });
+    await expect(store.verifiedArtifact(failed.id)).rejects.toMatchObject({
+      code: "INVALID_STATE",
+      retryable: false,
+    });
   });
   it("preserves BOMs, accepts a CJS hashbang and rejects non-UTF-8 source text", async () => {
     const record = await store.prepare(

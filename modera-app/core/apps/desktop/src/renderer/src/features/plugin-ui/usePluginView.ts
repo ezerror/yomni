@@ -10,10 +10,16 @@ export function usePluginView(
   resource?: string,
   sessionOverride?: string,
 ) {
-  const { projectId, sessionId: currentSessionId, revisions, descriptors } = usePluginUi();
+  const {
+    projectId,
+    sessionId: currentSessionId,
+    revisions,
+    descriptors,
+  } = usePluginUi();
   const sessionId = sessionOverride ?? currentSessionId;
   const owner = descriptors.find((item) => item.id === id)?.owner ?? "";
-  const projectComposer = !sessionId && !!descriptors.find(item => item.id === id)?.audioInput;
+  const projectComposer =
+    !sessionId && !!descriptors.find((item) => item.id === id)?.audioInput;
   const { i18n } = useTranslation();
   const [view, setView] = useState<PluginUiView | null>(null);
   const [error, setError] = useState("");

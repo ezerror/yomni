@@ -3,7 +3,7 @@
 import { resolve, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
-import { spawnSync } from "node:child_process";
+import { buildSourcePlugin } from "./source-build.mjs";
 import {
   buildPlugin,
   discoverPlugins as discover,
@@ -45,31 +45,8 @@ if (
         process.stdout.write("using prebuilt " + manifest.id + "\n");
         continue;
       }
-      const customBuild = join(directory, "tools/build.mjs");
-      if (
-        await access(customBuild).then(
-          () => true,
-          () => false,
-        )
-      ) {
-        const result = spawnSync(process.execPath, [customBuild], {
-          cwd: directory,
-          stdio: "inherit",
-          windowsHide: true,
-        });
-        if (result.error) throw result.error;
-        if (result.status !== 0)
-          throw new Error(`Plugin build failed: ${directory}`);
-        continue;
-      }
-      const result = await buildPlugin(directory);
-      process.stdout.write(
-        "built " +
-          result.manifest.id +
-          " -> " +
-          relative(repoRoot, result.output) +
-          "\n",
-      );
+      await buildSourcePlugin(directory);
+      process.stdout.write("built " + relative(repoRoot, directory) + "\n");
     } catch (error) {
       process.stderr.write(String(error.message ?? error) + "\n");
       process.exitCode = 1;

@@ -46,7 +46,8 @@ export function PluginPackageHistory({
             v{record.version} ·{" "}
             {new Date(record.installedAt).toLocaleDateString()}
           </span>
-          <Button variant="outline"
+          <Button
+            variant="outline"
             disabled={
               busy ||
               item.state === "active" ||

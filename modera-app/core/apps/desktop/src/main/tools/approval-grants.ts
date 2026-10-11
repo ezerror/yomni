@@ -1,8 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type {
-  ToolContext,
-  RememberedToolApproval,
-} from "@modera/contracts";
+import type { ToolContext, RememberedToolApproval } from "@modera/contracts";
 import type { ToolRegistry } from "@modera/agent-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 

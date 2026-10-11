@@ -49,31 +49,31 @@ export function ConnectionFields({
         />
       </div>
       <Input
-          label={t("settings.profileName")}
-          required
-          value={form.name}
-          onChange={(name) => setForm({ ...form, name })}
-        />
+        label={t("settings.profileName")}
+        required
+        value={form.name}
+        onChange={(name) => setForm({ ...form, name })}
+      />
       <Input
-          label={t("connections.executable")}
-          required
-          value={form.executable}
-          onChange={(executable) => {
-            setForm({ ...form, executable });
-            onIdentityChange();
-          }}
-        />
+        label={t("connections.executable")}
+        required
+        value={form.executable}
+        onChange={(executable) => {
+          setForm({ ...form, executable });
+          onIdentityChange();
+        }}
+      />
       {form.adapterId === "custom-acp" && (
         <Textarea
-            className="cli-launch-args"
-            label={t("connections.launchArgs")}
-            disabled={Boolean(form.id)}
-            value={(form.launchArgs ?? []).join("\n")}
-            rows={3}
-            onChange={(event) =>
-              setForm({ ...form, launchArgs: event.target.value.split("\n") })
-            }
-          />
+          className="cli-launch-args"
+          label={t("connections.launchArgs")}
+          disabled={Boolean(form.id)}
+          value={(form.launchArgs ?? []).join("\n")}
+          rows={3}
+          onChange={(event) =>
+            setForm({ ...form, launchArgs: event.target.value.split("\n") })
+          }
+        />
       )}
       <div>
         <Select

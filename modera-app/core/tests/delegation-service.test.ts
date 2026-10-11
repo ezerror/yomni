@@ -299,7 +299,10 @@ describe("host delegation", () => {
     ).rejects.toThrow("not allowed");
     expect(h.execute).not.toHaveBeenCalled();
     await expect(
-      executor.execute({ id: "x", name: "read", input: {} }, { ...h.context, runId: "forged-run" }),
+      executor.execute(
+        { id: "x", name: "read", input: {} },
+        { ...h.context, runId: "forged-run" },
+      ),
     ).rejects.toThrow("scope mismatch");
     expect((await h.api.list(h.context)).map((item) => item.id)).toEqual([
       first.id,

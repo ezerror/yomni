@@ -9,7 +9,9 @@ export function useProjects() {
     void window.modera.projects
       .list()
       .then(setSnapshot)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)));
+      .catch((cause: unknown) =>
+        setError(cause instanceof Error ? cause.message : String(cause)),
+      );
   }, []);
   async function perform(action: () => Promise<void>): Promise<void> {
     setBusy(true);

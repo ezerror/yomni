@@ -5,7 +5,10 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-const script = resolve(dirname(fileURLToPath(import.meta.url)), "../tools/boundary-check.mjs");
+const script = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../tools/boundary-check.mjs",
+);
 let root;
 function put(path, text) {
   const target = join(root, path);
@@ -14,9 +17,18 @@ function put(path, text) {
 }
 function run(target = root) {
   try {
-    return { status: 0, output: execFileSync(process.execPath, [script, "--root", target], { encoding: "utf8", stdio: "pipe" }) };
+    return {
+      status: 0,
+      output: execFileSync(process.execPath, [script, "--root", target], {
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
+    };
   } catch (error) {
-    return { status: error.status, output: String(error.stdout) + String(error.stderr) };
+    return {
+      status: error.status,
+      output: String(error.stdout) + String(error.stderr),
+    };
   }
 }
 beforeEach(() => {
@@ -28,8 +40,14 @@ beforeEach(() => {
 });
 afterEach(() => {
   const inside = relative(resolve(tmpdir()), resolve(root));
-  if (isAbsolute(inside) || inside.startsWith("..") || !inside.startsWith("modera-boundary-"))
-    throw new Error("Refusing cleanup outside the boundary test temporary directory");
+  if (
+    isAbsolute(inside) ||
+    inside.startsWith("..") ||
+    !inside.startsWith("modera-boundary-")
+  )
+    throw new Error(
+      "Refusing cleanup outside the boundary test temporary directory",
+    );
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -38,7 +56,10 @@ it.each([
   ['export { helper } from "../../../core/tests/helper";', "core/tests"],
   ['const internal = require("../../../core/apps/internal");', "core/apps"],
   ['const internal = import("../../../core/apps/internal");', "core/apps"],
-  ['type Internal = import("../../../core/apps/internal").Secret;', "core/apps"],
+  [
+    'type Internal = import("../../../core/apps/internal").Secret;',
+    "core/apps",
+  ],
   ['import internal = require("../../../core/apps/internal");', "core/apps"],
 ])("rejects a plugin crossing through %s", (source, target) => {
   put("plugins/sample/src/index.ts", source);
@@ -57,7 +78,10 @@ it("rejects absolute imports", () => {
 it("rejects Agent adapter or retired kernel dependencies in the generic substrate", () => {
   put("core/packages/agent-host/src/index.ts", "export class AgentAdapter {}");
   put("core/packages/kernel/src/index.ts", "export class RetiredKernel {}");
-  put("core/packages/plugin-host/src/runtime.ts", 'import "../../agent-host/src/index"; import "../../kernel/src/index";');
+  put(
+    "core/packages/plugin-host/src/runtime.ts",
+    'import "../../agent-host/src/index"; import "../../kernel/src/index";',
+  );
   const result = run();
   expect(result.status).toBe(1);
   expect(result.output).toContain("generic substrate");
@@ -65,9 +89,18 @@ it("rejects Agent adapter or retired kernel dependencies in the generic substrat
 });
 
 it("resolves aliases in both directions instead of trusting package-shaped names", () => {
-  put("tsconfig.json", JSON.stringify({ compilerOptions: { baseUrl: ".", paths: {
-    "@private/*": ["core/apps/*"], "@plugin/*": ["plugins/sample/src/*"],
-  } } }));
+  put(
+    "tsconfig.json",
+    JSON.stringify({
+      compilerOptions: {
+        baseUrl: ".",
+        paths: {
+          "@private/*": ["core/apps/*"],
+          "@plugin/*": ["plugins/sample/src/*"],
+        },
+      },
+    }),
+  );
   put("plugins/sample/src/index.ts", 'import "@private/internal";');
   put("core/apps/consumer.ts", 'export * from "@plugin/index";');
   const result = run();
@@ -78,7 +111,13 @@ it("resolves aliases in both directions instead of trusting package-shaped names
 });
 
 it("resolves installed package entry points that point back into the workspace", () => {
-  put("node_modules/private-app/package.json", JSON.stringify({ name: "private-app", types: "../../core/apps/internal.ts" }));
+  put(
+    "node_modules/private-app/package.json",
+    JSON.stringify({
+      name: "private-app",
+      types: "../../core/apps/internal.ts",
+    }),
+  );
   put("plugins/sample/src/index.ts", 'import "private-app";');
   const result = run();
   expect(result.status).toBe(1);
@@ -86,13 +125,27 @@ it("resolves installed package entry points that point back into the workspace",
 });
 
 it("allows public packages, data paths, comments and ordinary strings", () => {
-  put("tsconfig.json", JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@public/sdk": ["core/packages/sdk/index.ts"] } } }));
-  put("plugins/sample/src/index.ts", 'import type { PublicApi } from "@public/sdk";');
-  put("core/apps/consumer.ts", [
-    'const directory = "../../plugins/sample";',
-    '// import "../../plugins/sample/src/index";',
-    "const example = 'require(\"../../plugins/sample/src/index\")';",
-  ].join("\n"));
+  put(
+    "tsconfig.json",
+    JSON.stringify({
+      compilerOptions: {
+        baseUrl: ".",
+        paths: { "@public/sdk": ["core/packages/sdk/index.ts"] },
+      },
+    }),
+  );
+  put(
+    "plugins/sample/src/index.ts",
+    'import type { PublicApi } from "@public/sdk";',
+  );
+  put(
+    "core/apps/consumer.ts",
+    [
+      'const directory = "../../plugins/sample";',
+      '// import "../../plugins/sample/src/index";',
+      "const example = 'require(\"../../plugins/sample/src/index\")';",
+    ].join("\n"),
+  );
   const result = run();
   expect(result.status).toBe(0);
   expect(result.output).toContain("Boundary check passed");

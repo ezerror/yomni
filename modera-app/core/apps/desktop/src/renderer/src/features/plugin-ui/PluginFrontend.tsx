@@ -3,7 +3,11 @@ import type { PluginUiRequest } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import "./frontend.css";
 import { frontendBounds } from "./frontend-layout";
-import { THEME_CHANGE_EVENT, THEME_PACK_CHANGE_EVENT, pluginThemeSnapshot } from "../../app/theme";
+import {
+  THEME_CHANGE_EVENT,
+  THEME_PACK_CHANGE_EVENT,
+  pluginThemeSnapshot,
+} from "../../app/theme";
 
 /** The placeholder owns layout; a plugin never sends geometry or styles to the application. */
 export function PluginFrontend({
@@ -26,7 +30,11 @@ export function PluginFrontend({
   const [retry, setRetry] = useState(0);
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const key = JSON.stringify(retainConversation && !("kind" in request) ? { ...request, sessionId: "" } : request);
+  const key = JSON.stringify(
+    retainConversation && !("kind" in request)
+      ? { ...request, sessionId: "" }
+      : request,
+  );
   const requestRef = useRef(request);
   requestRef.current = request;
   const stageRef = useRef(stage);
@@ -93,11 +101,20 @@ export function PluginFrontend({
           }
           const mountedConversation = conversationRef.current;
           if (mountedConversation) {
-            if (retainConversation && mountedConversation.sessionId !== boundSession) {
-              await window.modera.surfaces.rebindConversation(created, mountedConversation.sessionId);
+            if (
+              retainConversation &&
+              mountedConversation.sessionId !== boundSession
+            ) {
+              await window.modera.surfaces.rebindConversation(
+                created,
+                mountedConversation.sessionId,
+              );
               boundSession = mountedConversation.sessionId;
             }
-            await window.modera.surfaces.updateConversation(created, mountedConversation);
+            await window.modera.surfaces.updateConversation(
+              created,
+              mountedConversation,
+            );
             previousConversation = JSON.stringify(mountedConversation);
           }
         } catch (cause) {
@@ -110,8 +127,15 @@ export function PluginFrontend({
       }
       const stageState = stageRef.current;
       const nativeState = conversationRef.current;
-      if (retainConversation && nativeState && nativeState.sessionId !== boundSession) {
-        await window.modera.surfaces.rebindConversation(id, nativeState.sessionId);
+      if (
+        retainConversation &&
+        nativeState &&
+        nativeState.sessionId !== boundSession
+      ) {
+        await window.modera.surfaces.rebindConversation(
+          id,
+          nativeState.sessionId,
+        );
         boundSession = nativeState.sessionId;
         previousConversation = "";
       }
@@ -145,16 +169,27 @@ export function PluginFrontend({
     };
     const update = async () => {
       if (!alive) return;
-      if (updating) { queued = true; return; }
+      if (updating) {
+        queued = true;
+        return;
+      }
       updating = true;
-      try { await updateOnce(); }
-      catch (cause) { if (alive) setError(String(cause)); }
-      finally {
+      try {
+        await updateOnce();
+      } catch (cause) {
+        if (alive) setError(String(cause));
+      } finally {
         updating = false;
-        if (queued && alive) { queued = false; queueMicrotask(() => void update()); }
+        if (queued && alive) {
+          queued = false;
+          queueMicrotask(() => void update());
+        }
       }
     };
-    updateRef.current = () => void update().catch(cause => { if (alive) setError(String(cause)); });
+    updateRef.current = () =>
+      void update().catch((cause) => {
+        if (alive) setError(String(cause));
+      });
     // Resize, scroll and DOM observers handle normal changes immediately.
     // Keep a slower fallback for native-window visibility changes they miss.
     const timer = setInterval(() => void update(), 1500);
@@ -177,25 +212,45 @@ export function PluginFrontend({
         });
     };
     const onScroll = schedule;
-    const modalObserver = new MutationObserver(records => {
-      if (records.some(record => record.type === "attributes" || [...record.addedNodes, ...record.removedNodes].some(node =>
-        node instanceof Element && (node.matches('dialog, [aria-modal="true"]') || node.querySelector('dialog, [aria-modal="true"]')),
-      ))) schedule();
+    const modalObserver = new MutationObserver((records) => {
+      if (
+        records.some(
+          (record) =>
+            record.type === "attributes" ||
+            [...record.addedNodes, ...record.removedNodes].some(
+              (node) =>
+                node instanceof Element &&
+                (node.matches('dialog, [aria-modal="true"]') ||
+                  node.querySelector('dialog, [aria-modal="true"]')),
+            ),
+        )
+      )
+        schedule();
     });
-    modalObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "aria-modal"] });
-    const observer = new MutationObserver(schedule);
-    for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) observer.observe(ancestor, {
+    modalObserver.observe(document.body, {
+      subtree: true,
+      childList: true,
       attributes: true,
-      childList: ancestor === document.body,
-      attributeFilter: [
-        "class",
-        "style",
-        "hidden",
-        "open",
-        "aria-expanded",
-        "data-panel-resizing",
-      ],
+      attributeFilter: ["open", "aria-modal"],
     });
+    const observer = new MutationObserver(schedule);
+    for (
+      let ancestor: HTMLElement | null = element;
+      ancestor;
+      ancestor = ancestor.parentElement
+    )
+      observer.observe(ancestor, {
+        attributes: true,
+        childList: ancestor === document.body,
+        attributeFilter: [
+          "class",
+          "style",
+          "hidden",
+          "open",
+          "aria-expanded",
+          "data-panel-resizing",
+        ],
+      });
     // ResizeObserver runs before paint. Avoid adding an extra animation frame,
     // otherwise the native child view visibly trails the DOM while dragging.
     const resizeObserver = new ResizeObserver(() => void update());

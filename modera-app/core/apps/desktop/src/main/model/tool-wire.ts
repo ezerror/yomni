@@ -35,12 +35,18 @@ export function openAiMessages(
 export function openAiMessage(message: ChatMessage): Record<string, unknown> {
   return {
     role: message.role,
-    content: message.role === "user" && message.images?.length
-      ? [
-          ...(message.content ? [{ type: "text", text: message.content }] : []),
-          ...message.images.map(image => ({ type: "image_url", image_url: { url: `data:${image.mimeType};base64,${image.data}` } })),
-        ]
-      : message.content,
+    content:
+      message.role === "user" && message.images?.length
+        ? [
+            ...(message.content
+              ? [{ type: "text", text: message.content }]
+              : []),
+            ...message.images.map((image) => ({
+              type: "image_url",
+              image_url: { url: `data:${image.mimeType};base64,${image.data}` },
+            })),
+          ]
+        : message.content,
     ...(message.toolCallId ? { tool_call_id: message.toolCallId } : {}),
     ...(message.role === "assistant" && message.thinking !== undefined
       ? { reasoning_content: message.thinking }
@@ -90,22 +96,31 @@ export function anthropicMessages(
           ]
         : message.role === "user" && message.images?.length
           ? [
-              ...(message.content ? [{ type: "text", text: message.content }] : []),
-              ...message.images.map(image => ({ type: "image", source: { type: "base64", media_type: image.mimeType, data: image.data } })),
-            ]
-        : message.modelBlocks
-          ? [...message.modelBlocks]
-          : [
               ...(message.content
                 ? [{ type: "text", text: message.content }]
                 : []),
-              ...(message.toolCalls?.map((call) => ({
-                type: "tool_use",
-                id: call.id,
-                name: call.name,
-                input: call.input,
-              })) ?? []),
-            ];
+              ...message.images.map((image) => ({
+                type: "image",
+                source: {
+                  type: "base64",
+                  media_type: image.mimeType,
+                  data: image.data,
+                },
+              })),
+            ]
+          : message.modelBlocks
+            ? [...message.modelBlocks]
+            : [
+                ...(message.content
+                  ? [{ type: "text", text: message.content }]
+                  : []),
+                ...(message.toolCalls?.map((call) => ({
+                  type: "tool_use",
+                  id: call.id,
+                  name: call.name,
+                  input: call.input,
+                })) ?? []),
+              ];
     if (!content.length) continue;
     const last = result.at(-1);
     if (last?.role === role) last.content.push(...content);

@@ -262,7 +262,12 @@ export class PluginMarket {
   }
   private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
     if (this.pending)
-      throw new HostError("CONFLICT", "plugin-market", "Market operation in progress", true);
+      throw new HostError(
+        "CONFLICT",
+        "plugin-market",
+        "Market operation in progress",
+        true,
+      );
     this.pending = true;
     try {
       return await operation();
@@ -276,7 +281,12 @@ export class PluginMarket {
         (item) => item.manifest.id === id && item.sha256 === expected,
       );
       if (!entry)
-        throw new HostError("CONFLICT", "plugin-market", "Market selection changed; refresh and retry", true);
+        throw new HostError(
+          "CONFLICT",
+          "plugin-market",
+          "Market selection changed; refresh and retry",
+          true,
+        );
       if (
         !compatible(
           entry,
@@ -285,8 +295,10 @@ export class PluginMarket {
         )
       )
         throw new HostError(
-          "INVALID_STATE", "plugin-market",
-          "Plugin is incompatible with this application version or platform", false,
+          "INVALID_STATE",
+          "plugin-market",
+          "Plugin is incompatible with this application version or platform",
+          false,
         );
       const bytes = await download(
         entry.url,
@@ -302,7 +314,12 @@ export class PluginMarket {
   async importFile(path: string) {
     return this.exclusive(async () => {
       if ((await stat(path)).size > PACKAGE_LIMIT)
-        throw new HostError("INVALID_STATE", "plugin-market", "Plugin package exceeds 64 MiB", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-market",
+          "Plugin package exceeds 64 MiB",
+          false,
+        );
       await this.admit(await readFile(path), "local");
     });
   }
@@ -320,7 +337,12 @@ export class PluginMarket {
         `${process.platform}-${process.arch}`,
       )
     )
-      throw new HostError("INVALID_STATE", "plugin-market", "Plugin package is incompatible with this application", false);
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-market",
+        "Plugin package is incompatible with this application",
+        false,
+      );
     if (
       entry &&
       JSON.stringify(value.compatibility) !==
@@ -400,7 +422,12 @@ export class PluginMarket {
           })
         | undefined;
       if (!record)
-        throw new HostError("NOT_FOUND", "plugin-market", "Installed version unavailable", false);
+        throw new HostError(
+          "NOT_FOUND",
+          "plugin-market",
+          "Installed version unavailable",
+          false,
+        );
       if (
         record.compatibility &&
         !compatible(
@@ -409,7 +436,12 @@ export class PluginMarket {
           `${process.platform}-${process.arch}`,
         )
       )
-        throw new HostError("INVALID_STATE", "plugin-market", "Previous version incompatible", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-market",
+          "Previous version incompatible",
+          false,
+        );
       await this.plugins.installPackage(
         join(this.root, "packages", id, sha),
         record,

@@ -25,9 +25,7 @@ export class RunChangesRegistry {
       this.providers.delete(owner);
     };
   }
-  async begin(
-    context: RunChangesContext,
-  ): Promise<{
+  async begin(context: RunChangesContext): Promise<{
     finish(): Promise<readonly RunChangesSummary[]>;
     dispose(): void;
   }> {

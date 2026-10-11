@@ -6,7 +6,9 @@ it("binds confirmation, rejects replay and expires", () => {
   const tickets = new EnableTickets();
   const token = tickets.issue("window+scope+manifest");
   tickets.consume(token, "window+scope+manifest");
-  expect(() => tickets.consume(token, "window+scope+manifest")).toThrow(HostError);
+  expect(() => tickets.consume(token, "window+scope+manifest")).toThrow(
+    HostError,
+  );
   expect(() => tickets.consume(tickets.issue("a"), "b")).toThrow();
   vi.useFakeTimers();
   try {

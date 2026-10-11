@@ -19,12 +19,17 @@ export class ApprovalService {
     private readonly modeStore?: ApprovalModeStore,
     private readonly lowRisk?: (call: ToolCall) => boolean,
   ) {}
-  mode(): ApprovalMode { return this.modeStore?.get() ?? "ask"; }
+  mode(): ApprovalMode {
+    return this.modeStore?.get() ?? "ask";
+  }
   async setMode(mode: ApprovalMode): Promise<void> {
     if (!this.modeStore) throw new Error("Approval mode unavailable");
     await this.modeStore.set(mode);
     for (const item of this.pending.values())
-      if (mode === "full" || (mode === "smart" && this.lowRisk?.(item.request.call)))
+      if (
+        mode === "full" ||
+        (mode === "smart" && this.lowRisk?.(item.request.call))
+      )
         item.finish(true);
   }
   remembered() {
@@ -72,13 +77,17 @@ export class ApprovalService {
     title = call.name,
   ): Promise<boolean> {
     if (context.signal.aborted) return Promise.resolve(false);
-    if (this.mode() === "full" || (this.mode() === "smart" && this.lowRisk?.(call)))
+    if (
+      this.mode() === "full" ||
+      (this.mode() === "smart" && this.lowRisk?.(call))
+    )
       return Promise.resolve(true);
     // Explicit "ask" always prompts, including for previously remembered grants.
     // Keep the legacy grant behavior when no mode store is configured.
-    const key = this.modeStore && this.mode() === "ask"
-      ? undefined
-      : this.grants?.key(call.name, context);
+    const key =
+      this.modeStore && this.mode() === "ask"
+        ? undefined
+        : this.grants?.key(call.name, context);
     if (key && this.grants?.has(key)) return Promise.resolve(true);
     const id = randomUUID();
     return new Promise((resolve, reject) => {

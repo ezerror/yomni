@@ -58,7 +58,9 @@ export class NotificationHost {
             (this.queue.get(window) ?? []).filter((item) =>
               snapshot.items.some(
                 (current) =>
-                  current.id === item.id && (!current.read || current.pending) && (!item.pending || current.pending),
+                  current.id === item.id &&
+                  (!current.read || current.pending) &&
+                  (!item.pending || current.pending),
               ),
             ),
           );
@@ -67,7 +69,9 @@ export class NotificationHost {
             snapshot.items.find((record) => record.id === overlay.item!.id);
           if (
             overlay.mode === "banner" &&
-            (!current || (current.read && !current.pending) || (overlay.item?.pending && !current.pending))
+            (!current ||
+              (current.read && !current.pending) ||
+              (overlay.item?.pending && !current.pending))
           )
             this.hide(window, true);
           else overlay.view.webContents.send("notifications:overlay-changed");
@@ -75,7 +79,11 @@ export class NotificationHost {
       }
       for (const [id, delivery] of this.desktop) {
         const record = snapshot.items.find((item) => item.id === id);
-        if (!record || (record.read && !record.pending) || (record.pending === false && delivery.pending)) {
+        if (
+          !record ||
+          (record.read && !record.pending) ||
+          (record.pending === false && delivery.pending)
+        ) {
           delivery.notification.close();
           this.desktop.delete(id);
         }
@@ -358,12 +366,24 @@ export class NotificationHost {
       );
       const markViewed = () => {
         const context = this.contexts.get(window.webContents.id);
-        if (!window.isDestroyed() && window.isFocused() && context?.projectId && context.sessionId)
-          return this.service.markConversationRead(context.projectId, context.sessionId);
+        if (
+          !window.isDestroyed() &&
+          window.isFocused() &&
+          context?.projectId &&
+          context.sessionId
+        )
+          return this.service.markConversationRead(
+            context.projectId,
+            context.sessionId,
+          );
       };
       if (!this.focusTracked.has(window)) {
         this.focusTracked.add(window);
-        window.on("focus", () => { void markViewed()?.catch(error => console.warn("Notification read sync failed", error)); });
+        window.on("focus", () => {
+          void markViewed()?.catch((error) =>
+            console.warn("Notification read sync failed", error),
+          );
+        });
       }
       return markViewed();
     });

@@ -24,8 +24,12 @@ it("retains the global choice during loading and reconciles removed models", () 
   expect(reconcileModel(selection, [profile])).toBe(selection);
   expect(modelAvailable([profile], selection)).toBe(true);
   expect(modelAvailable([], selection)).toBe(false);
-  expect(modelAvailable([{ ...profile, enabled: false }], selection)).toBe(false);
-  expect(modelAvailable([{ ...profile, models: ["first"] }], selection)).toBe(false);
+  expect(modelAvailable([{ ...profile, enabled: false }], selection)).toBe(
+    false,
+  );
+  expect(modelAvailable([{ ...profile, models: ["first"] }], selection)).toBe(
+    false,
+  );
   expect(
     reconcileModel(selection, [{ ...profile, models: ["first"] }]),
   ).toEqual({ ...selection, model: "first" });

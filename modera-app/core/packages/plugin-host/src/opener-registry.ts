@@ -6,7 +6,10 @@ import type { ProjectOpenerContribution } from "@modera/contracts";
  * a plugin enabled only for one project must not leak openers into another.
  */
 export class OpenerRegistry {
-  private readonly entries = new Map<string, readonly ProjectOpenerContribution[]>();
+  private readonly entries = new Map<
+    string,
+    readonly ProjectOpenerContribution[]
+  >();
   constructor(
     private readonly available: (owner: string, projectId?: string) => boolean,
   ) {}
@@ -15,7 +18,8 @@ export class OpenerRegistry {
     owner: string,
     contributions: readonly ProjectOpenerContribution[],
   ): () => void {
-    if (this.entries.has(owner)) throw new Error(`Duplicate opener owner: ${owner}`);
+    if (this.entries.has(owner))
+      throw new Error(`Duplicate opener owner: ${owner}`);
     this.entries.set(owner, contributions);
     return () => {
       if (this.entries.get(owner) === contributions) this.entries.delete(owner);
@@ -32,7 +36,7 @@ export class OpenerRegistry {
     try {
       const installed = await Promise.race([
         contribution.available(),
-        new Promise<boolean>(resolve => {
+        new Promise<boolean>((resolve) => {
           timer = setTimeout(() => resolve(false), 1500);
         }),
       ]);
@@ -46,12 +50,14 @@ export class OpenerRegistry {
   }
 
   /** First owner wins on duplicate ids; ids are validated as owner-prefixed at registration. */
-  async list(projectId?: string): Promise<readonly { id: string; label: string }[]> {
+  async list(
+    projectId?: string,
+  ): Promise<readonly { id: string; label: string }[]> {
     const result: { id: string; label: string }[] = [];
     for (const [owner, contributions] of this.entries) {
       if (!this.available(owner, projectId)) continue;
       for (const contribution of contributions) {
-        if (result.some(item => item.id === contribution.id)) continue;
+        if (result.some((item) => item.id === contribution.id)) continue;
         if (!(await this.probe(owner, contribution, projectId))) continue;
         result.push({ id: contribution.id, label: contribution.label });
       }
@@ -60,10 +66,14 @@ export class OpenerRegistry {
   }
 
   /** Resolves at call time so a plugin disabled after listing cannot still be launched. */
-  async open(id: string, directory: string, projectId?: string): Promise<boolean> {
+  async open(
+    id: string,
+    directory: string,
+    projectId?: string,
+  ): Promise<boolean> {
     for (const [owner, contributions] of this.entries) {
       if (!this.available(owner, projectId)) continue;
-      const contribution = contributions.find(item => item.id === id);
+      const contribution = contributions.find((item) => item.id === id);
       if (!contribution) continue;
       if (!(await this.probe(owner, contribution, projectId))) return false;
       const controller = new AbortController();

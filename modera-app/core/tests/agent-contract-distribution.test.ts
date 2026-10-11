@@ -52,7 +52,10 @@ it("typechecks a replacement Agent using only the distributed contracts outside 
       dependencies.some((f) => f.fileName.endsWith("agent-runtime.d.ts")),
     ).toBe(true);
     for (const dependency of dependencies) {
-      const path = relative(root, dependency.fileName);
+      const path = relative(
+        ts.sys.realpath?.(root) ?? root,
+        ts.sys.realpath?.(dependency.fileName) ?? dependency.fileName,
+      );
       expect(
         path.startsWith("..") || isAbsolute(path),
         dependency.fileName,

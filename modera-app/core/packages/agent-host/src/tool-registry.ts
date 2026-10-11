@@ -1,5 +1,4 @@
 import type { PluginPermission, ToolContribution } from "@modera/contracts";
-
 import { ToolHookRegistry } from "./tool-hook-registry";
 
 export interface RegisteredTool {
@@ -52,7 +51,11 @@ export class ToolRegistry {
     return this.enabled(id) ? this.#tools.get(id) : undefined;
   }
 
-  register(ownerPluginId: string, tool: ToolContribution, version?: string): () => void {
+  register(
+    ownerPluginId: string,
+    tool: ToolContribution,
+    version?: string,
+  ): () => void {
     const id = tool.definition.id;
     if (id === "tool_result_read")
       throw new Error("Tool ID is reserved by the kernel");
@@ -64,7 +67,11 @@ export class ToolRegistry {
       throw new Error(`Tool contribution already registered: ${id}`);
     }
 
-    this.#tools.set(id, { ownerPluginId, contribution: tool, ...(version ? { version } : {}) });
+    this.#tools.set(id, {
+      ownerPluginId,
+      contribution: tool,
+      ...(version ? { version } : {}),
+    });
     return () => {
       const current = this.#tools.get(id);
       if (current?.contribution === tool) this.#tools.delete(id);

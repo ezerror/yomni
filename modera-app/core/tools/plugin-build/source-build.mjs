@@ -1,0 +1,28 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { buildPlugin } from "../../packages/plugin-build/dist/build.mjs";
+
+/** Source integration builds must include plugin-owned frontend and asset steps. */
+export async function buildSourcePlugin(directory) {
+  const pkg = JSON.parse(
+    await readFile(join(directory, "package.json"), "utf8"),
+  );
+  if (!pkg.scripts?.build || pkg.scripts.build === "modera-plugin-build .") {
+    return buildPlugin(directory);
+  }
+  const npm = process.env.npm_execpath;
+  if (!npm || !existsSync(npm)) {
+    throw new Error(
+      "Custom plugin builds require npm run test:integration or npm run build:plugins",
+    );
+  }
+  const result = spawnSync(process.execPath, [npm, "run", "build"], {
+    cwd: directory,
+    stdio: "inherit",
+    windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`Plugin build failed: ${directory}`);
+}

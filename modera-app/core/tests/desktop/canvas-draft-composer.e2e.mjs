@@ -509,11 +509,9 @@ try {
   await page.getByRole("button", { name: "草稿执行设置", exact: true }).click();
   const settings = page.locator(".native-execution-settings");
   await expect(
-    settings
-      .locator("section")
-      .filter({
-        has: page.getByRole("heading", { name: "新会话目录", exact: true }),
-      }),
+    settings.locator("section").filter({
+      has: page.getByRole("heading", { name: "新会话目录", exact: true }),
+    }),
   ).toContainText("尚未分配");
   await expect(settings).not.toContainText("当前会话目录");
   await expect(

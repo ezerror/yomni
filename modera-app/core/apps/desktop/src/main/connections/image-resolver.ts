@@ -15,8 +15,20 @@ export function cliImageResolver(attachments: AttachmentService) {
 export function cliFileResolver(attachments: AttachmentService) {
   return async (id: string) => {
     const file = await attachments.get(id);
-    if (!["application/pdf", "text/plain", "text/markdown", "application/json"].includes(file.mimeType))
+    if (
+      ![
+        "application/pdf",
+        "text/plain",
+        "text/markdown",
+        "application/json",
+      ].includes(file.mimeType)
+    )
       throw new Error("Unsupported CLI file attachment");
-    return { path: file.path, mimeType: file.mimeType, name: file.name, size: file.size };
+    return {
+      path: file.path,
+      mimeType: file.mimeType,
+      name: file.name,
+      size: file.size,
+    };
   };
 }

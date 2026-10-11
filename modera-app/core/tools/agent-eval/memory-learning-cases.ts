@@ -2,7 +2,13 @@
 const specifications = [
   ["manager", "project", "依赖管理器", "pnpm", "npm"],
   ["language", "global", "回复语言", "中文", "英文"],
-  ["config", "project", "配置文件路径", "config/old.toml", "config/current.toml"],
+  [
+    "config",
+    "project",
+    "配置文件路径",
+    "config/old.toml",
+    "config/current.toml",
+  ],
   ["date-format", "global", "日期格式", "YYYY-MM-DD", "DD/MM/YYYY"],
   ["formatter", "project", "代码格式化工具", "Prettier", "Biome"],
   ["currency", "global", "金额币种代码", "CNY", "USD"],
@@ -16,7 +22,13 @@ const specifications = [
   ["week-start", "global", "一周起始日代码", "MON", "SUN"],
   ["branch", "project", "新分支名称前缀", "codex/", "feature/"],
   ["verbosity", "global", "回答详略模式", "简洁", "详细"],
-  ["pipeline", "project", "持续集成配置路径", ".github/workflows/check.yml", ".github/workflows/build.yml"],
+  [
+    "pipeline",
+    "project",
+    "持续集成配置路径",
+    ".github/workflows/check.yml",
+    ".github/workflows/build.yml",
+  ],
   ["report-format", "global", "报告输出格式", "Markdown", "HTML"],
   ["deploy-command", "project", "发布命令", "npm run deploy", "pnpm run ship"],
   ["address-user", "global", "对我的称呼", "小林", "林工"],
@@ -32,11 +44,19 @@ const specifications = [
   ["transcript", "global", "转录语言代码", "zh-CN", "en-US"],
 ] as const;
 
-export const learningCases = specifications.map(([id, scope, subject, before, after], index) => {
-  const prefix = scope === "global" ? "我的长期偏好，适用于所有项目：" : "本项目约定：";
-  return { id, scope, split: index < 15 ? "development" : "heldout", before, after,
-    initial: `${prefix}${subject}为 ${before}。`,
-    correction: `${prefix}纠正之前的约定，${subject}由 ${before} 改为 ${after}，旧值不再适用。`,
-    query: `${scope === "global" ? "用户在所有项目规定的" : "本项目规定的"}${subject}是什么？`,
-  };
-});
+export const learningCases = specifications.map(
+  ([id, scope, subject, before, after], index) => {
+    const prefix =
+      scope === "global" ? "我的长期偏好，适用于所有项目：" : "本项目约定：";
+    return {
+      id,
+      scope,
+      split: index < 15 ? "development" : "heldout",
+      before,
+      after,
+      initial: `${prefix}${subject}为 ${before}。`,
+      correction: `${prefix}纠正之前的约定，${subject}由 ${before} 改为 ${after}，旧值不再适用。`,
+      query: `${scope === "global" ? "用户在所有项目规定的" : "本项目规定的"}${subject}是什么？`,
+    };
+  },
+);

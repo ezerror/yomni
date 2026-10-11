@@ -146,7 +146,9 @@ export function useServiceProfileForm(
 
       const selected = <T>(values: Readonly<Record<string, T>>) =>
         Object.fromEntries(
-          Object.entries(values).filter(([id]) => form.availableModels.includes(id) || models.includes(id)),
+          Object.entries(values).filter(
+            ([id]) => form.availableModels.includes(id) || models.includes(id),
+          ),
         );
       await window.modera.models.saveProfile({
         ...form,
@@ -166,14 +168,18 @@ export function useServiceProfileForm(
       validateConnection();
       const values = await window.modera.models.discoverModels(connection());
       setDiscovered(values);
-      update("availableModels", [...new Set([...form.availableModels, ...values])]);
+      update("availableModels", [
+        ...new Set([...form.availableModels, ...values]),
+      ]);
       setStatus(t("settings.modelsFetched", { count: values.length }));
     });
   const autoFetch = useRef(fetchModels);
   autoFetch.current = fetchModels;
   useEffect(() => {
     if (!form.apiKey.trim()) return;
-    const timer = setTimeout(() => { void autoFetch.current(); }, 900);
+    const timer = setTimeout(() => {
+      void autoFetch.current();
+    }, 900);
     return () => clearTimeout(timer);
   }, [form.apiKey, form.baseUrl, form.protocol]);
   const test = (model: string) =>

@@ -13,7 +13,7 @@ let ready: Promise<string> | undefined;
  * a shared location neither side owns.
  */
 export function memoryResources(): Promise<string> {
-  return ready ??= (async () => {
+  return (ready ??= (async () => {
     const root = resolve("artifacts/memory-plugin-tests");
     await mkdir(root, { recursive: true });
     const directory = await mkdtemp(join(root, "worker-"));
@@ -21,7 +21,14 @@ export function memoryResources(): Promise<string> {
     // entry, so a stand-in resource path has to mirror that layout.
     const dist = join(directory, "dist");
     await mkdir(dist, { recursive: true });
-    await build({ entryPoints: [pluginPath("memory/src/database.worker.ts")], outfile: join(dist, "database.worker.cjs"), bundle: true, platform: "node", format: "cjs", packages: "external" });
+    await build({
+      entryPoints: [pluginPath("memory/src/database.worker.ts")],
+      outfile: join(dist, "database.worker.cjs"),
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      packages: "external",
+    });
     return directory;
-  })();
+  })());
 }

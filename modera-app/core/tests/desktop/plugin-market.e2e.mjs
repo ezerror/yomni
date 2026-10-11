@@ -126,7 +126,9 @@ try {
     .locator(".settings-nav")
     .getByRole("button", { name: /插件/ })
     .click();
-  await expect(page.getByRole("tab", { name: "发现", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tab", { name: "发现", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   if (
     !(await page
       .getByRole("textbox", { name: "目录地址", exact: true })
@@ -148,7 +150,9 @@ try {
     path: join(evidence, "01-discover.png"),
   });
   await page.getByRole("button", { name: "下载安装", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "安装完成" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "安装完成" }),
+  ).toBeVisible();
   await assert.rejects(access(marker));
   const projectId = await page.evaluate(
     async () => (await window.modera.projects.list()).activeId,
@@ -169,20 +173,21 @@ try {
   );
   await page.getByRole("button", { name: "管理已安装", exact: true }).click();
   await page.getByRole("switch", { name: "市场验收插件", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "启用 市场验收插件？" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "启用 市场验收插件？" }),
+  ).toBeVisible();
   await page.screenshot({
     animations: "disabled",
     path: join(evidence, "02-trust.png"),
   });
-  await page.getByRole("dialog", { name: "启用 市场验收插件？" })
-    .getByRole("button", { name: "信任并启用" }).click();
+  await page
+    .getByRole("dialog", { name: "启用 市场验收插件？" })
+    .getByRole("button", { name: "信任并启用" })
+    .click();
   await expect.poll(async () => (await item()).state).toBe("active");
   assert.equal(await readFile(marker, "utf8"), "activated");
   await page.evaluate(async () => {
-    const config = await window.modera.plugins.config(
-      "example.market",
-      null,
-    );
+    const config = await window.modera.plugins.config("example.market", null);
     await window.modera.plugins.saveConfig({
       id: "example.market",
       projectId: null,
@@ -201,7 +206,9 @@ try {
     .locator(".market-card")
     .getByRole("button", { name: "更新", exact: true })
     .click();
-  await expect(page.getByRole("status").filter({ hasText: "安装完成" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "安装完成" }),
+  ).toBeVisible();
   assert.equal((await item()).manifest.version, "1.1.0");
   assert.equal((await item()).granted, false);
   await page.getByRole("tab", { name: "发现", exact: true }).click();
@@ -243,11 +250,16 @@ try {
   await expect(page.locator(".plugin-uninstall-ui-dialog")).toContainText(
     "Plugin uninstall is incomplete",
   );
-  await expect(page.getByRole("button", { name: "确认卸载", exact: true })).toBeEnabled();
-  expect(await page.evaluate(
-    (digest) => window.modera.plugins.market.rollback("example.market", digest),
-    original.package.digest,
-  )).toMatchObject({
+  await expect(
+    page.getByRole("button", { name: "确认卸载", exact: true }),
+  ).toBeEnabled();
+  expect(
+    await page.evaluate(
+      (digest) =>
+        window.modera.plugins.market.rollback("example.market", digest),
+      original.package.digest,
+    ),
+  ).toMatchObject({
     ok: false,
   });
   await writeFile(compositionPath, composition);
@@ -258,15 +270,14 @@ try {
   ).toBeEnabled();
   assert.equal(await item(), undefined);
   await page.evaluate(
-    (digest) =>
-      window.modera.plugins.market.rollback("example.market", digest),
+    (digest) => window.modera.plugins.market.rollback("example.market", digest),
     original.package.digest,
   );
   assert.equal(
     await page.evaluate(
       async () =>
-        (await window.modera.plugins.config("example.market", null))
-          .value.overrides.note,
+        (await window.modera.plugins.config("example.market", null)).value
+          .overrides.note,
     ),
     "保留配置",
   );
@@ -344,7 +355,9 @@ try {
     .evaluate((el) => el.getBoundingClientRect().width);
   assert.ok(Math.abs(discoverWidth - installedWidth) < 1);
   await expect(page.locator(".plugin-banner")).toBeVisible();
-  await expect(page.getByRole("button", { name: "卸载插件", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "卸载插件", exact: true }),
+  ).toHaveCount(0);
   const iconStyle = await page
     .locator(".extension-detail > img")
     .first()
@@ -359,8 +372,12 @@ try {
     animations: "disabled",
   });
   await page.getByRole("tab", { name: "发现", exact: true }).click();
-  await expect(page.locator(".market-card").filter({ hasText: "卢卡的小屋" })
-    .getByRole("button", { name: "管理", exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator(".market-card")
+      .filter({ hasText: "卢卡的小屋" })
+      .getByRole("button", { name: "管理", exact: true }),
+  ).toBeVisible();
   checks.push(
     "shared details/width; real Luca banner decodes; custom icon has no frame; bundled plugin remains protected",
   );

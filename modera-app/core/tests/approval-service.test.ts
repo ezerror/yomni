@@ -34,19 +34,38 @@ it("persists approval mode and asks only for unknown or risky actions in smart m
     const store = new ApprovalModeStore(path);
     await store.initialize();
     expect(store.get()).toBe("ask");
-    const service = new ApprovalService(undefined, store, call => call.name === "read");
-    const context = { sessionId: "s" as SessionId, runId: "r" as RunId, signal: new AbortController().signal };
+    const service = new ApprovalService(
+      undefined,
+      store,
+      (call) => call.name === "read",
+    );
+    const context = {
+      sessionId: "s" as SessionId,
+      runId: "r" as RunId,
+      signal: new AbortController().signal,
+    };
     await service.setMode("smart");
-    await expect(service.request({ id: "1", name: "read", input: {} }, context)).resolves.toBe(true);
-    const risky = service.request({ id: "2", name: "write", input: {} }, context);
+    await expect(
+      service.request({ id: "1", name: "read", input: {} }, context),
+    ).resolves.toBe(true);
+    const risky = service.request(
+      { id: "2", name: "write", input: {} },
+      context,
+    );
     expect(service.list()).toHaveLength(1);
     await service.resolve(service.list()[0]!.id, false);
     await expect(risky).resolves.toBe(false);
     await service.setMode("full");
-    await expect(service.request({ id: "3", name: "write", input: {} }, context)).resolves.toBe(true);
+    await expect(
+      service.request({ id: "3", name: "write", input: {} }, context),
+    ).resolves.toBe(true);
     const reloaded = new ApprovalModeStore(path);
     await reloaded.initialize();
     expect(reloaded.get()).toBe("full");
-    expect(() => reloaded.set("invalid" as never)).toThrow("Invalid approval mode");
-  } finally { await rm(root, { recursive: true, force: true }); }
+    expect(() => reloaded.set("invalid" as never)).toThrow(
+      "Invalid approval mode",
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

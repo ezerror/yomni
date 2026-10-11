@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, Conversation, PluginUiDescriptor } from "@modera/contracts";
+import type {
+  ChatMessage,
+  Conversation,
+  PluginUiDescriptor,
+} from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { ConversationMessages } from "./ConversationMessages";

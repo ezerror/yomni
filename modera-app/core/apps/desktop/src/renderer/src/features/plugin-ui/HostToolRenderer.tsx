@@ -30,7 +30,10 @@ function loadRenderer(id: string, projectId: string): Promise<Renderer> {
   if (!pending) {
     pending = (async () => {
       const started = performance.now();
-      const source = await window.modera.plugins.hostRenderer({ id, projectId });
+      const source = await window.modera.plugins.hostRenderer({
+        id,
+        projectId,
+      });
       const fetched = performance.now();
       // The plugin bundle names the UI entry it imports. Keep the full public
       // package available for other renderers without loading it for this one.
@@ -65,9 +68,18 @@ function loadRenderer(id: string, projectId: string): Promise<Renderer> {
         )
           throw new Error("Invalid plugin tool renderer");
         const loadedAt = performance.now();
-        performance.measure("modera:trusted-renderer:fetch", { start: started, end: fetched });
-        performance.measure("modera:trusted-renderer:ui", { start: fetched, end: uiReady });
-        performance.measure("modera:trusted-renderer:module", { start: uiReady, end: loadedAt });
+        performance.measure("modera:trusted-renderer:fetch", {
+          start: started,
+          end: fetched,
+        });
+        performance.measure("modera:trusted-renderer:ui", {
+          start: fetched,
+          end: uiReady,
+        });
+        performance.measure("modera:trusted-renderer:module", {
+          start: uiReady,
+          end: loadedAt,
+        });
         return loaded.default as Renderer;
       } finally {
         URL.revokeObjectURL(url);
@@ -92,30 +104,68 @@ export function HostToolRenderer({
 }) {
   const { projectId } = usePluginUi();
   return (
-    <AgentResultProvider link={PreviewLink}><RendererBoundary key={`${projectId}:${descriptor.id}`} fallback={fallback}>
-      <React.Suspense fallback={fallback}>
-        {descriptor.slot === "tool.approval" || descriptor.slot === "conversation.before-composer" ? <StaticRenderer id={descriptor.id} projectId={projectId} props={{ ...props, data: snapshot, ...(descriptor.slot === "tool.approval" ? { busy: true } : {}) }} /> : <LoadedRenderer id={descriptor.id} projectId={projectId} props={props} />}
-      </React.Suspense>
-    </RendererBoundary></AgentResultProvider>
+    <AgentResultProvider link={PreviewLink}>
+      <RendererBoundary
+        key={`${projectId}:${descriptor.id}`}
+        fallback={fallback}
+      >
+        <React.Suspense fallback={fallback}>
+          {descriptor.slot === "tool.approval" ||
+          descriptor.slot === "conversation.before-composer" ? (
+            <StaticRenderer
+              id={descriptor.id}
+              projectId={projectId}
+              props={{
+                ...props,
+                data: snapshot,
+                ...(descriptor.slot === "tool.approval" ? { busy: true } : {}),
+              }}
+            />
+          ) : (
+            <LoadedRenderer
+              id={descriptor.id}
+              projectId={projectId}
+              props={props}
+            />
+          )}
+        </React.Suspense>
+      </RendererBoundary>
+    </AgentResultProvider>
   );
 }
 
-function StaticRenderer({ id, projectId, props }: { id: string; projectId: string; props: PluginToolRendererProps }) {
+function StaticRenderer({
+  id,
+  projectId,
+  props,
+}: {
+  id: string;
+  projectId: string;
+  props: PluginToolRendererProps;
+}) {
   const renderer = React.use(loadRenderer(id, projectId));
   return React.createElement(renderer, props);
 }
 
-function LoadedRenderer({ id, projectId, props }: {
+function LoadedRenderer({
+  id,
+  projectId,
+  props,
+}: {
   id: string;
   projectId: string;
   props: PluginToolRendererProps;
 }) {
   const { open } = usePluginUi();
-  const { view, busy, error, act } = usePluginView(id, {
-    name: props.call.name,
-    input: props.call.input,
-    ...(props.result === undefined ? {} : { result: props.result }),
-  }, props.call.id);
+  const { view, busy, error, act } = usePluginView(
+    id,
+    {
+      name: props.call.name,
+      input: props.call.input,
+      ...(props.result === undefined ? {} : { result: props.result }),
+    },
+    props.call.id,
+  );
   const renderer = React.use(loadRenderer(id, projectId));
   return React.createElement(renderer, {
     ...props,

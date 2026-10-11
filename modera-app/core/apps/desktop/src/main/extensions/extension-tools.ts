@@ -113,7 +113,11 @@ export class ExtensionTools {
       execute: async (input, context) => {
         const args = input as { attachmentId: string; offset?: number };
         await this.checkAttachment(args.attachmentId, context);
-        return this.attachments.read(args.attachmentId, args.offset, context.signal);
+        return this.attachments.read(
+          args.attachmentId,
+          args.offset,
+          context.signal,
+        );
       },
     });
     registry.register("host.extensions", {

@@ -335,18 +335,26 @@ export async function imageReferencePath(workspace: string, path: string) {
   const root = await realpath(imageOutputRoot());
   const target = await realpath(path);
   const rel = relative(root, target);
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("IMAGE_PATH_INVALID");
+  if (!rel || rel.startsWith("..") || isAbsolute(rel))
+    throw new Error("IMAGE_PATH_INVALID");
   return imagePath(root, rel);
 }
 
 async function prepareImageOutput(workspace: string, sessionId?: string) {
   const outputRoot = imageOutputRoot();
   const userData = await realpath(join(outputRoot, ".."));
-  await mkdir(outputRoot).catch((error) => { if (error.code !== "EEXIST") throw error; });
+  await mkdir(outputRoot).catch((error) => {
+    if (error.code !== "EEXIST") throw error;
+  });
   await imagePath(userData, "image-outputs", true);
-  const task = createHash("sha256").update(sessionId ?? await realpath(workspace)).digest("hex").slice(0, 16);
+  const task = createHash("sha256")
+    .update(sessionId ?? (await realpath(workspace)))
+    .digest("hex")
+    .slice(0, 16);
   const parent = join(outputRoot, task);
-  await mkdir(parent).catch((error) => { if (error.code !== "EEXIST") throw error; });
+  await mkdir(parent).catch((error) => {
+    if (error.code !== "EEXIST") throw error;
+  });
   await imagePath(userData, `image-outputs/${task}`, true);
   return parent;
 }

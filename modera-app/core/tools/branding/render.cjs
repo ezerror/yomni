@@ -17,13 +17,19 @@ app.whenReady().then(async () => {
     const { width, height } = source.getSize();
     const corners = [0, width - 1, width * (height - 1), width * height - 1];
     if (corners.some((pixel) => bitmap[pixel * 4 + 3] !== 0)) {
-      throw new Error("Modera icon must have transparent corners, not a background plate");
+      throw new Error(
+        "Modera icon must have transparent corners, not a background plate",
+      );
     }
-    const png = source.resize({ width: 256, height: 256, quality: "best" }).toPNG();
+    const png = source
+      .resize({ width: 256, height: 256, quality: "best" })
+      .toPNG();
     await writeFile(resolve(assets, "modera.png"), png);
     await writeFile(
       resolve(assets, "modera-icon.json"),
-      JSON.stringify({ data: `data:image/png;base64,${png.toString("base64")}` }) + "\n",
+      JSON.stringify({
+        data: `data:image/png;base64,${png.toString("base64")}`,
+      }) + "\n",
     );
 
     // Embed multiple PNG resolutions for Windows taskbar, shortcuts and Explorer.
@@ -33,7 +39,9 @@ app.whenReady().then(async () => {
     const frames = [];
     let offset = header.length;
     for (const [index, size] of sizes.entries()) {
-      const frame = source.resize({ width: size, height: size, quality: "best" }).toPNG();
+      const frame = source
+        .resize({ width: size, height: size, quality: "best" })
+        .toPNG();
       const entry = 6 + index * 16;
       header[entry] = size === 256 ? 0 : size;
       header[entry + 1] = size === 256 ? 0 : size;
@@ -44,8 +52,13 @@ app.whenReady().then(async () => {
       frames.push(frame);
       offset += frame.length;
     }
-    await writeFile(resolve(assets, "modera.ico"), Buffer.concat([header, ...frames]));
-    console.log(`Generated Modera PNG, runtime icon and ICO (${sizes.join(", ")}px)`);
+    await writeFile(
+      resolve(assets, "modera.ico"),
+      Buffer.concat([header, ...frames]),
+    );
+    console.log(
+      `Generated Modera PNG, runtime icon and ICO (${sizes.join(", ")}px)`,
+    );
   } catch (error) {
     console.error(error);
     process.exitCode = 1;

@@ -11,9 +11,13 @@ export class ApprovalModeStore {
 
   async initialize(): Promise<void> {
     const value = await readJson<unknown>(this.path, "ask");
-    this.current = modes.has(value as ApprovalMode) ? value as ApprovalMode : "ask";
+    this.current = modes.has(value as ApprovalMode)
+      ? (value as ApprovalMode)
+      : "ask";
   }
-  get(): ApprovalMode { return this.current; }
+  get(): ApprovalMode {
+    return this.current;
+  }
   set(value: ApprovalMode): Promise<void> {
     if (!modes.has(value)) throw new Error("Invalid approval mode");
     const operation = this.queue.then(async () => {

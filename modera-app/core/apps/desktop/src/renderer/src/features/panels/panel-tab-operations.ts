@@ -6,5 +6,7 @@ export function keysToClose(
 ): Set<string> {
   const index = keys.indexOf(target);
   if (index < 0) return new Set();
-  return new Set(side === "left" ? keys.slice(0, index) : keys.slice(index + 1));
+  return new Set(
+    side === "left" ? keys.slice(0, index) : keys.slice(index + 1),
+  );
 }

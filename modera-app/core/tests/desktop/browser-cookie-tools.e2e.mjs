@@ -81,12 +81,13 @@ try {
       apiKey: "fixture",
     });
     for (const id of ["modera.browser", "modera.websearch"]) {
-      const ticket = await window.modera.plugins.prepareEnable(
+      const ticket = await window.modera.plugins.prepareEnable(id, null, true);
+      await window.modera.plugins.setEnabled(
         id,
         null,
         true,
+        ticket.value.token,
       );
-      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
     }
     return (await window.modera.projects.list()).items[0].path;
   }, `http://127.0.0.1:${model.address().port}/v1`);

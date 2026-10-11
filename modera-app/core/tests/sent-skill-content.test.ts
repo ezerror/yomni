@@ -3,9 +3,16 @@ import { sentSkillParts } from "../apps/desktop/src/renderer/src/features/chat/s
 
 describe("sent skill presentation", () => {
   it("replaces the generated instruction in a sent message while preserving surrounding text", () => {
-    expect(sentSkillParts("before \nUse the find-skills skill for this request. First call skills_execute with action=read and skillId=modera.find-skills, then follow its instructions.\n after")).toEqual([
+    expect(
+      sentSkillParts(
+        "before \nUse the find-skills skill for this request. First call skills_execute with action=read and skillId=modera.find-skills, then follow its instructions.\n after",
+      ),
+    ).toEqual([
       { text: "before " },
-      { text: "Use the find-skills skill for this request. First call skills_execute with action=read and skillId=modera.find-skills, then follow its instructions.", skill: { id: "modera.find-skills", name: "find-skills" } },
+      {
+        text: "Use the find-skills skill for this request. First call skills_execute with action=read and skillId=modera.find-skills, then follow its instructions.",
+        skill: { id: "modera.find-skills", name: "find-skills" },
+      },
       { text: " after" },
     ]);
   });

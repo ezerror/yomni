@@ -124,12 +124,18 @@ export function ModelSettingsPage({
               {t("api.add")}
             </Button>
           ) : page === "cli" ? (
-            <Button variant="primary" onClick={() => setAddCliRequest((value) => value + 1)}>
+            <Button
+              variant="primary"
+              onClick={() => setAddCliRequest((value) => value + 1)}
+            >
               <Plus size={16} />
               {t("connections.add")}
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => setAddAccountRequest((value) => value + 1)}>
+            <Button
+              variant="primary"
+              onClick={() => setAddAccountRequest((value) => value + 1)}
+            >
               <Plus size={16} />
               {label("连接账户", "Connect account")}
             </Button>
@@ -210,8 +216,18 @@ export function ModelSettingsPage({
             </div>
           </>
         )}
-        {page === "cli" && <AgentConnectionsSection onChanged={onChanged} addRequest={addCliRequest} />}
-        {page === "accounts" && <VendorAccountsSection onChanged={onChanged} addRequest={addAccountRequest} />}
+        {page === "cli" && (
+          <AgentConnectionsSection
+            onChanged={onChanged}
+            addRequest={addCliRequest}
+          />
+        )}
+        {page === "accounts" && (
+          <VendorAccountsSection
+            onChanged={onChanged}
+            addRequest={addAccountRequest}
+          />
+        )}
         {editing !== undefined && (
           <ServiceProfileDialog
             profile={editing}

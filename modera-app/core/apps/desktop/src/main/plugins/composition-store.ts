@@ -88,7 +88,9 @@ export async function setLayerEnabled(
   }
   const document = parseDocument(text);
   if (document.errors.length)
-    throw new Error("Invalid composition layer: " + document.errors[0]!.message);
+    throw new Error(
+      "Invalid composition layer: " + document.errors[0]!.message,
+    );
   if (!document.has("version")) document.set("version", 1);
   const keys = ["profiles", profile, "plugins", id, "enabled"];
   if (enabled === null) {

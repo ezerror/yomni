@@ -158,7 +158,9 @@ export class AcpRuntime implements AgentRuntime {
           if (message.method === "session/request_permission") {
             const options: Array<{ optionId: string; kind: string }> =
               params.options ?? [];
-            const allowed = request.workspaceGuard === "allow" || await this.ports.approve(params.toolCall, request);
+            const allowed =
+              request.workspaceGuard === "allow" ||
+              (await this.ports.approve(params.toolCall, request));
             const option = options.find(
               (o) => o.kind === (allowed ? "allow_once" : "reject_once"),
             );

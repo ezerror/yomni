@@ -19,7 +19,11 @@ const request = (workspacePath?: string) => ({
   signal: new AbortController().signal,
 });
 
-let fixture: { source: PluginSource; module: PluginModule; dispose: () => Promise<void> };
+let fixture: {
+  source: PluginSource;
+  module: PluginModule;
+  dispose: () => Promise<void>;
+};
 
 /**
  * Copies the plugin out of the repository, builds it there and loads it through
@@ -76,7 +80,7 @@ describe("project instructions plugin", () => {
   });
 
   it("contributes every convention file it finds, attributed by filename", async () => {
-    await workspace(async root => {
+    await workspace(async (root) => {
       await writeFile(join(root, "AGENTS.md"), "本项目用 pnpm");
       await writeFile(join(root, "CLAUDE.md"), "提交信息用中文");
       expect(await contribute(root)).toEqual([
@@ -87,7 +91,7 @@ describe("project instructions plugin", () => {
   });
 
   it("ignores missing, empty and oversized files", async () => {
-    await workspace(async root => {
+    await workspace(async (root) => {
       await writeFile(join(root, "AGENTS.md"), "   \n  ");
       await writeFile(join(root, "CLAUDE.md"), "x".repeat(256 * 1024 + 1));
       expect(await contribute(root)).toEqual([]);

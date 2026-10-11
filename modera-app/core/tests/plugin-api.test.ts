@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RemoteHostError } from "@modera/contracts";
-import { pluginApi, pluginMarketApi, pluginRevisionApi } from "../apps/desktop/src/renderer/src/app/plugin-api";
+import {
+  pluginApi,
+  pluginMarketApi,
+  pluginRevisionApi,
+} from "../apps/desktop/src/renderer/src/app/plugin-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -45,7 +49,8 @@ it("restores a typed plugin authorization error in the renderer realm", async ()
       },
     },
   });
-  const error = await pluginApi.setEnabled("example.plugin", null, true)
+  const error = await pluginApi
+    .setEnabled("example.plugin", null, true)
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({
@@ -71,12 +76,14 @@ it("restores a typed plugin configuration conflict in the renderer realm", async
       },
     },
   });
-  const error = await pluginApi.saveConfig({
-    id: "example.plugin",
-    projectId: null,
-    revision: 0,
-    overrides: {},
-  }).catch((cause) => cause);
+  const error = await pluginApi
+    .saveConfig({
+      id: "example.plugin",
+      projectId: null,
+      revision: 0,
+      overrides: {},
+    })
+    .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({
     code: "CONFLICT",
@@ -126,7 +133,8 @@ it("restores a missing plugin confirmation error in the renderer realm", async (
       },
     },
   });
-  const error = await pluginApi.prepareEnable("example.missing", null, true)
+  const error = await pluginApi
+    .prepareEnable("example.missing", null, true)
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({
@@ -152,7 +160,9 @@ it("restores a missing plugin configuration error in the renderer realm", async 
       },
     },
   });
-  const error = await pluginApi.config("example.missing", null).catch((cause) => cause);
+  const error = await pluginApi
+    .config("example.missing", null)
+    .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({
     code: "NOT_FOUND",
@@ -179,7 +189,8 @@ it("restores a stale market selection error in the renderer realm", async () => 
       },
     },
   });
-  const error = await pluginMarketApi.install("example.market", "a".repeat(64))
+  const error = await pluginMarketApi
+    .install("example.market", "a".repeat(64))
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({
@@ -207,7 +218,8 @@ it("restores a revision validation error in the renderer realm", async () => {
       },
     },
   });
-  const error = await pluginRevisionApi.replace("11111111-1111-4111-8111-111111111111")
+  const error = await pluginRevisionApi
+    .replace("11111111-1111-4111-8111-111111111111")
     .catch((cause) => cause);
   expect(error).toBeInstanceOf(RemoteHostError);
   expect(error).toMatchObject({

@@ -6,7 +6,11 @@ profiles:
   default:
     services:
       host:
-        agent: { provider: modera.default-agent, service: modera.default-agent.runtime }
+        agent:
+          {
+            provider: modera.default-agent,
+            service: modera.default-agent.runtime,
+          }
     plugins:
       modera.default-agent: { enabled: true }
       modera.interaction: { enabled: true }

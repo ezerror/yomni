@@ -2,6 +2,9 @@ import { pluginPath, examplePath } from "../tools/workspace-paths.mjs";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import { expect, it, vi } from "vitest";
 import { resolve } from "node:path";
+import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   AGENT_RUNTIME_CONTRACT,
   ModelLimitError,
@@ -86,13 +89,38 @@ it("uses the independently built default provider and recognizes cross-bundle re
 
 it("pins a running provider and supports a second loop by changing only the binding", async () => {
   const h = await harness();
-  await buildPlugin(examplePath("pass-through-agent"));
-  h.runtime.add(
-    await localPluginSource(examplePath("pass-through-agent")),
-  );
-  h.enabled.add("example.pass-through-agent");
-  await h.runtime.reconcile(h.enabled);
+  const root = await mkdtemp(join(tmpdir(), "modera-agent-provider-"));
   try {
+    const example = join(root, "example");
+    await mkdir(example);
+    for (const path of ["plugin.json", "package.json", "src"]) {
+      await cp(
+        join(examplePath("pass-through-agent"), path),
+        join(example, path),
+        { recursive: true },
+      );
+    }
+    // Supply only the published contracts; the fixture must not depend on an
+    // npm install or resolve SDK sources through the host workspace.
+    const contracts = join(example, "node_modules/@modera/contracts");
+    await mkdir(contracts, { recursive: true });
+    await cp(resolve("core/packages/contracts/dist"), join(contracts, "dist"), {
+      recursive: true,
+    });
+    await cp(
+      resolve("core/packages/contracts/package.json"),
+      join(contracts, "package.json"),
+    );
+    await buildPlugin(example);
+    h.runtime.add(await localPluginSource(example));
+    h.enabled.add("example.pass-through-agent");
+    await h.runtime.reconcile(h.enabled);
+    expect(
+      h.runtime
+        .list()
+        .find((plugin) => plugin.manifest.id === "example.pass-through-agent")
+        ?.state,
+    ).toBe("active");
     const dependencies: AgentRuntimeDependencies = {
       model: {
         async *stream(request) {
@@ -130,6 +158,7 @@ it("pins a running provider and supports a second loop by changing only the bind
     ).toBe(true);
   } finally {
     await h.runtime.close();
+    await rm(root, { recursive: true, force: true });
   }
 });
 

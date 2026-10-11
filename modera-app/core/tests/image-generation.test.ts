@@ -176,9 +176,7 @@ describe("OpenAI image generation (mock provider, no paid requests)", () => {
       generateImage(request, context, "secret", fetcher),
     ).rejects.toThrow("UNSAFE");
     expect(fetcher).not.toHaveBeenCalled();
-    expect(await readFile(join(profile, "image-outputs"), "utf8")).toBe(
-      "keep",
-    );
+    expect(await readFile(join(profile, "image-outputs"), "utf8")).toBe("keep");
   });
   it("rejects nonregular input paths", async () => {
     await mkdir(join(workspace, "folder"));
@@ -239,11 +237,25 @@ describe("OpenAI image generation (mock provider, no paid requests)", () => {
 it("reuses managed output references without accepting unrelated absolute files", async () => {
   const first = await generateImage(request, context, "secret", provider());
   const fetcher = provider();
-  await generateImage({ ...request, references: [first.path] }, context, "secret", fetcher);
-  expect((vi.mocked(fetcher).mock.calls[0]![1]!.body as FormData).getAll("image[]")).toHaveLength(1);
+  await generateImage(
+    { ...request, references: [first.path] },
+    context,
+    "secret",
+    fetcher,
+  );
+  expect(
+    (vi.mocked(fetcher).mock.calls[0]![1]!.body as FormData).getAll("image[]"),
+  ).toHaveLength(1);
   const outside = join(workspace, "outside.png");
   await writeFile(outside, png);
   const blocked = provider();
-  await expect(generateImage({ ...request, references: [outside] }, context, "secret", blocked)).rejects.toThrow("IMAGE_PATH_INVALID");
+  await expect(
+    generateImage(
+      { ...request, references: [outside] },
+      context,
+      "secret",
+      blocked,
+    ),
+  ).rejects.toThrow("IMAGE_PATH_INVALID");
   expect(blocked).not.toHaveBeenCalled();
 });

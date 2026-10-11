@@ -10,19 +10,60 @@ const directories: string[] = [];
 test("opening a conversation reads only its notifications without resolving pending requests", async () => {
   const { service, file } = await fixture();
   const sessionId = "00000000-0000-4000-8000-000000000001";
-  const completed = await service.publish("one", "One", { title: "Done", body: "", target: { type: "conversation", sessionId } }, "project");
-  const pending = await service.publish("one", "One", { title: "Confirm", body: "", pending: true, target: { type: "conversation", sessionId } }, "project");
-  const other = await service.publish("one", "One", { title: "Other", body: "", target: { type: "conversation", sessionId: "00000000-0000-4000-8000-000000000002" } }, "project");
-  const otherProject = await service.publish("one", "One", { title: "Other project", body: "", target: { type: "conversation", sessionId } }, "another");
+  const completed = await service.publish(
+    "one",
+    "One",
+    { title: "Done", body: "", target: { type: "conversation", sessionId } },
+    "project",
+  );
+  const pending = await service.publish(
+    "one",
+    "One",
+    {
+      title: "Confirm",
+      body: "",
+      pending: true,
+      target: { type: "conversation", sessionId },
+    },
+    "project",
+  );
+  const other = await service.publish(
+    "one",
+    "One",
+    {
+      title: "Other",
+      body: "",
+      target: {
+        type: "conversation",
+        sessionId: "00000000-0000-4000-8000-000000000002",
+      },
+    },
+    "project",
+  );
+  const otherProject = await service.publish(
+    "one",
+    "One",
+    {
+      title: "Other project",
+      body: "",
+      target: { type: "conversation", sessionId },
+    },
+    "another",
+  );
   await service.markConversationRead("project", sessionId);
   const items = service.snapshot().items;
-  expect(items.find(item => item.id === completed.id)?.read).toBe(true);
-  expect(items.find(item => item.id === pending.id)).toMatchObject({ read: true, pending: true });
-  expect(items.find(item => item.id === other.id)?.read).toBe(false);
-  expect(items.find(item => item.id === otherProject.id)?.read).toBe(false);
+  expect(items.find((item) => item.id === completed.id)?.read).toBe(true);
+  expect(items.find((item) => item.id === pending.id)).toMatchObject({
+    read: true,
+    pending: true,
+  });
+  expect(items.find((item) => item.id === other.id)?.read).toBe(false);
+  expect(items.find((item) => item.id === otherProject.id)?.read).toBe(false);
   const reloaded = new NotificationStore(file);
   await reloaded.initialize();
-  expect(reloaded.snapshot().items.find(item => item.id === completed.id)?.read).toBe(true);
+  expect(
+    reloaded.snapshot().items.find((item) => item.id === completed.id)?.read,
+  ).toBe(true);
 });
 afterEach(async () => {
   for (const dir of directories.splice(0))

@@ -55,17 +55,26 @@ try {
   await page.getByRole("button", { name: "关闭" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "放大生成图片" }).click();
-  assert.equal(await page.getByRole("dialog").evaluate(el => el.matches(":modal")), true);
+  assert.equal(
+    await page.getByRole("dialog").evaluate((el) => el.matches(":modal")),
+    true,
+  );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "放大生成图片" })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "放大生成图片" }),
+  ).toBeFocused();
   await page.reload();
   await expect(
     page.getByRole("button", { name: "放大生成图片" }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 850 });
-  const bounds = await page.locator('.generated-image .tool-image').boundingBox();
-  const button = await page.getByRole('button', { name: '放大生成图片' }).boundingBox();
+  const bounds = await page
+    .locator(".generated-image .tool-image")
+    .boundingBox();
+  const button = await page
+    .getByRole("button", { name: "放大生成图片" })
+    .boundingBox();
   assert.equal(bounds.width, button.width);
   assert.ok(bounds.x + bounds.width <= 390);
   assert.deepEqual(errors, []);

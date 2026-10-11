@@ -121,7 +121,11 @@ const manifestSchema = z.object({
         "settings",
       ]),
     )
-    .max(7)
+    .max(11)
+    .refine(
+      (values) => new Set(values).size === values.length,
+      "Duplicate extension declaration",
+    )
     .optional(),
   contributions: z
     .array(

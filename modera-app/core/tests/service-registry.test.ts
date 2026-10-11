@@ -9,11 +9,13 @@ import type {
   ServiceCallContext,
 } from "@modera/contracts";
 
-const service = (options: {
-  apiVersion?: number;
-  permissions?: string[];
-  call?: (input: unknown, context: ServiceCallContext) => Promise<unknown>;
-} = {}): PluginService => ({
+const service = (
+  options: {
+    apiVersion?: number;
+    permissions?: string[];
+    call?: (input: unknown, context: ServiceCallContext) => Promise<unknown>;
+  } = {},
+): PluginService => ({
   apiVersion: options.apiVersion ?? 1,
   methods: {
     run: {
@@ -54,7 +56,9 @@ describe("plugin services", () => {
 
   it("injects only on an exact apiVersion match", () => {
     const registry = new ServiceRegistry(() => true);
-    registry.register("provider", { "provider.recall": service({ apiVersion: 2 }) });
+    registry.register("provider", {
+      "provider.recall": service({ apiVersion: 2 }),
+    });
     expect(handleFor(registry, "provider.recall", 1)).toBeUndefined();
     expect(handleFor(registry, "provider.recall", 2)?.apiVersion).toBe(2);
     expect(registry.resolve("provider.recall")?.apiVersion).toBe(2);
@@ -76,18 +80,24 @@ describe("plugin services", () => {
 
   it("hides a service whose provider is unavailable, and fails a call made anyway", async () => {
     let live = true;
-    const registry = new ServiceRegistry((owner) => owner === "consumer" || live);
+    const registry = new ServiceRegistry(
+      (owner) => owner === "consumer" || live,
+    );
     registry.register("provider", { "provider.recall": service() });
     const handle = handleFor(registry, "provider.recall");
     expect(handle).toBeDefined();
     live = false;
-    await expect(handle!.call("run", {})).rejects.toThrow("Service unavailable");
+    await expect(handle!.call("run", {})).rejects.toThrow(
+      "Service unavailable",
+    );
     expect(handleFor(registry, "provider.recall")).toBeUndefined();
   });
 
   it("discards a call whose provider goes away mid-flight", async () => {
     let live = true;
-    const registry = new ServiceRegistry((owner) => owner === "consumer" || live);
+    const registry = new ServiceRegistry(
+      (owner) => owner === "consumer" || live,
+    );
     registry.register("provider", {
       "provider.recall": service({
         call: async () => {
@@ -96,9 +106,9 @@ describe("plugin services", () => {
         },
       }),
     });
-    await expect(handleFor(registry, "provider.recall")!.call("run", {})).rejects.toThrow(
-      "Service unavailable",
-    );
+    await expect(
+      handleFor(registry, "provider.recall")!.call("run", {}),
+    ).rejects.toThrow("Service unavailable");
   });
 
   it("bounds mutual recursion by call depth", async () => {
@@ -108,11 +118,15 @@ describe("plugin services", () => {
       methods: {
         run: {
           call: async (input, context) => {
-            const next = registry.handles(own, { [other]: { apiVersion: 1 } })[other];
+            const next = registry.handles(own, { [other]: { apiVersion: 1 } })[
+              other
+            ];
             return next!.call(
               "run",
               input,
-              context.projectId === undefined ? {} : { projectId: context.projectId },
+              context.projectId === undefined
+                ? {}
+                : { projectId: context.projectId },
             );
           },
         },
@@ -120,9 +134,9 @@ describe("plugin services", () => {
     });
     registry.register("a", { "a.ping": bounce("a", "b.pong") });
     registry.register("b", { "b.pong": bounce("b", "a.ping") });
-    await expect(handleFor(registry, "b.pong", 1, "a")!.call("run", {})).rejects.toThrow(
-      /depth/,
-    );
+    await expect(
+      handleFor(registry, "b.pong", 1, "a")!.call("run", {}),
+    ).rejects.toThrow(/depth/);
   });
 
   it("rejects input and result that cannot be structured-cloned", async () => {
@@ -151,7 +165,10 @@ describe("plugin services", () => {
       });
       const outcome = handleFor(registry, "provider.hang")!
         .call("run", {})
-        .then(() => undefined, (cause: unknown) => cause);
+        .then(
+          () => undefined,
+          (cause: unknown) => cause,
+        );
       await vi.advanceTimersByTimeAsync(SERVICE_CALL_TIMEOUT_MS + 1);
       expect(String(await outcome)).toMatch(/timed out/);
     } finally {
@@ -178,7 +195,10 @@ describe("plugin services", () => {
     const controller = new AbortController();
     const outcome = handleFor(registry, "provider.recall")!
       .call("run", {}, { signal: controller.signal })
-      .then(() => undefined, (cause: unknown) => cause);
+      .then(
+        () => undefined,
+        (cause: unknown) => cause,
+      );
     controller.abort(new Error("cancelled by caller"));
     expect(String(await outcome)).toMatch(/cancelled by caller/);
     expect(seen?.aborted).toBe(true);
@@ -212,10 +232,12 @@ describe("plugin services", () => {
   it("reports an unknown method without running anything", async () => {
     const registry = new ServiceRegistry(() => true);
     const run = vi.fn(async () => "ran");
-    registry.register("provider", { "provider.recall": service({ call: run }) });
-    await expect(handleFor(registry, "provider.recall")!.call("missing", {})).rejects.toThrow(
-      /Unknown service method/,
-    );
+    registry.register("provider", {
+      "provider.recall": service({ call: run }),
+    });
+    await expect(
+      handleFor(registry, "provider.recall")!.call("missing", {}),
+    ).rejects.toThrow(/Unknown service method/);
     expect(run).not.toHaveBeenCalled();
   });
 });

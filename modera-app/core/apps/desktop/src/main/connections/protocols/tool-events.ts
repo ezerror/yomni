@@ -19,12 +19,24 @@ export function codexTool(
     ].includes(item.type)
   )
     return;
-  if (item.type === "imageGeneration") return {
-    type: "external-tool", id: item.id, name: item.type,
-    input: typeof item.revisedPrompt === "string" ? { prompt: item.revisedPrompt.slice(0, 32000) } : {},
-    status: method === "item/started" ? "running" : item.failure || ["failed", "error", "cancelled"].includes(item.status) ? "failed" : "completed",
-    output: method === "item/started" ? "" : "Codex image generation result",
-  };
+  if (item.type === "imageGeneration")
+    return {
+      type: "external-tool",
+      id: item.id,
+      name: item.type,
+      input:
+        typeof item.revisedPrompt === "string"
+          ? { prompt: item.revisedPrompt.slice(0, 32000) }
+          : {},
+      status:
+        method === "item/started"
+          ? "running"
+          : item.failure ||
+              ["failed", "error", "cancelled"].includes(item.status)
+            ? "failed"
+            : "completed",
+      output: method === "item/started" ? "" : "Codex image generation result",
+    };
   return {
     type: "external-tool",
     id: item.id,

@@ -1,22 +1,44 @@
-import type { ChatMessage, ToolCall, RunChangesSummary } from "@modera/contracts";
-export const isImageGenerationCall = (call: ToolCall) => ["image_generate", "cli.imageGeneration"].includes(call.name);
+import type {
+  ChatMessage,
+  ToolCall,
+  RunChangesSummary,
+} from "@modera/contracts";
+export const isImageGenerationCall = (call: ToolCall) =>
+  ["image_generate", "cli.imageGeneration"].includes(call.name);
 export function generatedImageResult(message?: ChatMessage) {
-  if (!message || message.outcome === "failed" || !message.images?.length) return undefined;
+  if (!message || message.outcome === "failed" || !message.images?.length)
+    return undefined;
   try {
     const value = JSON.parse(message.content);
-    if (value?.kind === "generated-image" && typeof value.path === "string") return { path: value.path as string, images: message.images };
-  } catch { /* Not a generated image result. */ }
+    if (value?.kind === "generated-image" && typeof value.path === "string")
+      return { path: value.path as string, images: message.images };
+  } catch {
+    /* Not a generated image result. */
+  }
   return undefined;
 }
 
 /** Older transcripts may still contain project-local generation artifact summaries. */
-export function withoutGeneratedArtifacts(summary: RunChangesSummary, paths: readonly string[]) {
-  const artifacts = new Set(paths.flatMap(path => {
-    if (!/^generated-images\/[0-9a-f-]{36}\/image\.(png|jpg)$/.test(path)) return [];
-    return [path, path.replace(/image\.(png|jpg)$/, "metadata.json")];
-  }));
-  const files = summary.files.filter(file => !artifacts.has(file.path.replace(/\\/g, "/")));
+export function withoutGeneratedArtifacts(
+  summary: RunChangesSummary,
+  paths: readonly string[],
+) {
+  const artifacts = new Set(
+    paths.flatMap((path) => {
+      if (!/^generated-images\/[0-9a-f-]{36}\/image\.(png|jpg)$/.test(path))
+        return [];
+      return [path, path.replace(/image\.(png|jpg)$/, "metadata.json")];
+    }),
+  );
+  const files = summary.files.filter(
+    (file) => !artifacts.has(file.path.replace(/\\/g, "/")),
+  );
   if (files.length === summary.files.length) return summary;
   if (!files.length) return undefined;
-  return { ...summary, files, added: files.reduce((sum, file) => sum + file.added, 0), removed: files.reduce((sum, file) => sum + file.removed, 0) };
+  return {
+    ...summary,
+    files,
+    added: files.reduce((sum, file) => sum + file.added, 0),
+    removed: files.reduce((sum, file) => sum + file.removed, 0),
+  };
 }

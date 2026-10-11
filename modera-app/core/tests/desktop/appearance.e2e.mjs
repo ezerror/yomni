@@ -83,24 +83,22 @@ try {
   await expect(page.locator(".workspace")).toHaveCSS("border-radius", "0px");
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
-  await page
-    .getByLabel("导入配置", { exact: true })
-    .setInputFiles({
-      name: "theme.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({
-          version: 2,
-          mode: "dark",
-          accent: "#a855f7",
-          appearance: {
-            layout: "separated",
-            panelGap: 18,
-            execution: "standard",
-          },
-        }),
-      ),
-    });
+  await page.getByLabel("导入配置", { exact: true }).setInputFiles({
+    name: "theme.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 2,
+        mode: "dark",
+        accent: "#a855f7",
+        appearance: {
+          layout: "separated",
+          panelGap: 18,
+          execution: "standard",
+        },
+      }),
+    ),
+  });
   await expect(page.locator(".desktop-appearance")).toHaveAttribute(
     "data-theme",
     "dark",
@@ -154,20 +152,18 @@ try {
         await page
           .getByRole("button", { name: "主题设置", exact: true })
           .click();
-        await page
-          .getByLabel("导入配置", { exact: true })
-          .setInputFiles({
-            name: "matrix.json",
-            mimeType: "application/json",
-            buffer: Buffer.from(
-              JSON.stringify({
-                version: 2,
-                mode,
-                accent: "#3978f6",
-                appearance: { ...appearance, execution },
-              }),
-            ),
-          });
+        await page.getByLabel("导入配置", { exact: true }).setInputFiles({
+          name: "matrix.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(
+            JSON.stringify({
+              version: 2,
+              mode,
+              accent: "#3978f6",
+              appearance: { ...appearance, execution },
+            }),
+          ),
+        });
         await expect(page.locator(".desktop-appearance")).toHaveAttribute(
           "data-execution-style",
           execution,

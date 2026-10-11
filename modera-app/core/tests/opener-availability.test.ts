@@ -20,6 +20,7 @@ const builtin: PluginSource = {
     version: "1.0.0",
     main: "index.cjs",
     permissions: ["process.spawn"],
+    contributions: ["openers"],
   },
   load: async () => ({
     activate: async () => ({

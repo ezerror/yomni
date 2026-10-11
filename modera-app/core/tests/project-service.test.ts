@@ -24,6 +24,32 @@ async function setup() {
   return { root, file, service };
 }
 describe("project catalog", () => {
+  it("derives independent workspaces from the canonical Default directory instead of its input alias", async () => {
+    const { root } = await setup();
+    const alias = join(root, "alias", "workspace");
+    const canonical = join(root, "canonical", "workspace");
+    const repository = new JsonProjectRepository(
+      join(root, "canonical-projects.json"),
+    );
+    const directories = new NodeWorkspaceDirectory();
+    directories.ensure = async (path) => (path === alias ? canonical : path);
+    const service = new ProjectService(repository, alias, directories);
+    await service.initialize();
+    const sessionId = "11111111-1111-4111-8111-111111111111";
+    const expected = join(
+      root,
+      "canonical",
+      "conversation-workspaces",
+      sessionId,
+    );
+    expect(service.workspacePath("independent", sessionId)).toBe(expected);
+    expect(await service.ensureWorkspace("independent", sessionId)).toBe(
+      expected,
+    );
+    const reopened = new ProjectService(repository, alias, directories);
+    await reopened.initialize();
+    expect(reopened.workspacePath("independent", sessionId)).toBe(expected);
+  });
   it("independent conversations have UUID-bound directories, never the shared Default path", async () => {
     const { service, file, root } = await setup();
     const first = "11111111-1111-4111-8111-111111111111";
@@ -34,10 +60,16 @@ describe("project catalog", () => {
     const b = await service.ensureWorkspace("independent", second);
     expect(a).not.toBe(b);
     expect(a).not.toBe(service.get("default").path);
-    expect(service.workspacePath("default", first)).toBe(service.get("default").path);
+    expect(service.workspacePath("default", first)).toBe(
+      service.get("default").path,
+    );
     await service.select("independent");
     expect(service.snapshot().items).toHaveLength(1); // Virtual choice isn't a project record.
-    const reopened = new ProjectService(new JsonProjectRepository(file), join(root, "workspace"), new NodeWorkspaceDirectory());
+    const reopened = new ProjectService(
+      new JsonProjectRepository(file),
+      join(root, "workspace"),
+      new NodeWorkspaceDirectory(),
+    );
     await reopened.initialize();
     expect(reopened.snapshot().activeId).toBe("independent");
     expect(reopened.workspacePath("independent", first)).toBe(a);
@@ -106,10 +138,14 @@ describe("project catalog", () => {
       new NodeWorkspaceDirectory(),
     );
     await reopened.initialize();
-    expect(reopened.snapshot().items.map((item) => item.id)).toEqual(["default"]);
+    expect(reopened.snapshot().items.map((item) => item.id)).toEqual([
+      "default",
+    ]);
     expect(reopened.pendingPluginCleanupIds()).toEqual([id]);
     await reopened.markPluginCleanupDone(id);
-    expect(JSON.parse(await readFile(file, "utf8")).pendingPluginCleanupIds).toEqual([]);
+    expect(
+      JSON.parse(await readFile(file, "utf8")).pendingPluginCleanupIds,
+    ).toEqual([]);
   });
   it("does not publish an in-memory selection when the repository rejects the write", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-project-port-test-"));

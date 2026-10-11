@@ -31,7 +31,10 @@ export interface DelegateExecution {
   readonly prompt: string;
   readonly toolIds: readonly string[];
   /** Host-only provenance for workflow additions; absent owner means permission-free interaction. */
-  readonly workflowTools?: readonly { readonly id: string; readonly owner?: string }[];
+  readonly workflowTools?: readonly {
+    readonly id: string;
+    readonly owner?: string;
+  }[];
   readonly selection: ModelSelection;
   readonly limits: RunLimits;
 }

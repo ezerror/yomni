@@ -17,21 +17,31 @@ try {
   const page = await app.firstWindow();
   await page.waitForFunction(() => Boolean(window.modera));
   const session = await page.evaluate(async (name) => {
-    const draft = await window.modera.conversations.create("default").then((result) => result.value);
-    return (await window.modera.conversations.update(draft.id, { title: name })).value;
+    const draft = await window.modera.conversations
+      .create("default")
+      .then((result) => result.value);
+    return (await window.modera.conversations.update(draft.id, { title: name }))
+      .value;
   }, title);
   await page.reload();
-  await expect(page.locator(".conversation-row").filter({ hasText: title })).toBeVisible();
+  await expect(
+    page.locator(".conversation-row").filter({ hasText: title }),
+  ).toBeVisible();
   await mkdir(pluginDirectory);
-  await writeFile(join(pluginDirectory, "plugin.json"), JSON.stringify({
-    apiVersion: 1,
-    id: pluginId,
-    name: "Background failure fixture",
-    version: "1.0.0",
-    main: "index.cjs",
-    permissions: [],
-  }));
-  await writeFile(join(pluginDirectory, "index.cjs"), `
+  await writeFile(
+    join(pluginDirectory, "plugin.json"),
+    JSON.stringify({
+      apiVersion: 1,
+      id: pluginId,
+      name: "Background failure fixture",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: [],
+    }),
+  );
+  await writeFile(
+    join(pluginDirectory, "index.cjs"),
+    `
 exports.activate = async (context) => {
   setTimeout(() => {
     context.runBackground({
@@ -49,34 +59,79 @@ exports.activate = async (context) => {
   }, 100);
   return {};
 };
-`);
+`,
+  );
   await app.evaluate(({ dialog }, directory) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [directory],
+    });
   }, pluginDirectory);
-  expect(await page.evaluate(() => window.modera.plugins.importDirectory())).toMatchObject({ ok: true });
+  expect(
+    await page.evaluate(() => window.modera.plugins.importDirectory()),
+  ).toMatchObject({ ok: true });
   const enabled = await page.evaluate(async (id) => {
     const ticket = await window.modera.plugins.prepareEnable(id, null, true);
     if (!ticket.ok) return ticket;
     return window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
   }, pluginId);
   expect(enabled).toMatchObject({ ok: true });
-  await expect.poll(async () => (await page.evaluate(() => window.modera.plugins.backgroundFailures())).length).toBe(1);
-  const failure = (await page.evaluate(() => window.modera.plugins.backgroundFailures()))[0];
-  expect(failure).toMatchObject({ owner: pluginId, sessionId: session.id, label: "Fixture background task" });
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.modera.plugins.backgroundFailures()))
+          .length,
+    )
+    .toBe(1);
+  const failure = (
+    await page.evaluate(() => window.modera.plugins.backgroundFailures())
+  )[0];
+  expect(failure).toMatchObject({
+    owner: pluginId,
+    sessionId: session.id,
+    label: "Fixture background task",
+  });
   expect(JSON.stringify(failure)).not.toContain("private failure details");
   const row = page.locator(".conversation-row").filter({ hasText: title });
-  const indicator = row.locator(".conversation-background.has-failures > summary");
+  const indicator = row.locator(
+    ".conversation-background.has-failures > summary",
+  );
   await expect(indicator).toBeVisible();
   await indicator.click();
-  await expect(row.locator(".background-popover")).toContainText("Fixture background task");
+  await expect(row.locator(".background-popover")).toContainText(
+    "Fixture background task",
+  );
   await row.getByRole("button", { name: "清除失败提示" }).click();
-  await expect.poll(async () => (await page.evaluate(() => window.modera.plugins.backgroundFailures())).length).toBe(0);
-  await expect(row.locator(".conversation-background.has-failures")).toHaveCount(0);
-  expect(await page.evaluate(id => window.modera.plugins.setEnabled(id, null, false), pluginId)).toMatchObject({ ok: true });
-  await expect.poll(async () => (await page.evaluate(() => window.modera.plugins.backgroundTasks())).length).toBe(0);
-  expect(await page.evaluate(() => window.modera.plugins.backgroundFailures())).toEqual([]);
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.modera.plugins.backgroundFailures()))
+          .length,
+    )
+    .toBe(0);
+  await expect(
+    row.locator(".conversation-background.has-failures"),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      (id) => window.modera.plugins.setEnabled(id, null, false),
+      pluginId,
+    ),
+  ).toMatchObject({ ok: true });
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.modera.plugins.backgroundTasks()))
+          .length,
+    )
+    .toBe(0);
+  expect(
+    await page.evaluate(() => window.modera.plugins.backgroundFailures()),
+  ).toEqual([]);
   await expect(row.locator(".conversation-background")).toHaveCount(0);
-  console.log("PASS: managed plugin background failures are visible and dismissible; cancellation is not reported as failure");
+  console.log(
+    "PASS: managed plugin background failures are visible and dismissible; cancellation is not reported as failure",
+  );
 } finally {
   await app?.close();
 }

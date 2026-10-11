@@ -57,13 +57,32 @@ export class RunService {
   private readonly agentResolver: RunAgentResolver;
   private readonly registry = new RunRegistry();
   isSessionBusy(sessionId: string): boolean {
-    return this.registry.isStarting(sessionId as SessionId) || this.registry.hasActiveSession(sessionId as SessionId);
+    return (
+      this.registry.isStarting(sessionId as SessionId) ||
+      this.registry.hasActiveSession(sessionId as SessionId)
+    );
   }
-  async bindScheduledSource(sessionId: SessionId, source: NonNullable<import("@modera/contracts").Conversation["scheduledSource"]>): Promise<void> {
-    const token = this.registry.reserve(sessionId, "binding scheduled task source");
-    if (!token) throw new HostError("CONFLICT", "run", "Task conversation is already starting or being updated", true);
+  async bindScheduledSource(
+    sessionId: SessionId,
+    source: NonNullable<
+      import("@modera/contracts").Conversation["scheduledSource"]
+    >,
+  ): Promise<void> {
+    const token = this.registry.reserve(
+      sessionId,
+      "binding scheduled task source",
+    );
+    if (!token)
+      throw new HostError(
+        "CONFLICT",
+        "run",
+        "Task conversation is already starting or being updated",
+        true,
+      );
     try {
-      await this.conversations.setScheduledSource(sessionId, source, () => this.registry.hasActiveSession(sessionId));
+      await this.conversations.setScheduledSource(sessionId, source, () =>
+        this.registry.hasActiveSession(sessionId),
+      );
     } finally {
       this.registry.release(sessionId, token);
     }
@@ -75,16 +94,31 @@ export class RunService {
   ): ReturnType<import("@modera/contracts").PluginSchedulingApi["inspect"]> {
     return this.scheduling.inspect(target, runId, owner);
   }
-  stopScheduledRun(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<void> {
+  stopScheduledRun(
+    owner: string,
+    target: import("@modera/contracts").ScheduledRunTarget,
+    runId: string,
+  ): Promise<void> {
     return this.scheduling.stop(target, runId, owner);
   }
-  scheduledRunResult(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<import("@modera/contracts").ScheduledRunResult> {
+  scheduledRunResult(
+    owner: string,
+    target: import("@modera/contracts").ScheduledRunTarget,
+    runId: string,
+  ): Promise<import("@modera/contracts").ScheduledRunResult> {
     return this.scheduling.result(target, runId, owner);
   }
-  scheduledRunSnapshot(owner: string, target: import("@modera/contracts").ScheduledRunTarget, runId: string): Promise<import("@modera/contracts").ScheduledRunSnapshot> {
+  scheduledRunSnapshot(
+    owner: string,
+    target: import("@modera/contracts").ScheduledRunTarget,
+    runId: string,
+  ): Promise<import("@modera/contracts").ScheduledRunSnapshot> {
     return this.scheduling.snapshot(target, runId, owner);
   }
-  scheduledTaskWorkspace(owner: string, target: import("@modera/contracts").ScheduledRunTarget): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined> {
+  scheduledTaskWorkspace(
+    owner: string,
+    target: import("@modera/contracts").ScheduledRunTarget,
+  ): Promise<import("@modera/contracts").ScheduledTaskWorkspace | undefined> {
     return this.scheduling.workspace(target, owner);
   }
 
@@ -98,64 +132,188 @@ export class RunService {
   ): Promise<StartedRun> {
     const target = structuredClone(targetInput);
     const role = structuredClone(roleInput);
-    const options = optionsInput === undefined ? undefined : structuredClone(optionsInput);
-    if (options !== undefined && (!options || typeof options !== "object" || !Array.isArray(options.workflowTools)))
+    const options =
+      optionsInput === undefined ? undefined : structuredClone(optionsInput);
+    if (
+      options !== undefined &&
+      (!options ||
+        typeof options !== "object" ||
+        !Array.isArray(options.workflowTools))
+    )
       throw new Error("Invalid scheduled role options");
-    if (options?.attachmentIds !== undefined && (!Array.isArray(options.attachmentIds) || options.attachmentIds.length > 8 || options.attachmentIds.some(id => typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) || new Set(options.attachmentIds).size !== options.attachmentIds.length))
+    if (
+      options?.attachmentIds !== undefined &&
+      (!Array.isArray(options.attachmentIds) ||
+        options.attachmentIds.length > 8 ||
+        options.attachmentIds.some(
+          (id) =>
+            typeof id !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+              id,
+            ),
+        ) ||
+        new Set(options.attachmentIds).size !== options.attachmentIds.length)
+    )
       throw new Error("Invalid role attachment identities");
-    if ((options?.contextMode !== undefined && options.contextMode !== "compiled") || (options?.contextInput !== undefined && options.contextMode !== "compiled") || (options?.contextMode === "compiled" && (typeof options.contextInput !== "string" || !options.contextInput.trim() || options.contextInput.length > 100000 || options.context !== undefined)))
+    if (
+      (options?.contextMode !== undefined &&
+        options.contextMode !== "compiled") ||
+      (options?.contextInput !== undefined &&
+        options.contextMode !== "compiled") ||
+      (options?.contextMode === "compiled" &&
+        (typeof options.contextInput !== "string" ||
+          !options.contextInput.trim() ||
+          options.contextInput.length > 100000 ||
+          options.context !== undefined))
+    )
       throw new Error("Invalid compiled role context");
-    const scope = target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
+    const scope =
+      target.projectId === "independent"
+        ? (target.authorizationProjectId ?? target.projectId)
+        : target.projectId;
     const sessionId = target.sessionId as SessionId;
     const authorize = () => {
       signal.throwIfAborted();
-      if (!this.canStartScheduledRole(owner, scope)) throw new Error("Scheduled role execution is unavailable in this scope");
+      if (!this.canStartScheduledRole(owner, scope))
+        throw new Error(
+          "Scheduled role execution is unavailable in this scope",
+        );
     };
     authorize();
-    if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 100000) throw new Error("Invalid role task prompt");
+    if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 100000)
+      throw new Error("Invalid role task prompt");
     const selected = prepareScheduledContext(prompt, options?.context);
     const token = this.registry.reserve(sessionId, "starting scheduled role");
-    if (!token) throw new HostError("CONFLICT", "run", "Role task is already starting", true);
+    if (!token)
+      throw new HostError(
+        "CONFLICT",
+        "run",
+        "Role task is already starting",
+        true,
+      );
     try {
       const conversation = await this.scheduling.owned(target, owner);
-      if (conversation.scheduledSource?.workspace?.released) throw new Error("Task workspace was released; this conversation cannot run again");
-      if (conversation.archived || conversation.run || conversation.messages.length || conversation.delegateExecution || conversation.delegationSource)
-        throw new Error("Role execution requires a fresh task-owned conversation");
-      const workspacePath = await this.workspacePath(target.projectId, sessionId);
-      if (options?.nativeExecution !== undefined && typeof options.nativeExecution !== "boolean")
+      if (conversation.scheduledSource?.workspace?.released)
+        throw new Error(
+          "Task workspace was released; this conversation cannot run again",
+        );
+      if (
+        conversation.archived ||
+        conversation.run ||
+        conversation.messages.length ||
+        conversation.delegateExecution ||
+        conversation.delegationSource
+      )
+        throw new Error(
+          "Role execution requires a fresh task-owned conversation",
+        );
+      const workspacePath = await this.workspacePath(
+        target.projectId,
+        sessionId,
+      );
+      if (
+        options?.nativeExecution !== undefined &&
+        typeof options.nativeExecution !== "boolean"
+      )
         throw new Error("Invalid native execution option");
       if (options?.nativeExecution) {
         const source = conversation.scheduledSource;
-        if (source?.conversationMode !== "native" || source.workspace?.kind !== "git-worktree" ||
-          role.tools !== "inherit" || role.limits !== undefined ||
-          options.workflowTools.some(id => id !== "ask_user_question") ||
-          typeof role.prompt !== "string" || role.prompt.length > 32000)
-          throw new Error("Native execution requires an unrestricted native worktree task");
+        if (
+          source?.conversationMode !== "native" ||
+          source.workspace?.kind !== "git-worktree" ||
+          role.tools !== "inherit" ||
+          role.limits !== undefined ||
+          options.workflowTools.some((id) => id !== "ask_user_question") ||
+          typeof role.prompt !== "string" ||
+          role.prompt.length > 32000
+        )
+          throw new Error(
+            "Native execution requires an unrestricted native worktree task",
+          );
         const input: StartRunInput = {
-          projectId: target.projectId, sessionId, selection: role.selection ?? target.selection,
+          projectId: target.projectId,
+          sessionId,
+          selection: role.selection ?? target.selection,
           content: `${selected.content}\n\n${role.prompt}`,
-          ...(options.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}),
-          ...(options.contextMode === "compiled" ? { contextMode: options.contextMode, contextInput: options.contextInput } : {}),
+          ...(options.attachmentIds?.length
+            ? { attachmentIds: options.attachmentIds }
+            : {}),
+          ...(options.contextMode === "compiled"
+            ? {
+                contextMode: options.contextMode,
+                contextInput: options.contextInput,
+              }
+            : {}),
         };
         authorize();
-        return await this.startReserved(input, undefined, token, true, signal, authorize);
+        return await this.startReserved(
+          input,
+          undefined,
+          token,
+          true,
+          signal,
+          authorize,
+        );
       }
-      const execution = await this.delegation.resolveExecution(role, target.selection, {
-        projectId: target.projectId, sessionId, runId: "", signal,
-        ...(workspacePath ? { workspacePath } : {}),
-      }, { owner, ...(options ? { tools: options.workflowTools } : {}) });
-      const input: StartRunInput = { projectId: target.projectId, sessionId, content: selected.content, selection: execution.selection, ...(options?.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}), ...(options?.contextMode === "compiled" ? { contextMode: options.contextMode, contextInput: options.contextInput } : {}) };
+      const execution = await this.delegation.resolveExecution(
+        role,
+        target.selection,
+        {
+          projectId: target.projectId,
+          sessionId,
+          runId: "",
+          signal,
+          ...(workspacePath ? { workspacePath } : {}),
+        },
+        { owner, ...(options ? { tools: options.workflowTools } : {}) },
+      );
+      const input: StartRunInput = {
+        projectId: target.projectId,
+        sessionId,
+        content: selected.content,
+        selection: execution.selection,
+        ...(options?.attachmentIds?.length
+          ? { attachmentIds: options.attachmentIds }
+          : {}),
+        ...(options?.contextMode === "compiled"
+          ? {
+              contextMode: options.contextMode,
+              contextInput: options.contextInput,
+            }
+          : {}),
+      };
       const preparedInput = await this.runInputs.prepare(input);
       authorize();
-      await this.conversations.setScheduledRoleExecution(sessionId, target.projectId, owner, scope, { ...execution, roleName: role.name.trim() });
+      await this.conversations.setScheduledRoleExecution(
+        sessionId,
+        target.projectId,
+        owner,
+        scope,
+        { ...execution, roleName: role.name.trim() },
+      );
       authorize();
       this.delegation.trackIndependent(owner, scope, sessionId);
       try {
-        const message: ChatMessage | undefined = selected.manifest ? {
-          id: randomUUID(), role: "user", content: selected.content, createdAt: new Date().toISOString(), selectedContext: selected.manifest,
-          ...(preparedInput.attachments.length ? { attachments: preparedInput.attachments } : {}),
-        } : undefined;
-        return await this.startReserved(input, message, token, true, signal, authorize);
+        const message: ChatMessage | undefined = selected.manifest
+          ? {
+              id: randomUUID(),
+              role: "user",
+              content: selected.content,
+              createdAt: new Date().toISOString(),
+              selectedContext: selected.manifest,
+              ...(preparedInput.attachments.length
+                ? { attachments: preparedInput.attachments }
+                : {}),
+            }
+          : undefined;
+        return await this.startReserved(
+          input,
+          message,
+          token,
+          true,
+          signal,
+          authorize,
+        );
       } catch (error) {
         this.delegation.settled(sessionId);
         throw error;
@@ -173,21 +331,49 @@ export class RunService {
   ): Promise<StartedRun> {
     const target = structuredClone(targetInput);
     const sessionId = target.sessionId as SessionId;
-    const scope = target.projectId === "independent" ? target.authorizationProjectId ?? target.projectId : target.projectId;
+    const scope =
+      target.projectId === "independent"
+        ? (target.authorizationProjectId ?? target.projectId)
+        : target.projectId;
     const authorize = () => {
       signal.throwIfAborted();
-      if (!this.canStartScheduledRole(owner, scope)) throw new Error("Scheduled role execution is unavailable in this scope");
+      if (!this.canStartScheduledRole(owner, scope))
+        throw new Error(
+          "Scheduled role execution is unavailable in this scope",
+        );
     };
     authorize();
-    if (typeof previousRunId !== "string" || !previousRunId || typeof prompt !== "string" || !prompt.trim() || prompt.length > 100000)
+    if (
+      typeof previousRunId !== "string" ||
+      !previousRunId ||
+      typeof prompt !== "string" ||
+      !prompt.trim() ||
+      prompt.length > 100000
+    )
       throw new Error("Invalid role continuation");
     const token = this.registry.reserve(sessionId, "continuing scheduled role");
-    if (!token) throw new HostError("CONFLICT", "run", "Role task is already starting", true);
+    if (!token)
+      throw new HostError(
+        "CONFLICT",
+        "run",
+        "Role task is already starting",
+        true,
+      );
     try {
       const conversation = await this.scheduling.owned(target, owner);
-      if (conversation.scheduledSource?.workspace?.released) throw new Error("Task workspace was released; this conversation cannot run again");
-      if (this.registry.hasActiveSession(sessionId) || conversation.run?.runId !== previousRunId || conversation.run.status !== "failed" || !conversation.delegateExecution)
-        throw new Error("Only the current failed role run can continue in this conversation");
+      if (conversation.scheduledSource?.workspace?.released)
+        throw new Error(
+          "Task workspace was released; this conversation cannot run again",
+        );
+      if (
+        this.registry.hasActiveSession(sessionId) ||
+        conversation.run?.runId !== previousRunId ||
+        conversation.run.status !== "failed" ||
+        !conversation.delegateExecution
+      )
+        throw new Error(
+          "Only the current failed role run can continue in this conversation",
+        );
       const input: StartRunInput = {
         projectId: target.projectId,
         sessionId,
@@ -195,7 +381,14 @@ export class RunService {
         content: prompt.trim(),
       };
       authorize();
-      return await this.startReserved(input, undefined, token, true, signal, authorize);
+      return await this.startReserved(
+        input,
+        undefined,
+        token,
+        true,
+        signal,
+        authorize,
+      );
     } finally {
       this.registry.release(sessionId, token);
     }
@@ -320,7 +513,10 @@ export class RunService {
     },
     beginChanges?: import("@modera/contracts").BeginRunChanges,
     canDelegate: (owner: string, projectId: string) => boolean = () => false,
-    private readonly canStartScheduledRole: (owner: string, projectId: string) => boolean = () => false,
+    private readonly canStartScheduledRole: (
+      owner: string,
+      projectId: string,
+    ) => boolean = () => false,
   ) {
     this.delegation = new DelegationService(
       conversations,
@@ -434,36 +630,88 @@ export class RunService {
     }
   }
 
-  private async settleGoal(input: StartRunInput, runId: RunId, complete: boolean): Promise<import("@modera/contracts").Conversation["goal"]> {
+  private async settleGoal(
+    input: StartRunInput,
+    runId: RunId,
+    complete: boolean,
+  ): Promise<import("@modera/contracts").Conversation["goal"]> {
     if (input.executionMode !== "goal") return undefined;
     try {
       const before = await this.conversations.get(input.sessionId);
-      const goalStart = before?.messages.findIndex(message => message.role === "user" && message.executionMode === "goal" && message.content === before.goal?.objective) ?? -1;
-      const hasEvidence = goalStart >= 0 && before!.messages.slice(goalStart + 1).some(message => message.role === "tool" || !!message.toolCalls?.length);
-      return await this.conversations.settleGoal(input.sessionId, input.projectId, runId, complete && hasEvidence);
+      const goalStart =
+        before?.messages.findIndex(
+          (message) =>
+            message.role === "user" &&
+            message.executionMode === "goal" &&
+            message.content === before.goal?.objective,
+        ) ?? -1;
+      const hasEvidence =
+        goalStart >= 0 &&
+        before!.messages
+          .slice(goalStart + 1)
+          .some(
+            (message) => message.role === "tool" || !!message.toolCalls?.length,
+          );
+      return await this.conversations.settleGoal(
+        input.sessionId,
+        input.projectId,
+        runId,
+        complete && hasEvidence,
+      );
     } catch (error) {
       console.warn("[Goal settlement]", error);
-      await this.conversations.update(input.sessionId, { goalAction: "pause" }).catch(() => undefined);
+      await this.conversations
+        .update(input.sessionId, { goalAction: "pause" })
+        .catch(() => undefined);
       return undefined;
     }
   }
 
-  private async continueGoal(input: StartRunInput, runId: RunId, goal: import("@modera/contracts").Conversation["goal"]): Promise<void> {
+  private async continueGoal(
+    input: StartRunInput,
+    runId: RunId,
+    goal: import("@modera/contracts").Conversation["goal"],
+  ): Promise<void> {
     if (input.executionMode !== "goal") return;
     try {
-      if (goal?.status !== "active" || this.registry.hasActiveSession(input.sessionId)) return;
+      if (
+        goal?.status !== "active" ||
+        this.registry.hasActiveSession(input.sessionId)
+      )
+        return;
       const conversation = await this.conversations.get(input.sessionId);
-      if (!conversation || conversation.pendingInputs?.length || conversation.run?.runId !== runId || conversation.run.status !== "completed") return;
-      const startIndex = conversation.messages.findIndex(message => message.id === conversation.run?.startMessageId);
-      const usedTool = conversation.messages.slice(startIndex + 1).some(message => message.role === "tool" || !!message.toolCalls?.length);
+      if (
+        !conversation ||
+        conversation.pendingInputs?.length ||
+        conversation.run?.runId !== runId ||
+        conversation.run.status !== "completed"
+      )
+        return;
+      const startIndex = conversation.messages.findIndex(
+        (message) => message.id === conversation.run?.startMessageId,
+      );
+      const usedTool = conversation.messages
+        .slice(startIndex + 1)
+        .some(
+          (message) => message.role === "tool" || !!message.toolCalls?.length,
+        );
       if (!usedTool) {
-        await this.conversations.update(input.sessionId, { goalAction: "pause" });
+        await this.conversations.update(input.sessionId, {
+          goalAction: "pause",
+        });
         return;
       }
-      await this.start({ ...input, content: `Continue pursuing this goal: ${goal.objective}\n\nReview the work and evidence so far. Do the next useful step. Finish only when verified.`, attachmentIds: [], executionMode: "goal" });
+      await this.start({
+        ...input,
+        content: `Continue pursuing this goal: ${goal.objective}\n\nReview the work and evidence so far. Do the next useful step. Finish only when verified.`,
+        attachmentIds: [],
+        executionMode: "goal",
+      });
     } catch (error) {
       console.warn("[Goal continuation]", error);
-      await this.conversations.update(input.sessionId, { goalAction: "pause" }).catch(() => undefined);
+      await this.conversations
+        .update(input.sessionId, { goalAction: "pause" })
+        .catch(() => undefined);
     }
   }
 
@@ -501,7 +749,12 @@ export class RunService {
       delegateDurationMs,
       independentSource,
     } = await this.starter.prepare(input, queued, delegate, signal, authorize);
-    if (independentSource) this.delegation.trackIndependent(independentSource.owner, independentSource.projectId, input.sessionId);
+    if (independentSource)
+      this.delegation.trackIndependent(
+        independentSource.owner,
+        independentSource.projectId,
+        input.sessionId,
+      );
     const abort = () => controller.abort(signal?.reason);
     signal?.addEventListener("abort", abort, { once: true });
     if (signal?.aborted) abort();
@@ -573,9 +826,21 @@ export class RunService {
   }
   private async assertParentConversation(sessionId: SessionId): Promise<void> {
     const conversation = await this.conversations.get(sessionId);
-    if (conversation?.delegateExecution && !conversation.delegationSource &&
-      (!conversation.scheduledSource || !this.canStartScheduledRole(conversation.scheduledSource.owner, conversation.scheduledSource.projectId)))
-      throw new HostError("INVALID_STATE", "run", "Scheduled role execution is unavailable in this scope", false);
+    if (
+      conversation?.delegateExecution &&
+      !conversation.delegationSource &&
+      (!conversation.scheduledSource ||
+        !this.canStartScheduledRole(
+          conversation.scheduledSource.owner,
+          conversation.scheduledSource.projectId,
+        ))
+    )
+      throw new HostError(
+        "INVALID_STATE",
+        "run",
+        "Scheduled role execution is unavailable in this scope",
+        false,
+      );
     if (conversation?.delegationSource)
       throw new HostError(
         "INVALID_STATE",

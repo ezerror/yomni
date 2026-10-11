@@ -36,9 +36,9 @@ describe("project openers", () => {
   it("rejects a duplicate owner and releases the id on dispose", async () => {
     const registry = new OpenerRegistry(() => true);
     const dispose = registry.register("one", [opener("one.code")]);
-    expect(() =>
-      registry.register("one", [opener("one.other")]),
-    ).toThrow("Duplicate opener owner");
+    expect(() => registry.register("one", [opener("one.other")])).toThrow(
+      "Duplicate opener owner",
+    );
     expect(await registry.list()).toHaveLength(1);
     dispose();
     expect(await registry.list()).toEqual([]);
@@ -95,7 +95,9 @@ describe("project openers", () => {
     expect(await registry.open("one.code", "D:/project", "project-b")).toBe(
       false,
     );
-    expect(await registry.open("one.code", "D:/project", "project-a")).toBe(true);
+    expect(await registry.open("one.code", "D:/project", "project-a")).toBe(
+      true,
+    );
   });
 });
 
@@ -111,6 +113,7 @@ const source = (
     version: "1.0.0",
     main: "index.cjs",
     permissions,
+    contributions: ["openers"],
   },
   load: async () => module,
 });
@@ -184,7 +187,9 @@ describe("opener contribution validation", () => {
     value.add(
       source(
         "example.openers",
-        { activate: async () => ({ openers: [opener("example.openers.code")] }) },
+        {
+          activate: async () => ({ openers: [opener("example.openers.code")] }),
+        },
         ["process.spawn"],
       ),
     );

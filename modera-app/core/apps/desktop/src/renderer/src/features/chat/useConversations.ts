@@ -1,6 +1,10 @@
 import { reconcileMessages } from "./stable-messages";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { moveNewComposerDraft, removeComposerDraft, resetNewComposerDraft } from "../../app/composer-draft-store";
+import {
+  moveNewComposerDraft,
+  removeComposerDraft,
+  resetNewComposerDraft,
+} from "../../app/composer-draft-store";
 import { runApi } from "../../app/run-api";
 import { conversationApi } from "../../app/conversation-api";
 import type {
@@ -12,7 +16,10 @@ import type {
 } from "@modera/contracts";
 
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
-export function useConversations(projectId: string, listProjectIds?: readonly string[]) {
+export function useConversations(
+  projectId: string,
+  listProjectIds?: readonly string[],
+) {
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [draftGeneration, setDraftGeneration] = useState(0);
@@ -50,14 +57,26 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     const id = activeRef.current?.id;
     const version = selectionVersion.current;
     let [list, conversation] = await Promise.all([
-      listProjectIds ? Promise.all(listProjectIds.map(id => conversationApi.list(id))).then(lists => lists.flat()) : conversationApi.list(projectId),
+      listProjectIds
+        ? Promise.all(
+            listProjectIds.map((id) => conversationApi.list(id)),
+          ).then((lists) => lists.flat())
+        : conversationApi.list(projectId),
       id ? conversationApi.get(id) : Promise.resolve(null),
     ]);
     if (request !== refreshVersion.current || projectRef.current !== projectId)
       return;
-    setItems(list.filter(item => !item.delegationSource));
+    setItems(list.filter((item) => !item.delegationSource));
     if (conversation && selectionVersion.current === version) {
-      conversation = { ...conversation, messages: reconcileMessages(activeRef.current?.id === conversation.id ? activeRef.current.messages : [], conversation.messages) };
+      conversation = {
+        ...conversation,
+        messages: reconcileMessages(
+          activeRef.current?.id === conversation.id
+            ? activeRef.current.messages
+            : [],
+          conversation.messages,
+        ),
+      };
       remember(conversation);
       activeRef.current = conversation;
       setActive(conversation);
@@ -119,7 +138,15 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
         cache.current.delete(id);
         throw new Error("Conversation unavailable");
       }
-      conversation = { ...conversation, messages: reconcileMessages(activeRef.current?.id === conversation.id ? activeRef.current.messages : [], conversation.messages) };
+      conversation = {
+        ...conversation,
+        messages: reconcileMessages(
+          activeRef.current?.id === conversation.id
+            ? activeRef.current.messages
+            : [],
+          conversation.messages,
+        ),
+      };
       remember(conversation);
       activeRef.current = conversation;
       setActive((current) =>
@@ -142,21 +169,47 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     draftBinding?: import("@modera/contracts").NativeComposerDraftBinding,
     executionMode: import("@modera/contracts").StartRunInput["executionMode"] = "default",
     hidden = false,
-    workspace?: { path?: string | undefined; guard?: "ask" | "allow" | undefined },
+    workspace?: {
+      path?: string | undefined;
+      guard?: "ask" | "allow" | undefined;
+    },
   ): Promise<{ sessionId: string; runId: string }> {
     const version = selectionVersion.current;
     // create() allocates an unsaved draft. RunService persists the first user message.
-    const newSession = !activeRef.current || (!activeRef.current.messages.length && !activeRef.current.scheduledSource);
+    const newSession =
+      !activeRef.current ||
+      (!activeRef.current.messages.length &&
+        !activeRef.current.scheduledSource);
     if (newSession && !hidden && !draftBinding && executionMode === "default") {
-      const handlers = (await window.modera.composer.list(projectId)).filter(item => item.handlesSubmit);
+      const handlers = (await window.modera.composer.list(projectId)).filter(
+        (item) => item.handlesSubmit,
+      );
       for (const handler of handlers) {
-        const receipt = await window.modera.composer.call({ projectId, id: handler.id, operation: "submit", request: { locale: document.documentElement.lang || "zh-CN", query: content, selection, attachmentIds, ...(contextMode ? { contextMode } : {}), ...(contextInput !== undefined ? { contextInput } : {}) } });
+        const receipt = await window.modera.composer.call({
+          projectId,
+          id: handler.id,
+          operation: "submit",
+          request: {
+            locale: document.documentElement.lang || "zh-CN",
+            query: content,
+            selection,
+            attachmentIds,
+            ...(contextMode ? { contextMode } : {}),
+            ...(contextInput !== undefined ? { contextInput } : {}),
+          },
+        });
         if (!receipt) continue;
-        if (!("sessionId" in receipt)) throw new Error("Invalid submission receipt");
+        if (!("sessionId" in receipt))
+          throw new Error("Invalid submission receipt");
         // Submission is accepted; failed refreshes must never cause duplicate sends.
-        if (version === selectionVersion.current && projectRef.current === projectId) {
+        if (
+          version === selectionVersion.current &&
+          projectRef.current === projectId
+        ) {
           moveNewComposerDraft(projectId, receipt.sessionId);
-          await select(receipt.sessionId as SessionId).catch((cause: unknown) => setError(String(cause)));
+          await select(receipt.sessionId as SessionId).catch((cause: unknown) =>
+            setError(String(cause)),
+          );
         }
         await refresh().catch((cause: unknown) => setError(String(cause)));
         return receipt;
@@ -164,19 +217,25 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     }
     const target =
       activeRef.current ??
-      (await conversationApi.create(projectId, hidden ? { hidden: true } : undefined));
-    const started = await runApi.start({
-      projectId,
-      sessionId: target.id,
-      content,
-      selection,
-      attachmentIds,
-      ...(contextMode ? { contextMode } : {}),
-      ...(contextInput !== undefined ? { contextInput } : {}),
-      executionMode,
-      ...(workspace?.path ? { workspacePath: workspace.path } : {}),
-      ...(workspace?.guard ? { workspaceGuard: workspace.guard } : {}),
-    }, draftBinding);
+      (await conversationApi.create(
+        projectId,
+        hidden ? { hidden: true } : undefined,
+      ));
+    const started = await runApi.start(
+      {
+        projectId,
+        sessionId: target.id,
+        content,
+        selection,
+        attachmentIds,
+        ...(contextMode ? { contextMode } : {}),
+        ...(contextInput !== undefined ? { contextInput } : {}),
+        executionMode,
+        ...(workspace?.path ? { workspacePath: workspace.path } : {}),
+        ...(workspace?.guard ? { workspaceGuard: workspace.guard } : {}),
+      },
+      draftBinding,
+    );
     if (
       version === selectionVersion.current &&
       projectRef.current === projectId
@@ -202,19 +261,38 @@ export function useConversations(projectId: string, listProjectIds?: readonly st
     setActive(draft);
   }
   return {
-    fork: async (messageId: string, editContent?: string, selection?: ModelSelection) => {
+    fork: async (
+      messageId: string,
+      editContent?: string,
+      selection?: ModelSelection,
+    ) => {
       const source = activeRef.current;
       if (!source) throw new Error("Conversation unavailable");
       const version = selectionVersion.current;
-      const branch = await window.modera.conversations.fork(source.id, projectId, messageId, editContent);
+      const branch = await window.modera.conversations.fork(
+        source.id,
+        projectId,
+        messageId,
+        editContent,
+      );
       if (projectRef.current !== projectId) return;
       await refresh();
       if (version === selectionVersion.current) await select(branch.id);
       if (editContent !== undefined && selection) {
-        try { await runApi.retryQueued({ sessionId: branch.id, projectId, selection }); }
-        finally { await refresh(); }
+        try {
+          await runApi.retryQueued({
+            sessionId: branch.id,
+            projectId,
+            selection,
+          });
+        } finally {
+          await refresh();
+        }
       }
-      return projectRef.current === projectId && activeRef.current?.id === branch.id ? branch.id : undefined;
+      return projectRef.current === projectId &&
+        activeRef.current?.id === branch.id
+        ? branch.id
+        : undefined;
     },
     ensureSession,
     items,

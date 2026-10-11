@@ -5,7 +5,9 @@ import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 import "./background-tasks.css";
 export function useBackgroundTasks() {
   const [tasks, setTasks] = useState<readonly BackgroundTask[]>([]);
-  const [failures, setFailures] = useState<readonly BackgroundTaskFailure[]>([]);
+  const [failures, setFailures] = useState<readonly BackgroundTaskFailure[]>(
+    [],
+  );
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -46,7 +48,9 @@ export function useBackgroundTasks() {
   const dismiss = async (id: string) => {
     try {
       await window.modera.plugins.dismissBackgroundFailure(id);
-      setFailures((previous) => previous.filter((failure) => failure.id !== id));
+      setFailures((previous) =>
+        previous.filter((failure) => failure.id !== id),
+      );
     } catch (error) {
       console.warn("[Background task failure dismissal]", error);
     }
@@ -90,9 +94,10 @@ export function BackgroundTasks({
       }}
     >
       <summary
-
         aria-label={
-          zh ? `${tasks.length} 个运行中、${failures.length} 个失败的后台任务` : `${tasks.length} running, ${failures.length} failed background tasks`
+          zh
+            ? `${tasks.length} 个运行中、${failures.length} 个失败的后台任务`
+            : `${tasks.length} running, ${failures.length} failed background tasks`
         }
       >
         {failures.length ? <AlertCircle size={13} /> : <Radio size={13} />}
@@ -109,7 +114,7 @@ export function BackgroundTasks({
           <div key={task.id}>
             <Terminal size={13} />
             <div>
-              <span >{task.label}</span>
+              <span>{task.label}</span>
               <small>
                 {task.stopping
                   ? zh
@@ -131,10 +136,18 @@ export function BackgroundTasks({
           <div key={failure.id} className="background-failure">
             <AlertCircle size={13} />
             <div>
-              <span >{failure.label}</span>
-              <small>{zh ? "执行失败；详情见宿主日志" : "Failed; details are in the host log"}</small>
+              <span>{failure.label}</span>
+              <small>
+                {zh
+                  ? "执行失败；详情见宿主日志"
+                  : "Failed; details are in the host log"}
+              </small>
             </div>
-            <button type="button" aria-label={zh ? "清除失败提示" : "Dismiss failure"} onClick={() => void onDismiss(failure.id)}>
+            <button
+              type="button"
+              aria-label={zh ? "清除失败提示" : "Dismiss failure"}
+              onClick={() => void onDismiss(failure.id)}
+            >
               <X size={13} />
             </button>
           </div>

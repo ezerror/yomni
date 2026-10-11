@@ -64,9 +64,16 @@ export interface ChatMessage {
   readonly changes?: readonly import("./run-changes").RunChangesSummary[];
   /** Scheduling hint while in pendingInputs; legacy values remain readable. */
   readonly queueTiming?: "safe-boundary" | "after-turn" | "steer";
-  readonly queueFailure?: { readonly message: string; readonly failedAt: string };
+  readonly queueFailure?: {
+    readonly message: string;
+    readonly failedAt: string;
+  };
   /** Execution-time host provenance; never accepted from model tool arguments. */
-  readonly toolProvenance?: { readonly tool: string; readonly owner: string; readonly version: string };
+  readonly toolProvenance?: {
+    readonly tool: string;
+    readonly owner: string;
+    readonly version: string;
+  };
   readonly attachments?: readonly Attachment[];
   readonly reasoning?: {
     readonly durationMs: number;
@@ -99,7 +106,17 @@ export interface ToolCall {
 }
 
 export interface ConversationSummary {
-  readonly goal?: { readonly objective: string; readonly status: "active" | "paused" | "complete" | "budget-limited"; readonly iterations: number; readonly cycleIterations?: number; readonly lastRunId?: RunId; readonly startMessageId?: string; readonly endMessageId?: string; readonly startedAt?: string; readonly completedAt?: string };
+  readonly goal?: {
+    readonly objective: string;
+    readonly status: "active" | "paused" | "complete" | "budget-limited";
+    readonly iterations: number;
+    readonly cycleIterations?: number;
+    readonly lastRunId?: RunId;
+    readonly startMessageId?: string;
+    readonly endMessageId?: string;
+    readonly startedAt?: string;
+    readonly completedAt?: string;
+  };
   readonly delegationSource?: import("./plugin-delegation").DelegationSource;
   readonly run?: RunLifecycle;
   readonly projectId: string;
@@ -132,13 +149,28 @@ export interface ConversationPatch {
 export interface Conversation extends ConversationSummary {
   readonly delegateExecution?: import("./plugin-delegation").DelegateExecution;
   /** Host-bound provenance, not part of the model's context. */
-  readonly scheduledSource?: { readonly owner: string; readonly taskId: string; readonly workbenchId: string; readonly projectId: string; readonly baseCommit?: string; readonly workspace?: import("./plugin-scheduling").ScheduledTaskWorkspace; readonly conversationMode?: "native" };
+  readonly scheduledSource?: {
+    readonly owner: string;
+    readonly taskId: string;
+    readonly workbenchId: string;
+    readonly projectId: string;
+    readonly baseCommit?: string;
+    readonly workspace?: import("./plugin-scheduling").ScheduledTaskWorkspace;
+    readonly conversationMode?: "native";
+  };
   /** Host-only message navigation metadata; never part of model input. */
   readonly bookmarkedMessageIds?: readonly string[];
-  readonly branchedFrom?: { readonly sessionId: SessionId; readonly messageId: string; readonly inheritedMessageCount?: number };
+  readonly branchedFrom?: {
+    readonly sessionId: SessionId;
+    readonly messageId: string;
+    readonly inheritedMessageCount?: number;
+  };
   /** Attachment IDs awaiting deletion/reference reconciliation; contains no filenames or content. */
   readonly pendingAttachmentCleanup?: readonly string[];
-  readonly pendingPluginCleanup?: { readonly owners: readonly string[]; readonly forgetDerivedData: boolean };
+  readonly pendingPluginCleanup?: {
+    readonly owners: readonly string[];
+    readonly forgetDerivedData: boolean;
+  };
   readonly pendingObservations?: readonly PendingRunObservation[];
   readonly toolExecution?: ToolExecutionCheckpoint;
   readonly pendingInputs?: readonly ChatMessage[];

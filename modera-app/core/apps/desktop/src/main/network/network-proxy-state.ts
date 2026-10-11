@@ -23,10 +23,14 @@ export function currentNetworkProxySettings(): NetworkProxySettings {
 }
 
 /** Called by the main-process service after a settings change is persisted. */
-export function setCurrentNetworkProxySettings(value: unknown, systemProxy = ""): void {
+export function setCurrentNetworkProxySettings(
+  value: unknown,
+  systemProxy = "",
+): void {
   current = normalizeNetworkProxy(value);
   const validated = validateNetworkProxy({ mode: "custom", url: systemProxy });
-  resolvedSystem = current.mode === "system" && validated.ok ? validated.value : undefined;
+  resolvedSystem =
+    current.mode === "system" && validated.ok ? validated.value : undefined;
 }
 
 /**
@@ -42,6 +46,9 @@ export function childProxyEnv(
   const settings = current;
   if (settings.mode === "system" && !resolvedSystem) return { ...base };
   const env: NodeJS.ProcessEnv = stripProxyEnv(base);
-  applyProxyEnvAssignments(proxyEnvAssignments(resolvedSystem ?? settings), env);
+  applyProxyEnvAssignments(
+    proxyEnvAssignments(resolvedSystem ?? settings),
+    env,
+  );
   return env;
 }

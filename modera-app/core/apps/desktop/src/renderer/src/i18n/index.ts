@@ -8,8 +8,7 @@ export const DEFAULT_LOCALE = "zh-CN";
 export const FALLBACK_LOCALE = "en";
 
 void i18n.use(initReactI18next).init({
-  lng:
-    readPreference("locale") === "en" ? "en" : DEFAULT_LOCALE,
+  lng: readPreference("locale") === "en" ? "en" : DEFAULT_LOCALE,
   fallbackLng: FALLBACK_LOCALE,
   defaultNS: "core",
   interpolation: { escapeValue: false },

@@ -48,12 +48,31 @@ export function AgentConnectionsSection({
               .then(refresh)
               .catch((e) => setError(String(e)));
           }}
-          actions={<>
-            <Button variant="quiet" size="small" aria-label={t("api.edit")} onClick={() => setEditing(row)}><Pencil size={15} /></Button>
-            <Button variant="quiet" size="small" aria-label={t("api.delete")} onClick={() => {
-              void window.modera.connections.remove(row.id).then(refresh).catch((e) => setError(String(e)));
-            }}><Trash2 size={15} /></Button>
-          </>}
+          actions={
+            <>
+              <Button
+                variant="quiet"
+                size="small"
+                aria-label={t("api.edit")}
+                onClick={() => setEditing(row)}
+              >
+                <Pencil size={15} />
+              </Button>
+              <Button
+                variant="quiet"
+                size="small"
+                aria-label={t("api.delete")}
+                onClick={() => {
+                  void window.modera.connections
+                    .remove(row.id)
+                    .then(refresh)
+                    .catch((e) => setError(String(e)));
+                }}
+              >
+                <Trash2 size={15} />
+              </Button>
+            </>
+          }
         />
       ))}
       {editing !== undefined && (

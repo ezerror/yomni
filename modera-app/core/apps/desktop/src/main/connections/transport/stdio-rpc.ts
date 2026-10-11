@@ -41,7 +41,11 @@ export class StdioRpc implements AgentRpc {
     executable: string,
     args: readonly string[],
     private readonly jsonrpc = true,
-    options: { cwd?: string; env?: NodeJS.ProcessEnv; maxResponseChars?: number } = {},
+    options: {
+      cwd?: string;
+      env?: NodeJS.ProcessEnv;
+      maxResponseChars?: number;
+    } = {},
   ) {
     this.process = spawnCli(executable, args, options);
     // Diagnostics may contain private content: drain without exposing them to the UI.

@@ -35,14 +35,22 @@ export class ModelRuntimeFactory {
         return this.createApi(profile, input);
       case "agent":
         throw new HostError(
-          "INVALID_STATE", "model-runtime", "外部 Agent 连接不能作为模型传输使用", false,
+          "INVALID_STATE",
+          "model-runtime",
+          "外部 Agent 连接不能作为模型传输使用",
+          false,
         );
       case "account":
         return this.createAccount(profile.connection.accountId, input);
       default: {
         const unhandled: never = profile.connection;
         void unhandled;
-        throw new HostError("INVALID_STATE", "model-runtime", "不支持的模型连接", false);
+        throw new HostError(
+          "INVALID_STATE",
+          "model-runtime",
+          "不支持的模型连接",
+          false,
+        );
       }
     }
   }
@@ -51,7 +59,10 @@ export class ModelRuntimeFactory {
     const accounts = this.accounts();
     if (!accounts)
       throw new HostError(
-        "CONNECTION_FAILED", "model-runtime", "厂商账户服务不可用", false,
+        "CONNECTION_FAILED",
+        "model-runtime",
+        "厂商账户服务不可用",
+        false,
       );
     return {
       async *stream(request) {

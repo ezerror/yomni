@@ -2,11 +2,7 @@
   "compilerOptions": {
     "target": "ES2022",
     "useDefineForClassFields": true,
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -22,28 +18,14 @@
     "exactOptionalPropertyTypes": true,
     "baseUrl": ".",
     "paths": {
-      "@modera/contracts": [
-        "core/packages/contracts/src/index.ts"
-      ],
-      "@modera/model-catalog": [
-        "core/packages/model-catalog/src/index.ts"
-      ],
-      "@modera/plugin-sdk": [
-        "core/packages/plugin-sdk/src/index.ts"
-      ],
-      "@modera/plugin-host": [
-        "core/packages/plugin-host/src/index.ts"
-      ],
-      "@desktop/*": [
-        "core/apps/desktop/src/renderer/*"
-      ],
-      "@modera/agent-host": [
-        "core/packages/agent-host/src/index.ts"
-      ]
+      "@modera/contracts": ["core/packages/contracts/src/index.ts"],
+      "@modera/model-catalog": ["core/packages/model-catalog/src/index.ts"],
+      "@modera/plugin-sdk": ["core/packages/plugin-sdk/src/index.ts"],
+      "@modera/plugin-host": ["core/packages/plugin-host/src/index.ts"],
+      "@desktop/*": ["core/apps/desktop/src/renderer/*"],
+      "@modera/agent-host": ["core/packages/agent-host/src/index.ts"]
     },
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
   "include": [
     "electron.vite.config.ts",

@@ -49,7 +49,8 @@ const pureDependency = {
     version: "1.0.0",
     main: "index.js",
   }),
-  "node_modules/tiny-pure-dep/index.js": 'exports.MARKER = "BUNDLED-TOKEN-7f3a";',
+  "node_modules/tiny-pure-dep/index.js":
+    'exports.MARKER = "BUNDLED-TOKEN-7f3a";',
 };
 
 describe("plugin dependencies", () => {
@@ -63,7 +64,7 @@ describe("plugin dependencies", () => {
           "export const activate = async () => ({});\n",
         ...pureDependency,
       },
-      async root => {
+      async (root) => {
         await buildPlugin(root);
         const artifact = await readFile(join(root, "dist/index.cjs"), "utf8");
         expect(artifact).toContain("BUNDLED-TOKEN-7f3a");
@@ -86,7 +87,7 @@ describe("plugin dependencies", () => {
           "export const kind = typeof Database;\n" +
           "export const activate = async () => ({});\n",
       },
-      async root => {
+      async (root) => {
         await buildPlugin(root);
         const artifact = await readFile(join(root, "dist/index.cjs"), "utf8");
         expect(artifact).toContain('require("better-sqlite3")');
@@ -108,7 +109,7 @@ describe("plugin dependencies", () => {
           'import missing from "definitely-not-installed-xyz";\n' +
           "export const activate = async () => { void missing; return {}; };\n",
       },
-      async root => {
+      async (root) => {
         await expect(buildPlugin(root)).rejects.toThrow(
           /cannot find dependency "definitely-not-installed-xyz"/,
         );
@@ -132,7 +133,7 @@ describe("plugin dependencies", () => {
           'module.exports = require("./build/Release/fake.node");\n',
         "node_modules/fake-native/build/Release/fake.node": "binary",
       },
-      async root => {
+      async (root) => {
         await expect(buildPlugin(root)).rejects.toThrow(
           /native module cannot be bundled/,
         );

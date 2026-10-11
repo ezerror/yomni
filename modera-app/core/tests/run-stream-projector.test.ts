@@ -50,9 +50,19 @@ function harness(external = false, persistCheckpoint = true) {
 describe("RunStreamProjector", () => {
   it("compiled-run compaction cannot overwrite the native-history checkpoint", async () => {
     const { projector, store, publish } = harness(false, false);
-    await projector.accept({ type: "context-compacted", checkpoint: { version: 1, throughMessageId: "user", summary: "Selected graph only", createdAt: "now" } });
+    await projector.accept({
+      type: "context-compacted",
+      checkpoint: {
+        version: 1,
+        throughMessageId: "user",
+        summary: "Selected graph only",
+        createdAt: "now",
+      },
+    });
     expect(store.saveContextCheckpoint).not.toHaveBeenCalled();
-    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ type: "run.compaction", state: "completed" }));
+    expect(publish).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "run.compaction", state: "completed" }),
+    );
   });
   it("persists step messages before publishing and resets the visible draft", async () => {
     const { projector, order, store } = harness();

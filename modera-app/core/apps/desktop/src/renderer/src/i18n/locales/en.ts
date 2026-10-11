@@ -4,17 +4,25 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.addBookmark": "Bookmark message",
   "conversation.moreActions": "More message actions",
   "conversation.deleteTurn": "Delete this turn",
-  "conversation.deleteRecoveryWarning": "This conversation has interrupted tool records. Missing results will be marked unknown or not started without rerunning tools. Recovery records outside the selected turn remain. Existing external changes are not undone.",
-  "conversation.deleteHistoryChanged": "The conversation changed. Review the deletion again.",
-  "conversation.deleteRunUnresolved": "The task or tool recovery is unresolved. Finish the task or resolve recovery first.",
-  "conversation.deleteToolBoundary": "These messages contain incomplete or cross-turn tool calls and cannot be safely deleted.",
-  "conversation.deleteUnavailable": "The conversation or message is unavailable. Refresh and try again.",
-  "conversation.deleteFailed": "Deletion or cleanup did not finish. Check the refreshed conversation: messages may already be removed while attachment cleanup is pending.",
+  "conversation.deleteRecoveryWarning":
+    "This conversation has interrupted tool records. Missing results will be marked unknown or not started without rerunning tools. Recovery records outside the selected turn remain. Existing external changes are not undone.",
+  "conversation.deleteHistoryChanged":
+    "The conversation changed. Review the deletion again.",
+  "conversation.deleteRunUnresolved":
+    "The task or tool recovery is unresolved. Finish the task or resolve recovery first.",
+  "conversation.deleteToolBoundary":
+    "These messages contain incomplete or cross-turn tool calls and cannot be safely deleted.",
+  "conversation.deleteUnavailable":
+    "The conversation or message is unavailable. Refresh and try again.",
+  "conversation.deleteFailed":
+    "Deletion or cleanup did not finish. Check the refreshed conversation: messages may already be removed while attachment cleanup is pending.",
   "conversation.deleteTurnConfirm": "Confirm turn deletion",
   "conversation.confirmDeleteTurn": "Delete these messages",
-  "conversation.deleteTurnWarning": "Permanently delete all {{count}} messages in this user turn, including its replies. Later turns remain. This does not undo tool actions or erase plugin memory or run logs. This cannot be undone.",
+  "conversation.deleteTurnWarning":
+    "Permanently delete all {{count}} messages in this user turn, including its replies. Later turns remain. This does not undo tool actions or erase plugin memory or run logs. This cannot be undone.",
   "conversation.bookmarks": "Message bookmarks",
-  "conversation.noBookmarks": "No bookmarks yet. Add one from a message's actions.",
+  "conversation.noBookmarks":
+    "No bookmarks yet. Add one from a message's actions.",
   "conversation.bookmarkUser": "You",
   "conversation.bookmarkAssistant": "Assistant",
   "conversation.bookmarkEmpty": "Message without text",
@@ -22,12 +30,15 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.removeBookmark": "Remove bookmark",
   "conversation.exportMarkdown": "Export Markdown",
   "conversation.regenerate": "Regenerate in a new branch",
-  "conversation.regenerateUnavailable": "The user message for this answer is unavailable",
+  "conversation.regenerateUnavailable":
+    "The user message for this answer is unavailable",
   "conversation.editResend": "Edit and resend",
   "conversation.confirmEditResend": "Send edited branch",
-  "conversation.editBranchHint": "Sends from this point in a new branch. The original conversation is kept.",
+  "conversation.editBranchHint":
+    "Sends from this point in a new branch. The original conversation is kept.",
   "conversation.branchSource": "View branch source",
-  "conversation.branchSourceUnavailable": "The source conversation or message is no longer available",
+  "conversation.branchSourceUnavailable":
+    "The source conversation or message is no longer available",
   "conversation.branch": "Branch from here",
   "conversation.restoreInput": "Move to composer",
   "conversation.copyMarkdown": "Copy Markdown",
@@ -36,18 +47,25 @@ export const en: Record<keyof typeof zhCN, string> = {
   "queue.interruptNow": "Interrupt and run this message",
   "queue.steering": "Steering current work",
   "conversation.steerInput": "Steer",
-  "queue.interrupting": "Waiting for the current task to stop before starting this message…",
+  "queue.interrupting":
+    "Waiting for the current task to stop before starting this message…",
   "queue.moveAllToDraft": "Move queue to composer",
-  "queue.copiedButNotCleared": "Saved to draft, but the queue could not be cleared. Review both before sending or retrying.",
+  "queue.copiedButNotCleared":
+    "Saved to draft, but the queue could not be cleared. Review both before sending or retrying.",
   "queue.startFailed": "Could not start; queued message preserved",
-  "queue.changed": "The queue changed or a message is being processed. Refresh and try again.",
-  "queue.unavailable": "The conversation or queued message is unavailable. Unsaved edits remain in the editor.",
-  "queue.invalidState": "The current task state does not allow this queue change, or the message is invalid.",
+  "queue.changed":
+    "The queue changed or a message is being processed. Refresh and try again.",
+  "queue.unavailable":
+    "The conversation or queued message is unavailable. Unsaved edits remain in the editor.",
+  "queue.invalidState":
+    "The current task state does not allow this queue change, or the message is invalid.",
   "queue.clear": "Clear remaining queue",
-  "queue.clearConfirm": "Remove all remaining queued messages? Conversation history is kept. This cannot be undone.",
+  "queue.clearConfirm":
+    "Remove all remaining queued messages? Conversation history is kept. This cannot be undone.",
   "queue.confirmClear": "Confirm clear",
   "queue.retryNext": "Run next queued message",
-  "queue.consumedWhileEditing": "This message is no longer queued. Your unsaved changes are kept below.",
+  "queue.consumedWhileEditing":
+    "This message is no longer queued. Your unsaved changes are kept below.",
   "queue.restoreDraft": "Move to composer",
   "queue.edit": "Edit queued message",
   "queue.save": "Save",
@@ -73,11 +91,14 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.addReference": "Add reference",
   "conversation.mentions": "Reference context",
   "conversation.contextSearching": "Searching context…",
-  "conversation.contextEmpty": "No matching context; enable a plugin that provides context sources",
+  "conversation.contextEmpty":
+    "No matching context; enable a plugin that provides context sources",
   "conversation.closeMentions": "Close reference list",
-  "conversation.contextLimit": "Too many references or too much context; remove some before sending",
+  "conversation.contextLimit":
+    "Too many references or too much context; remove some before sending",
   "conversation.contextUnavailable": "Context reference unavailable",
-  "conversation.contextChanged": "Reference {{name}} changed; remove and select it again",
+  "conversation.contextChanged":
+    "Reference {{name}} changed; remove and select it again",
   "conversation.commands": "Commands",
   "conversation.commandBuiltIn": "App commands",
   "conversation.commandExtensions": "Plugin commands",
@@ -87,7 +108,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.commandRun": "Run",
   "conversation.noCommands": "No matching commands",
   "conversation.commandSettings": "Open settings",
-  "conversation.commandResultUnsupported": "Context references from this command are not yet supported",
+  "conversation.commandResultUnsupported":
+    "Context references from this command are not yet supported",
   "attachments.uploading": "Importing attachments…",
   "conversation.sendKey": "Send shortcut",
   "conversation.composerOptions": "Add and input options",
@@ -151,9 +173,11 @@ export const en: Record<keyof typeof zhCN, string> = {
   "trust.confirm": "Trust and enable",
   "trust.process.spawn": "Run local commands and programs",
   "trust.workspace.read": "Read project files",
-  "trust.host.inject": "Run privileged JavaScript and CSS in Modera's main interface",
+  "trust.host.inject":
+    "Run privileged JavaScript and CSS in Modera's main interface",
   "trust.tools.intercept": "Deny tool calls through a policy before execution",
-  "trust.prompts.read": "Read base system policy and plugin prompt contributions",
+  "trust.prompts.read":
+    "Read base system policy and plugin prompt contributions",
   "trust.prompts.write": "Apply user edits to system prompt sections",
   "trust.workspace.write": "Modify project files",
   "trust.network.fetch": "Access the network",
@@ -168,7 +192,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.childUnavailable": "Child conversation is unavailable",
   "conversation.subagents": "Child conversations",
   "conversation.parentConversation": "Back to parent",
-  "conversation.childManaged": "This child conversation is managed by its parent Agent. Review its full execution here and return to the parent to continue.",
+  "conversation.childManaged":
+    "This child conversation is managed by its parent Agent. Review its full execution here and return to the parent to continue.",
   "conversation.stopChild": "Stop subagent",
   "conversation.delegateStatus.starting": "Starting",
   "conversation.delegateStatus.running": "Running",
@@ -248,7 +273,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.globalManaged": "Globally managed",
   "plugins.enableGlobalConfirm": "Enable {{name}} globally?",
   "plugins.disableGlobalConfirm": "Disable {{name}} globally?",
-  "plugins.globalChangeDescription": "This is a global plugin. This change affects all projects, including the current project.",
+  "plugins.globalChangeDescription":
+    "This is a global plugin. This change affects all projects, including the current project.",
   "plugins.globalChangeCancel": "Cancel",
   "plugins.enableGlobalAction": "Enable globally",
   "plugins.disableGlobalAction": "Disable globally",
@@ -294,14 +320,16 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.scheduledSource": "Scheduled task",
   "conversation.roleTaskSource": "Task role",
   "conversation.roleTaskSourceNamed": "Task role: {{name}}",
-  "conversation.scheduledUnavailable": "The scheduling plugin is unavailable. Enable it first.",
+  "conversation.scheduledUnavailable":
+    "The scheduling plugin is unavailable. Enable it first.",
   "project.choose": "Select project",
   "project.search": "Search projects",
   "project.noProject": "Work without a project",
   "conversations.scope": "Conversation scope",
   "conversations.recentScope": "Recent chats",
   "conversations.unassignedScope": "No project",
-  "project.independentHint": "No project; a separate folder for each conversation",
+  "project.independentHint":
+    "No project; a separate folder for each conversation",
   "project.conversationLocation": "Conversation location",
   "project.joinProject": "Join a project",
   "project.create": "Create project (choose parent folder)",

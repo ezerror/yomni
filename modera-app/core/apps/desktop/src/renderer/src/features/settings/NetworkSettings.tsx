@@ -1,15 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Select } from "@modera/ui";
-import {
-  Form,
-  FormItem,
-  SettingsPanel,
-} from "@modera/ui/settings";
-import type {
-  NetworkProxyMode,
-  NetworkProxySettings,
-} from "@modera/contracts";
+import { Form, FormItem, SettingsPanel } from "@modera/ui/settings";
+import type { NetworkProxyMode, NetworkProxySettings } from "@modera/contracts";
 
 const DEFAULT_BYPASS = "localhost,127.0.0.1,::1,<local>";
 
@@ -68,14 +61,18 @@ export function NetworkSettings(): React.JSX.Element {
         setMode(saved.mode);
         setUrl(saved.url ?? "");
         setBypass(saved.bypass ?? "");
-        setStatus({ ok: true, message: label("已保存并应用", "Saved and applied") });
+        setStatus({
+          ok: true,
+          message: label("已保存并应用", "Saved and applied"),
+        });
       } else {
         const result = await window.modera.network.test(build());
         setStatus({
           ok: result.ok,
           message: result.ok
             ? label("代理连接正常", "Proxy connection works")
-            : (result.error ?? label("代理连接失败", "Proxy connection failed")),
+            : (result.error ??
+              label("代理连接失败", "Proxy connection failed")),
         });
       }
     } catch (error) {
@@ -112,7 +109,10 @@ export function NetworkSettings(): React.JSX.Element {
             value={mode}
             options={[
               { value: "system", label: label("使用系统代理", "System proxy") },
-              { value: "direct", label: label("直连（不使用代理）", "Direct (no proxy)") },
+              {
+                value: "direct",
+                label: label("直连（不使用代理）", "Direct (no proxy)"),
+              },
               { value: "custom", label: label("自定义代理", "Custom proxy") },
             ]}
             onValueChange={(value) => setMode(value as NetworkProxyMode)}
@@ -156,7 +156,11 @@ export function NetworkSettings(): React.JSX.Element {
         )}
       </Form>
       <div className="settings-actions">
-        <Button variant="outline" disabled={!loaded || busy} onClick={() => void run("test")}>
+        <Button
+          variant="outline"
+          disabled={!loaded || busy}
+          onClick={() => void run("test")}
+        >
           {label("测试连接", "Test connection")}
         </Button>
         <Button disabled={!loaded || busy} onClick={() => void run("save")}>

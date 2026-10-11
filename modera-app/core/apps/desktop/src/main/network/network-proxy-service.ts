@@ -126,7 +126,8 @@ export class NetworkProxyService {
 
   private async apply(settings: NetworkProxySettings): Promise<void> {
     this.settings = settings;
-    const systemProxy = settings.mode === "system" ? await resolveSystemProxy() : "";
+    const systemProxy =
+      settings.mode === "system" ? await resolveSystemProxy() : "";
     setCurrentNetworkProxySettings(settings, systemProxy);
 
     // 1. process.env: restore the snapshot first so switching to `system`
@@ -135,8 +136,7 @@ export class NetworkProxyService {
       restoreProxyEnv(this.originalEnv, process.env);
       const effective = childProxyEnv(process.env);
       restoreProxyEnv(snapshotProxyEnv(effective), process.env);
-    }
-    else applyProxyEnvAssignments(proxyEnvAssignments(settings), process.env);
+    } else applyProxyEnvAssignments(proxyEnvAssignments(settings), process.env);
 
     // 2. Chromium sessions (renderer + plugin web views).
     const config = await this.chromiumConfig(settings);
@@ -194,10 +194,7 @@ export class NetworkProxyService {
       const config = await this.chromiumConfig(validated.value);
       await probe.setProxy(config);
       const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(),
-        PROXY_TEST_TIMEOUT_MS,
-      );
+      const timer = setTimeout(() => controller.abort(), PROXY_TEST_TIMEOUT_MS);
       try {
         const response = await probe.fetch(PROXY_TEST_URL, {
           method: "GET",

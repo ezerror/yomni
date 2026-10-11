@@ -3,7 +3,13 @@ import type { ToolContext } from "./plugins";
 import type { DelegateDefinition } from "./plugin-delegation";
 
 export interface ScheduledRunResult {
-  readonly outcome: "running" | "completed" | "cancelled" | "failed" | "interrupted" | "unknown";
+  readonly outcome:
+    | "running"
+    | "completed"
+    | "cancelled"
+    | "failed"
+    | "interrupted"
+    | "unknown";
   /** Only the selected run's persisted terminal assistant text; never conversation history. */
   readonly text: string;
   readonly truncated?: boolean;
@@ -26,7 +32,12 @@ export interface ScheduledContextManifest {
   readonly version: 1;
   readonly revision: string;
   readonly hash: string;
-  readonly sources: readonly { readonly id: string; readonly title: string; readonly kind: "conversation" | "reference" | "material"; readonly hash: string }[];
+  readonly sources: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly kind: "conversation" | "reference" | "material";
+    readonly hash: string;
+  }[];
 }
 
 /** Resumable presentation snapshot; does not expose tool arguments or approval authority. */
@@ -34,7 +45,11 @@ export interface ScheduledRunSnapshot extends ScheduledRunResult {
   readonly runId?: string;
   readonly eventSequence?: number;
   readonly waitingForInput?: boolean;
-  readonly tools: readonly { readonly id: string; readonly name: string; readonly title: string }[];
+  readonly tools: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly title: string;
+  }[];
   readonly context?: ScheduledContextManifest;
 }
 
@@ -94,17 +109,49 @@ export interface ScheduledRunTarget {
 }
 export interface PluginSchedulingApi {
   /** Bounded metadata for a user-created schedule; never includes message bodies or credentials. */
-  options?(projectId: string): Promise<{ isolatedWorkspaces?: boolean; projects?: readonly { id: string; name: string }[]; conversations: readonly { id: string; title: string }[]; models: readonly { profileId: string; name: string; models: readonly string[]; efforts?: Readonly<Record<string, readonly ModelSelection["reasoningEffort"][]>> }[] }>;
+  options?(projectId: string): Promise<{
+    isolatedWorkspaces?: boolean;
+    projects?: readonly { id: string; name: string }[];
+    conversations: readonly { id: string; title: string }[];
+    models: readonly {
+      profileId: string;
+      name: string;
+      models: readonly string[];
+      efforts?: Readonly<
+        Record<string, readonly ModelSelection["reasoningEffort"][]>
+      >;
+    }[];
+  }>;
   /** Allocate a task-owned conversation, or validate and reuse its previous conversation. */
-  prepare?(target: ScheduledRunTarget, title: string, fresh: boolean, source?: ScheduledTaskSource): Promise<ScheduledRunTarget>;
+  prepare?(
+    target: ScheduledRunTarget,
+    title: string,
+    fresh: boolean,
+    source?: ScheduledTaskSource,
+  ): Promise<ScheduledRunTarget>;
   /** Read only the caller's host-bound task workspace; never accepts a plugin-supplied path. */
-  workspace?(target: ScheduledRunTarget): Promise<ScheduledTaskWorkspace | undefined>;
+  workspace?(
+    target: ScheduledRunTarget,
+  ): Promise<ScheduledTaskWorkspace | undefined>;
   /** Release the caller's idle, clean task worktree while retaining its Git branch and commits. */
   archiveWorkspace?(target: ScheduledRunTarget): Promise<{ branch?: string }>;
-  workspaceStatus?(target: ScheduledRunTarget): Promise<{ head: string; branch?: string; changes: string; dirty: boolean }>;
-  createWorkspaceBranch?(target: ScheduledRunTarget, name: string): Promise<ScheduledTaskWorkspace>;
+  workspaceStatus?(target: ScheduledRunTarget): Promise<{
+    head: string;
+    branch?: string;
+    changes: string;
+    dirty: boolean;
+  }>;
+  createWorkspaceBranch?(
+    target: ScheduledRunTarget,
+    name: string,
+  ): Promise<ScheduledTaskWorkspace>;
   /** Validate a model/space; an empty sessionId leaves conversation allocation until execution. */
-  target?(projectId: string, sessionId: string, selection: ModelSelection, authorizationProjectId?: string): Promise<ScheduledRunTarget>;
+  target?(
+    projectId: string,
+    sessionId: string,
+    selection: ModelSelection,
+    authorizationProjectId?: string,
+  ): Promise<ScheduledRunTarget>;
   inspect(
     target: ScheduledRunTarget,
     runId?: string,
@@ -141,11 +188,22 @@ export interface PluginSchedulingApi {
     options?: ScheduledRoleOptions,
   ): Promise<StartedRun>;
   /** Continue an exact failed role run in its owner-bound task conversation, retaining history and role policy. */
-  continueRole?(target: ScheduledRunTarget, previousRunId: string, prompt: string, signal: AbortSignal): Promise<StartedRun>;
+  continueRole?(
+    target: ScheduledRunTarget,
+    previousRunId: string,
+    prompt: string,
+    signal: AbortSignal,
+  ): Promise<StartedRun>;
   /** Cancels only this owner's exact run in a prepared task-owned conversation. */
   stop?(target: ScheduledRunTarget, runId: string): Promise<void>;
   /** Unknown/replaced run IDs return unknown with empty text. */
-  result?(target: ScheduledRunTarget, runId: string): Promise<ScheduledRunResult>;
+  result?(
+    target: ScheduledRunTarget,
+    runId: string,
+  ): Promise<ScheduledRunResult>;
   /** Read only this owner's exact run. Replaced IDs return unknown without content. */
-  snapshot?(target: ScheduledRunTarget, runId: string): Promise<ScheduledRunSnapshot>;
+  snapshot?(
+    target: ScheduledRunTarget,
+    runId: string,
+  ): Promise<ScheduledRunSnapshot>;
 }

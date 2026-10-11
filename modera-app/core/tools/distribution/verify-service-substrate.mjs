@@ -7,13 +7,25 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const evidence = join(root, "artifacts/m2-service-substrate", `isolated-${Date.now()}`);
+const evidence = join(
+  root,
+  "artifacts/m2-service-substrate",
+  `isolated-${Date.now()}`,
+);
 const consumer = await mkdtemp(join(tmpdir(), "modera-service-substrate-"));
 await mkdir(evidence, { recursive: true });
 const output = join(consumer, "fixture.mjs");
-const result = { passed: false, consumer, scope: "service substrate, not full Agent-free desktop", inputs: [] };
+const result = {
+  passed: false,
+  consumer,
+  scope: "service substrate, not full Agent-free desktop",
+  inputs: [],
+};
 try {
-  const compiled = await build({ stdin: { resolveDir: root, contents: `
+  const compiled = await build({
+    stdin: {
+      resolveDir: root,
+      contents: `
 import assert from 'node:assert/strict';
 import { ServiceRegistry } from './core/packages/plugin-host/src/service-registry.ts';
 import { parseCompositionDocument, resolveComposition } from './core/packages/plugin-host/src/composition.ts';
@@ -38,18 +50,46 @@ assert.equal(registry.resolve('upper.text'),undefined);
 assert.equal(registry.resolve('bracket.text'),undefined);
 log.push('all service registrations released');
 console.log(JSON.stringify({passed:true,log}));
-` }, outfile: output, bundle: true, platform: "node", format: "esm", target: "node22", metafile: true,
-    tsconfig: join(root, "tsconfig.json"), logLevel: "silent" });
+`,
+    },
+    outfile: output,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    metafile: true,
+    tsconfig: join(root, "tsconfig.json"),
+    logLevel: "silent",
+  });
   result.inputs = Object.keys(compiled.metafile.inputs);
-  if (result.inputs.some(path => /core\/packages\/kernel|core\/apps|plugins\//.test(path.replaceAll("\\", "/"))))
+  if (
+    result.inputs.some((path) =>
+      /core\/packages\/kernel|core\/apps|plugins\//.test(
+        path.replaceAll("\\", "/"),
+      ),
+    )
+  )
     throw new Error("Agent or desktop entered the service-only fixture");
-  await writeFile(join(evidence, "bundle-inputs.json"), JSON.stringify(compiled.metafile, null, 2));
-  const child = await promisify(execFile)(process.execPath, [output], { cwd: consumer, env: { ...process.env, NODE_PATH: "" } });
+  await writeFile(
+    join(evidence, "bundle-inputs.json"),
+    JSON.stringify(compiled.metafile, null, 2),
+  );
+  const child = await promisify(execFile)(process.execPath, [output], {
+    cwd: consumer,
+    env: { ...process.env, NODE_PATH: "" },
+  });
   await writeFile(join(evidence, "execution.txt"), child.stdout + child.stderr);
   result.execution = JSON.parse(child.stdout);
   result.passed = result.execution.passed === true;
-} catch (error) { result.error = String(error.stack ?? error); process.exitCode = 1; }
-finally {
-  await writeFile(join(evidence, "result.json"), JSON.stringify(result, null, 2));
-  process.stdout.write(`Service substrate ${result.passed ? "passed" : "failed"}: ${evidence}\n`);
+} catch (error) {
+  result.error = String(error.stack ?? error);
+  process.exitCode = 1;
+} finally {
+  await writeFile(
+    join(evidence, "result.json"),
+    JSON.stringify(result, null, 2),
+  );
+  process.stdout.write(
+    `Service substrate ${result.passed ? "passed" : "failed"}: ${evidence}\n`,
+  );
 }

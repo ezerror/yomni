@@ -27,42 +27,68 @@ const resolve = (layers: CompositionLayer[], known = ["test.alpha"]) =>
 
 describe("composition resolution", () => {
   it("allows retained settings for an explicitly disabled uninstalled plugin", () => {
-    const result = resolve([
-      layer("default", doc({ "test.alpha": { enabled: true } })),
-      layer("global", doc({ "test.alpha": { enabled: false, config: { label: "retained" } } })),
-    ], []);
+    const result = resolve(
+      [
+        layer("default", doc({ "test.alpha": { enabled: true } })),
+        layer(
+          "global",
+          doc({
+            "test.alpha": { enabled: false, config: { label: "retained" } },
+          }),
+        ),
+      ],
+      [],
+    );
     expect(result.warnings).toEqual([]);
     expect(requestedPlugins(result).size).toBe(0);
     expect(result.plugins["test.alpha"]!.config.values.label).toBe("retained");
   });
 
   it("still reports missing plugins when a higher layer enables them", () => {
-    const result = resolve([
-      layer("global", doc({ "test.alpha": { enabled: false } })),
-      layer("overlay", doc({ "test.alpha": { enabled: true } })),
-    ], []);
+    const result = resolve(
+      [
+        layer("global", doc({ "test.alpha": { enabled: false } })),
+        layer("overlay", doc({ "test.alpha": { enabled: true } })),
+      ],
+      [],
+    );
     expect(result.warnings).toContainEqual({
-      level: "default", message: '"test.alpha" is configured but not installed',
+      level: "default",
+      message: '"test.alpha" is configured but not installed',
     });
   });
 
-  it.each([true, false, null])("ignores project enablement for global plugins: %s", enabled => {
-    const result = resolveComposition({
-      profile: "default", known: ["test.alpha"], fields, granted: new Set(["test.alpha"]),
-      activationScopes: { "test.alpha": "global" },
-      layers: [
-        layer("global", doc({ "test.alpha": { enabled: true } })),
-        layer("project", doc({ "test.alpha": { enabled, config: { label: "project" } } })),
-      ],
-    });
-    expect(result.plugins["test.alpha"]).toMatchObject({ enabled: true, enabledSource: "global" });
-    expect(result.plugins["test.alpha"]!.config.values.label).toBe("project");
-    expect(result.warnings).toHaveLength(1);
-  });
+  it.each([true, false, null])(
+    "ignores project enablement for global plugins: %s",
+    (enabled) => {
+      const result = resolveComposition({
+        profile: "default",
+        known: ["test.alpha"],
+        fields,
+        granted: new Set(["test.alpha"]),
+        activationScopes: { "test.alpha": "global" },
+        layers: [
+          layer("global", doc({ "test.alpha": { enabled: true } })),
+          layer(
+            "project",
+            doc({ "test.alpha": { enabled, config: { label: "project" } } }),
+          ),
+        ],
+      });
+      expect(result.plugins["test.alpha"]).toMatchObject({
+        enabled: true,
+        enabledSource: "global",
+      });
+      expect(result.plugins["test.alpha"]!.config.values.label).toBe("project");
+      expect(result.warnings).toHaveLength(1);
+    },
+  );
 
   it("does not enable a global plugin from a project file even with a grant", () => {
     const result = resolveComposition({
-      profile: "default", known: ["test.alpha"], granted: new Set(["test.alpha"]),
+      profile: "default",
+      known: ["test.alpha"],
+      granted: new Set(["test.alpha"]),
       activationScopes: { "test.alpha": "global" },
       layers: [layer("project", doc({ "test.alpha": { enabled: true } }))],
     });
@@ -258,7 +284,9 @@ describe("composition resolution", () => {
     const resolved = resolve([
       layer(
         "global",
-        doc({ "test.alpha": { enabled: true, config: { label: "from-file" } } }),
+        doc({
+          "test.alpha": { enabled: true, config: { label: "from-file" } },
+        }),
       ),
       {
         level: "project",
@@ -291,7 +319,11 @@ describe("composition resolution", () => {
 
   it("counts a layer as loaded when only its store has values", () => {
     const resolved = resolve([
-      { level: "global", path: "/store", config: { "test.alpha": { label: "x" } } },
+      {
+        level: "global",
+        path: "/store",
+        config: { "test.alpha": { label: "x" } },
+      },
     ]);
     expect(resolved.layers[0]).toMatchObject({ level: "global", loaded: true });
   });

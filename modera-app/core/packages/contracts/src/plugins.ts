@@ -32,8 +32,6 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
-  /** Explicit opt-in to native cross-tool guards and result observation. */
-  readonly contributions?: readonly (keyof PluginContributions)[];
   /** Explicitly trusted code and styles running in the host renderer, not an isolated plugin surface. */
   readonly hostInjection?: {
     readonly frontend: string;
@@ -44,7 +42,7 @@ export interface PluginManifest {
   readonly theme?: PluginThemeDefinition;
   /** Concise model-facing domain guidance; never grants capabilities or permissions. */
   readonly agentGuidance?: string;
-  /** Display metadata only; actual contributions are registered during activation. */
+  /** UI slots allowed during activation; undeclared slots reject the plugin. */
   readonly extensions?: readonly (
     | "workbench"
     | "panel"
@@ -58,6 +56,11 @@ export interface PluginManifest {
     | "tool.approval"
     | "settings"
   )[];
+  /** Runtime extensions without a dedicated manifest catalog. Declaration never grants permissions. */
+  readonly contributions?: readonly Exclude<
+    keyof PluginContributions,
+    "ui" | "tools" | "skills" | "settings"
+  >[];
   /** Named icon or bundled base64 PNG/WebP data URL. */
   readonly icon?: string;
   /** Optional promotional image; embedded PNG/JPEG/WebP, never a remote URL. */
@@ -367,7 +370,9 @@ export interface PluginCommandContribution {
   readonly keywords?: readonly string[];
   readonly category?: string;
   readonly kind?: "action" | "navigation" | "help";
-  execute(context: Pick<ToolContext, "projectId" | "sessionId" | "signal">): Promise<void> | void;
+  execute(
+    context: Pick<ToolContext, "projectId" | "sessionId" | "signal">,
+  ): Promise<void> | void;
 }
 
 export interface PluginCommandDescriptor {

@@ -88,7 +88,14 @@ export function PersistentTabContent({
           : "Panel unavailable. Your conversation is unaffected."
       }
     >
-      {tab.plan ? <PlanSidePanel messageId={tab.plan.messageId} content={tab.plan.content} /> : tab.childSessionId ? <ChildConversationPanel sessionId={tab.childSessionId} /> : tab.stageId ? (
+      {tab.plan ? (
+        <PlanSidePanel
+          messageId={tab.plan.messageId}
+          content={tab.plan.content}
+        />
+      ) : tab.childSessionId ? (
+        <ChildConversationPanel sessionId={tab.childSessionId} />
+      ) : tab.stageId ? (
         <StagePanelTarget id={tab.stageId} />
       ) : (
         <PluginPanelContent tab={tab} />

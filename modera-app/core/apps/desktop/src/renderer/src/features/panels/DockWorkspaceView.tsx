@@ -24,7 +24,9 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   });
   const [bottomRatio, setBottomRatio] = useState(() => {
     const saved = Number(localStorage.getItem("modera:dock-bottom-ratio"));
-    return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.72 ? saved : 0.35;
+    return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.72
+      ? saved
+      : 0.35;
   });
   useEffect(() => {
     localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
@@ -57,7 +59,10 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     const layout = layoutRef.current!;
     const upperRect = upper.getBoundingClientRect();
     const layoutRect = layout.getBoundingClientRect();
-    let nextSize = region === "right" ? upperRect.width * rightRatio : layoutRect.height * bottomRatio;
+    let nextSize =
+      region === "right"
+        ? upperRect.width * rightRatio
+        : layoutRect.height * bottomRatio;
     const draw = () => {
       if (region === "right") {
         const x = Math.round(upperRect.right - nextSize);
@@ -84,7 +89,13 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
         region === "right"
           ? Math.max(
               Math.min(280, upperRect.width * 0.4),
-              Math.min(Math.min(upperRect.width * 0.72, Math.max(upperRect.width * 0.4, upperRect.width - 360)), upperRect.right - move.clientX),
+              Math.min(
+                Math.min(
+                  upperRect.width * 0.72,
+                  Math.max(upperRect.width * 0.4, upperRect.width - 360),
+                ),
+                upperRect.right - move.clientX,
+              ),
             )
           : Math.max(
               Math.min(180, layoutRect.height * 0.4),
@@ -140,14 +151,24 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
               onPointerDown={(event) => resizeRegion("right", event)}
               onKeyDown={(event) => {
                 if (event.key === "ArrowLeft" || event.key === "ArrowRight")
-                  setRightRatio(
-                    (value) => Math.max(0.15, Math.min(0.72, value + (event.key === "ArrowLeft" ? 0.02 : -0.02))),
+                  setRightRatio((value) =>
+                    Math.max(
+                      0.15,
+                      Math.min(
+                        0.72,
+                        value + (event.key === "ArrowLeft" ? 0.02 : -0.02),
+                      ),
+                    ),
                   );
               }}
             />
             <div
               className="panel-region panel-region-right panel-dock"
-              style={{ width: expanded ? "100%" : `min(${rightRatio * 100}%, max(40%, calc(100% - 360px)))` }}
+              style={{
+                width: expanded
+                  ? "100%"
+                  : `min(${rightRatio * 100}%, max(40%, calc(100% - 360px)))`,
+              }}
             >
               <DockTreeView
                 node={panels.layout.regions.right!}
@@ -174,8 +195,14 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
             onPointerDown={(event) => resizeRegion("bottom", event)}
             onKeyDown={(event) => {
               if (event.key === "ArrowUp" || event.key === "ArrowDown")
-                setBottomRatio(
-                  (value) => Math.max(0.15, Math.min(0.72, value + (event.key === "ArrowUp" ? 0.02 : -0.02))),
+                setBottomRatio((value) =>
+                  Math.max(
+                    0.15,
+                    Math.min(
+                      0.72,
+                      value + (event.key === "ArrowUp" ? 0.02 : -0.02),
+                    ),
+                  ),
                 );
             }}
           />

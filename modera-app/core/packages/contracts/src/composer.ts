@@ -15,7 +15,11 @@ export interface ComposerContextReference {
 }
 
 /** A pinned reference represented by the workbench's compiled graph context. */
-export interface ComposerConsumedReference { readonly providerId: string; readonly resourceId: string; readonly revision: string }
+export interface ComposerConsumedReference {
+  readonly providerId: string;
+  readonly resourceId: string;
+  readonly revision: string;
+}
 
 export interface ComposerContributionDescriptor {
   /** Globally namespaced with the owning plugin ID. */
@@ -41,7 +45,11 @@ export interface ComposerRequest {
   readonly attachmentId?: string;
   readonly audio?: { readonly mimeType: "audio/wav"; readonly base64: string };
   /** Host-owned incremental audio session. Chunk calls are ordered and backpressured. */
-  readonly audioSession?: { readonly id: string; readonly operation: "chunk" | "close"; readonly sequence?: number };
+  readonly audioSession?: {
+    readonly id: string;
+    readonly operation: "chunk" | "close";
+    readonly sequence?: number;
+  };
   readonly audioTask?: "transcribe" | "polish";
   readonly selection?: import("./models").ModelSelection;
   readonly attachmentIds?: readonly string[];
@@ -70,7 +78,10 @@ export interface ComposerResolvedContext {
 
 export interface ComposerContribution extends ComposerContributionDescriptor {
   /** Undefined leaves the ordinary host send pipeline in charge. */
-  submit?(request: ComposerRequest, context: ToolContext): Promise<{ sessionId: string; runId: string } | undefined>;
+  submit?(
+    request: ComposerRequest,
+    context: ToolContext,
+  ): Promise<{ sessionId: string; runId: string } | undefined>;
   readonly requiredPermissions: readonly PluginPermission[];
   search?(
     request: ComposerRequest,

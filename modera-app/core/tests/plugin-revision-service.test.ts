@@ -23,7 +23,15 @@ const manifest = {
   version: "1.0.0",
   main: "dist/index.cjs",
   permissions: [],
-  tools: [{ id: "candidate_echo", title: "Echo", description: "Echo", inputSchema: { type: "object" }, requiredPermissions: [] }],
+  tools: [
+    {
+      id: "candidate_echo",
+      title: "Echo",
+      description: "Echo",
+      inputSchema: { type: "object" },
+      requiredPermissions: [],
+    },
+  ],
 };
 const sources = {
   "plugin.json": JSON.stringify(manifest),
@@ -59,8 +67,9 @@ afterEach(async () => {
 
 describe("production revision API", () => {
   it("distinguishes a missing revision from an empty preview history", async () => {
-    await expect(revisions.previews("11111111-1111-4111-8111-111111111111"))
-      .rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      revisions.previews("11111111-1111-4111-8111-111111111111"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     const first = await revisions.prepare({ sources });
     await expect(revisions.previews(first.id)).resolves.toEqual([]);
   });
@@ -76,8 +85,9 @@ describe("production revision API", () => {
       },
       parent: first.id,
     });
-    vi.spyOn(plugins, "refresh")
-      .mockRejectedValueOnce(new Error("composition unavailable"));
+    vi.spyOn(plugins, "refresh").mockRejectedValueOnce(
+      new Error("composition unavailable"),
+    );
     await expect(revisions.replace(next.id)).rejects.toThrow(
       "composition unavailable",
     );

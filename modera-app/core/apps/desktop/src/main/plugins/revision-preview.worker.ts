@@ -1,4 +1,3 @@
-
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolRegistry } from "@modera/agent-host";
 import { localPluginSource } from "./local-plugin-source";

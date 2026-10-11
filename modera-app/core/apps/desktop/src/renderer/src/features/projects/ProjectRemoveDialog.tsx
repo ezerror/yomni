@@ -14,13 +14,19 @@ export function ProjectRemoveDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => { if (!open) close(); }}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
       className="project-remove-dialog"
       title={`${t("project.remove")} · ${name}`}
       footer={
         <>
-          <Button autoFocus onClick={close}>{t("trust.cancel")}</Button>
-          <Button className="danger-text" onClick={confirm}>{t("project.remove")}</Button>
+          <Button autoFocus onClick={close}>
+            {t("trust.cancel")}
+          </Button>
+          <Button className="danger-text" onClick={confirm}>
+            {t("project.remove")}
+          </Button>
         </>
       }
     >

@@ -11,22 +11,32 @@ it("reads a managed model image through a bounded handle", async () => {
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
     const item = await attachments.upload("image.png", bytes);
     expect(await attachments.image(item.id)).toEqual({
-      mimeType: "image/png", data: bytes.toString("base64"),
+      mimeType: "image/png",
+      data: bytes.toString("base64"),
     });
-  } finally { await rm(root, { recursive: true, force: true }); }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("rejects an image changed after metadata validation rather than reading arbitrary new bytes", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-image-race-"));
   try {
     const attachments = new AttachmentService(root);
-    const item = await attachments.upload("image.png", Buffer.from([0x89, 0x50]));
+    const item = await attachments.upload(
+      "image.png",
+      Buffer.from([0x89, 0x50]),
+    );
     const originalGet = attachments.get.bind(attachments);
     vi.spyOn(attachments, "get").mockImplementationOnce(async (id) => {
       const resolved = await originalGet(id);
       await appendFile(resolved.path, Buffer.from([0x4e, 0x47]));
       return resolved;
     });
-    await expect(attachments.image(item.id)).rejects.toThrow("Attachment data changed");
-  } finally { await rm(root, { recursive: true, force: true }); }
+    await expect(attachments.image(item.id)).rejects.toThrow(
+      "Attachment data changed",
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

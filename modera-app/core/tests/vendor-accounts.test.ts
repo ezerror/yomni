@@ -139,14 +139,17 @@ it("keeps two vendor accounts isolated and streams through the Modera model adap
     ).toEqual(["account", "account"]);
     const reopened = new AccountService(
       new AccountStore(path, {
-        encrypt: value => Buffer.from(value).toString("base64"),
-        decrypt: value => Buffer.from(value, "base64").toString(),
+        encrypt: (value) => Buffer.from(value).toString("base64"),
+        decrypt: (value) => Buffer.from(value, "base64").toString(),
       }),
       () => {},
       async () => {},
       createModels,
     );
-    expect((await reopened.profiles()).map(profile => profile.id)).toEqual([first, second]);
+    expect((await reopened.profiles()).map((profile) => profile.id)).toEqual([
+      first,
+      second,
+    ]);
     const adapter = await reopened.adapter(first, "fixture-model", "none");
     const output = [];
     for await (const event of adapter.stream({

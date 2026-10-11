@@ -74,16 +74,8 @@ try {
   await expect(page.locator(".extension-row").first()).toBeVisible();
   await page.screenshot({ path: join(artifacts, "plugins-dark.png") });
   await page.evaluate(async () => {
-    for (const id of [
-      "modera.browser",
-      "modera.websearch",
-      "modera.memory",
-    ]) {
-      const plan = await window.modera.plugins.prepareEnable(
-        id,
-        null,
-        true,
-      );
+    for (const id of ["modera.browser", "modera.websearch", "modera.memory"]) {
+      const plan = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(id, null, true, plan.value.token);
     }
   });
@@ -105,7 +97,9 @@ try {
       defaultModel: "fixture",
       models: ["fixture"],
     });
-    const session = await api.conversations.create(projectId).then((result) => result.value);
+    const session = await api.conversations
+      .create(projectId)
+      .then((result) => result.value);
     window.themeRunDone = false;
     const unsub = api.runs.onEvent((event) => {
       if (event.type === "run.completed" || event.type === "run.failed") {
@@ -127,9 +121,7 @@ try {
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.waitForFunction(() => window.themeRunDone === "run.completed");
   await page.locator(".settings-nav button").nth(2).click();
-  await page
-    .getByRole("button", { name: "添加 AI 服务", exact: true })
-    .click();
+  await page.getByRole("button", { name: "添加 AI 服务", exact: true }).click();
   await expect(page.locator(".api-editor")).toBeVisible();
   await page.screenshot({ path: join(artifacts, "api-dialog-dark.png") });
   await page
@@ -158,9 +150,7 @@ try {
   // unsaved plugin form. No guest reload or synthetic media emulation is involved.
   const mode = async (value) => {
     await page.evaluate(async (value) => {
-      const stored = JSON.parse(
-        localStorage.getItem("modera.theme") || "{}",
-      );
+      const stored = JSON.parse(localStorage.getItem("modera.theme") || "{}");
       localStorage.setItem(
         "modera.theme",
         JSON.stringify({ ...stored, mode: value }),

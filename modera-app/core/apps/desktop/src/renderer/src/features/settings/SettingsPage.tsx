@@ -46,7 +46,12 @@ import "./settings.css";
 import { PluginSettingsPage } from "./plugins/PluginSettingsPage";
 
 export type SettingsSection =
-  "general" | "theme" | "models" | "plugins" | "notifications" | `plugin:${string}`;
+  | "general"
+  | "theme"
+  | "models"
+  | "plugins"
+  | "notifications"
+  | `plugin:${string}`;
 
 interface Props {
   readonly initialPage?: string;
@@ -166,15 +171,26 @@ export function SettingsPage({
       </AnimatedSidebarItem>
     );
   };
-  const workspacePages = pages.filter((page) => !page.group || page.group === "workspace");
+  const workspacePages = pages.filter(
+    (page) => !page.group || page.group === "workspace",
+  );
   const connectionPages = pages.filter((page) => page.group === "connections");
   const statisticsPages = pages.filter((page) => page.group === "statistics");
 
   const sidebar = (
-    <AnimatedSidebar className="settings-nav" aria-label={t("settings.sections")}>
+    <AnimatedSidebar
+      className="settings-nav"
+      aria-label={t("settings.sections")}
+    >
       <AnimatedSidebarContent>
         <AnimatedSidebarGroup label={zh ? "偏好" : "Preferences"}>
-          <AnimatedSidebarItem icon={<Bell size={18} />} active={section === "notifications"} onClick={() => onSectionChange("notifications")}>{zh ? "消息与通知" : "Notifications"}</AnimatedSidebarItem>
+          <AnimatedSidebarItem
+            icon={<Bell size={18} />}
+            active={section === "notifications"}
+            onClick={() => onSectionChange("notifications")}
+          >
+            {zh ? "消息与通知" : "Notifications"}
+          </AnimatedSidebarItem>
           <AnimatedSidebarItem
             icon={<SlidersHorizontal size={18} />}
             active={section === "general"}
@@ -240,11 +256,11 @@ export function SettingsPage({
               ? `settings-content plugin-settings-content${selected?.width === "wide" ? " plugin-settings-wide" : ""}`
               : section === "plugins"
                 ? "settings-content settings-content-ui plugin-manager-content"
-              : section === "general" ||
-                  section === "theme" ||
-                  section === "models"
-                ? "settings-content settings-content-ui"
-                : "settings-content"
+                : section === "general" ||
+                    section === "theme" ||
+                    section === "models"
+                  ? "settings-content settings-content-ui"
+                  : "settings-content"
           }
         >
           {mountedPages.map((page) => (
@@ -273,7 +289,15 @@ export function SettingsPage({
               <p role="alert">{error}</p>
             ) : null
           ) : section === "plugins" ? (
-            <PluginSettingsPage key={`${projectId}:${initialPage ?? ""}`} projectId={projectId} initialPluginId={initialPage?.startsWith("plugin-details:") ? initialPage.slice("plugin-details:".length) : undefined} />
+            <PluginSettingsPage
+              key={`${projectId}:${initialPage ?? ""}`}
+              projectId={projectId}
+              initialPluginId={
+                initialPage?.startsWith("plugin-details:")
+                  ? initialPage.slice("plugin-details:".length)
+                  : undefined
+              }
+            />
           ) : section === "notifications" ? (
             <NotificationSettings />
           ) : section === "theme" ? (

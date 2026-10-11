@@ -10,6 +10,7 @@ import { ComposerRegistry } from "./composer-registry";
 import { CommandRegistry } from "./command-registry";
 import { OpenerRegistry } from "./opener-registry";
 import { ServiceRegistry, serviceOwner } from "./service-registry";
+import { validateContributionDeclarations } from "./contribution-declarations";
 
 export interface PluginSource {
   readonly resourcePath?: string;
@@ -56,25 +57,54 @@ export interface PluginRuntimeExtension {
 }
 
 const hostContextKeys = new Set([
-  "pluginId", "scopeSignal", "revisions", "resourcePath", "services",
-  "localData", "config", "storagePath", "webPages", "panels",
-  "grantedPermissions", "signal", "invalidateUi", "runBackground",
+  "pluginId",
+  "scopeSignal",
+  "revisions",
+  "resourcePath",
+  "services",
+  "localData",
+  "config",
+  "storagePath",
+  "webPages",
+  "panels",
+  "grantedPermissions",
+  "signal",
+  "invalidateUi",
+  "runBackground",
 ]);
 const hostContributionKeys = new Set([
-  "services", "settings", "openers", "composer", "translations", "ui", "commands",
+  "services",
+  "settings",
+  "openers",
+  "composer",
+  "translations",
+  "ui",
+  "commands",
 ]);
 const hostUiContextKeys = new Set([
-  "userMessage", "toolCallId", "projectId", "workspacePath",
-  "sessionId", "runId", "signal",
+  "userMessage",
+  "toolCallId",
+  "projectId",
+  "workspacePath",
+  "sessionId",
+  "runId",
+  "signal",
 ]);
 
 /** No Electron, disk discovery or UI state. All mutations are serialized by the host. */
 export class PluginRuntime {
-  private readonly pendingRemoval = new Map<string, readonly PluginRuntimeExtension[]>();
-  private extensionContext(entry: PluginRuntimeEntry): Partial<import("@modera/contracts").PluginContext> {
+  private readonly pendingRemoval = new Map<
+    string,
+    readonly PluginRuntimeExtension[]
+  >();
+  private extensionContext(
+    entry: PluginRuntimeEntry,
+  ): Partial<import("@modera/contracts").PluginContext> {
     const merged: Record<string, unknown> = Object.create(null);
     for (const extension of this.extensions) {
-      for (const [key, value] of Object.entries(extension.context?.(entry) ?? {})) {
+      for (const [key, value] of Object.entries(
+        extension.context?.(entry) ?? {},
+      )) {
         if (hostContextKeys.has(key) || Object.hasOwn(merged, key))
           throw new Error(`Plugin context capability collision: ${key}`);
         merged[key] = value;
@@ -85,15 +115,24 @@ export class PluginRuntime {
   private uiContextData(context: ToolContext): Partial<ToolContext> {
     const merged: Record<string, unknown> = Object.create(null);
     for (const extension of this.extensions) {
-      for (const [key, value] of Object.entries(extension.contextData?.(context.projectId) ?? {})) {
-        if (hostUiContextKeys.has(key) || Object.hasOwn(context, key) || Object.hasOwn(merged, key))
+      for (const [key, value] of Object.entries(
+        extension.contextData?.(context.projectId) ?? {},
+      )) {
+        if (
+          hostUiContextKeys.has(key) ||
+          Object.hasOwn(context, key) ||
+          Object.hasOwn(merged, key)
+        )
           throw new Error(`Plugin UI context capability collision: ${key}`);
         merged[key] = value;
       }
     }
     return merged;
   }
-  private readonly scopeControllers = new Map<string, Map<string | undefined, AbortController>>();
+  private readonly scopeControllers = new Map<
+    string,
+    Map<string | undefined, AbortController>
+  >();
   private bindings: import("@modera/contracts").ServiceBindings = {};
   private serviceDependencies(entry: PluginRuntimeEntry): string[] {
     return Object.entries(entry.source.manifest.consumes ?? {}).flatMap(
@@ -105,7 +144,10 @@ export class PluginRuntime {
     );
   }
   private taskSequence = 0;
-  private readonly failures = new Map<string, import("@modera/contracts").BackgroundTaskFailure>();
+  private readonly failures = new Map<
+    string,
+    import("@modera/contracts").BackgroundTaskFailure
+  >();
   private readonly background = new Map<
     string,
     {
@@ -137,8 +179,12 @@ export class PluginRuntime {
   private readonly entries = new Map<string, PluginRuntimeEntry>();
   readonly translations = new TranslationRegistry();
   readonly ui: UiRegistry;
-  readonly composer = new ComposerRegistry((id, projectId) => this.available(id, projectId));
-  readonly commands = new CommandRegistry((id, projectId) => this.available(id, projectId));
+  readonly composer = new ComposerRegistry((id, projectId) =>
+    this.available(id, projectId),
+  );
+  readonly commands = new CommandRegistry((id, projectId) =>
+    this.available(id, projectId),
+  );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
   /**
@@ -189,7 +235,8 @@ export class PluginRuntime {
     const owned = new Set(hostContributionKeys);
     for (const extension of extensions) {
       for (const key of extension.contributionKeys ?? []) {
-        if (owned.has(key)) throw new Error(`Plugin contribution ownership collision: ${key}`);
+        if (owned.has(key))
+          throw new Error(`Plugin contribution ownership collision: ${key}`);
         owned.add(key);
       }
     }
@@ -266,7 +313,16 @@ export class PluginRuntime {
     )
       return false;
     const entry = this.entries.get(id);
-    if (!entry || entry.state !== "active" || !this.enabled(id, entry.source.manifest.activationScope === "global" ? undefined : projectId))
+    if (
+      !entry ||
+      entry.state !== "active" ||
+      !this.enabled(
+        id,
+        entry.source.manifest.activationScope === "global"
+          ? undefined
+          : projectId,
+      )
+    )
       return false;
     visited.add(id);
     return (
@@ -305,7 +361,8 @@ export class PluginRuntime {
       }
     }
     for (const [id, entry] of this.entries) {
-      for (const [projectId, controller] of this.scopeControllers.get(id) ?? []) {
+      for (const [projectId, controller] of this.scopeControllers.get(id) ??
+        []) {
         if (!this.available(id, projectId)) {
           controller.abort(new Error("PLUGIN_SCOPE_DISABLED"));
           this.scopeControllers.get(id)?.delete(projectId);
@@ -472,13 +529,19 @@ export class PluginRuntime {
         module.activate({
           pluginId: id,
           scopeSignal: (projectId) => {
-            if (!this.available(id, projectId)) throw new Error("PLUGIN_DISABLED");
+            if (!this.available(id, projectId))
+              throw new Error("PLUGIN_DISABLED");
             let scopes = this.scopeControllers.get(id);
-            if (!scopes) { scopes = new Map(); this.scopeControllers.set(id, scopes); }
+            if (!scopes) {
+              scopes = new Map();
+              this.scopeControllers.set(id, scopes);
+            }
             let scope = scopes.get(projectId);
             if (!scope) {
-              if (scopes.size >= 128) throw new Error("Plugin scope resource limit reached");
-              scope = new AbortController(); scopes.set(projectId, scope);
+              if (scopes.size >= 128)
+                throw new Error("Plugin scope resource limit reached");
+              scope = new AbortController();
+              scopes.set(projectId, scope);
             }
             return scope.signal;
           },
@@ -563,16 +626,25 @@ export class PluginRuntime {
               .then(() => task(signal))
               .catch((cause) => {
                 if (!signal.aborted) {
-                  console.error("[PluginRuntime] background task failed", {
-                    pluginId: id,
-                    taskId,
-                  }, cause);
+                  console.error(
+                    "[PluginRuntime] background task failed",
+                    {
+                      pluginId: id,
+                      taskId,
+                    },
+                    cause,
+                  );
                   this.failures.set(taskId, {
                     id: taskId,
                     owner: id,
                     sessionId: context.sessionId,
-                    ...(context.projectId ? { projectId: context.projectId } : {}),
-                    label: (context.label || entry.source.manifest.name).slice(0, 160),
+                    ...(context.projectId
+                      ? { projectId: context.projectId }
+                      : {}),
+                    label: (context.label || entry.source.manifest.name).slice(
+                      0,
+                      160,
+                    ),
                     failedAt: Date.now(),
                   });
                   while (this.failures.size > 32)
@@ -588,12 +660,7 @@ export class PluginRuntime {
         }),
       );
       const supported = new Set([
-        "services",
-        "settings",
-        "openers",
-        "composer",
-        "translations",
-        "ui",
+        ...hostContributionKeys,
         ...this.extensions.flatMap(
           (extension) => extension.contributionKeys ?? [],
         ),
@@ -603,6 +670,7 @@ export class PluginRuntime {
           throw new Error(
             "Unsupported contribution; host extension required: " + key,
           );
+      validateContributionDeclarations(entry.source.manifest, contributions);
       for (const extension of this.extensions)
         extension.activate?.(entry, contributions);
       if (contributions?.settings) {
@@ -684,8 +752,19 @@ export class PluginRuntime {
         entry.disposers.push(this.translations.register(id, translation));
       if ((contributions?.ui?.length ?? 0) > 20)
         throw new Error("Too many UI contributions");
-      if (contributions?.composer) entry.disposers.push(this.composer.register(id, contributions.composer, entry.source.manifest.permissions, controller.signal));
-      if (contributions?.commands) entry.disposers.push(this.commands.register(id, contributions.commands, controller.signal));
+      if (contributions?.composer)
+        entry.disposers.push(
+          this.composer.register(
+            id,
+            contributions.composer,
+            entry.source.manifest.permissions,
+            controller.signal,
+          ),
+        );
+      if (contributions?.commands)
+        entry.disposers.push(
+          this.commands.register(id, contributions.commands, controller.signal),
+        );
       for (const ui of contributions?.ui ?? []) {
         if (
           ui.hostRenderer &&
@@ -694,7 +773,11 @@ export class PluginRuntime {
             ui.hostRenderer,
           ) ||
             !entry.source.readFrontend ||
-            !["tool.result", "tool.approval", "conversation.before-composer"].includes(ui.slot))
+            ![
+              "tool.result",
+              "tool.approval",
+              "conversation.before-composer",
+            ].includes(ui.slot))
         )
           throw new Error(
             "Host renderer must be a declared tool or inline conversation module",
@@ -769,7 +852,8 @@ export class PluginRuntime {
         await this.stop(dependent, stopping);
     delete entry.settings;
     entry.state = "inactive";
-    for (const scope of this.scopeControllers.get(id)?.values() ?? []) scope.abort(new Error("PLUGIN_DEACTIVATED"));
+    for (const scope of this.scopeControllers.get(id)?.values() ?? [])
+      scope.abort(new Error("PLUGIN_DEACTIVATED"));
     this.scopeControllers.delete(id);
     entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
     let cleanupError: unknown;

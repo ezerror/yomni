@@ -11,7 +11,10 @@ export class SkillRegistry {
   constructor(
     private readonly tools: ToolRegistry,
     private readonly available: (id: string, project?: string) => boolean,
-    private readonly validateSource?: (source: NonNullable<SkillContribution["sourceValidation"]>, context: ToolContext) => Promise<boolean>,
+    private readonly validateSource?: (
+      source: NonNullable<SkillContribution["sourceValidation"]>,
+      context: ToolContext,
+    ) => Promise<boolean>,
   ) {}
   private install(): void {
     this.dispose = this.tools.register("host.skills", {
@@ -48,9 +51,17 @@ export class SkillRegistry {
         );
         if (!entry) throw new Error("Skill unavailable");
         context.signal.throwIfAborted();
-        if (entry.skill.sourceValidation && !await this.validateSource?.(entry.skill.sourceValidation, context)) throw new Error("Skill source unavailable or stale");
+        if (
+          entry.skill.sourceValidation &&
+          !(await this.validateSource?.(entry.skill.sourceValidation, context))
+        )
+          throw new Error("Skill source unavailable or stale");
         const content = await entry.skill.read(context);
-        if (entry.skill.sourceValidation && !await this.validateSource?.(entry.skill.sourceValidation, context)) throw new Error("Skill source unavailable or stale");
+        if (
+          entry.skill.sourceValidation &&
+          !(await this.validateSource?.(entry.skill.sourceValidation, context))
+        )
+          throw new Error("Skill source unavailable or stale");
         context.signal.throwIfAborted();
         if (!this.available(entry.owner, context.projectId))
           throw new Error("Skill disabled");

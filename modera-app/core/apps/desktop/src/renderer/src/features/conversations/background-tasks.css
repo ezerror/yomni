@@ -10,8 +10,11 @@
   align-items: center;
   padding: 3px 5px;
   border-radius: 5px;
-  background: light-dark(#eaf7f2,color-mix(in srgb,#eaf7f2 12%,var(--surface)));
-  color: light-dark(#258969,#8fe1c6);
+  background: light-dark(
+    #eaf7f2,
+    color-mix(in srgb, #eaf7f2 12%, var(--surface))
+  );
+  color: light-dark(#258969, #8fe1c6);
   font-size: var(--font-small, 12px);
   cursor: pointer;
 }
@@ -28,7 +31,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: 0 8px 25px #2030401a;
-  background: light-dark(white,var(--surface));
+  background: light-dark(white, var(--surface));
   padding: 13px;
   color: var(--text);
   font-size: 12px;
@@ -56,7 +59,7 @@
 }
 .background-popover small {
   display: block;
-  color: light-dark(#258969,#8fe1c6);
+  color: light-dark(#258969, #8fe1c6);
   font-size: var(--font-small, 12px);
   margin-top: 4px;
 }
@@ -74,8 +77,12 @@
   background: color-mix(in srgb, var(--danger, #d45748) 12%, var(--surface));
   color: var(--danger, #d45748);
 }
-.background-popover .background-failure { color: var(--danger, #d45748); }
-.background-popover .background-failure small { color: var(--text-secondary); }
+.background-popover .background-failure {
+  color: var(--danger, #d45748);
+}
+.background-popover .background-failure small {
+  color: var(--text-secondary);
+}
 .background-popover .background-failure button {
   margin-left: auto;
   align-self: start;

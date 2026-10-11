@@ -146,7 +146,9 @@ it("persists CLI tool evidence without asking Modera to execute it or clearing t
   });
   expect(messages).toHaveLength(2);
   expect(messages[1]?.content).toBe("fixture");
-  expect(messages[0]?.toolCalls?.[0]?.input).toEqual({ command: "echo fixture" });
+  expect(messages[0]?.toolCalls?.[0]?.input).toEqual({
+    command: "echo fixture",
+  });
   expect(events.at(-1)).toMatchObject({
     type: "run.step.saved",
     preserveDraft: true,

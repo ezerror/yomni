@@ -95,13 +95,34 @@ export function ToolCard({
                 : "No result was returned"}
           </p>
         </div>
-        {state === "running" && (
-          <span className="tool-elapsed">…</span>
-        )}
+        {state === "running" && <span className="tool-elapsed">…</span>}
       </div>
     );
-  return <ToolExecution name={call.name} title={label} target={target} metric={metric} state={state} tone={presentation?.tone ?? "slate"} icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />} locale={zh ? "zh" : "en"} input={call.input} output={output} open={open} onOpenChange={onToggle}>
-    {renderResult ? renderResult(fallback) : fallback}
-    {!isImageGenerationCall(call) && message?.images?.map((image, index) => <img key={index} className="tool-image" alt={zh ? "工具截图" : "Tool screenshot"} src={`data:${image.mimeType};base64,${image.data}`} />)}
-  </ToolExecution>;
+  return (
+    <ToolExecution
+      name={call.name}
+      title={label}
+      target={target}
+      metric={metric}
+      state={state}
+      tone={presentation?.tone ?? "slate"}
+      icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
+      locale={zh ? "zh" : "en"}
+      input={call.input}
+      output={output}
+      open={open}
+      onOpenChange={onToggle}
+    >
+      {renderResult ? renderResult(fallback) : fallback}
+      {!isImageGenerationCall(call) &&
+        message?.images?.map((image, index) => (
+          <img
+            key={index}
+            className="tool-image"
+            alt={zh ? "工具截图" : "Tool screenshot"}
+            src={`data:${image.mimeType};base64,${image.data}`}
+          />
+        ))}
+    </ToolExecution>
+  );
 }

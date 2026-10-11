@@ -43,14 +43,45 @@ export function ComposerMentions({
     try {
       for (const [providerId, cursor] of Object.entries(pages)) {
         if (version !== searchVersion.current) return;
-        const result = await window.modera.composer.call({ projectId, ...(sessionId ? { sessionId } : {}), id: providerId, operation: "search", request: { query, locale: i18n.language, cursor } });
+        const result = await window.modera.composer.call({
+          projectId,
+          ...(sessionId ? { sessionId } : {}),
+          id: providerId,
+          operation: "search",
+          request: { query, locale: i18n.language, cursor },
+        });
         if (version !== searchVersion.current) return;
-        if (!result || Array.isArray(result) || !("items" in result)) throw new Error(t("conversation.contextUnavailable"));
-        setItems(current => [...new Map([...current, ...result.items.map(item => ({ providerId, resourceId: item.id, title: item.title }))].map(item => [JSON.stringify([item.providerId, item.resourceId]), item])).values()]);
-        setPages(current => { const next = { ...current }; if (result.nextCursor && result.nextCursor !== cursor) next[providerId] = result.nextCursor; else delete next[providerId]; return next; });
+        if (!result || Array.isArray(result) || !("items" in result))
+          throw new Error(t("conversation.contextUnavailable"));
+        setItems((current) => [
+          ...new Map(
+            [
+              ...current,
+              ...result.items.map((item) => ({
+                providerId,
+                resourceId: item.id,
+                title: item.title,
+              })),
+            ].map((item) => [
+              JSON.stringify([item.providerId, item.resourceId]),
+              item,
+            ]),
+          ).values(),
+        ]);
+        setPages((current) => {
+          const next = { ...current };
+          if (result.nextCursor && result.nextCursor !== cursor)
+            next[providerId] = result.nextCursor;
+          else delete next[providerId];
+          return next;
+        });
       }
-    } catch (cause) { if (version === searchVersion.current) setError(String(cause)); }
-    finally { paging.current = false; if (version === searchVersion.current) setLoading(false); }
+    } catch (cause) {
+      if (version === searchVersion.current) setError(String(cause));
+    } finally {
+      paging.current = false;
+      if (version === searchVersion.current) setLoading(false);
+    }
   }
   const [preview, setPreview] = useState<{
     reference: ComposerContextReference;
@@ -145,7 +176,11 @@ export function ComposerMentions({
             });
             if (!result || Array.isArray(result) || !("items" in result))
               throw new Error(t("conversation.contextUnavailable"));
-            if (active && result.nextCursor) setPages(current => ({ ...current, [provider.id]: result.nextCursor! }));
+            if (active && result.nextCursor)
+              setPages((current) => ({
+                ...current,
+                [provider.id]: result.nextCursor!,
+              }));
             return result.items.map((item) => ({
               providerId: provider.id,
               resourceId: item.id,
@@ -193,14 +228,25 @@ export function ComposerMentions({
             onClick={() => void inspect(item)}
           >
             <AtSign size={15} aria-hidden="true" />
-            <span><strong>{item.title}</strong><small>{item.providerId}</small></span>
+            <span>
+              <strong>{item.title}</strong>
+              <small>{item.providerId}</small>
+            </span>
           </button>
         ))}
       </div>
       {previewLoading && (
         <p role="status">{t("conversation.contextSearching")}</p>
       )}
-      {!!Object.keys(pages).length && <button type="button" disabled={loading} onClick={() => void loadMore()}>{t("conversation.moreReferences")}</button>}
+      {!!Object.keys(pages).length && (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void loadMore()}
+        >
+          {t("conversation.moreReferences")}
+        </button>
+      )}
       {preview && (
         <section aria-label={t("conversation.contextPreview")}>
           <strong>{preview.reference.title}</strong>

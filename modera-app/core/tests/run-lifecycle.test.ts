@@ -45,21 +45,65 @@ function lifecycle(status: "starting" | "running" | "paused" = "starting") {
 it("commits observation intent with the final message and retains it until durable acknowledgement", async () => {
   const repository = new MemoryRepository();
   const service = new ConversationService(repository);
-  await service.beginRun(id, "project", { id: "user", role: "user", content: "task", createdAt: now }, lifecycle());
-  const intent = { runId, startMessageId: "user", endMessageId: "answer", selection: { profileId: "profile", model: "test", reasoningEffort: "none" as const } };
-  const message = { id: "answer", role: "assistant" as const, content: "done", createdAt: now };
+  await service.beginRun(
+    id,
+    "project",
+    { id: "user", role: "user", content: "task", createdAt: now },
+    lifecycle(),
+  );
+  const intent = {
+    runId,
+    startMessageId: "user",
+    endMessageId: "answer",
+    selection: {
+      profileId: "profile",
+      model: "test",
+      reasoningEffort: "none" as const,
+    },
+  };
+  const message = {
+    id: "answer",
+    role: "assistant" as const,
+    content: "done",
+    createdAt: now,
+  };
   const save = repository.save.bind(repository);
   let fail = true;
-  repository.save = async value => { if (fail) throw new Error("disk unavailable"); await save(value); };
-  await expect(service.finishRun(id, "project", runId, "completed", message, undefined, intent)).rejects.toThrow("disk unavailable");
+  repository.save = async (value) => {
+    if (fail) throw new Error("disk unavailable");
+    await save(value);
+  };
+  await expect(
+    service.finishRun(
+      id,
+      "project",
+      runId,
+      "completed",
+      message,
+      undefined,
+      intent,
+    ),
+  ).rejects.toThrow("disk unavailable");
   expect((await service.get(id))?.messages).toHaveLength(1);
   expect(await service.pendingObservationIntents()).toEqual([]);
   fail = false;
-  await service.finishRun(id, "project", runId, "completed", message, undefined, intent);
+  await service.finishRun(
+    id,
+    "project",
+    runId,
+    "completed",
+    message,
+    undefined,
+    intent,
+  );
   const restarted = new ConversationService(repository);
-  expect(await restarted.pendingObservationIntents()).toEqual([{ ...intent, sessionId: id, projectId: "project" }]);
+  expect(await restarted.pendingObservationIntents()).toEqual([
+    { ...intent, sessionId: id, projectId: "project" },
+  ]);
   fail = true;
-  await expect(restarted.acknowledgeObservation(id, "project", runId)).rejects.toThrow("disk unavailable");
+  await expect(
+    restarted.acknowledgeObservation(id, "project", runId),
+  ).rejects.toThrow("disk unavailable");
   expect(await restarted.pendingObservationIntents()).toHaveLength(1);
   fail = false;
   await restarted.acknowledgeObservation(id, "project", runId);

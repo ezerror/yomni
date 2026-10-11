@@ -1,6 +1,10 @@
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { SessionEventJournal, ToolExecutor, ToolRegistry } from "@modera/agent-host";
+import {
+  SessionEventJournal,
+  ToolExecutor,
+  ToolRegistry,
+} from "@modera/agent-host";
 import { type ModelAdapter } from "@modera/contracts";
 import type { SessionId } from "@modera/contracts";
 import { RunService } from "./default-agent";

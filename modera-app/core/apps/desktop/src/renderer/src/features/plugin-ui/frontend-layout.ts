@@ -1,6 +1,13 @@
-import type { PluginSurfaceBounds, PluginSurfaceTheme } from "@modera/contracts";
+import type {
+  PluginSurfaceBounds,
+  PluginSurfaceTheme,
+} from "@modera/contracts";
 
-export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme, ownedOverlay?: HTMLElement): PluginSurfaceBounds {
+export function frontendBounds(
+  element: HTMLElement,
+  theme: PluginSurfaceTheme,
+  ownedOverlay?: HTMLElement,
+): PluginSurfaceBounds {
   const rect = element.getBoundingClientRect();
   const x = Math.ceil(rect.x),
     y = Math.ceil(rect.y),
@@ -41,13 +48,18 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme, 
     rect.right > other.left &&
     rect.top < other.bottom &&
     rect.bottom > other.top;
-  if (visible) for (const overlay of document.querySelectorAll(
-    'dialog[open], [role="dialog"], [role="menu"], [aria-modal="true"]',
-  )) {
-    if (overlay.contains(element)) continue;
-    // A modal backdrop covers the whole host, even when its dialog box is small.
-    if (overlay.matches?.('dialog:modal, [aria-modal="true"]') || intersects(overlay.getBoundingClientRect())) visible = false;
-  }
+  if (visible)
+    for (const overlay of document.querySelectorAll(
+      'dialog[open], [role="dialog"], [role="menu"], [aria-modal="true"]',
+    )) {
+      if (overlay.contains(element)) continue;
+      // A modal backdrop covers the whole host, even when its dialog box is small.
+      if (
+        overlay.matches?.('dialog:modal, [aria-modal="true"]') ||
+        intersects(overlay.getBoundingClientRect())
+      )
+        visible = false;
+    }
   const points = [
     [x + 10, y + 10],
     [x + width - 10, y + height - 10],
@@ -55,7 +67,10 @@ export function frontendBounds(element: HTMLElement, theme: PluginSurfaceTheme, 
   ];
   visible &&= points.every(([px, py]) => {
     const top = document.elementFromPoint(px!, py!);
-    return top === element || !!(top && (element.contains(top) || ownedOverlay?.contains(top)));
+    return (
+      top === element ||
+      !!(top && (element.contains(top) || ownedOverlay?.contains(top)))
+    );
   });
   return {
     ...(theme.pluginId ? { themePluginId: theme.pluginId } : {}),

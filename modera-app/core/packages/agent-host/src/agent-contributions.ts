@@ -345,7 +345,13 @@ export class AgentContributions implements PluginRuntimeExtension {
               ) => {
                 if (!this.isAvailable(id, context.projectId))
                   throw new Error("History capability unavailable");
-                if (command.action === "material" && (!entry.source.manifest.permissions.includes("storage.read") || !this.history!.executeOwned))
+                if (
+                  command.action === "material" &&
+                  (!entry.source.manifest.permissions.includes(
+                    "storage.read",
+                  ) ||
+                    !this.history!.executeOwned)
+                )
                   throw new Error("Material history capability unavailable");
                 const cancellation = new AbortController();
                 const call = { context, controller: cancellation };
@@ -360,7 +366,10 @@ export class AgentContributions implements PluginRuntimeExtension {
                   signal.throwIfAborted();
                   const result = await cancellable(
                     command.action === "material"
-                      ? this.history!.executeOwned!(id, command, { ...context, signal })
+                      ? this.history!.executeOwned!(id, command, {
+                          ...context,
+                          signal,
+                        })
                       : this.history!.execute(command, { ...context, signal }),
                     signal,
                   );
@@ -384,6 +393,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     const entry = source as Entry;
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
+    const declaredSkills = entry.source.manifest.skills ?? [];
     if (contributions?.toolHooks?.length) {
       if (!entry.source.manifest.contributions?.includes("toolHooks"))
         throw new Error("Undeclared contribution: toolHooks");
@@ -406,6 +416,19 @@ export class AgentContributions implements PluginRuntimeExtension {
         ),
       );
     }
+    const activeSkills = contributions?.skills ?? [];
+    if (
+      declaredSkills.length !== activeSkills.length ||
+      declaredSkills.some((declared) => {
+        const matches = activeSkills.filter(
+          (skill) => skill.id === declared.id,
+        );
+        if (matches.length !== 1) return true;
+        const { read: _read, ...definition } = matches[0]!;
+        return !isDeepStrictEqual(definition, declared);
+      })
+    )
+      throw new Error("Activated skills differ from manifest declarations");
     if (contributions?.promptPolicy)
       entry.disposers.push(
         this.promptDocuments.registerPolicy(id, contributions.promptPolicy),
@@ -420,7 +443,13 @@ export class AgentContributions implements PluginRuntimeExtension {
     if (contributions?.runChanges) {
       if (!entry.source.manifest.permissions.includes("workspace.read"))
         throw new Error("Run changes require workspace.read");
-      entry.disposers.push(this.runChanges.register(id, contributions.runChanges, controller.signal));
+      entry.disposers.push(
+        this.runChanges.register(
+          id,
+          contributions.runChanges,
+          controller.signal,
+        ),
+      );
     }
     for (const ui of contributions?.ui ?? []) {
       if (
@@ -435,16 +464,24 @@ export class AgentContributions implements PluginRuntimeExtension {
     if ((contributions?.tools?.length ?? 0) > 100)
       throw new Error("Too many plugin tools");
     for (const tool of contributions?.tools ?? [])
-      if (!tool.definition.requiredPermissions.every((permission) =>
-        entry.source.manifest.permissions.includes(permission)))
+      if (
+        !tool.definition.requiredPermissions.every((permission) =>
+          entry.source.manifest.permissions.includes(permission),
+        )
+      )
         throw new Error("Undeclared tool permission");
     const declaredTools = entry.source.manifest.tools ?? [];
     const activeTools = contributions?.tools ?? [];
     if (
       declaredTools.length !== activeTools.length ||
       declaredTools.some((declared) => {
-        const matches = activeTools.filter((tool) => tool.definition.id === declared.id);
-        return matches.length !== 1 || !isDeepStrictEqual(matches[0]!.definition, declared);
+        const matches = activeTools.filter(
+          (tool) => tool.definition.id === declared.id,
+        );
+        return (
+          matches.length !== 1 ||
+          !isDeepStrictEqual(matches[0]!.definition, declared)
+        );
       })
     )
       throw new Error("Activated tools differ from manifest declarations");

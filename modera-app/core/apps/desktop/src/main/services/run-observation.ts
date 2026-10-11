@@ -1,7 +1,4 @@
-import type {
-  ChatMessage,
-  CompletedRunObservation,
-} from "@modera/contracts";
+import type { ChatMessage, CompletedRunObservation } from "@modera/contracts";
 
 /** Only the initiating user message and subsequently persisted messages belong to this run. */
 export function buildRunObservation(

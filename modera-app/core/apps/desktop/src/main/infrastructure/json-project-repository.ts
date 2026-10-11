@@ -1,4 +1,7 @@
-import type { ProjectCatalogState, ProjectRepository } from "../projects/project-service";
+import type {
+  ProjectCatalogState,
+  ProjectRepository,
+} from "../projects/project-service";
 import { readJson, writeJson } from "./atomic-json";
 
 /** Atomic JSON adapter for the project catalog. */

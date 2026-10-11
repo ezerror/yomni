@@ -105,7 +105,12 @@ export class ModelProfileService {
     const override = profile.modelConfigurations?.[model]?.supportsImages;
     if (typeof override === "boolean") return override;
     const catalog = await this.catalog.list();
-    return catalog.models.some(item => item.providerId === profile.providerId && item.id === model && item.input.includes("image"));
+    return catalog.models.some(
+      (item) =>
+        item.providerId === profile.providerId &&
+        item.id === model &&
+        item.input.includes("image"),
+    );
   }
   createAdapter(
     profile: Awaited<ReturnType<ModelProfileService["resolve"]>>,

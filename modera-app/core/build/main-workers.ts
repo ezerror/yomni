@@ -15,14 +15,42 @@ export function mainWorkers(): Plugin {
   return {
     name: "main-process-workers",
     async generateBundle() {
-      const attachmentWorker = resolve("core/apps/desktop/src/main/extensions/attachment-text.worker.ts");
+      const attachmentWorker = resolve(
+        "core/apps/desktop/src/main/extensions/attachment-text.worker.ts",
+      );
       this.addWatchFile(attachmentWorker);
-      const attachment = await build({ entryPoints: [attachmentWorker], bundle: true, write: false, platform: "node", format: "cjs", packages: "external" });
-      for (const output of attachment.outputFiles) this.emitFile({ type: "asset", fileName: "attachment-text.worker.cjs", source: output.contents });
-      const previewWorker = resolve("core/apps/desktop/src/main/plugins/revision-preview.worker.ts");
+      const attachment = await build({
+        entryPoints: [attachmentWorker],
+        bundle: true,
+        write: false,
+        platform: "node",
+        format: "cjs",
+        packages: "external",
+      });
+      for (const output of attachment.outputFiles)
+        this.emitFile({
+          type: "asset",
+          fileName: "attachment-text.worker.cjs",
+          source: output.contents,
+        });
+      const previewWorker = resolve(
+        "core/apps/desktop/src/main/plugins/revision-preview.worker.ts",
+      );
       this.addWatchFile(previewWorker);
-      const preview = await build({ entryPoints: [previewWorker], bundle: true, write: false, platform: "node", format: "cjs", tsconfig: resolve("tsconfig.json") });
-      for (const output of preview.outputFiles) this.emitFile({ type: "asset", fileName: "revision-preview.worker.cjs", source: output.contents });
+      const preview = await build({
+        entryPoints: [previewWorker],
+        bundle: true,
+        write: false,
+        platform: "node",
+        format: "cjs",
+        tsconfig: resolve("tsconfig.json"),
+      });
+      for (const output of preview.outputFiles)
+        this.emitFile({
+          type: "asset",
+          fileName: "revision-preview.worker.cjs",
+          source: output.contents,
+        });
       const historyWorker = resolve(
         "core/apps/desktop/src/main/infrastructure/history-index.worker.ts",
       );

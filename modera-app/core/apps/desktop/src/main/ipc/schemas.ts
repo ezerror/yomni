@@ -8,13 +8,18 @@ export const conversationUpdateSchema = z.object({
       title: z.string().trim().min(1).max(120).optional(),
       pinned: z.boolean().optional(),
       archived: z.boolean().optional(),
-        hidden: z.boolean().optional(),
+      hidden: z.boolean().optional(),
       goalAction: z.enum(["pause", "resume", "clear", "complete"]).optional(),
     })
     .strict(),
 });
 
-export { saveModelProfileSchema, profileEnabledSchema, duplicateProfileSchema, discoverModelsSchema } from "./model-schemas";
+export {
+  saveModelProfileSchema,
+  profileEnabledSchema,
+  duplicateProfileSchema,
+  discoverModelsSchema,
+} from "./model-schemas";
 
 export const startRunSchema = z.object({
   workspacePath: z.string().min(1).max(4096).optional(),

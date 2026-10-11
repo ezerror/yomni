@@ -106,7 +106,11 @@ export class RunStreamProjector {
         runId: this.runId,
       });
     } else if (event.type === "context-compacted") {
-      if (this.persistContextCheckpoint) await this.store.saveContextCheckpoint(this.sessionId, event.checkpoint);
+      if (this.persistContextCheckpoint)
+        await this.store.saveContextCheckpoint(
+          this.sessionId,
+          event.checkpoint,
+        );
       await this.publish({
         type: "run.compaction",
         state: "completed",

@@ -4,21 +4,37 @@ import type { ModelSelection } from "@modera/contracts";
 import { usePluginView } from "./usePluginView";
 
 /** Opaque-origin guest. The shell supplies layout/context, never guest styling or behavior. */
-export function PluginDocument({ id, overlay = false, selection, disabled = false }: {
-  id: string; overlay?: boolean; selection?: ModelSelection; disabled?: boolean;
+export function PluginDocument({
+  id,
+  overlay = false,
+  selection,
+  disabled = false,
+}: {
+  id: string;
+  overlay?: boolean;
+  selection?: ModelSelection;
+  disabled?: boolean;
 }) {
   const { view, busy, error, act } = usePluginView(id);
   const [url, setUrl] = useState("");
   const html = view?.surface?.html;
   useEffect(() => {
-    let alive = true, created = "";
+    let alive = true,
+      created = "";
     setUrl("");
-    if (html) void window.modera.surfaces.document(html).then(value => {
-      created = value;
-      if (alive) setUrl(value);
-      else void window.modera.surfaces.releaseDocument(value);
-    }).catch(() => {});
-    return () => { alive = false; if(created) void window.modera.surfaces.releaseDocument(created); };
+    if (html)
+      void window.modera.surfaces
+        .document(html)
+        .then((value) => {
+          created = value;
+          if (alive) setUrl(value);
+          else void window.modera.surfaces.releaseDocument(value);
+        })
+        .catch(() => {});
+    return () => {
+      alive = false;
+      if (created) void window.modera.surfaces.releaseDocument(created);
+    };
   }, [html]);
   const frame = useRef<HTMLIFrameElement>(null);
   const latest = useRef({ view, busy, error, act, selection, disabled });
@@ -28,30 +44,74 @@ export function PluginDocument({ id, overlay = false, selection, disabled = fals
     const { view, busy, error, selection, disabled } = latest.current;
     if (!view) return;
     const { surface: _surface, ...snapshot } = view;
-    frame.current?.contentWindow?.postMessage({ type: "plugin:snapshot", view: snapshot, busy, error,
-      context: { selection, disabled, locale: i18n.language, theme: document.documentElement.dataset.theme ?? "light" } }, "*");
+    frame.current?.contentWindow?.postMessage(
+      {
+        type: "plugin:snapshot",
+        view: snapshot,
+        busy,
+        error,
+        context: {
+          selection,
+          disabled,
+          locale: i18n.language,
+          theme: document.documentElement.dataset.theme ?? "light",
+        },
+      },
+      "*",
+    );
   };
   useEffect(() => {
     let lastAction = 0;
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       if (event.data?.type === "plugin:ready") send();
-      if (event.data?.type !== "plugin:action" || overlay || latest.current.disabled) return;
+      if (
+        event.data?.type !== "plugin:action" ||
+        overlay ||
+        latest.current.disabled
+      )
+        return;
       const { action, value } = event.data;
-      if (typeof action !== "string" || action.length > 200 || (value !== undefined && (typeof value !== "string" || value.length > 100000))) return;
+      if (
+        typeof action !== "string" ||
+        action.length > 200 ||
+        (value !== undefined &&
+          (typeof value !== "string" || value.length > 100000))
+      )
+        return;
       if (Date.now() - lastAction < 100) return;
       lastAction = Date.now();
       void latest.current.act(action, value);
     };
     window.addEventListener("message", receive);
     const observer = new MutationObserver(send);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => { window.removeEventListener("message", receive); observer.disconnect(); };
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => {
+      window.removeEventListener("message", receive);
+      observer.disconnect();
+    };
   }, [id, overlay, i18n.language]);
   useEffect(send, [view, busy, error, selection, disabled, i18n.language]);
   if (!view?.surface || !url) return null;
-  return <iframe ref={frame} title={view.title || id} data-plugin-document={id} sandbox="allow-scripts"
-    tabIndex={overlay ? -1 : undefined} onLoad={send}
-    src={url}
-    style={{ border: 0, display: "block", background: "transparent", width: overlay ? "100%" : view.surface.width ?? 80, height: overlay ? "100%" : view.surface.height ?? 120 }} />;
+  return (
+    <iframe
+      ref={frame}
+      title={view.title || id}
+      data-plugin-document={id}
+      sandbox="allow-scripts"
+      tabIndex={overlay ? -1 : undefined}
+      onLoad={send}
+      src={url}
+      style={{
+        border: 0,
+        display: "block",
+        background: "transparent",
+        width: overlay ? "100%" : (view.surface.width ?? 80),
+        height: overlay ? "100%" : (view.surface.height ?? 120),
+      }}
+    />
+  );
 }

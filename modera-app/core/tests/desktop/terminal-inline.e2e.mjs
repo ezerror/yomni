@@ -111,9 +111,9 @@ try {
   // Forged tool payload must not change the host-bound terminal selection.
   const spoofed = await page.evaluate(async () => {
     const project = await window.modera.projects.list();
-    const [conversation] = await window.modera.conversations.list(
-      project.activeId,
-    ).then((result) => result.value);
+    const [conversation] = await window.modera.conversations
+      .list(project.activeId)
+      .then((result) => result.value);
     try {
       await window.modera.plugins.uiRequest({
         id: "modera.terminal.result",

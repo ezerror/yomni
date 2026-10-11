@@ -28,7 +28,9 @@ export async function scanPluginDirectories(
       // A missing plugins root is normal: nothing is installed there yet.
       continue;
     }
-    for (const entry of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of [...entries].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
       if (!entry.isDirectory()) continue;
       const directory = join(root, entry.name);
       try {

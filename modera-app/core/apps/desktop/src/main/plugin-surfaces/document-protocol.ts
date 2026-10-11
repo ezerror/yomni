@@ -7,7 +7,10 @@ import type { SurfaceService } from "./surface-service";
 import { composerWorkbenchBootstrap } from "./composer-workbench-bootstrap";
 
 /** Ephemeral local documents for opaque-origin iframe guests; never workspace paths. */
-export function registerDocumentProtocol(plugins: PluginService, surfaces?: SurfaceService) {
+export function registerDocumentProtocol(
+  plugins: PluginService,
+  surfaces?: SurfaceService,
+) {
   const documents = new Map<
     string,
     {
@@ -78,13 +81,21 @@ export function registerDocumentProtocol(plugins: PluginService, surfaces?: Surf
   ipcMain.handle("surfaces:document", (event, value: unknown) => {
     return create(parent(event), z.string().max(262144).parse(value));
   });
-  ipcMain.handle("surfaces:composer-workbench-document", (event, value: unknown) => {
-    const sender = parent(event), window = BrowserWindow.fromWebContents(sender)!;
-    const id = z.string().uuid().parse(value);
-    if (!surfaces) throw new Error("Native composer frame unavailable");
-    const assets = surfaces.composerWorkbenchAssets(window, id);
-    return create(sender, "", assets, { validate: () => { surfaces.composerWorkbenchAssets(window, id); } });
-  });
+  ipcMain.handle(
+    "surfaces:composer-workbench-document",
+    (event, value: unknown) => {
+      const sender = parent(event),
+        window = BrowserWindow.fromWebContents(sender)!;
+      const id = z.string().uuid().parse(value);
+      if (!surfaces) throw new Error("Native composer frame unavailable");
+      const assets = surfaces.composerWorkbenchAssets(window, id);
+      return create(sender, "", assets, {
+        validate: () => {
+          surfaces.composerWorkbenchAssets(window, id);
+        },
+      });
+    },
+  );
   ipcMain.handle("surfaces:stage-document", (event, value: unknown) => {
     const sender = parent(event);
     const request = z
@@ -137,13 +148,20 @@ export function registerDocumentProtocol(plugins: PluginService, surfaces?: Surf
       document.composer?.validate();
       if (document.assets) {
         const path = assetPath(request.url, origin);
-        const asset = document.composer && path === "__modera_composer_bridge.js" ? { body: new TextEncoder().encode(composerWorkbenchBootstrap), mime: "text/javascript; charset=utf-8" } : await document.assets.read(path);
+        const asset =
+          document.composer && path === "__modera_composer_bridge.js"
+            ? {
+                body: new TextEncoder().encode(composerWorkbenchBootstrap),
+                mime: "text/javascript; charset=utf-8",
+              }
+            : await document.assets.read(path);
         document.bytes += asset.body.byteLength;
         if (asset.body.byteLength > 8 * 1024 * 1024)
           throw new Error("Asset budget exceeded");
         body = new Uint8Array(asset.body);
         mime = asset.mime;
-        if (document.composer && path === document.assets.entry) body = `<!doctype html><script src="/__modera_composer_bridge.js"></script>${new TextDecoder().decode(body)}`;
+        if (document.composer && path === document.assets.entry)
+          body = `<!doctype html><script src="/__modera_composer_bridge.js"></script>${new TextDecoder().decode(body)}`;
       } else if (address.pathname !== "/index.html")
         return new Response("Not found", { status: 404 });
     } catch {

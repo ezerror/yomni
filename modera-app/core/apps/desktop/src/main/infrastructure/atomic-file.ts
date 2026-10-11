@@ -4,7 +4,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { dirname } from "node:path";
 
 /** Replace a text file without truncating the previous version on a failed write. */
-export async function writeAtomicText(path: string, text: string): Promise<void> {
+export async function writeAtomicText(
+  path: string,
+  text: string,
+): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   try {

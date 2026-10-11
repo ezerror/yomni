@@ -31,13 +31,22 @@ export function ConversationDeleteDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => { if (!open && !locked.current) onClose(); }}
+      onOpenChange={(open) => {
+        if (!open && !locked.current) onClose();
+      }}
       className="dialog conversation-dialog"
       title={t("conversations.delete")}
       footer={
         <>
-          <Button autoFocus disabled={busy} onClick={onClose}>{t("conversations.cancel")}</Button>
-          <Button className="danger" loading={busy} disabled={busy} onClick={remove}>
+          <Button autoFocus disabled={busy} onClick={onClose}>
+            {t("conversations.cancel")}
+          </Button>
+          <Button
+            className="danger"
+            loading={busy}
+            disabled={busy}
+            onClick={remove}
+          >
             {t(busy ? "conversations.saving" : "conversations.delete")}
           </Button>
         </>
@@ -45,7 +54,12 @@ export function ConversationDeleteDialog({
     >
       <p>{t("conversations.deleteManyConfirm", { count })}</p>
       <label className="conversation-cleanup-choice">
-        <input type="checkbox" checked={forgetDerivedData} disabled={busy} onChange={event => setForgetDerivedData(event.target.checked)} />
+        <input
+          type="checkbox"
+          checked={forgetDerivedData}
+          disabled={busy}
+          onChange={(event) => setForgetDerivedData(event.target.checked)}
+        />
         {t("conversations.forgetDerivedData")}
       </label>
       <p>{t("conversations.cleanupPendingNote")}</p>

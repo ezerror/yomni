@@ -1,5 +1,11 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["electron.vite.config.ts", "core/apps/**/*.ts", "core/apps/**/*.tsx", "core/packages/**/*.ts", "core/packages/**/*.tsx"],
+  "include": [
+    "electron.vite.config.ts",
+    "core/apps/**/*.ts",
+    "core/apps/**/*.tsx",
+    "core/packages/**/*.ts",
+    "core/packages/**/*.tsx"
+  ],
   "exclude": ["**/node_modules", "**/dist"]
 }

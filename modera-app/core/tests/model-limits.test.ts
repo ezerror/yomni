@@ -17,11 +17,24 @@ it("sends configured output budgets through both provider protocols", async () =
   const bodies: { max_tokens?: number }[] = [];
   vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
     bodies.push(JSON.parse(String(init.body)));
-    return new Response('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: {"type":"message_stop"}\n\ndata: [DONE]\n\n');
+    return new Response(
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: {"type":"message_stop"}\n\ndata: [DONE]\n\n',
+    );
   });
-  const options = { baseUrl: "https://example.test", apiKey: "", model: "m", reasoningEffort: "none" as const, maxOutputTokens: 1234 };
-  for (const adapter of [new OpenAiChatAdapter(options), new AnthropicMessagesAdapter(options)]) {
-    for await (const _ of adapter.stream(request)) { /* Drain the response. */ }
+  const options = {
+    baseUrl: "https://example.test",
+    apiKey: "",
+    model: "m",
+    reasoningEffort: "none" as const,
+    maxOutputTokens: 1234,
+  };
+  for (const adapter of [
+    new OpenAiChatAdapter(options),
+    new AnthropicMessagesAdapter(options),
+  ]) {
+    for await (const _ of adapter.stream(request)) {
+      /* Drain the response. */
+    }
   }
   expect(bodies.map((body) => body.max_tokens)).toEqual([1234, 1234]);
 });

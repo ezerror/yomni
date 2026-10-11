@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { validateModelBudget, validateModelHeaders, REASONING_EFFORTS } from "@modera/model-catalog";
-import type {
-  ModelProfile,
-  SaveModelProfileInput,
-} from "@modera/contracts";
+import {
+  validateModelBudget,
+  validateModelHeaders,
+  REASONING_EFFORTS,
+} from "@modera/model-catalog";
+import type { ModelProfile, SaveModelProfileInput } from "@modera/contracts";
 import { readJson, writeJson } from "./atomic-json";
 
 interface StoredModelProfile extends Omit<ModelProfile, "hasApiKey"> {
@@ -40,8 +41,14 @@ export class ModelProfileRepository {
         throw new Error("API 配置不存在，无法保存已删除的配置");
       const id = existing?.id ?? randomUUID();
       const apiKey = input.apiKey?.trim();
-      if (existing?.encryptedApiKey && existing.baseUrl !== input.baseUrl.trim().replace(/\/+$/, "") && !apiKey)
-        throw new Error("更改服务地址后请重新填写密钥 / Re-enter the key after changing the endpoint");
+      if (
+        existing?.encryptedApiKey &&
+        existing.baseUrl !== input.baseUrl.trim().replace(/\/+$/, "") &&
+        !apiKey
+      )
+        throw new Error(
+          "更改服务地址后请重新填写密钥 / Re-enter the key after changing the endpoint",
+        );
       const stored: StoredModelProfile = {
         providerId: input.providerId ?? "custom",
         headers: input.headers ?? {},
@@ -56,12 +63,12 @@ export class ModelProfileRepository {
         protocol: input.protocol,
         baseUrl: input.baseUrl.trim().replace(/\/+$/, ""),
         defaultModel: input.models[0]?.trim() ?? "",
-        availableModels: [...new Set([...(input.availableModels ?? []), ...input.models])],
+        availableModels: [
+          ...new Set([...(input.availableModels ?? []), ...input.models]),
+        ],
         models: [
           ...new Set(
-            [...input.models]
-              .map((model) => model.trim())
-              .filter(Boolean),
+            [...input.models].map((model) => model.trim()).filter(Boolean),
           ),
         ],
         encryptedApiKey:
@@ -171,11 +178,29 @@ function requireProfile(
 
 function validateProfile(profile: StoredModelProfile): void {
   validateModelHeaders(profile.headers);
-  for (const [model, config] of Object.entries(profile.modelConfigurations ?? {})) {
-    if (!profile.models.includes(model)) throw new Error("Model configuration must belong to a selected model");
-    if (config.supportsImages !== undefined && typeof config.supportsImages !== "boolean") throw new Error("Invalid image capability override");
-    if (config.reasoningEfforts && (!config.reasoningEfforts.length || config.reasoningEfforts.some(e => !REASONING_EFFORTS.includes(e)))) throw new Error("Invalid reasoning levels");
-    if (config.defaultReasoningEffort && !(config.reasoningEfforts ?? REASONING_EFFORTS).includes(config.defaultReasoningEffort)) throw new Error("Default reasoning must be an enabled level");
+  for (const [model, config] of Object.entries(
+    profile.modelConfigurations ?? {},
+  )) {
+    if (!profile.models.includes(model))
+      throw new Error("Model configuration must belong to a selected model");
+    if (
+      config.supportsImages !== undefined &&
+      typeof config.supportsImages !== "boolean"
+    )
+      throw new Error("Invalid image capability override");
+    if (
+      config.reasoningEfforts &&
+      (!config.reasoningEfforts.length ||
+        config.reasoningEfforts.some((e) => !REASONING_EFFORTS.includes(e)))
+    )
+      throw new Error("Invalid reasoning levels");
+    if (
+      config.defaultReasoningEffort &&
+      !(config.reasoningEfforts ?? REASONING_EFFORTS).includes(
+        config.defaultReasoningEffort,
+      )
+    )
+      throw new Error("Default reasoning must be an enabled level");
   }
   for (const [model, budget] of Object.entries(profile.modelBudgets ?? {})) {
     if (!model.trim() || model.length > 200 || !budget)
@@ -197,5 +222,4 @@ function validateProfile(profile: StoredModelProfile): void {
   if (!profile.name) throw new Error("配置名称不能为空");
   if (!/^https?:\/\//.test(profile.baseUrl))
     throw new Error("Base URL 必须使用 HTTP 或 HTTPS");
-
 }

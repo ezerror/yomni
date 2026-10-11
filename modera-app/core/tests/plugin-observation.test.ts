@@ -4,32 +4,69 @@ import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolRegistry } from "@modera/agent-host";
 import type { PluginContributions, PluginPermission } from "@modera/contracts";
 
-const event = { projectId: "a", sessionId: "s", runId: "r", messages: [{ id: "u", role: "user", text: "evidence" }] };
+const event = {
+  projectId: "a",
+  sessionId: "s",
+  runId: "r",
+  messages: [{ id: "u", role: "user", text: "evidence" }],
+};
 it("cancels deleted-source work without cancelling another session, and rejects already cancelled sources", async () => {
   const signals = new Map<string, AbortSignal>();
   const runtime = await setup(["runs.observe"], async (observed, services) => {
     signals.set(observed.sessionId, services.signal);
-    await new Promise<void>(resolve => services.signal.addEventListener("abort", () => resolve(), { once: true }));
+    await new Promise<void>((resolve) =>
+      services.signal.addEventListener("abort", () => resolve(), {
+        once: true,
+      }),
+    );
   });
   const deleted = new AbortController();
   const other = new AbortController();
   const first = runtime.observeRun(event, async () => "", deleted.signal);
-  const second = runtime.observeRun({ ...event, sessionId: "other" }, async () => "", other.signal);
+  const second = runtime.observeRun(
+    { ...event, sessionId: "other" },
+    async () => "",
+    other.signal,
+  );
   deleted.abort();
   expect(await first).toBe("retry");
   expect(signals.get("s")?.aborted).toBe(true);
   expect(signals.get("other")?.aborted).toBe(false);
   expect(runtime.backgroundTasks()).toHaveLength(1);
-  expect(await runtime.observeRun({ ...event, sessionId: "late" }, async () => "", deleted.signal)).toBe("retry");
+  expect(
+    await runtime.observeRun(
+      { ...event, sessionId: "late" },
+      async () => "",
+      deleted.signal,
+    ),
+  ).toBe("retry");
   expect(signals.has("late")).toBe(false);
   other.abort();
   await second;
   await runtime.close();
 });
 
-async function setup(permissions: PluginPermission[], observer: PluginContributions["runCompleted"]) {
-  const runtime = new PluginRuntime(new ToolRegistry(), (_owner, project) => !project || project === "a", async () => "unused");
-  runtime.add({ manifest: { id: "test.observer", name: "observer", version: "1.0.0", apiVersion: 1, main: "index.cjs", permissions }, load: async () => ({ activate: async () => ({ runCompleted: observer! }) }) });
+async function setup(
+  permissions: PluginPermission[],
+  observer: PluginContributions["runCompleted"],
+) {
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    (_owner, project) => !project || project === "a",
+    async () => "unused",
+  );
+  runtime.add({
+    manifest: {
+      id: "test.observer",
+      name: "observer",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "index.cjs",
+      contributions: ["runCompleted"],
+      permissions,
+    },
+    load: async () => ({ activate: async () => ({ runCompleted: observer! }) }),
+  });
   await runtime.reconcile(new Set(["test.observer"]));
   return runtime;
 }
@@ -57,10 +94,13 @@ it("requires model permission and allows at most one generation per observation"
   await denied.observeRun(event, generate);
   expect(generate).not.toHaveBeenCalled();
   await denied.close();
-  const allowed = await setup(["runs.observe", "models.generate"], async (_event, services) => {
-    expect(await services.generate("extract")).toBe("result");
-    await expect(services.generate("again")).rejects.toThrow("budget");
-  });
+  const allowed = await setup(
+    ["runs.observe", "models.generate"],
+    async (_event, services) => {
+      expect(await services.generate("extract")).toBe("result");
+      await expect(services.generate("again")).rejects.toThrow("budget");
+    },
+  );
   await allowed.observeRun(event, generate);
   expect(generate).toHaveBeenCalledOnce();
   expect(allowed.backgroundTasks()).toEqual([]);
@@ -71,7 +111,11 @@ it("tracks background work and cancels it when the plugin is disabled", async ()
   let signal!: AbortSignal;
   const runtime = await setup(["runs.observe"], async (_event, services) => {
     signal = services.signal;
-    await new Promise<void>(resolve => services.signal.addEventListener("abort", () => resolve(), { once: true }));
+    await new Promise<void>((resolve) =>
+      services.signal.addEventListener("abort", () => resolve(), {
+        once: true,
+      }),
+    );
   });
   const pending = runtime.observeRun(event, async () => "");
   expect(runtime.backgroundTasks()).toHaveLength(1);
@@ -84,13 +128,43 @@ it("tracks background work and cancels it when the plugin is disabled", async ()
 
 it("routes explicit observations only to the requesting owner", async () => {
   const called: string[] = [];
-  const runtime = new PluginRuntime(new ToolRegistry(), () => true, async () => "unused");
+  const runtime = new PluginRuntime(
+    new ToolRegistry(),
+    () => true,
+    async () => "unused",
+  );
   for (const id of ["test.first", "test.second"]) {
-    runtime.add({ manifest: { id, name: id, version: "1.0.0", apiVersion: 1, main: "index.cjs", permissions: ["runs.observe"] }, load: async () => ({ activate: async () => ({ runCompleted: async () => { called.push(id); } }) }) });
+    runtime.add({
+      manifest: {
+        id,
+        name: id,
+        version: "1.0.0",
+        apiVersion: 1,
+        main: "index.cjs",
+        contributions: ["runCompleted"],
+        permissions: ["runs.observe"],
+      },
+      load: async () => ({
+        activate: async () => ({
+          runCompleted: async () => {
+            called.push(id);
+          },
+        }),
+      }),
+    });
   }
   await runtime.reconcile(new Set(["test.first", "test.second"]));
   try {
-    expect(await runtime.observeRun({ ...event, trigger: "manual" }, async () => "", undefined, "test.first")).toBe("done");
+    expect(
+      await runtime.observeRun(
+        { ...event, trigger: "manual" },
+        async () => "",
+        undefined,
+        "test.first",
+      ),
+    ).toBe("done");
     expect(called).toEqual(["test.first"]);
-  } finally { await runtime.close(); }
+  } finally {
+    await runtime.close();
+  }
 });

@@ -35,7 +35,16 @@ export function ConnectionModels({
     <section>
       <header className="service-section-heading">
         <h3>{t("api.models")}</h3>
-        {manual && <button type="button" aria-expanded={adding} onClick={() => setAdding(value => !value)}><Plus size={14} />{t("models.addModel")}</button>}
+        {manual && (
+          <button
+            type="button"
+            aria-expanded={adding}
+            onClick={() => setAdding((value) => !value)}
+          >
+            <Plus size={14} />
+            {t("models.addModel")}
+          </button>
+        )}
       </header>
       <p className="settings-description">
         {t(manual ? "connections.manualHint" : "connections.modelsHint")}
@@ -50,7 +59,11 @@ export function ConnectionModels({
             maxLength={200}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAdding(false); }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setAdding(false);
+              }
               if (e.key === "Enter") {
                 e.preventDefault();
                 add();

@@ -177,20 +177,18 @@ try {
   for (const messageStyle of ["plain", "bubble"]) {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByRole("button", { name: "主题设置", exact: true }).click();
-    await page
-      .getByLabel("导入配置", { exact: true })
-      .setInputFiles({
-        name: "message-theme.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(
-          JSON.stringify({
-            version: 2,
-            mode: "dark",
-            accent: "#3978f6",
-            appearance: { messageStyle, execution: "cards" },
-          }),
-        ),
-      });
+    await page.getByLabel("导入配置", { exact: true }).setInputFiles({
+      name: "message-theme.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          version: 2,
+          mode: "dark",
+          accent: "#3978f6",
+          appearance: { messageStyle, execution: "cards" },
+        }),
+      ),
+    });
     await expect(page.locator(".desktop-appearance")).toHaveAttribute(
       "data-message-style",
       messageStyle,

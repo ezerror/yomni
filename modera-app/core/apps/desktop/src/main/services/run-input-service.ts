@@ -23,7 +23,8 @@ export interface PreparedRunInput {
 export class RunInputService {
   constructor(
     private readonly models: ModelProfileService,
-    private readonly attachments: Pick<RunAttachmentPort, "resolve"> | undefined,
+    private readonly attachments:
+      Pick<RunAttachmentPort, "resolve"> | undefined,
   ) {}
 
   async prepare(input: StartRunInput): Promise<PreparedRunInput> {
@@ -43,7 +44,11 @@ export class RunInputService {
         "该 API 配置已禁用，请选择已启用的配置",
         false,
       );
-    if (!modelEfforts(profile, input.selection.model).includes(input.selection.reasoningEffort))
+    if (
+      !modelEfforts(profile, input.selection.model).includes(
+        input.selection.reasoningEffort,
+      )
+    )
       throw new HostError(
         "MODEL_UNAVAILABLE",
         "run-input",

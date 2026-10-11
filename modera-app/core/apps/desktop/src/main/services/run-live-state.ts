@@ -26,9 +26,14 @@ export class RunLiveState {
     let next: RunSnapshot = { ...current, eventSequence: this.sequence };
     switch (event.type) {
       case "run.input.wait":
-        next = { ...next, awaitingInput: event.waiting
-          ? [...new Set([...(next.awaitingInput ?? []), event.toolCallId])]
-          : (next.awaitingInput ?? []).filter(id => id !== event.toolCallId) };
+        next = {
+          ...next,
+          awaitingInput: event.waiting
+            ? [...new Set([...(next.awaitingInput ?? []), event.toolCallId])]
+            : (next.awaitingInput ?? []).filter(
+                (id) => id !== event.toolCallId,
+              ),
+        };
         break;
       case "run.delegation.wait":
         next = { ...next, awaitingChildren: event.waiting };

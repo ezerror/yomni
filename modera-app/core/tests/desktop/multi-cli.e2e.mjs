@@ -83,17 +83,27 @@ try {
   });
   await dialog.getByRole("button", { name: "保存服务", exact: true }).click();
   await page.getByRole("button", { name: "返回对话", exact: true }).click();
-  await page.getByRole("button", { name: "模型与思考设置", exact: true }).click();
+  await page
+    .getByRole("button", { name: "模型与思考设置", exact: true })
+    .click();
   await page.locator(".model-menu-row").first().click();
-  await page.getByRole("button", { name: "fixture-model · Kimi CLI", exact: true }).click();
-  await page.getByRole("button", { name: "模型与思考设置", exact: true }).click();
+  await page
+    .getByRole("button", { name: "fixture-model · Kimi CLI", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "模型与思考设置", exact: true })
+    .click();
   await page.locator(".model-menu-row").nth(1).click();
   await page.getByRole("button", { name: "Deep mode", exact: true }).click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "模型与思考设置", exact: true })).toContainText("Deep mode");
+  await expect(
+    page.getByRole("button", { name: "模型与思考设置", exact: true }),
+  ).toContainText("Deep mode");
   const result = await page.evaluate(async () => {
     const [profile] = await window.modera.models.listProfiles();
-    const chat = await window.modera.conversations.create("default").then((result) => result.value);
+    const chat = await window.modera.conversations
+      .create("default")
+      .then((result) => result.value);
     const [image] = await window.modera.attachments.upload([
       { name: "fixture.png", bytes: new Uint8Array([137, 80, 78, 71]) },
     ]);
@@ -132,43 +142,74 @@ try {
       if (!started.ok) throw new Error(started.error.message);
       return completion;
     };
-    const first = await run().catch((error) => { throw new Error(`first turn: ${error}`); });
-    const second = await run().catch((error) => { throw new Error(`second turn: ${error}`); });
-    const queuedChat = await window.modera.conversations.create("default").then((result) => result.value);
+    const first = await run().catch((error) => {
+      throw new Error(`first turn: ${error}`);
+    });
+    const second = await run().catch((error) => {
+      throw new Error(`second turn: ${error}`);
+    });
+    const queuedChat = await window.modera.conversations
+      .create("default")
+      .then((result) => result.value);
     const queuedCompletions = new Promise((resolve, reject) => {
       const answers = [];
-      const timer = setTimeout(() => { off(); reject(new Error("Queued turns timed out")); }, 10000);
+      const timer = setTimeout(() => {
+        off();
+        reject(new Error("Queued turns timed out"));
+      }, 10000);
       const off = window.modera.runs.onEvent((event) => {
         if (event.sessionId !== queuedChat.id) return;
-        if (event.type === "run.failed") { clearTimeout(timer); off(); reject(new Error(event.message)); }
+        if (event.type === "run.failed") {
+          clearTimeout(timer);
+          off();
+          reject(new Error(event.message));
+        }
         if (event.type === "run.completed") {
           answers.push(event.message.content);
-          if (answers.length === 2) { clearTimeout(timer); off(); resolve(answers); }
+          if (answers.length === 2) {
+            clearTimeout(timer);
+            off();
+            resolve(answers);
+          }
         }
       });
     });
     const queuedStart = await window.modera.runs.start({
-      sessionId: queuedChat.id, projectId: "default", content: "queue-first",
-      attachmentIds: [image.id], selection: {
-        profileId: profile.id, model: profile.models[0],
-        reasoningEffort: "none", cliReasoning: "deep-mode",
+      sessionId: queuedChat.id,
+      projectId: "default",
+      content: "queue-first",
+      attachmentIds: [image.id],
+      selection: {
+        profileId: profile.id,
+        model: profile.models[0],
+        reasoningEffort: "none",
+        cliReasoning: "deep-mode",
       },
     });
     if (!queuedStart.ok) throw new Error(queuedStart.error.message);
     const queued = await window.modera.runs.enqueue({
-      runId: queuedStart.value.runId, sessionId: queuedChat.id,
-      projectId: "default", content: "queue-second", attachmentIds: [image.id],
+      runId: queuedStart.value.runId,
+      sessionId: queuedChat.id,
+      projectId: "default",
+      content: "queue-second",
+      attachmentIds: [image.id],
     });
     if (!queued.ok) throw new Error(queued.error.message);
     const queuedAnswers = await queuedCompletions;
-    const queuedSaved = await window.modera.conversations.get(queuedChat.id).then((result) => result.value);
-    const saved = await window.modera.conversations.get(chat.id).then((result) => result.value);
+    const queuedSaved = await window.modera.conversations
+      .get(queuedChat.id)
+      .then((result) => result.value);
+    const saved = await window.modera.conversations
+      .get(chat.id)
+      .then((result) => result.value);
     return {
       first,
       second,
       toolCount: saved.messages.filter((m) => m.role === "tool").length,
       queuedAnswers,
-      queuedUsers: queuedSaved.messages.filter((m) => m.role === "user").map((m) => m.content),
+      queuedUsers: queuedSaved.messages
+        .filter((m) => m.role === "user")
+        .map((m) => m.content),
       native:
         profile.modelConfigurations[profile.models[0]].cliReasoningOptions,
       efforts: profile.modelConfigurations[profile.models[0]].reasoningEfforts,

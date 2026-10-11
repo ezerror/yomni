@@ -7,7 +7,8 @@
 .desktop-appearance.theme-plugin-active .brand-mark,
 .desktop-appearance.theme-plugin-active .project-row.active,
 .desktop-appearance.theme-plugin-active .conversation.active,
-.desktop-appearance.theme-plugin-active .mu-animated-sidebar-item[aria-current="page"] {
+.desktop-appearance.theme-plugin-active
+  .mu-animated-sidebar-item[aria-current="page"] {
   background: var(--mu-theme-sidebar-active, var(--mu-soft));
   border-color: var(--mu-line);
 }
@@ -20,13 +21,41 @@
 }
 .desktop-appearance.theme-plugin-active .workspace {
   background-color: var(--mu-page);
-  background-image: linear-gradient(color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 58%, transparent), color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 72%, transparent)), var(--mu-theme-chat-image, none);
+  background-image:
+    linear-gradient(
+      color-mix(
+        in srgb,
+        var(--mu-theme-chat-tint, var(--mu-page)) 58%,
+        transparent
+      ),
+      color-mix(
+        in srgb,
+        var(--mu-theme-chat-tint, var(--mu-page)) 72%,
+        transparent
+      )
+    ),
+    var(--mu-theme-chat-image, none);
   background-size: cover;
   background-position: center;
 }
-.desktop-appearance.theme-plugin-active .workspace > .messages { background: transparent; }
+.desktop-appearance.theme-plugin-active .workspace > .messages {
+  background: transparent;
+}
 :root[data-theme="dark"] .desktop-appearance.theme-plugin-active .workspace {
-  background-image: linear-gradient(color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 86%, transparent), color-mix(in srgb, var(--mu-theme-chat-tint, var(--mu-page)) 92%, transparent)), var(--mu-theme-chat-image, none);
+  background-image:
+    linear-gradient(
+      color-mix(
+        in srgb,
+        var(--mu-theme-chat-tint, var(--mu-page)) 86%,
+        transparent
+      ),
+      color-mix(
+        in srgb,
+        var(--mu-theme-chat-tint, var(--mu-page)) 92%,
+        transparent
+      )
+    ),
+    var(--mu-theme-chat-image, none);
 }
 .desktop-appearance.theme-plugin-active .workspace .composer,
 .desktop-appearance.theme-plugin-active .workspace .mu-prompt-input {
@@ -55,9 +84,13 @@
   background: var(--mu-theme-tool, var(--mu-card));
   border-color: var(--mu-line);
 }
-.desktop-appearance.theme-plugin-active .tool-node .tool-node-detail { border-radius: var(--mu-theme-radius, 12px); }
+.desktop-appearance.theme-plugin-active .tool-node .tool-node-detail {
+  border-radius: var(--mu-theme-radius, 12px);
+}
 .desktop-appearance.theme-plugin-active .desktop-settings-ui,
-.desktop-appearance.theme-plugin-active .desktop-settings-ui > .mu-settings-workspace,
+.desktop-appearance.theme-plugin-active
+  .desktop-settings-ui
+  > .mu-settings-workspace,
 .desktop-appearance.theme-plugin-active .settings-workspace {
   background: var(--mu-theme-settings, var(--mu-page));
 }
@@ -69,5 +102,7 @@
   border-radius: var(--mu-theme-radius, 12px);
 }
 @media (prefers-reduced-motion: reduce) {
-  .desktop-appearance.theme-plugin-active .workspace { background-attachment: scroll; }
+  .desktop-appearance.theme-plugin-active .workspace {
+    background-attachment: scroll;
+  }
 }

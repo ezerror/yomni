@@ -1,4 +1,8 @@
-import { localizeMetadata, type PluginCommandDescriptor, type PluginUiDescriptor } from "@modera/contracts";
+import {
+  localizeMetadata,
+  type PluginCommandDescriptor,
+  type PluginUiDescriptor,
+} from "@modera/contracts";
 
 export type CommandKind = "action" | "navigation" | "help";
 export interface HostCommand {
@@ -22,15 +26,40 @@ export function collectCommands(input: {
   openPanel: (id: string, title: string) => void;
 }): HostCommand[] {
   const zh = input.language.startsWith("zh");
-  const open = (title: string) => zh ? `打开${title}` : `Open ${title}`;
-  const workbenches = input.workbenches.filter(item => item.slot === "workbench" && item.workbench).map(item => {
-    const title = localizeMetadata(item.workbench!, input.language).title;
-    return { id: `host.workbench.${item.id}`, title: open(title), category: zh ? "工作台" : "Workbenches", keywords: [title, item.id, item.owner], kind: "navigation" as const, run: () => input.openWorkbench(item.id) };
-  });
-  const panels = input.panels.filter(item => item.slot === "panel" && item.launcher).map(item => {
-    const title = localizeMetadata(item.launcher!, input.language).title;
-    return { id: `host.panel.${item.id}`, title: open(title), category: zh ? "面板" : "Panels", keywords: [title, item.id, item.owner], kind: "navigation" as const, run: () => input.openPanel(item.id, title) };
-  });
-  const actions = input.pluginCommands.map(item => ({ id: item.id, title: item.title, category: item.category ?? item.owner, keywords: item.keywords, kind: item.kind ?? "action" as const, run: () => input.runPlugin(item.id) }));
+  const open = (title: string) => (zh ? `打开${title}` : `Open ${title}`);
+  const workbenches = input.workbenches
+    .filter((item) => item.slot === "workbench" && item.workbench)
+    .map((item) => {
+      const title = localizeMetadata(item.workbench!, input.language).title;
+      return {
+        id: `host.workbench.${item.id}`,
+        title: open(title),
+        category: zh ? "工作台" : "Workbenches",
+        keywords: [title, item.id, item.owner],
+        kind: "navigation" as const,
+        run: () => input.openWorkbench(item.id),
+      };
+    });
+  const panels = input.panels
+    .filter((item) => item.slot === "panel" && item.launcher)
+    .map((item) => {
+      const title = localizeMetadata(item.launcher!, input.language).title;
+      return {
+        id: `host.panel.${item.id}`,
+        title: open(title),
+        category: zh ? "面板" : "Panels",
+        keywords: [title, item.id, item.owner],
+        kind: "navigation" as const,
+        run: () => input.openPanel(item.id, title),
+      };
+    });
+  const actions = input.pluginCommands.map((item) => ({
+    id: item.id,
+    title: item.title,
+    category: item.category ?? item.owner,
+    keywords: item.keywords,
+    kind: item.kind ?? ("action" as const),
+    run: () => input.runPlugin(item.id),
+  }));
   return [...input.builtins, ...workbenches, ...panels, ...actions];
 }

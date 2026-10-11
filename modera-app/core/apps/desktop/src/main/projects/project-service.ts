@@ -24,11 +24,29 @@ export interface WorkspaceDirectoryPort {
 /** Owns the project catalog only. Removing a record never removes user files. */
 export class ProjectService {
   /** Virtual navigation scope, not a shared execution workspace. */
-  private get independent(): Project { return { id: "independent", name: "独立对话", source: "builtin", path: join(dirname(this.defaultPath), "conversation-workspaces") }; }
+  private get independent(): Project {
+    return {
+      id: "independent",
+      name: "独立对话",
+      source: "builtin",
+      path: join(
+        dirname(
+          this.state.items.find((item) => item.id === "default")?.path ??
+            this.defaultPath,
+        ),
+        "conversation-workspaces",
+      ),
+    };
+  }
   workspacePath(id: string, sessionId?: string): string | undefined {
     if (id !== "independent") return this.get(id).path;
     if (!sessionId) return undefined;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) throw new Error("Invalid independent conversation ID");
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        sessionId,
+      )
+    )
+      throw new Error("Invalid independent conversation ID");
     return join(this.independent.path, sessionId);
   }
   async ensureWorkspace(id: string, sessionId: string): Promise<string> {
@@ -61,7 +79,8 @@ export class ProjectService {
       ...loaded,
       pendingPluginCleanupIds: Array.isArray(loaded.pendingPluginCleanupIds)
         ? loaded.pendingPluginCleanupIds.filter(
-            (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 80,
+            (id): id is string =>
+              typeof id === "string" && id.length > 0 && id.length <= 80,
           )
         : [],
     };
@@ -69,7 +88,10 @@ export class ProjectService {
   }
 
   snapshot(): ProjectSnapshot {
-    return structuredClone({ activeId: this.state.activeId, items: this.state.items });
+    return structuredClone({
+      activeId: this.state.activeId,
+      items: this.state.items,
+    });
   }
   pendingPluginCleanupIds(): readonly string[] {
     return [...(this.state.pendingPluginCleanupIds ?? [])];
@@ -120,7 +142,8 @@ export class ProjectService {
     });
   }
   rename(id: string, name: string): Promise<void> {
-    if (id === "independent") throw new Error("Independent conversation scope cannot be renamed");
+    if (id === "independent")
+      throw new Error("Independent conversation scope cannot be renamed");
     const title = this.name(name);
     return this.update((state) => {
       this.get(id);
@@ -141,7 +164,9 @@ export class ProjectService {
   markPluginCleanupDone(id: string): Promise<void> {
     return this.update((state) => ({
       ...state,
-      pendingPluginCleanupIds: (state.pendingPluginCleanupIds ?? []).filter((item) => item !== id),
+      pendingPluginCleanupIds: (state.pendingPluginCleanupIds ?? []).filter(
+        (item) => item !== id,
+      ),
     }));
   }
   private removeProject(id: string, queueCleanup: boolean): Promise<void> {
@@ -158,7 +183,11 @@ export class ProjectService {
         activeId: state.activeId === id ? "default" : state.activeId,
         items: state.items.filter((item) => item.id !== id),
         ...(queueCleanup
-          ? { pendingPluginCleanupIds: [...new Set([...(state.pendingPluginCleanupIds ?? []), id])] }
+          ? {
+              pendingPluginCleanupIds: [
+                ...new Set([...(state.pendingPluginCleanupIds ?? []), id]),
+              ],
+            }
           : {}),
       };
     });

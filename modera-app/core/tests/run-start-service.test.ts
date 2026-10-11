@@ -17,7 +17,11 @@ const user = {
   createdAt: new Date(0).toISOString(),
 } satisfies ChatMessage;
 
-function harness(workspacePath = () => "D:/workspace", canStartIndependent: (owner: string, projectId: string) => boolean = () => false) {
+function harness(
+  workspacePath = () => "D:/workspace",
+  canStartIndependent: (owner: string, projectId: string) => boolean = () =>
+    false,
+) {
   const order: string[] = [];
   const registry = new RunRegistry();
   const conversations = {
@@ -79,7 +83,10 @@ describe("RunStartService", () => {
     const workspacePath = vi.fn(() => root);
     const { service, conversations } = harness(workspacePath);
     const preparing = service.prepare(input);
-    expect(workspacePath).toHaveBeenCalledWith(input.projectId, input.sessionId);
+    expect(workspacePath).toHaveBeenCalledWith(
+      input.projectId,
+      input.sessionId,
+    );
     expect(conversations.get).not.toHaveBeenCalled();
     root = "D:/projects/two";
     expect((await preparing).workspacePath).toBe("D:/projects/one");
@@ -88,43 +95,78 @@ describe("RunStartService", () => {
   it("uses a canvas-selected directory for this run", async () => {
     const workspacePath = vi.fn(() => "D:/project");
     const { service } = harness(workspacePath);
-    const prepared = await service.prepare({ ...input, workspacePath: "D:/canvas-folder" });
+    const prepared = await service.prepare({
+      ...input,
+      workspacePath: "D:/canvas-folder",
+    });
     expect(prepared.workspacePath).toBe("D:/canvas-folder");
     expect(workspacePath).not.toHaveBeenCalled();
   });
 
   it("rejects direct execution for a non-Agent model", async () => {
     const { service } = harness();
-    await expect(service.prepare({ ...input, workspaceGuard: "allow" })).rejects.toThrow("Agent model");
+    await expect(
+      service.prepare({ ...input, workspaceGuard: "allow" }),
+    ).rejects.toThrow("Agent model");
   });
 
-  it.each(["model", "persistence", "confirmation"])("rechecks the independent task owner's authorization after %s work", async boundary => {
-    let enabled = true;
-    const authorize = vi.fn(() => enabled);
-    const { service, conversations, inputs, registry } = harness(undefined, authorize);
-    const current = {
-      projectId: input.projectId,
-      scheduledSource: { owner: "board", taskId: "task", workbenchId: "board.workbench", projectId: "authorization-project", conversationMode: "native" },
-      delegateExecution: { prompt: "Role", toolIds: ["read"], selection: input.selection, limits: { maxSteps: 3, maxTokens: 1000, maxDurationMs: 30000 } },
-    };
-    conversations.get.mockResolvedValue(current as never);
-    if (boundary === "model") inputs.prepare.mockImplementationOnce(async () => {
-      enabled = false;
-      return { profile: { enabled: true, connection: undefined }, attachments: [] };
-    });
-    if (boundary === "persistence") conversations.beginRun.mockImplementationOnce(async (_session, _project, message, run) => {
-      enabled = false;
-      return { messages: [message], run };
-    });
-    if (boundary === "confirmation") conversations.get.mockResolvedValueOnce(current as never).mockImplementationOnce(async () => {
-      enabled = false;
-      return current;
-    });
-    await expect(service.prepare(input)).rejects.toThrow("unavailable in this scope");
-    expect(authorize).toHaveBeenCalledWith("board", "authorization-project");
-    expect(registry.hasActiveSession(sessionId)).toBe(false);
-    if (boundary === "model") expect(conversations.beginRun).not.toHaveBeenCalled();
-  });
+  it.each(["model", "persistence", "confirmation"])(
+    "rechecks the independent task owner's authorization after %s work",
+    async (boundary) => {
+      let enabled = true;
+      const authorize = vi.fn(() => enabled);
+      const { service, conversations, inputs, registry } = harness(
+        undefined,
+        authorize,
+      );
+      const current = {
+        projectId: input.projectId,
+        scheduledSource: {
+          owner: "board",
+          taskId: "task",
+          workbenchId: "board.workbench",
+          projectId: "authorization-project",
+          conversationMode: "native",
+        },
+        delegateExecution: {
+          prompt: "Role",
+          toolIds: ["read"],
+          selection: input.selection,
+          limits: { maxSteps: 3, maxTokens: 1000, maxDurationMs: 30000 },
+        },
+      };
+      conversations.get.mockResolvedValue(current as never);
+      if (boundary === "model")
+        inputs.prepare.mockImplementationOnce(async () => {
+          enabled = false;
+          return {
+            profile: { enabled: true, connection: undefined },
+            attachments: [],
+          };
+        });
+      if (boundary === "persistence")
+        conversations.beginRun.mockImplementationOnce(
+          async (_session, _project, message, run) => {
+            enabled = false;
+            return { messages: [message], run };
+          },
+        );
+      if (boundary === "confirmation")
+        conversations.get
+          .mockResolvedValueOnce(current as never)
+          .mockImplementationOnce(async () => {
+            enabled = false;
+            return current;
+          });
+      await expect(service.prepare(input)).rejects.toThrow(
+        "unavailable in this scope",
+      );
+      expect(authorize).toHaveBeenCalledWith("board", "authorization-project");
+      expect(registry.hasActiveSession(sessionId)).toBe(false);
+      if (boundary === "model")
+        expect(conversations.beginRun).not.toHaveBeenCalled();
+    },
+  );
 
   it("confirms persistence before making a run active", async () => {
     const { service, conversations, checkpoints, registry, order } = harness();
@@ -152,7 +194,11 @@ describe("RunStartService", () => {
       sessionId,
       "project",
       expect.objectContaining({ role: "user", content: "question" }),
-      expect.objectContaining({ runId: result.runId, status: "starting", model: input.selection.model }),
+      expect.objectContaining({
+        runId: result.runId,
+        status: "starting",
+        model: input.selection.model,
+      }),
       undefined,
     );
   });
@@ -180,7 +226,9 @@ describe("RunStartService", () => {
 
   it("reconciles a saved start when the session disappears before execution", async () => {
     const { service, conversations, checkpoints, registry, live } = harness();
-    conversations.get.mockResolvedValueOnce({ projectId: "project" }).mockResolvedValueOnce(null as never);
+    conversations.get
+      .mockResolvedValueOnce({ projectId: "project" })
+      .mockResolvedValueOnce(null as never);
     await expect(service.prepare(input)).rejects.toThrow("对话已删除");
     expect(checkpoints.reconcileStart).toHaveBeenCalledTimes(2);
     expect(checkpoints.clearStart).not.toHaveBeenCalled();
@@ -190,11 +238,15 @@ describe("RunStartService", () => {
 
   it("does not start a run cancelled during session confirmation", async () => {
     const { service, conversations, checkpoints, registry, live } = harness();
-    conversations.get.mockResolvedValueOnce({ projectId: "project" }).mockImplementationOnce(async () => {
-      registry.cancelSession(sessionId);
-      return { projectId: "project" };
+    conversations.get
+      .mockResolvedValueOnce({ projectId: "project" })
+      .mockImplementationOnce(async () => {
+        registry.cancelSession(sessionId);
+        return { projectId: "project" };
+      });
+    await expect(service.prepare(input)).rejects.toMatchObject({
+      name: "AbortError",
     });
-    await expect(service.prepare(input)).rejects.toMatchObject({ name: "AbortError" });
     expect(checkpoints.reconcileStart).toHaveBeenCalledTimes(2);
     expect(checkpoints.clearStart).not.toHaveBeenCalled();
     expect(registry.hasActiveSession(sessionId)).toBe(false);

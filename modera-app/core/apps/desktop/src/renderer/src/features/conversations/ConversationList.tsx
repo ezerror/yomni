@@ -27,7 +27,10 @@ export interface ConversationListProps {
   readonly onArchiveView: (archived: boolean) => void;
   readonly onSelect: (id: SessionId) => void;
   readonly onUpdate: (id: SessionId, patch: ConversationPatch) => Promise<void>;
-  readonly onDelete: (id: SessionId, forgetDerivedData?: boolean) => Promise<void>;
+  readonly onDelete: (
+    id: SessionId,
+    forgetDerivedData?: boolean,
+  ) => Promise<void>;
 }
 
 export function ConversationList({
@@ -64,7 +67,13 @@ export function ConversationList({
     setEditing(null);
     setError("");
   }, [archived, showHidden, scopeLabel]);
-  const groups = groupConversations(items.filter(item => showHidden ? item.hidden === true : item.hidden !== true), archived, now);
+  const groups = groupConversations(
+    items.filter((item) =>
+      showHidden ? item.hidden === true : item.hidden !== true,
+    ),
+    archived,
+    now,
+  );
   const visibleIds = groups.flatMap((group) =>
     group.items.map((item) => item.id),
   );
@@ -134,7 +143,9 @@ export function ConversationList({
   }
   function act(item: ConversationSummary, action: ConversationAction): void {
     if (action === "hide") {
-      void onUpdate(item.id, { hidden: !item.hidden }).catch(cause => setError(String(cause)));
+      void onUpdate(item.id, { hidden: !item.hidden }).catch((cause) =>
+        setError(String(cause)),
+      );
       return;
     }
     if (action === "rename") {
@@ -158,7 +169,7 @@ export function ConversationList({
           }
           busy={busy}
           onArchiveView={() => onArchiveView(!archived)}
-          onHiddenView={() => setShowHidden(value => !value)}
+          onHiddenView={() => setShowHidden((value) => !value)}
           onSelectMode={() => {
             setEditing(null);
             setSelected(new Set());
@@ -173,75 +184,79 @@ export function ConversationList({
             archived ? "conversations.archived" : "navigation.conversations",
           )}
         >
-        {groups.map((group) => (
-          <section
-            key={group.key}
-            className="conversation-group"
-            aria-label={t(`conversations.${group.key}`)}
-          >
-            <h3>
-              {selecting && (
-                <input
-                  type="checkbox"
-                  disabled={busy}
-                  checked={group.items.every((item) => selected.has(item.id))}
-                  aria-label={t("conversations.selectGroup", {
-                    group: t(`conversations.${group.key}`),
-                  })}
-                  onChange={() => toggle(group.items.map((item) => item.id))}
+          {groups.map((group) => (
+            <section
+              key={group.key}
+              className="conversation-group"
+              aria-label={t(`conversations.${group.key}`)}
+            >
+              <h3>
+                {selecting && (
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={group.items.every((item) => selected.has(item.id))}
+                    aria-label={t("conversations.selectGroup", {
+                      group: t(`conversations.${group.key}`),
+                    })}
+                    onChange={() => toggle(group.items.map((item) => item.id))}
+                  />
+                )}
+                {t(`conversations.${group.key}`)}
+              </h3>
+              {group.items.map((item) => (
+                <ConversationRow
+                  projectLabel={projectLabels?.[item.projectId]}
+                  key={item.id}
+                  item={item}
+                  activity={activity[item.id]}
+                  background={background.tasks.filter(
+                    (task) => task.sessionId === item.id,
+                  )}
+                  backgroundFailures={background.failures.filter(
+                    (failure) => failure.sessionId === item.id,
+                  )}
+                  onDismissBackgroundFailure={background.dismiss}
+                  active={activeId === item.id}
+                  busy={busy}
+                  selecting={selecting}
+                  selected={selected.has(item.id)}
+                  editing={editing === item.id}
+                  onRename={(title) => onUpdate(item.id, { title })}
+                  onEndEdit={() =>
+                    setEditing((current) =>
+                      current === item.id ? null : current,
+                    )
+                  }
+                  onSelect={() =>
+                    selecting ? toggle([item.id]) : onSelect(item.id)
+                  }
+                  onAction={(action) => act(item, action)}
                 />
+              ))}
+            </section>
+          ))}
+          {!groups.length && (
+            <p className="conversation-empty">
+              {t(
+                archived ? "conversations.emptyArchive" : "conversations.empty",
               )}
-              {t(`conversations.${group.key}`)}
-            </h3>
-            {group.items.map((item) => (
-              <ConversationRow
-                projectLabel={projectLabels?.[item.projectId]}
-                key={item.id}
-                item={item}
-                activity={activity[item.id]}
-                background={background.tasks.filter(
-                  (task) => task.sessionId === item.id,
-                )}
-                backgroundFailures={background.failures.filter(
-                  (failure) => failure.sessionId === item.id,
-                )}
-                onDismissBackgroundFailure={background.dismiss}
-                active={activeId === item.id}
-                busy={busy}
-                selecting={selecting}
-                selected={selected.has(item.id)}
-                editing={editing === item.id}
-                onRename={(title) => onUpdate(item.id, { title })}
-                onEndEdit={() =>
-                  setEditing((current) =>
-                    current === item.id ? null : current,
-                  )
-                }
-                onSelect={() =>
-                  selecting ? toggle([item.id]) : onSelect(item.id)
-                }
-                onAction={(action) => act(item, action)}
-              />
-            ))}
-          </section>
-        ))}
-        {!groups.length && (
-          <p className="conversation-empty">
-            {t(archived ? "conversations.emptyArchive" : "conversations.empty")}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="run-error">
-            {error}
-          </p>
-        )}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="run-error">
+              {error}
+            </p>
+          )}
         </nav>
       </ChatSidebarSection>
       {deleting && (
         <ConversationDeleteDialog
           count={deleting.length}
           onClose={() => setDeleting(null)}
-          onConfirm={(forgetDerivedData) => perform(deleting, "delete", forgetDerivedData)}
+          onConfirm={(forgetDerivedData) =>
+            perform(deleting, "delete", forgetDerivedData)
+          }
         />
       )}
     </>

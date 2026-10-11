@@ -85,7 +85,9 @@ export class ClaudeRuntime implements AgentRuntime {
         const message = await channel.events.take(request.signal);
         if (message.type === "control_request") {
           if (message.request?.subtype === "can_use_tool") {
-            const allowed = request.workspaceGuard === "allow" || await this.ports.approve(message.request, request);
+            const allowed =
+              request.workspaceGuard === "allow" ||
+              (await this.ports.approve(message.request, request));
             request.signal.throwIfAborted();
             channel.reply(
               message.request_id,

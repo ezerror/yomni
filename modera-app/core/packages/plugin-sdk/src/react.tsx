@@ -13,8 +13,7 @@ import type {
 
 /** React is bundled with the plugin; this module never imports host renderer code. */
 export const frontend = (): PluginFrontendApi =>
-  (window as unknown as { moderaPlugin: PluginFrontendApi })
-    .moderaPlugin;
+  (window as unknown as { moderaPlugin: PluginFrontendApi }).moderaPlugin;
 export function mountPlugin(
   component: React.ReactNode,
   element = document.getElementById("root"),
@@ -58,8 +57,9 @@ export function usePluginSnapshot() {
     const unsubscribe = frontend().onChanged(() => {
       void refresh();
     });
-    const unsubscribeTheme = frontend().onThemeChanged(theme => {
-      if (alive) setSnapshot(current => current ? { ...current, theme } : current);
+    const unsubscribeTheme = frontend().onThemeChanged((theme) => {
+      if (alive)
+        setSnapshot((current) => (current ? { ...current, theme } : current));
     });
     return () => {
       alive = false;
@@ -119,4 +119,3 @@ export function Button(props: ButtonHTMLAttributes<HTMLButtonElement>) {
 
 export { settingsTokens, hostSettingsStyle } from "./settings-design";
 export { useSettings, settingsAction } from "./settings";
-

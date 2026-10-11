@@ -46,7 +46,21 @@ export function PluginApproval({
   return descriptor && view ? (
     <div className="plugin-approval">
       <strong>{view.title}</strong>
-      {descriptor.hostRenderer ? <HostToolRenderer descriptor={descriptor} snapshot={view.data} fallback={fallback} props={{ call: request.call, state: "running", title: view.title, locale: i18n.language.startsWith("zh") ? "zh" : "en", open: true, onOpenChange: () => {} }} /> : descriptor.frontend ? (
+      {descriptor.hostRenderer ? (
+        <HostToolRenderer
+          descriptor={descriptor}
+          snapshot={view.data}
+          fallback={fallback}
+          props={{
+            call: request.call,
+            state: "running",
+            title: view.title,
+            locale: i18n.language.startsWith("zh") ? "zh" : "en",
+            open: true,
+            onOpenChange: () => {},
+          }}
+        />
+      ) : descriptor.frontend ? (
         <PluginFrontend
           request={{
             id: descriptor.id,

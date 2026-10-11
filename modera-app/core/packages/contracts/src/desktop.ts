@@ -24,9 +24,7 @@ import type {
 export interface DesktopApi {
   readonly notifications: import("./notifications").NotificationsDesktopApi;
   readonly composer: {
-    list(
-      projectId: string,
-    ): Promise<
+    list(projectId: string): Promise<
       readonly (import("./composer").ComposerContributionDescriptor & {
         owner: string;
       })[]
@@ -42,12 +40,17 @@ export interface DesktopApi {
       | import("./composer").ComposerSearchResult
       | import("./composer").ComposerResolvedContext
       | readonly import("./composer").ComposerEdit[]
-      | { sessionId: string; runId: string } | undefined
+      | { sessionId: string; runId: string }
+      | undefined
     >;
     cancel(requestId: string): Promise<void>;
   };
   readonly attachments: {
-    localImage(projectId: string, sessionId: string, path: string): Promise<string | null>;
+    localImage(
+      projectId: string,
+      sessionId: string,
+      path: string,
+    ): Promise<string | null>;
     extract(id: string): Promise<import("./session").AttachmentExtraction>;
     resolve(
       ids: readonly string[],
@@ -103,15 +106,35 @@ export interface DesktopApi {
     uiList(
       projectId: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
-    commandList(projectId: string): Promise<readonly import("./plugins").PluginCommandDescriptor[]>;
-    commandExecute(input: { id: string; projectId: string; sessionId: string }): Promise<void>;
-    workbenches(projectId: string): Promise<readonly (import("./plugin-ui").PluginUiDescriptor & { readonly scopeProjectId: string })[]>;
+    commandList(
+      projectId: string,
+    ): Promise<readonly import("./plugins").PluginCommandDescriptor[]>;
+    commandExecute(input: {
+      id: string;
+      projectId: string;
+      sessionId: string;
+    }): Promise<void>;
+    workbenches(projectId: string): Promise<
+      readonly (import("./plugin-ui").PluginUiDescriptor & {
+        readonly scopeProjectId: string;
+      })[]
+    >;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,
     ): Promise<import("./plugin-ui").PluginUiView>;
-    roleTaskCatalog(request: import("./plugin-ui").PluginUiRequest): Promise<readonly { id: string; name: string; description: string }[]>;
-    startRoleTask(request: import("./plugin-ui").PluginUiRequest, input: Parameters<NonNullable<import("./plugin-ui").PluginUiContribution["roleTasks"]>["start"]>[0], draftBinding?: import("./plugin-surface").NativeComposerDraftBinding): Promise<import("./plugin-surface").NativeConversationReceipt>;
+    roleTaskCatalog(
+      request: import("./plugin-ui").PluginUiRequest,
+    ): Promise<readonly { id: string; name: string; description: string }[]>;
+    startRoleTask(
+      request: import("./plugin-ui").PluginUiRequest,
+      input: Parameters<
+        NonNullable<
+          import("./plugin-ui").PluginUiContribution["roleTasks"]
+        >["start"]
+      >[0],
+      draftBinding?: import("./plugin-surface").NativeComposerDraftBinding,
+    ): Promise<import("./plugin-surface").NativeConversationReceipt>;
     onUiChanged(
       listener: (event: import("./plugin-ui").PluginUiChange) => void,
     ): () => void;
@@ -188,10 +211,15 @@ export interface DesktopApi {
   readonly app: {
     getVersion(): Promise<string>;
     setTheme(theme: "system" | "light" | "dark"): Promise<void>;
-    onPluginThemeRequest(listener: (theme: "system" | "light" | "dark") => void): () => void;
+    onPluginThemeRequest(
+      listener: (theme: "system" | "light" | "dark") => void,
+    ): () => void;
   };
   readonly conversations: {
-    workspace(projectId: string, sessionId?: string): Promise<HostResult<import("./projects").ConversationWorkspace>>;
+    workspace(
+      projectId: string,
+      sessionId?: string,
+    ): Promise<HostResult<import("./projects").ConversationWorkspace>>;
     setBookmark(
       id: SessionId,
       projectId: string,
@@ -237,9 +265,17 @@ export interface DesktopApi {
     list(
       projectId: string,
     ): Promise<HostResult<readonly ConversationSummary[]>>;
-    search(projectIds: readonly string[], query: string): Promise<HostResult<readonly import("./session").ConversationSearchResult[]>>;
+    search(
+      projectIds: readonly string[],
+      query: string,
+    ): Promise<
+      HostResult<readonly import("./session").ConversationSearchResult[]>
+    >;
     /** Allocates an unsaved draft; the first user message commits it. */
-    create(projectId: string | null, options?: { hidden?: boolean }): Promise<HostResult<Conversation>>;
+    create(
+      projectId: string | null,
+      options?: { hidden?: boolean },
+    ): Promise<HostResult<Conversation>>;
     get(id: SessionId): Promise<HostResult<Conversation | null>>;
     update(
       id: SessionId,
@@ -313,7 +349,10 @@ export interface DesktopApi {
       attachmentIds?: readonly string[];
       timing?: "after-turn" | "steer";
     }): Promise<HostResult<void>>;
-    start(input: StartRunInput, draftBinding?: import("./plugin-surface").NativeComposerDraftBinding): Promise<HostResult<StartedRun>>;
+    start(
+      input: StartRunInput,
+      draftBinding?: import("./plugin-surface").NativeComposerDraftBinding,
+    ): Promise<HostResult<StartedRun>>;
     cancel(runId: RunId): Promise<HostResult<boolean>>;
     onEvent(listener: (event: RunEvent) => void): () => void;
   };

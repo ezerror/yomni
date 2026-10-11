@@ -194,11 +194,19 @@ it("downloads signed binary packages, never executes on install, and detects ass
 });
 it("classifies stale market selections and missing rollback versions", async () => {
   const { market } = await setup();
-  await expect(market.install("example.market", "a".repeat(64))).rejects.toMatchObject({
-    code: "CONFLICT", source: "plugin-market", retryable: true,
+  await expect(
+    market.install("example.market", "a".repeat(64)),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    source: "plugin-market",
+    retryable: true,
   });
-  await expect(market.rollback("example.market", "a".repeat(64))).rejects.toMatchObject({
-    code: "NOT_FOUND", source: "plugin-market", retryable: false,
+  await expect(
+    market.rollback("example.market", "a".repeat(64)),
+  ).rejects.toMatchObject({
+    code: "NOT_FOUND",
+    source: "plugin-market",
+    retryable: false,
   });
 });
 it("preserves settings on update, rollback and uninstall, and refuses replacement while active", async () => {
@@ -239,8 +247,9 @@ it("restores the previous exact-manifest grant when a package update fails", asy
     manifest: { version: "1.0.0" },
   });
   update(pack("1.1.0"));
-  vi.spyOn(service, "refresh")
-    .mockRejectedValueOnce(new Error("composition unavailable"));
+  vi.spyOn(service, "refresh").mockRejectedValueOnce(
+    new Error("composition unavailable"),
+  );
   await expect(install()).rejects.toThrow("composition unavailable");
   expect(service.list("p").plugins[0]).toMatchObject({
     granted: true,
@@ -325,7 +334,9 @@ it("enforces local package compatibility and bounded file counts", async () => {
     ),
   );
   await expect(market.importFile(path)).rejects.toMatchObject({
-    code: "INVALID_STATE", source: "plugin-market", retryable: false,
+    code: "INVALID_STATE",
+    source: "plugin-market",
+    retryable: false,
   });
   for (let i = 0; i < 4096; i++)
     (files as Record<string, string>)[`files/${i}`] = "";

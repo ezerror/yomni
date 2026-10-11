@@ -59,7 +59,11 @@ export class AccountStore {
     return this.mutate(async (rows) => {
       const current = rows.find((row) => row.id === id);
       if (!current) throw new Error("厂商账户不存在");
-      const updated = { ...current, ...patch, updatedAt: new Date().toISOString() };
+      const updated = {
+        ...current,
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      };
       await writeJson(
         this.path,
         rows.map((row) => (row.id === id ? updated : row)),

@@ -52,9 +52,9 @@ it("maps a sign-in vendor onto the models.dev provider that publishes it", () =>
   expect(catalogProviderFor("openai")).toBe("openai");
   // A gateway models.dev does not publish keeps its own key instead of guessing.
   expect(catalogProviderFor("radius")).toBe("radius");
-  expect(accountCatalogEntry([catalogEntry], "openai-codex", "gpt-6.1-sol")).toBe(
-    catalogEntry,
-  );
+  expect(
+    accountCatalogEntry([catalogEntry], "openai-codex", "gpt-6.1-sol"),
+  ).toBe(catalogEntry);
   expect(
     accountCatalogEntry([catalogEntry], "openai-codex", "gpt-5.3-codex-spark"),
   ).toBeUndefined();
@@ -70,7 +70,11 @@ it("opens a signed-in account with every served model selected and catalog facts
     });
     // pi-ai's generated baseline lags models.dev, so the two disagree on purpose.
     const newest = accountModel("gpt-6.1-sol", "GPT-6.1 Sol", 272_000);
-    const older = accountModel("gpt-5.3-codex-spark", "GPT-5.3 Codex Spark", 128_000);
+    const older = accountModel(
+      "gpt-5.3-codex-spark",
+      "GPT-5.3 Codex Spark",
+      128_000,
+    );
     const createModels = (credentials: CredentialStore) =>
       ({
         getProviders: () => [

@@ -30,7 +30,11 @@ async function load(refresh: boolean) {
       : window.modera.models.catalog());
     publish({ catalog, busy: false, error: "" });
     // Show cached metadata immediately; refresh stale facts without blocking editing.
-    if (!refresh && (!Number.isFinite(Date.parse(catalog.updatedAt)) || Date.now() - Date.parse(catalog.updatedAt) > 24 * 60 * 60 * 1000)) {
+    if (
+      !refresh &&
+      (!Number.isFinite(Date.parse(catalog.updatedAt)) ||
+        Date.now() - Date.parse(catalog.updatedAt) > 24 * 60 * 60 * 1000)
+    ) {
       void load(true);
     }
   } catch (cause) {

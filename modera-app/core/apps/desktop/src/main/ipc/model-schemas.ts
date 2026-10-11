@@ -53,7 +53,10 @@ export const saveModelProfileSchema = z.object({
     .refine((value) => /^https?:\/\//.test(value), "仅支持 HTTP(S) API 地址"),
   apiKey: z.string().max(10_000).optional(),
   defaultModel: z.string().trim().max(200),
-  availableModels: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
+  availableModels: z
+    .array(z.string().trim().min(1).max(200))
+    .max(500)
+    .optional(),
   models: z.array(z.string().max(200)).max(500),
 });
 

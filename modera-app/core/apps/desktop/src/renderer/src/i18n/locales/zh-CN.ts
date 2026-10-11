@@ -2,15 +2,20 @@ export const zhCN = {
   "conversation.addBookmark": "收藏消息",
   "conversation.moreActions": "更多消息操作",
   "conversation.deleteTurn": "删除所在轮次",
-  "conversation.deleteRecoveryWarning": "此对话有中断的工具记录。未保存的结果将标记为执行未知或尚未执行，不会重跑工具；所选轮次之外的恢复记录会保留。已产生的外部改动不会撤销。",
+  "conversation.deleteRecoveryWarning":
+    "此对话有中断的工具记录。未保存的结果将标记为执行未知或尚未执行，不会重跑工具；所选轮次之外的恢复记录会保留。已产生的外部改动不会撤销。",
   "conversation.deleteHistoryChanged": "对话内容已变化，请重新预览删除范围。",
-  "conversation.deleteRunUnresolved": "当前任务尚未结束或有待恢复的工具记录，请先完成任务或处理恢复状态。",
-  "conversation.deleteToolBoundary": "这些消息包含不完整或跨轮次的工具调用，无法安全删除。",
+  "conversation.deleteRunUnresolved":
+    "当前任务尚未结束或有待恢复的工具记录，请先完成任务或处理恢复状态。",
+  "conversation.deleteToolBoundary":
+    "这些消息包含不完整或跨轮次的工具调用，无法安全删除。",
   "conversation.deleteUnavailable": "对话或消息已不可用，请刷新后重试。",
-  "conversation.deleteFailed": "删除或后续清理未完成，请检查刷新后的对话。消息可能已删除，但附件清理仍待重试。",
+  "conversation.deleteFailed":
+    "删除或后续清理未完成，请检查刷新后的对话。消息可能已删除，但附件清理仍待重试。",
   "conversation.deleteTurnConfirm": "确认删除轮次",
   "conversation.confirmDeleteTurn": "确认删除这些消息",
-  "conversation.deleteTurnWarning": "将永久删除所在轮次的 {{count}} 条消息（用户问题及其回复），保留后续对话。这不会撤销工具已执行的操作，也不会清除插件记忆或运行日志。此操作不可撤销。",
+  "conversation.deleteTurnWarning":
+    "将永久删除所在轮次的 {{count}} 条消息（用户问题及其回复），保留后续对话。这不会撤销工具已执行的操作，也不会清除插件记忆或运行日志。此操作不可撤销。",
   "conversation.bookmarks": "消息书签",
   "conversation.noBookmarks": "还没有收藏消息，可在消息操作中添加。",
   "conversation.bookmarkUser": "我",
@@ -36,7 +41,8 @@ export const zhCN = {
   "conversation.steerInput": "调整方向",
   "queue.interrupting": "正在等待当前任务停止，随后执行选中的消息…",
   "queue.moveAllToDraft": "全部放回输入框",
-  "queue.copiedButNotCleared": "已保存到草稿，但队列未能清空。发送或重试前请核对两处内容。",
+  "queue.copiedButNotCleared":
+    "已保存到草稿，但队列未能清空。发送或重试前请核对两处内容。",
   "queue.startFailed": "启动失败，消息仍保留在队列",
   "queue.changed": "队列已变化或消息正在处理，请刷新后重试。",
   "queue.unavailable": "对话或排队消息已不可用；未保存的编辑仍保留在输入框中。",
@@ -163,7 +169,8 @@ export const zhCN = {
   "conversation.childUnavailable": "子智能体会话已不可用",
   "conversation.subagents": "子智能体会话",
   "conversation.parentConversation": "返回父会话",
-  "conversation.childManaged": "此子智能体会话由主智能体管理。可查看完整执行记录；请返回父会话继续任务。",
+  "conversation.childManaged":
+    "此子智能体会话由主智能体管理。可查看完整执行记录；请返回父会话继续任务。",
   "conversation.stopChild": "停止子智能体",
   "conversation.delegateStatus.starting": "启动中",
   "conversation.delegateStatus.running": "运行中",
@@ -238,7 +245,8 @@ export const zhCN = {
   "plugins.globalManaged": "全局管理",
   "plugins.enableGlobalConfirm": "全局启用“{{name}}”？",
   "plugins.disableGlobalConfirm": "全局停用“{{name}}”？",
-  "plugins.globalChangeDescription": "这是全局插件。此修改会影响所有项目，而不仅是当前项目。",
+  "plugins.globalChangeDescription":
+    "这是全局插件。此修改会影响所有项目，而不仅是当前项目。",
   "plugins.globalChangeCancel": "取消",
   "plugins.enableGlobalAction": "全局启用",
   "plugins.disableGlobalAction": "全局停用",

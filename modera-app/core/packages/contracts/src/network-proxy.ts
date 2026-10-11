@@ -19,8 +19,7 @@ export const NETWORK_PROXY_SCHEMES = [
 ] as const;
 export type NetworkProxyScheme = (typeof NETWORK_PROXY_SCHEMES)[number];
 
-export const DEFAULT_NETWORK_PROXY_BYPASS =
-  "localhost,127.0.0.1,::1,<local>";
+export const DEFAULT_NETWORK_PROXY_BYPASS = "localhost,127.0.0.1,::1,<local>";
 
 export const PROXY_ENV_KEYS = [
   "HTTP_PROXY",
@@ -74,8 +73,7 @@ export function normalizeNetworkProxy(value: unknown): NetworkProxySettings {
   const mode = isNetworkProxyMode(record?.mode) ? record.mode : "system";
   const parsed =
     typeof record?.url === "string" ? parseProxyUrl(record.url) : null;
-  const bypass =
-    typeof record?.bypass === "string" ? record.bypass.trim() : "";
+  const bypass = typeof record?.bypass === "string" ? record.bypass.trim() : "";
   const settings: NetworkProxySettings = { mode };
   if (parsed?.ok) settings.url = parsed.value.href;
   else if (typeof record?.url === "string" && record.url.trim()) {
@@ -91,8 +89,7 @@ export function effectiveProxyBypass(settings: NetworkProxySettings): string {
 }
 
 export type ParseProxyUrlResult =
-  | { ok: true; value: ParsedProxyUrl }
-  | { ok: false; error: string };
+  { ok: true; value: ParsedProxyUrl } | { ok: false; error: string };
 
 export function parseProxyUrl(raw: string): ParseProxyUrlResult {
   const trimmed = raw.trim();
@@ -125,11 +122,7 @@ export function parseProxyUrl(raw: string): ParseProxyUrlResult {
   let port: number | null = null;
   if (url.port) {
     const parsedPort = Number(url.port);
-    if (
-      !Number.isInteger(parsedPort) ||
-      parsedPort < 1 ||
-      parsedPort > 65535
-    ) {
+    if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
       return { ok: false, error: "proxy port must be between 1 and 65535" };
     }
     port = parsedPort;
@@ -316,7 +309,8 @@ export function stripProxyEnv(env: ProxyEnvMap): ProxyEnvMap {
 export function redactProxyUrl(raw: string): string {
   const parsed = parseProxyUrl(raw);
   if (!parsed.ok) return raw;
-  if (!parsed.value.username && !parsed.value.password) return parsed.value.href;
+  if (!parsed.value.username && !parsed.value.password)
+    return parsed.value.href;
   return formatProxyHref({
     scheme: parsed.value.scheme,
     host: parsed.value.host,
@@ -329,7 +323,7 @@ export function redactProxyUrl(raw: string): string {
 /** What the renderer and IPC surface see. */
 export interface NetworkProxySnapshot {
   readonly settings: NetworkProxySettings;
-  readonly platform: NodeJS.Platform | string;
+  readonly platform: string;
 }
 
 export interface NetworkProxyTestResult {

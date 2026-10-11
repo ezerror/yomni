@@ -1,8 +1,5 @@
 import { z } from "zod";
-import type {
-  PluginConfigField,
-  PluginConfigValues,
-} from "@modera/contracts";
+import type { PluginConfigField, PluginConfigValues } from "@modera/contracts";
 import { validateConfig } from "./config";
 
 /**
@@ -50,10 +47,20 @@ const documentSchema = z
         z.string().min(1).max(80),
         z
           .object({
-            services: z.record(z.string().min(1).max(120), z.record(
-              z.string().regex(/^[a-z][a-zA-Z0-9_]{0,63}$/),
-              z.object({ provider: z.string().min(1).max(120), service: z.string().min(1).max(200) }).strict(),
-            )).optional(),
+            services: z
+              .record(
+                z.string().min(1).max(120),
+                z.record(
+                  z.string().regex(/^[a-z][a-zA-Z0-9_]{0,63}$/),
+                  z
+                    .object({
+                      provider: z.string().min(1).max(120),
+                      service: z.string().min(1).max(200),
+                    })
+                    .strict(),
+                ),
+              )
+              .optional(),
             plugins: z
               .record(z.string().min(1).max(120), entrySchema)
               .optional(),
@@ -152,7 +159,9 @@ export function resolveComposition(input: {
   /** Plugins whose exact manifest the user has already confirmed. */
   granted?: ReadonlySet<string>;
   /** Config field definitions per plugin, used to validate resolved values. */
-  fields?: Readonly<Record<string, Readonly<Record<string, PluginConfigField>>>>;
+  fields?: Readonly<
+    Record<string, Readonly<Record<string, PluginConfigField>>>
+  >;
   activationScopes?: Readonly<Record<string, "global" | "scoped" | undefined>>;
 }): ResolvedComposition {
   const granted = input.granted ?? new Set<string>();
@@ -160,18 +169,25 @@ export function resolveComposition(input: {
   const enabledStacks = new Map<string, Stack<boolean>[]>();
   const configStacks = new Map<string, Map<string, Stack<unknown>[]>>();
   const named = new Set<string>();
-  const serviceBindings: Record<string, Record<string, import("@modera/contracts").ServiceBinding>> = Object.create(null);
+  const serviceBindings: Record<
+    string,
+    Record<string, import("@modera/contracts").ServiceBinding>
+  > = Object.create(null);
 
   for (const layer of input.layers) {
     if (layer.error) continue;
     const bindings = layer.document?.profiles?.[input.profile]?.services ?? {};
     if (layer.level === "project" && Object.keys(bindings).length) {
-      warnings.push({ level: layer.level, message: "Service bindings are machine-wide; project bindings are ignored" });
-    } else for (const [consumer, values] of Object.entries(bindings)) {
-      serviceBindings[consumer] = { ...serviceBindings[consumer], ...values };
-    }
-    const declared =
-      layer.document?.profiles?.[input.profile]?.plugins ?? {};
+      warnings.push({
+        level: layer.level,
+        message:
+          "Service bindings are machine-wide; project bindings are ignored",
+      });
+    } else
+      for (const [consumer, values] of Object.entries(bindings)) {
+        serviceBindings[consumer] = { ...serviceBindings[consumer], ...values };
+      }
+    const declared = layer.document?.profiles?.[input.profile]?.plugins ?? {};
     const ids = new Set([
       ...Object.keys(declared),
       ...Object.keys(layer.config ?? {}),
@@ -180,8 +196,14 @@ export function resolveComposition(input: {
       named.add(id);
       const entry = declared[id];
       if (entry?.enabled !== undefined) {
-        if (layer.level === "project" && input.activationScopes?.[id] === "global") {
-          warnings.push({ level: layer.level, message: `"${id}" is globally managed; project enablement is ignored` });
+        if (
+          layer.level === "project" &&
+          input.activationScopes?.[id] === "global"
+        ) {
+          warnings.push({
+            level: layer.level,
+            message: `"${id}" is globally managed; project enablement is ignored`,
+          });
         } else if (entry.enabled === null) {
           revoke(enabledStacks.get(id) ?? [], layer.level);
         } else if (
@@ -302,7 +324,9 @@ export function requestedPlugins(
 /** Deterministic YAML-friendly view of a resolved composition, for `dump`. */
 export function dumpComposition(resolved: ResolvedComposition): unknown {
   return {
-    ...(resolved.serviceBindings ? { serviceBindings: resolved.serviceBindings } : {}),
+    ...(resolved.serviceBindings
+      ? { serviceBindings: resolved.serviceBindings }
+      : {}),
     profile: resolved.profile,
     layers: resolved.layers,
     plugins: Object.fromEntries(

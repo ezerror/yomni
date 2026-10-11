@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { RunId, SessionEvent, SessionId } from "@modera/contracts";
-import { SessionEventJournal, type SessionEventStore } from "@modera/agent-host";
+import {
+  SessionEventJournal,
+  type SessionEventStore,
+} from "@modera/agent-host";
 
 class MemoryEventStore implements SessionEventStore {
   reads = 0;

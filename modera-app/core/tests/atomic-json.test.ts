@@ -13,7 +13,11 @@ import { writeJson } from "../apps/desktop/src/main/infrastructure/atomic-json";
 import { setLayerEnabled } from "../apps/desktop/src/main/plugins/composition-store";
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...actual, readFile: vi.fn(actual.readFile), rename: vi.fn(actual.rename) };
+  return {
+    ...actual,
+    readFile: vi.fn(actual.readFile),
+    rename: vi.fn(actual.rename),
+  };
 });
 it("retries transient Windows replacement conflicts without deleting the old file", async () => {
   const root = await mkdtemp(join(tmpdir(), "df-json-retry-"));
@@ -66,13 +70,15 @@ it("preserves the previous composition layer when replacement fails", async () =
   const root = await mkdtemp(join(tmpdir(), "modera-layer-fail-"));
   try {
     const path = join(root, "config.yml");
-    const original = "# user comment\nversion: 1\nprofiles:\n  default:\n    plugins:\n      example.plugin:\n        enabled: true\n";
+    const original =
+      "# user comment\nversion: 1\nprofiles:\n  default:\n    plugins:\n      example.plugin:\n        enabled: true\n";
     await writeFile(path, original);
     vi.mocked(rename).mockRejectedValue(
       Object.assign(new Error("denied"), { code: "EACCES" }),
     );
-    await expect(setLayerEnabled(path, "default", "example.plugin", false))
-      .rejects.toThrow("denied");
+    await expect(
+      setLayerEnabled(path, "default", "example.plugin", false),
+    ).rejects.toThrow("denied");
     expect(await readFile(path, "utf8")).toBe(original);
     expect(await readdir(root)).toEqual(["config.yml"]);
   } finally {
@@ -94,8 +100,9 @@ it("does not overwrite an existing composition layer when reading it fails", asy
     vi.mocked(readFile).mockRejectedValueOnce(
       Object.assign(new Error("read denied"), { code: "EACCES" }),
     );
-    await expect(setLayerEnabled(path, "default", "example.plugin", false))
-      .rejects.toThrow("read denied");
+    await expect(
+      setLayerEnabled(path, "default", "example.plugin", false),
+    ).rejects.toThrow("read denied");
     expect(await readFile(path, "utf8")).toBe(original);
     expect(await readdir(root)).toEqual(["config.yml"]);
   } finally {
@@ -108,8 +115,9 @@ it("does not rewrite a malformed composition layer", async () => {
     const path = join(root, "config.yml");
     const original = "# keep this user configuration\nprofiles: [\n";
     await writeFile(path, original);
-    await expect(setLayerEnabled(path, "default", "example.plugin", false))
-      .rejects.toThrow("Invalid composition layer");
+    await expect(
+      setLayerEnabled(path, "default", "example.plugin", false),
+    ).rejects.toThrow("Invalid composition layer");
     expect(await readFile(path, "utf8")).toBe(original);
     expect(await readdir(root)).toEqual(["config.yml"]);
   } finally {

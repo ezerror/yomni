@@ -36,25 +36,37 @@ export function ToolApprovals({
   return (
     <>
       {current && (
-        <AgentToolApproval regionRef={region} title={t("tools.approval")} warning={t("tools.inlineWarning")} tool={label(current.call.name, current.title)} busy={busy}
-          onApprove={() => void resolve(current.id, true)} onDeny={() => void resolve(current.id, false)}
-          {...(current.rememberScope ? { onAlwaysApprove: () => void resolve(current.id, true, true), alwaysLabel: t("tools.allowAlways") } : {})}>
-            <PluginApproval
-              key={current.id}
-              request={current}
-              fallback={
-                <>
-                  <label>{t("tools.arguments")}</label>
-                  <pre>{JSON.stringify(current.call.input, null, 2)}</pre>
-                </>
+        <AgentToolApproval
+          regionRef={region}
+          title={t("tools.approval")}
+          warning={t("tools.inlineWarning")}
+          tool={label(current.call.name, current.title)}
+          busy={busy}
+          onApprove={() => void resolve(current.id, true)}
+          onDeny={() => void resolve(current.id, false)}
+          {...(current.rememberScope
+            ? {
+                onAlwaysApprove: () => void resolve(current.id, true, true),
+                alwaysLabel: t("tools.allowAlways"),
               }
-            />
-            {error && <p role="alert">{error}</p>}
-            {current.rememberScope && (
-              <p className="approval-scope">
-                {t(`tools.remember.${current.rememberScope}`)}
-              </p>
-            )}
+            : {})}
+        >
+          <PluginApproval
+            key={current.id}
+            request={current}
+            fallback={
+              <>
+                <label>{t("tools.arguments")}</label>
+                <pre>{JSON.stringify(current.call.input, null, 2)}</pre>
+              </>
+            }
+          />
+          {error && <p role="alert">{error}</p>}
+          {current.rememberScope && (
+            <p className="approval-scope">
+              {t(`tools.remember.${current.rememberScope}`)}
+            </p>
+          )}
         </AgentToolApproval>
       )}
       {!!otherCount && (

@@ -21,7 +21,11 @@ import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { SettingsPage } from "@modera/ui/settings";
-import { pluginApi, pluginMarketApi, pluginRevisionApi } from "../../../app/plugin-api";
+import {
+  pluginApi,
+  pluginMarketApi,
+  pluginRevisionApi,
+} from "../../../app/plugin-api";
 
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
@@ -85,7 +89,10 @@ function InstalledPluginsPage({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
-  const [globalChange, setGlobalChange] = useState<{ id: string; enabled: boolean } | null>(null);
+  const [globalChange, setGlobalChange] = useState<{
+    id: string;
+    enabled: boolean;
+  } | null>(null);
   const [trust, setTrust] = useState<{
     token: string;
     manifest: PluginManifest;
@@ -109,8 +116,7 @@ function InstalledPluginsPage({
           next,
         );
         setTrust({ ...confirmation, projectId: target, enabled: next });
-      } else
-        await pluginApi.setEnabled(item.manifest.id, target, next);
+      } else await pluginApi.setEnabled(item.manifest.id, target, next);
     });
   const [selected, setSelected] = useState<{
     kind: "plugin" | "mcp";
@@ -125,9 +131,17 @@ function InstalledPluginsPage({
       setGlobalChange({ id: item.manifest.id, enabled: !enabled(item) });
       return;
     }
-    change(item, scope === "global" || item.manifest.activationScope === "global" ? null : projectId, !enabled(item));
+    change(
+      item,
+      scope === "global" || item.manifest.activationScope === "global"
+        ? null
+        : projectId,
+      !enabled(item),
+    );
   };
-  const globalChangeItem = snapshot.plugins.find(item => item.manifest.id === globalChange?.id);
+  const globalChangeItem = snapshot.plugins.find(
+    (item) => item.manifest.id === globalChange?.id,
+  );
   const remove = (id: string) => {
     if (snapshot.plugins.some((item) => item.manifest.id === id)) {
       setUninstallId(id);
@@ -174,42 +188,103 @@ function InstalledPluginsPage({
       className="extension-manager"
       title={t("plugins.title")}
       description={t("extensions.subtitle")}
-      actions={!detail && !selected ? <div className="extension-add">
-        <Button variant="primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-          {t("extensions.add")}<ChevronDown size={14} />
-        </Button>
-        {adding && <div className="extension-add-menu">
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginMarketApi.importPackage()); }}>
-            {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
-          </Button>
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginApi.importDirectory()); }}>
-            {t("plugins.import")}
-          </Button>
-          <Button variant="quiet" onClick={() => { setAdding(false); void perform(() => pluginApi.importSkill()); }}>
-            {t("extensions.importSkill")}
-          </Button>
-          <Button variant="quiet" onClick={() => { setAdding(false); setSelected({ kind: "mcp", id: "new" }); }}>
-            {t("extensions.addMcp")}
-          </Button>
-        </div>}
-      </div> : undefined}
+      actions={
+        !detail && !selected ? (
+          <div className="extension-add">
+            <Button
+              variant="primary"
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              {t("extensions.add")}
+              <ChevronDown size={14} />
+            </Button>
+            {adding && (
+              <div className="extension-add-menu">
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setAdding(false);
+                    void perform(() => pluginMarketApi.importPackage());
+                  }}
+                >
+                  {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
+                </Button>
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setAdding(false);
+                    void perform(() => pluginApi.importDirectory());
+                  }}
+                >
+                  {t("plugins.import")}
+                </Button>
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setAdding(false);
+                    void perform(() => pluginApi.importSkill());
+                  }}
+                >
+                  {t("extensions.importSkill")}
+                </Button>
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setAdding(false);
+                    setSelected({ kind: "mcp", id: "new" });
+                  }}
+                >
+                  {t("extensions.addMcp")}
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : undefined
+      }
     >
-      {globalChange && globalChangeItem && <Dialog
-        open
-        onOpenChange={open => { if (!open) setGlobalChange(null); }}
-        icon={<Globe2 size={20} />}
-        title={t(globalChange.enabled ? "plugins.enableGlobalConfirm" : "plugins.disableGlobalConfirm", { name: globalChangeItem.manifest.name })}
-        description={t("plugins.globalChangeDescription")}
-        children={null}
-        footer={<>
-          <Button variant="outline" disabled={busy} onClick={() => setGlobalChange(null)}>{t("plugins.globalChangeCancel")}</Button>
-          <Button disabled={busy} onClick={() => {
-            const pending = globalChange;
-            setGlobalChange(null);
-            change(globalChangeItem, null, pending.enabled);
-          }}>{t(globalChange.enabled ? "plugins.enableGlobalAction" : "plugins.disableGlobalAction")}</Button>
-        </>}
-      />}
+      {globalChange && globalChangeItem && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setGlobalChange(null);
+          }}
+          icon={<Globe2 size={20} />}
+          title={t(
+            globalChange.enabled
+              ? "plugins.enableGlobalConfirm"
+              : "plugins.disableGlobalConfirm",
+            { name: globalChangeItem.manifest.name },
+          )}
+          description={t("plugins.globalChangeDescription")}
+          children={null}
+          footer={
+            <>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => setGlobalChange(null)}
+              >
+                {t("plugins.globalChangeCancel")}
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  const pending = globalChange;
+                  setGlobalChange(null);
+                  change(globalChangeItem, null, pending.enabled);
+                }}
+              >
+                {t(
+                  globalChange.enabled
+                    ? "plugins.enableGlobalAction"
+                    : "plugins.disableGlobalAction",
+                )}
+              </Button>
+            </>
+          }
+        />
+      )}
       {snapshot.plugins
         .filter((item) => item.manifest.id === uninstallId)
         .map((item) => (

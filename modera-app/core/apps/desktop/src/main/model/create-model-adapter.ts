@@ -1,6 +1,10 @@
 import type { ModelAdapter, StartRunInput } from "@modera/contracts";
 import type { ResolvedModelProfile } from "../infrastructure/model-profile-repository";
-import { resolveHeaderVariables, modelEfforts, resolveModelBudget } from "@modera/model-catalog";
+import {
+  resolveHeaderVariables,
+  modelEfforts,
+  resolveModelBudget,
+} from "@modera/model-catalog";
 import { OpenAiChatAdapter } from "./openai-chat-adapter";
 import { AnthropicMessagesAdapter } from "./anthropic-messages-adapter";
 
@@ -8,7 +12,10 @@ export function createModelAdapter(
   profile: ResolvedModelProfile,
   input: StartRunInput,
 ): ModelAdapter {
-  if (profile.connection?.kind === "agent") throw new Error("External agents cannot be used for background model inference");
+  if (profile.connection?.kind === "agent")
+    throw new Error(
+      "External agents cannot be used for background model inference",
+    );
   if (
     !modelEfforts(profile, input.selection.model).includes(
       input.selection.reasoningEffort,

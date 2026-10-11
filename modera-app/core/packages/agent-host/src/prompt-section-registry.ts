@@ -11,7 +11,10 @@ const DEADLINE_MS = 1500;
 
 /** Owner-scoped, disposable project material appended to the system policy. */
 export class PromptSectionRegistry {
-  private readonly entries = new Map<string, readonly PromptSectionContribution[]>();
+  private readonly entries = new Map<
+    string,
+    readonly PromptSectionContribution[]
+  >();
   constructor(
     private readonly available: (owner: string, projectId?: string) => boolean,
   ) {}

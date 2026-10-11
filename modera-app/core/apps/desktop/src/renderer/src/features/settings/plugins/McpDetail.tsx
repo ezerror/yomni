@@ -62,7 +62,8 @@ export function McpDetail({
           });
         }}
       >
-        <FormItem label={t("mcp.name")}><Input
+        <FormItem label={t("mcp.name")}>
+          <Input
             label={t("mcp.name")}
             hideLabel
             required
@@ -71,7 +72,8 @@ export function McpDetail({
             onChange={setName}
           />
         </FormItem>
-        <FormItem label="URL"><Input
+        <FormItem label="URL">
+          <Input
             label="URL"
             hideLabel
             required
@@ -111,7 +113,31 @@ export function McpDetail({
           >
             {t("plugins.remove")}
           </Button>
-          <Dialog open={removeOpen} onOpenChange={setRemoveOpen} title={t("extensions.removeMcp")} footer={<><Button variant="quiet" onClick={() => setRemoveOpen(false)}>{t("settings.cancel")}</Button><Button variant="primary" disabled={busy} onClick={() => void perform(async () => { await window.modera.mcp.remove(item.id); setRemoveOpen(false); onBack(); })}>{t("plugins.remove")}</Button></>}>
+          <Dialog
+            open={removeOpen}
+            onOpenChange={setRemoveOpen}
+            title={t("extensions.removeMcp")}
+            footer={
+              <>
+                <Button variant="quiet" onClick={() => setRemoveOpen(false)}>
+                  {t("settings.cancel")}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void perform(async () => {
+                      await window.modera.mcp.remove(item.id);
+                      setRemoveOpen(false);
+                      onBack();
+                    })
+                  }
+                >
+                  {t("plugins.remove")}
+                </Button>
+              </>
+            }
+          >
             <p>{item.name}</p>
           </Dialog>
         </>

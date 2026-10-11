@@ -61,14 +61,28 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
   try {
     const skillFile = join(root, "SKILL.md");
     const composition = join(root, "default.yml");
-    await writeFile(skillFile, "---\nname: find-skills\ndescription: Find a useful skill\n---\nUse the skill list first.");
-    await writeFile(composition, "version: 1\nprofile: default\nprofiles:\n  default:\n    plugins:\n      modera.find-skills: { enabled: true }\n");
+    await writeFile(
+      skillFile,
+      "---\nname: find-skills\ndescription: Find a useful skill\n---\nUse the skill list first.",
+    );
+    await writeFile(
+      composition,
+      "version: 1\nprofile: default\nprofiles:\n  default:\n    plugins:\n      modera.find-skills: { enabled: true }\n",
+    );
     const registry = new ToolRegistry();
-    const service = new PluginService(join(root, "prefs.json"), join(root, "storage"), registry, [], {
-      defaultComposition: composition,
-      bundledSkills: [await localSkillSource(skillFile, "modera.find-skills")],
-      projects: () => [{ id: "one", path: join(root, "one") }],
-    });
+    const service = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      registry,
+      [],
+      {
+        defaultComposition: composition,
+        bundledSkills: [
+          await localSkillSource(skillFile, "modera.find-skills"),
+        ],
+        projects: () => [{ id: "one", path: join(root, "one") }],
+      },
+    );
     await service.initialize();
     const status = service.list("one").plugins[0]!;
     expect(status.manifest.kind).toBe("skill");
@@ -76,12 +90,24 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
     expect(status.effectiveEnabled).toBe(true);
     expect(status.granted).toBe(true);
     const executor = new ToolExecutor(registry, async () => true);
-    const result = await executor.execute({ id: "call", name: "skills_execute", input: { action: "read", skillId: "modera.find-skills" } }, {
-      projectId: "one", sessionId: "s", runId: "r", signal: new AbortController().signal,
-    });
+    const result = await executor.execute(
+      {
+        id: "call",
+        name: "skills_execute",
+        input: { action: "read", skillId: "modera.find-skills" },
+      },
+      {
+        projectId: "one",
+        sessionId: "s",
+        runId: "r",
+        signal: new AbortController().signal,
+      },
+    );
     expect(result).toContain("Use the skill list first.");
     await service.close();
-  } finally { await rm(root, { recursive: true, force: true }); }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("rejects oversized skills and missing metadata", async () => {
@@ -98,6 +124,10 @@ it("rejects oversized skills and missing metadata", async () => {
 });
 
 it("vendors the pinned upstream find-skills resource unchanged", async () => {
-  const source = await readFile(new URL("../skills/find-skills/SKILL.md", import.meta.url));
-  expect(createHash("sha256").update(source).digest("hex")).toBe("c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f");
+  const source = await readFile(
+    new URL("../skills/find-skills/SKILL.md", import.meta.url),
+  );
+  expect(createHash("sha256").update(source).digest("hex")).toBe(
+    "c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f",
+  );
 });

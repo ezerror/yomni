@@ -34,11 +34,22 @@ try {
     .fill("Sample");
   await page.locator(".project-picker form button").click();
   await expect(page.locator(".project-select")).toHaveCount(2);
-  const removedProjectId = await page.evaluate(async () => (await window.modera.projects.list()).activeId);
+  const removedProjectId = await page.evaluate(
+    async () => (await window.modera.projects.list()).activeId,
+  );
   await page.evaluate((id) => {
-    localStorage.setItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:new`, JSON.stringify({ input: "discard me", attachments: [] }));
-    localStorage.setItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:session`, JSON.stringify({ input: "discard this too", attachments: [] }));
-    localStorage.setItem("modera.composer.draft.v1:default:new", JSON.stringify({ input: "keep me", attachments: [] }));
+    localStorage.setItem(
+      `modera.composer.draft.v1:${encodeURIComponent(id)}:new`,
+      JSON.stringify({ input: "discard me", attachments: [] }),
+    );
+    localStorage.setItem(
+      `modera.composer.draft.v1:${encodeURIComponent(id)}:session`,
+      JSON.stringify({ input: "discard this too", attachments: [] }),
+    );
+    localStorage.setItem(
+      "modera.composer.draft.v1:default:new",
+      JSON.stringify({ input: "keep me", attachments: [] }),
+    );
   }, removedProjectId);
   const sample = page.locator(".project-row").filter({ hasText: "Sample" });
   await sample.click({ button: "right" });
@@ -78,11 +89,18 @@ try {
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: /移除/ }).click();
   await expect(page.locator(".project-select")).toHaveCount(1);
-  const remainingDrafts = await page.evaluate((id) => ({
-    removedNew: localStorage.getItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:new`),
-    removedSession: localStorage.getItem(`modera.composer.draft.v1:${encodeURIComponent(id)}:session`),
-    defaultNew: localStorage.getItem("modera.composer.draft.v1:default:new"),
-  }), removedProjectId);
+  const remainingDrafts = await page.evaluate(
+    (id) => ({
+      removedNew: localStorage.getItem(
+        `modera.composer.draft.v1:${encodeURIComponent(id)}:new`,
+      ),
+      removedSession: localStorage.getItem(
+        `modera.composer.draft.v1:${encodeURIComponent(id)}:session`,
+      ),
+      defaultNew: localStorage.getItem("modera.composer.draft.v1:default:new"),
+    }),
+    removedProjectId,
+  );
   assert.equal(remainingDrafts.removedNew, null);
   assert.equal(remainingDrafts.removedSession, null);
   assert.ok(remainingDrafts.defaultNew);

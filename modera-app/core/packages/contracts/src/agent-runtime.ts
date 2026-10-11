@@ -79,7 +79,15 @@ export interface AgentRuntimeDependencies {
 }
 
 export type AgentEvent =
-  | { readonly type: "external-tool"; readonly id: string; readonly name: string; readonly input?: unknown; readonly status: "running" | "completed" | "failed"; readonly output?: string; readonly images?: readonly import("./session").ToolImage[] }
+  | {
+      readonly type: "external-tool";
+      readonly id: string;
+      readonly name: string;
+      readonly input?: unknown;
+      readonly status: "running" | "completed" | "failed";
+      readonly output?: string;
+      readonly images?: readonly import("./session").ToolImage[];
+    }
   | { readonly type: "context-compacting" }
   | {
       readonly type: "context-usage";
@@ -118,7 +126,9 @@ export type RecoveryKind = "transport" | "context" | "continuation";
 
 /** Host retains permission enforcement, approval and result ownership. */
 export interface AgentToolExecutor {
-  guidanceSources?(context: ToolContext): readonly { owner: string; text: string }[];
+  guidanceSources?(
+    context: ToolContext,
+  ): readonly { owner: string; text: string }[];
   definitions(context?: ToolContext): readonly ToolDefinition[];
   guidance(context: ToolContext): readonly string[];
   title(name: string): string;
@@ -166,7 +176,9 @@ export type DiagnosticSink = (event: RunDiagnostic) => void;
 
 /** In-process runtime v1: dependencies contain host capabilities and cannot be cloned. */
 export const AGENT_RUNTIME_CONTRACT = {
-  contract: "modera.agent.runtime", apiVersion: 1, transport: "reference",
+  contract: "modera.agent.runtime",
+  apiVersion: 1,
+  transport: "reference",
 } as const;
 export interface AgentRunInvocation {
   readonly dependencies: AgentRuntimeDependencies;

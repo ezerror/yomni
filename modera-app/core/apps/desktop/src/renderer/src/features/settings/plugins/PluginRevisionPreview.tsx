@@ -37,7 +37,8 @@ export function PluginRevisionPreview({ id }: { id: string }) {
   }
   return (
     <div>
-      <Button variant="outline"
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={() => {
           void preview();

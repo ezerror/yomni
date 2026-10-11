@@ -8,82 +8,213 @@ import {
 describe("conversation draft lifecycle", () => {
   it("keeps a creation-time hidden option when the first run commits the draft", async () => {
     const records = new Map<SessionId, Conversation>();
-    const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
+    const service = new ConversationService({
+      list: async () => [...records.values()],
+      get: async (id) => records.get(id) ?? null,
+      save: async (value) => {
+        records.set(value.id, value);
+      },
+    });
     const draft = await service.create("default", { hidden: true });
-    await service.beginRun(draft.id, "default", { id: "question", role: "user", content: "Canvas question", createdAt: "now" }, { version: 1, runId: "hidden-run" as RunId, status: "starting", phase: "model", startedAt: "now", updatedAt: "now" });
+    await service.beginRun(
+      draft.id,
+      "default",
+      {
+        id: "question",
+        role: "user",
+        content: "Canvas question",
+        createdAt: "now",
+      },
+      {
+        version: 1,
+        runId: "hidden-run" as RunId,
+        status: "starting",
+        phase: "model",
+        startedAt: "now",
+        updatedAt: "now",
+      },
+    );
     expect((await service.list("default"))[0]?.hidden).toBe(true);
     await service.update(draft.id, { hidden: false });
     expect((await service.list("default"))[0]?.hidden).toBe(false);
   });
   it("titles compiled conversations from the original question without changing model evidence", async () => {
     const records = new Map<SessionId, Conversation>();
-    const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
-    const content = "Question\n\n[Context: Canvas draft context]\nPrivate evidence";
-    const message = { id: "question", role: "user" as const, content, contextMode: "compiled" as const, contextInput: "Question", createdAt: "now" };
+    const service = new ConversationService({
+      list: async () => [...records.values()],
+      get: async (id) => records.get(id) ?? null,
+      save: async (value) => {
+        records.set(value.id, value);
+      },
+    });
+    const content =
+      "Question\n\n[Context: Canvas draft context]\nPrivate evidence";
+    const message = {
+      id: "question",
+      role: "user" as const,
+      content,
+      contextMode: "compiled" as const,
+      contextInput: "Question",
+      createdAt: "now",
+    };
     const first = await service.create("default");
     await service.appendMessage(first.id, message, "default");
     expect((await service.get(first.id))?.title).toBe("Question");
     expect((await service.get(first.id))?.messages[0]?.content).toBe(content);
     const second = await service.create("default");
-    await service.beginRun(second.id, "default", message, { version: 1, runId: "title-run" as RunId, status: "starting", phase: "model", startedAt: "now", updatedAt: "now" });
+    await service.beginRun(second.id, "default", message, {
+      version: 1,
+      runId: "title-run" as RunId,
+      status: "starting",
+      phase: "model",
+      startedAt: "now",
+      updatedAt: "now",
+    });
     expect((await service.get(second.id))?.title).toBe("Question");
     expect((await service.get(second.id))?.messages[0]?.content).toBe(content);
   });
   it("persists task provenance and rejects rebinding a conversation to another task", async () => {
     const records = new Map<SessionId, Conversation>();
-    const service = new ConversationService({ list: async () => [...records.values()], get: async id => records.get(id) ?? null, save: async value => { records.set(value.id, value); } });
+    const service = new ConversationService({
+      list: async () => [...records.values()],
+      get: async (id) => records.get(id) ?? null,
+      save: async (value) => {
+        records.set(value.id, value);
+      },
+    });
     const conversation = await service.create("independent");
-    const source = { owner: "scheduler", taskId: "task", workbenchId: "workbench", projectId: "default", conversationMode: "native" as const };
+    const source = {
+      owner: "scheduler",
+      taskId: "task",
+      workbenchId: "workbench",
+      projectId: "default",
+      conversationMode: "native" as const,
+    };
     await service.setScheduledSource(conversation.id, source);
-    expect((await service.get(conversation.id))?.scheduledSource).toEqual(source);
-    await expect(service.setScheduledSource(conversation.id, { ...source, owner: "other" })).rejects.toThrow();
-    await expect(service.setScheduledSource(conversation.id, { ...source, taskId: "other" })).rejects.toThrow();
-    await expect(service.setScheduledSource(conversation.id, { ...source, workbenchId: "other" })).rejects.toThrow();
-    await expect(service.setScheduledSource(conversation.id, { ...source, projectId: "other" })).rejects.toThrow();
+    expect((await service.get(conversation.id))?.scheduledSource).toEqual(
+      source,
+    );
+    await expect(
+      service.setScheduledSource(conversation.id, {
+        ...source,
+        owner: "other",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      service.setScheduledSource(conversation.id, {
+        ...source,
+        taskId: "other",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      service.setScheduledSource(conversation.id, {
+        ...source,
+        workbenchId: "other",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      service.setScheduledSource(conversation.id, {
+        ...source,
+        projectId: "other",
+      }),
+    ).rejects.toThrow();
     const { conversationMode: _mode, ...workbenchSource } = source;
-    await expect(service.setScheduledSource(conversation.id, workbenchSource)).rejects.toThrow("presentation mode");
+    await expect(
+      service.setScheduledSource(conversation.id, workbenchSource),
+    ).rejects.toThrow("presentation mode");
     const legacy = await service.create("independent");
     await service.setScheduledSource(legacy.id, workbenchSource);
-    expect((await service.get(legacy.id))?.scheduledSource?.conversationMode).toBeUndefined();
-    await service.appendMessage(legacy.id, { id: "old-question", role: "user", content: "Original task history", createdAt: "now" }, "independent");
+    expect(
+      (await service.get(legacy.id))?.scheduledSource?.conversationMode,
+    ).toBeUndefined();
+    await service.appendMessage(
+      legacy.id,
+      {
+        id: "old-question",
+        role: "user",
+        content: "Original task history",
+        createdAt: "now",
+      },
+      "independent",
+    );
     const beforeMigration = (await service.get(legacy.id))!;
-    await expect(service.setScheduledSource(legacy.id, { ...source, owner: "foreign" })).rejects.toThrow("another scheduled task");
-    await expect(service.setScheduledSource(legacy.id, source, () => true)).rejects.toThrow("Stop the current run");
+    await expect(
+      service.setScheduledSource(legacy.id, { ...source, owner: "foreign" }),
+    ).rejects.toThrow("another scheduled task");
+    await expect(
+      service.setScheduledSource(legacy.id, source, () => true),
+    ).rejects.toThrow("Stop the current run");
     expect(await service.get(legacy.id)).toEqual(beforeMigration);
     await service.setScheduledSource(legacy.id, source);
-    expect(await service.get(legacy.id)).toEqual({ ...beforeMigration, scheduledSource: source });
+    expect(await service.get(legacy.id)).toEqual({
+      ...beforeMigration,
+      scheduledSource: source,
+    });
     await service.setScheduledSource(legacy.id, source);
-    await expect(service.setScheduledSource(legacy.id, workbenchSource)).rejects.toThrow("presentation mode");
+    await expect(
+      service.setScheduledSource(legacy.id, workbenchSource),
+    ).rejects.toThrow("presentation mode");
     const ordinary = await service.create("independent");
-    await service.appendMessage(ordinary.id, { id: "private", role: "user", content: "private history", createdAt: "now" }, "independent");
-    await expect(service.setScheduledSource(ordinary.id, source)).rejects.toThrow("fresh conversation");
+    await service.appendMessage(
+      ordinary.id,
+      {
+        id: "private",
+        role: "user",
+        content: "private history",
+        createdAt: "now",
+      },
+      "independent",
+    );
+    await expect(
+      service.setScheduledSource(ordinary.id, source),
+    ).rejects.toThrow("fresh conversation");
   });
   it("discards only unsaved drafts for the removed project", async () => {
     const records = new Map<SessionId, Conversation>();
     const service = new ConversationService({
       list: async () => [...records.values()],
-      get: async id => records.get(id) ?? null,
-      save: async value => { records.set(value.id, value); },
+      get: async (id) => records.get(id) ?? null,
+      save: async (value) => {
+        records.set(value.id, value);
+      },
     });
     const removed = await service.create("removed");
     const retained = await service.create("retained");
     service.discardDrafts("removed");
     expect(await service.get(removed.id)).toBeNull();
-    expect(await service.get(retained.id)).toMatchObject({ projectId: "retained" });
+    expect(await service.get(retained.id)).toMatchObject({
+      projectId: "retained",
+    });
     expect(records.size).toBe(0);
   });
   it("atomically clears observation intents on deletion and does not revive them on a late acknowledgement", async () => {
     const id = "deleted-source" as SessionId;
     const runId = "observed-run" as RunId;
     let stored: Conversation = {
-      id, projectId: "project", title: "source", createdAt: "now", updatedAt: "now", messages: [],
-      pendingObservations: [{ runId, startMessageId: "u", endMessageId: "a", selection: { profileId: "profile", model: "model", reasoningEffort: "none" } }],
+      id,
+      projectId: "project",
+      title: "source",
+      createdAt: "now",
+      updatedAt: "now",
+      messages: [],
+      pendingObservations: [
+        {
+          runId,
+          startMessageId: "u",
+          endMessageId: "a",
+          selection: {
+            profileId: "profile",
+            model: "model",
+            reasoningEffort: "none",
+          },
+        },
+      ],
     };
     let failSave = true;
     const repository: ConversationRepository = {
       list: async () => [stored],
       get: async () => stored,
-      save: async value => {
+      save: async (value) => {
         if (failSave) throw new Error("disk unavailable");
         stored = value;
       },

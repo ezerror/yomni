@@ -88,13 +88,13 @@ try {
     return window.modera.plugins.list(project);
   });
   const selection = JSON.parse(
-    await readFile(
-      join(product, "resources/bundled-plugins.json"),
-      "utf8",
-    ),
+    await readFile(join(product, "resources/bundled-plugins.json"), "utf8"),
   );
   expect(list.plugins).toHaveLength(selection.core.length + 1);
-  expect(list.plugins.find(item => item.manifest.id === "modera.find-skills")?.manifest.kind).toBe("skill");
+  expect(
+    list.plugins.find((item) => item.manifest.id === "modera.find-skills")
+      ?.manifest.kind,
+  ).toBe("skill");
   expect(
     list.plugins.some((item) => item.manifest.id === "modera.memory"),
   ).toBe(false);
@@ -105,8 +105,7 @@ try {
     process.argv[3] || join(root, "release/plugin-market"),
   );
   const packageName = (await readdir(packageRoot)).find(
-    (name) =>
-      name.startsWith("modera.memory-") && name.endsWith(".moderax"),
+    (name) => name.startsWith("modera.memory-") && name.endsWith(".moderax"),
   );
   if (!packageName)
     throw new Error(
@@ -150,28 +149,17 @@ try {
   });
   await page.evaluate(async () => {
     const project = null; // The no-conversation settings page uses global scope.
-    for (const id of [
-      "modera.memory",
-      "modera.search",
-      "modera.luca-stage",
-    ]) {
+    for (const id of ["modera.memory", "modera.search", "modera.luca-stage"]) {
       const ticket = await window.modera.plugins.prepareEnable(
         id,
         project,
         true,
       );
-      await window.modera.plugins.setEnabled(
-        id,
-        project,
-        true,
-        ticket.token,
-      );
+      await window.modera.plugins.setEnabled(id, project, true, ticket.token);
     }
   });
   result.enabled = await page.evaluate(async () =>
-    window.modera.plugins.list(
-      (await window.modera.projects.list()).activeId,
-    ),
+    window.modera.plugins.list((await window.modera.projects.list()).activeId),
   );
   for (const id of ["modera.memory", "modera.search"])
     expect(
@@ -264,9 +252,7 @@ try {
   await rename(pluginRoot, join(testRoot, "plugins-held-for-verification"));
   await launch("empty-data");
   const empty = await page.evaluate(async () =>
-    window.modera.plugins.list(
-      (await window.modera.projects.list()).activeId,
-    ),
+    window.modera.plugins.list((await window.modera.projects.list()).activeId),
   );
   expect(empty.plugins).toHaveLength(0);
   await page.screenshot({ path: join(evidence, "empty-host.png") });

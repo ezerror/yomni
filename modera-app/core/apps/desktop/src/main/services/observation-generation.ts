@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { ModelAdapter, ModelRequest, ObservationGenerator } from "@modera/contracts";
+import type {
+  ModelAdapter,
+  ModelRequest,
+  ObservationGenerator,
+} from "@modera/contracts";
 
 /** Background observations generate text only; they must never execute tools. */
 export function observationGenerator(
@@ -14,12 +18,14 @@ export function observationGenerator(
       ...scope,
       signal,
       tools: [],
-      messages: [{
-        id: randomUUID(),
-        role: "user",
-        content: instructions,
-        createdAt: new Date().toISOString(),
-      }],
+      messages: [
+        {
+          id: randomUUID(),
+          role: "user",
+          content: instructions,
+          createdAt: new Date().toISOString(),
+        },
+      ],
     })) {
       signal.throwIfAborted();
       if (event.type === "tool-call")

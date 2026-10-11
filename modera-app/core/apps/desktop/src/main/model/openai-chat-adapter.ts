@@ -31,14 +31,18 @@ export class OpenAiChatAdapter implements ModelAdapter {
   constructor(private readonly options: OpenAiChatAdapterOptions) {}
 
   async *stream(request: ModelRequest): AsyncIterable<ModelStreamEvent> {
-    const deepSeek = new URL(this.options.baseUrl).hostname === "api.deepseek.com" ||
+    const deepSeek =
+      new URL(this.options.baseUrl).hostname === "api.deepseek.com" ||
       /(?:^|\/)deepseek[-/]/i.test(this.options.model);
     const messages = openAiMessages(request.messages);
     if (deepSeek) {
       // Thinking + tools requires this field on every historical assistant turn,
       // including empty reasoning and synthetic context handoffs.
       for (const message of messages) {
-        if (message.role === "assistant" && message.reasoning_content === undefined)
+        if (
+          message.role === "assistant" &&
+          message.reasoning_content === undefined
+        )
           message.reasoning_content = "";
       }
     }
@@ -62,7 +66,14 @@ export class OpenAiChatAdapter implements ModelAdapter {
               : {}),
             messages,
             ...(deepSeek
-              ? { thinking: { type: this.options.reasoningEffort === "none" ? "disabled" : "enabled" } }
+              ? {
+                  thinking: {
+                    type:
+                      this.options.reasoningEffort === "none"
+                        ? "disabled"
+                        : "enabled",
+                  },
+                }
               : {}),
             ...(request.tools.length
               ? {
@@ -264,7 +275,9 @@ function parseFrame(frame: string): ParsedDelta | "done" | null {
     ...(delta?.tool_calls ? { toolCalls: delta.tool_calls } : {}),
     ...(content === undefined ? {} : { content }),
     ...(thinking === undefined ? {} : { thinking }),
-    ...(delta?.phase === "commentary" || delta?.phase === "final_answer" ? { phase: delta.phase } : {}),
+    ...(delta?.phase === "commentary" || delta?.phase === "final_answer"
+      ? { phase: delta.phase }
+      : {}),
     ...(usage === undefined ? {} : { usage }),
   };
 }

@@ -92,31 +92,37 @@ try {
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toHaveValue("");
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
-      .length,
+    (
+      await page.evaluate(() =>
+        window.modera.conversations
+          .list("default")
+          .then((result) => result.value),
+      )
+    ).length,
     0,
   );
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("保留草稿");
   await openApiSettings(page, join(artifacts, "settings-general.png"));
-  await page
-    .getByRole("button", { name: "添加 AI 服务", exact: true })
-    .click();
+  await page.getByRole("button", { name: "添加 AI 服务", exact: true }).click();
   await page.getByLabel("配置名称", { exact: true }).fill("测试 DeepSeek");
   await page.getByLabel("API 地址", { exact: true }).fill(baseUrl);
   await page.getByLabel("API 密钥", { exact: true }).fill("test-key");
-  await page.getByLabel("手动输入模型 ID", { exact: true }).fill("deepseek-test");
+  await page
+    .getByLabel("手动输入模型 ID", { exact: true })
+    .fill("deepseek-test");
   await page.getByRole("button", { name: "添加模型", exact: true }).click();
   await page.getByRole("button", { name: "保存配置", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText(/已安全保存/);
   await expect(page.locator(".api-profile-card")).toHaveCount(1);
   await openApiSettings(page);
   await page.locator(".api-more-trigger").click();
-  await page.locator(".api-more-menu").getByRole("button", { name: "编辑", exact: true }).click();
-  await expect(page.getByLabel("API 密钥", { exact: true })).toHaveValue(
-    "",
-  );
+  await page
+    .locator(".api-more-menu")
+    .getByRole("button", { name: "编辑", exact: true })
+    .click();
+  await expect(page.getByLabel("API 密钥", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("API 密钥", { exact: true })).toHaveAttribute(
     "type",
     "password",
@@ -150,21 +156,36 @@ try {
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toHaveValue("保留草稿");
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
-      .length,
+    (
+      await page.evaluate(() =>
+        window.modera.conversations
+          .list("default")
+          .then((result) => result.value),
+      )
+    ).length,
     0,
   );
   await page.getByRole("textbox", { name: "消息", exact: true }).fill("1+1");
   await page.evaluate(() => {
     window.__acceptanceMetrics = [];
-    window.modera.runs.onEvent(event => { if (event.metrics) window.__acceptanceMetrics.push(event.metrics); });
+    window.modera.runs.onEvent((event) => {
+      if (event.metrics) window.__acceptanceMetrics.push(event.metrics);
+    });
   });
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "停止", exact: true }),
   ).toBeVisible();
   // Live estimates arrive over the run channel; the current UI shows totals after completion.
-  await expect.poll(() => page.evaluate(() => window.__acceptanceMetrics.some(metrics => metrics.usageSource === "estimate"))).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__acceptanceMetrics.some(
+          (metrics) => metrics.usageSource === "estimate",
+        ),
+      ),
+    )
+    .toBe(true);
   await expect(page.locator(".message-row.assistant").first()).toContainText(
     "1 + 1 = 2",
   );
@@ -173,8 +194,13 @@ try {
   ).toBeVisible();
   await expect(page.locator(".message-row.assistant")).toHaveCount(1);
   assert.equal(
-    (await page.evaluate(() => window.modera.conversations.list("default").then((result) => result.value)))
-      .length,
+    (
+      await page.evaluate(() =>
+        window.modera.conversations
+          .list("default")
+          .then((result) => result.value),
+      )
+    ).length,
     1,
   );
   await expect(page.locator(".run-statistics")).toContainText("144");
@@ -190,12 +216,25 @@ try {
   await page.screenshot({ path: join(artifacts, "chat.png") });
   await page.keyboard.press("Escape");
   // Cache usage is now an inline statistic, not a separate inspector dialog.
-  await expect(page.getByLabel("缓存命中 Token", { exact: true })).toContainText("64");
-  assert.ok(await page.evaluate(async () => {
-    const [summary] = await window.modera.conversations.list("default").then((result) => result.value);
-    const conversation = await window.modera.conversations.get(summary.id).then((result) => result.value);
-    return conversation.messages.some(message => message.metrics?.usageSource === "provider" && message.metrics.usage.inputTokens === 120 && message.metrics.usage.outputTokens === 24);
-  }));
+  await expect(
+    page.getByLabel("缓存命中 Token", { exact: true }),
+  ).toContainText("64");
+  assert.ok(
+    await page.evaluate(async () => {
+      const [summary] = await window.modera.conversations
+        .list("default")
+        .then((result) => result.value);
+      const conversation = await window.modera.conversations
+        .get(summary.id)
+        .then((result) => result.value);
+      return conversation.messages.some(
+        (message) =>
+          message.metrics?.usageSource === "provider" &&
+          message.metrics.usage.inputTokens === 120 &&
+          message.metrics.usage.outputTokens === 24,
+      );
+    }),
+  );
   await page.screenshot({ path: join(artifacts, "usage.png") });
   await page.reload();
   await page.locator(".conversation").first().click();
@@ -209,9 +248,16 @@ try {
   );
   await page.waitForFunction(() => window.innerWidth > 1500);
   const composer = await page.locator(".composer").boundingBox();
-  const conversationWidth = await page.locator(".composer").evaluate(element => parseFloat(getComputedStyle(element).getPropertyValue("--conversation-width")));
+  const conversationWidth = await page
+    .locator(".composer")
+    .evaluate((element) =>
+      parseFloat(
+        getComputedStyle(element).getPropertyValue("--conversation-width"),
+      ),
+    );
   assert.ok(
-    Number.isFinite(conversationWidth) && Math.abs(composer.width - conversationWidth) < 2,
+    Number.isFinite(conversationWidth) &&
+      Math.abs(composer.width - conversationWidth) < 2,
     "Maximized composer should respect the configured conversation column width",
   );
   await page.screenshot({ path: join(artifacts, "chat-maximized.png") });
@@ -265,7 +311,9 @@ try {
   await expect(reopened.getByRole("status")).toHaveText(/401/);
   await reopened.getByRole("button", { name: "关闭", exact: true }).click();
   await reopened.locator(".conversation").first().click();
-  await expect(reopened.locator(".run-statistics").first()).toHaveText(persistedTotals);
+  await expect(reopened.locator(".run-statistics").first()).toHaveText(
+    persistedTotals,
+  );
   await openApiSettings(reopened);
   await reopened.getByRole("button", { name: "删除", exact: true }).click();
   await reopened.getByRole("button", { name: "确认删除", exact: true }).click();
@@ -273,7 +321,9 @@ try {
   assert.equal(
     (
       await reopened.evaluate(() =>
-        window.modera.conversations.list("default").then((result) => result.value),
+        window.modera.conversations
+          .list("default")
+          .then((result) => result.value),
       )
     ).length,
     1,
@@ -290,12 +340,24 @@ try {
   );
 } catch (error) {
   await writeFile(join(artifacts, "failure.txt"), String(error.stack ?? error));
-  if (application) await (await application.firstWindow()).screenshot({ path: join(artifacts, "failure.png") }).catch(() => {});
+  if (application)
+    await (
+      await application.firstWindow()
+    )
+      .screenshot({ path: join(artifacts, "failure.png") })
+      .catch(() => {});
   throw error;
 } finally {
   if (application) await application.close();
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
-  await writeFile(join(artifacts, "fixture.json"), JSON.stringify({ data, model: "local controlled fixture, no external model calls" }, null, 2));
+  await writeFile(
+    join(artifacts, "fixture.json"),
+    JSON.stringify(
+      { data, model: "local controlled fixture, no external model calls" },
+      null,
+      2,
+    ),
+  );
   console.log(`Desktop evidence: ${artifacts}`);
 }

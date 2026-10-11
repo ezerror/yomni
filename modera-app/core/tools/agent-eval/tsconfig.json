@@ -1,4 +1,13 @@
 {
   "extends": "../../../tsconfig.json",
-  "include": ["./scenarios.ts", "./live.ts", "./coding.ts", "./memory.ts", "./memory-learning.ts", "./memory-skill.ts", "./memory-semantic.ts", "./memory-saved-profile.ts"]
+  "include": [
+    "./scenarios.ts",
+    "./live.ts",
+    "./coding.ts",
+    "./memory.ts",
+    "./memory-learning.ts",
+    "./memory-skill.ts",
+    "./memory-semantic.ts",
+    "./memory-saved-profile.ts"
+  ]
 }

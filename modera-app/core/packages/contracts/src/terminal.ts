@@ -41,5 +41,8 @@ export interface PluginTerminalPort {
   snapshot(): TerminalAttachment;
   write(data: string): void;
   resize(cols: number, rows: number): void;
-  subscribe(output: (event: TerminalOutputEvent) => void, exit: (event: TerminalExitEvent) => void): () => void;
+  subscribe(
+    output: (event: TerminalOutputEvent) => void,
+    exit: (event: TerminalExitEvent) => void,
+  ): () => void;
 }

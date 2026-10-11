@@ -27,12 +27,13 @@ try {
   const page = await app.firstWindow();
   await page.evaluate(async () => {
     for (const id of ["modera.browser", "modera.websearch"]) {
-      const ticket = await window.modera.plugins.prepareEnable(
+      const ticket = await window.modera.plugins.prepareEnable(id, null, true);
+      await window.modera.plugins.setEnabled(
         id,
         null,
         true,
+        ticket.value.token,
       );
-      await window.modera.plugins.setEnabled(id, null, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();

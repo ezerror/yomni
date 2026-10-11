@@ -10,7 +10,9 @@ import type { RunRegistry } from "./run-registry";
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
 export interface PreparedRunStart {
-  readonly independentSource?: NonNullable<import("@modera/contracts").Conversation["scheduledSource"]>;
+  readonly independentSource?: NonNullable<
+    import("@modera/contracts").Conversation["scheduledSource"]
+  >;
   readonly delegateDurationMs?: number;
   readonly runId: RunId;
   readonly messages: readonly ChatMessage[];
@@ -36,8 +38,14 @@ export class RunStartService {
       "hasActiveSession" | "activate" | "deactivate"
     >,
     private readonly live: Pick<RunLiveState, "begin">,
-    private readonly workspacePath: (projectId: string, sessionId: string) => string | undefined | Promise<string | undefined>,
-    private readonly canStartIndependent: (owner: string, projectId: string) => boolean = () => false,
+    private readonly workspacePath: (
+      projectId: string,
+      sessionId: string,
+    ) => string | undefined | Promise<string | undefined>,
+    private readonly canStartIndependent: (
+      owner: string,
+      projectId: string,
+    ) => boolean = () => false,
   ) {}
 
   async prepare(
@@ -50,7 +58,9 @@ export class RunStartService {
     signal?.throwIfAborted();
     authorize?.();
     const content = input.content.trim();
-    const workspacePath = input.workspacePath ?? await this.workspacePath(input.projectId, input.sessionId);
+    const workspacePath =
+      input.workspacePath ??
+      (await this.workspacePath(input.projectId, input.sessionId));
     if (!content && !input.attachmentIds?.length)
       throw new Error("消息不能为空");
     if (this.registry.hasActiveSession(input.sessionId))
@@ -58,25 +68,77 @@ export class RunStartService {
     await this.checkpoints.reconcileStart(input.sessionId, input.projectId);
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
     const current = await this.conversations.get(input.sessionId);
-    if (current?.delegateExecution && !current.delegationSource && !current.scheduledSource)
+    if (
+      current?.delegateExecution &&
+      !current.delegationSource &&
+      !current.scheduledSource
+    )
       throw new Error("Role task conversation has no valid host-bound source");
-    const independentSource = current?.delegateExecution && !current.delegationSource ? current.scheduledSource : undefined;
+    const independentSource =
+      current?.delegateExecution && !current.delegationSource
+        ? current.scheduledSource
+        : undefined;
     const checkAuthorization = () => {
       authorize?.();
-      if (independentSource && (current?.projectId !== input.projectId || !this.canStartIndependent(independentSource.owner, independentSource.projectId)))
-        throw new Error("Scheduled role execution is unavailable in this scope");
+      if (
+        independentSource &&
+        (current?.projectId !== input.projectId ||
+          !this.canStartIndependent(
+            independentSource.owner,
+            independentSource.projectId,
+          ))
+      )
+        throw new Error(
+          "Scheduled role execution is unavailable in this scope",
+        );
     };
     checkAuthorization();
     if (!delegate && current?.delegationSource)
       throw new Error("子智能体会话由主智能体管理，请返回父会话继续任务");
-    if (current?.delegateExecution && (input.selection.profileId !== current.delegateExecution.selection.profileId || input.selection.model !== current.delegateExecution.selection.model || input.selection.reasoningEffort !== current.delegateExecution.selection.reasoningEffort || input.selection.cliReasoning !== current.delegateExecution.selection.cliReasoning))
-      throw new Error("Role model selection differs from its persisted execution snapshot");
+    if (
+      current?.delegateExecution &&
+      (input.selection.profileId !==
+        current.delegateExecution.selection.profileId ||
+        input.selection.model !== current.delegateExecution.selection.model ||
+        input.selection.reasoningEffort !==
+          current.delegateExecution.selection.reasoningEffort ||
+        input.selection.cliReasoning !==
+          current.delegateExecution.selection.cliReasoning)
+    )
+      throw new Error(
+        "Role model selection differs from its persisted execution snapshot",
+      );
     const { profile, attachments } = await this.inputs.prepare(input);
-    if (input.workspaceGuard === "allow" && profile.connection?.kind !== "agent") throw new Error("Direct workspace execution requires an Agent model");
-    if (input.contextMode !== undefined && input.contextMode !== "compiled") throw new Error("Invalid run context mode");
-    if (input.contextInput !== undefined && (input.contextMode !== "compiled" || typeof input.contextInput !== "string" || input.contextInput.length > 100000 || !(content === input.contextInput.trim() || content.startsWith(input.contextInput.trim() + "\n\n")))) throw new Error("Invalid compiled context original input");
-    if ((input.contextMode === "compiled" || queued?.contextMode === "compiled") && profile.connection?.kind === "agent") throw new Error("External Agent connections cannot enforce compiled context boundaries");
-    if (current?.delegateExecution && profile.connection?.kind === "agent") throw new Error("External Agent connections cannot enforce role restrictions");
+    if (
+      input.workspaceGuard === "allow" &&
+      profile.connection?.kind !== "agent"
+    )
+      throw new Error("Direct workspace execution requires an Agent model");
+    if (input.contextMode !== undefined && input.contextMode !== "compiled")
+      throw new Error("Invalid run context mode");
+    if (
+      input.contextInput !== undefined &&
+      (input.contextMode !== "compiled" ||
+        typeof input.contextInput !== "string" ||
+        input.contextInput.length > 100000 ||
+        !(
+          content === input.contextInput.trim() ||
+          content.startsWith(input.contextInput.trim() + "\n\n")
+        ))
+    )
+      throw new Error("Invalid compiled context original input");
+    if (
+      (input.contextMode === "compiled" ||
+        queued?.contextMode === "compiled") &&
+      profile.connection?.kind === "agent"
+    )
+      throw new Error(
+        "External Agent connections cannot enforce compiled context boundaries",
+      );
+    if (current?.delegateExecution && profile.connection?.kind === "agent")
+      throw new Error(
+        "External Agent connections cannot enforce role restrictions",
+      );
     await this.conversations.recoverToolExecution(
       input.sessionId,
       input.projectId,
@@ -88,13 +150,27 @@ export class RunStartService {
     signal?.throwIfAborted();
     checkAuthorization();
     this.checkpoints.markStart(input.sessionId, input.projectId, runId);
-    const message: ChatMessage = queued ? { ...queued, ...(input.executionMode ? { executionMode: input.executionMode } : {}) } : {
-      id: randomUUID(), role: "user", content, createdAt: now,
-      ...(input.executionMode ? { executionMode: input.executionMode } : {}),
-      ...(input.contextMode ? { contextMode: input.contextMode } : {}),
-      ...(input.contextInput !== undefined ? { contextInput: input.contextInput.trim() } : {}),
-      ...(attachments.length ? { attachments } : {}),
-    };
+    const message: ChatMessage = queued
+      ? {
+          ...queued,
+          ...(input.executionMode
+            ? { executionMode: input.executionMode }
+            : {}),
+        }
+      : {
+          id: randomUUID(),
+          role: "user",
+          content,
+          createdAt: now,
+          ...(input.executionMode
+            ? { executionMode: input.executionMode }
+            : {}),
+          ...(input.contextMode ? { contextMode: input.contextMode } : {}),
+          ...(input.contextInput !== undefined
+            ? { contextInput: input.contextInput.trim() }
+            : {}),
+          ...(attachments.length ? { attachments } : {}),
+        };
     let conversation;
     try {
       conversation = await this.conversations.beginRun(
@@ -150,7 +226,12 @@ export class RunStartService {
       this.checkpoints.clearStart(input.sessionId, runId);
       return {
         ...(independentSource ? { independentSource } : {}),
-        ...(conversation.delegateExecution?.limits.maxDurationMs ? { delegateDurationMs: conversation.delegateExecution.limits.maxDurationMs } : {}),
+        ...(conversation.delegateExecution?.limits.maxDurationMs
+          ? {
+              delegateDurationMs:
+                conversation.delegateExecution.limits.maxDurationMs,
+            }
+          : {}),
         runId,
         messages: conversation.messages,
         profile,

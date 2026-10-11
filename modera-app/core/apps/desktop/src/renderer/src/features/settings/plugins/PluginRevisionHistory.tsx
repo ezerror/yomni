@@ -48,14 +48,17 @@ export function PluginRevisionHistory({
               : ""}
           </summary>
           <p>{record.createdAt}</p>
-          {record.status === "validated" && <PluginRevisionPreview id={record.id} />}
+          {record.status === "validated" && (
+            <PluginRevisionPreview id={record.id} />
+          )}
           {record.checks
             .filter((check) => !check.passed)
             .map((check, index) => (
               <pre key={index}>{check.detail}</pre>
             ))}
           {record.status === "validated" && record.id !== item.revisionId && (
-            <Button variant="outline"
+            <Button
+              variant="outline"
               disabled={busy || item.state === "active"}
               onClick={() => onReplace(record.id)}
             >

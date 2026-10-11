@@ -1,5 +1,13 @@
 import { expect, it, vi } from "vitest";
-import { moveNewComposerDraft, removeComposerDraft, restoreFailedDraft, persistQueueDraft, readComposerDraft, updateComposerDraft, composerSkillMarker } from "../apps/desktop/src/renderer/src/app/composer-draft-store";
+import {
+  moveNewComposerDraft,
+  removeComposerDraft,
+  restoreFailedDraft,
+  persistQueueDraft,
+  readComposerDraft,
+  updateComposerDraft,
+  composerSkillMarker,
+} from "../apps/desktop/src/renderer/src/app/composer-draft-store";
 
 it("keeps a selected skill as structured draft content and restores it after a failed send", () => {
   const values = new Map<string, string>();
@@ -11,13 +19,26 @@ it("keeps a selected skill as structured draft content and restores it after a f
     removeItem: (name: string) => values.delete(name),
   });
   try {
-    updateComposerDraft(key, { input: `before ${composerSkillMarker} after`, skill });
-    expect(readComposerDraft(key).input).toBe(`before ${composerSkillMarker} after`);
+    updateComposerDraft(key, {
+      input: `before ${composerSkillMarker} after`,
+      skill,
+    });
+    expect(readComposerDraft(key).input).toBe(
+      `before ${composerSkillMarker} after`,
+    );
     expect(JSON.parse(values.get(key)!).skill).toEqual(skill);
     updateComposerDraft(key, { input: "", skill: undefined });
     expect(values.has(key)).toBe(false);
-    expect(restoreFailedDraft(readComposerDraft(key), { input: "request", attachments: [], skill }).skill).toEqual(skill);
-  } finally { vi.unstubAllGlobals(); }
+    expect(
+      restoreFailedDraft(readComposerDraft(key), {
+        input: "request",
+        attachments: [],
+        skill,
+      }).skill,
+    ).toEqual(skill);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("moves follow-up input to the accepted conversation and removes it on deletion", () => {
@@ -33,13 +54,18 @@ it("moves follow-up input to the accepted conversation and removes it on deletio
   });
   try {
     moveNewComposerDraft("project-migration", "session");
-    expect(JSON.parse(values.get(target)!)).toEqual({ ...draft, references: [] });
+    expect(JSON.parse(values.get(target)!)).toEqual({
+      ...draft,
+      references: [],
+    });
     expect(values.has(source)).toBe(false);
     removeComposerDraft("project-migration", "session");
     expect(values.has(target)).toBe(false);
     moveNewComposerDraft("project-migration", "session");
     expect(values.has(target)).toBe(false);
-  } finally { vi.unstubAllGlobals(); }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("retains new input and both attachment sets when an earlier send fails", () => {
@@ -87,25 +113,63 @@ it("persists queue messages in order without overwriting an existing draft", () 
       stored = value;
     },
   });
-  const messages = ["first", "second"].map(content => ({ id: content, content, role: "user" as const, createdAt: "now" }));
+  const messages = ["first", "second"].map((content) => ({
+    id: content,
+    content,
+    role: "user" as const,
+    createdAt: "now",
+  }));
   try {
-    expect(() => persistQueueDraft("queue-transfer", "session", messages)).toThrow("storage full");
+    expect(() =>
+      persistQueueDraft("queue-transfer", "session", messages),
+    ).toThrow("storage full");
     expect(JSON.parse(stored).input).toBe("existing");
     fail = false;
     persistQueueDraft("queue-transfer", "session", messages);
     expect(JSON.parse(stored).input).toBe("first\n\nsecond\n\nexisting");
-  } finally { vi.unstubAllGlobals(); }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("rejects oversized attachment transfers before writing and deduplicates shared files", () => {
   const setItem = vi.fn();
-  const file = (id: string) => ({ id, name: `${id}.txt`, size: 1, mimeType: "text/plain" });
-  vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ input: "existing", attachments: [file("shared")] }), setItem });
+  const file = (id: string) => ({
+    id,
+    name: `${id}.txt`,
+    size: 1,
+    mimeType: "text/plain",
+  });
+  vi.stubGlobal("localStorage", {
+    getItem: () =>
+      JSON.stringify({ input: "existing", attachments: [file("shared")] }),
+    setItem,
+  });
   try {
-    const message = { id: "m", role: "user" as const, content: "", createdAt: "now" };
-    expect(() => persistQueueDraft("queue-limit", "session", [{ ...message, attachments: Array.from({ length: 8 }, (_, i) => file(String(i))) }])).toThrow("draft limits");
+    const message = {
+      id: "m",
+      role: "user" as const,
+      content: "",
+      createdAt: "now",
+    };
+    expect(() =>
+      persistQueueDraft("queue-limit", "session", [
+        {
+          ...message,
+          attachments: Array.from({ length: 8 }, (_, i) => file(String(i))),
+        },
+      ]),
+    ).toThrow("draft limits");
     expect(setItem).not.toHaveBeenCalled();
-    persistQueueDraft("queue-limit", "session", [{ ...message, attachments: [file("shared"), file("new")] }]);
-    expect(JSON.parse(setItem.mock.calls[0]![1]).attachments.map((item: { id: string }) => item.id)).toEqual(["shared", "new"]);
-  } finally { vi.unstubAllGlobals(); }
+    persistQueueDraft("queue-limit", "session", [
+      { ...message, attachments: [file("shared"), file("new")] },
+    ]);
+    expect(
+      JSON.parse(setItem.mock.calls[0]![1]).attachments.map(
+        (item: { id: string }) => item.id,
+      ),
+    ).toEqual(["shared", "new"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

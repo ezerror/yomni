@@ -10,6 +10,8 @@ if (
   );
 export default defineConfig({
   test: {
+    // Bound process and disk contention when Git and archive fixtures run together.
+    maxWorkers: 4,
     // Integration files build shared first-party dist/ directories in place.
     fileParallelism: !withPlugins,
     include: withPlugins

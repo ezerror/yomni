@@ -16,77 +16,226 @@ const context = {
 };
 it("native session mount requires a declared workbench action and revocable grants", () => {
   let granted = true;
-  const contribution = { id: "example.canvas.home", slot: "workbench" as const, frontend: "home", workbench: { title: "Canvas" }, conversationView: { title: "Canvas", placement: "workbench" as const, sessionMountAction: "sessions.mount" }, requiredPermissions: ["history.read" as const, "storage.write" as const], actions: ["sessions.mount"], act: async () => {}, render: async () => ({ title: "Canvas", children: [] }) };
+  const contribution = {
+    id: "example.canvas.home",
+    slot: "workbench" as const,
+    frontend: "home",
+    workbench: { title: "Canvas" },
+    conversationView: {
+      title: "Canvas",
+      placement: "workbench" as const,
+      sessionMountAction: "sessions.mount",
+    },
+    requiredPermissions: ["history.read" as const, "storage.write" as const],
+    actions: ["sessions.mount"],
+    act: async () => {},
+    render: async () => ({ title: "Canvas", children: [] }),
+  };
   const registry = new UiRegistry(() => granted);
   registry.register("example.canvas", contribution, context.signal);
-  expect(registry.list("p")[0]?.conversationView?.sessionMountAction).toBe("sessions.mount");
-  granted = false; expect(registry.list("p")).toEqual([]);
+  expect(registry.list("p")[0]?.conversationView?.sessionMountAction).toBe(
+    "sessions.mount",
+  );
+  granted = false;
+  expect(registry.list("p")).toEqual([]);
   const { act: _act, ...withoutAct } = contribution;
-  for (const invalid of [withoutAct, { ...contribution, actions: [] }, { ...contribution, requiredPermissions: ["history.read" as const] }, { ...contribution, requiredPermissions: ["storage.write" as const] }, { ...contribution, conversationView: { ...contribution.conversationView, placement: "conversation" as const } }]) {
-    expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow();
+  for (const invalid of [
+    withoutAct,
+    { ...contribution, actions: [] },
+    { ...contribution, requiredPermissions: ["history.read" as const] },
+    { ...contribution, requiredPermissions: ["storage.write" as const] },
+    {
+      ...contribution,
+      conversationView: {
+        ...contribution.conversationView,
+        placement: "conversation" as const,
+      },
+    },
+  ]) {
+    expect(() =>
+      new UiRegistry(() => true).register(
+        "example.canvas",
+        invalid,
+        context.signal,
+      ),
+    ).toThrow();
   }
 });
 it("workbench network icons remain a validated public descriptor", () => {
   const registry = new UiRegistry(() => true);
-  registry.register("example.canvas", { id: "example.canvas.home", slot: "workbench", frontend: "home", requiredPermissions: [], workbench: { title: "Canvas", icon: "network" }, render: async () => ({ title: "Canvas", children: [] }) }, context.signal);
+  registry.register(
+    "example.canvas",
+    {
+      id: "example.canvas.home",
+      slot: "workbench",
+      frontend: "home",
+      requiredPermissions: [],
+      workbench: { title: "Canvas", icon: "network" },
+      render: async () => ({ title: "Canvas", children: [] }),
+    },
+    context.signal,
+  );
   expect(registry.list("p")[0]?.workbench?.icon).toBe("network");
 });
 it("native conversation requests require an explicit workbench and model generation grant", () => {
-  const contribution = { id: "example.canvas.home", slot: "workbench" as const, frontend: "home", workbench: { title: "Canvas" }, conversationView: { title: "Canvas", placement: "workbench" as const, nativeRequests: true }, requiredPermissions: ["history.read" as const, "models.generate" as const], render: async () => ({ title: "Canvas", children: [] }) };
+  const contribution = {
+    id: "example.canvas.home",
+    slot: "workbench" as const,
+    frontend: "home",
+    workbench: { title: "Canvas" },
+    conversationView: {
+      title: "Canvas",
+      placement: "workbench" as const,
+      nativeRequests: true,
+    },
+    requiredPermissions: ["history.read" as const, "models.generate" as const],
+    render: async () => ({ title: "Canvas", children: [] }),
+  };
   const registry = new UiRegistry(() => true);
   registry.register("example.canvas", contribution, context.signal);
   expect(registry.list("p")[0]?.conversationView?.nativeRequests).toBe(true);
-  for (const invalid of [{ ...contribution, requiredPermissions: ["history.read" as const] }, { ...contribution, conversationView: { ...contribution.conversationView, placement: "conversation" as const } }]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow("Native requests");
+  for (const invalid of [
+    { ...contribution, requiredPermissions: ["history.read" as const] },
+    {
+      ...contribution,
+      conversationView: {
+        ...contribution.conversationView,
+        placement: "conversation" as const,
+      },
+    },
+  ])
+    expect(() =>
+      new UiRegistry(() => true).register(
+        "example.canvas",
+        invalid,
+        context.signal,
+      ),
+    ).toThrow("Native requests");
 });
 it("independent material workbenches explicitly require history and storage grants", () => {
   let available = true;
   const registry = new UiRegistry(() => available);
   const contribution = {
-    id: "example.canvas.home", slot: "workbench" as const, frontend: "home",
+    id: "example.canvas.home",
+    slot: "workbench" as const,
+    frontend: "home",
     workbench: { title: "Canvas" },
-    conversationView: { title: "Canvas", placement: "workbench" as const, materials: true },
+    conversationView: {
+      title: "Canvas",
+      placement: "workbench" as const,
+      materials: true,
+    },
     requiredPermissions: ["history.read" as const, "storage.write" as const],
     render: async () => ({ title: "Canvas", children: [] }),
   };
   registry.register("example.canvas", contribution, context.signal);
   expect(registry.list("p")[0]?.conversationView?.materials).toBe(true);
-  available = false; expect(registry.list("p")).toEqual([]);
+  available = false;
+  expect(registry.list("p")).toEqual([]);
   for (const invalid of [
     { ...contribution, requiredPermissions: ["history.read" as const] },
     { ...contribution, requiredPermissions: ["storage.write" as const] },
-    { ...contribution, conversationView: { ...contribution.conversationView, placement: "conversation" as const } },
-  ]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow();
-  const drop = { ...contribution, actions: ["material.add"], act: async () => {}, conversationView: { ...contribution.conversationView, materialDropAction: "material.add" } };
+    {
+      ...contribution,
+      conversationView: {
+        ...contribution.conversationView,
+        placement: "conversation" as const,
+      },
+    },
+  ])
+    expect(() =>
+      new UiRegistry(() => true).register(
+        "example.canvas",
+        invalid,
+        context.signal,
+      ),
+    ).toThrow();
+  const drop = {
+    ...contribution,
+    actions: ["material.add"],
+    act: async () => {},
+    conversationView: {
+      ...contribution.conversationView,
+      materialDropAction: "material.add",
+    },
+  };
   const validDrop = new UiRegistry(() => true);
   validDrop.register("example.canvas", drop, context.signal);
-  expect(validDrop.list("p")[0]?.conversationView?.materialDropAction).toBe("material.add");
+  expect(validDrop.list("p")[0]?.conversationView?.materialDropAction).toBe(
+    "material.add",
+  );
   const { act: _act, ...withoutAction } = drop;
-  for (const invalid of [{ ...drop, actions: [] }, withoutAction, { ...drop, conversationView: { ...drop.conversationView, materials: false } }]) expect(() => new UiRegistry(() => true).register("example.canvas", invalid, context.signal)).toThrow("Material drop");
+  for (const invalid of [
+    { ...drop, actions: [] },
+    withoutAction,
+    {
+      ...drop,
+      conversationView: { ...drop.conversationView, materials: false },
+    },
+  ])
+    expect(() =>
+      new UiRegistry(() => true).register(
+        "example.canvas",
+        invalid,
+        context.signal,
+      ),
+    ).toThrow("Material drop");
 });
 it("terminal bindings require a declared native panel and enforce revocation on every operation", () => {
-  let enabled = true, writes = 0;
+  let enabled = true,
+    writes = 0;
   const registry = new UiRegistry(() => enabled);
   const controller = new AbortController();
   const contribution = {
-    id:"example.term.panel",slot:"panel" as const,frontend:"term",
-    nativeCapabilities:["terminal" as const],requiredPermissions:["process.spawn" as const],
-    render:async()=>({title:"Terminal",children:[]}),
-    bindTerminal:()=>({
-      snapshot:()=>({id:"pty-one",shell:"shell",cwd:"root",raw:"",baseOffset:0,nextCursor:0,alive:true,exitCode:null}),
-      write:()=>{writes++;},resize:()=>{},subscribe:()=>()=>{},
+    id: "example.term.panel",
+    slot: "panel" as const,
+    frontend: "term",
+    nativeCapabilities: ["terminal" as const],
+    requiredPermissions: ["process.spawn" as const],
+    render: async () => ({ title: "Terminal", children: [] }),
+    bindTerminal: () => ({
+      snapshot: () => ({
+        id: "pty-one",
+        shell: "shell",
+        cwd: "root",
+        raw: "",
+        baseOffset: 0,
+        nextCursor: 0,
+        alive: true,
+        exitCode: null,
+      }),
+      write: () => {
+        writes++;
+      },
+      resize: () => {},
+      subscribe: () => () => {},
     }),
   };
-  expect(()=>new UiRegistry(()=>true).register("example.term",{...contribution,nativeCapabilities:[]},controller.signal)).toThrow();
-  registry.register("example.term",contribution,controller.signal);
-  expect(()=>registry.bindTerminal({id:contribution.id,sessionId:"other",locale:"en"},context)).toThrow();
-  const port=registry.bindTerminal({id:contribution.id,sessionId:"one",locale:"en"},context);
+  expect(() =>
+    new UiRegistry(() => true).register(
+      "example.term",
+      { ...contribution, nativeCapabilities: [] },
+      controller.signal,
+    ),
+  ).toThrow();
+  registry.register("example.term", contribution, controller.signal);
+  expect(() =>
+    registry.bindTerminal(
+      { id: contribution.id, sessionId: "other", locale: "en" },
+      context,
+    ),
+  ).toThrow();
+  const port = registry.bindTerminal(
+    { id: contribution.id, sessionId: "one", locale: "en" },
+    context,
+  );
   port.write("x");
   expect(writes).toBe(1);
-  enabled=false;
-  expect(()=>port.write("y")).toThrow();
-  enabled=true;
+  enabled = false;
+  expect(() => port.write("y")).toThrow();
+  enabled = true;
   controller.abort();
-  expect(()=>port.snapshot()).toThrow();
+  expect(() => port.snapshot()).toThrow();
 });
 it("panel stage references remain within the contributing plugin", () => {
   const registry = new UiRegistry(() => true);
@@ -224,11 +373,14 @@ it("TODO UI and tool share storage; contributions revoke with project enable sta
       sessionId: "one",
       locale: "zh-CN",
     };
-    await runtime.ui.request(
-      { ...request, action: { id: "add", value: "人工任务" } },
-      context,
-    );
+    await expect(
+      runtime.ui.request(
+        { ...request, action: { id: "add", value: "人工任务" } },
+        context,
+      ),
+    ).rejects.toThrow("action unavailable");
     const tool = tools.get("todo_manage")!.contribution;
+    await tool.execute({ action: "add", content: "人工任务" }, context);
     expect(await tool.execute({ action: "get" }, context)).toMatchObject({
       todos: [{ content: "人工任务" }],
     });

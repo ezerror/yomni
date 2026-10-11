@@ -19,7 +19,10 @@ async function readBounded(path: string): Promise<string> {
   }
 }
 /** Data-only import; no JavaScript entry point is evaluated. The body is read on demand. */
-export async function localSkillSource(path: string, bundledId?: string): Promise<PluginSource> {
+export async function localSkillSource(
+  path: string,
+  bundledId?: string,
+): Promise<PluginSource> {
   const file = await realpath(path);
   const source = await readBounded(file);
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
@@ -43,9 +46,21 @@ export async function localSkillSource(path: string, bundledId?: string): Promis
     metadata.description.length > 1500
   )
     throw new Error("Invalid skill metadata length");
-  const id = bundledId ?? `skill.${createHash("sha256").update(file).digest("hex").slice(0, 24)}`;
+  const id =
+    bundledId ??
+    `skill.${createHash("sha256").update(file).digest("hex").slice(0, 24)}`;
   const skill = {
-    ...(metadata.sourceValidation === undefined ? {} : { sourceValidation: z.object({ pluginId: z.string().min(1).max(200), reference: z.string().min(1).max(4000) }).strict().parse(metadata.sourceValidation) }),
+    ...(metadata.sourceValidation === undefined
+      ? {}
+      : {
+          sourceValidation: z
+            .object({
+              pluginId: z.string().min(1).max(200),
+              reference: z.string().min(1).max(4000),
+            })
+            .strict()
+            .parse(metadata.sourceValidation),
+        }),
     id,
     name: metadata.name,
     description: metadata.description,
