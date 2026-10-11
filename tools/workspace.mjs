@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { developmentPluginDirectories } from "./development-plugin-selection.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const host = join(root, "modera-app");
@@ -99,9 +100,6 @@ function verifyNativeDependencies(directory, includeElectron) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Development-only examples are discoverable but never part of the shipped composition.
-const developmentPlugins = ["starlight-theme", "genshin-theme", "glass-theme"];
-
 async function prepareCorePlugins(parent, includeExamples = false) {
   const { corePluginDirectories } = await import(
     new URL(
@@ -115,7 +113,7 @@ async function prepareCorePlugins(parent, includeExamples = false) {
     "modera.find-skills",
   ]);
   const selected = includeExamples
-    ? [...new Set([...core, ...developmentPlugins])]
+    ? developmentPluginDirectories(core, pluginDir)
     : core;
   const destination = join(parent, "plugins");
   mkdirSync(destination, { recursive: true });
@@ -146,14 +144,14 @@ switch (command) {
     break;
   case "dev": {
     if (forwarded.includes("--plugins-dir")) {
-        runWithEnv(
-          host,
-          { ...process.env, MODERA_DEFAULT_CONFIG: config },
-          "run",
-          "dev",
-          "--",
-          ...forwarded,
-        );
+      runWithEnv(
+        host,
+        { ...process.env, MODERA_DEFAULT_CONFIG: config },
+        "run",
+        "dev",
+        "--",
+        ...forwarded,
+      );
       break;
     }
     const profiles = join(host, "artifacts", "dev-plugins");

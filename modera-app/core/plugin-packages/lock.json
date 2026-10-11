@@ -9,8 +9,8 @@
       "sha256": "2f77c7eaace4c9e237038339bca70fa8313973688b32d11d8058220af49d201a",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-default-agent.git",
-        "commit": "04056ea993552a9e4cb710584ed5ca1d04202393",
-        "dirty": true
+        "commit": "fd95752493c25b65b8fd9eff10656dace395dfaf",
+        "dirty": false
       }
     },
     {
@@ -21,8 +21,8 @@
       "sha256": "0c2202dcd5d3bcaeef3e1249b2c12f2b3db7f1f8b033526039ab7f7297ebeac7",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "268f8b9d03f69fa9275fe33f9c14566013bc77ba",
-        "dirty": true
+        "commit": "2d21996ec7e4d1f7ec3c225b94c0c865d62a0897",
+        "dirty": false
       }
     },
     {
@@ -33,8 +33,8 @@
       "sha256": "b56ba7ca8a435ef2328e9bb1a8266e2062669c818495a8147987a0583f6ee0ca",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "a0d5b2f8fcfdbd49ac27e3e35a970093306a9d11",
-        "dirty": true
+        "commit": "e86fe8a0966254280ab827711eb38c91fec7f66d",
+        "dirty": false
       }
     },
     {
@@ -45,8 +45,8 @@
       "sha256": "23c08754d89e45566a75cbd43cf909179a9987491685a9349a928403cc8e1c02",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-git.git",
-        "commit": "0a7f2e54321731731079de8d78079f96723bcad5",
-        "dirty": true
+        "commit": "43e5e5e00e32d9f2bfe302b3eb68572c0a703c7c",
+        "dirty": false
       }
     },
     {
@@ -57,8 +57,8 @@
       "sha256": "3cffa209b410255ec168823ba272522c24a136301d46e95d3da53e4c019d62ce",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-interaction.git",
-        "commit": "eef9f3cd351a0e0e75a162b6f05c90bb01359dfc",
-        "dirty": true
+        "commit": "f28f438e00080710fac5d61a586fefe6d44712ba",
+        "dirty": false
       }
     },
     {
@@ -69,8 +69,8 @@
       "sha256": "c300662357a012892ff0c722ad4fc1ec81d5760e1838e34a7ba541f6b9e5b4c8",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-notifications.git",
-        "commit": "1da93637de8af3983dee35e76bee5e4a4466ccf8",
-        "dirty": true
+        "commit": "4df0c3d54686a633fe7886d3edd0be505d2f0a2f",
+        "dirty": false
       }
     },
     {
@@ -81,8 +81,8 @@
       "sha256": "05b5dc67e16830335905ec2266bf959b8712c2f152533930fb4cce70258b3fb0",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-search.git",
-        "commit": "4672d39e10558e8a0cbfc4c51548e9ad7df17de8",
-        "dirty": true
+        "commit": "94bfac401bec42b4d9a8161ea5e56f2be2da131d",
+        "dirty": false
       }
     },
     {
@@ -93,8 +93,8 @@
       "sha256": "470973cf8985e9cb7ad008fce3d9802f831588d10df3061e91fe90e891134622",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-terminal.git",
-        "commit": "0fbdc4910087447b401171254cbb84547137e2b2",
-        "dirty": true
+        "commit": "8a356036bb64e5d14c240b49d747e0cafb0249b1",
+        "dirty": false
       }
     },
     {
@@ -105,8 +105,8 @@
       "sha256": "92f07df55065ce1746388a0f86713476d66add0dcdf4bb4e42e66480f9ab0d8e",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-todo.git",
-        "commit": "d5e5dc46b7b3d7d16f52ce3eec50f6b762917fd3",
-        "dirty": true
+        "commit": "ed233bc3668c77b5e86f3f1375ed48ba5fe26510",
+        "dirty": false
       }
     },
     {
@@ -117,8 +117,8 @@
       "sha256": "a923f4c5a25f5c64931fb37e412020f47121e5be8b257653f60fc77209fb54b7",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-usage.git",
-        "commit": "eab4a3c75a4ccc20dfd30dd86c0b593b7b3cbea1",
-        "dirty": true
+        "commit": "61ffe7258e3ed72146fce3c00c1a5f4e920012f8",
+        "dirty": false
       }
     },
     {
@@ -129,8 +129,8 @@
       "sha256": "75979fbffee3085124ea3f1fcff1bb227f05a3c44b3da2d12c172e96ddf60ed8",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-websearch.git",
-        "commit": "475e88eadc193da6659a89304d3e27133f7dc40d",
-        "dirty": true
+        "commit": "6e1f583f9e890989db4b101578cc20982d7ed8c8",
+        "dirty": false
       }
     }
   ]
