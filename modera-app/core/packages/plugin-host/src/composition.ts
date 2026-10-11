@@ -169,7 +169,6 @@ export function resolveComposition(input: {
   const enabledStacks = new Map<string, Stack<boolean>[]>();
   const configStacks = new Map<string, Map<string, Stack<unknown>[]>>();
   const named = new Set<string>();
-  const namedSources = new Map<string, CompositionLevel>();
   const serviceBindings: Record<
     string,
     Record<string, import("@modera/contracts").ServiceBinding>
@@ -195,7 +194,6 @@ export function resolveComposition(input: {
     ]);
     for (const id of ids) {
       named.add(id);
-      namedSources.set(id, layer.level);
       const entry = declared[id];
       if (entry?.enabled !== undefined) {
         if (
@@ -210,6 +208,7 @@ export function resolveComposition(input: {
           revoke(enabledStacks.get(id) ?? [], layer.level);
         } else if (
           entry.enabled === true &&
+          input.known.includes(id) &&
           !LEVELS_THAT_MAY_ENABLE.includes(layer.level) &&
           !granted.has(id)
         ) {
@@ -243,18 +242,8 @@ export function resolveComposition(input: {
     }
   }
 
-  for (const id of named)
-    // Uninstall leaves an explicit disable to mask shipped defaults and keeps
-    // package settings for reinstall. Neither is a missing active plugin.
-    if (
-      !input.known.includes(id) &&
-      enabledStacks.get(id)?.at(-1)?.value !== false
-    )
-      warnings.push({
-        level: enabledStacks.get(id)?.at(-1)?.level ?? namedSources.get(id)!,
-        message: `"${id}" is configured but not installed`,
-      });
-
+  // Keep settings for uninstalled plugins so reinstall can reuse them.
+  // These entries are normal retained state and do not require user action.
   const ids = [...new Set([...input.known, ...named])].sort();
   const plugins: Record<string, ResolvedPlugin> = {};
   for (const id of ids) {

@@ -26,6 +26,29 @@ const resolve = (layers: CompositionLayer[], known = ["test.alpha"]) =>
   resolveComposition({ profile: "default", layers, known, fields });
 
 describe("composition resolution", () => {
+  it.each(["default", "global", "project", "overlay"] as const)(
+    "silently preserves uninstalled plugin settings from %s",
+    (level) => {
+      const result = resolve(
+        [
+          layer(
+            level,
+            doc({
+              "test.removed": {
+                enabled: true,
+                config: { retained: "value" },
+              },
+            }),
+          ),
+        ],
+        [],
+      );
+      expect(result.warnings).toEqual([]);
+      expect(result.plugins["test.removed"]!.config.sources.retained).toBe(
+        level,
+      );
+    },
+  );
   it("allows retained settings for an explicitly disabled uninstalled plugin", () => {
     const result = resolve(
       [
@@ -44,7 +67,7 @@ describe("composition resolution", () => {
     expect(result.plugins["test.alpha"]!.config.values.label).toBe("retained");
   });
 
-  it("still reports missing plugins when a higher layer enables them", () => {
+  it("silently retains uninstalled plugins enabled by a higher layer", () => {
     const result = resolve(
       [
         layer("global", doc({ "test.alpha": { enabled: false } })),
@@ -52,10 +75,7 @@ describe("composition resolution", () => {
       ],
       [],
     );
-    expect(result.warnings).toContainEqual({
-      level: "overlay",
-      message: '"test.alpha" is configured but not installed',
-    });
+    expect(result.warnings).toEqual([]);
   });
 
   it.each([true, false, null])(
@@ -159,13 +179,11 @@ describe("composition resolution", () => {
     });
   });
 
-  it("warns about a configured plugin that is not installed, without failing", () => {
+  it("silently retains configuration for an uninstalled plugin", () => {
     const resolved = resolve([
       layer("global", doc({ "test.missing": { enabled: true } })),
     ]);
-    expect(resolved.warnings).toHaveLength(1);
-    expect(resolved.warnings[0]!.message).toContain("test.missing");
-    expect(resolved.warnings[0]!.level).toBe("global");
+    expect(resolved.warnings).toEqual([]);
     expect(resolved.plugins["test.missing"]).toBeDefined();
   });
 

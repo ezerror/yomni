@@ -22,8 +22,7 @@ export function PluginConfigurationNotice({
       </strong>
       <p>
         {t("plugins.configurationNoticeHint", {
-          defaultValue:
-            "配置中可能保留了未安装的插件，或包含未生效的设置。请按详情检查配置或安装所需插件。",
+          defaultValue: "部分配置无法读取或未生效，请按详情检查对应配置。",
         })}
       </p>
       <details>

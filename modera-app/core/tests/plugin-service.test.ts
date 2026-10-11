@@ -107,13 +107,9 @@ describe("local plugin service", () => {
       const snapshot = service.list("one");
       expect(snapshot.errors).toEqual([]);
       expect(snapshot.plugins).toEqual([]);
-      expect(snapshot.configurationDiagnostics).toEqual(
-        ids.map((id) => ({
-          level: "global",
-          severity: "warning",
-          message: `"${id}" is configured but not installed`,
-        })),
-      );
+      expect(snapshot.configurationDiagnostics).toEqual([]);
+      for (const id of ids)
+        expect(service.dump()).toHaveProperty(["plugins", id]);
     } finally {
       await service.close();
     }
