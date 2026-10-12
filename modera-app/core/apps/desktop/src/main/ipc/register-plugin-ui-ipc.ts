@@ -293,16 +293,43 @@ export function registerPluginUiIpc(
       event.sender.removeListener("destroyed", destroyed);
     }
   });
-  ipcMain.handle("plugins:ui-list", (_event, id: unknown) =>
-    plugins.uiList(projects.get(z.string().parse(id)).id),
-  );
-  ipcMain.handle("plugins:command-list", (event, id: unknown) => {
+  const uiScope = async (input: unknown) => {
+    const value =
+      typeof input === "string"
+        ? { projectId: input }
+        : z
+            .object({
+              projectId: z.string(),
+              sessionId: z.string().uuid().optional(),
+            })
+            .strict()
+            .parse(input);
+    const projectId = projects.get(value.projectId).id;
+    if (value.sessionId) {
+      const conversation = await conversations.get(
+        value.sessionId as SessionId,
+      );
+      if (
+        !conversation ||
+        conversation.deletedAt ||
+        conversation.projectId !== projectId
+      )
+        throw new Error("Conversation unavailable in this project");
+    }
+    return { projectId, sessionId: value.sessionId };
+  };
+  ipcMain.handle("plugins:ui-list", async (_event, input: unknown) => {
+    const value = await uiScope(input);
+    return plugins.uiList(value.projectId, value.sessionId);
+  });
+  ipcMain.handle("plugins:command-list", async (event, input: unknown) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
       event.senderFrame !== event.sender.mainFrame
     )
       throw new Error("Host renderer required");
-    return plugins.commandList(projects.get(z.string().parse(id)).id);
+    const value = await uiScope(input);
+    return plugins.commandList(value.projectId, value.sessionId);
   });
   ipcMain.handle("plugins:command-execute", async (event, input: unknown) => {
     if (
@@ -332,8 +359,9 @@ export function registerPluginUiIpc(
     }
     await plugins.commandExecute(value.id, project.id, value.sessionId);
   });
-  ipcMain.handle("plugins:workbenches", (_event, id: unknown) => {
-    const scope = projects.get(z.string().parse(id)).id;
+  ipcMain.handle("plugins:workbenches", async (_event, input: unknown) => {
+    const value = await uiScope(input);
+    const scope = value.projectId;
     const scopes =
       scope === "independent"
         ? [scope, ...projects.snapshot().items.map((item) => item.id)]
@@ -345,7 +373,10 @@ export function registerPluginUiIpc(
       }
     >();
     for (const scopeProjectId of scopes)
-      for (const item of plugins.uiList(scopeProjectId)) {
+      for (const item of plugins.uiList(
+        scopeProjectId,
+        scopeProjectId === scope ? value.sessionId : undefined,
+      )) {
         if (item.slot === "workbench" && !result.has(item.id))
           result.set(item.id, { ...item, scopeProjectId });
       }

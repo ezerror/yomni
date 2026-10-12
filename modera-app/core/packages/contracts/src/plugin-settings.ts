@@ -23,6 +23,7 @@ export interface PluginSettingsRequest {
   page?: string;
   id: string;
   projectId: string | null;
+  sessionId?: string;
   locale: string;
 }
 export interface PluginSettingsContext {

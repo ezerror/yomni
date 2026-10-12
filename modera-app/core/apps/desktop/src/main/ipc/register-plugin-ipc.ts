@@ -160,17 +160,31 @@ export function registerPluginIpc(
   ipcMain.handle("plugins:dismiss-background-failure", (_event, id: unknown) =>
     plugins.dismissBackgroundFailure(z.string().min(1).max(200).parse(id)),
   );
-  ipcMain.handle("plugins:settings", (_event, input: unknown) =>
-    plugins.settingsList(input === null ? null : project(input)),
-  );
+  ipcMain.handle("plugins:settings", async (_event, input: unknown) => {
+    if (input === null || typeof input === "string")
+      return plugins.settingsList(input === null ? null : project(input));
+    const scope = z
+      .object({
+        projectId: z.string().nullable(),
+        sessionId: z.string().uuid().optional(),
+      })
+      .strict()
+      .parse(input);
+    if (scope.projectId !== null) project(scope.projectId);
+    return plugins.settingsList(scope.projectId, scope.sessionId);
+  });
   const configScope = z
-    .object({ id: idSchema, projectId: z.string().min(1).max(80).nullable() })
+    .object({
+      id: idSchema,
+      projectId: z.string().min(1).max(80).nullable(),
+      sessionId: z.string().uuid().optional(),
+    })
     .strict();
   ipcMain.handle("plugins:config", (_event, input: unknown) =>
     hostIpcResult(() => {
       const value = configScope.parse(input);
       if (value.projectId !== null) project(value.projectId);
-      return plugins.config.read(value.id, value.projectId);
+      return plugins.config.fresh(value.id, value.projectId, value.sessionId);
     }),
   );
   ipcMain.handle("plugins:save-config", (_event, input: unknown) => {
@@ -194,6 +208,7 @@ export function registerPluginIpc(
       id: idSchema,
       projectId: z.string().nullable(),
       enabled: z.boolean().nullable(),
+      sessionId: z.string().uuid().optional(),
       token: z.string().uuid().optional(),
     })
     .strict();
@@ -201,7 +216,10 @@ export function registerPluginIpc(
     const value = changeSchema.parse(input);
     if (value.projectId !== null) project(value.projectId);
     const item = plugins
-      .list(value.projectId ?? projects.snapshot().activeId)
+      .list(
+        value.projectId ?? "",
+        value.projectId === null ? undefined : value.sessionId,
+      )
       .plugins.find((entry) => entry.manifest.id === value.id);
     if (!item)
       throw new HostError(
@@ -228,6 +246,7 @@ export function registerPluginIpc(
       sender,
       value.id,
       value.projectId,
+      value.sessionId,
       value.enabled,
       manifest,
     ]);
@@ -247,7 +266,27 @@ export function registerPluginIpc(
   );
   ipcMain.handle("plugins:import-skill", (_event, input: unknown) =>
     hostIpcResult(async () => {
-      const parsed = z.string().min(1).max(4000).optional().safeParse(input);
+      const request =
+        typeof input === "object" && input !== null
+          ? z
+              .object({
+                defaultPath: z.string().min(1).max(4000).optional(),
+                scope: z
+                  .object({
+                    projectId: z.string().min(1).max(80).nullable(),
+                    sessionId: z.string().uuid().optional(),
+                  })
+                  .strict(),
+              })
+              .strict()
+              .parse(input)
+          : undefined;
+      const parsed = z
+        .string()
+        .min(1)
+        .max(4000)
+        .optional()
+        .safeParse(request ? request.defaultPath : input);
       if (!parsed.success)
         throw new HostError(
           "INVALID_STATE",
@@ -271,18 +310,28 @@ export function registerPluginIpc(
         for (const plan of resolved.plans ?? [])
           await installer.install(
             plan.id,
-            projects.snapshot().activeId,
+            request ? request.scope.projectId : projects.snapshot().activeId,
             signal,
             "disabled",
+            request?.scope.sessionId,
           );
       }
     }),
   );
   const project = (input: unknown) =>
     projects.get(z.string().min(1).max(80).parse(input)).id;
-  ipcMain.handle("plugins:list", (_event, input: unknown) =>
-    plugins.list(project(input)),
-  );
+  ipcMain.handle("plugins:list", (_event, input: unknown) => {
+    if (input === null) return plugins.listFresh("");
+    if (typeof input === "string") return plugins.listFresh(project(input));
+    const scope = z
+      .object({
+        projectId: z.string(),
+        sessionId: z.string().uuid().optional(),
+      })
+      .strict()
+      .parse(input);
+    return plugins.listFresh(project(scope.projectId), scope.sessionId);
+  });
   ipcMain.handle("plugins:theme-background", (_event, input: unknown) => {
     const request = z
       .object({ id: idSchema, projectId: z.string().min(1).max(80) })
@@ -330,7 +379,14 @@ export function registerPluginIpc(
             item.package?.digest,
           ]),
         );
-      await plugins.setEnabled(value.id, value.projectId, value.enabled);
+      await plugins.setEnabled(
+        value.id,
+        value.projectId,
+        value.enabled,
+        undefined,
+        undefined,
+        value.sessionId,
+      );
     }),
   );
   ipcMain.handle("plugins:remove", (_event, input: unknown) =>

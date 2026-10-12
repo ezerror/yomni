@@ -1,3 +1,4 @@
+import { skillEnvelope } from "./fixtures/skill-envelope";
 import { expect, it, vi } from "vitest";
 import type {
   PluginContributions,
@@ -263,14 +264,16 @@ it("exposes a declared skill and revokes its model loader when disabled", async 
     expect(runtime.list()[0]?.state).toBe("active");
     const execute = tools.get("skill_execute")!.contribution.execute;
     expect(
-      await execute(
-        { skill: skill.id },
-        {
-          projectId: "p",
-          sessionId: "s",
-          runId: "r",
-          signal: new AbortController().signal,
-        },
+      skillEnvelope(
+        await execute(
+          { skill: skill.id },
+          {
+            projectId: "p",
+            sessionId: "s",
+            runId: "r",
+            signal: new AbortController().signal,
+          },
+        ),
       ),
     ).toMatchObject({ instructions: "Declared instructions" });
     await runtime.reconcile(new Set());

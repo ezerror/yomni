@@ -95,26 +95,33 @@ export interface DesktopApi {
     dismissBackgroundFailure(id: string): Promise<void>;
     settings(
       projectId: string | null,
+      sessionId?: string,
     ): Promise<readonly import("./plugin-settings").PluginSettingsDescriptor[]>;
     config(
       id: string,
       projectId: string | null,
+      sessionId?: string,
     ): Promise<HostResult<import("./plugin-config").PluginConfigSnapshot>>;
     saveConfig(
       input: import("./plugin-config").PluginConfigUpdate,
     ): Promise<HostResult<void>>;
     uiList(
       projectId: string,
+      sessionId?: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
     commandList(
       projectId: string,
+      sessionId?: string,
     ): Promise<readonly import("./plugins").PluginCommandDescriptor[]>;
     commandExecute(input: {
       id: string;
       projectId: string;
       sessionId: string;
     }): Promise<void>;
-    workbenches(projectId: string): Promise<
+    workbenches(
+      projectId: string,
+      sessionId?: string,
+    ): Promise<
       readonly (import("./plugin-ui").PluginUiDescriptor & {
         readonly scopeProjectId: string;
       })[]
@@ -138,8 +145,14 @@ export interface DesktopApi {
     onUiChanged(
       listener: (event: import("./plugin-ui").PluginUiChange) => void,
     ): () => void;
-    importSkill(defaultPath?: string): Promise<HostResult<void>>;
-    list(projectId: string): Promise<{
+    importSkill(
+      defaultPath?: string,
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<HostResult<void>>;
+    list(
+      projectId: string | null,
+      sessionId?: string,
+    ): Promise<{
       plugins: readonly import("./plugins").PluginStatus[];
       errors: readonly { id: string; message: string }[];
       configurationDiagnostics?: readonly {
@@ -158,6 +171,7 @@ export interface DesktopApi {
       id: string,
       projectId: string | null,
       enabled: boolean | null,
+      sessionId?: string,
     ): Promise<
       HostResult<{
         token: string;
@@ -169,6 +183,7 @@ export interface DesktopApi {
       projectId: string | null,
       enabled: boolean | null,
       token?: string,
+      sessionId?: string,
     ): Promise<HostResult<void>>;
     remove(id: string): Promise<HostResult<void>>;
     translations(
@@ -189,20 +204,36 @@ export interface DesktopApi {
     remove(id: string): Promise<HostResult<void>>;
   };
   readonly tools: {
-    settings(): Promise<import("./tool-settings").ToolSettingsSnapshot>;
+    settings(
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<import("./tool-settings").ToolSettingsSnapshot>;
     setEnabled(
       ids: readonly string[],
-      enabled: boolean,
+      enabled: boolean | null,
       owner: boolean,
+      scope?: import("./plugin-config").ConfigurationScope,
     ): Promise<void>;
   };
   readonly mcp: {
-    list(): Promise<readonly McpServerStatus[]>;
+    list(
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<readonly McpServerStatus[]>;
     save(
       input: Omit<McpServerConfig, "id"> & { readonly id?: string },
     ): Promise<void>;
-    connect(id: string): Promise<void>;
-    disconnect(id: string): Promise<void>;
+    connect(
+      id: string,
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<void>;
+    disconnect(
+      id: string,
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<void>;
+    setEnabled(
+      id: string,
+      enabled: boolean | null,
+      scope?: import("./plugin-config").ConfigurationScope,
+    ): Promise<void>;
     remove(id: string): Promise<void>;
   };
   readonly approvals: {

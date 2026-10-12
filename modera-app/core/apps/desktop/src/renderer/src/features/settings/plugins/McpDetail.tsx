@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { ArrowLeft, Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { McpServerStatus } from "@modera/contracts";
+import type { McpServerStatus, ConfigurationScope } from "@modera/contracts";
 import { Button, Dialog, DialogNotice, Input } from "@modera/ui";
 import { Form, FormItem } from "@modera/ui/settings";
 import { ExtensionIcon, ExtensionToggle } from "./ExtensionVisuals";
+import { ToolOverrides } from "./ToolOverrides";
 
 export function McpDetail({
   item,
+  scope,
   busy,
   onBack,
   perform,
 }: {
   item?: McpServerStatus;
+  scope: ConfigurationScope;
   busy: boolean;
   onBack(): void;
   perform(action: () => Promise<void>): Promise<void>;
@@ -21,6 +24,7 @@ export function McpDetail({
   const [name, setName] = useState(item?.name ?? "");
   const [url, setUrl] = useState(item?.url ?? "");
   const [removeOpen, setRemoveOpen] = useState(false);
+  const endpointReadOnly = !!item && scope.projectId !== null;
   return (
     <div className="extension-detail">
       <Button variant="quiet" className="extension-back" onClick={onBack}>
@@ -35,19 +39,32 @@ export function McpDetail({
         </div>
         {item && (
           <ExtensionToggle
-            enabled={item.state === "connected"}
+            enabled={item.enabled ?? false}
             disabled={busy}
             label={item.name}
             onChange={() =>
               void perform(() =>
-                item.state === "connected"
-                  ? window.modera.mcp.disconnect(item.id)
-                  : window.modera.mcp.connect(item.id),
+                item.enabled
+                  ? window.modera.mcp.disconnect(item.id, scope)
+                  : window.modera.mcp.connect(item.id, scope),
               )
             }
           />
         )}
       </header>
+      {item && scope.projectId !== null && (
+        <Button
+          variant="quiet"
+          disabled={busy || item.projectOverride == null}
+          onClick={() =>
+            void perform(() =>
+              window.modera.mcp.setEnabled(item.id, null, scope),
+            )
+          }
+        >
+          {t("plugins.inherit")}
+        </Button>
+      )}
       <Form
         className="extension-form"
         onSubmit={(event) => {
@@ -67,6 +84,7 @@ export function McpDetail({
             label={t("mcp.name")}
             hideLabel
             required
+            disabled={endpointReadOnly || busy}
             value={name}
             maxLength={80}
             onChange={setName}
@@ -78,12 +96,17 @@ export function McpDetail({
             hideLabel
             required
             type="url"
+            disabled={endpointReadOnly || busy}
             value={url}
             onChange={setUrl}
             placeholder="https://example.com/mcp"
           />
         </FormItem>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy || endpointReadOnly}
+        >
           {t("mcp.save")}
         </Button>
       </Form>
@@ -104,6 +127,11 @@ export function McpDetail({
               <p className="extension-empty">{t("extensions.connectTools")}</p>
             )}
           </section>
+          <ToolOverrides
+            owner={item.id}
+            scope={scope}
+            disabled={busy || !item.enabled || item.state !== "connected"}
+          />
           {item.error && <DialogNotice tone="error">{item.error}</DialogNotice>}
           <Button
             disabled={busy}

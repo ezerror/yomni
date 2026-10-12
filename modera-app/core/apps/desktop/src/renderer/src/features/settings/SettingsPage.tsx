@@ -56,6 +56,7 @@ export type SettingsSection =
 interface Props {
   readonly initialPage?: string;
   readonly projectId: string;
+  readonly sessionId?: string | undefined;
 
   readonly section: SettingsSection;
 
@@ -71,6 +72,7 @@ interface Props {
 export function SettingsPage({
   initialPage,
   projectId,
+  sessionId,
 
   section,
 
@@ -114,7 +116,7 @@ export function SettingsPage({
 
     const refresh = () =>
       window.modera.plugins
-        .settings(target)
+        .settings(target, sessionId)
         .then((items) => {
           if (alive) {
             setPages(items);
@@ -131,7 +133,7 @@ export function SettingsPage({
       unsubscribe();
       alive = false;
     };
-  }, [target]);
+  }, [target, sessionId]);
 
   useEffect(() => {
     const timers = pages.map((page, index) =>
@@ -279,6 +281,7 @@ export function SettingsPage({
                     : {}),
                   id: page.id,
                   projectId: target,
+                  ...(sessionId ? { sessionId } : {}),
                   locale: i18n.language,
                 }}
               />
@@ -292,6 +295,7 @@ export function SettingsPage({
             <PluginSettingsPage
               key={`${projectId}:${initialPage ?? ""}`}
               projectId={projectId}
+              sessionId={sessionId}
               initialPluginId={
                 initialPage?.startsWith("plugin-details:")
                   ? initialPage.slice("plugin-details:".length)

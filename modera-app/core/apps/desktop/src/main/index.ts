@@ -12,9 +12,12 @@ import { AttachmentTextClient } from "./extensions/attachment-text-client";
 import { registerAttachmentIpc } from "./extensions/register-attachment-ipc";
 import { SkillInstaller } from "./extensions/skill-installer";
 import { localSkillSource } from "./plugins/local-skill-source";
+import { conversationWorkspace } from "./services/conversation-workspace";
+import { HostError } from "./infrastructure/host-error";
 import { ExtensionTools } from "./extensions/extension-tools";
 import { ApprovalGrants } from "./tools/approval-grants";
 import { join, resolve } from "node:path";
+import { homedir } from "node:os";
 import { readFile, readdir, open } from "node:fs/promises";
 import { readExactFile } from "./infrastructure/read-exact-file";
 import { parse } from "yaml";
@@ -296,7 +299,6 @@ app.whenReady().then(async () => {
     join(dataPath, "tools.json"),
     registry,
   );
-  await toolSettings.initialize();
   const plugins = new PluginService(
     join(dataPath, "plugins.json"),
     join(dataPath, "plugin-storage"),
@@ -321,6 +323,56 @@ app.whenReady().then(async () => {
           "modera.find-skills",
         ),
       ],
+      skillDirectories: [
+        join(homedir(), ".agents", "skills"),
+        join(dataPath, "skills"),
+      ],
+      skillWorkspaces: async () => {
+        const workspaces = await Promise.all(
+          (await conversations.list("independent")).map((item) =>
+            conversationWorkspace(
+              projects,
+              conversations,
+              "independent",
+              item.id,
+            ).catch((cause) => {
+              if (
+                cause instanceof HostError &&
+                ["NOT_FOUND", "INVALID_STATE"].includes(cause.code)
+              )
+                return undefined;
+              throw cause;
+            }),
+          ),
+        );
+        return workspaces.flatMap((item) =>
+          item?.path && item.sessionId
+            ? [
+                {
+                  projectId: item.projectId,
+                  sessionId: item.sessionId,
+                  path: item.path,
+                },
+              ]
+            : [],
+        );
+      },
+      configurationWorkspace: async (projectId, sessionId) =>
+        (
+          await conversationWorkspace(
+            projects,
+            conversations,
+            projectId,
+            sessionId,
+          )
+        ).path,
+      configurationScopeCommitted: async (projectId, sessionId) => {
+        if (projectId === "independent" && sessionId)
+          await conversations.update(
+            sessionId as import("@modera/contracts").SessionId,
+            {},
+          );
+      },
       trustedBundled: app.isPackaged
         ? await trustedShippedPlugins(
             bundledRoot,
@@ -365,6 +417,8 @@ app.whenReady().then(async () => {
         ),
     },
   );
+  toolSettings.useConfiguration(plugins.config);
+  await toolSettings.initialize();
   plugins.notifications = notifications;
   await plugins.initialize();
   plugins.onUiChanged(() => {
@@ -542,7 +596,12 @@ app.whenReady().then(async () => {
   models.connections = connections;
   registerConnections(connections);
   app.on("before-quit", () => connections.close());
-  const mcp = new McpService(join(dataPath, "mcp.json"), registry);
+  const mcp = new McpService(
+    join(dataPath, "mcp.json"),
+    registry,
+    plugins.config,
+  );
+  plugins.configurationReady = () => mcp.refreshConfiguration();
   connections.mcpServers = async () =>
     (await mcp.list()).filter((server) => server.enabled);
   // Restore saved connections without delaying the first window on unavailable servers.

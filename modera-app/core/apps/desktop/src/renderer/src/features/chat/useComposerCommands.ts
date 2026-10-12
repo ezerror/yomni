@@ -97,7 +97,7 @@ export function useComposerCommands(
               )
               .flatMap((plugin) =>
                 plugin.skills.map((skill) => ({
-                  id: skill.id,
+                  id: skill.invocationId ?? skill.id,
                   name: skill.name,
                   description: skill.description,
                   origin: plugin.origin,

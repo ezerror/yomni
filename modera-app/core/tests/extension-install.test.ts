@@ -114,11 +114,21 @@ it("installs the complete ZIP, loads resources immediately, survives source remo
       {
         id: "load",
         name: "skill_execute",
-        input: { skill: installed.skillId },
+        input: { skill: resolved.plans![0]!.invocationId },
       },
       h.context,
     ),
-  ).toContain((await realpath(installed.rootPath)).replaceAll("\\", "\\\\"));
+  ).toContain(await realpath(installed.rootPath));
+  const resource = await h.registry
+    .get("skill_resource_read")!
+    .contribution.execute(
+      {
+        skillId: resolved.plans![0]!.invocationId,
+        path: "references/guide.txt",
+      },
+      h.context,
+    );
+  expect(resource).toMatchObject({ content: "bundle reference evidence" });
   const again = await h.installer.resolve(
     { attachmentId: attachment.id },
     h.context.signal,
@@ -147,7 +157,10 @@ it("installs the complete ZIP, loads resources immediately, survives source remo
     state: "active",
     effectiveEnabled: true,
   });
-  expect(restarted.list("other").plugins[0]?.effectiveEnabled).toBe(false);
+  expect(restarted.list("project").plugins[0]!.skills[0]!.invocationId).toBe(
+    resolved.plans![0]!.invocationId,
+  );
+  expect(restarted.list("other").plugins).toEqual([]);
 });
 it("rejects traversal, invalid packages and aborted installs without registering partial skills", async () => {
   const h = await setup();
@@ -160,7 +173,10 @@ it("rejects traversal, invalid packages and aborted installs without registering
   ).rejects.toThrow();
   expect(h.plugins.list("project").plugins).toHaveLength(0);
   expect(await readdir(join(h.root, "skills/staging"))).toEqual([]);
-  const md = await h.attachments.upload("bad.md", Buffer.from("not a skill"));
+  const md = await h.attachments.upload(
+    "bad.md",
+    Buffer.from("---\nname: bad\nmissing closing front matter"),
+  );
   await expect(
     h.installer.resolve({ attachmentId: md.id }, h.context.signal),
   ).rejects.toThrow("front matter");
@@ -344,7 +360,7 @@ it("rolls back package files and registration if activation fails", async () => 
     h.installer.install(resolved.plans![0]!.id, "project", h.context.signal),
   ).rejects.toThrow("activation failed");
   expect(h.plugins.list("project").plugins).toEqual([]);
-  expect(await readdir(join(h.root, "skills/installed"))).toEqual([]);
+  expect(await readdir(join(h.root, "project/.modera/skills"))).toEqual([]);
   expect(await readdir(join(h.root, "skills/staging"))).toEqual([]);
 });
 it("detects a modified staged package before activation", async () => {
@@ -392,6 +408,16 @@ it("resolves a GitHub repository and a webpage candidate without automatically i
       h.context.signal,
     );
     expect(urls.at(-1)).toBe("https://codeload.github.com/test/repo/zip/main");
+    const shorthand = await h.installer.resolve(
+      { source: `test/repo@${resolved.plans![0]!.name}` },
+      h.context.signal,
+    );
+    expect(shorthand.plans).toHaveLength(1);
+    expect(shorthand.plans![0]!.name).toBe(resolved.plans![0]!.name);
+    expect(urls.at(-1)).toBe("https://codeload.github.com/test/repo/zip/HEAD");
+    await expect(
+      h.installer.resolve({ source: "test/repo@missing" }, h.context.signal),
+    ).rejects.toThrow("not found in repository");
     expect(
       (
         await h.installer.install(

@@ -6,26 +6,43 @@ import type { McpService } from "../mcp/mcp-service";
 import type { ApprovalService } from "../tools/approval-service";
 
 const idSchema = z.string().uuid();
-const configSchema = mcpConfigInput.extend({ id: idSchema.optional() });
+const mcpIdSchema = z.string().min(1).max(200);
+const configSchema = mcpConfigInput.extend({ id: mcpIdSchema.optional() });
+const scopeSchema = z
+  .object({
+    projectId: z.string().min(1).max(80).nullable(),
+    sessionId: z.string().uuid().optional(),
+  })
+  .strict();
 
 export function registerToolIpc(
   mcp: McpService,
   approvals: ApprovalService,
   settings: ToolSettingsService,
 ): void {
-  ipcMain.handle("tools:settings", () => settings.settings());
+  ipcMain.handle("tools:settings", (_event, scope: unknown) =>
+    settings.settings(scopeSchema.optional().parse(scope)),
+  );
   ipcMain.handle("tools:set-enabled", (_event, input: unknown) => {
     const value = z
       .object({
         ids: z.array(z.string().min(1).max(200)).max(200),
-        enabled: z.boolean(),
+        enabled: z.boolean().nullable(),
         owner: z.boolean(),
+        scope: scopeSchema.optional(),
       })
       .strict()
       .parse(input);
-    return settings.setEnabled(value.ids, value.enabled, value.owner);
+    return settings.setEnabled(
+      value.ids,
+      value.enabled,
+      value.owner,
+      value.scope,
+    );
   });
-  ipcMain.handle("mcp:list", () => mcp.list());
+  ipcMain.handle("mcp:list", (_event, scope: unknown) =>
+    mcp.list(scopeSchema.optional().parse(scope)),
+  );
   ipcMain.handle("mcp:save", (_event, input: unknown) => {
     const value = configSchema.parse(input);
     return mcp.save({
@@ -34,14 +51,34 @@ export function registerToolIpc(
       ...(value.id ? { id: value.id } : {}),
     });
   });
-  ipcMain.handle("mcp:connect", (_event, id: unknown) =>
-    mcp.connect(idSchema.parse(id)),
-  );
-  ipcMain.handle("mcp:disconnect", (_event, id: unknown) =>
-    mcp.disconnect(idSchema.parse(id)),
-  );
+  const connectionScope = (input: unknown) =>
+    typeof input === "string"
+      ? { id: mcpIdSchema.parse(input), scope: undefined }
+      : z
+          .object({ id: mcpIdSchema, scope: scopeSchema.optional() })
+          .strict()
+          .parse(input);
+  ipcMain.handle("mcp:connect", (_event, input: unknown) => {
+    const value = connectionScope(input);
+    return mcp.connect(value.id, value.scope);
+  });
+  ipcMain.handle("mcp:disconnect", (_event, input: unknown) => {
+    const value = connectionScope(input);
+    return mcp.disconnect(value.id, value.scope);
+  });
+  ipcMain.handle("mcp:set-enabled", (_event, input: unknown) => {
+    const value = z
+      .object({
+        id: mcpIdSchema,
+        enabled: z.boolean().nullable(),
+        scope: scopeSchema.optional(),
+      })
+      .strict()
+      .parse(input);
+    return mcp.setEnabled(value.id, value.enabled, value.scope);
+  });
   ipcMain.handle("mcp:remove", (_event, id: unknown) =>
-    mcp.remove(idSchema.parse(id)),
+    mcp.remove(mcpIdSchema.parse(id)),
   );
   ipcMain.handle("approvals:remembered", () => approvals.remembered());
   ipcMain.handle("approvals:mode", () => approvals.mode());

@@ -160,6 +160,7 @@ export const surfaceRequestSchema = z
 export const settingsRequestSchema = z
   .object({
     kind: z.literal("settings"),
+    sessionId: z.string().uuid().optional(),
     page: z
       .string()
       .regex(/^[a-z-]{0,40}$/)

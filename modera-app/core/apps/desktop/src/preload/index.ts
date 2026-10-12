@@ -229,17 +229,35 @@ const api: DesktopApi = {
     backgroundFailures: () => ipcRenderer.invoke("plugins:background-failures"),
     dismissBackgroundFailure: (id) =>
       ipcRenderer.invoke("plugins:dismiss-background-failure", id),
-    settings: (projectId) => ipcRenderer.invoke("plugins:settings", projectId),
-    config: (id, projectId) =>
-      ipcRenderer.invoke("plugins:config", { id, projectId }),
+    settings: (projectId, sessionId) =>
+      ipcRenderer.invoke(
+        "plugins:settings",
+        sessionId ? { projectId, sessionId } : projectId,
+      ),
+    config: (id, projectId, sessionId) =>
+      ipcRenderer.invoke("plugins:config", {
+        id,
+        projectId,
+        ...(sessionId ? { sessionId } : {}),
+      }),
     saveConfig: (input) => ipcRenderer.invoke("plugins:save-config", input),
-    uiList: (projectId) => ipcRenderer.invoke("plugins:ui-list", projectId),
-    commandList: (projectId) =>
-      ipcRenderer.invoke("plugins:command-list", projectId),
+    uiList: (projectId, sessionId) =>
+      ipcRenderer.invoke(
+        "plugins:ui-list",
+        sessionId ? { projectId, sessionId } : projectId,
+      ),
+    commandList: (projectId, sessionId) =>
+      ipcRenderer.invoke(
+        "plugins:command-list",
+        sessionId ? { projectId, sessionId } : projectId,
+      ),
     commandExecute: (input) =>
       ipcRenderer.invoke("plugins:command-execute", input),
-    workbenches: (projectId) =>
-      ipcRenderer.invoke("plugins:workbenches", projectId),
+    workbenches: (projectId, sessionId) =>
+      ipcRenderer.invoke(
+        "plugins:workbenches",
+        sessionId ? { projectId, sessionId } : projectId,
+      ),
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     roleTaskCatalog: (request) =>
@@ -260,22 +278,37 @@ const api: DesktopApi = {
         ipcRenderer.removeListener("plugins:ui-changed", handler);
       };
     },
-    importSkill: (defaultPath) =>
-      ipcRenderer.invoke("plugins:import-skill", defaultPath),
-    list: (projectId) => ipcRenderer.invoke("plugins:list", projectId),
+    importSkill: (defaultPath, scope) =>
+      ipcRenderer.invoke(
+        "plugins:import-skill",
+        scope
+          ? { ...(defaultPath ? { defaultPath } : {}), scope }
+          : defaultPath,
+      ),
+    list: (projectId, sessionId) =>
+      ipcRenderer.invoke(
+        "plugins:list",
+        sessionId ? { projectId, sessionId } : projectId,
+      ),
     themeBackground: (id, projectId) =>
       ipcRenderer.invoke("plugins:theme-background", { id, projectId }),
     hostInjection: (id, projectId) =>
       ipcRenderer.invoke("plugins:host-injection", { id, projectId }),
     importDirectory: () => ipcRenderer.invoke("plugins:import"),
-    prepareEnable: (id, projectId, enabled) =>
-      ipcRenderer.invoke("plugins:prepare-enable", { id, projectId, enabled }),
-    setEnabled: (id, projectId, enabled, token) =>
+    prepareEnable: (id, projectId, enabled, sessionId) =>
+      ipcRenderer.invoke("plugins:prepare-enable", {
+        id,
+        projectId,
+        enabled,
+        ...(sessionId ? { sessionId } : {}),
+      }),
+    setEnabled: (id, projectId, enabled, token, sessionId) =>
       ipcRenderer.invoke("plugins:set-enabled", {
         id,
         projectId,
         enabled,
         ...(token ? { token } : {}),
+        ...(sessionId ? { sessionId } : {}),
       }),
     remove: (id) => ipcRenderer.invoke("plugins:remove", id),
     translations: (projectId) =>
@@ -295,15 +328,28 @@ const api: DesktopApi = {
     remove: (id) => ipcRenderer.invoke("projects:remove", id),
   },
   tools: {
-    settings: () => ipcRenderer.invoke("tools:settings"),
-    setEnabled: (ids, enabled, owner) =>
-      ipcRenderer.invoke("tools:set-enabled", { ids, enabled, owner }),
+    settings: (scope) => ipcRenderer.invoke("tools:settings", scope),
+    setEnabled: (ids, enabled, owner, scope) =>
+      ipcRenderer.invoke("tools:set-enabled", {
+        ids,
+        enabled,
+        owner,
+        ...(scope ? { scope } : {}),
+      }),
   },
   mcp: {
-    list: () => ipcRenderer.invoke("mcp:list"),
+    list: (scope) => ipcRenderer.invoke("mcp:list", scope),
     save: (input) => ipcRenderer.invoke("mcp:save", input),
-    connect: (id) => ipcRenderer.invoke("mcp:connect", id),
-    disconnect: (id) => ipcRenderer.invoke("mcp:disconnect", id),
+    connect: (id, scope) =>
+      ipcRenderer.invoke("mcp:connect", scope ? { id, scope } : id),
+    disconnect: (id, scope) =>
+      ipcRenderer.invoke("mcp:disconnect", scope ? { id, scope } : id),
+    setEnabled: (id, enabled, scope) =>
+      ipcRenderer.invoke("mcp:set-enabled", {
+        id,
+        enabled,
+        ...(scope ? { scope } : {}),
+      }),
     remove: (id) => ipcRenderer.invoke("mcp:remove", id),
   },
   approvals: {

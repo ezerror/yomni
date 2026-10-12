@@ -1,3 +1,4 @@
+import { skillEnvelope } from "./fixtures/skill-envelope";
 import { expect, it, vi } from "vitest";
 import type { PluginContext } from "@modera/contracts";
 import { activate } from "../../../../plugins/plugin-imagegen/src/index";
@@ -43,7 +44,7 @@ it("loads imagegen through the real runtime and exposes its settings and skill",
       { skill: "modera.imagegen" },
       { sessionId: "s", runId: "r", signal: new AbortController().signal },
     );
-    expect(result).toMatchObject({ skillId: "modera.imagegen" });
+    expect(skillEnvelope(result).name).toBe("Image generation");
   } finally {
     await runtime.close();
   }

@@ -84,7 +84,7 @@ export class SurfaceService {
   composerWorkbenchAssets(parent: BrowserWindow, id: string) {
     const entry = this.composerWorkbench(parent, id);
     const descriptor = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       )!;
@@ -97,7 +97,7 @@ export class SurfaceService {
   private composerWorkbench(parent: BrowserWindow, id: string): Surface {
     const entry = this.owned(parent, id);
     const descriptor = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       );
@@ -173,7 +173,7 @@ export class SurfaceService {
       (entry.composerFocusSequence ?? 0) + 1);
     const valid = () => {
       const descriptor = this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .find(
           (item) => item.id === sourceRequest.id && item.owner === entry.owner,
         );
@@ -382,7 +382,7 @@ export class SurfaceService {
       )
         throw new Error("Composer draft binding changed");
       const descriptor = this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .find(
           (item) =>
             item.id === binding.workbenchId && item.owner === entry.owner,
@@ -460,7 +460,7 @@ export class SurfaceService {
       throw new Error("Native conversation workbench unavailable");
     const sourceRequest = entry.request;
     const initialDescriptor = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       );
@@ -517,7 +517,7 @@ export class SurfaceService {
     }
     const validateScope = () => {
       const descriptor = this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .find(
           (item) => item.id === entry.request.id && item.owner === entry.owner,
         );
@@ -615,7 +615,7 @@ export class SurfaceService {
     )
       throw new Error("Native conversation workbench unavailable");
     const descriptor = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       );
@@ -662,7 +662,7 @@ export class SurfaceService {
     )
       throw new Error("Model catalog unavailable");
     const descriptor = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       );
@@ -812,7 +812,7 @@ export class SurfaceService {
     if (!conversation || conversation.projectId !== context.projectId)
       throw new Error("Browser conversation scope mismatch");
     const allowed = this.plugins
-      .uiList(conversation.projectId)
+      .uiList(conversation.projectId, conversation.id)
       .filter(
         (item) =>
           item.owner === owner &&
@@ -834,7 +834,7 @@ export class SurfaceService {
   ): Promise<void> {
     await this.pageScope(owner, context);
     const descriptor = this.plugins
-      .uiList(context.projectId!)
+      .uiList(context.projectId!, context.sessionId)
       .find(
         (item) =>
           item.owner === owner &&
@@ -874,7 +874,7 @@ export class SurfaceService {
     if (!conversation || conversation.projectId !== context.projectId)
       throw new Error("Panel conversation scope mismatch");
     const descriptor = this.plugins
-      .uiList(conversation.projectId)
+      .uiList(conversation.projectId, conversation.id)
       .find(
         (item) =>
           item.owner === owner && item.id === id && item.slot === "panel",
@@ -908,7 +908,7 @@ export class SurfaceService {
       context.sessionId as import("@modera/contracts").SessionId,
     );
     const descriptor = this.plugins
-      .uiList(context.projectId ?? "")
+      .uiList(context.projectId ?? "", context.sessionId)
       .find(
         (item) =>
           item.owner === owner && item.id === id && item.slot === "panel",
@@ -963,7 +963,7 @@ export class SurfaceService {
     const descriptor =
       entry &&
       this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .find((item) => item.id === entry.request.id);
     if (!entry || !descriptor?.nativeCapabilities?.includes(capability))
       throw new Error("Native capability unavailable");
@@ -1011,8 +1011,11 @@ export class SurfaceService {
         if (
           !(
             entry.slot === "settings"
-              ? plugins.settingsList(entry.projectId || null)
-              : plugins.uiList(entry.projectId)
+              ? plugins.settingsList(
+                  entry.projectId || null,
+                  entry.request.sessionId,
+                )
+              : plugins.uiList(entry.projectId, entry.request.sessionId)
           ).some((item) => item.id === entry.request.id)
         )
           this.dispose(entry);
@@ -1046,7 +1049,10 @@ export class SurfaceService {
       "kind" in request
         ? "settings"
         : this.plugins
-            .uiList(request.projectId ?? conversation?.projectId ?? "")
+            .uiList(
+              request.projectId ?? conversation?.projectId ?? "",
+              request.sessionId,
+            )
             .find((item) => item.id === request.id)?.slot;
     const bucket = (value: string | undefined) =>
       value === "panel"
@@ -1120,10 +1126,12 @@ export class SurfaceService {
       : (request.projectId ?? conversation!.projectId);
     const descriptor = settings
       ? this.plugins
-          .settingsList(request.projectId)
+          .settingsList(request.projectId, request.sessionId)
           .map((item) => ({ ...item, owner: item.id, slot: "settings" }))
           .find((item) => item.id === request.id)
-      : this.plugins.uiList(projectId).find((item) => item.id === request.id);
+      : this.plugins
+          .uiList(projectId, request.sessionId)
+          .find((item) => item.id === request.id);
     if (!descriptor?.frontend) throw new Error("Custom frontend unavailable");
     if (
       descriptor.slot === "tool.result" &&
@@ -1131,7 +1139,12 @@ export class SurfaceService {
     )
       throw new Error("Stored tool binding required");
     // Reuse the authoritative path: approvals/results are hydrated from host state, never from guest input.
-    if (settings) this.plugins.settingsSnapshot(request.id, request.projectId);
+    if (settings)
+      await this.plugins.config.fresh(
+        request.id,
+        request.projectId,
+        request.sessionId,
+      );
     else await this.requestUi(request);
     const assets = this.plugins.frontend(
       descriptor.owner,
@@ -1149,8 +1162,8 @@ export class SurfaceService {
       parent.isDestroyed() ||
       !(
         settings
-          ? this.plugins.settingsList(projectId || null)
-          : this.plugins.uiList(projectId)
+          ? this.plugins.settingsList(projectId || null, request.sessionId)
+          : this.plugins.uiList(projectId, request.sessionId)
       ).some((item) => item.id === request.id)
     ) {
       view.webContents.close();
@@ -1389,7 +1402,7 @@ export class SurfaceService {
   ): void {
     const entry = this.owned(parent, id);
     const descriptor = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) =>
           item.id === entry.request.id &&
@@ -1428,7 +1441,7 @@ export class SurfaceService {
     const entry = this.owned(parent, id);
     const validate = () => {
       const descriptor = this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .find(
           (item) => item.id === entry.request.id && item.owner === entry.owner,
         );
@@ -1495,6 +1508,7 @@ export class SurfaceService {
               entry.owner,
               entry.request.projectId,
               entry.request.locale,
+              entry.request.sessionId,
             )
           : await this.requestUi({
               ...entry.request,
@@ -1545,7 +1559,7 @@ export class SurfaceService {
       !entry ||
       entry.slot !== "workbench" ||
       !this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .some((item) => item.id === entry.request.id)
     )
       throw new Error("Workbench unavailable");
@@ -1560,7 +1574,7 @@ export class SurfaceService {
         ? !this.plugins.canSchedule(entry.owner, entry.projectId)
         : !this.plugins.canSchedule(entry.owner, conversation.projectId) ||
           !this.plugins
-            .uiList(conversation.projectId)
+            .uiList(conversation.projectId, conversation.id)
             .some(
               (item) =>
                 item.id === entry.request.id && item.owner === entry.owner,
@@ -1590,7 +1604,7 @@ export class SurfaceService {
       )
         throw new Error("Native attachment history unavailable");
       const descriptor = this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .find(
           (item) =>
             item.id === entry.request.id &&
@@ -1643,7 +1657,7 @@ export class SurfaceService {
     const descriptor =
       entry &&
       this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .find(
           (item) => item.id === entry.request.id && item.owner === entry.owner,
         );
@@ -1740,7 +1754,7 @@ export class SurfaceService {
       !entry ||
       "kind" in entry.request ||
       !this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .some(
           (item) =>
             item.id === entry.request.id &&
@@ -1750,7 +1764,7 @@ export class SurfaceService {
     )
       throw new Error("Native conversation view unavailable");
     const descriptor = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       );
@@ -1774,7 +1788,7 @@ export class SurfaceService {
     if (
       !this.entries.has(entry.id) ||
       !this.plugins
-        .uiList(entry.projectId)
+        .uiList(entry.projectId, entry.request.sessionId)
         .some(
           (item) =>
             item.id === entry.request.id &&
@@ -1798,7 +1812,7 @@ export class SurfaceService {
       !entry ||
       entry.slot === "tool.approval" ||
       !this.plugins
-        .settingsList(entry.projectId || null)
+        .settingsList(entry.projectId || null, entry.request.sessionId)
         .some((item) => item.id === entry.owner)
     )
       throw new Error("Settings unavailable");
@@ -1827,7 +1841,7 @@ export class SurfaceService {
     if (!entry || entry.slot === "tool.approval" || "kind" in entry.request)
       throw new Error("Panel action unavailable");
     const target = this.plugins
-      .uiList(entry.projectId)
+      .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) =>
           item.id === id && item.owner === entry.owner && item.slot === "panel",
@@ -1866,7 +1880,10 @@ export class SurfaceService {
         .some((part) => part === ".." || part.toLowerCase() === ".git")
     )
       throw new Error("Expected a workspace-relative file path");
-    const descriptors = this.plugins.uiList(entry.projectId);
+    const descriptors = this.plugins.uiList(
+      entry.projectId,
+      entry.request.sessionId,
+    );
     if (
       !descriptors.some(
         (item) => item.owner === entry.owner && item.id === entry.request.id,
@@ -1972,11 +1989,18 @@ export class SurfaceService {
     const release = await this.beginRequest(entry);
     try {
       if (operation === "read")
-        return await this.plugins.config.read(entry.owner, scope);
+        return await this.plugins.config.fresh(
+          entry.owner,
+          scope,
+          entry.request.sessionId,
+        );
       if (operation === "save")
         return await this.plugins.updateConfig({
           id: entry.owner,
           projectId: scope,
+          ...(entry.request.sessionId
+            ? { sessionId: entry.request.sessionId }
+            : {}),
           revision: value!.revision!,
           overrides: value!.overrides!,
         });
@@ -1986,10 +2010,15 @@ export class SurfaceService {
         });
         return result.canceled ? null : (result.filePaths[0] ?? null);
       }
-      const result = await this.plugins.settingsAction(entry.owner, scope, {
-        id: value!.id!,
-        ...(value?.value === undefined ? {} : { value: value.value }),
-      });
+      const result = await this.plugins.settingsAction(
+        entry.owner,
+        scope,
+        {
+          id: value!.id!,
+          ...(value?.value === undefined ? {} : { value: value.value }),
+        },
+        entry.request.sessionId,
+      );
       if (JSON.stringify(result ?? null).length > 100000)
         throw new Error("Settings response too large");
       return result;

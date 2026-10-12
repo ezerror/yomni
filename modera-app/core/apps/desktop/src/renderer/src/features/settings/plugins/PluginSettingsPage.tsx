@@ -31,9 +31,11 @@ import {
 type Tab = "all" | "plugin" | "mcp" | "skill";
 export function PluginSettingsPage({
   projectId,
+  sessionId,
   initialPluginId,
 }: {
   projectId: string;
+  sessionId?: string | undefined;
   initialPluginId?: string | undefined;
 }): React.JSX.Element {
   const [page, setPage] = useState<"installed" | "discover" | "updates">(
@@ -61,7 +63,11 @@ export function PluginSettingsPage({
         </TabsList>
       </Tabs>
       {page === "installed" ? (
-        <InstalledPluginsPage projectId={projectId} initialId={manageId} />
+        <InstalledPluginsPage
+          projectId={projectId}
+          sessionId={sessionId}
+          initialId={manageId}
+        />
       ) : (
         <PluginMarketPage
           key={page}
@@ -78,14 +84,26 @@ export function PluginSettingsPage({
 }
 function InstalledPluginsPage({
   projectId,
+  sessionId,
   initialId,
 }: {
   projectId: string;
+  sessionId?: string | undefined;
   initialId?: string | undefined;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
-  const { snapshot, mcp, busy, error, perform } = usePluginSettings(projectId);
-  const [scope, setScope] = useState<"global" | "project">("project");
+  const [scope, setScope] = useState<"global" | "project">(
+    projectId === "independent" && !sessionId ? "global" : "project",
+  );
+  const { snapshot, mcp, busy, error, perform } = usePluginSettings(
+    projectId,
+    sessionId,
+    scope,
+  );
+  const configurationScope = {
+    projectId: scope === "global" ? null : projectId,
+    ...(sessionId ? { sessionId } : {}),
+  };
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
@@ -115,9 +133,17 @@ function InstalledPluginsPage({
           item.manifest.id,
           target,
           next,
+          sessionId,
         );
         setTrust({ ...confirmation, projectId: target, enabled: next });
-      } else await pluginApi.setEnabled(item.manifest.id, target, next);
+      } else
+        await pluginApi.setEnabled(
+          item.manifest.id,
+          target,
+          next,
+          undefined,
+          sessionId,
+        );
     });
   const [selected, setSelected] = useState<{
     kind: "plugin" | "mcp";
@@ -126,7 +152,9 @@ function InstalledPluginsPage({
   const enabled = (item: (typeof snapshot.plugins)[number]) =>
     (scope === "global" || item.manifest.activationScope === "global"
       ? item.globalEnabled
-      : (item.projectOverride ?? item.globalEnabled)) && item.granted;
+      : item.manifest.kind === "skill"
+        ? item.effectiveEnabled
+        : (item.projectOverride ?? item.globalEnabled)) && item.granted;
   const toggle = (item: (typeof snapshot.plugins)[number]) => {
     if (scope === "project" && item.manifest.activationScope === "global") {
       setGlobalChange({ id: item.manifest.id, enabled: !enabled(item) });
@@ -224,7 +252,9 @@ function InstalledPluginsPage({
                   variant="quiet"
                   onClick={() => {
                     setAdding(false);
-                    void perform(() => pluginApi.importSkill());
+                    void perform(() =>
+                      pluginApi.importSkill(undefined, configurationScope),
+                    );
                   }}
                 >
                   {t("extensions.importSkill")}
@@ -319,6 +349,7 @@ function InstalledPluginsPage({
                 pending.projectId,
                 pending.enabled,
                 pending.token,
+                sessionId,
               );
             })
           }
@@ -329,9 +360,35 @@ function InstalledPluginsPage({
           {error}
         </p>
       )}
+      <div className="extension-scope">
+        <Select
+          label={t("extensions.scope")}
+          value={scope}
+          width="compact"
+          options={[
+            ...(projectId === "independent" && !sessionId
+              ? []
+              : [
+                  {
+                    value: "project",
+                    label:
+                      projectId === "independent"
+                        ? t("plugins.conversation", {
+                            defaultValue: "Current conversation",
+                          })
+                        : t("plugins.project"),
+                  },
+                ]),
+            { value: "global", label: t("plugins.global") },
+          ]}
+          onValueChange={(value) => setScope(value as typeof scope)}
+        />
+        <span>{t("extensions.scopeHint")}</span>
+      </div>
       {detail ? (
         <PluginDetail
           projectId={projectId}
+          sessionId={sessionId}
           item={detail}
           enabled={enabled(detail)}
           scope={scope}
@@ -351,6 +408,7 @@ function InstalledPluginsPage({
         />
       ) : selected?.kind === "mcp" ? (
         <McpDetail
+          scope={configurationScope}
           key={selected.id}
           {...(mcp.find((item) => item.id === selected.id)
             ? { item: mcp.find((item) => item.id === selected.id)! }
@@ -383,19 +441,6 @@ function InstalledPluginsPage({
               value={query}
               onChange={setQuery}
             />
-          </div>
-          <div className="extension-scope">
-            <Select
-              label={t("extensions.scope")}
-              value={scope}
-              width="compact"
-              options={[
-                { value: "project", label: t("plugins.project") },
-                { value: "global", label: t("plugins.global") },
-              ]}
-              onValueChange={(value) => setScope(value as typeof scope)}
-            />
-            <span>{t("extensions.scopeHint")}</span>
           </div>
           <PluginConfigurationNotice
             diagnostics={snapshot.configurationDiagnostics}
@@ -444,9 +489,9 @@ function InstalledPluginsPage({
             onTogglePlugin={toggle}
             onToggleMcp={(item) =>
               void perform(() =>
-                item.state === "connected"
-                  ? window.modera.mcp.disconnect(item.id)
-                  : window.modera.mcp.connect(item.id),
+                item.enabled
+                  ? window.modera.mcp.disconnect(item.id, configurationScope)
+                  : window.modera.mcp.connect(item.id, configurationScope),
               )
             }
           />

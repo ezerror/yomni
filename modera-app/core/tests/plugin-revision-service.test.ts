@@ -125,7 +125,7 @@ describe("production revision API", () => {
     await plugins.config.update({
       id,
       projectId: null,
-      revision: 0,
+      revision: (await plugins.config.fresh(id, null)).revision,
       overrides: { greeting: "custom" },
     });
     await plugins.setEnabled(id, null, true);

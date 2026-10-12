@@ -249,7 +249,7 @@ function ProjectApp({
     const refresh = () => {
       const version = ++generation;
       void window.modera.plugins
-        .workbenches(projectId)
+        .workbenches(projectId, conversations.active?.id)
         .then((items) => {
           if (!alive || version !== generation) return;
           const available = items
@@ -290,7 +290,7 @@ function ProjectApp({
       alive = false;
       unsubscribe();
     };
-  }, [projectId]);
+  }, [projectId, conversations.active?.id]);
   const activeWorkbench = workbenches.find((item) => item.id === workbench);
   const pluginsPage = workbench === "plugins" && settings === null;
   type Route = {

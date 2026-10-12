@@ -67,7 +67,7 @@ export function ExtensionList({
           title={item.name}
           badge="MCP"
           description={`${t(`mcp.${item.state}`)} · ${item.url}`}
-          enabled={item.state === "connected"}
+          enabled={item.enabled ?? false}
           onEnabledChange={() => onToggleMcp(item)}
           onOpen={() => onSelect({ kind: "mcp", id: item.id })}
           disabled={busy}

@@ -42,7 +42,7 @@ it.each([
             className: "mu-tool-execution-target",
             title: target,
           },
-          target,
+          createElement("span", null, target),
         ),
       ),
     );
@@ -62,12 +62,12 @@ it("keeps an explicit plugin target and falls back for a blank target", () => {
     renderToStaticMarkup(
       createElement(ToolExecution, { ...props, target: "custom" }),
     ),
-  ).toContain(">custom</strong>");
+  ).toContain("><span>custom</span></strong>");
   expect(
     renderToStaticMarkup(
       createElement(ToolExecution, { ...props, target: " " }),
     ),
-  ).toContain(">input</strong>");
+  ).toContain("><span>input</span></strong>");
 });
 
 it("avoids arbitrary input fields, inherited properties and structured values", () => {

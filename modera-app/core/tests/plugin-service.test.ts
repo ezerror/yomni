@@ -8,6 +8,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { parse } from "yaml";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ToolRegistry } from "@modera/agent-host";
 import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
@@ -592,10 +593,9 @@ describe("local plugin service", () => {
             .pendingConfigCleanup,
         ).toEqual([]);
         expect(
-          JSON.parse(
-            await readFile(join(root, "prefs.json.config.json"), "utf8"),
-          ),
-        ).toEqual({});
+          parse(await readFile(join(root, "config.yml"), "utf8"))?.profiles
+            ?.default?.plugins?.[manifest.id]?.config,
+        ).toBeUndefined();
       } finally {
         await reopened.close();
       }

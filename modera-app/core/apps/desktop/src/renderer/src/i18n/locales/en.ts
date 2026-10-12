@@ -221,7 +221,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "extensions.search": "Search extensions",
   "extensions.scope": "Scope",
   "extensions.scopeHint":
-    "Project overrides take priority; MCP is currently global",
+    "Workspace overrides take priority; unset values inherit global defaults",
   "extensions.hero": "Provides {{skills}} skills · {{tools}} tools",
   "extensions.noSkills": "No skills provided",
   "extensions.noTools": "No tools provided",
@@ -235,7 +235,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "extensions.importSkill": "Import SKILL.md",
   "extensions.addMcp": "Add MCP",
   "extensions.mcpScope":
-    "MCP configuration and connections are currently global. Project overrides are not yet implemented.",
+    "Connection details are global. Enablement can be overridden for a project or conversation workspace.",
   "extensions.connectTools": "Connect to discover available tools.",
   "extensions.removeMcp": "Remove this MCP configuration and disconnect?",
   "extensions.empty": "No matching extensions. Use Add to get started.",
@@ -291,6 +291,9 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.enableGlobalAction": "Enable globally",
   "plugins.disableGlobalAction": "Disable globally",
   "plugins.project": "Current project",
+  "plugins.conversation": "Current conversation",
+  "plugins.toolPreferences": "Tool availability",
+  "plugins.defaultValue": "Default",
   "plugins.import": "Import local plugin",
   "plugins.uninstall": "Uninstall plugin",
   "plugins.remove": "Remove",

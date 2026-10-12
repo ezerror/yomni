@@ -49,8 +49,8 @@ export function PluginUiProvider({
     const refresh = () => {
       const current = ++generation;
       void Promise.all([
-        window.modera.plugins.uiList(projectId),
-        window.modera.plugins.list(projectId),
+        window.modera.plugins.uiList(projectId, sessionId || undefined),
+        window.modera.plugins.list(projectId, sessionId || undefined),
       ])
         .then(([items, snapshot]) => {
           if (active && generation === current) {
@@ -67,7 +67,7 @@ export function PluginUiProvider({
     open("");
     refresh();
     const unsubscribe = window.modera.plugins.onUiChanged((event) => {
-      if (!event.sessionId) refresh();
+      if (!event.sessionId || event.sessionId === sessionRef.current) refresh();
       if (!event.sessionId || event.sessionId === sessionRef.current)
         setRevisions((value) => ({
           ...value,
@@ -78,7 +78,7 @@ export function PluginUiProvider({
       active = false;
       unsubscribe();
     };
-  }, [projectId]);
+  }, [projectId, sessionId]);
   useEffect(
     () =>
       window.modera.runs.onEvent((event) => {

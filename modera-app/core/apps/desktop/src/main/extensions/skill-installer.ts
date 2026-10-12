@@ -31,6 +31,7 @@ export interface SkillInstallPlan {
   description: string;
   hash: string;
   source: string;
+  invocationId: string;
 }
 interface StagedPlan {
   view: SkillInstallPlan;
@@ -57,6 +58,13 @@ export class SkillInstaller {
   }> {
     await this.expire();
     let source = input.source?.trim() ?? "";
+    const packageSpec =
+      /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)@([A-Za-z0-9_. -]{1,120})$/.exec(
+        source,
+      );
+    const selectedSkill = packageSpec?.[3];
+    if (packageSpec)
+      source = `https://github.com/${packageSpec[1]}/${packageSpec[2]}`;
     let name = basename(source);
     if (input.attachmentId) {
       const attachment = await this.attachments.get(input.attachmentId);
@@ -173,7 +181,21 @@ export class SkillInstaller {
             "Supported skill sources: directory, Markdown, ZIP or GitHub URL",
           );
       }
-      const roots = await findSkills(packageRoot, signal);
+      let roots = await findSkills(packageRoot, signal);
+      if (selectedSkill) {
+        const matches: string[] = [];
+        for (const root of roots) {
+          const candidate = await localSkillSource(join(root, "SKILL.md"));
+          if (candidate.manifest.name === selectedSkill) matches.push(root);
+        }
+        if (matches.length !== 1)
+          throw new Error(
+            matches.length
+              ? "Ambiguous skill name in repository"
+              : `Skill ${selectedSkill} not found in repository`,
+          );
+        roots = matches;
+      }
       if (!roots.length) throw new Error("No SKILL.md found in source");
       if (roots.length > 20)
         throw new Error(
@@ -187,9 +209,17 @@ export class SkillInstaller {
             directory = join(this.root, "staging", id);
           try {
             const hash = await copyPackage(sourceRoot, directory, signal);
-            const skill = await localSkillSource(join(directory, "SKILL.md"));
+            const invocationId = (
+              relative(packageRoot, sourceRoot) || basename(sourceRoot)
+            ).replace(/\\/g, "/");
+            const skill = await localSkillSource(
+              join(directory, "SKILL.md"),
+              undefined,
+              invocationId,
+            );
             const view = {
               id,
+              invocationId,
               name: skill.manifest.name,
               description: skill.manifest.description ?? "",
               hash,
@@ -227,87 +257,178 @@ export class SkillInstaller {
     projectId: string | null,
     signal: AbortSignal,
     activation: "enable" | "disabled" = "enable",
+    sessionId?: string,
   ) {
     const operation = this.queue.then(async () => {
       const view = this.preview(id),
         plan = this.plans.get(id)!;
       signal.throwIfAborted();
-      const directory = join(this.root, "installed", view.hash);
-      await mkdir(dirname(directory), { recursive: true });
-      const existing = await stat(directory).catch((error) => {
-        if (error.code !== "ENOENT") throw error;
-        return null;
-      });
-      if (existing) {
-        const source = await localSkillSource(join(directory, "SKILL.md"));
-        const registered = this.plugins
-          .list(projectId ?? "")
-          .plugins.some((item) => item.manifest.id === source.manifest.id);
-        if (!registered)
+      const workspace =
+        projectId === null
+          ? undefined
+          : await this.plugins.configurationDirectory(projectId, sessionId);
+      if (projectId !== null && !workspace)
+        throw new Error("Skill installation workspace unavailable");
+      const directory = childPath(
+        workspace ? join(workspace, ".modera", "skills") : this.root,
+        view.invocationId,
+      );
+      const release = this.plugins.reserveSkillDirectory(directory);
+      try {
+        await mkdir(dirname(directory), { recursive: true });
+        const existing = await stat(directory).catch((error) => {
+          if (error.code !== "ENOENT") throw error;
+          return null;
+        });
+        if (existing) {
+          const check = await mkdtemp(join(this.root, "staging", "existing-"));
+          try {
+            if ((await copyPackage(directory, check, signal)) !== view.hash)
+              throw new Error(
+                "A different skill already exists at this directory; it was not overwritten",
+              );
+          } finally {
+            await rm(check, { recursive: true, force: true });
+          }
+          const source = await localSkillSource(
+            join(directory, "SKILL.md"),
+            undefined,
+            view.invocationId,
+          );
+          const registered = this.plugins
+            .list(projectId ?? "", sessionId)
+            .plugins.some((item) => item.manifest.id === source.manifest.id);
+          if (!registered)
+            await this.plugins.importDirectory(
+              join(directory, "SKILL.md"),
+              "skill",
+              undefined,
+              undefined,
+              view.invocationId,
+              projectId
+                ? {
+                    projectId,
+                    ...(projectId === "independent" && workspace
+                      ? { workspacePath: workspace }
+                      : {}),
+                  }
+                : undefined,
+            );
+          if (activation === "enable")
+            await this.plugins.setEnabled(
+              source.manifest.id,
+              projectId,
+              true,
+              undefined,
+              undefined,
+              sessionId,
+            );
+          else if (!registered)
+            await this.plugins.setEnabled(
+              source.manifest.id,
+              projectId,
+              false,
+              undefined,
+              undefined,
+              sessionId,
+            );
+          await rm(plan.directory, { recursive: true, force: true });
+          this.plans.delete(id);
+          return {
+            status: "already_installed",
+            skillId: source.manifest.id,
+            rootPath: directory,
+            hash: view.hash,
+          };
+        }
+        let registeredId: string | undefined;
+        let committed = false;
+        // Commit beside the destination so C: staging can install into a D: project atomically.
+        const verified = await mkdtemp(
+          join(dirname(directory), ".modera-skill-stage-"),
+        );
+        try {
+          const verifiedHash = await copyPackage(
+            plan.directory,
+            verified,
+            signal,
+          );
+          if (verifiedHash !== view.hash)
+            throw new Error("Staged package changed; resolve source again");
+          signal.throwIfAborted();
+          await writeJson(join(verified, ".modera-install.json"), {
+            ...view,
+            installedAt: new Date().toISOString(),
+          });
+          await rename(verified, directory);
+          committed = true;
+          const source = await localSkillSource(
+            join(directory, "SKILL.md"),
+            undefined,
+            view.invocationId,
+          );
           await this.plugins.importDirectory(
             join(directory, "SKILL.md"),
             "skill",
+            undefined,
+            undefined,
+            view.invocationId,
+            projectId
+              ? {
+                  projectId,
+                  ...(projectId === "independent" && workspace
+                    ? { workspacePath: workspace }
+                    : {}),
+                }
+              : undefined,
           );
-        if (activation === "enable")
-          await this.plugins.setEnabled(source.manifest.id, projectId, true);
-        await rm(plan.directory, { recursive: true, force: true });
-        this.plans.delete(id);
-        return {
-          status: "already_installed",
-          skillId: source.manifest.id,
-          rootPath: directory,
-          hash: view.hash,
-        };
-      }
-      let registeredId: string | undefined;
-      const verified = await mkdtemp(join(this.root, "staging", "commit-"));
-      try {
-        const verifiedHash = await copyPackage(
-          plan.directory,
-          verified,
-          signal,
-        );
-        if (verifiedHash !== view.hash)
-          throw new Error("Staged package changed; resolve source again");
-        signal.throwIfAborted();
-        await rename(verified, directory);
-        await writeJson(join(directory, ".modera-install.json"), {
-          ...view,
-          installedAt: new Date().toISOString(),
-        });
-        const source = await localSkillSource(join(directory, "SKILL.md"));
-        registeredId = source.manifest.id;
-        await this.plugins.importDirectory(
-          join(directory, "SKILL.md"),
-          "skill",
-        );
-        signal.throwIfAborted();
-        if (activation === "enable")
-          await this.plugins.setEnabled(registeredId, projectId, true);
-        const status = this.plugins
-          .list(projectId ?? "")
-          .plugins.find((item) => item.manifest.id === registeredId);
-        if (activation === "enable" && status?.state !== "active")
-          throw new Error(status?.error ?? "Skill activation failed");
-        await rm(plan.directory, { recursive: true, force: true });
-        this.plans.delete(id);
-        return {
-          status: "installed",
-          skillId: registeredId,
-          rootPath: directory,
-          hash: view.hash,
-          message:
-            activation === "enable"
-              ? "Skill is available now. Load it with skill_execute and continue the user's task."
-              : "Skill imported. Enable it in settings when needed.",
-        };
-      } catch (error) {
-        if (registeredId) await this.plugins.uninstall(registeredId);
-        await rm(directory, { recursive: true, force: true });
-        await rm(verified, { recursive: true, force: true });
-        await rm(plan.directory, { recursive: true, force: true });
-        this.plans.delete(id);
-        throw error;
+          registeredId = source.manifest.id;
+          signal.throwIfAborted();
+          if (activation === "enable")
+            await this.plugins.setEnabled(
+              registeredId,
+              projectId,
+              true,
+              undefined,
+              undefined,
+              sessionId,
+            );
+          else
+            await this.plugins.setEnabled(
+              registeredId,
+              projectId,
+              false,
+              undefined,
+              undefined,
+              sessionId,
+            );
+          const status = this.plugins
+            .list(projectId ?? "", sessionId)
+            .plugins.find((item) => item.manifest.id === registeredId);
+          if (activation === "enable" && status?.state !== "active")
+            throw new Error(status?.error ?? "Skill activation failed");
+          await rm(plan.directory, { recursive: true, force: true });
+          this.plans.delete(id);
+          return {
+            status: "installed",
+            skillId: registeredId,
+            rootPath: directory,
+            hash: view.hash,
+            message:
+              activation === "enable"
+                ? "Skill is available now. Load it with skill_execute and continue the user's task."
+                : "Skill imported. Enable it in settings when needed.",
+          };
+        } catch (error) {
+          if (registeredId) await this.plugins.uninstall(registeredId);
+          if (committed) await rm(directory, { recursive: true, force: true });
+          await rm(verified, { recursive: true, force: true });
+          await rm(plan.directory, { recursive: true, force: true });
+          this.plans.delete(id);
+          throw error;
+        }
+      } finally {
+        release();
       }
     });
     this.queue = operation.catch(() => {});

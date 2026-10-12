@@ -10,6 +10,7 @@
   "core/tests/coding-tool-combination.test.ts",
   "core/tests/execution-crash-recovery.test.ts",
   "core/tests/extension-install.test.ts",
+  "core/tests/skill-cli-loop.test.ts",
   "core/tests/hello-plugin-example.test.ts",
   "core/tests/instructions-plugin.test.ts",
   "core/tests/manual-observation.test.ts",

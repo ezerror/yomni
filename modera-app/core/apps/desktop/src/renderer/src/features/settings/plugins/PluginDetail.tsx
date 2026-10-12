@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 import type { PluginStatus } from "@modera/contracts";
 import { ExtensionToggle } from "./ExtensionVisuals";
 import { PluginConfigForm } from "./PluginConfigForm";
+import { ToolOverrides } from "./ToolOverrides";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
 import { Button, DialogNotice } from "@modera/ui";
 
 interface Props {
   projectId: string;
+  sessionId?: string | undefined;
   item: PluginStatus;
   enabled: boolean;
   busy: boolean;
@@ -22,6 +24,7 @@ interface Props {
 }
 export function PluginDetail({
   projectId,
+  sessionId,
   item,
   enabled,
   busy,
@@ -68,7 +71,9 @@ export function PluginDetail({
               ? "plugins.globalManaged"
               : scope === "global"
                 ? "plugins.global"
-                : "plugins.project",
+                : projectId === "independent"
+                  ? "plugins.conversation"
+                  : "plugins.project",
           )}{" "}
           · {t(`plugins.${item.state}`)}
         </span>
@@ -102,6 +107,8 @@ export function PluginDetail({
           key={projectId}
           manifest={item.manifest}
           projectId={projectId}
+          sessionId={sessionId}
+          selectedScope={scope}
         />
       )}
       <PluginInformation
@@ -110,6 +117,16 @@ export function PluginDetail({
         skills={item.skills}
         source={t(`plugins.${item.origin}`)}
       />
+      {!skill && (
+        <ToolOverrides
+          owner={item.manifest.id}
+          scope={{
+            projectId: scope === "global" ? null : projectId,
+            ...(sessionId ? { sessionId } : {}),
+          }}
+          disabled={busy || !enabled}
+        />
+      )}
       {item.pendingGrant && (
         <DialogNotice tone="warning">{t("plugins.pendingGrant")}</DialogNotice>
       )}

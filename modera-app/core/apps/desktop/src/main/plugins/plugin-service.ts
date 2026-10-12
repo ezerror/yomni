@@ -11,7 +11,7 @@ import {
   rm,
   lstat,
 } from "node:fs/promises";
-import { dirname, join, basename } from "node:path";
+import { dirname, join, basename, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { readPackageTree, treeDigest } from "./plugin-package";
 import { localizeMetadata, type PluginStatus } from "@modera/contracts";
@@ -30,16 +30,20 @@ import { HostError } from "../infrastructure/host-error";
 import { localPluginSource } from "./local-plugin-source";
 import { scanPluginDirectories } from "./plugin-directory";
 import { localSkillSource } from "./local-skill-source";
-import { PluginConfigStore } from "./plugin-config-store";
+import { scanSkillDirectory } from "./skill-directory";
+import {
+  PluginConfigStore,
+  configurationScopeKey,
+} from "./plugin-config-store";
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
 import {
   COMPOSITION_FILE,
   PROJECT_COMPOSITION_DIR,
-  loadCompositionLayers,
   setLayerEnabled,
 } from "./composition-store";
 
 interface ImportRecord {
+  skillScope?: { projectId: string; workspacePath?: string };
   package?: import("@modera/contracts").PluginPackageRecord & {
     treeDigest: string;
   };
@@ -67,6 +71,14 @@ interface Preferences {
 }
 
 export interface PluginServiceOptions {
+  readonly configurationWorkspace?: (
+    projectId: string,
+    sessionId: string,
+  ) => Promise<string | undefined>;
+  readonly configurationScopeCommitted?: (
+    projectId: string | null,
+    sessionId?: string,
+  ) => Promise<void>;
   readonly removableDirectories?: readonly string[];
   /** Previous releases shipped these optional directory names; adopt retained files into user storage. */
   readonly optionalDirectories?: readonly string[];
@@ -84,11 +96,18 @@ export interface PluginServiceOptions {
   readonly trustedBundled?: Readonly<Record<string, string>>;
   /** App-owned SKILL.md resources. They contain no executable plugin code. */
   readonly bundledSkills?: readonly PluginSource[];
+  /** Opt-in CLI discovery. Project .agents/skills and .modera/skills are also scanned. */
+  readonly skillDirectories?: readonly string[];
+  /** Session-owned directories are visible in settings, but only usable by their conversations. */
+  readonly skillWorkspaces?: () => Promise<
+    readonly { projectId: string; sessionId: string; path: string }[]
+  >;
   /** Projects, so each one's own layer can be resolved. */
   readonly projects?: () => readonly { id: string; path: string }[];
 }
 
 export class PluginService {
+  configurationReady?: () => Promise<void>;
   notifications?: import("../notifications/notification-service").NotificationService;
   private readonly pendingUninstallRefresh = new Set<string>();
   scheduling:
@@ -146,12 +165,25 @@ export class PluginService {
     this.runtime.observationSchedule(items);
   }
   collectContext(request: import("@modera/contracts").ContextRequest) {
-    return this.runtime.context.collect(request);
+    return this.toolRegistry.withContext(request, () =>
+      this.runtime.context.collect(request),
+    );
   }
-  collectPromptSections(
+  async collectPromptSections(
     request: import("@modera/contracts").PromptSectionRequest,
   ) {
-    return this.runtime.promptSections.collect(request);
+    if (request.workspacePath && request.projectId)
+      this.activeSkillWorkspaces.set(request.sessionId, {
+        projectId: request.projectId,
+        sessionId: request.sessionId,
+        path: request.workspacePath,
+      });
+    await this.refreshSkillDirectories(request.signal);
+    await this.prepareConfiguration(request);
+    await this.runtime.skills.prepare(request);
+    return this.toolRegistry.withContext(request, () =>
+      this.runtime.promptSections.collect(request),
+    );
   }
   listOpeners(projectId?: string) {
     return this.runtime.openers.list(projectId);
@@ -276,7 +308,23 @@ export class PluginService {
   private listeners = new Set<
     (event: import("@modera/contracts").PluginUiChange) => void
   >();
-  settingsList(projectId: string | null) {
+  settingsList(
+    projectId: string | null,
+    sessionId?: string,
+  ): ReturnType<PluginService["settingsListInContext"]> {
+    if (projectId && sessionId)
+      return this.toolRegistry.withContext(
+        {
+          projectId,
+          sessionId,
+          runId: "settings",
+          signal: new AbortController().signal,
+        },
+        () => this.settingsListInContext(projectId),
+      );
+    return this.settingsListInContext(projectId);
+  }
+  private settingsListInContext(projectId: string | null) {
     return [...this.sources.values()].flatMap((source) =>
       source.manifest.settings &&
       this.runtime.available(source.manifest.id, projectId ?? undefined)
@@ -298,10 +346,26 @@ export class PluginService {
     id: string,
     projectId: string | null,
     action: { id: string; value?: string },
+    sessionId?: string,
   ) {
+    if (projectId && sessionId)
+      return this.toolRegistry.withContext(
+        {
+          projectId,
+          sessionId,
+          runId: "settings",
+          signal: new AbortController().signal,
+        },
+        () => this.runtime.settingsAction(id, projectId, action),
+      );
     return this.runtime.settingsAction(id, projectId, action);
   }
-  settingsSnapshot(id: string, projectId: string | null, locale = "en") {
+  settingsSnapshot(
+    id: string,
+    projectId: string | null,
+    locale = "en",
+    sessionId?: string,
+  ) {
     const source = this.sources.get(id);
     if (!source?.manifest.settings) throw new Error("Settings unavailable");
     return {
@@ -309,7 +373,7 @@ export class PluginService {
       children: [],
       data: {
         projectId,
-        config: this.config.read(id, projectId),
+        config: this.config.read(id, projectId, sessionId),
         fields: source.manifest.config ?? {},
         ...(source.manifest.permissions.includes("prompts.read")
           ? {
@@ -339,14 +403,42 @@ export class PluginService {
     this.delegation?.stopUnavailable();
     for (const listener of this.listeners) listener(event);
   }
-  uiList(projectId: string) {
+  uiList(projectId: string, sessionId?: string) {
+    if (sessionId)
+      return this.toolRegistry.withContext(
+        {
+          projectId,
+          sessionId,
+          runId: "ui",
+          signal: new AbortController().signal,
+        },
+        () => this.runtime.ui.list(projectId),
+      );
     return this.runtime.ui.list(projectId);
   }
-  commandList(projectId: string) {
+  commandList(projectId: string, sessionId?: string) {
+    if (sessionId)
+      return this.toolRegistry.withContext(
+        {
+          projectId,
+          sessionId,
+          runId: "commands",
+          signal: new AbortController().signal,
+        },
+        () => this.runtime.commands.list(projectId),
+      );
     return this.runtime.commands.list(projectId);
   }
   commandExecute(id: string, projectId: string, sessionId: string) {
-    return this.runtime.commands.execute(id, projectId, sessionId);
+    return this.toolRegistry.withContext(
+      {
+        projectId,
+        sessionId,
+        runId: "commands",
+        signal: new AbortController().signal,
+      },
+      () => this.runtime.commands.execute(id, projectId, sessionId),
+    );
   }
   canSchedule(owner: string, projectId: string): boolean {
     return (
@@ -387,31 +479,37 @@ export class PluginService {
     request: import("@modera/contracts").ComposerRequest,
     context: import("@modera/contracts").ToolContext,
   ) {
-    return this.runtime.composer.call(id, operation, request, context);
+    return this.toolRegistry.withContext(context, () =>
+      this.runtime.composer.call(id, operation, request, context),
+    );
   }
   async uiRequest(
     request: import("@modera/contracts").PluginUiRequest,
     context: import("@modera/contracts").ToolContext,
   ) {
-    try {
-      return await this.runtime.ui.request(request, context);
-    } finally {
-      if (request.action) {
-        const owner = this.runtime.ui
-          .list(context.projectId ?? "")
-          .find((item) => item.id === request.id)?.owner;
-        this.notify({
-          ...(owner ? { owner } : {}),
-          sessionId: context.sessionId,
-        });
+    return this.toolRegistry.withContext(context, async () => {
+      try {
+        return await this.runtime.ui.request(request, context);
+      } finally {
+        if (request.action) {
+          const owner = this.runtime.ui
+            .list(context.projectId ?? "")
+            .find((item) => item.id === request.id)?.owner;
+          this.notify({
+            ...(owner ? { owner } : {}),
+            sessionId: context.sessionId,
+          });
+        }
       }
-    }
+    });
   }
   roleTaskCatalog(
     request: import("@modera/contracts").PluginUiRequest,
     context: import("@modera/contracts").ToolContext,
   ) {
-    return this.runtime.ui.roleTaskCatalog(request, context);
+    return this.toolRegistry.withContext(context, () =>
+      this.runtime.ui.roleTaskCatalog(request, context),
+    );
   }
   async startRoleTask(
     request: import("@modera/contracts").PluginUiRequest,
@@ -422,23 +520,51 @@ export class PluginService {
     >[0],
     context: import("@modera/contracts").ToolContext,
   ) {
-    try {
-      return await this.runtime.ui.startRoleTask(request, input, context);
-    } finally {
-      const owner = this.runtime.ui
-        .list(context.projectId ?? "")
-        .find((item) => item.id === request.id)?.owner;
-      this.notify({ ...(owner ? { owner } : {}) });
-    }
+    return this.toolRegistry.withContext(context, async () => {
+      try {
+        return await this.runtime.ui.startRoleTask(request, input, context);
+      } finally {
+        const owner = this.runtime.ui
+          .list(context.projectId ?? "")
+          .find((item) => item.id === request.id)?.owner;
+        this.notify({ ...(owner ? { owner } : {}) });
+      }
+    });
   }
   private prefs: Preferences = { installed: [] };
   private readonly runtime: PluginRuntime;
   private readonly discoveryErrors = new Map<string, string>();
+  private readonly discoveredSkills = new Map<
+    string,
+    {
+      manifest: string;
+      scopes: Map<string | null, number>;
+      sessions: Set<string> | null;
+    }
+  >();
+  private readonly activeSkillWorkspaces = new Map<
+    string,
+    { projectId: string; sessionId: string; path: string }
+  >();
+  private readonly configurationWorkspaces = new Map<string, string>();
+  private readonly requestedConfigurationWorkspaces = new Map<
+    string,
+    { projectId: string; sessionId: string; path: string }
+  >();
+  private readonly skillScanErrors = new Set<string>();
+  private readonly installingSkillDirectories = new Set<string>();
+  reserveSkillDirectory(path: string) {
+    const key = resolve(path).toLowerCase();
+    this.installingSkillDirectories.add(key);
+    return () => {
+      this.installingSkillDirectories.delete(key);
+    };
+  }
   private queue = Promise.resolve();
   constructor(
     private readonly file: string,
     storageRoot: string,
-    registry: ToolRegistry,
+    private readonly toolRegistry: ToolRegistry,
     /**
      * Sources supplied directly instead of discovered on disk. The product
      * passes none; tests and embedding use it. They receive no special
@@ -454,19 +580,38 @@ export class PluginService {
     this.defaultCompositionPath = options.defaultComposition;
     this.overlayCompositionPath = options.overlayComposition;
     this.grants = new GrantLedger(options.grantsFile ?? `${file}.grants.json`);
-    this.config = new PluginConfigStore(file + ".config.json", (id) => {
-      const source = this.sources.get(id);
-      if (!source)
-        throw new HostError(
-          "NOT_FOUND",
-          "plugin-config",
-          "Plugin not found",
-          false,
-        );
-      return source.manifest;
-    });
+    this.config = new PluginConfigStore(
+      this.globalCompositionPath,
+      (id) => {
+        const source = this.sources.get(id);
+        if (!source)
+          throw new HostError(
+            "NOT_FOUND",
+            "plugin-config",
+            "Plugin not found",
+            false,
+          );
+        return source.manifest;
+      },
+      {
+        profile: this.profile,
+        ...(this.defaultCompositionPath
+          ? { defaultPath: this.defaultCompositionPath }
+          : {}),
+        ...(this.overlayCompositionPath
+          ? { overlayPath: this.overlayCompositionPath }
+          : {}),
+        legacyFile: file + ".config.json",
+        ...(options.projects ? { projects: options.projects } : {}),
+        projectPath: (projectId, sessionId) =>
+          this.configurationDirectory(projectId, sessionId),
+        ...(options.configurationScopeCommitted
+          ? { scopeCommitted: options.configurationScopeCommitted }
+          : {}),
+      },
+    );
     this.runtime = new PluginRuntime(
-      registry,
+      this.toolRegistry,
       (id, project) => this.enabled(id, project),
       async (id) => {
         const path = join(storageRoot, id);
@@ -475,7 +620,15 @@ export class PluginService {
       },
       (event) => this.notify(event),
       (id) => ({
-        read: async (projectId) => this.config.read(id, projectId ?? null),
+        read: async (projectId, sessionId) =>
+          this.config.fresh(
+            id,
+            projectId ?? null,
+            sessionId ??
+              (projectId === "independent"
+                ? this.toolRegistry.currentContext()?.sessionId
+                : undefined),
+          ),
       }),
       (id) => ({
         execute: async (command, context) => {
@@ -606,11 +759,11 @@ export class PluginService {
         runId: "prompt-preview",
       };
       const owners = new Set(
-        registry
+        this.toolRegistry
           .entries()
           .filter(
             (tool) =>
-              registry.enabled(tool.contribution.definition.id) &&
+              this.toolRegistry.enabled(tool.contribution.definition.id) &&
               this.runtime.available(tool.ownerPluginId, request.projectId) &&
               tool.contribution.definition.requiredPermissions.every(
                 (permission) =>
@@ -626,7 +779,7 @@ export class PluginService {
       ]
         .sort()
         .flatMap((owner) => {
-          const text = registry.guidance(owner);
+          const text = this.toolRegistry.guidance(owner);
           return text
             ? [
                 {
@@ -804,7 +957,11 @@ export class PluginService {
     for (const record of this.prefs.installed) {
       try {
         const source = await (record.kind === "skill"
-          ? localSkillSource(record.directory)
+          ? localSkillSource(
+              record.directory,
+              undefined,
+              JSON.parse(record.manifest).skills?.[0]?.invocationId,
+            )
           : localPluginSource(
               record.directory,
               record.revision?.digest,
@@ -847,6 +1004,200 @@ export class PluginService {
     await this.migrateLegacyEnablement();
     await this.refresh();
     await this.reconcile();
+    this.runtime.skills.setContextFilter((id, context) =>
+      this.skillVisible(id, context.projectId, context.sessionId),
+    );
+    this.runtime.skills.setRefreshContext((context) =>
+      this.refreshSkillDirectories(context.signal),
+    );
+    await this.refreshSkillDirectories();
+  }
+  /** Refresh before each model request, including the step following a terminal install. */
+  private refreshSkillDirectories(signal?: AbortSignal): Promise<void> {
+    return this.serialize(() => this.scanSkillDirectories(signal));
+  }
+  /** Called only within the service mutation queue. */
+  private async scanSkillDirectories(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    let changed = await this.refreshImportedSkills(signal);
+    if (!this.options.skillDirectories) {
+      if (changed) {
+        await this.refresh();
+        await this.reconcile();
+      }
+      return;
+    }
+    const found = new Map<
+      string,
+      {
+        source: PluginSource;
+        scopes: Map<string | null, number>;
+        sessions: Set<string>;
+        shared: boolean;
+      }
+    >();
+    for (const key of this.skillScanErrors) this.discoveryErrors.delete(key);
+    this.skillScanErrors.clear();
+    const projects = this.options.projects?.() ?? [];
+    const workspaces = new Map(
+      ((await this.options.skillWorkspaces?.()) ?? []).map((item) => [
+        item.sessionId,
+        item,
+      ]),
+    );
+    for (const [id, item] of this.activeSkillWorkspaces) {
+      if (
+        !this.options.skillWorkspaces ||
+        workspaces.has(id) ||
+        item.projectId !== "independent"
+      )
+        workspaces.set(id, item);
+      else this.activeSkillWorkspaces.delete(id);
+    }
+    const roots: {
+      path: string;
+      scope: string | null;
+      sessionId?: string;
+    }[] = [
+      ...this.options.skillDirectories!.map((path) => ({
+        path,
+        scope: null as string | null,
+      })),
+      ...projects.flatMap((project) => [
+        { path: join(project.path, ".agents", "skills"), scope: project.id },
+        { path: join(project.path, ".modera", "skills"), scope: project.id },
+      ]),
+      ...[...workspaces.values()]
+        .filter(
+          (item) =>
+            item.path !==
+            projects.find((project) => project.id === item.projectId)?.path,
+        )
+        .flatMap((item) => [
+          {
+            path: join(item.path, ".agents", "skills"),
+            scope: item.projectId,
+            sessionId: item.sessionId,
+          },
+          {
+            path: join(item.path, ".modera", "skills"),
+            scope: item.projectId,
+            sessionId: item.sessionId,
+          },
+        ]),
+    ];
+    for (const [precedence, root] of roots.entries()) {
+      const scan = await scanSkillDirectory(root.path, signal);
+      for (const [path, message] of scan.errors) {
+        const key = `skill-directory:${path}`;
+        this.discoveryErrors.set(key, message);
+        this.skillScanErrors.add(key);
+      }
+      for (const source of scan.sources) {
+        const id = source.manifest.id;
+        const rootPath = source.manifest.skills?.[0]?.rootPath;
+        if (
+          rootPath &&
+          this.installingSkillDirectories.has(
+            resolve(rootPath).toLowerCase(),
+          ) &&
+          !this.discoveredSkills.has(id)
+        )
+          continue;
+        // An explicit import retains its existing identity, settings and grant flow.
+        if (this.sources.has(id) && !this.discoveredSkills.has(id)) continue;
+        const entry = found.get(id) ?? {
+          source,
+          scopes: new Map<string | null, number>(),
+          sessions: new Set<string>(),
+          shared: false,
+        };
+        if (root.sessionId) entry.sessions.add(root.sessionId);
+        else entry.shared = true;
+        entry.scopes.set(root.scope, precedence);
+        found.set(id, entry);
+      }
+    }
+    signal?.throwIfAborted();
+    for (const [id, previous] of this.discoveredSkills) {
+      const next = found.get(id);
+      if (next && previous.manifest === JSON.stringify(next.source.manifest))
+        continue;
+      await this.runtime.remove(id);
+      this.sources.delete(id);
+      this.origins.delete(id);
+      this.discoveredSkills.delete(id);
+      changed = true;
+    }
+    for (const [id, entry] of found) {
+      const previous = this.discoveredSkills.get(id);
+      if (!previous) {
+        this.register(entry.source, "installed");
+        changed = true;
+      } else if (
+        JSON.stringify([...previous.scopes].sort()) !==
+          JSON.stringify([...entry.scopes].sort()) ||
+        JSON.stringify(
+          previous.sessions ? [...previous.sessions].sort() : null,
+        ) !== JSON.stringify(entry.shared ? null : [...entry.sessions].sort())
+      )
+        changed = true;
+      this.discoveredSkills.set(id, {
+        manifest: JSON.stringify(entry.source.manifest),
+        scopes: entry.scopes,
+        sessions: entry.shared ? null : entry.sessions,
+      });
+    }
+    if (changed) {
+      await this.refresh();
+      await this.reconcile();
+    }
+  }
+  /** Imported skills are data-only files, so metadata edits can refresh without re-importing code. */
+  private async refreshImportedSkills(signal?: AbortSignal): Promise<boolean> {
+    let changed = false;
+    const installed = [...this.prefs.installed];
+    for (const [index, record] of installed.entries()) {
+      if (record.kind !== "skill") continue;
+      signal?.throwIfAborted();
+      try {
+        const previous = JSON.parse(record.manifest);
+        const source = await localSkillSource(
+          record.directory,
+          undefined,
+          previous.skills?.[0]?.invocationId,
+        );
+        if (source.manifest.id !== record.id)
+          throw new Error("Skill directory changed; re-import required");
+        const manifest = JSON.stringify(source.manifest);
+        const current = this.sources.get(record.id);
+        if (current && JSON.stringify(current.manifest) === manifest) continue;
+        // This factory cannot supply code or permissions. Transfer only a prior exact grant.
+        const granted = this.grants.isGranted(record.id, previous);
+        if (current) await this.runtime.remove(record.id);
+        this.sources.delete(record.id);
+        this.origins.delete(record.id);
+        this.register(source, "installed");
+        if (granted) await this.grants.grant(record.id, source.manifest);
+        installed[index] = { ...record, manifest };
+        this.discoveryErrors.delete(record.id);
+        changed = true;
+      } catch (cause) {
+        signal?.throwIfAborted();
+        if (this.sources.has(record.id)) {
+          await this.runtime.remove(record.id);
+          this.sources.delete(record.id);
+          this.origins.delete(record.id);
+          changed = true;
+        }
+        this.discoveryErrors.set(record.id, String(cause));
+      }
+    }
+    if (
+      installed.some((record, index) => record !== this.prefs.installed[index])
+    )
+      await this.savePreferences({ ...this.prefs, installed });
+    return changed;
   }
   /**
    * Carries enablement from the pre-composition format into the layers, once.
@@ -987,6 +1338,7 @@ export class PluginService {
     )
       return false;
     return (
+      this.discoveredSkills.has(id) ||
       (this.origins.get(id) === "bundled" &&
         source.manifest.kind === "skill" &&
         source.manifest.main === "SKILL.md" &&
@@ -998,6 +1350,39 @@ export class PluginService {
   private projectPath(projectId: string): string | undefined {
     return this.options.projects?.().find((item) => item.id === projectId)
       ?.path;
+  }
+  async configurationDirectory(
+    projectId: string,
+    sessionId?: string,
+  ): Promise<string | undefined> {
+    if (projectId !== "independent") return this.projectPath(projectId);
+    if (!sessionId) return undefined;
+    if (this.options.configurationWorkspace) {
+      const path = await this.options.configurationWorkspace(
+        projectId,
+        sessionId,
+      );
+      if (path)
+        this.requestedConfigurationWorkspaces.set(sessionId, {
+          projectId,
+          sessionId,
+          path,
+        });
+      return path;
+    }
+    const workspaces = await this.options.skillWorkspaces?.();
+    if (workspaces)
+      return workspaces.find(
+        (item) => item.projectId === projectId && item.sessionId === sessionId,
+      )?.path;
+    const active = this.activeSkillWorkspaces.get(sessionId);
+    return active?.projectId === projectId ? active.path : undefined;
+  }
+  async prepareConfiguration(context: import("@modera/contracts").ToolContext) {
+    await this.serialize(async () => {
+      await this.refresh();
+      await this.reconcile();
+    });
   }
   private async writeLayer(
     path: string,
@@ -1016,37 +1401,75 @@ export class PluginService {
     next.set(null, await this.resolveScope(null));
     for (const project of this.options.projects?.() ?? [])
       next.set(project.id, await this.resolveScope(project.id));
+    const workspaces = [
+      ...((await this.options.skillWorkspaces?.()) ?? [
+        ...this.activeSkillWorkspaces.values(),
+      ]),
+    ];
+    for (const [sessionId, item] of this.requestedConfigurationWorkspaces) {
+      const path = await this.options
+        .configurationWorkspace?.(item.projectId, sessionId)
+        .catch(() => undefined);
+      if (!path) this.requestedConfigurationWorkspaces.delete(sessionId);
+      else if (
+        !workspaces.some((workspace) => workspace.sessionId === sessionId)
+      )
+        workspaces.push({ ...item, path });
+    }
+    this.configurationWorkspaces.clear();
+    for (const workspace of workspaces)
+      this.configurationWorkspaces.set(workspace.sessionId, workspace.path);
+    for (const workspace of workspaces.filter(
+      (item) => item.projectId === "independent",
+    ))
+      next.set(
+        configurationScopeKey("independent", workspace.sessionId),
+        await this.resolveScope("independent", workspace.sessionId),
+      );
     this.snapshot = next;
+    this.config.retainScopes(
+      new Set([...next.keys()].map((key) => key ?? "global")),
+    );
   }
   private async resolveScope(
     projectId: string | null,
+    sessionId?: string,
   ): Promise<ResolvedComposition> {
-    const layers = await loadCompositionLayers({
-      ...(this.defaultCompositionPath
-        ? { default: this.defaultCompositionPath }
-        : {}),
-      global: this.globalCompositionPath,
-      ...(projectId
-        ? {
-            project: join(
-              this.projectPath(projectId) ?? "",
-              PROJECT_COMPOSITION_DIR,
-              COMPOSITION_FILE,
-            ),
-          }
-        : {}),
-      ...(this.overlayCompositionPath
-        ? { overlay: this.overlayCompositionPath }
-        : {}),
-    });
+    const layers = await this.config.refresh(projectId, sessionId);
     // Scoped config keeps its own revision-checked editor; composition only
     // reads the outcome so there is a single place that decides a value.
     const withConfig: CompositionLayer[] = layers.map((layer) => {
-      if (layer.level === "global")
-        return { ...layer, config: this.config.scope(null) };
-      if (layer.level === "project" && projectId)
-        return { ...layer, config: this.config.scope(projectId) };
-      return layer;
+      const profile = layer.document?.profiles?.[this.profile];
+      if (!profile) return layer;
+      const plugins = { ...profile.plugins };
+      if (layer.level === "project")
+        for (const [owner, entry] of Object.entries(plugins))
+          if (this.sources.get(owner)?.manifest.configScope === "global") {
+            const { config: _config, ...rest } = entry;
+            plugins[owner] = rest;
+          }
+      for (const [skillId, value] of Object.entries(profile.skills ?? {}))
+        for (const [owner, source] of this.sources)
+          if (
+            source.manifest.kind === "skill" &&
+            this.managedSkillVisible(
+              owner,
+              projectId ?? undefined,
+              sessionId,
+            ) &&
+            source.manifest.skills?.[0]?.invocationId === skillId
+          )
+            plugins[owner] = { ...plugins[owner], ...value };
+      return {
+        ...layer,
+        document: {
+          ...layer.document!,
+          profiles: {
+            ...layer.document!.profiles,
+            [this.profile]: { ...profile, plugins },
+          },
+        },
+      };
     });
     const fields = Object.fromEntries(
       [...this.sources].map(([id, source]) => [
@@ -1059,9 +1482,36 @@ export class PluginService {
         .filter(([id, source]) => this.isGranted(id, source))
         .map(([id]) => id),
     );
-    return resolveComposition({
+    const resolved = resolveComposition({
       profile: this.profile,
-      layers: withConfig,
+      layers: [
+        ...(this.discoveredSkills.size
+          ? [
+              {
+                level: "default" as const,
+                path: "skill-directories",
+                document: {
+                  version: 1 as const,
+                  profiles: {
+                    [this.profile]: {
+                      plugins: Object.fromEntries(
+                        [...this.discoveredSkills].map(([id, item]) => [
+                          id,
+                          {
+                            enabled:
+                              item.scopes.has(null) ||
+                              item.scopes.has(projectId),
+                          },
+                        ]),
+                      ),
+                    },
+                  },
+                },
+              },
+            ]
+          : []),
+        ...withConfig,
+      ],
       known: [...this.sources.keys()],
       activationScopes: Object.fromEntries(
         [...this.sources].map(([id, source]) => [
@@ -1072,12 +1522,32 @@ export class PluginService {
       granted,
       fields,
     });
+    const ignoredEndpoints = layers
+      .filter((layer) => layer.level === "project")
+      .flatMap((layer) =>
+        Object.entries(layer.document?.profiles?.[this.profile]?.mcp ?? {})
+          .filter(
+            ([, entry]) => entry.name !== undefined || entry.url !== undefined,
+          )
+          .map(([id]) => ({
+            level: "project" as const,
+            message: `MCP endpoint ${id}: name and URL belong in the global configuration; this workspace only overrides enabled.`,
+          })),
+      );
+    return {
+      ...resolved,
+      warnings: [...resolved.warnings, ...ignoredEndpoints],
+    };
   }
   /** The resolved view for a scope, falling back to the machine-wide one. */
   private resolved(projectId?: string): ResolvedComposition | undefined {
+    const context = this.toolRegistry.currentContext();
+    const key =
+      projectId === "independent" && context?.projectId === projectId
+        ? configurationScopeKey(projectId, context.sessionId)
+        : projectId;
     return (
-      (projectId ? this.snapshot.get(projectId) : undefined) ??
-      this.snapshot.get(null)
+      (key ? this.snapshot.get(key) : undefined) ?? this.snapshot.get(null)
     );
   }
   readonly createAgent: import("@modera/contracts").AgentRuntimeFactory = (
@@ -1106,7 +1576,20 @@ export class PluginService {
     const resolved = this.resolved(projectId);
     return resolved ? dumpComposition(resolved) : undefined;
   }
-  list(projectId: string): {
+  list(projectId: string, sessionId?: string) {
+    if (sessionId || projectId === "independent")
+      return this.toolRegistry.withContext(
+        {
+          projectId,
+          sessionId: sessionId ?? "settings",
+          runId: "settings",
+          signal: new AbortController().signal,
+        },
+        () => this.listInContext(projectId),
+      );
+    return this.listInContext(projectId);
+  }
+  private listInContext(projectId: string): {
     plugins: PluginStatus[];
     errors: { id: string; message: string }[];
     configurationDiagnostics: {
@@ -1118,56 +1601,92 @@ export class PluginService {
     const global = this.resolved();
     const scoped = this.resolved(projectId);
     return {
-      plugins: this.runtime.list().map((item) => {
-        const id = item.manifest.id;
-        const globalEntry = global?.plugins[id];
-        const scopedEntry = scoped?.plugins[id];
-        const source = this.sources.get(id);
-        const granted = source ? this.isGranted(id, source) : false;
-        return {
-          ...item,
-          ...(this.prefs.installed.find((record) => record.id === id)?.package
-            ? {
-                package: this.prefs.installed.find(
-                  (record) => record.id === id,
-                )!.package!,
-              }
-            : {}),
-          ...(this.prefs.installed.find((record) => record.id === id)?.revision
-            ? {
-                revisionId: this.prefs.installed.find(
-                  (record) => record.id === id,
-                )!.revision!.id,
-              }
-            : {}),
-          origin: this.origins.get(id) ?? "installed",
-          removable:
-            this.origins.get(id) === "installed" ||
-            !!(
-              source?.resourcePath &&
-              this.options.removableDirectories?.includes(
-                basename(source.resourcePath),
-              )
-            ),
-          enabled: globalEntry?.enabled ?? false,
-          enabledSource: globalEntry?.enabledSource ?? "default",
-          granted,
-          pendingGrant: (scopedEntry?.enabled ?? false) && !granted,
-          globalEnabled: globalEntry?.enabled ?? false,
-          projectOverride:
-            scopedEntry?.enabledSource === "project"
-              ? (scopedEntry.enabled ?? null)
-              : null,
-          effectiveEnabled: this.runtime.available(id, projectId),
-          issues: [...(scopedEntry?.issues ?? [])],
-        };
-      }),
+      plugins: this.runtime
+        .list()
+        .filter(
+          (item) =>
+            item.manifest.kind !== "skill" ||
+            this.skillVisible(item.manifest.id, projectId),
+        )
+        .map((item) => {
+          const id = item.manifest.id;
+          const globalEntry = global?.plugins[id];
+          const scopedEntry = scoped?.plugins[id];
+          const source = this.sources.get(id);
+          const granted = source ? this.isGranted(id, source) : false;
+          return {
+            ...item,
+            ...(this.prefs.installed.find((record) => record.id === id)?.package
+              ? {
+                  package: this.prefs.installed.find(
+                    (record) => record.id === id,
+                  )!.package!,
+                }
+              : {}),
+            ...(this.prefs.installed.find((record) => record.id === id)
+              ?.revision
+              ? {
+                  revisionId: this.prefs.installed.find(
+                    (record) => record.id === id,
+                  )!.revision!.id,
+                }
+              : {}),
+            origin: this.origins.get(id) ?? "installed",
+            removable:
+              this.origins.get(id) === "installed" ||
+              !!(
+                source?.resourcePath &&
+                this.options.removableDirectories?.includes(
+                  basename(source.resourcePath),
+                )
+              ),
+            enabled: globalEntry?.enabled ?? false,
+            enabledSource: globalEntry?.enabledSource ?? "default",
+            granted,
+            pendingGrant: (scopedEntry?.enabled ?? false) && !granted,
+            globalEnabled: globalEntry?.enabled ?? false,
+            projectOverride:
+              scopedEntry?.enabledSource === "project"
+                ? (scopedEntry.enabled ?? null)
+                : null,
+            effectiveEnabled: this.runtime.available(id, projectId),
+            issues: [...(scopedEntry?.issues ?? [])],
+          };
+        }),
       errors: [...this.discoveryErrors].map(([id, message]) => ({
         id,
         message,
       })),
       configurationDiagnostics: this.compositionWarnings(projectId),
     };
+  }
+  async listFresh(projectId: string, sessionId?: string) {
+    await this.refreshSkillDirectories();
+    await this.serialize(async () => {
+      await this.refresh();
+      await this.reconcile(false);
+    });
+    return this.list(projectId, sessionId);
+  }
+  resolveSkillId(id: string, projectId?: string, sessionId?: string): string {
+    if (this.sources.get(id)?.manifest.kind === "skill") return id;
+    const matches = [...this.sources].filter(
+      ([owner, source]) =>
+        source.manifest.kind === "skill" &&
+        this.skillVisible(owner, projectId, sessionId) &&
+        source.manifest.skills?.some((skill) => skill.invocationId === id),
+    );
+    if (matches.length !== 1)
+      throw new Error(
+        "Unknown or ambiguous skill ID; use the current available_skills catalog",
+      );
+    return matches[0]![0];
+  }
+  skillAvailable(id: string, context: import("@modera/contracts").ToolContext) {
+    return (
+      this.runtime.available(id, context.projectId) &&
+      this.skillVisible(id, context.projectId, context.sessionId)
+    );
   }
   private compositionWarnings(projectId: string) {
     const resolved = this.resolved(projectId);
@@ -1198,14 +1717,19 @@ export class PluginService {
     kind: "skill" | "plugin" = "plugin",
     revision?: { id: string; digest: string },
     signal?: AbortSignal,
+    skillDirectoryId?: string,
+    skillScope?: { projectId: string; workspacePath?: string },
   ): Promise<void> {
     return this.serialize(async () => {
       signal?.throwIfAborted();
       const root = await realpath(directory);
       const source = await (kind === "skill"
-        ? localSkillSource(root)
+        ? localSkillSource(root, undefined, skillDirectoryId)
         : localPluginSource(root, revision?.digest));
       const id = source.manifest.id;
+      const adopted =
+        kind === "skill" ? this.discoveredSkills.get(id) : undefined;
+      const adoptedSource = adopted ? this.sources.get(id) : undefined;
       if (this.pendingUninstallRefresh.has(id))
         throw new HostError(
           "INVALID_STATE",
@@ -1214,7 +1738,7 @@ export class PluginService {
           false,
         );
       if (
-        this.sources.has(id) ||
+        (this.sources.has(id) && !adoptedSource) ||
         this.prefs.installed.some((item) => item.id === id)
       )
         throw new HostError(
@@ -1235,6 +1759,7 @@ export class PluginService {
             directory: root,
             manifest: JSON.stringify(source.manifest),
             kind,
+            ...(skillScope ? { skillScope } : {}),
             ...(revision ? { revision } : {}),
           },
         ],
@@ -1245,14 +1770,22 @@ export class PluginService {
         await this.writeLayer(this.globalCompositionPath, id, false);
       }
       let registered = false;
+      let detached = false;
       try {
+        if (adoptedSource) {
+          await this.runtime.remove(id);
+          this.sources.delete(id);
+          this.origins.delete(id);
+          this.discoveredSkills.delete(id);
+          detached = true;
+        }
         this.register(source, "installed");
         registered = true;
         await this.refresh();
         await writeJson(this.file, next);
         this.prefs = next;
       } catch (cause) {
-        if (registered) {
+        if (registered || detached) {
           const rollbackErrors: unknown[] = [];
           try {
             await this.runtime.remove(id);
@@ -1261,6 +1794,10 @@ export class PluginService {
           }
           this.sources.delete(id);
           this.origins.delete(id);
+          if (adoptedSource && adopted) {
+            this.register(adoptedSource, "installed");
+            this.discoveredSkills.set(id, adopted);
+          }
           try {
             await this.refresh();
           } catch (error) {
@@ -1460,9 +1997,12 @@ export class PluginService {
     enabled: boolean | null,
     expectedRevision?: string,
     signal?: AbortSignal,
+    sessionId?: string,
   ): Promise<void> {
     return this.serialize(async () => {
       signal?.throwIfAborted();
+      if (!this.sources.has(id))
+        id = this.resolveSkillId(id, projectId ?? undefined, sessionId);
       if (
         expectedRevision &&
         this.prefs.installed.find((record) => record.id === id)?.revision
@@ -1496,21 +2036,52 @@ export class PluginService {
         await this.settleGrantRevocation(id);
         await this.settleConfigCleanup(id);
       }
-      if (projectId === null)
-        await this.writeLayer(this.globalCompositionPath, id, enabled);
-      else {
-        const path = this.projectPath(projectId);
-        if (!path) throw new Error("Project not found");
-        await this.writeLayer(
-          join(path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
+      if (projectId === null) {
+        await this.writeEnabled(id, null, enabled);
+      } else {
+        await this.writeEnabled(
           id,
+          projectId,
           enabled,
+          sessionId ??
+            (projectId === "independent"
+              ? this.toolRegistry.currentContext()?.sessionId
+              : undefined),
         );
       }
       if (enabled === true) await this.grants.grant(id, source.manifest);
       await this.refresh();
       await this.reconcile();
     });
+  }
+  private async writeEnabled(
+    id: string,
+    projectId: string | null,
+    enabled: boolean | null,
+    sessionId?: string,
+  ) {
+    const skill =
+      this.sources.get(id)?.manifest.kind === "skill"
+        ? this.sources.get(id)?.manifest.skills?.[0]
+        : undefined;
+    if (skill?.invocationId)
+      await this.config.setEnabled(
+        "skills",
+        skill.invocationId,
+        enabled,
+        projectId,
+        sessionId,
+        id,
+      );
+    else {
+      await setLayerEnabled(
+        await this.config.target(projectId, sessionId),
+        this.profile,
+        id,
+        enabled,
+      );
+      await this.options.configurationScopeCommitted?.(projectId, sessionId);
+    }
   }
   /**
    * Removes a plugin from the composition and forgets everything the user set
@@ -1612,6 +2183,7 @@ export class PluginService {
     }
     this.sources.delete(id);
     this.origins.delete(id);
+    this.discoveredSkills.delete(id);
     this.discoveryErrors.delete(id);
     this.pendingUninstallRefresh.add(id);
     try {
@@ -1664,24 +2236,128 @@ export class PluginService {
       await this.reconcile();
     });
   }
+  private skillVisible(
+    id: string,
+    projectId?: string,
+    sessionId = this.toolRegistry.currentContext()?.sessionId,
+  ): boolean {
+    if (!this.managedSkillVisible(id, projectId, sessionId)) return false;
+    const discovered = this.discoveredSkills.get(id);
+    if (
+      discovered &&
+      !discovered.scopes.has(null) &&
+      !discovered.scopes.has(projectId ?? null)
+    )
+      return false;
+    if (
+      sessionId &&
+      discovered?.sessions &&
+      !discovered.sessions.has(sessionId)
+    )
+      return false;
+    const source = this.sources.get(id);
+    if (source?.manifest.kind === "skill") {
+      const scoped = this.resolved(projectId);
+      const sources = [...this.sources];
+      const priorityOf = (owner: string, index: number) => {
+        const item = this.discoveredSkills.get(owner);
+        if (item)
+          return projectId && item.scopes.has(projectId)
+            ? 100_000 + item.scopes.get(projectId)!
+            : (item.scopes.get(null) ?? -2);
+        if (this.origins.get(owner) === "bundled") return -1;
+        // Explicit imports form a managed user/project overlay. Later imports win.
+        return (
+          (scoped?.plugins[owner]?.enabledSource === "project"
+            ? 200_000
+            : 50_000) + index
+        );
+      };
+      const priority = priorityOf(
+        id,
+        sources.findIndex(([owner]) => owner === id),
+      );
+      for (const [index, [otherId, otherSource]] of sources.entries()) {
+        if (otherSource.manifest.kind !== "skill") continue;
+        if (!this.managedSkillVisible(otherId, projectId, sessionId)) continue;
+        const item = this.discoveredSkills.get(otherId);
+        if (
+          item &&
+          !item.scopes.has(null) &&
+          !item.scopes.has(projectId ?? null)
+        )
+          continue;
+        if (item?.sessions && (!sessionId || !item.sessions.has(sessionId)))
+          continue;
+        const otherPriority = priorityOf(otherId, index);
+        // A disabled project override must not silently reactivate a global copy.
+        if (
+          otherPriority > priority &&
+          (this.sources.get(otherId)?.manifest.skills?.[0]?.invocationId ??
+            otherId) === (source.manifest.skills?.[0]?.invocationId ?? id)
+        )
+          return false;
+      }
+    }
+    return true;
+  }
+  private managedSkillVisible(
+    id: string,
+    projectId?: string,
+    sessionId?: string,
+  ) {
+    const scope = this.prefs.installed.find(
+      (item) => item.id === id,
+    )?.skillScope;
+    if (!scope) return true;
+    if (scope.projectId !== projectId) return false;
+    return (
+      !scope.workspacePath ||
+      (!!sessionId &&
+        resolve(
+          this.configurationWorkspaces.get(sessionId) ?? "",
+        ).toLowerCase() === resolve(scope.workspacePath).toLowerCase())
+    );
+  }
   private enabled(id: string, projectId?: string): boolean {
-    const entry = this.resolved(projectId)?.plugins[id];
+    const current = this.toolRegistry.currentContext();
+    if (!this.managedSkillVisible(id, projectId, current?.sessionId))
+      return false;
+    const discovered = this.discoveredSkills.get(id);
+    if (
+      discovered &&
+      !discovered.scopes.has(null) &&
+      !discovered.scopes.has(projectId ?? null)
+    )
+      return false;
+    const context = this.toolRegistry.currentContext();
+    const entry =
+      projectId === "independent" &&
+      !(context?.projectId === projectId && context.sessionId)
+        ? ([...this.snapshot]
+            .filter(([key]) => key?.startsWith("session:"))
+            .map(([, scope]) => scope.plugins[id])
+            .find((item) => item?.enabled && !item.issues.length) ??
+          this.resolved(projectId)?.plugins[id])
+        : this.resolved(projectId)?.plugins[id];
     if (!entry || entry.issues.length) return false;
     if (!entry.enabled) return false;
     const source = this.sources.get(id);
     return source ? this.isGranted(id, source) : false;
   }
-  private async reconcile(): Promise<void> {
+  private async reconcile(notify = true): Promise<void> {
     const wanted = new Set<string>();
-    for (const [scope, resolved] of this.snapshot)
+    for (const [, resolved] of this.snapshot)
       for (const id of requestedPlugins(resolved))
-        if (this.enabled(id, scope ?? undefined)) wanted.add(id);
+        if (this.sources.has(id) && this.isGranted(id, this.sources.get(id)!))
+          wanted.add(id);
     await this.runtime.reconcile(
       wanted,
       this.resolved()?.serviceBindings ?? {},
     );
+    await this.configurationReady?.();
     await this.cleanupProcessor?.();
-    this.notify();
+    if (notify) this.notify();
   }
   private serialize(action: () => Promise<void>): Promise<void> {
     const result = this.queue.then(action);

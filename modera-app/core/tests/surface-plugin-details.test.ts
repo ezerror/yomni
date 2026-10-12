@@ -19,6 +19,7 @@ it("routes installed plugin details and rejects unknown destinations and unbound
         owner: "modera.prompt-manager",
         projectId: "one",
         slot: "settings",
+        request: { id: "modera.prompt-manager", projectId: "one" },
         parent: { webContents: { send } },
       },
     ],
