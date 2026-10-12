@@ -9,6 +9,41 @@ import {
   startPluginDev,
 } from "./plugin-dev.mjs";
 
+test("Pi development selects the runtime without changing the original binding", () => {
+  const config = {
+    profiles: {
+      default: {
+        plugins: { "modera.default-agent": { enabled: true } },
+        services: {
+          host: {
+            agent: {
+              provider: "modera.default-agent",
+              service: "modera.default-agent.runtime",
+            },
+            other: { provider: "other", service: "other" },
+          },
+        },
+      },
+    },
+  };
+  const result = developmentComposition(config, "modera.pi-agent");
+  assert.deepEqual(result.profiles.default.services.host.agent, {
+    provider: "modera.pi-agent",
+    service: "modera.pi-agent.runtime",
+  });
+  assert.deepEqual(
+    result.profiles.default.services.host.other,
+    config.profiles.default.services.host.other,
+  );
+  assert.equal(
+    config.profiles.default.services.host.agent.provider,
+    "modera.default-agent",
+  );
+  assert.deepEqual(result.profiles.default.plugins["modera.pi-agent"], {
+    enabled: true,
+  });
+});
+
 test("independent plugin names, ids and paths resolve to the same repository", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-dev-test-"));
   try {

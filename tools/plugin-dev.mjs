@@ -25,6 +25,15 @@ export function developmentComposition(config, id) {
     ...result.profiles.default.plugins[id],
     enabled: true,
   };
+  if (id === "modera.pi-agent") {
+    const profile = result.profiles.default;
+    profile.services ??= {};
+    profile.services.host ??= {};
+    profile.services.host.agent = {
+      provider: id,
+      service: "modera.pi-agent.runtime",
+    };
+  }
   return result;
 }
 
