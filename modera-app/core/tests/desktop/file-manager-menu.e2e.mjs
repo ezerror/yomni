@@ -95,6 +95,45 @@ try {
   console.log(
     "PASS: sidebar/file menu styles match; dropdown/context origins, actions, Escape",
   );
+  const actual = await browser.newPage({
+    viewport: { width: 800, height: 600 },
+  });
+  actual.on("pageerror", (error) =>
+    console.error("Actual plugin:", error.message),
+  );
+  await actual.route("http://actual-menu.test/**", async (route) => {
+    const name =
+      new URL(route.request().url()).pathname.split("/").at(-1) || "index.html";
+    await route.fulfill({
+      body: await readFile(plugin + "/dist/ui/" + name),
+      contentType: name.endsWith(".js")
+        ? "text/javascript"
+        : name.endsWith(".css")
+          ? "text/css"
+          : "text/html",
+    });
+  });
+  await actual.addInitScript(() => {
+    window.moderaPlugin = {
+      snapshot: async () => ({
+        locale: "zh-CN",
+        view: {
+          data: {
+            rootName: "fixture",
+            rootEntries: [{ name: "a.txt", path: "a.txt", kind: "file" }],
+          },
+        },
+      }),
+      onChanged: () => () => {},
+      onThemeChanged: () => () => {},
+      action: async () => ({}),
+    };
+  });
+  await actual.goto("http://actual-menu.test/index.html");
+  await actual.locator(".tree-row").first().hover();
+  await actual.locator(".tree-row .mu-menu-trigger").first().click();
+  await expect(actual.getByRole("menu", { name: /文件操作/ })).toBeVisible();
+  console.log("PASS: actual built file manager row button opens menu");
 } finally {
   await browser.close();
 }
