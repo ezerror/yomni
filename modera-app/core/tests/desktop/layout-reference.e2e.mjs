@@ -125,7 +125,7 @@ try {
     titlebar: 44,
     topbar: 52,
     title: "14px",
-    titleWeight: "400",
+    titleWeight: "600",
     titleLineHeight: "19.6px",
     body: "14px",
     lineHeight: "22.75px",
