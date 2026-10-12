@@ -41,11 +41,7 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
     if (!ref.current) return;
     void window.modera.panelMenu
       .fit(id, ref.current.getBoundingClientRect().height + 16)
-      .then(() =>
-        ref.current
-          ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
-          ?.focus({ preventScroll: true }),
-      );
+      .then(() => ref.current?.parentElement?.focus({ preventScroll: true }));
   }, [id]);
   const choose = (action: string | null) =>
     void window.modera.panelMenu.choose(id, action);
@@ -53,6 +49,8 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
     <UiProvider style={request.tokens as CSSProperties}>
       <div
         className="menu-window"
+        tabIndex={-1}
+        style={{ outline: "none" }}
         onContextMenu={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -75,10 +73,14 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
               ? 0
               : event.key === "End"
                 ? items.length - 1
-                : (current +
-                    (event.key === "ArrowDown" ? 1 : -1) +
-                    items.length) %
-                  items.length;
+                : current < 0
+                  ? event.key === "ArrowDown"
+                    ? 0
+                    : items.length - 1
+                  : (current +
+                      (event.key === "ArrowDown" ? 1 : -1) +
+                      items.length) %
+                    items.length;
           items[index]?.focus();
         }}
       >
