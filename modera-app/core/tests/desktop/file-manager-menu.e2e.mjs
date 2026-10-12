@@ -120,6 +120,8 @@ try {
         view: {
           data: {
             rootName: "fixture",
+            canOpenExternally: false,
+            resourceFile: {type:"file",path:"a.txt",content:"fixture",version:"1",size:7},
             rootEntries: [{ name: "a.txt", path: "a.txt", kind: "file" }],
           },
         },
@@ -133,7 +135,12 @@ try {
   await actual.locator(".tree-row").first().hover();
   await actual.locator(".tree-row .mu-menu-trigger").first().click();
   await expect(actual.getByRole("menu", { name: /文件操作/ })).toBeVisible();
-  console.log("PASS: actual built file manager row button opens menu");
+  await actual.keyboard.press("Escape");
+  await actual.locator(".open-trigger").click();
+  await expect(actual.getByRole("menuitem", {name:"默认应用",exact:true})).toHaveCount(0);
+  await expect(actual.getByRole("menuitem", {name:"打开所在文件夹",exact:true})).toHaveCount(0);
+  await expect(actual.getByRole("menuitem", {name:"复制路径",exact:true})).toBeVisible();
+  console.log("PASS: actual file menu opens; remote unsupported actions hidden");
 } finally {
   await browser.close();
 }
