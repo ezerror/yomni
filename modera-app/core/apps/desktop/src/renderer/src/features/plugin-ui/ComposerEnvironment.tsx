@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, PopoverMorph } from "@modera/ui";
+import { Button, PopoverMorph, Tooltip } from "@modera/ui";
 import { Settings } from "lucide-react";
 import type { PluginUiDescriptor, PluginUiView } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
@@ -81,21 +81,24 @@ export function ComposerEnvironment({
   if (!items.length) return null;
   return (
     <>
-      <Button
-        size="icon"
-        variant="quiet"
-        ref={anchor}
-        title={
+      <Tooltip
+        content={
           i18n.language.startsWith("zh")
             ? "配置本地环境"
             : "Configure local environment"
         }
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
       >
-        <Settings size={15} />
-      </Button>
+        <Button
+          size="icon"
+          variant="quiet"
+          ref={anchor}
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Settings size={15} />
+        </Button>
+      </Tooltip>
       <PopoverMorph
         open={open}
         onOpenChange={setOpen}

@@ -8,6 +8,7 @@ import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useTranslation } from "react-i18next";
 import { Square, LoaderCircle } from "lucide-react";
 import { ToolApprovals } from "./ToolApprovals";
+import { Tooltip } from "@modera/ui";
 
 export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -70,36 +71,37 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
                 )}
           </span>
           {running && stream.runId && (
-            <button
-              className="child-panel-stop"
-              type="button"
-              title={t("conversation.stopChild")}
-              aria-label={t("conversation.stopChild")}
-              disabled={stopping}
-              aria-busy={stopping}
-              onClick={() => {
-                setStopping(true);
-                void runApi.cancel(stream.runId!).catch((cause) => {
-                  setError(String(cause));
-                  setStopping(false);
-                });
-              }}
-            >
-              {stopping ? (
-                <LoaderCircle
-                  size={15}
-                  className="tool-spinner"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Square
-                  size={13}
-                  fill="currentColor"
-                  strokeWidth={0}
-                  aria-hidden="true"
-                />
-              )}
-            </button>
+            <Tooltip content={t("conversation.stopChild")}>
+              <button
+                className="child-panel-stop"
+                type="button"
+                aria-label={t("conversation.stopChild")}
+                disabled={stopping}
+                aria-busy={stopping}
+                onClick={() => {
+                  setStopping(true);
+                  void runApi.cancel(stream.runId!).catch((cause) => {
+                    setError(String(cause));
+                    setStopping(false);
+                  });
+                }}
+              >
+                {stopping ? (
+                  <LoaderCircle
+                    size={15}
+                    className="tool-spinner"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Square
+                    size={13}
+                    fill="currentColor"
+                    strokeWidth={0}
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            </Tooltip>
           )}
         </div>
         {error && <p role="alert">{error}</p>}

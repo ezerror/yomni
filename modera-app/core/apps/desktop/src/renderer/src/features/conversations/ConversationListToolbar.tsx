@@ -216,15 +216,16 @@ export function ConversationListToolbar({
           )}
         </div>
         {onNew && (
-          <button
-            className="recent-new-conversation"
-            type="button"
-            aria-label={t("navigation.newIndependentChat")}
-            title={t("navigation.newIndependentChat")}
-            onClick={onNew}
-          >
-            <SquarePen size={15} />
-          </button>
+          <Tooltip content={t("navigation.newIndependentChat")}>
+            <button
+              className="recent-new-conversation"
+              type="button"
+              aria-label={t("navigation.newIndependentChat")}
+              onClick={onNew}
+            >
+              <SquarePen size={15} />
+            </button>
+          </Tooltip>
         )}
       </Menu>
       {(archived || showHidden) && (

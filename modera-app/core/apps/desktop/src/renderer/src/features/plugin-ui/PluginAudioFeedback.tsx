@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, X } from "lucide-react";
+import { Tooltip } from "@modera/ui";
 
 export function PluginAudioFeedback({
   anchor,
@@ -71,14 +72,15 @@ export function PluginAudioFeedback({
       <div className="plugin-audio-feedback-heading">
         <strong>{label}</strong>
         {error && (
-          <button
-            type="button"
-            aria-label={zh ? "关闭语音错误提示" : "Dismiss voice error"}
-            title={zh ? "关闭" : "Dismiss"}
-            onClick={onDismiss}
-          >
-            <X size={14} />
-          </button>
+          <Tooltip content={zh ? "关闭" : "Dismiss"}>
+            <button
+              type="button"
+              aria-label={zh ? "关闭语音错误提示" : "Dismiss voice error"}
+              onClick={onDismiss}
+            >
+              <X size={14} />
+            </button>
+          </Tooltip>
         )}
       </div>
       {percent !== undefined && !error && (

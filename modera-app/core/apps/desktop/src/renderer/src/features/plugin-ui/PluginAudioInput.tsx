@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { Tooltip } from "@modera/ui";
 import {
   CircleAlert,
   Download,
@@ -379,15 +380,16 @@ export function PluginAudioInput({
       className={`plugin-audio-input${active ? " plugin-audio-active" : ""}`}
     >
       {active && (
-        <button
-          type="button"
-          className="plugin-audio-cancel"
-          title={zh ? "取消" : "Cancel"}
-          aria-label={zh ? "取消语音输入" : "Cancel voice input"}
-          onClick={cancel}
-        >
-          <X size={18} />
-        </button>
+        <Tooltip content={zh ? "取消" : "Cancel"}>
+          <button
+            type="button"
+            className="plugin-audio-cancel"
+            aria-label={zh ? "取消语音输入" : "Cancel voice input"}
+            onClick={cancel}
+          >
+            <X size={18} />
+          </button>
+        </Tooltip>
       )}
       {active &&
         (state === "recording" ? (
@@ -411,47 +413,48 @@ export function PluginAudioInput({
             {phase}
           </span>
         ))}
-      <button
-        ref={button}
-        type="button"
-        title={label}
-        aria-label={label}
-        aria-pressed={state === "recording"}
-        data-failed={!!failure}
-        disabled={
-          disabled ||
-          !!pending ||
-          (!view && !backendError) ||
-          (!ready && !descriptor.audioInput?.prepareAction)
-        }
-        onClick={() => (state === "recording" ? stop.current() : retry())}
-      >
-        {pending && percent !== undefined ? (
-          <span
-            className="plugin-audio-progress"
-            role="progressbar"
-            aria-label={phase}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            style={
-              { "--audio-progress": `${percent * 3.6}deg` } as CSSProperties
-            }
-          >
-            <span>{percent}%</span>
-          </span>
-        ) : pending ? (
-          <LoaderCircle size={18} className="plugin-audio-spinner" />
-        ) : state === "recording" ? (
-          <Square size={14} fill="currentColor" />
-        ) : ready ? (
-          <Mic size={18} />
-        ) : failure ? (
-          <CircleAlert size={18} />
-        ) : (
-          <Download size={18} />
-        )}
-      </button>
+      <Tooltip content={label}>
+        <button
+          ref={button}
+          type="button"
+          aria-label={label}
+          aria-pressed={state === "recording"}
+          data-failed={!!failure}
+          disabled={
+            disabled ||
+            !!pending ||
+            (!view && !backendError) ||
+            (!ready && !descriptor.audioInput?.prepareAction)
+          }
+          onClick={() => (state === "recording" ? stop.current() : retry())}
+        >
+          {pending && percent !== undefined ? (
+            <span
+              className="plugin-audio-progress"
+              role="progressbar"
+              aria-label={phase}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              style={
+                { "--audio-progress": `${percent * 3.6}deg` } as CSSProperties
+              }
+            >
+              <span>{percent}%</span>
+            </span>
+          ) : pending ? (
+            <LoaderCircle size={18} className="plugin-audio-spinner" />
+          ) : state === "recording" ? (
+            <Square size={14} fill="currentColor" />
+          ) : ready ? (
+            <Mic size={18} />
+          ) : failure ? (
+            <CircleAlert size={18} />
+          ) : (
+            <Download size={18} />
+          )}
+        </button>
+      </Tooltip>
       {((pending && !active) || (failure && failure !== dismissedError)) && (
         <PluginAudioFeedback
           anchor={button.current}

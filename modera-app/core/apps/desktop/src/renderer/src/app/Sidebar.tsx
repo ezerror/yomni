@@ -3,6 +3,7 @@ import {
   AnimatedSidebar,
   AnimatedSidebarContent,
   AnimatedSidebarHeader,
+  Tooltip,
 } from "@modera/ui";
 import { MessageSquarePlus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -67,28 +68,34 @@ export function Sidebar({
             <AppMark />
             <span>{t("brand.name")}</span>
             <NotificationEntry anchored />
-            <button
-              type="button"
-              className="app-sidebar-header-action"
-              aria-label={t("navigation.searchConversations")}
-              title={t("navigation.searchConversations") + " (Ctrl K)"}
-              onClick={onSearch}
+            <Tooltip
+              content={t("navigation.searchConversations") + " (Ctrl K)"}
             >
-              <Search size={15} />
-            </button>
+              <button
+                type="button"
+                className="app-sidebar-header-action"
+                aria-label={t("navigation.searchConversations")}
+                onClick={onSearch}
+              >
+                <Search size={15} />
+              </button>
+            </Tooltip>
           </AnimatedSidebarHeader>
-          <button
-            type="button"
-            className="app-sidebar-new"
-            disabled={busy}
-            title={t("navigation.newInProject", {
+          <Tooltip
+            content={t("navigation.newInProject", {
               project: t("project.independent"),
             })}
-            onClick={onNew}
           >
-            <MessageSquarePlus size={15} />
-            {t("conversation.new")}
-          </button>
+            <button
+              type="button"
+              className="app-sidebar-new"
+              disabled={busy}
+              onClick={onNew}
+            >
+              <MessageSquarePlus size={15} />
+              {t("conversation.new")}
+            </button>
+          </Tooltip>
           <div className="app-sidebar-work-scroll">
             {personal.length > 0 && (
               <ConversationList
