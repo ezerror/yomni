@@ -118,6 +118,7 @@ export const ConversationMessages = memo(function ConversationMessages({
                 : {})}
             >
               <MessageView
+                canEdit={index === turns.length - 1 && !running}
                 message={turn.user}
                 onQuote={onQuote}
                 bookmarks={bookmarks}

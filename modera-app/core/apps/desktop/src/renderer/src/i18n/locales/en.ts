@@ -7,6 +7,10 @@ export const en: Record<keyof typeof zhCN, string> = {
   "navigation.archiveProjectChats": "Archive project chats",
   "navigation.showProjectChats": "Show project chats",
   "navigation.newIndependentChat": "New chat without a project",
+  "conversation.copyMessage": "Copy message",
+  "conversation.copyReply": "Copy reply",
+  "conversation.editMessage": "Edit message",
+  "conversation.editLastOnly": "Only the last turn can be edited",
   "navigation.recentSort": "Recently updated",
   "navigation.manualSort": "Manual order",
   "navigation.organizeSidebar": "Organize sidebar",
@@ -62,7 +66,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.bookmarkUnavailable": "This message is not currently visible",
   "conversation.removeBookmark": "Remove bookmark",
   "conversation.exportMarkdown": "Export Markdown",
-  "conversation.regenerate": "Regenerate in a new branch",
+  "conversation.regenerate": "Regenerate reply",
   "conversation.regenerateUnavailable":
     "The user message for this answer is unavailable",
   "conversation.editResend": "Edit and resend",
@@ -72,7 +76,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.branchSource": "View branch source",
   "conversation.branchSourceUnavailable":
     "The source conversation or message is no longer available",
-  "conversation.branch": "Branch from here",
+  "conversation.branch": "Branch into a new chat",
   "conversation.restoreInput": "Move to composer",
   "conversation.copyMarkdown": "Copy Markdown",
   "conversation.copyPlain": "Copy plain text",

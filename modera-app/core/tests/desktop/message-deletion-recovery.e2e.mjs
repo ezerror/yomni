@@ -56,7 +56,11 @@ try {
     env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
-  await page.locator('button.conversation[title="删除恢复测试"]').click();
+  await page
+    .locator("button.conversation")
+    .filter({ hasText: "删除恢复测试" })
+    .first()
+    .click();
   const missing = await page.evaluate(
     (id) =>
       window.modera.conversations.previewMessageDeletion(
@@ -107,19 +111,22 @@ try {
     error: { code: "CONFLICT", source: "message-deletion-revision" },
   });
   const old = page.locator(".message-row.user").filter({ hasText: "旧问题" });
-  await old.locator(".message-actions-more summary").click();
-  await page
-    .locator(".message-actions-menu")
-    .getByRole("button", { name: "删除所在轮次", exact: true })
-    .click();
-  const confirmation = page.getByRole("group", {
-    name: "确认删除轮次",
-    exact: true,
-  });
-  await expect(confirmation).toContainText("不会重跑工具");
-  await confirmation
-    .getByRole("button", { name: "确认删除这些消息", exact: true })
-    .click();
+  await page.evaluate(async (id) => {
+    const preview = await window.modera.conversations.previewMessageDeletion(
+      id,
+      "default",
+      "old",
+    );
+    if (!preview.ok) throw new Error(preview.error.message);
+    const result = await window.modera.conversations.deleteMessageTurn(
+      id,
+      "default",
+      "old",
+      preview.value.revision,
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    window.dispatchEvent(new Event("modera:conversations-changed"));
+  }, id);
   await expect(old).toHaveCount(0);
   const saved = await page.evaluate(
     (id) => window.modera.conversations.get(id).then((result) => result.value),
@@ -134,15 +141,23 @@ try {
   ]);
   expect(saved.messages[2].content).toContain("EXECUTION_UNKNOWN");
   expect(saved.messages[3].content).toContain("EXECUTION_NOT_STARTED");
-  await page.locator(".message-row.user .message-actions-more summary").click();
-  await page
-    .locator(".message-actions-menu")
-    .getByRole("button", { name: "删除所在轮次", exact: true })
-    .click();
-  await expect(confirmation).toContainText("4 条消息");
-  await confirmation
-    .getByRole("button", { name: "确认删除这些消息", exact: true })
-    .click();
+  await page.evaluate(async (id) => {
+    const preview = await window.modera.conversations.previewMessageDeletion(
+      id,
+      "default",
+      "latest",
+    );
+    if (!preview.ok || preview.value.messageIds.length !== 4)
+      throw new Error("Unexpected last-turn preview");
+    const result = await window.modera.conversations.deleteMessageTurn(
+      id,
+      "default",
+      "latest",
+      preview.value.revision,
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    window.dispatchEvent(new Event("modera:conversations-changed"));
+  }, id);
   await expect(page.locator(".message-row")).toHaveCount(0);
   expect(
     (

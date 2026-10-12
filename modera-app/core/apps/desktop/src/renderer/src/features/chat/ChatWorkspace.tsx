@@ -41,7 +41,7 @@ import type {
   ModelProfile,
   ModelSelection,
 } from "@modera/contracts";
-import { localizeMetadata } from "@modera/contracts";
+import { localizeMetadata, unwrapHostResult } from "@modera/contracts";
 import { modelEfforts } from "@modera/model-catalog";
 import { ChatComposer } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
@@ -1858,6 +1858,55 @@ export function ChatWorkspace({
           setPending(false);
         });
     }
+    const resendLast = (message: ChatMessage) => {
+      const lastUser = conversation?.messages
+        .filter((item) => item.role === "user" && !item.delegationReport)
+        .at(-1);
+      if (
+        !conversation ||
+        running ||
+        pendingRef.current ||
+        lastUser?.id !== message.id
+      )
+        return Promise.reject(new Error(t("conversation.editLastOnly")));
+      pendingRef.current = true;
+      setPending(true);
+      return (async () => {
+        updateComposerDraft(composerDraftKey(projectId, conversation.id), {
+          input: message.content,
+          attachments: message.attachments ?? [],
+        });
+        const preview = unwrapHostResult(
+          await window.modera.conversations.previewMessageDeletion(
+            conversation.id,
+            projectId,
+            message.id,
+          ),
+        );
+        unwrapHostResult(
+          await window.modera.conversations.deleteMessageTurn(
+            conversation.id,
+            projectId,
+            message.id,
+            preview.revision,
+          ),
+        );
+        await onRefresh();
+        await onSend(
+          message.content,
+          selection,
+          message.attachments?.map((item) => item.id),
+        );
+      })()
+        .catch((cause) => {
+          setError(String(cause));
+          throw cause;
+        })
+        .finally(() => {
+          pendingRef.current = false;
+          setPending(false);
+        });
+    };
     if (mode === "regenerate") {
       const history = conversation?.messages ?? [];
       const index = history.findIndex((item) => item.id === message.id);
@@ -1872,6 +1921,11 @@ export function ChatWorkspace({
         setError(t("conversation.regenerateUnavailable"));
         return;
       }
+      const latestUser = history
+        .filter((item) => item.role === "user" && !item.delegationReport)
+        .at(-1);
+      if (latestUser?.id === user.id)
+        return resendLast({ ...user, content: displayMessageContent(user) });
       if (pendingRef.current) return;
       pendingRef.current = true;
       setPending(true);
@@ -1885,11 +1939,12 @@ export function ChatWorkspace({
           setPending(false);
         });
     }
-    if (mode === "branch" || mode === "edit") {
+    if (mode === "edit") return resendLast(message);
+    if (mode === "branch") {
       if (pendingRef.current) return;
       pendingRef.current = true;
       setPending(true);
-      return onBranch(message.id, mode === "edit" ? message.content : undefined)
+      return onBranch(message.id)
         .catch((cause) => {
           setError(String(cause));
           throw cause;

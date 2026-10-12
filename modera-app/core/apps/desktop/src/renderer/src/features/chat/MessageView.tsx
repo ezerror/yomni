@@ -11,7 +11,7 @@ import {
   DeleteMessageTurn,
   type MessageDeletionContext,
 } from "./DeleteMessageTurn";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark,
@@ -42,6 +42,7 @@ export interface MessageBookmarks {
 
 export const MessageView = memo(function MessageView({
   message,
+  canEdit = false,
   live = false,
   intermediate = false,
   reasoningOpen,
@@ -50,6 +51,7 @@ export const MessageView = memo(function MessageView({
   deletion,
 }: {
   readonly message: ChatMessage;
+  readonly canEdit?: boolean;
   readonly live?: boolean;
   readonly intermediate?: boolean;
   readonly reasoningOpen?: boolean | undefined;
@@ -84,10 +86,6 @@ export const MessageView = memo(function MessageView({
     import("@modera/contracts").Attachment | null
   >(null);
   const contentElement = useRef<HTMLDivElement>(null);
-  const moreActions = useRef<HTMLDetailsElement>(null);
-  const actionsMenu = useRef<HTMLDivElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const [passage, setPassage] = useState<{
     text: string;
     top: number;
@@ -125,14 +123,6 @@ export const MessageView = memo(function MessageView({
     const close = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!selectionMenu.current?.contains(target)) setPassage(undefined);
-      if (
-        moreActions.current &&
-        !moreActions.current.contains(target) &&
-        !actionsMenu.current?.contains(target)
-      ) {
-        moreActions.current.open = false;
-        setMenuOpen(false);
-      }
     };
     document.addEventListener("pointerdown", close);
     const position = () => {
@@ -177,41 +167,6 @@ export const MessageView = memo(function MessageView({
     passageRange.current = undefined;
     setPassage(undefined);
   }, [message.id, message.content, live]);
-  useLayoutEffect(() => {
-    if (!menuOpen) return;
-    const position = () => {
-      const anchor = moreActions.current?.querySelector("summary");
-      const menu = actionsMenu.current;
-      if (!anchor || !menu) return;
-      const rect = anchor.getBoundingClientRect();
-      const menuRect = menu.getBoundingClientRect();
-      const below = rect.bottom + 6;
-      const above = rect.top - menuRect.height - 6;
-      const top =
-        below + menuRect.height <= window.innerHeight - 8 || above < 8
-          ? below
-          : above;
-      const left =
-        message.role === "user" ? rect.right - menuRect.width : rect.left;
-      setMenuPosition({
-        top: Math.max(
-          8,
-          Math.min(top, window.innerHeight - menuRect.height - 8),
-        ),
-        left: Math.max(
-          8,
-          Math.min(left, window.innerWidth - menuRect.width - 8),
-        ),
-      });
-    };
-    position();
-    window.addEventListener("resize", position);
-    window.addEventListener("scroll", position, true);
-    return () => {
-      window.removeEventListener("resize", position);
-      window.removeEventListener("scroll", position, true);
-    };
-  }, [menuOpen, message.role]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1500);
@@ -324,7 +279,7 @@ export const MessageView = memo(function MessageView({
             <div className="message-inline-edit">
               <textarea
                 autoFocus
-                aria-label={t("conversation.editResend")}
+                aria-label={t("conversation.editMessage")}
                 value={editText}
                 maxLength={100000}
                 disabled={editBusy}
@@ -437,22 +392,32 @@ export const MessageView = memo(function MessageView({
         (message.content || !!message.attachments?.length) &&
         !message.toolCalls?.length && (
           <div className="message-actions">
-            <Tooltip content={t("conversation.copyMarkdown")}>
+            <Tooltip
+              content={t(
+                message.role === "user"
+                  ? "conversation.copyMessage"
+                  : "conversation.copyReply",
+              )}
+            >
               <button
                 type="button"
 
                 disabled={!message.content}
-                aria-label={t("conversation.copyMarkdown")}
+                aria-label={t(
+                  message.role === "user"
+                    ? "conversation.copyMessage"
+                    : "conversation.copyReply",
+                )}
                 onClick={() => void copy()}
               >
                 {copied ? <Check size={14} /> : <Copy size={14} />}
               </button>
             </Tooltip>
-            {message.role === "user" && onQuote && (
-              <Tooltip content={t("conversation.editResend")}>
+            {message.role === "user" && canEdit && !live && onQuote && (
+              <Tooltip content={t("conversation.editMessage")}>
                 <button
                   type="button"
-                  aria-label={t("conversation.editResend")}
+                  aria-label={t("conversation.editMessage")}
                   disabled={editBusy}
                   onClick={() => {
                     setEditText(displayContent);
@@ -464,180 +429,40 @@ export const MessageView = memo(function MessageView({
                 </button>
               </Tooltip>
             )}
-            <details
-              ref={moreActions}
-              className="message-actions-more"
-              onToggle={(event) => setMenuOpen(event.currentTarget.open)}
-            >
-              <Tooltip content={t("conversation.moreActions")}>
-                <summary aria-label={t("conversation.moreActions")}>
-                  <Ellipsis size={18} />
-                </summary>
-              </Tooltip>
-              {menuOpen &&
-                createPortal(
-                  <div
-                    ref={actionsMenu}
-                    className="message-actions-menu"
-                    style={menuPosition}
-                    onClick={(event) => {
-                      if (
-                        (event.target as Element).closest("button") &&
-                        !(event.target as Element).closest(".message-delete")
-                      ) {
-                        moreActions.current!.open = false;
-                        setMenuOpen(false);
-                      }
+            {message.role === "assistant" && !live && onQuote && (
+              <>
+                <Tooltip content={t("conversation.regenerate")}>
+                  <button
+                    type="button"
+                    aria-label={t("conversation.regenerate")}
+                    disabled={editBusy}
+                    onClick={() => {
+                      setEditBusy(true);
+                      void Promise.resolve(onQuote(message, "regenerate"))
+                        .catch((cause) => setEditError(String(cause)))
+                        .finally(() => setEditBusy(false));
                     }}
                   >
-                    <section
-                      className="message-menu-group"
-                      aria-label={t("conversation.menuCopy")}
-                    >
-                      <span className="message-menu-heading">
-                        {t("conversation.menuCopy")}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!message.content}
-                        aria-label={t("conversation.copyPlain")}
-                        onClick={() => void copy(true)}
-                      >
-                        <Copy size={15} />
-                        {t("conversation.copyPlain")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          try {
-                            downloadMessage(message);
-                          } catch (cause) {
-                            setEditError(String(cause));
-                          }
-                        }}
-                      >
-                        <FileDown size={15} />
-                        {t("conversation.exportMarkdown")}
-                      </button>
-                    </section>
-                    {(bookmarks || (!live && onQuote)) && (
-                      <section
-                        className="message-menu-group"
-                        aria-label={t("conversation.menuOrganize")}
-                      >
-                        <span className="message-menu-heading">
-                          {t("conversation.menuOrganize")}
-                        </span>
-                        {bookmarks && (
-                          <button
-                            type="button"
-                            disabled={editBusy}
-                            aria-pressed={bookmarks.ids.includes(message.id)}
-                            onClick={() => {
-                              setEditBusy(true);
-                              setEditError("");
-                              void bookmarks
-                                .set(
-                                  message.id,
-                                  !bookmarks.ids.includes(message.id),
-                                )
-                                .catch((cause) => setEditError(String(cause)))
-                                .finally(() => setEditBusy(false));
-                            }}
-                          >
-                            {bookmarks.ids.includes(message.id) ? (
-                              <BookmarkCheck size={15} />
-                            ) : (
-                              <Bookmark size={15} />
-                            )}
-                            {t(
-                              bookmarks.ids.includes(message.id)
-                                ? "conversation.removeBookmark"
-                                : "conversation.addBookmark",
-                            )}
-                          </button>
-                        )}
-                        {!live && onQuote && (
-                          <button
-                            type="button"
-                            disabled={!message.content}
-                            aria-label={t("conversation.quote")}
-                            onClick={() => onQuote(message)}
-                          >
-                            <Quote size={15} />
-                            {t("conversation.quote")}
-                          </button>
-                        )}
-                      </section>
-                    )}
-                    {!live && onQuote && (
-                      <section
-                        className="message-menu-group"
-                        aria-label={t("conversation.menuContinue")}
-                      >
-                        <span className="message-menu-heading">
-                          {t("conversation.menuContinue")}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={t("conversation.restoreInput")}
-                          onClick={() => onQuote(message, "restore")}
-                        >
-                          <TextCursorInput size={15} />
-                          {t("conversation.restoreInput")}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={t("conversation.branch")}
-                          onClick={() =>
-                            void Promise.resolve(
-                              onQuote(message, "branch"),
-                            ).catch((cause) => setEditError(String(cause)))
-                          }
-                        >
-                          <GitBranch size={15} />
-                          {t("conversation.branch")}
-                        </button>
-                        {message.role === "assistant" && (
-                          <button
-                            type="button"
-                            disabled={editBusy}
-                            onClick={() => {
-                              setEditBusy(true);
-                              setEditError("");
-                              void Promise.resolve(
-                                onQuote(message, "regenerate"),
-                              )
-                                .catch((cause) => setEditError(String(cause)))
-                                .finally(() => setEditBusy(false));
-                            }}
-                          >
-                            <RotateCcw size={15} />
-                            {t("conversation.regenerate")}
-                          </button>
-                        )}
-                      </section>
-                    )}
-                    {deletion && (
-                      <section
-                        className="message-menu-group message-menu-manage"
-                        aria-label={t("conversation.menuManage")}
-                      >
-                        <span className="message-menu-heading">
-                          {t("conversation.menuManage")}
-                        </span>
-                        <DeleteMessageTurn
-                          key={deletion.sessionId + message.id}
-                          messageId={message.id}
-                          context={deletion}
-                        />
-                      </section>
-                    )}
-                  </div>,
-                  moreActions.current?.closest(".desktop-appearance") ??
-                    document.body,
-                )}
-            </details>
+                    <RotateCcw size={14} />
+                  </button>
+                </Tooltip>
+                <Tooltip content={t("conversation.branch")}>
+                  <button
+                    type="button"
+                    aria-label={t("conversation.branch")}
+                    disabled={editBusy}
+                    onClick={() => {
+                      setEditBusy(true);
+                      void Promise.resolve(onQuote(message, "branch"))
+                        .catch((cause) => setEditError(String(cause)))
+                        .finally(() => setEditBusy(false));
+                    }}
+                  >
+                    <GitBranch size={14} />
+                  </button>
+                </Tooltip>
+              </>
+            )}
             {copyError && (
               <span role="status">{t("conversation.copyFailed")}</span>
             )}
