@@ -422,7 +422,7 @@ function ProjectApp({
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     Math.max(
-      220,
+      180,
       Math.min(
         420,
         Number(localStorage.getItem("modera.sidebar.width")) || 256,
@@ -640,7 +640,7 @@ function ProjectApp({
                 event.preventDefault();
                 setSidebarWidth((value) => {
                   const next = Math.max(
-                    220,
+                    180,
                     Math.min(
                       420,
                       value + (event.key === "ArrowLeft" ? -16 : 16),
@@ -663,9 +663,9 @@ function ProjectApp({
                 if (next.pointerId !== pointerId) return;
                 requested = width + next.clientX - start;
                 setSidebarDragWidth(
-                  requested <= 100
+                  requested <= 124
                     ? 0
-                    : Math.max(220, Math.min(420, requested)),
+                    : Math.max(180, Math.min(420, requested)),
                 );
               };
               const end = (next: Event) => {
@@ -675,9 +675,9 @@ function ProjectApp({
                 )
                   return;
                 if (next.type === "pointerup") {
-                  setSidebarCollapsed(requested <= 100);
-                  if (requested > 100)
-                    setSidebarWidth(Math.max(220, Math.min(420, requested)));
+                  setSidebarCollapsed(requested <= 124);
+                  if (requested > 124)
+                    setSidebarWidth(Math.max(180, Math.min(420, requested)));
                 }
                 setSidebarDragWidth(null);
                 window.removeEventListener("pointermove", move);

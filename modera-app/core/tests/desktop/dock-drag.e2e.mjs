@@ -78,7 +78,7 @@ try {
   };
   await expect.poll(width).toBeGreaterThan(400);
   await start();
-  await page.mouse.move(1020, 200);
+  await page.mouse.move(960, 200);
   await expect.poll(width).toBeGreaterThanOrEqual(280);
   await expect.poll(width).toBeLessThan(281);
   await page.mouse.move(1150, 200);

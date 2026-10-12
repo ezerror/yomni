@@ -10,6 +10,7 @@ import { usePanels } from "./PanelProvider";
 import { type DockRegion } from "./dock-layout";
 import {
   rightRegionDragAction,
+  rightRegionBounds,
   rightRegionDragWidth,
   visibleExpandedRegion,
 } from "./dock-region-resize";
@@ -74,6 +75,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     const layout = layoutRef.current!;
     const upperRect = upper.getBoundingClientRect();
     const layoutRect = layout.getBoundingClientRect();
+    const rightBounds = rightRegionBounds(upperRect.width);
     let nextSize =
       region === "right"
         ? upperRect.width * rightRatio
@@ -93,14 +95,8 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       nextSize =
         region === "right"
           ? Math.max(
-              Math.min(280, upperRect.width * 0.4),
-              Math.min(
-                Math.min(
-                  upperRect.width * 0.72,
-                  Math.max(upperRect.width * 0.4, upperRect.width - 360),
-                ),
-                upperRect.right - move.clientX,
-              ),
+              rightBounds.minimum,
+              Math.min(rightBounds.maximum, upperRect.right - move.clientX),
             )
           : Math.max(
               Math.min(180, layoutRect.height * 0.4),
@@ -165,16 +161,21 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
               inert={!rightVisible}
               onPointerDown={(event) => resizeRegion("right", event)}
               onKeyDown={(event) => {
-                if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  event.preventDefault();
+                  const available =
+                    upperRef.current!.getBoundingClientRect().width;
+                  const bounds = rightRegionBounds(available);
                   setRightRatio((value) =>
                     Math.max(
-                      0.15,
+                      bounds.minimum / available,
                       Math.min(
-                        0.72,
+                        bounds.maximum / available,
                         value + (event.key === "ArrowLeft" ? 0.02 : -0.02),
                       ),
                     ),
                   );
+                }
               }}
             />
             <div
@@ -188,7 +189,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                     ? `${rightDragWidth}px`
                     : expanded === "right"
                       ? "calc(100% - 8px)"
-                      : `min(${rightRatio * 100}%, max(40%, calc(100% - 360px)))`,
+                      : `clamp(min(280px, calc(100% - 8px)), ${rightRatio * 100}%, max(280px, min(max(640px, 60%), calc(100% - 428px))))`,
               }}
             >
               <DockTreeView
