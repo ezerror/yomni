@@ -51,10 +51,17 @@ describe("expanded region visibility", () => {
 describe("right region drag", () => {
   it("previews collapse and expansion before pointer release", () => {
     expect(rightRegionDragWidth(100, 1200)).toBe(0);
-    expect(rightRegionDragWidth(180, 1200)).toBe(180);
+    expect(rightRegionDragWidth(180, 1200)).toBe(280);
     expect(rightRegionDragWidth(950, 1200)).toBe(950);
     expect(rightRegionDragWidth(1100, 1200)).toBe(1192);
     expect(rightRegionDragWidth(600, 1200)).toBe(600);
+  });
+  it("holds the minimum until the hide threshold is crossed", () => {
+    expect(rightRegionDragWidth(101, 1200)).toBe(280);
+    expect(rightRegionDragWidth(280, 1200)).toBe(280);
+    expect(rightRegionDragWidth(281, 1200)).toBe(281);
+    expect(rightRegionDragWidth(61, 400)).toBe(160);
+    expect(rightRegionDragWidth(60, 400)).toBe(0);
   });
   it("hides at the right edge and expands at the left edge", () => {
     expect(rightRegionDragAction(100, 1200)).toBe("hide");
