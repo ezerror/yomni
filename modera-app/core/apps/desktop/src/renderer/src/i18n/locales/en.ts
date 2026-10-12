@@ -702,4 +702,21 @@ export const en: Record<keyof typeof zhCN, string> = {
   "settings.apiDescription":
     "Manage AI services and enabled models. Your choice is remembered in chat.",
   "models.candidates": "Search model name or ID",
+
+  "titlebar.toggleSidebar": "Toggle sidebar",
+  "titlebar.back": "Back",
+  "titlebar.forward": "Forward",
+  "titlebar.appMenu": "Application menu",
+  "titlebar.file": "File",
+  "titlebar.edit": "Edit",
+  "titlebar.view": "View",
+  "titlebar.help": "Help",
+  "titlebar.newConversation": "New conversation",
+  "titlebar.settings": "Settings",
+  "titlebar.undo": "Undo",
+  "titlebar.redo": "Redo",
+  "titlebar.selectAll": "Select all",
+  "titlebar.commandPalette": "Command palette",
+  "titlebar.reload": "Reload",
+  "titlebar.about": "About Modera",
 };

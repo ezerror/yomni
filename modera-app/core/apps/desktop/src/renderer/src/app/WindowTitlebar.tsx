@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, PanelLeft } from "lucide-react";
 import "./window-titlebar.css";
 
 /** Window controls use Electron's native overlay (snap layouts, accessibility, OS shortcuts). */
 export function WindowTitlebar(): React.JSX.Element {
+  const { t } = useTranslation("core");
   const [menu, setMenu] = useState("");
   const [navigation, setNavigation] = useState({
     back: false,
@@ -31,68 +33,71 @@ export function WindowTitlebar(): React.JSX.Element {
   };
   const menus = [
     {
-      label: "文件",
+      label: t("titlebar.file"),
       items: [
         {
-          label: "新对话",
+          label: t("titlebar.newConversation"),
           shortcut: "Ctrl+N",
           action: () => emit("modera:new-conversation"),
         },
         {
-          label: "设置",
+          label: t("titlebar.settings"),
           shortcut: "Ctrl+,",
           action: () => emit("modera:open-settings"),
         },
       ],
     },
     {
-      label: "编辑",
+      label: t("titlebar.edit"),
       items: [
         {
-          label: "撤销",
+          label: t("titlebar.undo"),
           shortcut: "Ctrl+Z",
           action: () => document.execCommand("undo"),
         },
         {
-          label: "重做",
+          label: t("titlebar.redo"),
           shortcut: "Ctrl+Y",
           action: () => document.execCommand("redo"),
         },
         {
-          label: "全选",
+          label: t("titlebar.selectAll"),
           shortcut: "Ctrl+A",
           action: () => document.execCommand("selectAll"),
         },
       ],
     },
     {
-      label: "视图",
+      label: t("titlebar.view"),
       items: [
         {
-          label: "命令面板",
+          label: t("titlebar.commandPalette"),
           shortcut: "Ctrl+Shift+P",
           action: () => emit("modera:open-command-palette"),
         },
         ...(navigation.sidebar
           ? [
               {
-                label: "切换侧边栏",
+                label: t("titlebar.toggleSidebar"),
                 shortcut: "Ctrl+B",
                 action: () => emit("modera:toggle-sidebar"),
               },
             ]
           : []),
         {
-          label: "重新加载",
+          label: t("titlebar.reload"),
           shortcut: "Ctrl+R",
           action: () => location.reload(),
         },
       ],
     },
     {
-      label: "帮助",
+      label: t("titlebar.help"),
       items: [
-        { label: "关于 Modera", action: () => emit("modera:open-settings") },
+        {
+          label: t("titlebar.about"),
+          action: () => emit("modera:open-settings"),
+        },
       ],
     },
   ];
@@ -102,7 +107,7 @@ export function WindowTitlebar(): React.JSX.Element {
         {navigation.sidebar && (
           <button
             type="button"
-            aria-label="切换侧边栏"
+            aria-label={t("titlebar.toggleSidebar")}
             onClick={() => emit("modera:toggle-sidebar")}
           >
             <PanelLeft size={16} />
@@ -110,7 +115,7 @@ export function WindowTitlebar(): React.JSX.Element {
         )}
         <button
           type="button"
-          aria-label="返回"
+          aria-label={t("titlebar.back")}
           disabled={!navigation.back}
           onClick={() => emit("modera:navigate-back")}
         >
@@ -118,13 +123,13 @@ export function WindowTitlebar(): React.JSX.Element {
         </button>
         <button
           type="button"
-          aria-label="前进"
+          aria-label={t("titlebar.forward")}
           disabled={!navigation.forward}
           onClick={() => emit("modera:navigate-forward")}
         >
           <ArrowRight size={16} />
         </button>
-        <nav aria-label="应用菜单">
+        <nav aria-label={t("titlebar.appMenu")}>
           {menus.map((entry) => (
             <div className="window-titlebar-menu" key={entry.label}>
               <button
