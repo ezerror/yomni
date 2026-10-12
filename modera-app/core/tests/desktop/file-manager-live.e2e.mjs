@@ -117,13 +117,71 @@ try {
   expect(result.opacity).toBe("1");
   expect(result.visible).toBe(true);
   const context = await app.evaluate(async ({ webContents }) => {
-    const wc = webContents.getAllWebContents().find(w => w.getURL().includes("plugin") && w.getURL().endsWith("index.html"));
-    await wc.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));document.querySelector('.tree-row').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:90}));`);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    return wc.executeJavaScript(`(()=>{const menu=document.querySelector('[role="menu"]');const r=menu.getBoundingClientRect();const visible=r.top>=0&&r.bottom<=innerHeight;[...menu.querySelectorAll('button')].find(b=>/重命名|Rename/.test(b.textContent)).click();return {visible,dialog:!!document.querySelector('[role="dialog"]')};})()`);
+    const wc = webContents
+      .getAllWebContents()
+      .find(
+        (w) =>
+          w.getURL().includes("plugin") && w.getURL().endsWith("index.html"),
+      );
+    await wc.executeJavaScript(
+      `window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));document.querySelector('.tree-row').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:90}));`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return wc.executeJavaScript(
+      `(()=>{const menu=document.querySelector('[role="menu"]');const r=menu.getBoundingClientRect();const visible=r.top>=0&&r.bottom<=innerHeight;[...menu.querySelectorAll('button')].find(b=>/重命名|Rename/.test(b.textContent)).click();return {visible,dialog:!!document.querySelector('[role="dialog"]')};})()`,
+    );
   });
   expect(context.visible).toBe(true);
-  await expect.poll(() => app.evaluate(async ({webContents}) => { const wc=webContents.getAllWebContents().find(w=>w.getURL().includes("plugin")&&w.getURL().endsWith("index.html")); return wc.executeJavaScript(`!!document.querySelector(' [role="dialog"] '.trim())`); })).toBe(true);
+  await expect
+    .poll(() =>
+      app.evaluate(async ({ webContents }) => {
+        const wc = webContents
+          .getAllWebContents()
+          .find(
+            (w) =>
+              w.getURL().includes("plugin") &&
+              w.getURL().endsWith("index.html"),
+          );
+        return wc.executeJavaScript(
+          `!!document.querySelector(' [role="dialog"] '.trim())`,
+        );
+      }),
+    )
+    .toBe(true);
+  await page.locator(".panel-tab").first().click({ button: "right" });
+  await expect(
+    page.getByRole("menu", { name: /标签操作|Tab actions/ }),
+  ).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].contentView.children.some(
+            (view) => !view.getVisible(),
+          ),
+        ),
+      { timeout: 1000, intervals: [20, 40, 80] },
+    )
+    .toBe(true);
+  await expect(page.locator(".mu-menu-context").last()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(
+      () =>
+        app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].contentView.children.every((view) =>
+            view.getVisible(),
+          ),
+        ),
+      {
+        timeout: 1000,
+        intervals: [20, 40, 80],
+      },
+    )
+    .toBe(true);
+  console.log(
+    "PASS: tab context menu promptly hides overlapping native view and restores it on close",
+  );
 } finally {
   await app?.close();
 }

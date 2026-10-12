@@ -220,8 +220,12 @@ export function PluginFrontend({
             [...record.addedNodes, ...record.removedNodes].some(
               (node) =>
                 node instanceof Element &&
-                (node.matches('dialog, [aria-modal="true"]') ||
-                  node.querySelector('dialog, [aria-modal="true"]')),
+                (node.matches(
+                  'dialog, [aria-modal="true"], [role="menu"], [role="dialog"]',
+                ) ||
+                  node.querySelector(
+                    'dialog, [aria-modal="true"], [role="menu"], [role="dialog"]',
+                  )),
             ),
         )
       )
@@ -231,7 +235,7 @@ export function PluginFrontend({
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["open", "aria-modal"],
+      attributeFilter: ["open", "aria-modal", "role", "aria-hidden"],
     });
     const observer = new MutationObserver(schedule);
     for (

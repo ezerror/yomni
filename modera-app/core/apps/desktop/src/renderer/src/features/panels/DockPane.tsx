@@ -104,6 +104,7 @@ export function Pane({
             <Plus size={16} />
           </PanelDockAction>
           <PopoverMorph
+            className="mu-menu-popover mu-menu-dropdown"
             open={newOpen}
             onOpenChange={setNewOpen}
             anchor={newButton.current}
@@ -273,6 +274,7 @@ export function Pane({
         />
       ))}
       <PopoverMorph
+        className="mu-menu-popover mu-menu-context"
         open={!!menu}
         onOpenChange={() => setMenu(null)}
         anchor={menu ? { x: menu.x, y: menu.y } : null}
