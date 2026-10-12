@@ -21,6 +21,8 @@ interface Props extends ConversationListProps {
   readonly projects: React.ReactNode;
   readonly settingsOpen: boolean;
   readonly onNew: () => void;
+  readonly newProjectLabel?: string | undefined;
+  readonly onNewIndependent: () => void;
   readonly onSearch: () => void;
   readonly onSettings: () => void;
   readonly busy: boolean;
@@ -35,6 +37,8 @@ export function Sidebar({
   activeId,
   settingsOpen,
   onNew,
+  newProjectLabel,
+  onNewIndependent,
   onSearch,
   onSelect,
   archived,
@@ -82,9 +86,11 @@ export function Sidebar({
             </Tooltip>
           </AnimatedSidebarHeader>
           <Tooltip
-            content={t("navigation.newInProject", {
-              project: t("project.independent"),
-            })}
+            content={
+              newProjectLabel
+                ? t("navigation.newInProject", { project: newProjectLabel })
+                : t("conversation.new")
+            }
           >
             <button
               type="button"
@@ -118,7 +124,7 @@ export function Sidebar({
                 items.find((item) => item.id === activeId)?.projectId ===
                 "independent"
               }
-              onNew={onNew}
+              onNew={onNewIndependent}
               layout={layout}
               onLayout={setLayout}
               showProjectChats={showProjectChats}

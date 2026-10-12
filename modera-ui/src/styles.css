@@ -318,33 +318,44 @@
 .mu-tabs[data-size=large] .mu-tabs-trigger{min-height:42px;padding:10px 18px;font-size:14px}
 .mu-choice-content{z-index:calc(var(--mu-z-popup) + 20)!important}
 
+:where(.mu-popover-morph, .mu-model-selector-popover) {
+  --mu-popup-surface: light-dark(var(--mu-card), color-mix(in srgb, var(--mu-card) 94%, var(--mu-ink)));
+  --mu-popup-hover: color-mix(in srgb, var(--mu-ink) 8%, var(--mu-popup-surface));
+  background: var(--mu-popup-surface);
+}
 .mu-menu-popover {
   min-width: 184px; border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--mu-line) 70%, transparent);
   box-shadow: 0 6px 18px #00000013, 0 2px 5px #00000009;
 }
-.mu-menu-popover.mu-menu-context { background: var(--mu-page); }
+.mu-menu-popover.mu-menu-context { background: var(--mu-popup-surface); }
 .mu-menu-popover.mu-menu-dropdown {
-  background: color-mix(in srgb, var(--mu-page) 88%, transparent);
+  background: var(--mu-popup-surface);
   backdrop-filter: blur(18px) saturate(1.15);
 }
 .mu-menu-popover .mu-menu-panel { padding: 4px; background: transparent; }
 .mu-menu-popover .mu-menu-item { min-height: 28px; gap: 10px; padding: 5px 9px; font-size: 13px; line-height: 18px; border-radius: 7px; }
-.mu-menu-popover .mu-menu-item svg { width: 15px; height: 15px; flex: none; stroke-width: 1.5; }
-.mu-menu-popover .mu-menu-item:hover, .mu-menu-popover .mu-menu-item:focus-visible { background: var(--mu-soft); outline: none; }
+.mu-menu-popover .mu-menu-item svg { width: 15px; height: 15px; flex: none; stroke-width: 1.5; color: var(--mu-muted); }
+.mu-menu-popover .mu-menu-item:hover, .mu-menu-popover .mu-menu-item:focus-visible { background: var(--mu-popup-hover); }
 .mu-menu-popover .mu-menu-separator { margin: 5px 4px; background: color-mix(in srgb, var(--mu-line) 65%, transparent); }
 .mu-menu-popover .mu-menu-submenu { min-width: 180px; border-radius: 12px; padding: 4px; background: inherit; backdrop-filter: blur(18px); box-shadow: 0 6px 18px #00000013; }
 
 .mu-menu-popover.mu-menu-context { border-radius: 7px; }
-.mu-menu-context .mu-menu-submenu { background: var(--mu-page); border-radius: 7px; }
-.mu-menu-dropdown .mu-menu-submenu { background: color-mix(in srgb, var(--mu-page) 88%, transparent); }
+.mu-menu-context .mu-menu-submenu { background: var(--mu-popup-surface); border-radius: 7px; }
+.mu-menu-dropdown .mu-menu-submenu { background: var(--mu-popup-surface); }
 
 .mu-menu-popover .mu-menu-item-danger { color: var(--mu-ink); }
 .mu-menu-popover .mu-menu-item-danger:hover, .mu-menu-popover .mu-menu-item-danger:focus-visible { color: #bc4949; }
 
 .mu-menu-surface { box-sizing: border-box; padding: 4px; color: var(--mu-ink); font-family: var(--mu-font, inherit); font-size: 13px; }
+
 .mu-menu-surface button { min-height: 28px; font: inherit; font-size: 13px; border-radius: 7px; }
 .mu-model-selector-popover.mu-menu-surface { padding: 4px; }
 .mu-model-selector-popover.mu-menu-surface button { min-height: 28px; padding: 5px 9px; gap: 10px; font-size: 13px; line-height: 18px; }
+.mu-model-selector-popover.mu-menu-surface { background: var(--mu-popup-surface); }
+.mu-model-selector-popover.mu-menu-surface button:hover { background: var(--mu-popup-hover); }
+@media (pointer: coarse) {
+  .mu-menu-popover .mu-menu-item, .mu-menu-surface button { min-height: 44px; }
+}
 
 .mu-menu-popover { --mu-menu-shadow: 0 6px 18px #00000013, 0 2px 5px #00000009; box-shadow: var(--mu-menu-shadow); }

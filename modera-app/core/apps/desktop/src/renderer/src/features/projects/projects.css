@@ -80,7 +80,11 @@
 }
 .composer-project-options button:hover,
 .composer-project-options button:focus-visible {
-  background: var(--mu-soft);
+  background: var(--mu-popup-hover, var(--mu-soft));
+}
+.composer-project-options button > svg:first-child {
+  color: var(--mu-muted);
+  stroke-width: 1.5;
 }
 .composer-project-options button span {
   flex: 1;

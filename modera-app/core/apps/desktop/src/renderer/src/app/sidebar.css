@@ -1,3 +1,15 @@
+.app-sidebar {
+  --conversation-hover-surface: color-mix(
+    in srgb,
+    var(--mu-ink) 5%,
+    var(--navigation-sidebar-surface, var(--mu-card))
+  );
+  --conversation-selected-surface: color-mix(
+    in srgb,
+    var(--mu-ink) 9%,
+    var(--navigation-sidebar-surface, var(--mu-card))
+  );
+}
 .mu-chat-app .app-sidebar .mu-animated-sidebar-content {
   box-sizing: border-box;
   overflow: hidden;
@@ -116,7 +128,7 @@
 .app-sidebar .conversation-row {
   margin: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 10px;
 }
 .app-sidebar .conversation {
   height: 32px;
@@ -154,7 +166,8 @@
   color: var(--mu-accent);
 }
 .app-sidebar .conversation-row.active {
-  background: var(--mu-soft);
+  --conversation-row-surface: var(--conversation-selected-surface);
+  background: var(--conversation-row-surface);
   border: 0;
   box-shadow: none;
 }
@@ -520,7 +533,12 @@
   padding-left: 32px;
 }
 .app-sidebar .conversation-row:hover {
-  background: var(--mu-soft);
+  --conversation-row-surface: var(--conversation-hover-surface);
+  background: var(--conversation-row-surface);
+}
+.app-sidebar .conversation-row.active:hover,
+.app-sidebar .conversation-row.selected:hover {
+  --conversation-row-surface: var(--conversation-selected-surface);
 }
 
 .app-sidebar .conversation-row > .conversation {
@@ -564,7 +582,10 @@
 .app-sidebar .conversation-row:hover .conversation-pin,
 .app-sidebar .conversation-row:has(:focus-visible) > .mu-menu-trigger,
 .app-sidebar .conversation-row:has(:focus-visible) .conversation-pin {
-  background: var(--mu-soft);
+  background: var(
+    --conversation-row-surface,
+    var(--conversation-hover-surface)
+  );
 }
 @keyframes sidebar-title-scroll {
   0%,
@@ -610,11 +631,15 @@
 .project-preview-popover {
   width: 304px;
   min-width: 240px;
-  border-radius: 12px;
-  box-shadow: 0 5px 14px #0000000d;
+  border-radius: 14px;
+  background: var(--mu-popup-surface);
+  border-color: color-mix(in srgb, var(--mu-line) 70%, transparent);
+  box-shadow:
+    0 6px 18px #00000013,
+    0 2px 5px #00000009;
 }
 .project-preview {
-  padding: 8px;
+  padding: 6px;
   font-size: 13px;
   line-height: 18px;
 }
@@ -624,14 +649,23 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 1px;
+  min-height: 28px;
+  padding: 4px 3px;
   color: var(--mu-ink);
 }
 .project-preview-title strong {
-  font-weight: 500;
+  font-weight: 600;
 }
 .project-preview-count {
+  color: var(--mu-ink);
+}
+.project-preview svg {
+  flex: none;
   color: var(--mu-muted);
+  stroke-width: 1.5;
+}
+.project-preview-title svg {
+  color: var(--mu-ink);
 }
 .project-preview button {
   width: 100%;
@@ -640,14 +674,27 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: 7px;
 }
 .project-preview .project-preview-path {
-  border-top: 1px solid var(--mu-line);
-  border-bottom: 1px solid var(--mu-line);
-  border-radius: 0;
-  margin: 4px 0;
-  padding: 7px 1px;
+  margin: 6px 0;
+  position: relative;
+}
+.project-preview-path::before,
+.project-preview-path::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 1px;
+  background: color-mix(in srgb, var(--mu-line) 65%, transparent);
+  pointer-events: none;
+}
+.project-preview-path::before {
+  top: -4px;
+}
+.project-preview-path::after {
+  bottom: -4px;
 }
 .project-preview-path span {
   flex: 1;
@@ -656,8 +703,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.project-preview button:hover {
-  background: var(--mu-soft);
+.project-preview-path > .lucide-arrow-up-right {
+  opacity: 0;
+}
+.project-preview-path:hover > .lucide-arrow-up-right,
+.project-preview-path:focus-visible > .lucide-arrow-up-right {
+  opacity: 1;
+}
+.project-preview button:hover:not(:disabled),
+.project-preview button:focus-visible {
+  background: var(--mu-popup-hover);
+}
+.project-preview button:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .project-preview button {
+    min-height: 44px;
+  }
 }
 
 .app-sidebar
@@ -731,8 +795,9 @@
   box-shadow: 0 0 0 2px var(--mu-page);
 }
 .app-sidebar .conversation-row.selected {
-  background: var(--mu-soft);
-  border-radius: 8px;
+  --conversation-row-surface: var(--conversation-selected-surface);
+  background: var(--conversation-row-surface);
+  border-radius: 10px;
 }
 .mu-animated-sidebar-group[data-unread-collapsed]
   > .mu-animated-sidebar-group-heading {

@@ -106,6 +106,42 @@ try {
     name: "用来测试的文件夹",
     exact: true,
   });
+  await sidebar
+    .locator(".conversation")
+    .filter({ hasText: pinned.title })
+    .click();
+  await expect(page.locator(".topbar")).toContainText(pinned.title);
+  await newChat.hover();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "新对话归属：用来测试的文件夹",
+  );
+  await newChat.click();
+  await expect(page.locator(".composer-project-trigger")).toContainText(
+    "用来测试的文件夹",
+  );
+  assert.equal(
+    (await page.evaluate(() => window.modera.projects.list())).activeId,
+    "files",
+  );
+  await newChat.click();
+  await expect(page.locator(".composer-project-trigger")).toContainText(
+    "用来测试的文件夹",
+  );
+  await sidebar
+    .locator(".conversation")
+    .filter({ hasText: personal.title })
+    .click();
+  await expect(page.locator(".topbar")).toContainText(personal.title);
+  await page.locator(".topbar").hover();
+  await newChat.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("新对话");
+  await newChat.click();
+  assert.equal(
+    (await page.evaluate(() => window.modera.projects.list())).activeId,
+    "independent",
+  );
+  await projectButton.click();
+  await expect(projectButton).toHaveAttribute("aria-expanded", "false");
   await expect(
     sidebar.locator(".conversation-list-heading h2").first(),
   ).toHaveText("置顶");
@@ -268,6 +304,14 @@ try {
   await expect(page.locator(".project-preview-path")).toContainText(
     join(data, "files"),
   );
+  const previewPath = page.locator(".project-preview-path");
+  const previewArrow = previewPath.locator("[data-icon='arrow-up-right']");
+  await expect(previewPath).toHaveCSS("border-radius", "7px");
+  await expect(previewArrow).toHaveCSS("opacity", "0");
+  await previewPath.hover();
+  await expect(previewArrow).toHaveCSS("opacity", "1");
+  await page.locator(".project-preview-title").hover();
+  await expect(previewArrow).toHaveCSS("opacity", "0");
   await page.screenshot({ path: join(artifacts, "project-preview.png") });
   await page.locator(".topbar").hover();
   await expect(page.locator(".project-preview")).toHaveCount(0);
@@ -406,15 +450,17 @@ try {
   await projectHeading.locator(".mu-animated-sidebar-group-label").click();
   await projectHeading.hover();
   await page.screenshot({ path: join(artifacts, "group-alignment.png") });
-  await expect(projectButton.locator(".lucide-folder")).toHaveCount(1);
+  await expect(projectButton.locator("[data-icon='folder']")).toHaveCount(1);
   await expect(newChat).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(newChat).toHaveAttribute("title", "新对话归属：独立对话");
+  await newChat.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("新对话");
+  await page.locator(".topbar").hover();
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("展开不丢失草稿");
   await projectButton.click();
   await expect(projectButton).toHaveAttribute("aria-expanded", "true");
-  await expect(projectButton.locator(".lucide-folder-open")).toHaveCount(1);
+  await expect(projectButton.locator("[data-icon='folder-open']")).toHaveCount(1);
 
   for (const row of [
     tree.locator(".project-row"),

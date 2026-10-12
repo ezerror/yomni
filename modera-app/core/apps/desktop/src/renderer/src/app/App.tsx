@@ -225,6 +225,7 @@ function ProjectApp({
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
+  const newProject = projectItems.find((item) => item.id === projectId);
   const [sourceTarget, setSourceTarget] = useState<{
     sessionId: string;
     messageId: string;
@@ -610,9 +611,17 @@ function ProjectApp({
             onArchiveView={conversations.setArchived}
             onUpdate={conversations.update}
             onDelete={conversations.remove}
+            newProjectLabel={
+              newProject ? projectLabel(newProject, t) : undefined
+            }
             onNew={() => {
               setSourceTarget(undefined);
-              newDraft();
+              void newDraft(projectId);
+              setSettings(null);
+            }}
+            onNewIndependent={() => {
+              setSourceTarget(undefined);
+              void newDraft();
               setSettings(null);
             }}
             onSearch={() =>
