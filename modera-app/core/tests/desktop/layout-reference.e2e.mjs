@@ -107,6 +107,12 @@ try {
       title: getComputedStyle(
         document.querySelector(".mu-chat-topbar-title strong"),
       ).fontSize,
+      titleWeight: getComputedStyle(
+        document.querySelector(".mu-chat-topbar-title strong"),
+      ).fontWeight,
+      titleLineHeight: getComputedStyle(
+        document.querySelector(".mu-chat-topbar-title strong"),
+      ).lineHeight,
       body: text.fontSize,
       lineHeight: text.lineHeight,
     };
@@ -119,6 +125,8 @@ try {
     titlebar: 44,
     topbar: 52,
     title: "14px",
+    titleWeight: "400",
+    titleLineHeight: "19.6px",
     body: "14px",
     lineHeight: "22.75px",
   });

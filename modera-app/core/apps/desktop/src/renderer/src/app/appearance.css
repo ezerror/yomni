@@ -175,7 +175,8 @@
 }
 .desktop-appearance .mu-chat-topbar-title > strong {
   font-size: var(--font-ui, 14px);
-  font-weight: 600;
+  font-weight: 400;
+  line-height: 1.4;
 }
 .desktop-appearance .mu-chat-topbar-actions {
   gap: 8px;
