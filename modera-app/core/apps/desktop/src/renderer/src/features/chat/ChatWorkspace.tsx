@@ -1,4 +1,5 @@
 import { useStableEvent } from "./useStableEvent";
+import { conversationModel, saveConversationModel } from "./conversation-model";
 import { ComposerEnvironment } from "../plugin-ui/ComposerEnvironment";
 import {
   useCallback,
@@ -231,8 +232,19 @@ export function ChatWorkspace({
   const draftExecution = executionDraftKey
     ? readComposerDraft(executionDraftKey).execution
     : undefined;
+  const sessionModel = conversationModel(conversation, selectedModel);
+  useEffect(() => {
+    if (!conversation || !sessionModel.profileId || !sessionModel.model) return;
+    try {
+      saveConversationModel(conversation, sessionModel);
+    } catch (cause) {
+      setError(String(cause));
+    }
+  }, [conversation?.id, sessionModel]);
   const nextModel =
-    draftExecution?.selection ?? workbenchModel ?? selectedModel;
+    draftExecution?.selection ??
+    (conversation ? sessionModel : workbenchModel) ??
+    selectedModel;
   const roleKey =
     workbenchView?.conversationView?.roleTasks &&
     workbenchBinding?.projectId === projectId &&
@@ -327,6 +339,15 @@ export function ChatWorkspace({
       nextProfile.connection.adapterId !== "codex"
     )
       setExecutionMode("default");
+    if (conversation && !activeComposerDraft) {
+      try {
+        saveConversationModel(conversation, value);
+        refreshWorkbenchModel((current) => current + 1);
+      } catch (cause) {
+        setError(String(cause));
+      }
+      return;
+    }
     if (!workbenchView) {
       onSelection(value);
       return;
@@ -465,7 +486,7 @@ export function ChatWorkspace({
       ? roleExecution.selection
       : workbenchView
         ? nextModel
-        : selectedModel;
+        : sessionModel;
   const selectedProfile = profiles.find(
     (profile) => profile.id === selection.profileId,
   );

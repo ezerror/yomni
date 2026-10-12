@@ -1,4 +1,5 @@
 import { reconcileMessages } from "./stable-messages";
+import { saveConversationModel } from "./conversation-model";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   moveNewComposerDraft,
@@ -201,6 +202,14 @@ export function useConversations(
         if (!receipt) continue;
         if (!("sessionId" in receipt))
           throw new Error("Invalid submission receipt");
+        try {
+          saveConversationModel(
+            { projectId, id: receipt.sessionId } as Conversation,
+            selection,
+          );
+        } catch (cause) {
+          setError(String(cause));
+        }
         // Submission is accepted; failed refreshes must never cause duplicate sends.
         if (
           version === selectionVersion.current &&
@@ -236,6 +245,11 @@ export function useConversations(
       },
       draftBinding,
     );
+    try {
+      saveConversationModel(target, selection);
+    } catch (cause) {
+      setError(String(cause));
+    }
     if (
       version === selectionVersion.current &&
       projectRef.current === projectId
