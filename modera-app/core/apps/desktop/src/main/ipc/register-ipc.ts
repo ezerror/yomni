@@ -51,7 +51,7 @@ export function registerIpc(
     window.setTitleBarOverlay({
       color: "#00000000",
       symbolColor: dark ? "#b5bbc8" : "#536178",
-      height: 38,
+      height: 44,
     });
   });
   const projectId = (input: unknown): string => {

@@ -20,7 +20,7 @@
   --font-code-family:
     ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
-  --font-body: 15px;
+  --font-body: 14px;
   --font-ui: 14px;
   --font-small: 12px;
   --font-code: 12px;
@@ -581,7 +581,10 @@ body:has(.native-workbench) {
   .workspace.native-workbench.native-detail-open
   > .composer-with-accessory {
   justify-self: start;
-  width: min(var(--conversation-width), calc(100% - var(--native-detail-width, 480px) - 64px));
+  width: min(
+    var(--conversation-width),
+    calc(100% - var(--native-detail-width, 480px) - 64px)
+  );
   margin-left: 20px;
   margin-right: 0;
 }

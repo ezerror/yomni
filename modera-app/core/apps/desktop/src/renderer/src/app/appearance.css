@@ -1,6 +1,6 @@
 .desktop-appearance {
   min-height: 0;
-  height: calc(100dvh - 38px);
+  height: calc(100dvh - 44px);
   font-family: var(--font-ui-family);
   font-size: var(--font-ui);
   --app-bg: var(--mu-soft);
@@ -165,6 +165,32 @@
   border-color: var(--mu-line);
   background: color-mix(in srgb, var(--mu-page) 94%, var(--mu-soft));
   color: var(--mu-ink);
+}
+
+.desktop-appearance .workspace > .mu-chat-topbar {
+  height: 52px;
+  min-height: 52px;
+  padding-inline: 20px;
+  font-size: var(--font-ui, 14px);
+}
+.desktop-appearance .mu-chat-topbar-title > strong {
+  font-size: var(--font-ui, 14px);
+  font-weight: 600;
+}
+.desktop-appearance .mu-chat-topbar-actions {
+  gap: 8px;
+}
+.desktop-appearance .conversation-project-icon {
+  width: 24px;
+  height: 28px;
+  justify-content: center;
+  color: var(--mu-ink);
+}
+.desktop-appearance
+  .app-sidebar
+  .project-picker
+  .mu-animated-sidebar-group-label {
+  font-size: var(--font-ui, 14px);
 }
 
 .desktop-appearance[data-layout="connected"] .shell.mu-chat-app {

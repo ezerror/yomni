@@ -164,7 +164,7 @@ function createWindow(): BrowserWindow {
     backgroundColor: "#edf1f6",
     icon: appIcon(),
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#00000000", symbolColor: "#536178", height: 38 },
+    titleBarOverlay: { color: "#00000000", symbolColor: "#536178", height: 44 },
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,

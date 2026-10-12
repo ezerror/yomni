@@ -1,7 +1,7 @@
 // Reference screenshot measurements converted from 150% display scaling.
-export const LEFT_SIDEBAR_MIN_WIDTH = 238;
-export const RIGHT_PANEL_MIN_WIDTH = 323;
-export const MAIN_CONTENT_MIN_WIDTH = 100;
+export const LEFT_SIDEBAR_MIN_WIDTH = 240;
+export const RIGHT_PANEL_MIN_WIDTH = 325;
+export const MAIN_CONTENT_MIN_WIDTH = 250;
 export const PANEL_RESIZER_WIDTH = 8;
 
 export function leftSidebarDragWidth(requested: number) {
@@ -24,10 +24,9 @@ export function rightRegionBounds(width: number) {
 
 /** Leave a deliberate overdrag zone outside the usable panel sizes. */
 export function rightRegionDragAction(requested: number, width: number) {
-  const { minimum } = rightRegionBounds(width);
+  const { minimum, maximum } = rightRegionBounds(width);
   if (requested <= minimum / 2) return "hide";
-  if (requested >= width - PANEL_RESIZER_WIDTH - MAIN_CONTENT_MIN_WIDTH / 2)
-    return "expand";
+  if (requested >= maximum + MAIN_CONTENT_MIN_WIDTH / 2) return "expand";
   return "resize";
 }
 

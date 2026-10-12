@@ -128,15 +128,15 @@
 }
 
 .application-layout {
-  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
 }
 .activity-bar {
-  flex: 0 0 48px;
+  flex: 0 0 52px;
   box-sizing: border-box;
-  padding: 10px 4px 8px;
+  padding: 8px 8px 12px;
 }
 .activity-bar button {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 9px;
 }

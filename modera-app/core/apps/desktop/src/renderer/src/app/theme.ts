@@ -72,9 +72,21 @@ export function themeAppearance(
   const preset = builtinThemeIds.includes(id as AppearancePreset)
     ? appearancePresets[id as AppearancePreset]
     : appearancePresets.modera;
-  return mode === "dark"
-    ? (preferences.darkAppearance ?? preset)
-    : (preferences.lightAppearance ?? preset);
+  const override =
+    mode === "dark" ? preferences.darkAppearance : preferences.lightAppearance;
+  return (
+    override ?? {
+      ...preset,
+      ...(id === "modera"
+        ? {
+            conversationWidth: 800,
+            conversationWidthMode: "fixed" as const,
+            conversationPadding: 32,
+          }
+        : {}),
+      typography: resolveTypography(preferences),
+    }
+  );
 }
 export function themeAccent(
   preferences: ThemePreferences,
@@ -243,10 +255,15 @@ export const defaultThemePreferences: ThemePreferences = {
   contentFont: "noto",
   codeFont: "system",
   uiSize: 14,
-  contentSize: 15,
+  contentSize: 14,
   codeSize: 12,
   lineHeight: 1.625,
-  appearance: { ...appearancePresets.modera },
+  appearance: {
+    ...appearancePresets.modera,
+    conversationWidth: 800,
+    conversationWidthMode: "fixed",
+    conversationPadding: 32,
+  },
 };
 
 const uiFonts: Record<UiFont, string> = {
@@ -392,7 +409,7 @@ export function readThemePreferences(): ThemePreferences {
         ? stored.codeFont!
         : "system",
       uiSize: numberInRange(stored.uiSize, 14, 12, 18),
-      contentSize: numberInRange(stored.contentSize, 15, 13, 20),
+      contentSize: numberInRange(stored.contentSize, 14, 13, 20),
       codeSize: numberInRange(stored.codeSize, 12, 10, 18),
       lineHeight: numberInRange(stored.lineHeight, 1.625, 1.4, 2),
       appearance: resolveAppearance({
