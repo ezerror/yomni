@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("pending question has one original card; completion collapses and reveals every answer", async ({
+test("question fills its container and preserves the original card after completion", async ({
   page,
 }) => {
   await page.goto("/question-interaction.html");
@@ -30,26 +30,80 @@ test("pending question has one original card; completion collapses and reveals e
   await expect(interaction.getByRole("alert")).toContainText("回答已保留");
   await interaction.getByRole("button", { name: /Skip/ }).click();
   await expect(interaction).toHaveAttribute("data-status", "answered");
-  await expect(interaction.locator(".mu-reference-ask")).toHaveCount(0);
-  const summary = interaction.locator(".mu-question-answers > summary");
-  await expect(summary).toContainText("已回答 2 个问题");
-  await expect(interaction.locator(".mu-question-answers")).not.toHaveAttribute(
-    "open",
+  await expect(interaction.locator(".mu-reference-ask")).toHaveCount(1);
+  await expect(interaction.locator(".mu-question-call-details")).toHaveCount(0);
+  await expect(interaction.locator("[role='status']").first()).toContainText(
+    "已回答 2 个问题",
   );
-  await summary.click();
-  await expect(interaction.locator("li")).toHaveCount(3);
-  await expect(interaction.locator("li").nth(0)).toContainText("本地运行");
-  await expect(interaction.locator("li").nth(1)).toContainText(
-    "添加待办、标记完成",
-  );
-  await expect(interaction.locator("li").nth(1)).toContainText("支持快捷键");
-  await expect(interaction.locator("li").nth(2)).toContainText("已跳过");
+  const card = interaction.locator(".mu-reference-ask > div");
+  await expect(card).toHaveAttribute("inert", "");
+  await expect(interaction.locator(".mu-question-muted")).toHaveCount(0);
+  for (const label of ["Back", "Skip", "Continue"])
+    await expect(card.getByText(label, { exact: true })).not.toBeVisible();
+  await interaction.getByRole("button", { name: "上一题" }).click();
+  await expect(interaction).toContainText("需要支持哪些功能？");
+  await expect(card.locator("textarea")).toHaveValue("支持快捷键");
   await expect(
-    interaction.getByRole("button", { name: /Back|Skip/ }),
-  ).toHaveCount(0);
+    card.locator(
+      "[data-fluid-hover-index][role='checkbox'][aria-checked='true']",
+    ),
+  ).toHaveCount(2);
+  await interaction.getByRole("button", { name: "上一题" }).click();
+  await expect(
+    card.locator("[data-fluid-hover-index][role='radio'][aria-checked='true']"),
+  ).toContainText("本地运行");
+  const savedSelection = await card
+    .locator("[data-fluid-hover-index][role='radio'][aria-checked='true']")
+    .textContent();
+  await page.keyboard.press("2");
+  await expect(
+    card.locator("[data-fluid-hover-index][role='radio'][aria-checked='true']"),
+  ).toHaveText(savedSelection!);
+  const review = interaction.locator(".mu-question-readonly");
+  await review.click({ position: { x: 10, y: 10 } });
+  await page.keyboard.press("ArrowRight");
+  await expect(interaction).toContainText("需要支持哪些功能？");
+  await page.keyboard.press("ArrowLeft");
+  await expect(interaction).toContainText("这个 todo 应用最终以什么形态交付？");
+  await page.keyboard.press("ArrowLeft");
+  await expect(
+    interaction.getByRole("button", { name: "上一题" }),
+  ).toBeDisabled();
+  await page.getByRole("textbox", { name: "对话输入框" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(interaction).toContainText("这个 todo 应用最终以什么形态交付？");
+  const navBounds = await interaction
+    .locator(".mu-question-review")
+    .boundingBox();
+  const cardBounds = await card.boundingBox();
+  expect(navBounds!.y - cardBounds!.y).toBeLessThan(25);
+  expect(
+    cardBounds!.x + cardBounds!.width - navBounds!.x - navBounds!.width,
+  ).toBeLessThan(25);
+  const widths = await interaction.evaluate((element) => ({
+    container: element.getBoundingClientRect().width,
+    card: element
+      .querySelector(".mu-reference-ask > div")!
+      .getBoundingClientRect().width,
+  }));
+  expect(widths.container).toBeGreaterThan(520);
+  expect(Math.abs(widths.container - widths.card)).toBeLessThan(2);
   await interaction.screenshot({
     path: "test-results/question-answers-card.png",
   });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await interaction.getByRole("button", { name: "下一题" }).click();
+  await expect(card.locator("textarea")).toHaveValue("支持快捷键");
+  await page.getByRole("button", { name: "切换主题" }).click();
+  await interaction.screenshot({
+    path: "test-results/question-answers-mobile-dark.png",
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   const todos = page.locator(".mu-reference-todo");
   await todos.locator(".overflow-y-auto").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
@@ -59,10 +113,6 @@ test("pending question has one original card; completion collapses and reveals e
     path: "test-results/question-answered.png",
     fullPage: true,
   });
-  await interaction.locator(".mu-question-call-details > summary").click();
-  await expect(
-    interaction.locator(".mu-question-call-details pre"),
-  ).toHaveCount(2);
 });
 
 test("todo viewport holds four rows and cancellation removes all question controls", async ({

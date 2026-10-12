@@ -1,6 +1,12 @@
 "use client";
-import { useState } from "react";
-import { Check, ChevronDown, MessageCircleQuestion } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircleQuestion,
+} from "lucide-react";
+import { IconButton } from "./primitives.js";
 import {
   AskUserQuestions,
   type AskUserQuestion,
@@ -9,6 +15,8 @@ import {
 
 export interface QuestionInteractionProps {
   questions: AskUserQuestion[];
+  className?: string;
+  style?: CSSProperties;
   answers?: Record<string, AskUserAnswer>;
   status: "waiting" | "answered" | "cancelled" | "failed" | "interrupted";
   locale?: "zh" | "en";
@@ -22,15 +30,16 @@ export interface QuestionInteractionProps {
 /** Chat presentation around the untouched original question component. */
 export function QuestionInteraction({
   questions,
+  className,
+  style,
   answers,
   status,
   locale = "zh",
   busy,
   error,
-  input,
-  output,
   onComplete,
 }: QuestionInteractionProps) {
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -54,7 +63,10 @@ export function QuestionInteraction({
           : t("问答已中断", "Questions interrupted");
   return (
     <section
-      className="mu-question-interaction"
+      className={["mu-question-interaction", className]
+        .filter(Boolean)
+        .join(" ")}
+      style={style}
       data-status={status}
       aria-label={t("用户问答", "User questions")}
     >
@@ -66,6 +78,8 @@ export function QuestionInteraction({
           </p>
           <AskUserQuestions
             questions={questions}
+            currentIndex={currentIndex}
+            onCurrentIndexChange={setCurrentIndex}
             inert={busy || submitting || submitted || !onComplete}
             onComplete={async (values) => {
               if (busy || submitting || submitted || !onComplete) return;
@@ -94,49 +108,80 @@ export function QuestionInteraction({
           />
         </>
       ) : status === "answered" ? (
-        <details className="mu-question-answers">
-          <summary>
+        <>
+          <p className="mu-question-prompt" role="status">
             <Check size={15} aria-hidden="true" />
-            <span>{label}</span>
-            {answered > 0 && skipped > 0 && (
-              <small>{t(`跳过 ${skipped} 题`, `${skipped} skipped`)}</small>
+            {label}
+          </p>
+          <div
+            className="mu-question-readonly"
+            tabIndex={0}
+            aria-label={t(
+              "只读问答，使用左右方向键切换问题",
+              "Read-only questions, use left and right arrows to navigate",
             )}
-            <ChevronDown size={14} aria-hidden="true" />
-          </summary>
-          <ol>
-            {questions.map((q, i) => {
-              const answer = answers?.[q.id ?? `q-${i}`];
-              const selected =
-                answer?.selectedIds.map(
-                  (id) =>
-                    q.options?.find((o, j) => (o.id ?? `o-${j}`) === id)
-                      ?.title ?? id,
-                ) ?? [];
-              return (
-                <li key={q.id ?? i}>
-                  <h4>{q.title}</h4>
-                  {answer?.skipped ? (
-                    <p className="mu-question-muted">
-                      {t("已跳过", "Skipped")}
-                    </p>
-                  ) : (
-                    <>
-                      {selected.length > 0 && (
-                        <p>{selected.join(t("、", ", "))}</p>
-                      )}
-                      {answer?.otherText && <p>{answer.otherText}</p>}
-                      {!selected.length && !answer?.otherText && (
-                        <p className="mu-question-muted">
-                          {t("未回答", "No answer")}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </li>
+            onPointerDown={(event) => {
+              if (!(event.target as HTMLElement).closest("button"))
+                event.currentTarget.focus({ preventScroll: true });
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              setCurrentIndex((index) =>
+                Math.max(
+                  0,
+                  Math.min(
+                    questions.length - 1,
+                    index + (event.key === "ArrowRight" ? 1 : -1),
+                  ),
+                ),
               );
-            })}
-          </ol>
-        </details>
+            }}
+          >
+            <AskUserQuestions
+              questions={questions}
+              answers={answers}
+              currentIndex={currentIndex}
+              inert
+            />
+            {questions.length > 1 && (
+              <nav
+                className="mu-question-review"
+                aria-label={t("查看回答", "Review answers")}
+              >
+                <IconButton
+                  variant="quiet"
+                  size="small"
+                  aria-label={t("上一题", "Previous question")}
+                  type="button"
+                  disabled={currentIndex === 0}
+                  onClick={() => setCurrentIndex(currentIndex - 1)}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  variant="quiet"
+                  size="small"
+                  aria-label={t("下一题", "Next question")}
+                  type="button"
+                  disabled={currentIndex >= questions.length - 1}
+                  onClick={() => setCurrentIndex(currentIndex + 1)}
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </IconButton>
+              </nav>
+            )}
+          </div>
+        </>
       ) : (
         <p className="mu-question-muted" role="status">
           {label}
@@ -147,19 +192,6 @@ export function QuestionInteraction({
           {error || submitError}
         </p>
       )}
-      <details className="mu-question-call-details">
-        <summary>{t("调用详情", "Call details")}</summary>
-        <div>
-          <span>{t("参数", "Arguments")}</span>
-          <pre>{JSON.stringify(input, null, 2)}</pre>
-          {output !== undefined && (
-            <>
-              <span>{t("结果", "Result")}</span>
-              <pre>{JSON.stringify(output, null, 2)}</pre>
-            </>
-          )}
-        </div>
-      </details>
     </section>
   );
 }
