@@ -148,39 +148,133 @@ try {
       }),
     )
     .toBe(true);
+  const menuPage = async () => {
+    let menu;
+    await expect
+      .poll(() => {
+        menu = app
+          .context()
+          .pages()
+          .find((candidate) => candidate.url().endsWith("#panel-menu-overlay"));
+        return !!menu;
+      })
+      .toBe(true);
+    await expect(menu.getByRole("menu")).toBeVisible();
+    return menu;
+  };
+  const assertLiveBelowMenu = async () => {
+    const state = await app.evaluate(({ BrowserWindow }) => {
+      const children = BrowserWindow.getAllWindows()[0].contentView.children;
+      return children.map((view) => ({
+        id: view.webContents?.id,
+        url: view.webContents?.getURL(),
+        visible: view.getVisible(),
+      }));
+    });
+    const overlay = state.find((item) =>
+      item.url?.endsWith("#panel-menu-overlay"),
+    );
+    expect(overlay?.visible).toBe(true);
+    const visiblePlugins = state.filter(
+      (item) => item.url?.startsWith("df-plugin-ui:") && item.visible,
+    );
+    expect(visiblePlugins.length).toBeGreaterThan(0);
+    expect(state.indexOf(overlay)).toBeGreaterThan(
+      Math.max(...visiblePlugins.map((item) => state.indexOf(item))),
+    );
+    return visiblePlugins.map((item) => item.id);
+  };
   await page.locator(".panel-tab").first().click({ button: "right" });
-  await expect(
-    page.getByRole("menu", { name: /标签操作|Tab actions/ }),
-  ).toBeVisible();
+  const menu = await menuPage();
+  const ids = await assertLiveBelowMenu();
+  await app.evaluate(({ webContents }, ids) => {
+    for (const id of ids)
+      void webContents
+        .fromId(id)
+        .executeJavaScript(
+          "window.menuLiveTick=0;window.menuLiveTimer=setInterval(()=>window.menuLiveTick++,30)",
+        );
+  }, ids);
   await expect
-    .poll(
-      () =>
-        app.evaluate(({ BrowserWindow }) =>
-          BrowserWindow.getAllWindows()[0].contentView.children.some(
-            (view) => !view.getVisible(),
+    .poll(() =>
+      app.evaluate(
+        async ({ webContents }, ids) =>
+          Promise.all(
+            ids.map((id) =>
+              webContents.fromId(id).executeJavaScript("window.menuLiveTick"),
+            ),
           ),
-        ),
-      { timeout: 1000, intervals: [20, 40, 80] },
+        ids,
+      ),
+    )
+    .toEqual(ids.map(() => expect.any(Number)));
+  await expect
+    .poll(() =>
+      app.evaluate(
+        async ({ webContents }, ids) =>
+          (
+            await Promise.all(
+              ids.map((id) =>
+                webContents.fromId(id).executeJavaScript("window.menuLiveTick"),
+              ),
+            )
+          ).every((tick) => tick > 2),
+        ids,
+      ),
     )
     .toBe(true);
-  await expect(page.locator(".mu-menu-context").last()).toBeVisible();
-  await page.keyboard.press("Escape");
+  await menu.keyboard.press("Escape").catch((error) => {
+    if (!menu.isClosed()) throw error;
+  });
   await expect
-    .poll(
-      () =>
-        app.evaluate(({ BrowserWindow }) =>
-          BrowserWindow.getAllWindows()[0].contentView.children.every((view) =>
-            view.getVisible(),
-          ),
-        ),
-      {
-        timeout: 1000,
-        intervals: [20, 40, 80],
-      },
+    .poll(() =>
+      app
+        .context()
+        .pages()
+        .some((p) => p.url().endsWith("#panel-menu-overlay")),
     )
-    .toBe(true);
+    .toBe(false);
+  expect(
+    await app.evaluate(
+      ({ BrowserWindow }, ids) =>
+        BrowserWindow.getAllWindows()[0]
+          .contentView.children.filter((view) =>
+            ids.includes(view.webContents?.id),
+          )
+          .every((view) => view.getVisible()),
+      ids,
+    ),
+  ).toBe(true);
+  await app.evaluate(
+    ({ webContents }, ids) =>
+      Promise.all(
+        ids.map((id) =>
+          webContents
+            .fromId(id)
+            .executeJavaScript("clearInterval(window.menuLiveTimer)"),
+        ),
+      ),
+    ids,
+  );
+  await page
+    .getByRole("button", { name: /新建面板|New panel/, exact: true })
+    .first()
+    .click();
+  const launcher = await menuPage();
+  await assertLiveBelowMenu();
+  await launcher.mouse.click(4, 4).catch((error) => {
+    if (!launcher.isClosed()) throw error;
+  });
+  await expect
+    .poll(() =>
+      app
+        .context()
+        .pages()
+        .some((p) => p.url().endsWith("#panel-menu-overlay")),
+    )
+    .toBe(false);
   console.log(
-    "PASS: tab context menu promptly hides overlapping native view and restores it on close",
+    "PASS: shared tab and launcher menus sit above live plugin content; Escape/outside click restore input without hiding content",
   );
 } finally {
   await app?.close();

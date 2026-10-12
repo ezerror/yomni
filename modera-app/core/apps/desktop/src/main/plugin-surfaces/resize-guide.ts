@@ -1,3 +1,4 @@
+import { placeNativeView } from "./native-view-layers";
 import { BrowserWindow, WebContentsView } from "electron";
 import type { PluginResizeGuideBounds } from "@modera/contracts";
 
@@ -48,7 +49,7 @@ export class ResizeGuideService {
     entry.view.setBounds({ x, y: bounds.y, width: GUIDE_WIDTH, height });
     if (!entry.active) {
       parent.contentView.removeChildView(entry.view);
-      parent.contentView.addChildView(entry.view);
+      placeNativeView(parent, entry.view, "guide");
       entry.active = true;
     }
     entry.view.setVisible(true);
@@ -85,7 +86,7 @@ export class ResizeGuideService {
     });
     view.setBackgroundColor("#00000000");
     view.setVisible(false);
-    parent.contentView.addChildView(view);
+    placeNativeView(parent, view, "guide");
     void view.webContents.loadURL(url).catch(() => {});
     const entry = { view, active: false };
     this.entries.set(parent, entry);

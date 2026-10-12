@@ -66,6 +66,12 @@ export interface DesktopApi {
       }[],
     ): Promise<readonly import("./session").Attachment[]>;
   };
+  readonly panelMenu: {
+    show(request: PanelMenuRequest): Promise<string | null>;
+    state(): Promise<PanelMenuRequest>;
+    ready(): Promise<void>;
+    choose(id: string | null): Promise<void>;
+  };
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
   readonly plugins: {
     readonly market: import("./plugin-market").PluginMarketApi;
@@ -402,4 +408,28 @@ export interface DesktopApi {
       settings: import("./network-proxy").NetworkProxySettings,
     ): Promise<import("./network-proxy").NetworkProxyTestResult>;
   };
+}
+
+export interface PanelMenuRequest {
+  x: number;
+  y: number;
+  label: string;
+  variant: "context" | "dropdown";
+  items: {
+    id: string;
+    label: string;
+    disabled?: boolean;
+    image?: string;
+    icon?:
+      | "close"
+      | "bottom"
+      | "right"
+      | "columns"
+      | "rows"
+      | "file"
+      | "globe"
+      | "terminal"
+      | "box";
+  }[];
+  tokens: Record<string, string>;
 }

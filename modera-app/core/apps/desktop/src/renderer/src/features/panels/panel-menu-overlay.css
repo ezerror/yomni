@@ -1,0 +1,14 @@
+html.panel-menu-overlay-document,
+html.panel-menu-overlay-document body,
+html.panel-menu-overlay-document #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent !important;
+  overflow: hidden;
+}
+.panel-menu-overlay {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+}

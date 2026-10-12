@@ -1,3 +1,4 @@
+import { placeNativeView } from "../plugin-surfaces/native-view-layers";
 import { writeFile } from "node:fs/promises";
 import {
   dialog,
@@ -111,7 +112,7 @@ export class WebPreviewService {
     };
     this.entries.set(owner.id, entry);
     view.setVisible(false);
-    owner.parent.contentView.addChildView(view);
+    placeNativeView(owner.parent, view, "web");
     const current = entry;
     const wc = view.webContents;
     this.automation.observe(wc);

@@ -1,3 +1,4 @@
+import { placeNativeView } from "./native-view-layers";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, stat } from "@modera/plugin-sdk/workspace-fs";
 import { isAbsolute, join } from "@modera/plugin-sdk/workspace-path";
@@ -1236,7 +1237,7 @@ export class SurfaceService {
       };
       this.notifyVisibility(entry);
     }
-    if (!entry.composerFrame) parent.contentView.addChildView(view);
+    if (!entry.composerFrame) placeNativeView(parent, view, "plugin");
     this.onMounted?.(parent);
     const closed = () => this.dispose(entry);
     bindSurfaceParent(parent, view.webContents, closed);

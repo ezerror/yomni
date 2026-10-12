@@ -1,5 +1,6 @@
+import { showPanelMenu } from "./panel-menu";
 import { localizeMetadata } from "@modera/contracts";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -10,15 +11,10 @@ import {
   PanelBottom,
   PanelRight,
   Plus,
-  Rows2,
-  Columns2,
   Terminal,
-  X,
 } from "@modera/ui/icons";
 import {
   ActionTile,
-  MenuAction,
-  MenuPanel,
   PanelDockAction,
   PanelDockContent,
   PanelDockHeader,
@@ -26,7 +22,6 @@ import {
   PanelDockSurface,
   PanelDockTab,
   PanelDockToolbar,
-  PopoverMorph,
 } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { type DockRegion } from "./dock-layout";
@@ -53,13 +48,8 @@ export function Pane({
     return tab ? [tab] : [];
   });
   const active = panels.layout.activeTabs[id] ?? "";
-  const [menu, setMenu] = useState<{
-    key: string;
-    x: number;
-    y: number;
-  } | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const newButton = useRef<HTMLButtonElement>(null);
+
   const launch = (toolId: string, title: string) => {
     const descriptor = descriptors.find((item) => item.id === toolId);
     panels.focusPane(id);
@@ -92,58 +82,43 @@ export function Pane({
       >
         <div className="panel-new">
           <PanelDockAction
-            ref={newButton}
             aria-label={zh ? "新建面板" : "New panel"}
             aria-haspopup="menu"
             aria-expanded={newOpen}
-            onClick={() => {
+            onClick={async (event) => {
               panels.focusPane(id);
-              setNewOpen((value) => !value);
+              const anchor = event.currentTarget;
+              const bounds = anchor.getBoundingClientRect();
+              setNewOpen(true);
+              try {
+                const selected = await showPanelMenu(anchor, {
+                  x: bounds.left,
+                  y: bounds.bottom + 6,
+                  label: zh ? "选择面板" : "Choose panel",
+                  variant: "dropdown",
+                  items: available.map((item) => ({
+                    id: item.id,
+                    label: localizeMetadata(item.launcher!, i18n.language)
+                      .title,
+                    icon: item.launcher!.icon ?? "box",
+                    ...(item.launcher!.image
+                      ? { image: item.launcher!.image }
+                      : {}),
+                  })),
+                });
+                const item = available.find((item) => item.id === selected);
+                if (item)
+                  launch(
+                    item.id,
+                    localizeMetadata(item.launcher!, i18n.language).title,
+                  );
+              } finally {
+                setNewOpen(false);
+              }
             }}
           >
             <Plus size={16} />
           </PanelDockAction>
-          <PopoverMorph
-            className="mu-menu-popover mu-menu-dropdown"
-            open={newOpen}
-            onOpenChange={setNewOpen}
-            anchor={newButton.current}
-          >
-            <MenuPanel label={zh ? "选择面板" : "Choose panel"}>
-              {available.map((item) => {
-                const label = localizeMetadata(item.launcher!, i18n.language);
-                const Icon = {
-                  globe: Globe,
-                  terminal: Terminal,
-                  file: File,
-                  box: Box,
-                }[item.launcher!.icon ?? "box"];
-                return (
-                  <MenuAction
-                    key={item.id}
-                    icon={
-                      item.launcher!.image ? (
-                        <img
-                          src={item.launcher!.image}
-                          width={20}
-                          height={20}
-                          alt=""
-                        />
-                      ) : (
-                        <Icon size={15} />
-                      )
-                    }
-                    onSelect={() => launch(item.id, label.title)}
-                  >
-                    {label.title}
-                  </MenuAction>
-                );
-              })}
-              {!available.length && (
-                <p>{zh ? "没有可用的面板" : "No panels available"}</p>
-              )}
-            </MenuPanel>
-          </PopoverMorph>
         </div>
         <div className="panel-tab-strip">
           {tabs.map((tab) => (
@@ -152,7 +127,54 @@ export function Pane({
               className="panel-tab"
               onContextMenu={(event) => {
                 event.preventDefault();
-                setMenu({ key: tab.key, x: event.clientX, y: event.clientY });
+                void showPanelMenu(event.currentTarget, {
+                  x: event.clientX,
+                  y: event.clientY,
+                  label: zh ? "标签操作" : "Tab actions",
+                  variant: "context",
+                  items: [
+                    {
+                      id: "close",
+                      label: zh ? "关闭标签" : "Close tab",
+                      icon: "close",
+                    },
+                    {
+                      id: "left",
+                      label: zh ? "关闭左侧标签" : "Close tabs to the left",
+                      disabled: keys.indexOf(tab.key) === 0,
+                    },
+                    {
+                      id: "right",
+                      label: zh ? "关闭右侧标签" : "Close tabs to the right",
+                      disabled: keys.indexOf(tab.key) === keys.length - 1,
+                    },
+                    {
+                      id: "move",
+                      label: zh
+                        ? `移至${otherRegion === "bottom" ? "底部" : "右侧"}面板`
+                        : `Move to ${otherRegion} panel`,
+                      icon: otherRegion,
+                    },
+                    {
+                      id: "horizontal",
+                      label: zh ? "向右拆分" : "Split right",
+                      icon: "columns",
+                    },
+                    {
+                      id: "vertical",
+                      label: zh ? "向下拆分" : "Split down",
+                      icon: "rows",
+                    },
+                  ],
+                }).then((action) => {
+                  if (action === "close") panels.close(tab.key);
+                  else if (action === "left" || action === "right")
+                    panels.closeSide(tab.key, action);
+                  else if (action === "move")
+                    panels.moveToRegion(tab.key, otherRegion);
+                  else if (action === "horizontal" || action === "vertical")
+                    panels.split(tab.key, action);
+                });
               }}
             >
               <PanelDockTab
@@ -273,77 +295,6 @@ export function Pane({
           data-panel-target={tab.key}
         />
       ))}
-      <PopoverMorph
-        className="mu-menu-popover mu-menu-context"
-        open={!!menu}
-        onOpenChange={() => setMenu(null)}
-        anchor={menu ? { x: menu.x, y: menu.y } : null}
-      >
-        <MenuPanel label={zh ? "标签操作" : "Tab actions"}>
-          <MenuAction
-            icon={<X size={15} />}
-            onSelect={() => {
-              if (menu) panels.close(menu.key);
-              setMenu(null);
-            }}
-          >
-            {zh ? "关闭标签" : "Close tab"}
-          </MenuAction>
-          <MenuAction
-            disabled={!menu || keys.indexOf(menu.key) === 0}
-            onSelect={() => {
-              if (menu) panels.closeSide(menu.key, "left");
-              setMenu(null);
-            }}
-          >
-            {zh ? "关闭左侧标签" : "Close tabs to the left"}
-          </MenuAction>
-          <MenuAction
-            disabled={!menu || keys.indexOf(menu.key) === keys.length - 1}
-            onSelect={() => {
-              if (menu) panels.closeSide(menu.key, "right");
-              setMenu(null);
-            }}
-          >
-            {zh ? "关闭右侧标签" : "Close tabs to the right"}
-          </MenuAction>
-          <MenuAction
-            icon={
-              otherRegion === "bottom" ? (
-                <PanelBottom size={15} />
-              ) : (
-                <PanelRight size={15} />
-              )
-            }
-            onSelect={() => {
-              if (menu) panels.moveToRegion(menu.key, otherRegion);
-              setMenu(null);
-            }}
-          >
-            {zh
-              ? `移至${otherRegion === "bottom" ? "底部" : "右侧"}面板`
-              : `Move to ${otherRegion} panel`}
-          </MenuAction>
-          <MenuAction
-            icon={<Columns2 size={15} />}
-            onSelect={() => {
-              if (menu) panels.split(menu.key, "horizontal");
-              setMenu(null);
-            }}
-          >
-            {zh ? "向右拆分" : "Split right"}
-          </MenuAction>
-          <MenuAction
-            icon={<Rows2 size={15} />}
-            onSelect={() => {
-              if (menu) panels.split(menu.key, "vertical");
-              setMenu(null);
-            }}
-          >
-            {zh ? "向下拆分" : "Split down"}
-          </MenuAction>
-        </MenuPanel>
-      </PopoverMorph>
     </PanelDockSurface>
   );
 }

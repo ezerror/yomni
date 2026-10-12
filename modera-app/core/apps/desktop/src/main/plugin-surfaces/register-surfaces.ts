@@ -1,3 +1,4 @@
+import { registerPanelMenu } from "./panel-menu";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
 import { SurfaceService } from "./surface-service";
@@ -14,6 +15,7 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  registerPanelMenu();
   ipcMain.handle("frontend:set-theme", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
