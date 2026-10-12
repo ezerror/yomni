@@ -144,7 +144,7 @@
 .desktop-appearance:not(.theme-plugin-active) {
   --navigation-sidebar-surface: color-mix(
     in srgb,
-    var(--mu-page) 80%,
+    var(--mu-page) 65%,
     var(--mu-soft)
   );
 }
