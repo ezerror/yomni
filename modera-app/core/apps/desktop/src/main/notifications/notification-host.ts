@@ -1,4 +1,3 @@
-import { placeNativeView } from "../plugin-surfaces/native-view-layers";
 import {
   BrowserWindow,
   ipcMain,
@@ -152,7 +151,7 @@ export class NotificationHost {
   raise(window: BrowserWindow) {
     const overlay = this.overlays.get(window);
     if (overlay?.view.getVisible())
-      placeNativeView(window, overlay.view, "notification");
+      window.contentView.addChildView(overlay.view);
   }
   isViewingConversation(projectId: string, sessionId: string) {
     return BrowserWindow.getAllWindows().some((window) => {
@@ -259,7 +258,7 @@ export class NotificationHost {
       view.setVisible(false);
       overlay = { view, mode, item };
       this.overlays.set(window, overlay);
-      placeNativeView(window, view, "notification");
+      window.contentView.addChildView(view);
       view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       if (this.rendererUrl)
         void view.webContents.loadURL(
@@ -309,7 +308,7 @@ export class NotificationHost {
     this.layout(window);
     this.raise(window);
     overlay.view.setVisible(true);
-    placeNativeView(window, overlay.view, "notification");
+    window.contentView.addChildView(overlay.view);
     overlay.view.webContents.send("notifications:overlay-changed");
     if (mode === "center") overlay.view.webContents.focus();
   }

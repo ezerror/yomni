@@ -91,19 +91,13 @@ export function Pane({
               const bounds = anchor.getBoundingClientRect();
               setNewOpen(true);
               try {
-                const selected = await showPanelMenu(anchor, {
+                const selected = await showPanelMenu({
                   x: bounds.left,
                   y: bounds.bottom + 6,
-                  label: zh ? "选择面板" : "Choose panel",
-                  variant: "dropdown",
                   items: available.map((item) => ({
                     id: item.id,
                     label: localizeMetadata(item.launcher!, i18n.language)
                       .title,
-                    icon: item.launcher!.icon ?? "box",
-                    ...(item.launcher!.image
-                      ? { image: item.launcher!.image }
-                      : {}),
                   })),
                 });
                 const item = available.find((item) => item.id === selected);
@@ -127,16 +121,13 @@ export function Pane({
               className="panel-tab"
               onContextMenu={(event) => {
                 event.preventDefault();
-                void showPanelMenu(event.currentTarget, {
+                void showPanelMenu({
                   x: event.clientX,
                   y: event.clientY,
-                  label: zh ? "标签操作" : "Tab actions",
-                  variant: "context",
                   items: [
                     {
                       id: "close",
                       label: zh ? "关闭标签" : "Close tab",
-                      icon: "close",
                     },
                     {
                       id: "left",
@@ -153,17 +144,14 @@ export function Pane({
                       label: zh
                         ? `移至${otherRegion === "bottom" ? "底部" : "右侧"}面板`
                         : `Move to ${otherRegion} panel`,
-                      icon: otherRegion,
                     },
                     {
                       id: "horizontal",
                       label: zh ? "向右拆分" : "Split right",
-                      icon: "columns",
                     },
                     {
                       id: "vertical",
                       label: zh ? "向下拆分" : "Split down",
-                      icon: "rows",
                     },
                   ],
                 }).then((action) => {

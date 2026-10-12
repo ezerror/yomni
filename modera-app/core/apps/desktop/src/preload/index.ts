@@ -13,9 +13,6 @@ import type {
 const api: DesktopApi = {
   panelMenu: {
     show: (request) => ipcRenderer.invoke("panel-menu:show", request),
-    state: () => ipcRenderer.invoke("panel-menu:state"),
-    ready: () => ipcRenderer.invoke("panel-menu:ready"),
-    choose: (id) => ipcRenderer.invoke("panel-menu:choose", id),
   },
   notifications: {
     action: (id, actionId, values) =>
