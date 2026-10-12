@@ -1,4 +1,5 @@
 "use client";
+import { parseSkillResult } from "./skill-result.js";
 import { Blocks, BookOpen } from "lucide-react";
 import { AgentResultLink } from "./agent-result-link.js";
 
@@ -7,7 +8,7 @@ const text = (value: unknown) => typeof value === "string" ? value : "";
 
 /** Compact metadata first, full source and instructions available on demand. */
 export function AgentExtensionResult({ name, value, zh }: { name: string; value: unknown; zh: boolean }) {
-  const data = record(value);
+  const data = name === "skill_execute" ? parseSkillResult(value) ?? record(value) : record(value);
   const label = (cn: string, en: string) => zh ? cn : en;
   const item = (raw: unknown, index: number) => {
     const entry = record(raw), metadata = Object.keys(record(entry.manifest)).length ? record(entry.manifest) : entry;
@@ -27,12 +28,14 @@ export function AgentExtensionResult({ name, value, zh }: { name: string; value:
     {groups.map(key => <section key={key}><div className="mu-extension-label">{key === "skills" ? label("技能", "Skills") : key === "plans" ? label("安装计划", "Installation plans") : "MCP"} · {(data[key] as unknown[]).length}</div>{(data[key] as unknown[]).map(item)}{!(data[key] as unknown[]).length && <p className="mu-extension-label">{label("暂无项目", "No items")}</p>}</section>)}
     {!content && !groups.length && Boolean(data.skillId || data.manifest || data.name || data.server) && item(data.server ?? data, 0)}
     {content && text(data.rootPath) && <div className="mu-extension-label" title={text(data.rootPath)}>{text(data.rootPath)}</div>}
+    {Array.isArray(data.allowedTools) && data.allowedTools.length > 0 && <div className="mu-extension-label">{label("允许工具", "Allowed tools")}: {data.allowedTools.join(", ")}</div>}
     {text(data.status) && <div className="mu-extension-label">{({ installed: label("已安装", "Installed"), already_installed: label("已安装", "Already installed") } as Record<string, string>)[text(data.status)] ?? text(data.status)}</div>}
     {content && <details className="mu-extension-content" open><summary><BookOpen size={14} />{name === "skill_resource_read" ? label("资源内容", "Resource content") : label("技能指令", "Skill instructions")}</summary><pre>{content}</pre>{text(data.path) && <small>{text(data.path)}</small>}{typeof data.nextOffset === "number" && <small>{label("后续偏移", "Next offset")}: {data.nextOffset}</small>}</details>}
     {Array.isArray(data.candidates) && data.candidates.map((url, index) => typeof url === "string" ? <AgentResultLink key={index} href={url}>{url}</AgentResultLink> : null)}
     {text(data.message) && <p>{text(data.message)}</p>}
     {Array.isArray(record(data.resources).entries) && <details><summary>{label("资源目录", "Resources")}</summary><pre>{(record(data.resources).entries as unknown[]).map(entry => text(record(entry).path) + (record(entry).kind === "directory" ? "/" : "")).join("\n")}</pre>{record(data.resources).truncated === true && <small>{label("目录已截断", "Directory truncated")}</small>}</details>}
     {text(data.error) && <p role="alert">{text(data.error)}</p>}
-    <details><summary>{label("完整返回数据", "Full result data")}</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>
+    {text(data.resourceTree) && <details><summary>{label("资源目录", "Resources")}</summary><pre>{text(data.resourceTree)}</pre></details>}
+    {!(name === "skill_execute" && content) && <details><summary>{label("完整返回数据", "Full result data")}</summary><pre>{typeof value === "string" ? value : JSON.stringify(value, null, 2)}</pre></details>}
   </section>;
 }

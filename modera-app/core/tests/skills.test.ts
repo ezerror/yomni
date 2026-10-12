@@ -110,12 +110,14 @@ it("loads an app-bundled SKILL.md as an enabled skill without a plugin package o
   }
 });
 
-it("rejects oversized skills and missing metadata", async () => {
+it("uses directory fallback metadata and rejects oversized skills", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-invalid-skill-"));
   try {
     const path = join(root, "SKILL.md");
     await writeFile(path, "No front matter");
-    await expect(localSkillSource(path)).rejects.toThrow("front matter");
+    expect((await localSkillSource(path)).manifest.name).toBe(
+      root.split(/[\\/]/).at(-1),
+    );
     await writeFile(path, "x".repeat(20_001));
     await expect(localSkillSource(path)).rejects.toThrow("20 KB");
   } finally {

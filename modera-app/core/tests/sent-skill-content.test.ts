@@ -20,4 +20,11 @@ describe("sent skill presentation", () => {
   it("leaves ordinary messages unchanged", () => {
     expect(sentSkillParts("hello")).toEqual([{ text: "hello" }]);
   });
+  it("keeps namespaced directory IDs in the inline skill token", () => {
+    expect(
+      sentSkillParts(
+        "Use the Analyze skill for this request. First call skill_execute with skill=helloagents/analyze, then follow its instructions.",
+      )[0]?.skill,
+    ).toEqual({ name: "Analyze", id: "helloagents/analyze" });
+  });
 });

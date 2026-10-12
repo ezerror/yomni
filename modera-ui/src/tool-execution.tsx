@@ -1,4 +1,5 @@
 "use client";
+import { parseSkillResult } from "./skill-result.js";
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import {
   AlertCircle,
@@ -116,7 +117,7 @@ export function ToolExecution({
   }
   const description = name === "terminal_execute" && input && typeof input === "object" && "description" in input && typeof input.description === "string" ? input.description.trim() : "";
   const terminalArgs = input && typeof input === "object" ? input as Record<string, unknown> : {};
-  const terminalResult = output && typeof output === "object" ? output as Record<string, unknown> : {};
+  const terminalResult = name === "skill_execute" && parseSkillResult(output) || (output && typeof output === "object" ? output as Record<string, unknown> : {});
   const terminalId = String(terminalArgs.tabId ?? terminalResult.tabId ?? "");
   const shortTerminalId = terminalId.length > 20 ? `${terminalId.slice(0, 12)}…${terminalId.slice(-6)}` : terminalId;
   const controlTarget = name === "terminal_send"
@@ -341,7 +342,7 @@ export function ToolExecution({
             {output !== undefined && (
               <>
                 <span>{zh ? "原始结果" : "Raw output"}</span>
-                <pre>{JSON.stringify(output, null, 2)}</pre>
+                <pre>{typeof output === "string" ? output : JSON.stringify(output, null, 2)}</pre>
               </>
             )}
           </details>

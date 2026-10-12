@@ -6,7 +6,7 @@ export const resultReadDefinition: ToolDefinition = {
   id: "tool_result_read",
   title: "读取工具完整结果",
   description:
-    "Read a retained oversized tool result by resultRef. Returns a JSON-text fragment, not a complete JSON document. Offsets and lengths are UTF-16 characters. Use nextOffset until hasMore is false. References expire and are scoped to the current conversation and project.",
+    "Read a retained oversized tool result by resultRef. Returns a fragment of the original JSON or plain text. Offsets and lengths are UTF-16 characters. Use nextOffset until hasMore is false. References expire and are scoped to the current conversation and project.",
   requiredPermissions: [],
   concurrency: "independent-read",
   inputSchema: {
@@ -36,8 +36,12 @@ export class ToolResultStore {
     context: ToolContext,
     available: Entry["available"],
     maxBytes?: number,
+    format?: "text",
   ): string {
-    const serialized = JSON.stringify(value) ?? "null";
+    if (format === "text" && typeof value !== "string")
+      throw new Error("INVALID_TEXT_TOOL_RESULT");
+    const serialized =
+      format === "text" ? (value as string) : (JSON.stringify(value) ?? "null");
     const byteLimit =
       maxBytes === undefined ? undefined : Math.max(768, Math.floor(maxBytes));
     if (
@@ -48,9 +52,21 @@ export class ToolResultStore {
       return serialized;
     // Leave room for the reference envelope without displacing the structured preview.
     const preview =
-      byteLimit === undefined
-        ? serializeToolResult(value)
-        : serializeToolResult(value, Math.min(24000, byteLimit - 256), true);
+      format === "text"
+        ? serializeToolResult(
+            {
+              truncated: true,
+              originalCharacters: serialized.length,
+              preview: serialized,
+              message:
+                "Incomplete instructions. Read the full result using resultRef before following this skill.",
+            },
+            byteLimit === undefined ? 24000 : Math.min(24000, byteLimit - 256),
+            byteLimit !== undefined,
+          )
+        : byteLimit === undefined
+          ? serializeToolResult(value)
+          : serializeToolResult(value, Math.min(24000, byteLimit - 256), true);
     const resultRef = this.put(serialized, context, available);
     return JSON.stringify({
       ...JSON.parse(preview),

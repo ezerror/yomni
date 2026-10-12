@@ -240,6 +240,8 @@ const manifestSchema = z.object({
   skills: z
     .array(
       z.object({
+        invocationId: z.string().min(1).max(500).optional(),
+        allowedTools: z.array(z.string().min(1).max(200)).max(100).optional(),
         sourceValidation: z
           .object({
             pluginId: z.string().min(1).max(200),

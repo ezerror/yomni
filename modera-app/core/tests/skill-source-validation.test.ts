@@ -2,6 +2,7 @@ import { it, expect } from "vitest";
 
 import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
 import { ToolRegistry } from "@modera/agent-host";
+import { ToolExecutor } from "@modera/agent-host";
 
 it("blocks loading dependent skill instructions after source invalidation or provider disable", async () => {
   const tools = new ToolRegistry();
@@ -69,24 +70,29 @@ it("blocks loading dependent skill instructions after source invalidation or pro
     signal: new AbortController().signal,
   };
   try {
-    expect(
-      await execute({ skill: "dependent" }, context),
-    ).toMatchObject({ instructions: "current repair" });
+    expect(await execute({ skill: "dependent" }, context)).toContain(
+      "current repair",
+    );
     valid = false;
-    await expect(
-      execute({ skill: "dependent" }, context),
-    ).rejects.toThrow("source unavailable or stale");
+    await expect(execute({ skill: "dependent" }, context)).rejects.toThrow(
+      "Skill unavailable",
+    );
+    await runtime.skills.prepare(context);
+    expect(
+      new ToolExecutor(tools, async () => true).definitions(context),
+    ).toEqual([]);
     valid = true;
+    await runtime.skills.prepare(context);
+    expect(
+      new ToolExecutor(tools, async () => true).definitions(context),
+    ).toHaveLength(1);
     await expect(
-      execute(
-        { skill: "dependent" },
-        { ...context, projectId: "other" },
-      ),
-    ).rejects.toThrow("source unavailable or stale");
+      execute({ skill: "dependent" }, { ...context, projectId: "other" }),
+    ).rejects.toThrow("Skill unavailable");
     enabled = false;
-    await expect(
-      execute({ skill: "dependent" }, context),
-    ).rejects.toThrow("source unavailable or stale");
+    await expect(execute({ skill: "dependent" }, context)).rejects.toThrow(
+      "Skill unavailable",
+    );
     expect(reads).toBe(1);
   } finally {
     await runtime.close();

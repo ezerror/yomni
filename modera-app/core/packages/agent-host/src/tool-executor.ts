@@ -369,7 +369,9 @@ export class ToolExecutor implements AgentToolExecutor {
               (permission) => this.grants.has(permission),
             ) &&
             (!source.contribution.isAvailable ||
-              source.contribution.isAvailable(next)),
+              source.contribution.isAvailable(next)) &&
+            (!source.contribution.isResultAvailable ||
+              source.contribution.isResultAvailable(call.input, next)),
           maxResultBytes,
         ),
       );
@@ -396,6 +398,7 @@ async function abortable<T>(
     listener = () => reject(signal.reason);
     signal.addEventListener("abort", listener, { once: true });
   });
+          tool.resultFormat,
   try {
     return await Promise.race([operation, cancelled]);
   } finally {

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { ToolResultStore } from "../packages/agent-host/src/tool-result-store";
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
+import { SkillRegistry } from "../packages/agent-host/src/skill-registry";
 const context = {
   sessionId: "s",
   projectId: "p",
@@ -28,6 +29,74 @@ it("scopes references and respects revocation with bounded paging", () => {
   allowed = false;
   expect(store.has(context)).toBe(false);
   expect(() => store.read({ resultRef: ref }, context)).toThrow("UNAVAILABLE");
+});
+
+it("preserves plain instruction text, pages UTF-8 oversized text, and leaves JSON tools unchanged", () => {
+  const store = new ToolResultStore();
+  const text = "第一行\n第二行";
+  expect(store.format(text, context, () => true, undefined, "text")).toBe(text);
+  expect(JSON.parse(store.format(text, context, () => true))).toBe(text);
+  const large = "指令\n".repeat(1000);
+  const envelope = store.format(large, context, () => true, 1024, "text");
+  expect(Buffer.byteLength(envelope, "utf8")).toBeLessThanOrEqual(1024);
+  const ref = JSON.parse(envelope).resultRef;
+  let output = "",
+    offset = 0;
+  while (offset < large.length) {
+    const page = store.read({ resultRef: ref, offset }, context) as {
+      content: string;
+      nextOffset: number;
+    };
+    output += page.content;
+    offset = page.nextOffset;
+  }
+  expect(output).toBe(large);
+  expect(() =>
+    store.format({}, context, () => true, undefined, "text"),
+  ).toThrow("INVALID_TEXT_TOOL_RESULT");
+});
+
+it("revokes retained skill instructions when that skill is disabled even if other skills remain", async () => {
+  const tools = new ToolRegistry();
+  let enabled = true;
+  const skills = new SkillRegistry(
+    tools,
+    (owner) => owner === "other" || enabled,
+  );
+  skills.register("large", {
+    id: "large",
+    name: "Large",
+    description: "Large guidance",
+    read: async () => "instruction\n".repeat(3000),
+  });
+  skills.register("other", {
+    id: "other",
+    name: "Other",
+    description: "Other guidance",
+    read: async () => "other",
+  });
+  const executor = new ToolExecutor(tools, async () => true);
+  const result = JSON.parse(
+    await executor.execute(
+      { id: "large", name: "skill_execute", input: { skill: "large" } },
+      context,
+    ),
+  );
+  expect(result.resultRef).toBeDefined();
+  enabled = false;
+  expect(
+    executor.definitions(context).some((tool) => tool.id === "skill_execute"),
+  ).toBe(true);
+  const page = await executor.execute(
+    {
+      id: "revoked",
+      name: "tool_result_read",
+      input: { resultRef: result.resultRef },
+    },
+    context,
+  );
+  expect(JSON.parse(page).error).toBe("RESULT_REFERENCE_UNAVAILABLE");
+  skills.close();
 });
 
 it("evicts by capacity and expires references", () => {

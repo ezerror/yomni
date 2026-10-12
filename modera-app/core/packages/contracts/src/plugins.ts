@@ -211,6 +211,10 @@ export interface ToolContext {
 }
 
 export interface ToolContribution {
+  /** Text instructions bypass JSON encoding; errors and retained-result envelopes remain JSON. */
+  readonly resultFormat?: "text";
+  /** Recheck access to an oversized retained result without rerunning the tool. */
+  isResultAvailable?(input: unknown, context: ToolContext): boolean;
   definitionForContext?(context: ToolContext): ToolDefinition;
   /** Read-only preparation before approval. Internal input never goes to the model. */
   prepare?(
@@ -586,6 +590,10 @@ export interface PluginStatus {
 }
 
 export interface SkillDefinition {
+  /** Model-facing ID, relative to a skill directory; distinct from plugin ownership. */
+  readonly invocationId?: string;
+  /** Instruction-level tool guidance; does not grant host permissions. */
+  readonly allowedTools?: readonly string[];
   readonly sourceValidation?: {
     readonly pluginId: string;
     readonly reference: string;
