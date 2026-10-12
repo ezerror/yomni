@@ -84,10 +84,12 @@ export function registerPanelMenu(): void {
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,
+          backgroundThrottling: false,
         },
       });
       view.setBackgroundColor("#00000000");
-      view.setVisible(false);
+      // Keep the transparent renderer active so its viewport can settle before
+      // measuring. The menu itself stays hidden until its position is ready.
       let closed = false;
       const finish = (value: string | null) => {
         if (closed) return;
@@ -137,6 +139,8 @@ export function registerPanelMenu(): void {
   ipcMain.handle("panel-menu:ready", (event) => {
     const { parent, view } = owned(event);
     placeNativeView(parent, view, "menu");
+    const [width, height] = parent.getContentSize();
+    view.setBounds({ x: 0, y: 0, width, height });
     view.setVisible(true);
     view.webContents.focus();
   });

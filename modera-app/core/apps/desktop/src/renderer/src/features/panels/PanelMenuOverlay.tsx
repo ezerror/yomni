@@ -24,7 +24,7 @@ import "./panel-menu-overlay.css";
 export function PanelMenuOverlay() {
   const [request, setRequest] = useState<PanelMenuRequest>();
   const panel = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 8, top: 8 });
+  const [position, setPosition] = useState<{ left: number; top: number }>();
   useEffect(() => {
     document.documentElement.classList.add("panel-menu-overlay-document");
     void window.modera.panelMenu.state().then(setRequest);
@@ -55,18 +55,36 @@ export function PanelMenuOverlay() {
   }, []);
   useLayoutEffect(() => {
     if (!request || !panel.current) return;
-    const { width, height } = panel.current.getBoundingClientRect();
-    setPosition({
-      left: Math.max(8, Math.min(request.x, innerWidth - width - 8)),
-      top: Math.max(8, Math.min(request.y, innerHeight - height - 8)),
-    });
-    panel.current
-      .querySelector<HTMLButtonElement>("button:not(:disabled)")
-      ?.focus();
+    const measure = () => {
+      if (!panel.current || innerWidth <= 16 || innerHeight <= 16) return;
+      const { width, height } = panel.current.getBoundingClientRect();
+      if (!width || !height) return;
+      const left = Math.max(8, Math.min(request.x, innerWidth - width - 8));
+      const top = Math.max(8, Math.min(request.y, innerHeight - height - 8));
+      setPosition((current) =>
+        current?.left === left && current.top === top ? current : { left, top },
+      );
+    };
+    // Development CSS and native viewport notifications can arrive after mount.
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel.current);
+    observer.observe(document.documentElement);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, [request]);
+  const positioned = !!position;
   useEffect(() => {
-    if (request) void window.modera.panelMenu.ready();
-  }, [request, position]);
+    if (!positioned) return;
+    void window.modera.panelMenu.ready().then(() => {
+      panel.current
+        ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+        ?.focus({ preventScroll: true });
+    });
+  }, [positioned]);
   if (!request) return null;
   const icons = {
     close: X,
@@ -91,7 +109,9 @@ export function PanelMenuOverlay() {
           variant={request.variant}
           style={{
             position: "absolute",
-            ...position,
+            left: position?.left ?? request.x,
+            top: position?.top ?? request.y,
+            visibility: position ? "visible" : "hidden",
             maxHeight: "calc(100vh - 16px)",
             overflowY: "auto",
           }}
