@@ -318,7 +318,7 @@
 .mu-tabs[data-size=large] .mu-tabs-trigger{min-height:42px;padding:10px 18px;font-size:14px}
 .mu-choice-content{z-index:calc(var(--mu-z-popup) + 20)!important}
 
-:where(.mu-popover-morph, .mu-model-selector-popover) {
+:where(.mu-popover-morph, .mu-model-selector-popover, .mu-menu-surface) {
   --mu-popup-surface: light-dark(var(--mu-card), color-mix(in srgb, var(--mu-card) 94%, var(--mu-ink)));
   --mu-popup-hover: color-mix(in srgb, var(--mu-ink) 8%, var(--mu-popup-surface));
   background: var(--mu-popup-surface);
