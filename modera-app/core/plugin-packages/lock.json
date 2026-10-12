@@ -65,11 +65,11 @@
       "id": "modera.interaction",
       "version": "0.1.0",
       "directory": "interaction",
-      "package": "modera.interaction-0.1.0-3cffa209b410.moderax",
-      "sha256": "3cffa209b410255ec168823ba272522c24a136301d46e95d3da53e4c019d62ce",
+      "package": "modera.interaction-0.1.0-29660b67d623.moderax",
+      "sha256": "29660b67d6234f0a4f2475c9ecc139039120c4af644bf766642a6521368b64de",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-interaction.git",
-        "commit": "f28f438e00080710fac5d61a586fefe6d44712ba",
+        "commit": "0a0fc7947f206f7a5b3f95a2f71c0c1058956e93",
         "dirty": false
       }
     },

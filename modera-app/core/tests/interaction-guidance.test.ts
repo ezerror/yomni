@@ -1,0 +1,65 @@
+import { expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
+import { parsePluginManifest } from "@modera/plugin-host";
+import type { RunId, SessionId } from "@modera/contracts";
+import { AgentLoop } from "./fixtures/default-agent";
+import { pluginPath } from "../tools/workspace-paths.mjs";
+
+it.each([true, false])(
+  "injects interaction guidance only when the plugin is enabled: %s",
+  async (enabled) => {
+    const manifest = parsePluginManifest(
+      JSON.parse(readFileSync(pluginPath("interaction/plugin.json"), "utf8")),
+    );
+    const registry = new ToolRegistry();
+    registry.registerGuidance(manifest.id, manifest.agentGuidance!);
+    for (const definition of manifest.tools ?? []) {
+      registry.register(manifest.id, {
+        definition,
+        execute: async () => "unused",
+      });
+    }
+    registry.setEnabled(manifest.id, enabled, true);
+    const executor = new ToolExecutor(registry, async () => true);
+    let observed = false;
+    const loop = new AgentLoop({
+      executor,
+      model: {
+        async *stream(request) {
+          observed = true;
+          const policy = request.messages[0]!.content;
+          expect(
+            request.tools.some((tool) => tool.id === "ask_user_question"),
+          ).toBe(enabled);
+          expect(policy.includes(manifest.agentGuidance!)).toBe(enabled);
+          if (enabled) {
+            expect(policy).toContain(
+              "use it whenever you need to ask the user for information",
+            );
+            expect(policy).toContain("Use free text by omitting options");
+            expect(policy).toContain("Wait for the real user response");
+          }
+          yield { type: "completed" };
+        },
+      },
+    });
+    for await (const event of loop.run({
+      sessionId: "interaction-guidance" as SessionId,
+      runId: "run" as RunId,
+      signal: new AbortController().signal,
+      tools: [],
+      messages: [
+        {
+          id: "user",
+          role: "user",
+          content: "帮我整理项目需求",
+          createdAt: "2026-10-12T00:00:00.000Z",
+        },
+      ],
+    })) {
+      expect(event.type).not.toBe("failed");
+    }
+    expect(observed).toBe(true);
+  },
+);
