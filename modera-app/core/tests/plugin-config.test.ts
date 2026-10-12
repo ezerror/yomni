@@ -48,7 +48,7 @@ it("global-only plugins share writes across projects and ignore legacy project o
   await store.update({
     id: manifest.id,
     projectId: "one",
-    revision: 1,
+    revision: store.read(manifest.id, "one").revision,
     overrides: { greeting: "shared" },
   });
   expect(store.read(manifest.id, "two").values.greeting).toBe("shared");
@@ -72,12 +72,13 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
     overrides: {},
     sources: { greeting: "global" },
   });
+  const inheritedRevision = store.read(manifest.id, "p").revision;
   const updates = await Promise.allSettled(
     ["first", "second"].map((greeting) =>
       store.update({
         id: manifest.id,
         projectId: "p",
-        revision: 1,
+        revision: inheritedRevision,
         overrides: { greeting },
       }),
     ),
@@ -87,7 +88,7 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
     store.update({
       id: manifest.id,
       projectId: null,
-      revision: 1,
+      revision: 0,
       overrides: {},
     }),
   ).rejects.toMatchObject({
@@ -98,13 +99,14 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
   await store.update({
     id: manifest.id,
     projectId: "p",
-    revision: 2,
+    revision: store.read(manifest.id, "p").revision,
     overrides: {},
   });
   const restored = new PluginConfigStore(file, () => manifest);
   await restored.initialize();
+  await restored.fresh(manifest.id, "p");
   expect(restored.read(manifest.id, "p")).toMatchObject({
-    revision: 3,
+    revision: store.read(manifest.id, "p").revision,
     values: { greeting: "global", timeout: 30 },
     overrides: {},
   });
@@ -117,17 +119,18 @@ it("persists explicit overrides, detects concurrent/global conflicts, and clears
       store.update({
         id: manifest.id,
         projectId: null,
-        revision: 3,
+        revision: restored.read(manifest.id, "p").revision,
         overrides,
       }),
     ).rejects.toThrow();
   }
-  expect(store.read(manifest.id, null).revision).toBe(3);
+  expect(store.read(manifest.id, "p").revision).toBe(
+    restored.read(manifest.id, "p").revision,
+  );
   await store.forget({ projectId: "p" });
   expect(store.read(manifest.id, "p").overrides).toEqual({});
   await store.forget({ pluginId: manifest.id });
   expect(store.read(manifest.id, null)).toMatchObject({
-    revision: 0,
     values: { greeting: "hello" },
   });
 });

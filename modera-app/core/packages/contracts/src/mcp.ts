@@ -9,6 +9,8 @@ export interface McpServerConfig {
   readonly url: string;
 }
 export interface McpServerStatus extends McpServerConfig {
+  readonly enabledSource?: "default" | "global" | "project" | "overlay";
+  readonly projectOverride?: boolean | null;
   readonly state: "disconnected" | "connecting" | "connected" | "error";
   readonly tools: readonly string[];
   readonly error?: string;

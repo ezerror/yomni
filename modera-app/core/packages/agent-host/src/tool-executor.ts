@@ -96,8 +96,17 @@ export class ToolExecutor implements AgentToolExecutor {
   ) {}
 
   definitions(context?: ToolContext) {
-    const definitions = this.available(context).map(
-      (item) => context && item.contribution.definitionForContext ? item.contribution.definitionForContext(context) : item.contribution.definition,
+    return context
+      ? this.registry.withContext(context, () =>
+          this.definitionsInContext(context),
+        )
+      : this.definitionsInContext();
+  }
+  private definitionsInContext(context?: ToolContext) {
+    const definitions = this.available(context).map((item) =>
+      context && item.contribution.definitionForContext
+        ? item.contribution.definitionForContext(context)
+        : item.contribution.definition,
     );
     return context && this.results.has(context)
       ? [...definitions, resultReadDefinition]
@@ -121,6 +130,13 @@ export class ToolExecutor implements AgentToolExecutor {
   }
 
   private available(context?: ToolContext) {
+    if (context)
+      return this.registry.withContext(context, () =>
+        this.availableInContext(context),
+      );
+    return this.availableInContext(context);
+  }
+  private availableInContext(context?: ToolContext) {
     return this.registry
       .listAvailable(this.grants)
       .filter(
@@ -141,6 +157,15 @@ export class ToolExecutor implements AgentToolExecutor {
   }
 
   async execute(
+    call: ToolCall,
+    context: ToolContext,
+    maxResultBytes?: number,
+  ): Promise<string> {
+    return this.registry.withContext(context, () =>
+      this.executeInContext(call, context, maxResultBytes),
+    );
+  }
+  private async executeInContext(
     call: ToolCall,
     context: ToolContext,
     maxResultBytes?: number,
@@ -373,6 +398,7 @@ export class ToolExecutor implements AgentToolExecutor {
             (!source.contribution.isResultAvailable ||
               source.contribution.isResultAvailable(call.input, next)),
           maxResultBytes,
+          tool.resultFormat,
         ),
       );
     } catch (error) {
@@ -398,7 +424,6 @@ async function abortable<T>(
     listener = () => reject(signal.reason);
     signal.addEventListener("abort", listener, { once: true });
   });
-          tool.resultFormat,
   try {
     return await Promise.race([operation, cancelled]);
   } finally {

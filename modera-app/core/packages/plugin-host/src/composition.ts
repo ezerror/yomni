@@ -41,6 +41,7 @@ const entrySchema = z
 const documentSchema = z
   .object({
     version: z.literal(1),
+    migrations: z.record(z.boolean()).optional(),
     profile: z.string().min(1).max(80).optional(),
     profiles: z
       .record(
@@ -63,6 +64,42 @@ const documentSchema = z
               .optional(),
             plugins: z
               .record(z.string().min(1).max(120), entrySchema)
+              .optional(),
+            skills: z
+              .record(
+                z.string().min(1).max(500),
+                z
+                  .object({ enabled: z.boolean().nullable().optional() })
+                  .strict(),
+              )
+              .optional(),
+            tools: z
+              .record(
+                z.string().min(1).max(200),
+                z
+                  .object({ enabled: z.boolean().nullable().optional() })
+                  .strict(),
+              )
+              .optional(),
+            toolOwners: z
+              .record(
+                z.string().min(1).max(200),
+                z
+                  .object({ enabled: z.boolean().nullable().optional() })
+                  .strict(),
+              )
+              .optional(),
+            mcp: z
+              .record(
+                z.string().min(1).max(200),
+                z
+                  .object({
+                    enabled: z.boolean().nullable().optional(),
+                    name: z.string().max(200).optional(),
+                    url: z.string().url().max(4000).optional(),
+                  })
+                  .strict(),
+              )
               .optional(),
           })
           .strict(),

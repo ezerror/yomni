@@ -31,7 +31,8 @@ export interface PluginRuntimeEntry {
   controller?: AbortController;
   disposers: (() => void)[];
   calls: Set<{
-    context: Pick<ToolContext, "projectId">;
+    context: Pick<ToolContext, "projectId"> &
+      Partial<Pick<ToolContext, "sessionId" | "runId">>;
     controller: AbortController;
   }>;
   state: "inactive" | "active" | "error";
@@ -363,16 +364,39 @@ export class PluginRuntime {
     for (const [id, entry] of this.entries) {
       for (const [projectId, controller] of this.scopeControllers.get(id) ??
         []) {
-        if (!this.available(id, projectId)) {
+        if (
+          !this.withToolContext(
+            {
+              ...(projectId ? { projectId } : {}),
+              sessionId: "",
+              runId: "reconcile",
+              signal: controller.signal,
+            },
+            () => this.available(id, projectId),
+          )
+        ) {
           controller.abort(new Error("PLUGIN_SCOPE_DISABLED"));
           this.scopeControllers.get(id)?.delete(projectId);
         }
       }
       for (const call of entry.calls)
-        if (!this.available(id, call.context.projectId))
+        if (
+          !this.withToolContext(
+            {
+              ...call.context,
+              sessionId: call.context.sessionId ?? "",
+              runId: call.context.runId ?? "reconcile",
+              signal: call.controller.signal,
+            },
+            () => this.available(id, call.context.projectId),
+          )
+        )
           call.controller.abort(new Error("PLUGIN_DISABLED"));
     }
     this.ui.reconcile();
+  }
+  protected withToolContext<T>(_context: ToolContext, operation: () => T): T {
+    return operation();
   }
   async remove(id: string): Promise<void> {
     const entry = this.entries.get(id);

@@ -14,9 +14,15 @@ import type {
 } from "@modera/contracts";
 
 export class AgentPluginRuntime extends PluginRuntime {
+  protected override withToolContext<T>(
+    context: ToolContext,
+    operation: () => T,
+  ): T {
+    return this.tools.withContext(context, operation);
+  }
   readonly agent: AgentContributions;
   constructor(
-    tools: ToolRegistry,
+    private readonly tools: ToolRegistry,
     enabled: (id: string, projectId?: string) => boolean,
     storagePath: (id: string) => Promise<string>,
     changed: (event: PluginUiChange) => void = () => {},

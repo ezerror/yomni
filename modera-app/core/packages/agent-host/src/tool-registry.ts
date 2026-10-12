@@ -1,4 +1,9 @@
-import type { PluginPermission, ToolContribution } from "@modera/contracts";
+import type {
+  PluginPermission,
+  ToolContribution,
+  ToolContext,
+} from "@modera/contracts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { ToolHookRegistry } from "./tool-hook-registry";
 
 export interface RegisteredTool {
@@ -8,6 +13,22 @@ export interface RegisteredTool {
 }
 
 export class ToolRegistry {
+  private readonly contexts = new AsyncLocalStorage<ToolContext>();
+  private readonly filters: ((
+    tool: RegisteredTool,
+    context?: ToolContext,
+  ) => boolean)[] = [];
+  currentContext() {
+    return this.contexts.getStore();
+  }
+  withContext<T>(context: ToolContext, operation: () => T): T {
+    return this.contexts.run(context, operation);
+  }
+  addAvailabilityFilter(
+    filter: (tool: RegisteredTool, context?: ToolContext) => boolean,
+  ) {
+    this.filters.push(filter);
+  }
   readonly hooks = new ToolHookRegistry();
   readonly #tools = new Map<string, RegisteredTool>();
   readonly #guidance = new Map<string, string>();
@@ -34,12 +55,13 @@ export class ToolRegistry {
     const normalized = name.replace(/-/g, "_");
     return this.#tools.has(normalized) ? normalized : undefined;
   }
-  enabled(id: string): boolean {
+  enabled(id: string, context = this.currentContext()): boolean {
     const tool = this.#tools.get(id);
     return (
       !!tool &&
       !this.#disabledTools.has(id) &&
-      !this.#disabledOwners.has(tool.ownerPluginId)
+      !this.#disabledOwners.has(tool.ownerPluginId) &&
+      this.filters.every((filter) => filter(tool, context))
     );
   }
   setEnabled(id: string, enabled: boolean, owner = false): void {
