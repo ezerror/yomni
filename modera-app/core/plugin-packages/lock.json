@@ -29,11 +29,11 @@
       "id": "modera.file-manager",
       "version": "0.3.0",
       "directory": "file-manager",
-      "package": "modera.file-manager-0.3.0-a5363fe2310a.moderax",
-      "sha256": "a5363fe2310a314376e3b28270a34da043a5d33a72a57342f057a885c503e579",
+      "package": "modera.file-manager-0.3.0-44ec2a61c7cf.moderax",
+      "sha256": "44ec2a61c7cf057f029cafcf5ab361883759aed4e03c387daa450f420673c04d",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "7a08103c0ce5ca559ba91597be76a6ce4337b2da",
+        "commit": "d105a673726946a9cabe50c07d8a98870291e5e6",
         "dirty": true
       }
     },

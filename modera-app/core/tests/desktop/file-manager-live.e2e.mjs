@@ -109,12 +109,21 @@ try {
     });
     await new Promise((resolve) => setTimeout(resolve, 500));
     return wc.executeJavaScript(
-      `({menus:document.querySelectorAll('[role="menu"]').length, opacity:document.querySelector('.mu-menu-popover') ? getComputedStyle(document.querySelector('.mu-menu-popover')).opacity : null})`,
+      `({menus:document.querySelectorAll('[role="menu"]').length, visible:(()=>{const el=document.querySelector(".mu-menu-popover");if(!el)return false;const r=el.getBoundingClientRect();return getComputedStyle(el).position==="fixed" && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth && r.width>0})(), opacity:document.querySelector('.mu-menu-popover') ? getComputedStyle(document.querySelector('.mu-menu-popover')).opacity : null})`,
     );
   });
   console.log(JSON.stringify(result));
   expect(result.menus).toBe(1);
   expect(result.opacity).toBe("1");
+  expect(result.visible).toBe(true);
+  const context = await app.evaluate(async ({ webContents }) => {
+    const wc = webContents.getAllWebContents().find(w => w.getURL().includes("plugin") && w.getURL().endsWith("index.html"));
+    await wc.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));document.querySelector('.tree-row').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:90}));`);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return wc.executeJavaScript(`(()=>{const menu=document.querySelector('[role="menu"]');const r=menu.getBoundingClientRect();const visible=r.top>=0&&r.bottom<=innerHeight;[...menu.querySelectorAll('button')].find(b=>/重命名|Rename/.test(b.textContent)).click();return {visible,dialog:!!document.querySelector('[role="dialog"]')};})()`);
+  });
+  expect(context.visible).toBe(true);
+  await expect.poll(() => app.evaluate(async ({webContents}) => { const wc=webContents.getAllWebContents().find(w=>w.getURL().includes("plugin")&&w.getURL().endsWith("index.html")); return wc.executeJavaScript(`!!document.querySelector(' [role="dialog"] '.trim())`); })).toBe(true);
 } finally {
   await app?.close();
 }

@@ -103,7 +103,7 @@ try {
   );
   await actual.route("http://actual-menu.test/**", async (route) => {
     const name =
-      new URL(route.request().url()).pathname.split("/").at(-1) || "index.html";
+      new URL(route.request().url()).pathname.slice(1) || "index.html";
     await route.fulfill({
       body: await readFile(plugin + "/dist/ui/" + name),
       contentType: name.endsWith(".js")
