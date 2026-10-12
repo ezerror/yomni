@@ -663,9 +663,7 @@ function ProjectApp({
                 if (next.pointerId !== pointerId) return;
                 requested = width + next.clientX - start;
                 setSidebarDragWidth(
-                  requested <= 80
-                    ? 0
-                    : Math.max(180, Math.min(420, requested)),
+                  requested <= 80 ? 0 : Math.max(180, Math.min(420, requested)),
                 );
               };
               const end = (next: Event) => {
