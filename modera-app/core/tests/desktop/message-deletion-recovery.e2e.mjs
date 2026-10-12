@@ -51,9 +51,17 @@ await writeFile(
 let app;
 try {
   // No model, Agent or tools are configured: recovery must be a storage-only operation.
+  await mkdir(join(data, "plugins"));
+  const env = {
+    ...process.env,
+    MODERA_TEST_DATA: data,
+    MODERA_PLUGINS_DIR: join(data, "plugins"),
+    ELECTRON_RENDERER_URL: "",
+  };
+  delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch({
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env,
   });
   const page = await app.firstWindow();
   await page
