@@ -5,7 +5,7 @@ import type {
   SkillDefinition,
 } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText } from "@modera/ui/icons";
 import { ToolIcon } from "../../chat/ToolIcon";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ExtensionPoints } from "./ExtensionPoints";

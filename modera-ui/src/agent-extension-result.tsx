@@ -1,6 +1,6 @@
 "use client";
 import { parseSkillResult } from "./skill-result.js";
-import { Blocks, BookOpen } from "lucide-react";
+import { Blocks, BookOpen } from "./icons.js";
 import { AgentResultLink } from "./agent-result-link.js";
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};

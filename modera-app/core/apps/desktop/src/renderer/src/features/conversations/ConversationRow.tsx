@@ -11,7 +11,7 @@ import {
   Eye,
   EyeOff,
   MessageSquare,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ConversationSummary } from "@modera/contracts";
@@ -120,7 +120,11 @@ export function ConversationRow({
               </span>
             )}
             {!activity &&
-              (item.pinned ? <Pin size={14} /> : <MessageSquare size={15} />)}
+              (item.pinned ? (
+                <Pin size={14} selected={active || selected} />
+              ) : (
+                <MessageSquare size={15} selected={active || selected} />
+              ))}
             <span
               className={`conversation-row-content${activity ? " has-activity" : ""}`}
             >

@@ -1,4 +1,4 @@
-import { Compass, PanelRight, Settings } from "lucide-react";
+import { Compass, PanelRight, Settings } from "@modera/ui/icons";
 import { Icon, useUi } from "@modera/ui";
 
 export default function IconPreview() {

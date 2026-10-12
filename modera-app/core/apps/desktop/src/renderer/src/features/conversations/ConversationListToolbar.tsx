@@ -17,7 +17,7 @@ import {
   Eye,
   EyeOff,
   ArrowLeft,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 
 export type BatchAction = "pin" | "unpin" | "archive" | "delete";

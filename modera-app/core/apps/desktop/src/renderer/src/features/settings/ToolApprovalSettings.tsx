@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown, ShieldCheck } from "@modera/ui/icons";
 import type { RememberedToolApproval } from "@modera/contracts";
 import { ActionTile, Button, Dialog, DialogNotice } from "@modera/ui";
 import { useToolLabel } from "../plugin-ui/useToolLabel";

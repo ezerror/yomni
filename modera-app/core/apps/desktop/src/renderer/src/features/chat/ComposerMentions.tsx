@@ -6,7 +6,7 @@ import {
   type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { AtSign } from "lucide-react";
+import { AtSign } from "@modera/ui/icons";
 import type { ComposerContextReference } from "@modera/contracts";
 
 export interface MentionNavigation {

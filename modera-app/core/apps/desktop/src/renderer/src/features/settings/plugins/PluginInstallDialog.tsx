@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata, type PluginInstallPlan } from "@modera/contracts";
 import { Button, Dialog, DialogNotice, DialogSection } from "@modera/ui";

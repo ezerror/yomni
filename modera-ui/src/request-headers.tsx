@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Popover } from "radix-ui";
-import { CircleHelp, Plus, Trash2 } from "lucide-react";
+import { CircleHelp, Plus, Trash2 } from "./icons.js";
 import { Button, Input } from "./primitives.js";
 import { useUi } from "./provider.js";
 

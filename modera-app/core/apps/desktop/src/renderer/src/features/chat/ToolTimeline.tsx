@@ -1,5 +1,5 @@
 import { VirtualTurn } from "./VirtualTurn";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@modera/ui/icons";
 import { AgentDisclosure } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Compass, FileText, Globe, PanelRight, Settings, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Compass, FileText, Globe, PanelRight, Settings, ShieldCheck, Trash2 } from "@modera/ui/icons";
 import { Button, DialogNotice, Icon, Switch, type Locale } from "@modera/ui";
 import PluginTrustSample, { roomPlugin, type TrustPlugin } from "./PluginTrustSample";
 

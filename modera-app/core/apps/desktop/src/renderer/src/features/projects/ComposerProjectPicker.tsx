@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Folder, Plus, X, Search } from "lucide-react";
+import { Check, ChevronDown, Folder, Plus, X, Search } from "@modera/ui/icons";
 import { PopoverMorph, MenuSurface } from "@modera/ui";
 import type { ProjectSnapshot } from "@modera/contracts";
 import { useTranslation } from "react-i18next";

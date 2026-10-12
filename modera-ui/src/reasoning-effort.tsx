@@ -1,6 +1,6 @@
 "use client";
 import { useRef, type CSSProperties } from "react";
-import { Power } from "lucide-react";
+import { Power } from "./icons.js";
 import { cx, useUi } from "./provider.js";
 
 export const reasoningEfforts = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;

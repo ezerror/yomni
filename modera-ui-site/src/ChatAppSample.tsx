@@ -13,7 +13,7 @@ import {
   Settings2,
   Sparkles,
   Trash2,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import moderaIcon from "./assets/modera.png";
 import lucaIcon from "./assets/luca.png";
 import WebResult from "../../../plugins/plugin-websearch/ui/web-result";

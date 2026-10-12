@@ -17,7 +17,7 @@ import {
   PanelsTopLeft,
   X,
   Blocks,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import type { ToolPresentation } from "@modera/contracts";
 const icons = {
   globe: Globe2,

@@ -1,6 +1,6 @@
 import { CommandMenuDialog, type CommandMenuItem } from "@modera/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@modera/ui/icons";
 import type {
   ConversationSearchResult,
   ConversationSummary,

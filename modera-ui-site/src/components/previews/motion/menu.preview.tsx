@@ -1,4 +1,4 @@
-import { Archive, Pencil, Pin, Trash2 } from "lucide-react";
+import { Archive, Pencil, Pin, Trash2 } from "@modera/ui/icons";
 import { Menu } from "@modera/ui";
 
 export default function MenuPreview() {

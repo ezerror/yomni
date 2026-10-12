@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { AgentModel } from "@modera/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";

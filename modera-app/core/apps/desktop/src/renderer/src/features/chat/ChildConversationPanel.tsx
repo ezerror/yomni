@@ -6,7 +6,7 @@ import { PluginUiProvider, usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { ConversationMessages } from "./ConversationMessages";
 import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useTranslation } from "react-i18next";
-import { Square, LoaderCircle } from "lucide-react";
+import { Square, LoaderCircle } from "@modera/ui/icons";
 import { ToolApprovals } from "./ToolApprovals";
 import { Tooltip } from "@modera/ui";
 

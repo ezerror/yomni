@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, FolderOpen, Globe, Monitor, ScanSearch, Search, Shield } from "lucide-react";
+import { FileText, FolderOpen, Globe, Monitor, ScanSearch, Search, Shield } from "@modera/ui/icons";
 import { Button, Input, Select, Switch, Textarea, type Locale } from "@modera/ui";
 import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel, SettingsSummary } from "@modera/ui/settings";
 import chromeLogo from "./assets/browser-logos/chrome.svg";

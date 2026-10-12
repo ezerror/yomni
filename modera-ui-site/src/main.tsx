@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { Blocks, Bot, Check, Copy, LayoutGrid, Monitor, Moon, Palette, Settings2, Sun, X } from "lucide-react";
+import { Blocks, Bot, Check, Copy, LayoutGrid, Monitor, Moon, Palette, Settings2, Sun, X } from "@modera/ui/icons";
 import { appearancePresets, resolveAppearance, type Appearance, AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarGroup, AnimatedSidebarItem, AnimatedSidebarProvider, Tabs, TabsList, TabsTrigger, UiProvider, type Density, type Locale, type Theme } from "@modera/ui";
 import { catalog, compoundApiSections, type ComponentDoc } from "@modera/ui/catalog";
 import Sample from "./Sample";

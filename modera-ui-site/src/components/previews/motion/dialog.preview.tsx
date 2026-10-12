@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Plug, SlidersHorizontal } from "lucide-react";
+import { Check, Plug, SlidersHorizontal } from "@modera/ui/icons";
 import { Button, Dialog, DialogNotice, DialogSection, Input, Select, Switch, useUi } from "@modera/ui";
 import { Form, FormItem } from "@modera/ui/settings";
 

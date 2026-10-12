@@ -194,7 +194,7 @@ try {
   );
   await writeFile(tutorialScreenshot, Buffer.from(tutorialImage, "base64"));
   await view(
-    "[...document.querySelectorAll('.fixed button')].find(x=>x.querySelector('svg.lucide-x'))?.click()",
+    "[...document.querySelectorAll('.fixed button')].find(x=>x.querySelector('svg[data-icon=x]'))?.click()",
   );
   const baseline = await view(
     "({title: document.title, nodes: document.querySelectorAll('.react-flow__node').length, buttons: [...document.querySelectorAll('button')].slice(0,25).map(x => x.textContent?.trim()).filter(Boolean)})",
@@ -305,7 +305,7 @@ try {
   );
   const beforeFollowup = requests.length;
   await view(
-    "[...document.querySelectorAll('[data-focus-panel] button')].find(x=>x.querySelector('svg.lucide-send'))?.click()",
+    "[...document.querySelectorAll('[data-focus-panel] button')].find(x=>x.querySelector('svg[data-icon=send]'))?.click()",
   );
   await expect
     .poll(
@@ -377,7 +377,7 @@ try {
     "document.querySelectorAll('.react-flow__node').length",
   );
   await view(
-    "[...document.querySelectorAll('.fixed button')].filter(x=>x.querySelector('svg.lucide-x')).forEach(x=>x.click())",
+    "[...document.querySelectorAll('.fixed button')].filter(x=>x.querySelector('svg[data-icon=x]')).forEach(x=>x.click())",
   );
   await new Promise((done) => setTimeout(done, 600));
   await view(
@@ -389,7 +389,7 @@ try {
   );
   await new Promise((done) => setTimeout(done, 500));
   await view(
-    "[...document.querySelectorAll('.fixed button')].filter(x=>x.querySelector('svg.lucide-x')).forEach(x=>x.click())",
+    "[...document.querySelectorAll('.fixed button')].filter(x=>x.querySelector('svg[data-icon=x]')).forEach(x=>x.click())",
   );
   await new Promise((done) => setTimeout(done, 600));
   const image = await application.evaluate(async ({ BrowserWindow }) => {

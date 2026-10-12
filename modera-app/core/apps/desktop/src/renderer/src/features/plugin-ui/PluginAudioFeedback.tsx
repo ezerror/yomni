@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "@modera/ui/icons";
 import { Tooltip } from "@modera/ui";
 
 export function PluginAudioFeedback({

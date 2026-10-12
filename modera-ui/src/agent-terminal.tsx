@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Send, Square } from "lucide-react";
+import { Send, Square } from "./icons.js";
 import { useToolHeaderActions } from "./tool-execution.js";
 import { Button, Input } from "./primitives.js";
 import { AgentConsoleResult } from "./agent-tool-results.js";

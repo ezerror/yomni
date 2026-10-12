@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SlidersHorizontal, Plug, Check } from "lucide-react";
+import { SlidersHorizontal, Plug, Check } from "@modera/ui/icons";
 import { Button, Dialog, DialogNotice, DialogSection } from "@modera/ui";
 import type { ModelProfile } from "@modera/contracts";
 import { ServiceModelsEditor } from "./ServiceModelsEditor";

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ListTodo } from "lucide-react";
+import { ChevronDown, ListTodo } from "../../../../icons.js";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type ReactNode,

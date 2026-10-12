@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Play, Search } from "lucide-react";
+import { Play, Search } from "@modera/ui/icons";
 import { AgentToolOutput, Button, Input, Select, ToolExecution, ToolExecutionChain, type Locale, type ToolExecutionState } from "@modera/ui";
 import { SampleInspect } from "./SampleInspect";
 import { definitions, fixtures, groupNames, metricOf, targetOf, ToolGlyph, type Definition, type Fixture } from "./ToolGalleryData";

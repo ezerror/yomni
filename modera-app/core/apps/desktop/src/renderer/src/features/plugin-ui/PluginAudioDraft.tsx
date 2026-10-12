@@ -1,4 +1,4 @@
-import { Mic } from "lucide-react";
+import { Mic } from "@modera/ui/icons";
 import type { AudioPreview } from "./PluginAudioInput";
 
 export function PluginAudioDraft({

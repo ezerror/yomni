@@ -1,6 +1,6 @@
 "use client";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "./icons.js";
 import { cx } from "./provider.js";
 import { Icon, type IconProps } from "./icon.js";
 

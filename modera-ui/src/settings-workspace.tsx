@@ -1,6 +1,6 @@
 "use client";
 import type { HTMLAttributes, ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "./icons.js";
 import { Card } from "./card.js";
 import { AnimatedSidebarInset, AnimatedSidebarProvider } from "./animated-sidebar.js";
 import { cx } from "./provider.js";

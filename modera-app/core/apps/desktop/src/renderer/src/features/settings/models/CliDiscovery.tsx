@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "@modera/ui/icons";
 import type { CliInstallation } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 export function CliDiscovery({

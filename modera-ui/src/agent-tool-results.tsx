@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "lucide-react";
+import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
 import { AgentTerminalControlResult } from "./agent-terminal-control.js";
 import { AgentExtensionResult } from "./agent-extension-result.js";
 import { AgentBrowserOperationResult } from "./agent-browser-operation.js";

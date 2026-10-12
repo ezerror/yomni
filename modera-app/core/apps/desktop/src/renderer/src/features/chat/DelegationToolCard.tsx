@@ -6,7 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   Clock3,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { ToolExecution } from "@modera/ui";
 import type { Conversation, SessionId, ToolCall } from "@modera/contracts";
 import { conversationApi } from "../../app/conversation-api";

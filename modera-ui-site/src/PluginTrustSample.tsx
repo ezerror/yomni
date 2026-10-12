@@ -1,4 +1,4 @@
-import { LayoutTemplate, PanelRight, ShieldCheck } from "lucide-react";
+import { LayoutTemplate, PanelRight, ShieldCheck } from "@modera/ui/icons";
 import { Button, Dialog, DialogNotice, type Locale } from "@modera/ui";
 
 export interface TrustPlugin { name: string; description: string; author: string; version: string; extensions: readonly ("conversation.stage" | "panel")[]; permissions: readonly string[]; }

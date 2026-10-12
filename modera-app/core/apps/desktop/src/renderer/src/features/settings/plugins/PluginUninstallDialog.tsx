@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { PluginStatus } from "@modera/contracts";
 import { Button, Dialog, DialogNotice } from "@modera/ui";

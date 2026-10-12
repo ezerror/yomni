@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Terminal, Pencil, Trash2 } from "lucide-react";
+import { Terminal, Pencil, Trash2 } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { AgentConnection } from "@modera/contracts";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";

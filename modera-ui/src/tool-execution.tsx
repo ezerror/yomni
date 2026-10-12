@@ -21,7 +21,7 @@ import {
   Terminal,
   ListTodo,
   MessageCircleQuestion,
-} from "lucide-react";
+} from "./icons.js";
 import { cx } from "./provider.js";
 import type { ExecutionStyle } from "./appearance.js";
 import { useExecutionStyle } from "./execution-style.js";

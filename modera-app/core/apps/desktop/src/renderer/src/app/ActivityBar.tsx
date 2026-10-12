@@ -10,7 +10,7 @@ import {
   Network,
   Waypoints,
   KanbanSquare,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { localizeMetadata, type PluginUiDescriptor } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { NotificationEntry } from "../features/notifications/NotificationEntry";
@@ -56,7 +56,7 @@ export function ActivityBar({
             aria-current={active === "home" ? "page" : undefined}
             onClick={onHome}
           >
-            <Home size={18} />
+            <Home size={18} selected={active === "home"} />
             {hasUnread && (
               <span
                 className="conversation-unread-dot activity-unread-dot"
@@ -86,7 +86,7 @@ export function ActivityBar({
                 aria-current={active === item.id ? "page" : undefined}
                 onClick={() => onWorkbench(item.id)}
               >
-                <Icon size={18} />
+                <Icon size={18} selected={active === item.id} />
               </button>
             </Tooltip>
           );
@@ -98,7 +98,7 @@ export function ActivityBar({
             aria-current={active === "plugins" ? "page" : undefined}
             onClick={onPlugins}
           >
-            <Blocks size={18} />
+            <Blocks size={18} selected={active === "plugins"} />
           </button>
         </Tooltip>
       </div>
@@ -111,7 +111,7 @@ export function ActivityBar({
             aria-current={active === "settings" ? "page" : undefined}
             onClick={onSettings}
           >
-            <Settings size={18} />
+            <Settings size={18} selected={active === "settings"} />
           </button>
         </Tooltip>
       </div>

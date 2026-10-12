@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Globe2, Search } from "lucide-react";
+import { ChevronDown, Globe2, Search } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   Button,

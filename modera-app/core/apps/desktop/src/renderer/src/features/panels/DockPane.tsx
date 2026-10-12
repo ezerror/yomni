@@ -14,7 +14,7 @@ import {
   Columns2,
   Terminal,
   X,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import {
   ActionTile,
   MenuAction,

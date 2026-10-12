@@ -10,7 +10,7 @@ import {
   PanelLeft,
   List,
   ArrowDownUp,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
 import {

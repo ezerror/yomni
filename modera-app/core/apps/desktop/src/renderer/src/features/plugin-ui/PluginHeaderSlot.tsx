@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Box, ListChecks } from "lucide-react";
+import { Box, ListChecks } from "@modera/ui/icons";
 import type { PluginUiDescriptor } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { usePluginView } from "./usePluginView";

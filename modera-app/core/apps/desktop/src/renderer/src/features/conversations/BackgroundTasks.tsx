@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Terminal, Radio, AlertCircle, X } from "lucide-react";
+import { Terminal, Radio, AlertCircle, X } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 import "./background-tasks.css";

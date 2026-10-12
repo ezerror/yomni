@@ -79,7 +79,7 @@ import {
   Plus,
   X,
   Target,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "../panels/PanelProvider";
 import {

@@ -24,7 +24,7 @@ import {
   CornerDownLeft,
   Lightbulb,
   Target,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@modera/contracts";
 import { ModelMenu } from "./ModelMenu";

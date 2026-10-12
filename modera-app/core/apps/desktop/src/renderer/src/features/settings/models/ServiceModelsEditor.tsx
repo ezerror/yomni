@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, RefreshCw, Search } from "lucide-react";
+import { Plus, RefreshCw, Search } from "@modera/ui/icons";
 import { Button, Input } from "@modera/ui";
 import { ServiceModelRow } from "./ServiceModelRow";
 import { useModelCatalog } from "./useModelCatalog";

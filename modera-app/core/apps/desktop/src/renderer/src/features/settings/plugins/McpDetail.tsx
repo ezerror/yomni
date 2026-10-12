@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Wrench } from "lucide-react";
+import { ArrowLeft, Wrench } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { McpServerStatus, ConfigurationScope } from "@modera/contracts";
 import { Button, Dialog, DialogNotice, Input } from "@modera/ui";

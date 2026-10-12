@@ -11,7 +11,7 @@ import {
   Archive,
   EyeOff,
   ListChecks,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";

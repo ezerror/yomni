@@ -1,4 +1,4 @@
-import { Compass, Layers, Sparkles } from "lucide-react";
+import { Compass, Layers, Sparkles } from "@modera/ui/icons";
 import { Button, Card, CardContent, CardDescription, CardFooter, CardGrid, CardHeader, CardMedia, CardTitle, useUi } from "@modera/ui";
 
 export default function CardPreview() {

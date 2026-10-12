@@ -1,4 +1,4 @@
-import { BookOpen, Camera, Coffee, Headphones } from "lucide-react";
+import { BookOpen, Camera, Coffee, Headphones } from "@modera/ui/icons";
 import { useState } from "react";
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxList, ComboboxSeparator, ComboboxTrigger, useUi } from "@modera/ui";
 

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Mail, Search } from "lucide-react";
+import { Eye, EyeOff, Mail, Search } from "@modera/ui/icons";
 import { useState } from "react";
 import { Input, Textarea, useUi } from "@modera/ui";
 

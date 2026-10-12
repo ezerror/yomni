@@ -27,8 +27,8 @@ import {
   BarChart3,
   Globe2,
   Box,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@modera/ui/icons";
 
 import { useTranslation } from "react-i18next";
 
@@ -39,7 +39,7 @@ import { ModelSettingsPage } from "./models/ModelSettingsPage";
 import { GeneralSettings } from "./GeneralSettings";
 import { ThemeSettings } from "./ThemeSettings";
 import { NotificationSettings } from "../notifications/NotificationSettings";
-import { Bell } from "lucide-react";
+import { Bell } from "@modera/ui/icons";
 
 import "./settings.css";
 
@@ -152,7 +152,7 @@ export function SettingsPage({
   const mountedPages = pages.filter(
     (page) => warmedPlugins.includes(page.id) || page.id === selected?.id,
   );
-  const pluginIcon = (page: PluginSettingsDescriptor): LucideIcon =>
+  const pluginIcon = (page: PluginSettingsDescriptor): AppIcon =>
     ({
       compass: Compass,
       brain: Brain,

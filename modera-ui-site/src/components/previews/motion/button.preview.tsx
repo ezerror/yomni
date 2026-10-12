@@ -1,4 +1,4 @@
-import { ArrowRight, Download, Trash2 } from "lucide-react";
+import { ArrowRight, Download, Trash2 } from "@modera/ui/icons";
 import { Button, useUi } from "@modera/ui";
 
 export function ButtonPreview() {

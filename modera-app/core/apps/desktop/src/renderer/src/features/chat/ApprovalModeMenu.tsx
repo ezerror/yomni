@@ -5,7 +5,7 @@ import {
   Hand,
   ShieldAlert,
   ShieldCheck,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { useEffect, useRef } from "react";
 import type { ApprovalMode } from "@modera/contracts";
 import { useTranslation } from "react-i18next";

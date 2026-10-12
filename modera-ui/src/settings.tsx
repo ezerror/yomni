@@ -1,6 +1,6 @@
 "use client";
 import { useId, type ReactNode, type HTMLAttributes, type FormHTMLAttributes } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "./icons.js";
 import { cx } from "./provider.js";
 export interface SettingsPageProps { title: string; description?: string; actions?: ReactNode; children: ReactNode; className?: string; }
 export function SettingsPage({ title, description, actions, children, className }: SettingsPageProps) { return <div className={cx("mu-settings-page", className)}><header className="mu-settings-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{actions && <div className="mu-settings-heading-actions">{actions}</div>}</header>{children}</div>; }

@@ -1,5 +1,5 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCcw } from "@modera/ui/icons";
 import type { Locale } from "@modera/ui";
 import CodeView from "./CodeView";
 

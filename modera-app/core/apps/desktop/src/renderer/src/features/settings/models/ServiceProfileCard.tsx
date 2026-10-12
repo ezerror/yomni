@@ -1,4 +1,4 @@
-import { Copy, Pencil, Trash2 } from "lucide-react";
+import { Copy, Pencil, Trash2 } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { Button, ManageItem } from "@modera/ui";
 import type { ModelProfile } from "@modera/contracts";

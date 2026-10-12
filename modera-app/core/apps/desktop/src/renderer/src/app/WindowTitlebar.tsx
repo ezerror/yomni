@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, PanelLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, PanelLeft } from "@modera/ui/icons";
 import "./window-titlebar.css";
 
 /** Window controls use Electron's native overlay (snap layouts, accessibility, OS shortcuts). */

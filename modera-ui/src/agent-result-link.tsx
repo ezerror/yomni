@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useState, type ComponentType, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { Globe2 } from "lucide-react";
+import { Globe2 } from "./icons.js";
 
 const unavailableFavicons = new Set<string>();
 

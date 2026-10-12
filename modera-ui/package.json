@@ -44,13 +44,17 @@
       "types": "./dist/tool-execution.d.ts",
       "import": "./dist/tool-execution.js"
     },
-    "./tokens.css": "./dist/tokens.css"
+    "./tokens.css": "./dist/tokens.css",
+    "./icons": {
+      "types": "./dist/icons.d.ts",
+      "import": "./dist/icons.js"
+    }
   },
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",
     "build": "tsc -p tsconfig.json && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run build && node scripts/check.mjs && node scripts/check-file-icons.mjs",
+    "check": "npm run typecheck && npm run build && node scripts/check.mjs && node scripts/check-file-icons.mjs && node scripts/check-icons.mjs",
     "prepack": "npm run build"
   },
   "peerDependencies": {
@@ -59,6 +63,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-slot": "^1.2.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

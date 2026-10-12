@@ -7,7 +7,7 @@ import type {
 } from "@modera/contracts";
 import { ConnectionModels } from "./ConnectionModels";
 import { ConnectionFields } from "./ConnectionFields";
-import { Terminal, RefreshCw } from "lucide-react";
+import { Terminal, RefreshCw } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, DialogInset, DialogNotice } from "@modera/ui";
 

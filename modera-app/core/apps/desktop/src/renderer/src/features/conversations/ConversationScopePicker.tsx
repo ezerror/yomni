@@ -4,7 +4,7 @@ import {
   Clock,
   Folder,
   MessagesSquare,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { PopoverMorph, MenuPanel, MenuAction } from "@modera/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";

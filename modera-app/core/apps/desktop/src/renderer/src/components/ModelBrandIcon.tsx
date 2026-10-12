@@ -1,5 +1,5 @@
 // Brand assets are provided by @lobehub/icons-static-svg (MIT License).
-import { Bot } from "lucide-react";
+import { Bot } from "@modera/ui/icons";
 import anthropic from "@lobehub/icons-static-svg/icons/anthropic.svg";
 import baidu from "@lobehub/icons-static-svg/icons/baidu-color.svg";
 import deepseek from "@lobehub/icons-static-svg/icons/deepseek-color.svg";

@@ -7,7 +7,7 @@ import {
   UiProvider,
   Tooltip,
 } from "@modera/ui";
-import { CheckCheck, Settings, X, BellOff } from "lucide-react";
+import { CheckCheck, Settings, X, BellOff } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type {
   NotificationRecord,

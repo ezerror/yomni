@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen } from "@modera/ui/icons";
 import { Button, Input, Select, Switch, type Locale } from "@modera/ui";
 import { FieldRow, Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@modera/ui/settings";
 

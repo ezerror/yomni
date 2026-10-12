@@ -148,7 +148,7 @@ try {
   const nav = page.getByRole("navigation", { name: "工作台导航" });
   const canvas = nav.getByRole("button", { name: "思维画布", exact: true });
   await canvas.click();
-  await expect(canvas.locator(".lucide-network")).toHaveCount(1);
+  await expect(canvas.locator("[data-icon=network]")).toHaveCount(1);
   await expect(page.locator(".native-conversation-empty")).toBeVisible();
   stage = "canvas-project-switch";
   await page.locator(".composer-project-trigger").click();

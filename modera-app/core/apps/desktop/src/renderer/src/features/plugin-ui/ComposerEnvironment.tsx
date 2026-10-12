@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, PopoverMorph, Tooltip } from "@modera/ui";
-import { Settings } from "lucide-react";
+import { Settings } from "@modera/ui/icons";
 import type { PluginUiDescriptor, PluginUiView } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginView } from "./PluginView";

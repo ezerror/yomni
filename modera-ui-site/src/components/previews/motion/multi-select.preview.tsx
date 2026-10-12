@@ -1,4 +1,4 @@
-import { Circle } from "lucide-react";
+import { Circle } from "@modera/ui/icons";
 import { MultiSelect, MultiSelectContent, MultiSelectEmpty, MultiSelectGroup, MultiSelectInput, MultiSelectItem, MultiSelectLabel, MultiSelectList, MultiSelectTrigger, MultiSelectValue, useUi } from "@modera/ui";
 
 export function MultiSelectPreview() {

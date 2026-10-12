@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@modera/ui/icons";
 import { unwrapHostResult, type SessionId } from "@modera/contracts";
 import { messageDeletionErrorKey } from "./message-deletion-error";
 

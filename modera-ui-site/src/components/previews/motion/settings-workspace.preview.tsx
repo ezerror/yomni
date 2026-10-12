@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Palette, SlidersHorizontal } from "lucide-react";
+import { Palette, SlidersHorizontal } from "@modera/ui/icons";
 import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarItem, AnimatedSidebarTrigger, SettingsWorkspace, useUi } from "@modera/ui";
 
 export default function SettingsWorkspacePreview() {

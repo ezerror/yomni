@@ -7,7 +7,7 @@ import {
   setConversationSelectionAnchor,
 } from "./conversation-read-state";
 import { Menu, type MenuItem } from "@modera/ui";
-import { Pin, PinOff, Eye, Archive } from "lucide-react";
+import { Pin, PinOff, Eye, Archive } from "@modera/ui/icons";
 import { SidebarReveal } from "@modera/ui";
 import { useConversationActivity } from "./useConversationActivity";
 import { useBackgroundTasks } from "./BackgroundTasks";

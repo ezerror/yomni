@@ -1,6 +1,6 @@
 "use client";
 import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "./icons.js";
 import { cx } from "./provider.js";
 
 export const PanelDockSurface = forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(function PanelDockSurface({ className, ...props }, ref) {

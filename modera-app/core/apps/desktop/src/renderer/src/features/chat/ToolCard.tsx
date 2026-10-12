@@ -1,5 +1,5 @@
 import { ToolExecution } from "@modera/ui";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "@modera/ui/icons";
 import type {
   ChatMessage,
   ToolCall,

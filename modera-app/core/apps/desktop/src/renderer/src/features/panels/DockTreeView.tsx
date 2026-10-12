@@ -1,4 +1,4 @@
-import { Grip } from "lucide-react";
+import { Grip } from "@modera/ui/icons";
 import { usePanels } from "./PanelProvider";
 import { type DockNode, type DockRegion } from "./dock-layout";
 import { Pane } from "./DockPane";

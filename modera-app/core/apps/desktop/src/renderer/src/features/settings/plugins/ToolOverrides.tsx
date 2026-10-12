@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Wrench } from "lucide-react";
+import { Wrench } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,

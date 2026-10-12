@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp } from "@modera/ui/icons";
 import type { PluginUiNode } from "@modera/contracts";
 import "./choice-form.css";
 

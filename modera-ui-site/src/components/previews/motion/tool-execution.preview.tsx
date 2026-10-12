@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Globe, Search, SquareTerminal } from "lucide-react";
+import { Globe, Search, SquareTerminal } from "@modera/ui/icons";
 import { Button, ToolExecution, type ToolExecutionState } from "@modera/ui";
 
 export default function ToolExecutionPreview() {

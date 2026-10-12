@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw } from "@modera/ui/icons";
 import { AreaChart, BarChart, Button, ColumnChart, DonutChart, Tabs, TabsList, TabsTrigger, UsageRankList, UsageStat, type Locale } from "@modera/ui";
 import { TokenActivity } from "@modera/ui/agent";
 import { SettingsPage } from "@modera/ui/settings";

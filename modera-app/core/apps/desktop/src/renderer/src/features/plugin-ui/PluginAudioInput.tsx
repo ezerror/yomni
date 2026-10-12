@@ -8,7 +8,7 @@ import {
   Mic,
   Square,
   X,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import type {
   PluginUiDescriptor,
   ComposerEdit,

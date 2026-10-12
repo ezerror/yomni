@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, Keyboard, Languages, ShieldCheck } from "lucide-react";
+import { Bell, Keyboard, Languages, ShieldCheck } from "@modera/ui/icons";
 import { ActionTile, Select, Tabs, TabsList, TabsTrigger, ToggleRow, type Locale } from "@modera/ui";
 import { Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@modera/ui/settings";
 

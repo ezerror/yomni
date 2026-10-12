@@ -703,11 +703,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.project-preview-path > .lucide-arrow-up-right {
+.project-preview-path > [data-icon="arrow-up-right"] {
   opacity: 0;
 }
-.project-preview-path:hover > .lucide-arrow-up-right,
-.project-preview-path:focus-visible > .lucide-arrow-up-right {
+.project-preview-path:hover > [data-icon="arrow-up-right"],
+.project-preview-path:focus-visible > [data-icon="arrow-up-right"] {
   opacity: 1;
 }
 .project-preview button:hover:not(:disabled),

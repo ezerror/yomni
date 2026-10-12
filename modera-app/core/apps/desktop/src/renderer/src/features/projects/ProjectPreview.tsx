@@ -1,6 +1,11 @@
 import { conversationApi } from "../../app/conversation-api";
 import { useEffect, useRef, useState } from "react";
-import { Folder, MessageCircle, Settings, ArrowUpRight } from "lucide-react";
+import {
+  Folder,
+  MessageCircle,
+  Settings,
+  ArrowUpRight,
+} from "@modera/ui/icons";
 import { PopoverMorph } from "@modera/ui";
 import { type ProjectSnapshot } from "@modera/contracts";
 import { useTranslation } from "react-i18next";

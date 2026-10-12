@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Download, Lightbulb, PanelRight } from "lucide-react";
+import { Check, Copy, Download, Lightbulb, PanelRight } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { MessageMarkdown } from "./MessageMarkdown";
 import { downloadMessage } from "./message-export";

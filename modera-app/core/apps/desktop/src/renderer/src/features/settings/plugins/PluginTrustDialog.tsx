@@ -1,5 +1,5 @@
 import { ExtensionPoints } from "./ExtensionPoints";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@modera/ui/icons";
 import { localizeMetadata, type PluginManifest } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, DialogNotice, DialogSection } from "@modera/ui";

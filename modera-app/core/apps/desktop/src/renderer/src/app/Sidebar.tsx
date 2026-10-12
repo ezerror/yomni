@@ -5,7 +5,7 @@ import {
   AnimatedSidebarHeader,
   Tooltip,
 } from "@modera/ui";
-import { MessageSquarePlus, Search } from "lucide-react";
+import { MessageSquarePlus, Search } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";

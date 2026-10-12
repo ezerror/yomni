@@ -9,6 +9,7 @@ for (const { project, file, sha256 } of sources) {
   // Only host inert handling and erased TypeScript assertions differ from source.
   content = content
     .replace(/\r\n/g, "\n")
+    .replace(/from "(?:\.\.\/)+icons\.js"/g, 'from "lucide-react"')
     .replace(
       'if (!root || root.closest("[inert]")) return;',
       "if (!root) return;",

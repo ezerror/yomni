@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "./icons.js";
 import { Dialog as RDialog } from "radix-ui";
 import { cx, useUi } from "./provider.js";
 

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CheckCircle2, Circle, ChevronDown } from "lucide-react";
+import { CheckCircle2, Circle, ChevronDown } from "./icons.js";
 import { FileTypeIcon } from "./file-icon.js";
 import { AgentResultLink } from "./agent-result-link.js";
 const labels: Record<string, string> = {

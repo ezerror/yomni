@@ -17,7 +17,7 @@ import {
   useIsPresent,
   type HTMLMotionProps,
 } from "motion/react";
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, SelectedIconProvider } from "./icons.js";
 import { cx } from "./provider.js";
 import { useUiMotion } from "./provider.js";
 
@@ -252,7 +252,7 @@ export function AnimatedSidebarItem({
         />
       )}
       <span className="mu-animated-sidebar-item-icon" aria-hidden="true">
-        {icon}
+        <SelectedIconProvider active={!!active}>{icon}</SelectedIconProvider>
       </span>
       <AnimatePresence initial={false}>
         {open && (

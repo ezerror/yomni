@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw } from "@modera/ui/icons";
 import { ChatToolbarButton } from "@modera/ui";
 import type { PluginUiRequest } from "@modera/contracts";
 

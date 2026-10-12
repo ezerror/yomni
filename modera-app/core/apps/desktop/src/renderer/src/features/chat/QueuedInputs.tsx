@@ -2,7 +2,7 @@ import { Tooltip } from "@modera/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Menu } from "@modera/ui";
-import { CornerDownRight, Trash2 } from "lucide-react";
+import { CornerDownRight, Trash2 } from "@modera/ui/icons";
 import { FileTypeIcon } from "@modera/ui/files";
 import {
   unwrapHostResult,

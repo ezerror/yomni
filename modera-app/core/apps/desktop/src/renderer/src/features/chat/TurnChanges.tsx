@@ -1,6 +1,6 @@
 import { Tooltip } from "@modera/ui";
 import { useState } from "react";
-import { ChevronDown, ChevronUp, FileDiff } from "lucide-react";
+import { ChevronDown, ChevronUp, FileDiff } from "@modera/ui/icons";
 import type { RunChangesSummary } from "@modera/contracts";
 import { FileTypeIcon } from "@modera/ui/files";
 import { useTranslation } from "react-i18next";

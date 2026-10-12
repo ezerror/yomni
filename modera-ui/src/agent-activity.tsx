@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
-import { Brain, Check, ChevronDown, Clock3, LoaderCircle, ShieldAlert, ShieldCheck, Circle, Wrench, Search, MessageSquare, AlertCircle } from "lucide-react";
+import { Brain, Check, ChevronDown, Clock3, LoaderCircle, ShieldAlert, ShieldCheck, Circle, Wrench, Search, MessageSquare, AlertCircle } from "./icons.js";
 import { cx, useLabel, useUi, useUiMotion } from "./provider.js";
 import { AnimatePresence, motion } from "motion/react";
 import type { ExecutionStyle } from "./appearance.js";

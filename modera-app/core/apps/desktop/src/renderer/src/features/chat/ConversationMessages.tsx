@@ -6,7 +6,7 @@ import { committedDraft } from "./process-render-identity";
 import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
 import { memo, useMemo, useRef } from "react";
-import { LoaderCircle, CheckCheck, Lightbulb } from "lucide-react";
+import { LoaderCircle, CheckCheck, Lightbulb } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type {
   ChatMessage,

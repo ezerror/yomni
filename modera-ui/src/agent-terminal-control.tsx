@@ -1,5 +1,5 @@
 "use client";
-import { Check, Clock, Terminal } from "lucide-react";
+import { Check, Clock, Terminal } from "./icons.js";
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown) => value == null ? "" : String(value);

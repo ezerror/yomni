@@ -25,7 +25,7 @@ import {
   Send,
   GitBranch,
   Settings,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import type { PluginUiNode } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 import { PluginDiff } from "./PluginDiff";

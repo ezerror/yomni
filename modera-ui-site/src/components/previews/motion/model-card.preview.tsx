@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plug } from "lucide-react";
+import { Plug } from "@modera/ui/icons";
 import { Input, ModelCard, ModelCardSection, useUi } from "@modera/ui";
 import { Form } from "@modera/ui/settings";
 

@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, SelectedIconProvider } from "./icons.js";
 import { cancelFrame, frame, motion, MotionConfig } from "motion/react";
 import { cx, useUi } from "./provider.js";
 import { useUiMotion } from "./provider.js";
@@ -111,10 +111,10 @@ export function TabsTrigger({ value, children, count, "aria-label": label, class
   const context = useTabs();
   const active = context.value === value;
   const [initialClip] = useState(() => active ? "inset(0)" : "inset(0 100% 0 0)");
-  return <div className="mu-tabs-item">
+  return <SelectedIconProvider active={active}><div className="mu-tabs-item">
     {active && <motion.span layout layoutId={context.layoutId} data-tabs-indicator="" className={cx("mu-tabs-indicator", indicatorClassName)} aria-hidden="true" />}
     <button id={`${context.baseId}-tab-${key(value)}`} type="button" role="tab" aria-label={label} aria-selected={active} aria-controls={`${context.baseId}-panel-${key(value)}`} tabIndex={active ? 0 : -1} disabled={disabled} className={cx("mu-tabs-trigger", className)} onClick={() => context.setValue(value)}>{children}{count !== undefined && <small className="mu-tabs-count">{count}</small>}{context.variant !== "underline" && <span data-tabs-label="" aria-hidden="true" className="mu-tabs-active-label" style={{ clipPath: initialClip }}>{children}{count !== undefined && <small className="mu-tabs-count">{count}</small>}</span>}</button>
-  </div>;
+  </div></SelectedIconProvider>;
 }
 
 export interface TabsContentProps { value: string; children: ReactNode; className?: string; }

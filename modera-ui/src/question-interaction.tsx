@@ -5,7 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageCircleQuestion,
-} from "lucide-react";
+} from "./icons.js";
 import { IconButton } from "./primitives.js";
 import {
   AskUserQuestions,

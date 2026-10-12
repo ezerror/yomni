@@ -1,5 +1,7 @@
+"use client";
+import { SelectedIconProvider } from "./icons.js";
 import { Tooltip, hasTextLabel } from "./tooltip.js";
-("use client");
+
 import {
   createContext,
   useContext,
@@ -24,7 +26,7 @@ import {
   PanelRight,
   Square,
   X,
-} from "lucide-react";
+} from "./icons.js";
 import { AnimatedSidebarProvider } from "./animated-sidebar.js";
 import { Menu, type MenuItem } from "./menu.js";
 import { cx, useUi } from "./provider.js";
@@ -583,7 +585,7 @@ export function ChatToolbarButton({
       data-variant={variant}
       className={cx("mu-chat-toolbar-button", className)}
     >
-      {children}
+      {props["aria-pressed"] === undefined ? children : <SelectedIconProvider active={props["aria-pressed"] === true || props["aria-pressed"] === "true"}>{children}</SelectedIconProvider>}
     </button>
   );
   return title && !hasTextLabel(children) ? (

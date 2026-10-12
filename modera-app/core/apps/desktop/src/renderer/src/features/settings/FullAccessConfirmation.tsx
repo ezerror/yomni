@@ -1,4 +1,9 @@
-import { AlertTriangle, Folder, Globe2, TerminalSquare } from "lucide-react";
+import {
+  AlertTriangle,
+  Folder,
+  Globe2,
+  TerminalSquare,
+} from "@modera/ui/icons";
 import { Button, Dialog } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import "./full-access-confirmation.css";

@@ -1,5 +1,5 @@
 import { Children, isValidElement, useState } from "react";
-import { Check, Copy, Code2 } from "lucide-react";
+import { Check, Copy, Code2 } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { MermaidDiagram } from "./MermaidDiagram";
 export function codeText(value: React.ReactNode): string {

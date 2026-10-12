@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react";
+import { Bell } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
 import "./notifications.css";

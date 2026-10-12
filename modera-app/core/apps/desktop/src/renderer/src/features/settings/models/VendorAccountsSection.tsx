@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, RefreshCw, Trash2, UserRound } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  RefreshCw,
+  Trash2,
+  UserRound,
+} from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { VendorAccountProvider, VendorAccount } from "@modera/contracts";
 import { ModelBrandIcon } from "../../../components/ModelBrandIcon";

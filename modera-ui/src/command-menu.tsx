@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search } from "lucide-react";
+import { Search } from "./icons.js";
 import { Dialog as RadixDialog } from "radix-ui";
 import { cx, useUi } from "./provider.js";
 

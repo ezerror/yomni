@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, CircleCheck, CircleAlert, Info, X, Check, Eye } from "lucide-react";
+import { Bell, CircleCheck, CircleAlert, Info, X, Check, Eye } from "./icons.js";
 import { Tooltip } from "./tooltip.js";
 
 export interface NotificationCardProps {

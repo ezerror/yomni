@@ -7,7 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
-} from "lucide-react";
+} from "./icons.js";
 import { MenuSurface } from "./menu.js";
 import { cx } from "./provider.js";
 

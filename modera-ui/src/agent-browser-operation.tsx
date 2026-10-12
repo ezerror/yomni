@@ -1,5 +1,5 @@
 "use client";
-import { Camera, CheckCircle2, Code2, ExternalLink, Fingerprint, Globe2, Keyboard, Lock, MousePointerClick, Timer } from "lucide-react";
+import { Camera, CheckCircle2, Code2, ExternalLink, Fingerprint, Globe2, Keyboard, Lock, MousePointerClick, Timer } from "./icons.js";
 import { AgentBrowserResult } from "./agent-structured-result.js";
 import { AgentResultLink } from "./agent-result-link.js";
 

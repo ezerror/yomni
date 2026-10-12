@@ -1,7 +1,7 @@
 import "./models.css";
 import { AgentConnectionsSection } from "./AgentConnectionsSection";
 import { useEffect, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search } from "@modera/ui/icons";
 import {
   Button,
   Dialog,

@@ -9,7 +9,7 @@ import {
   Compass,
   Terminal,
   MessageCircle,
-} from "lucide-react";
+} from "@modera/ui/icons";
 
 export function ExtensionIcon({
   kind,

@@ -8,7 +8,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { Check, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Check, ChevronRight, MoreHorizontal } from "./icons.js";
 import { useIsPresent } from "motion/react";
 import { PopoverMorph } from "./popover-morph.js";
 import { cx } from "./provider.js";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "./icons.js";
 export { FileTypeIcon } from "./file-icon.js";
 import { FileTypeIcon } from "./file-icon.js";
 

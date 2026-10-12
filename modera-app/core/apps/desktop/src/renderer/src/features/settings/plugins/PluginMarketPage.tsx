@@ -8,7 +8,7 @@ import {
   Search,
   Check,
   Trash2,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,

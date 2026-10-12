@@ -1,4 +1,4 @@
 import { useState } from "react";
-import { Brain, Sparkles } from "lucide-react";
+import { Brain, Sparkles } from "@modera/ui/icons";
 import { ModelSelector, useUi } from "@modera/ui";
 export default function ModelSelectorPreview() { const [model, setModel] = useState("gpt-5.5"); const [effort, setEffort] = useState("high"); const en = useUi().locale === "en"; return <div className="demo-inline"><ModelSelector locale={en ? "en" : "zh"} models={[{ id: "gpt-5.5", label: "gpt-5.5", provider: "Atlas", icon: <Sparkles size={15} /> }, { id: "gpt-6-sol", label: "gpt-6-sol", provider: "Atlas", icon: <Sparkles size={15} /> }, { id: "north", label: "North Sonnet", provider: "North", icon: <Brain size={15} /> }]} value={model} onValueChange={setModel} reasoningOptions={[{ value: "minimal", label: en ? "Minimal" : "最小" }, { value: "medium", label: en ? "Medium" : "中" }, { value: "high", label: en ? "High" : "高" }]} reasoningValue={effort} onReasoningChange={setEffort} /></div>; }

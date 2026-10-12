@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Blocks, Compass, Download, Folder, Globe, ListChecks, Plug, Puzzle, RefreshCw, Search, Sparkles } from "lucide-react";
+import { Blocks, Compass, Download, Folder, Globe, ListChecks, Plug, Puzzle, RefreshCw, Search, Sparkles } from "@modera/ui/icons";
 import { Button, Card, CardContent, CardDescription, CardFooter, CardGrid, CardHeader, CardMedia, CardTitle, Dialog, DialogNotice, DialogSection, Input, ManageItem, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@modera/ui";
 import { Form, FormItem, SettingsPage } from "@modera/ui/settings";
 import PluginDetailSample from "./PluginDetailSample";

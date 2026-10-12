@@ -5,7 +5,7 @@ import {
   LayoutTemplate,
   ShieldCheck,
   Settings,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 
 export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {

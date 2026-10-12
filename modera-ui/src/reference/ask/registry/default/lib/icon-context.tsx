@@ -61,7 +61,7 @@ import {
   Calendar,
   Folder,
   SlidersHorizontal,
-} from "lucide-react";
+} from "../../../../../icons.js";
 
 export interface IconComponentProps {
   size?: number;

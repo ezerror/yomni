@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Building2, ChevronRight, ChevronsUpDown, CircleUserRound, Command, Inbox, LayoutGrid, ListTodo, NotebookTabs, Search, Sparkles, Target, Workflow } from "lucide-react";
+import { Building2, ChevronRight, ChevronsUpDown, CircleUserRound, Command, Inbox, LayoutGrid, ListTodo, NotebookTabs, Search, Sparkles, Target, Workflow } from "@modera/ui/icons";
 import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarFooter, AnimatedSidebarGroup, AnimatedSidebarHeader, AnimatedSidebarInset, AnimatedSidebarItem, AnimatedSidebarProvider, AnimatedSidebarTrigger, useUi } from "@modera/ui";
 
 export default function AnimatedSidebarPreview() {

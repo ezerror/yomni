@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bookmark, Cookie, Download, Globe, History, KeyRound, Upload } from "lucide-react";
+import { Bookmark, Cookie, Download, Globe, History, KeyRound, Upload } from "@modera/ui/icons";
 import { ActionTile, Button, Dialog, Input, Select, Switch, type Locale } from "@modera/ui";
 import { Form, FormItem, SettingsPage, SettingsPanel, SettingsSummary } from "@modera/ui/settings";
 

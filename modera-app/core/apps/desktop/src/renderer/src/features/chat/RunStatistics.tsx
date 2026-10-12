@@ -1,4 +1,4 @@
-import { Database, Gauge, Repeat, Sigma, Timer } from "lucide-react";
+import { Database, Gauge, Repeat, Sigma, Timer } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { RunMetrics } from "@modera/contracts";
 import { ModelBrandIcon } from "../../components/ModelBrandIcon";

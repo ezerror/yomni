@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, Maximize2, PanelRight, Plus, Terminal } from "lucide-react";
+import { FileText, Maximize2, PanelRight, Plus, Terminal } from "@modera/ui/icons";
 import { PanelDockAction, PanelDockContent, PanelDockHeader, PanelDockLauncher, PanelDockSurface, PanelDockTab, PanelDockToolbar, useUi } from "@modera/ui";
 
 export default function PanelDockPreview() {

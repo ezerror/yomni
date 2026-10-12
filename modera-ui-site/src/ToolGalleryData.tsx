@@ -1,5 +1,5 @@
 import type { ToolExecutionProps } from "@modera/ui";
-import { FileText, Folder, Globe, ListTodo, MessageCircleQuestion, MousePointerClick, Search, SquareTerminal, Wrench } from "lucide-react";
+import { FileText, Folder, Globe, ListTodo, MessageCircleQuestion, MousePointerClick, Search, SquareTerminal, Wrench } from "@modera/ui/icons";
 import data from "./tool-gallery-fixtures.json";
 import "./tool-gallery.css";
 

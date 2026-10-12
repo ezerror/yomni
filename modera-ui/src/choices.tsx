@@ -1,7 +1,7 @@
 "use client";
 import { Children, isValidElement, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Popover } from "radix-ui";
-import { Check, ChevronsUpDown, Search, X } from "lucide-react";
+import { Check, ChevronsUpDown, Search, X } from "./icons.js";
 import { cx, useUi } from "./provider.js";
 
 export interface ChoiceOption { value: string; label: string; description?: string; content?: ReactNode; group?: string; keywords?: readonly string[]; disabled?: boolean; }

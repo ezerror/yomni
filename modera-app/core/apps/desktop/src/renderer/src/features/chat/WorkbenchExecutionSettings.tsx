@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Cpu, FolderOpen, RotateCcw, Settings2, UserRound } from "lucide-react";
+import {
+  Cpu,
+  FolderOpen,
+  RotateCcw,
+  Settings2,
+  UserRound,
+} from "@modera/ui/icons";
 import { ChatToolbarButton, Dialog, DialogSection } from "@modera/ui";
 import type {
   ConversationWorkspace,

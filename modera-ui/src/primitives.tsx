@@ -2,7 +2,7 @@
 import { Tooltip, hasTextLabel } from "./tooltip.js";
 import { forwardRef, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
 import { Popover, Select as RSelect, Switch as RSwitch } from "radix-ui";
-import { Check, ChevronDown, LoaderCircle } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, SelectedIconProvider } from "./icons.js";
 import { motion } from "motion/react";
 import { cx, useUi } from "./provider.js";
 import { useUiReducedMotion as useReducedMotion } from "./provider.js";
@@ -19,7 +19,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     }
     onPointerDown?.(event);
   };
-  const button = <button {...props} ref={ref} type={type} disabled={disabled || loading} aria-label={props["aria-label"] ?? title} aria-busy={loading || undefined} onPointerDown={press} className={cx("mu-button", `mu-button-${variant}`, `mu-button-${size}`, ripple && "mu-button-ripple", className)}>{loading && <LoaderCircle size={14} className="mu-spin" aria-hidden />}{children}{waves.map((wave) => <span key={wave.id} className="mu-button-wave" style={{ left: wave.x, top: wave.y, width: wave.size, height: wave.size }} onAnimationEnd={() => setWaves((current) => current.filter((item) => item.id !== wave.id))} aria-hidden="true" />)}</button>;
+  const button = <button {...props} ref={ref} type={type} disabled={disabled || loading} aria-label={props["aria-label"] ?? title} aria-busy={loading || undefined} onPointerDown={press} className={cx("mu-button", `mu-button-${variant}`, `mu-button-${size}`, ripple && "mu-button-ripple", className)}>{loading && <LoaderCircle size={14} className="mu-spin" aria-hidden />}{props["aria-pressed"] === undefined ? children : <SelectedIconProvider active={props["aria-pressed"] === true || props["aria-pressed"] === "true"}>{children}</SelectedIconProvider>}{waves.map((wave) => <span key={wave.id} className="mu-button-wave" style={{ left: wave.x, top: wave.y, width: wave.size, height: wave.size }} onAnimationEnd={() => setWaves((current) => current.filter((item) => item.id !== wave.id))} aria-hidden="true" />)}</button>;
   return title && (size === "icon" || !hasTextLabel(children)) ? <Tooltip content={title}>{button}</Tooltip> : button;
 });
 export type IconButtonProps = ButtonProps & { "aria-label": string };

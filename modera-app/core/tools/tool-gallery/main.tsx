@@ -8,7 +8,7 @@ import {
   AlignJustify,
   Sparkles,
   MessageSquare,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import "../../apps/desktop/src/renderer/src/i18n";
 import "../../apps/desktop/src/renderer/src/styles.css";
 import "../../apps/desktop/src/renderer/src/features/plugin-ui/plugin-ui.css";

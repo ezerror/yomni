@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart3, Globe2, Monitor, Palette, Plug, SlidersHorizontal, TerminalSquare } from "lucide-react";
+import { BarChart3, Globe2, Monitor, Palette, Plug, SlidersHorizontal, TerminalSquare } from "@modera/ui/icons";
 import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarGroup, AnimatedSidebarItem, SettingsWorkspace, type Density, type Locale, type Theme } from "@modera/ui";
 import GeneralSample from "./GeneralSample";
 import ThemeSample from "./ThemeSample";

@@ -25,7 +25,7 @@ import {
   Quote,
   RotateCcw,
   TextCursorInput,
-} from "lucide-react";
+} from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ChatMessage } from "@modera/contracts";
 import { formatTokens } from "./RunStatistics";

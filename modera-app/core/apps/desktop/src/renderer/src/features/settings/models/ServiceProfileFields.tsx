@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import { MODEL_PROVIDER_PRESETS } from "@modera/model-catalog";
 import type { ModelProtocol } from "@modera/contracts";

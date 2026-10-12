@@ -7,7 +7,7 @@ import {
   Cookie,
   Circle,
   Terminal,
-} from "lucide-react";
+} from "./icons.js";
 import { AgentResultLink as PreviewLink } from "./agent-result-link.js";
 import { AgentDataResult } from "./agent-data-result.js";
 import { FileTypeIcon } from "./file-icon.js";

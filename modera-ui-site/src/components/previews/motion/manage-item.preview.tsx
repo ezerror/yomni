@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Blocks, Plug, Sparkles } from "lucide-react";
+import { Blocks, Plug, Sparkles } from "@modera/ui/icons";
 import { Button, ManageItem, useUi } from "@modera/ui";
 
 export default function ManageItemPreview() {

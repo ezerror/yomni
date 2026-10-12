@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, LoaderCircle } from "lucide-react";
+import { Check, ExternalLink, LoaderCircle } from "@modera/ui/icons";
 import { Button, Dialog, DialogNotice, Input, Select } from "@modera/ui";
 import type {
   VendorAccountProvider,

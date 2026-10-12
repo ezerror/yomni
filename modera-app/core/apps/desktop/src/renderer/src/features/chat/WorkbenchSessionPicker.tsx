@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ListPlus, Search } from "lucide-react";
+import { ListPlus, Search } from "@modera/ui/icons";
 import { Button, ChatToolbarButton, Dialog } from "@modera/ui";
 import type { ConversationSummary, PluginUiView } from "@modera/contracts";
 

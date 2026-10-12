@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Eye, EyeOff, Pencil, Plug, Plus, RefreshCw, Search, SlidersHorizontal, Terminal, Trash2 } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Pencil, Plug, Plus, RefreshCw, Search, SlidersHorizontal, Terminal, Trash2 } from "@modera/ui/icons";
 import { Button, Dialog, DialogInset, DialogNotice, DialogSection, Input, ManageItem, ModelCard, ModelCardSection, RequestHeadersEditor, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@modera/ui";
 import { ReasoningEffortControl, type ReasoningEffort } from "@modera/ui/agent";
 import { Form, FormItem, SettingsPage, SettingsPanel } from "@modera/ui/settings";

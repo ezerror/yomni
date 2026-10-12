@@ -1,4 +1,4 @@
-import { Bookmark, Clock3 } from "lucide-react";
+import { Bookmark, Clock3 } from "@modera/ui/icons";
 import { ActionTile, useUi } from "@modera/ui";
 
 export default function ActionTilePreview() {
