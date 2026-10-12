@@ -36,6 +36,10 @@ type Entry = {
 /** A preloaded, menu-only child window. Never changes plugin view visibility. */
 export function registerPanelMenu(): void {
   const entries = new Map<BrowserWindow, Entry>();
+  const trace = (phase: string, id: number) => {
+    if (process.env.ELECTRON_RENDERER_URL)
+      console.info(`[panel-menu] ${phase} request=${id}`);
+  };
   const host = (event: IpcMainInvokeEvent) => {
     const parent = BrowserWindow.fromWebContents(event.sender);
     if (
@@ -100,10 +104,20 @@ export function registerPanelMenu(): void {
       finish: null,
     };
     entries.set(parent, entry);
+    popup.webContents.on("preload-error", (_event, _path, error) => {
+      console.error("[panel-menu] preload failed", error);
+    });
+    popup.webContents.on("console-message", (_event, level, message) => {
+      if (level >= 3)
+        console.error("[panel-menu] renderer:", message);
+    });
     popup.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     popup.webContents.on("will-navigate", (event) => event.preventDefault());
     const close = () => dismiss(entry);
-    popup.on("blur", close);
+    popup.on("blur", () => {
+      if (entry.request) trace("blur", entry.id);
+      close();
+    });
     parent.on("move", close);
     parent.on("resize", close);
     parent.on("hide", close);
@@ -124,7 +138,10 @@ export function registerPanelMenu(): void {
     entry.loaded = url
       ? popup.loadURL(new URL("menu.html", url).href)
       : popup.loadFile(join(__dirname, "../renderer/menu.html"));
-    void entry.loaded.catch(dispose);
+    void entry.loaded.catch((error) => {
+      console.error("[panel-menu] page failed to load", error);
+      dispose();
+    });
     return entry;
   };
   ipcMain.handle("panel-menu:prepare", (event) => ensure(host(event)).loaded);
@@ -134,14 +151,17 @@ export function registerPanelMenu(): void {
       entry = ensure(parent);
     dismiss(entry);
     const id = ++entry.id;
+    trace("requested", id);
     entry.request = request;
     entry.popup.webContents.setZoomFactor(parent.webContents.getZoomFactor());
     return new Promise<string | null>((resolve) => {
       entry.finish = resolve;
       void entry.loaded
         .then(() => {
-          if (entry.id === id && entry.request)
+          if (entry.id === id && entry.request) {
+            trace("data-sent", id);
             entry.popup.webContents.send("panel-menu:changed", { id, request });
+          }
         })
         .catch(() => dismiss(entry));
     });
@@ -168,6 +188,7 @@ export function registerPanelMenu(): void {
       height: h,
     });
     entry.popup.show();
+    trace("shown", entry.id);
   });
   ipcMain.handle("panel-menu:choose", (event, id: unknown, value: unknown) => {
     const [, entry] = owned(event);

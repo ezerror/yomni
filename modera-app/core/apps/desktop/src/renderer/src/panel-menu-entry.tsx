@@ -6,7 +6,8 @@ import {
   type CSSProperties,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { UiProvider, MenuSurface, MenuPanel, MenuAction } from "@modera/ui";
+import { UiProvider } from "@modera/ui/provider";
+import { MenuSurface, MenuPanel, MenuAction } from "@modera/ui/menu";
 import { X, PanelBottom, PanelRight, Columns2, Rows2 } from "@modera/ui/icons";
 import type { PanelMenuRequest } from "@modera/contracts";
 import "@modera/ui/styles.css";
