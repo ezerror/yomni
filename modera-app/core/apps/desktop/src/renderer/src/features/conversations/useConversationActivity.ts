@@ -1,11 +1,33 @@
 import { subscribeRuns } from "../chat/run-subscription";
 import { runApi } from "../../app/run-api";
-import { useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+type Activity = Record<string, "running" | "waiting" | "failed" | "approval">;
+const ActivityContext = createContext<Activity>({});
+export function ConversationActivityProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const activity = useActivitySource();
+  return createElement(ActivityContext.Provider, { value: activity }, children);
+}
 export function useConversationActivity() {
+  return useContext(ActivityContext);
+}
+function useActivitySource() {
   const [states, setStates] = useState<
     Record<string, "running" | "waiting" | "failed">
   >({});
   const interactions = useRef(new Set<string>());
+  const waitingCalls = useRef(new Map<string, Set<string>>());
   useEffect(() => {
     let alive = true;
     const restore = (
@@ -13,11 +35,16 @@ export function useConversationActivity() {
     ) => {
       if (!alive) return;
       const restored: Record<string, "running" | "waiting" | "failed"> = {};
+      waitingCalls.current.clear();
       for (const run of runs) {
         if (run.status === "interrupted" || run.status === "failed")
           restored[run.sessionId] = "failed";
         else if (["starting", "running"].includes(run.status))
-          restored[run.sessionId] = "running";
+          restored[run.sessionId] = run.awaitingInput?.length
+            ? "waiting"
+            : "running";
+        if (run.awaitingInput?.length)
+          waitingCalls.current.set(run.sessionId, new Set(run.awaitingInput));
       }
       setStates(restored);
     };
@@ -46,20 +73,37 @@ export function useConversationActivity() {
           "run.cancelled",
           "tool.started",
           "tool.finished",
+          "run.input.wait",
         ].includes(event.type)
       )
         return;
       setStates((previous) => {
         const next = { ...previous };
-        if (event.type === "run.completed" || event.type === "run.cancelled")
+        if (event.type === "run.input.wait") {
+          const calls =
+            waitingCalls.current.get(event.sessionId) ?? new Set<string>();
+          if (event.waiting) calls.add(event.toolCallId);
+          else calls.delete(event.toolCallId);
+          waitingCalls.current.set(event.sessionId, calls);
+          next[event.sessionId] = calls.size ? "waiting" : "running";
+          return next;
+        }
+        if (event.type === "run.completed" || event.type === "run.cancelled") {
           delete next[event.sessionId];
-        else if (event.type === "run.failed") next[event.sessionId] = "failed";
-        else
+          waitingCalls.current.delete(event.sessionId);
+        } else if (event.type === "run.failed") {
+          waitingCalls.current.delete(event.sessionId);
+          next[event.sessionId] = "failed";
+        } else {
+          if (event.type === "run.started")
+            waitingCalls.current.delete(event.sessionId);
           next[event.sessionId] =
-            event.type === "tool.started" &&
-            interactions.current.has(event.call.name)
+            waitingCalls.current.get(event.sessionId)?.size ||
+            (event.type === "tool.started" &&
+              interactions.current.has(event.call.name))
               ? "waiting"
               : "running";
+        }
         return next;
       });
     });
@@ -96,6 +140,8 @@ export function useConversationActivity() {
   }, []);
   return {
     ...states,
-    ...Object.fromEntries([...approvals].map((id) => [id, "waiting" as const])),
+    ...Object.fromEntries(
+      [...approvals].map((id) => [id, "approval" as const]),
+    ),
   };
 }

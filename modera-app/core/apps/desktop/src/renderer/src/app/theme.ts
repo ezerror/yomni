@@ -273,6 +273,24 @@ export function readThemePreferences(): ThemePreferences {
       readPreference("theme") || "null",
     ) as Partial<ThemePreferences> | null;
     if (!stored) return defaultThemePreferences;
+    for (const value of [
+      stored.appearance,
+      stored.lightAppearance,
+      stored.darkAppearance,
+    ]) {
+      if (
+        value?.layout === "separated" &&
+        value.palette === "modera" &&
+        value.outerSpacing === 8 &&
+        value.panelGap === 12 &&
+        value.panelRadius === 18
+      ) {
+        value.layout = "connected";
+        value.outerSpacing = 0;
+        value.panelGap = 0;
+        value.panelRadius = 0;
+      }
+    }
     const legacyPreset = (
       Object.keys(appearancePresets) as AppearancePreset[]
     ).find(

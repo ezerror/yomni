@@ -147,3 +147,19 @@
   background: color-mix(in srgb, var(--mu-page) 94%, var(--mu-soft));
   color: var(--mu-ink);
 }
+
+.desktop-appearance[data-layout="connected"] .shell.mu-chat-app {
+  padding: 0;
+  gap: 0;
+  background: var(--mu-page);
+}
+.desktop-appearance[data-layout="connected"] .shell > .mu-chat-app-sidebar {
+  border-radius: 0;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+.desktop-appearance[data-layout="connected"] .shell > .mu-chat-app-main {
+  border: 0;
+  border-radius: 0;
+}

@@ -1,26 +1,56 @@
-import { useEffect, useState } from "react";
-import { Folder, FolderOpen, Pencil, Trash2 } from "lucide-react";
+import { conversationApi } from "../../app/conversation-api";
+import { useEffect, useState, useRef } from "react";
+import {
+  Folder,
+  FolderOpen,
+  Pencil,
+  X,
+  Settings,
+  SquarePen,
+  Archive,
+  EyeOff,
+  ListChecks,
+} from "lucide-react";
 import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
+import { ProjectPreview } from "./ProjectPreview";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
 import { projectApi } from "../../app/project-api";
 import { projectLabel } from "./project-label";
 
 export function ProjectRow({
+  unread,
   project,
   active,
   busy,
   perform,
   onSelect,
+  expanded,
+  onNew,
+  onManage,
 }: {
+  unread?: boolean;
   project: ProjectSnapshot["items"][number];
   active: boolean;
   busy: boolean;
   perform(action: () => Promise<void>): Promise<void>;
   onSelect?: ((id: string) => void) | undefined;
+  expanded?: boolean | undefined;
+  onNew?: ((id: string) => void) | undefined;
+  onManage?: ((action: "archive" | "hidden" | "select") => void) | undefined;
 }): React.JSX.Element {
   const { t } = useTranslation("core");
+  const host = useRef<HTMLDivElement>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const [preview, setPreview] = useState(false);
+  const closePreview = () => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setPreview(false), 140);
+  };
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -47,7 +77,17 @@ export function ProjectRow({
     void perform(() => window.modera.projects.reveal(project.id));
   const items: MenuItem[] = [
     {
+      label: t("project.rename"),
+      icon: Settings,
+      disabled: busy,
+      onSelect: () => {
+        setName(project.name);
+        setEditing(true);
+      },
+    },
+    {
       label: t("project.reveal"),
+      separatorBefore: true,
       icon: FolderOpen,
       disabled: busy,
       onSelect: reveal,
@@ -62,25 +102,54 @@ export function ProjectRow({
         ),
     })),
     {
-      label: t("project.rename"),
-      icon: Pencil,
+      label: t("navigation.archiveProjectChats"),
+      icon: Archive,
       disabled: busy,
       separatorBefore: true,
       onSelect: () => {
-        setName(project.name);
-        setEditing(true);
+        void perform(async () => {
+          const entries = await conversationApi.list(project.id);
+          for (const entry of entries)
+            if (!entry.archived && !entry.deletedAt)
+              await conversationApi.update(entry.id, {
+                archived: true,
+              });
+        });
       },
     },
     {
       label: t("project.remove"),
-      icon: Trash2,
+      icon: X,
+      separatorBefore: true,
       disabled: busy || project.source === "builtin",
       danger: true,
       onSelect: () => setRemoving(true),
     },
   ];
   return (
-    <div className="project-row-wrap">
+    <div
+      className="project-row-wrap"
+      ref={host}
+      onMouseEnter={() => {
+        clearTimeout(hoverTimer.current);
+        if (!editing && !menu)
+          hoverTimer.current = setTimeout(() => setPreview(true), 450);
+      }}
+      onMouseLeave={closePreview}
+    >
+      {preview && !menu && !editing && host.current && (
+        <ProjectPreview
+          project={project}
+          anchor={host.current}
+          onClose={closePreview}
+          onEnter={() => clearTimeout(hoverTimer.current)}
+          onEdit={() => {
+            setPreview(false);
+            setName(project.name);
+            setEditing(true);
+          }}
+        />
+      )}
       {editing ? (
         <div className={`project-row ${active ? "active" : ""}`}>
           <form
@@ -113,22 +182,55 @@ export function ProjectRow({
           className={`project-row ${active ? "active" : ""}`}
           items={items}
           label={t("project.actions")}
-          onOpenChange={setMenu}
+          onOpenChange={(open) => {
+            setMenu(open);
+            if (open) {
+              clearTimeout(hoverTimer.current);
+              setPreview(false);
+            }
+          }}
         >
           <button
             className="project-select"
 
             aria-current={active ? "true" : undefined}
             disabled={busy}
+            aria-expanded={expanded}
             onClick={() =>
               onSelect
                 ? onSelect(project.id)
                 : void perform(() => projectApi.select(project.id))
             }
           >
-            {active ? <FolderOpen size={15} /> : <Folder size={15} />}
+            {(expanded ?? active) ? (
+              <FolderOpen size={16} />
+            ) : (
+              <Folder size={16} />
+            )}
             <span>{projectLabel(project, t)}</span>
           </button>
+          {unread && (
+            <span
+              className="conversation-unread-dot project-unread-marker"
+              aria-label={t("conversations.unread")}
+            />
+          )}
+          {onNew && (
+            <button
+              type="button"
+              className="project-new"
+              disabled={busy}
+              aria-label={t("navigation.newInProject", {
+                project: projectLabel(project, t),
+              })}
+              title={t("navigation.newInProject", {
+                project: projectLabel(project, t),
+              })}
+              onClick={() => onNew(project.id)}
+            >
+              <SquarePen size={15} />
+            </button>
+          )}
         </Menu>
       )}
       {removing && (

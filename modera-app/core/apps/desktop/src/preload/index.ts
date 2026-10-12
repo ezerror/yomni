@@ -22,8 +22,10 @@ const api: DesktopApi = {
     preferences: (value) =>
       ipcRenderer.invoke("notifications:preferences", value),
     context: (value) => ipcRenderer.invoke("notifications:context", value),
-    center: (open) => ipcRenderer.invoke("notifications:center", open),
-    preview: (open) => ipcRenderer.invoke("notifications:preview", open),
+    center: (open, anchor) =>
+      ipcRenderer.invoke("notifications:center", open, anchor),
+    preview: (open, anchor) =>
+      ipcRenderer.invoke("notifications:preview", open, anchor),
     settings: () => ipcRenderer.invoke("notifications:settings"),
     fitBanner: (height) =>
       ipcRenderer.invoke("notifications:fit-banner", height),

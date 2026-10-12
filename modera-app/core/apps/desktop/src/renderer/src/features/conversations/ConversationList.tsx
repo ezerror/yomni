@@ -1,3 +1,14 @@
+import {
+  useConversationUnread,
+  setConversationUnread,
+  useConversationSelection,
+  conversationSelectionAnchor,
+  conversationSelectionAnchorElement,
+  setConversationSelectionAnchor,
+} from "./conversation-read-state";
+import { Menu, type MenuItem } from "@modera/ui";
+import { Pin, PinOff, Eye, Archive } from "lucide-react";
+import { SidebarReveal } from "@modera/ui";
 import { useConversationActivity } from "./useConversationActivity";
 import { useBackgroundTasks } from "./BackgroundTasks";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +29,19 @@ import {
 import "./conversations.css";
 
 export interface ConversationListProps {
+  readonly allItems?: readonly ConversationSummary[] | undefined;
+  readonly layout?: string | undefined;
+  readonly onLayout?: ((value: string) => void) | undefined;
+  readonly onNew?: (() => void) | undefined;
+  readonly showProjectChats?: boolean | undefined;
+  readonly onShowProjectChats?: (() => void) | undefined;
+  readonly flat?: boolean | undefined;
+  readonly scrollActive?: boolean | undefined;
+  readonly onAttention?: ((id: SessionId) => void) | undefined;
+  readonly managementRequest?:
+    { action: "archive" | "hidden" | "select"; key: number } | undefined;
+  readonly compact?: boolean | undefined;
+  readonly initialLimit?: number | undefined;
   readonly scopeKey?: string | undefined;
   readonly resetKey?: number | undefined;
   readonly scopeDescription?: string | undefined;
@@ -36,6 +60,18 @@ export interface ConversationListProps {
 }
 
 export function ConversationList({
+  allItems,
+  layout,
+  onLayout,
+  onNew,
+  showProjectChats,
+  onShowProjectChats,
+  flat = false,
+  scrollActive = true,
+  onAttention,
+  managementRequest,
+  compact = false,
+  initialLimit = 20,
   scopeKey,
   resetKey,
   scopeDescription,
@@ -43,15 +79,66 @@ export function ConversationList({
   scopeLabel,
   items,
   activeId,
-  archived,
-  onArchiveView,
+  archived: archivedView,
+  onArchiveView: onArchiveViewChange,
   onSelect,
   onUpdate,
   onDelete,
 }: ConversationListProps): React.JSX.Element {
+  const unread = useConversationUnread();
   const activity = useConversationActivity();
   const background = useBackgroundTasks();
   const { t } = useTranslation("core");
+  const preferenceKey = "modera.sidebar.order." + (scopeKey ?? "default");
+  const [sortMode, setSortMode] = useState(
+    () =>
+      (compact || scopeKey === "recent-work"
+        ? localStorage.getItem("modera.sidebar.project-sort")
+        : localStorage.getItem(preferenceKey + ".mode")) ?? "recent",
+  );
+  const [manualOrder, setManualOrder] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(
+        localStorage.getItem(preferenceKey) ?? "[]",
+      );
+      return Array.isArray(saved)
+        ? saved.filter((id): id is string => typeof id === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const dragged = useRef<SessionId | undefined>(undefined);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    if (!compact && scopeKey !== "recent-work") return;
+    const apply = (event: Event) => {
+      const mode = (event as CustomEvent<string>).detail;
+      setSortMode(mode);
+      localStorage.setItem(preferenceKey + ".mode", mode);
+    };
+    window.addEventListener("modera:sidebar-project-sort", apply);
+    return () =>
+      window.removeEventListener("modera:sidebar-project-sort", apply);
+  }, [compact, preferenceKey, scopeKey]);
+  useEffect(() => {
+    if (sortMode !== "manual") return;
+    const ids = items
+      .filter((item) => !item.hidden && !item.archived && !item.deletedAt)
+      .slice()
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((item) => item.id);
+    setManualOrder((previous) => {
+      const additions = ids.filter((id) => !previous.includes(id));
+      if (!additions.length) return previous;
+      const next = [...previous, ...additions];
+      localStorage.setItem(preferenceKey, JSON.stringify(next));
+      return next;
+    });
+  }, [items, sortMode, preferenceKey]);
+  const [treeArchived, setTreeArchived] = useState(false);
+  const archived = compact ? treeArchived : archivedView;
+  const onArchiveView = compact ? setTreeArchived : onArchiveViewChange;
   const [now, setNow] = useState(() => new Date());
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -59,40 +146,71 @@ export function ConversationList({
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<SessionId | null>(null);
   const [selecting, setSelecting] = useState(false);
+  const requestedSelection = useRef(false);
   const [showHidden, setShowHidden] = useState(false);
-  const [selected, setSelected] = useState<Set<SessionId>>(new Set());
+  const [selected, setSelected] = useConversationSelection();
   const [deleting, setDeleting] = useState<SessionId[] | null>(null);
-  const [limit, setLimit] = useState(20);
+  const [limit, setLimit] = useState(initialLimit);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
+    requestedSelection.current = false;
+  }, [scopeKey, resetKey]);
+  useEffect(() => {
     setSelected(new Set());
-    setSelecting(false);
+    setSelecting(requestedSelection.current);
     setEditing(null);
     setError("");
-    setLimit(20);
+    setLimit(initialLimit);
     if (listRef.current) listRef.current.scrollTop = 0;
-  }, [archived, showHidden, scopeKey, resetKey]);
+  }, [archived, showHidden, scopeKey, resetKey, initialLimit]);
   useEffect(() => {
     setShowHidden(false);
   }, [scopeKey, resetKey]);
-  const groups = groupConversations(
-    items.filter((item) =>
-      showHidden ? item.hidden === true : item.hidden !== true,
-    ),
+  useEffect(() => {
+    if (!managementRequest) return;
+    requestedSelection.current = managementRequest.action === "select";
+    setTreeArchived(managementRequest.action === "archive");
+    setShowHidden(managementRequest.action === "hidden");
+    setSelecting(managementRequest.action === "select");
+  }, [managementRequest]);
+  const calendarGroups = groupConversations(
+    items.filter((item) => !item.archived && !item.hidden && !item.deletedAt),
     archived,
     now,
   );
+  const groups =
+    (flat || compact) && calendarGroups.length
+      ? [
+          {
+            key: "today" as const,
+            items: calendarGroups
+              .flatMap((group) => group.items)
+              .sort(
+                (a, b) =>
+                  (sortMode === "manual"
+                    ? (manualOrder.indexOf(a.id) < 0
+                        ? 99999
+                        : manualOrder.indexOf(a.id)) -
+                      (manualOrder.indexOf(b.id) < 0
+                        ? 99999
+                        : manualOrder.indexOf(b.id))
+                    : b.updatedAt.localeCompare(a.updatedAt)) ||
+                  a.id.localeCompare(b.id),
+              ),
+          },
+        ]
+      : calendarGroups;
   const activePosition = groups
     .filter((group) => group.key !== "pinned")
     .flatMap((group) => group.items)
     .findIndex((item) => item.id === activeId);
   useEffect(() => {
-    if (activePosition >= 20)
+    if (activePosition >= initialLimit)
       setLimit((value) => Math.max(value, activePosition + 1));
-  }, [activePosition, activeId, scopeKey, resetKey]);
+  }, [activePosition, activeId, scopeKey, resetKey, initialLimit]);
   let remaining = limit;
   const displayedGroups = groups
     .map((group) => {
@@ -108,16 +226,21 @@ export function ConversationList({
   const visibleIds = displayedGroups.flatMap((group) =>
     group.items.map((item) => item.id),
   );
-  const selectedIds = visibleIds.filter((id) => selected.has(id));
+  const selectedIds = [...selected].filter((id) =>
+    (allItems ?? items).some(
+      (item) =>
+        item.id === id && !item.archived && !item.hidden && !item.deletedAt,
+    ),
+  );
   useEffect(() => {
-    if (!activeId) return;
+    if (!activeId || !scrollActive) return;
     const frame = window.requestAnimationFrame(() => {
       listRef.current
         ?.querySelector<HTMLElement>("[aria-current='page']")
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [activeId, visibleIds.length, scopeKey]);
+  }, [activeId, visibleIds.length, scopeKey, scrollActive]);
   function toggle(ids: readonly SessionId[]): void {
     if (locked.current) return;
     setSelected((previous) => {
@@ -182,6 +305,10 @@ export function ConversationList({
     );
   }
   function act(item: ConversationSummary, action: ConversationAction): void {
+    if (action === "read") {
+      setConversationUnread([item.id], !unread.has(item.id));
+      return;
+    }
     if (action === "hide") {
       void onUpdate(item.id, { hidden: !item.hidden }).catch((cause) =>
         setError(String(cause)),
@@ -196,109 +323,316 @@ export function ConversationList({
   }
   return (
     <>
-      <ChatSidebarSection>
-        <ConversationListToolbar
-          scopeDescription={scopeDescription}
-          scopeLabel={scopeLabel}
-          archived={archived}
-          showHidden={showHidden}
-          selecting={selecting}
-          count={selectedIds.length}
-          allSelected={
-            visibleIds.length > 0 && selectedIds.length === visibleIds.length
-          }
-          busy={busy}
-          onArchiveView={() => onArchiveView(!archived)}
-          onHiddenView={() => setShowHidden((value) => !value)}
-          onSelectMode={() => {
-            setEditing(null);
-            setSelected(new Set());
-            setSelecting(!selecting);
-          }}
-          onSelectAll={() => toggle(visibleIds)}
-          onAction={(action) => batch(selectedIds, action)}
-        />
-        <nav
-          ref={listRef}
-          className="conversation-list"
-          aria-label={t(
-            archived ? "conversations.archived" : "navigation.conversations",
-          )}
-        >
-          {displayedGroups.map((group) => (
-            <section
-              key={group.key}
-              className="conversation-group"
-              aria-label={t(`conversations.${group.key}`)}
-            >
-              <h3>
-                {selecting && (
-                  <input
-                    type="checkbox"
-                    disabled={busy}
-                    checked={group.items.every((item) => selected.has(item.id))}
-                    aria-label={t("conversations.selectGroup", {
-                      group: t(`conversations.${group.key}`),
-                    })}
-                    onChange={() => toggle(group.items.map((item) => item.id))}
-                  />
+      <ChatSidebarSection
+        className={compact ? "conversation-tree-list" : undefined}
+      >
+        {(!compact || archived || showHidden || selecting) && (
+          <ConversationListToolbar
+            layout={layout}
+            onLayout={onLayout}
+            onNew={onNew}
+            showProjectChats={showProjectChats}
+            onShowProjectChats={onShowProjectChats}
+            sortMode={sortMode}
+            onSort={(mode) => {
+              setSortMode(mode);
+              localStorage.setItem(preferenceKey + ".mode", mode);
+              if (scopeKey === "recent-work") {
+                localStorage.setItem("modera.sidebar.project-sort", mode);
+                window.dispatchEvent(
+                  new CustomEvent("modera:sidebar-project-sort", {
+                    detail: mode,
+                  }),
+                );
+              }
+              if (mode === "manual" && !manualOrder.length) {
+                const ids = groups.flatMap((group) =>
+                  group.items.map((item) => item.id),
+                );
+                setManualOrder(ids);
+                localStorage.setItem(preferenceKey, JSON.stringify(ids));
+              }
+            }}
+            unread={
+              collapsed &&
+              items.some(
+                (item) =>
+                  unread.has(item.id) &&
+                  !item.archived &&
+                  !item.hidden &&
+                  !item.deletedAt,
+              )
+            }
+            collapsed={flat ? collapsed : undefined}
+            onToggle={() => setCollapsed((value) => !value)}
+            pinnedScope={scopeKey === "personal"}
+            scopeDescription={scopeDescription}
+            scopeLabel={scopeLabel}
+            archived={archived}
+            showHidden={showHidden}
+            selecting={selecting}
+            count={selectedIds.length}
+            allSelected={
+              visibleIds.length > 0 && selectedIds.length === visibleIds.length
+            }
+            busy={busy}
+            onArchiveView={() => {
+              requestedSelection.current = false;
+              onArchiveView(!archived);
+            }}
+            onHiddenView={() => {
+              requestedSelection.current = false;
+              setShowHidden((value) => !value);
+            }}
+            onSelectMode={() => {
+              requestedSelection.current = false;
+              setEditing(null);
+              setSelected(new Set());
+              setSelecting(!selecting);
+            }}
+            onSelectAll={() => toggle(visibleIds)}
+            onAction={(action) => batch(selectedIds, action)}
+          />
+        )}
+        <SidebarReveal open={!(flat && collapsed)}>
+          <nav
+            ref={listRef}
+            className="conversation-list"
+            aria-label={t(
+              archived ? "conversations.archived" : "navigation.conversations",
+            )}
+          >
+            {displayedGroups.map((group) => (
+              <section
+                key={group.key}
+                className="conversation-group"
+                aria-label={t(`conversations.${group.key}`)}
+              >
+                {!compact && !flat && (
+                  <h3>
+                    {selecting && (
+                      <input
+                        type="checkbox"
+                        disabled={busy}
+                        checked={group.items.every((item) =>
+                          selected.has(item.id),
+                        )}
+                        aria-label={t("conversations.selectGroup", {
+                          group: t(`conversations.${group.key}`),
+                        })}
+                        onChange={() =>
+                          toggle(group.items.map((item) => item.id))
+                        }
+                      />
+                    )}
+                    {t(`conversations.${group.key}`)}
+                  </h3>
                 )}
-                {t(`conversations.${group.key}`)}
-              </h3>
-              {group.items.map((item) => (
-                <ConversationRow
-                  projectLabel={projectLabels?.[item.projectId]}
-                  key={item.id}
-                  item={item}
-                  activity={activity[item.id]}
-                  background={background.tasks.filter(
-                    (task) => task.sessionId === item.id,
-                  )}
-                  backgroundFailures={background.failures.filter(
-                    (failure) => failure.sessionId === item.id,
-                  )}
-                  onDismissBackgroundFailure={background.dismiss}
-                  active={activeId === item.id}
-                  busy={busy}
-                  selecting={selecting}
-                  selected={selected.has(item.id)}
-                  editing={editing === item.id}
-                  onRename={(title) => onUpdate(item.id, { title })}
-                  onEndEdit={() =>
-                    setEditing((current) =>
-                      current === item.id ? null : current,
-                    )
-                  }
-                  onSelect={() =>
-                    selecting ? toggle([item.id]) : onSelect(item.id)
-                  }
-                  onAction={(action) => act(item, action)}
-                />
-              ))}
-            </section>
-          ))}
-          {hasMore && (
-            <button
-              type="button"
-              className="conversation-list-more"
-              onClick={() => setLimit((value) => value + 20)}
-            >
-              {t("conversations.showMore")}
-            </button>
-          )}
-          {!groups.length && (
-            <p className="conversation-empty">
-              {t(
-                archived ? "conversations.emptyArchive" : "conversations.empty",
-              )}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="run-error">
-              {error}
-            </p>
-          )}
-        </nav>
+                {group.items.map((item) => (
+                  <div
+                    className="conversation-sort-item"
+                    key={item.id}
+                    draggable={sortMode === "manual"}
+                    onDragStart={() => {
+                      dragged.current = item.id;
+                    }}
+                    onDragOver={(event) => {
+                      if (sortMode === "manual") event.preventDefault();
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const source = dragged.current;
+                      if (!source || source === item.id) return;
+                      const current = groups.flatMap((value) =>
+                        value.items.map((entry) => entry.id),
+                      );
+                      const target = current.indexOf(item.id);
+                      const ids = current.filter((id) => id !== source);
+                      ids.splice(target, 0, source);
+                      setManualOrder(ids);
+                      localStorage.setItem(preferenceKey, JSON.stringify(ids));
+                      dragged.current = undefined;
+                    }}
+                  >
+                    <ConversationRow
+                      projectLabel={projectLabels?.[item.projectId]}
+                      key={item.id}
+                      item={item}
+                      activity={activity[item.id]}
+                      background={background.tasks.filter(
+                        (task) => task.sessionId === item.id,
+                      )}
+                      backgroundFailures={background.failures.filter(
+                        (failure) => failure.sessionId === item.id,
+                      )}
+                      onDismissBackgroundFailure={background.dismiss}
+                      active={activeId === item.id}
+                      busy={busy}
+                      unread={unread.has(item.id)}
+                      selecting={false}
+                      selected={selected.has(item.id)}
+                      editing={editing === item.id}
+                      onRename={(title) => onUpdate(item.id, { title })}
+                      onEndEdit={() =>
+                        setEditing((current) =>
+                          current === item.id ? null : current,
+                        )
+                      }
+                      onSelect={(event) => {
+                        if (event.shiftKey) {
+                          const rangeButtons = [
+                            ...document.querySelectorAll<HTMLButtonElement>(
+                              ".app-sidebar [data-sidebar-session]",
+                            ),
+                          ].filter(
+                            (button) =>
+                              button.checkVisibility() &&
+                              !button.closest("[inert]"),
+                          );
+                          const target = rangeButtons.indexOf(
+                            event.currentTarget,
+                          );
+                          const elementAnchor =
+                            conversationSelectionAnchorElement
+                              ? rangeButtons.indexOf(
+                                  conversationSelectionAnchorElement,
+                                )
+                              : -1;
+                          const idAnchor = rangeButtons.findIndex(
+                            (button) =>
+                              button.dataset.sidebarSession ===
+                              (conversationSelectionAnchor ?? activeId),
+                          );
+                          const anchor =
+                            elementAnchor >= 0
+                              ? elementAnchor
+                              : idAnchor >= 0
+                                ? idAnchor
+                                : target;
+                          setSelected(
+                            new Set(
+                              rangeButtons
+                                .slice(
+                                  Math.min(anchor, target),
+                                  Math.max(anchor, target) + 1,
+                                )
+                                .map(
+                                  (button) =>
+                                    button.dataset.sidebarSession as SessionId,
+                                ),
+                            ),
+                          );
+                          return;
+                        }
+                        if (event.ctrlKey || event.metaKey) {
+                          setConversationSelectionAnchor(
+                            item.id,
+                            event.currentTarget,
+                          );
+                          toggle([item.id]);
+                          return;
+                        }
+                        setConversationSelectionAnchor(
+                          item.id,
+                          event.currentTarget,
+                        );
+                        setSelected(new Set());
+                        setConversationUnread([item.id], false);
+                        if (
+                          onAttention &&
+                          (activity[item.id] === "waiting" ||
+                            activity[item.id] === "approval")
+                        )
+                          onAttention(item.id);
+                        else onSelect(item.id);
+                      }}
+                      menuItems={
+                        selected.has(item.id) && selectedIds.length > 1
+                          ? [
+                              {
+                                label: t(
+                                  selectedIds.every(
+                                    (id) =>
+                                      (allItems ?? items).find(
+                                        (entry) => entry.id === id,
+                                      )?.pinned,
+                                  )
+                                    ? "conversations.unpin"
+                                    : "conversations.pin",
+                                ),
+                                icon: Pin,
+                                onSelect: () =>
+                                  batch(
+                                    selectedIds,
+                                    selectedIds.every(
+                                      (id) =>
+                                        (allItems ?? items).find(
+                                          (entry) => entry.id === id,
+                                        )?.pinned,
+                                    )
+                                      ? "unpin"
+                                      : "pin",
+                                  ),
+                              },
+                              {
+                                label: t(
+                                  selectedIds.every((id) => unread.has(id))
+                                    ? "conversations.markRead"
+                                    : "conversations.markUnread",
+                                ),
+                                icon: Eye,
+                                onSelect: () => {
+                                  setConversationUnread(
+                                    selectedIds,
+                                    !selectedIds.every((id) => unread.has(id)),
+                                  );
+                                  setSelected(new Set());
+                                },
+                              },
+                              {
+                                label: t("conversations.archive"),
+                                icon: Archive,
+                                separatorBefore: true,
+                                onSelect: () => batch(selectedIds, "archive"),
+                              },
+                            ]
+                          : undefined
+                      }
+                      onAction={(action) => act(item, action)}
+                    />
+                  </div>
+                ))}
+              </section>
+            ))}
+            {hasMore && (
+              <button
+                type="button"
+                className="conversation-list-more"
+                onClick={() => setLimit((value) => value + 20)}
+              >
+                {t(
+                  compact
+                    ? "navigation.expandThreads"
+                    : "conversations.showMore",
+                )}
+              </button>
+            )}
+            {!groups.length && (
+              <p className="conversation-empty">
+                {t(
+                  archived
+                    ? "conversations.emptyArchive"
+                    : "conversations.empty",
+                )}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="run-error">
+                {error}
+              </p>
+            )}
+          </nav>
+        </SidebarReveal>
       </ChatSidebarSection>
       {deleting && (
         <ConversationDeleteDialog

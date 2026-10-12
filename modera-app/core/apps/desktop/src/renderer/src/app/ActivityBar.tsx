@@ -21,13 +21,17 @@ export function workbenchTitle(item: PluginUiDescriptor, language: string) {
     : item.id;
 }
 export function ActivityBar({
+  hasUnread = false,
   items,
   active,
   onHome,
   onSettings,
   onPlugins,
   onWorkbench,
+  showNotifications = true,
 }: {
+  hasUnread?: boolean;
+  showNotifications?: boolean;
   items: readonly PluginUiDescriptor[];
   active: string;
   onHome(): void;
@@ -52,7 +56,15 @@ export function ActivityBar({
             aria-current={active === "home" ? "page" : undefined}
             onClick={onHome}
           >
-            <Home size={21} />
+            <Home size={18} />
+            {hasUnread && (
+              <span
+                className="conversation-unread-dot activity-unread-dot"
+                aria-label={t("conversations.unread", {
+                  defaultValue: "有未读对话",
+                })}
+              />
+            )}
           </button>
         </Tooltip>
         {items.map((item) => {
@@ -74,7 +86,7 @@ export function ActivityBar({
                 aria-current={active === item.id ? "page" : undefined}
                 onClick={() => onWorkbench(item.id)}
               >
-                <Icon size={21} />
+                <Icon size={18} />
               </button>
             </Tooltip>
           );
@@ -86,12 +98,12 @@ export function ActivityBar({
             aria-current={active === "plugins" ? "page" : undefined}
             onClick={onPlugins}
           >
-            <Blocks size={21} />
+            <Blocks size={18} />
           </button>
         </Tooltip>
       </div>
       <div className="activity-bar-footer">
-        <NotificationEntry />
+        {showNotifications && <NotificationEntry />}
         <Tooltip content={t("navigation.settings")} side="right">
           <button
             type="button"
@@ -99,7 +111,7 @@ export function ActivityBar({
             aria-current={active === "settings" ? "page" : undefined}
             onClick={onSettings}
           >
-            <Settings size={21} />
+            <Settings size={18} />
           </button>
         </Tooltip>
       </div>

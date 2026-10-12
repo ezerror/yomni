@@ -88,7 +88,7 @@ export function CommandPalette({
     let alive = true;
     const refresh = () => {
       void window.modera.plugins
-        .commandList(projectId)
+        .commandList(projectId, sessionId || undefined)
         .then((items) => {
           if (alive) setPluginCommands(items);
         })
@@ -102,7 +102,7 @@ export function CommandPalette({
       alive = false;
       unsubscribe();
     };
-  }, [open, projectId]);
+  }, [open, projectId, sessionId]);
   useEffect(() => {
     if (!open) return;
     const version = ++searchVersion.current;

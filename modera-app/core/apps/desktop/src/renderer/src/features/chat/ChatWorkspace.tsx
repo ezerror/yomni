@@ -30,6 +30,7 @@ import {
   ChatMessageList,
   MessageScroller,
   ChatTopbar,
+  Tooltip,
   ChatToolbarButton,
 } from "@modera/ui";
 import { createPortal } from "react-dom";
@@ -67,6 +68,7 @@ import { ToolApprovals } from "./ToolApprovals";
 import { ConversationMessages } from "./ConversationMessages";
 import { MessageBookmarkList } from "./MessageBookmarkList";
 import {
+  Folder,
   MessagesSquare,
   PanelRight,
   Sparkles,
@@ -107,6 +109,8 @@ import {
 } from "../../app/composer-draft-store";
 
 interface Props {
+  readonly projectName?: string | undefined;
+  readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
     import("@modera/contracts").PluginUiDescriptor | undefined;
   readonly workbenchBusy?: boolean;
@@ -153,6 +157,7 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  projectName,
   workbenchView,
   workbenchBusy = false,
   onOpenConversation,
@@ -164,6 +169,7 @@ export function ChatWorkspace({
   projectId,
   projectSelector,
   sourceTarget,
+  attentionTarget,
   streams,
   selection: selectedModel,
   onSelection,
@@ -1142,6 +1148,38 @@ export function ChatWorkspace({
     target.scrollIntoView({ block: "center" });
     target.focus({ preventScroll: true });
   }, [sourceTarget, conversation?.id]);
+
+  useEffect(() => {
+    if (!attentionTarget || attentionTarget.sessionId !== conversation?.id)
+      return;
+    const root = messagesRef.current?.closest(".workspace");
+    if (!root) return;
+    const focusPending = () => {
+      const target = root.querySelector<HTMLElement>(
+        ".mu-agent-tool-approval, .mu-question-interaction[data-status='waiting']",
+      );
+      if (!target) return false;
+      readingHistory.current = true;
+      stickToBottom.current = false;
+      target.scrollIntoView({ block: "center" });
+      const control = target.querySelector<HTMLElement>(
+        "button:not(:disabled), input:not(:disabled), textarea:not(:disabled)",
+      );
+      control?.focus({ preventScroll: true });
+      return true;
+    };
+    if (focusPending()) return;
+    scrollToPending();
+    const observer = new MutationObserver(() => {
+      if (focusPending()) observer.disconnect();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    const timeout = window.setTimeout(() => observer.disconnect(), 8000);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timeout);
+    };
+  }, [attentionTarget, conversation?.id]);
 
   const cumulative = useMemo(
     () => conversationMetrics(conversation),
@@ -2211,6 +2249,20 @@ export function ChatWorkspace({
     >
       <ChatTopbar
         className="topbar"
+        titleIcon={
+          conversation &&
+          conversation.projectId !== "independent" &&
+          !workbenchView ? (
+            <Tooltip content={projectName ?? projectId}>
+              <span
+                className="conversation-project-icon"
+                aria-label={projectName ?? projectId}
+              >
+                <Folder size={15} />
+              </span>
+            </Tooltip>
+          ) : undefined
+        }
         title={
           workbenchView?.workbench
             ? localizeMetadata(workbenchView.workbench, i18n.language).title

@@ -704,6 +704,83 @@
   object-fit: cover;
 }
 
+.message-actions {
+  gap: 4px;
+}
+.message-actions > button,
+.message-actions > span > button,
+.message-actions button:not(.message-actions-menu button),
+.message-actions-more > summary {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+.message-actions-menu.mu-menu-surface {
+  width: min(208px, calc(100vw - 16px));
+  box-shadow: var(--mu-menu-shadow);
+  background: color-mix(in srgb, var(--mu-page) 88%, transparent);
+  padding: 4px;
+  border-radius: 12px;
+}
+.message-actions-menu.mu-menu-surface button {
+  min-height: 28px;
+  padding: 5px 9px;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  border-radius: 7px;
+}
+.message-actions-menu.mu-menu-surface .message-menu-group {
+  padding: 0;
+}
+.message-actions-menu.mu-menu-surface
+  .message-menu-group
+  + .message-menu-group {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-color: color-mix(in srgb, var(--mu-line) 65%, transparent);
+}
+
+.message-actions > button:hover,
+.message-actions > span > button:hover,
+.message-actions-more > summary:hover,
+.message-actions-more[open] > summary {
+  background: transparent;
+  color: var(--mu-ink);
+}
+
+.message-row {
+  margin-bottom: 20px;
+  font-family: var(--font-ui-family);
+  font-size: 14px;
+}
+.message-row .message-content {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.message-row.user[data-variant="bubble"] .message-content {
+  border: 0;
+  border-radius: 18px;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page));
+  line-height: 20px;
+}
+.messages {
+  mask-image: linear-gradient(to bottom, transparent, #000 28px);
+}
+.conversation-project-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--mu-muted);
+}
+.mu-chat-topbar-title {
+  gap: 8px;
+}
+
 .markdown-mermaid {
   padding: 16px;
   overflow-x: auto;

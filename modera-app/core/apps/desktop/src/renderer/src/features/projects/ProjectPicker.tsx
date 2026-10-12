@@ -1,9 +1,20 @@
-import { useRef, useState } from "react";
-import { Plus, FolderPlus, FolderOpen } from "lucide-react";
+import { useConversationUnread } from "../conversations/conversation-read-state";
+import { SidebarReveal } from "@modera/ui";
+import { useSidebarLayout } from "../../app/sidebar-preferences";
+import { useEffect, useRef, useState } from "react";
+import {
+  Plus,
+  FolderPlus,
+  FolderOpen,
+  PanelLeft,
+  List,
+  ArrowDownUp,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
 import {
   AnimatedSidebarGroup,
+  Menu,
   MenuAction,
   MenuPanel,
   PopoverMorph,
@@ -12,6 +23,15 @@ import { ProjectRow } from "./ProjectRow";
 import "./projects.css";
 
 interface Props {
+  conversations?: readonly import("@modera/contracts").ConversationSummary[];
+  revealKey?: number | undefined;
+  renderConversations?:
+    | ((
+        id: string,
+        request?: { action: "archive" | "hidden" | "select"; key: number },
+      ) => React.ReactNode)
+    | undefined;
+  onNew?: ((id: string) => void) | undefined;
   selectedProject?: string | undefined;
   onSelectProject?: ((id: string) => void) | undefined;
   snapshot: ProjectSnapshot;
@@ -21,6 +41,10 @@ interface Props {
   onProjectAdded?: ((id: string) => void) | undefined;
 }
 export function ProjectPicker({
+  conversations = [],
+  revealKey,
+  renderConversations,
+  onNew,
   selectedProject,
   onSelectProject,
   snapshot,
@@ -29,11 +53,42 @@ export function ProjectPicker({
   perform,
   onProjectAdded,
 }: Props): React.JSX.Element {
+  const unread = useConversationUnread();
+  const unreadProjects = new Set(
+    conversations
+      .filter(
+        (item) =>
+          unread.has(item.id) &&
+          !item.archived &&
+          !item.hidden &&
+          !item.deletedAt,
+      )
+      .map((item) => item.projectId),
+  );
   const { t } = useTranslation("core");
+  const [layout, setLayout] = useSidebarLayout();
+  const [sort, setSort] = useState(
+    () => localStorage.getItem("modera.sidebar.project-sort") ?? "recent",
+  );
+  useEffect(() => {
+    const sync = (event: Event) =>
+      setSort((event as CustomEvent<string>).detail);
+    window.addEventListener("modera:sidebar-project-sort", sync);
+    return () =>
+      window.removeEventListener("modera:sidebar-project-sort", sync);
+  }, []);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [management, setManagement] = useState<
+    Record<string, { action: "archive" | "hidden" | "select"; key: number }>
+  >({});
+  useEffect(() => {
+    if (selectedProject)
+      setExpanded((value) => new Set([...value, selectedProject]));
+  }, [selectedProject, revealKey]);
   const anchor = useRef<HTMLButtonElement>(null);
   const preview = snapshot.items.slice(0, 3);
   const selected = snapshot.items.find((item) => item.id === selectedProject);
@@ -54,9 +109,87 @@ export function ProjectPicker({
     <>
       <AnimatedSidebarGroup
         className="project-picker"
+        collapsible
+        unread={unreadProjects.size > 0}
         label={t("project.title")}
         actions={
           <>
+            <Menu
+              className="project-group-menu"
+              label={t("project.actions")}
+              items={[
+                {
+                  label: t("navigation.organizeSidebar"),
+                  icon: PanelLeft,
+                  children: [
+                    {
+                      label: t("navigation.byProject"),
+                      icon: FolderOpen,
+                      checked: layout === "projects",
+                      onSelect: () => {
+                        setLayout("projects");
+                        localStorage.setItem(
+                          "modera.sidebar.project-layout",
+                          "projects",
+                        );
+                      },
+                    },
+                    {
+                      label: t("navigation.merged"),
+                      icon: List,
+                      checked: layout === "merged",
+                      onSelect: () => {
+                        setLayout("merged");
+                        localStorage.setItem(
+                          "modera.sidebar.project-layout",
+                          "merged",
+                        );
+                      },
+                    },
+                  ],
+                },
+                {
+                  label: t("navigation.chatSort"),
+                  icon: ArrowDownUp,
+                  children: [
+                    {
+                      label: t("navigation.recentSort"),
+                      checked: sort === "recent",
+                      onSelect: () => {
+                        setSort("recent");
+                        localStorage.setItem(
+                          "modera.sidebar.project-sort",
+                          "recent",
+                        );
+                        window.dispatchEvent(
+                          new CustomEvent("modera:sidebar-project-sort", {
+                            detail: "recent",
+                          }),
+                        );
+                      },
+                    },
+                    {
+                      label: t("navigation.manualSort"),
+                      checked: sort === "manual",
+                      onSelect: () => {
+                        setSort("manual");
+                        localStorage.setItem(
+                          "modera.sidebar.project-sort",
+                          "manual",
+                        );
+                        window.dispatchEvent(
+                          new CustomEvent("modera:sidebar-project-sort", {
+                            detail: "manual",
+                          }),
+                        );
+                      },
+                    },
+                  ],
+                },
+              ]}
+            >
+              <span />
+            </Menu>
             <button
               type="button"
               className="mu-chat-toolbar-button"
@@ -75,17 +208,65 @@ export function ProjectPicker({
       >
         <div className="project-list" id="sidebar-projects">
           {visibleProjects.map((project) => (
-            <ProjectRow
+            <div
               key={project.id}
-              project={project}
-              active={
-                project.id ===
-                (onSelectProject ? selectedProject : snapshot.activeId)
-              }
-              onSelect={onSelectProject}
-              busy={busy}
-              perform={perform}
-            />
+              className="project-tree"
+              data-project-id={project.id}
+            >
+              <ProjectRow
+                unread={
+                  !expanded.has(project.id) && unreadProjects.has(project.id)
+                }
+                onManage={
+                  renderConversations
+                    ? (action) => {
+                        setExpanded((value) => new Set([...value, project.id]));
+                        setManagement((value) => ({
+                          ...value,
+                          [project.id]: { action, key: Date.now() },
+                        }));
+                      }
+                    : undefined
+                }
+                project={project}
+                active={
+                  project.id ===
+                  (onSelectProject ? selectedProject : snapshot.activeId)
+                }
+                expanded={
+                  renderConversations ? expanded.has(project.id) : undefined
+                }
+                onNew={
+                  onNew
+                    ? (id) => {
+                        setExpanded((value) => new Set([...value, id]));
+                        onNew(id);
+                      }
+                    : undefined
+                }
+                onSelect={
+                  renderConversations
+                    ? (id) =>
+                        setExpanded((value) => {
+                          const next = new Set(value);
+                          if (next.has(id)) next.delete(id);
+                          else next.add(id);
+                          return next;
+                        })
+                    : onSelectProject
+                }
+                busy={busy}
+                perform={perform}
+              />
+              {renderConversations && (
+                <SidebarReveal
+                  open={layout === "projects" && expanded.has(project.id)}
+                  className="project-conversations"
+                >
+                  {renderConversations(project.id, management[project.id])}
+                </SidebarReveal>
+              )}
+            </div>
           ))}
         </div>
         {snapshot.items.length > 3 && (

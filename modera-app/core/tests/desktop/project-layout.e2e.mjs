@@ -39,9 +39,9 @@ try {
     .fill("Sample");
   await page.locator(".project-picker form button").click();
   await expect(page.locator(".project-select")).toHaveCount(2);
-  await expect(page.locator(".conversation-list-heading h2")).toHaveText(
-    "Sample",
-  );
+  await expect(
+    page.locator(".project-select").filter({ hasText: "Sample" }),
+  ).toHaveAttribute("aria-expanded", "true");
   const removedProjectId = await page.evaluate(
     async () => (await window.modera.projects.list()).activeId,
   );
@@ -53,9 +53,9 @@ try {
   await page
     .getByRole("menuitem", { name: "导入已有文件夹", exact: true })
     .click();
-  await expect(page.locator(".conversation-list-heading h2")).toHaveText(
-    "Sample",
-  );
+  await expect(
+    page.locator(".project-select").filter({ hasText: "Sample" }),
+  ).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".project-select")).toHaveCount(2);
   await page.evaluate((id) => {
     localStorage.setItem(

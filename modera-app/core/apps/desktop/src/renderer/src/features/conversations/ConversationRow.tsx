@@ -15,18 +15,21 @@ import {
 import { Menu, type MenuItem } from "@modera/ui";
 import { useTranslation } from "react-i18next";
 import type { ConversationSummary } from "@modera/contracts";
+import { ConversationTitle } from "./ConversationTitle";
 import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
 import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 
 export type ConversationAction =
-  "pin" | "archive" | "rename" | "hide" | "delete";
+  "pin" | "archive" | "rename" | "hide" | "delete" | "read";
 interface Props {
+  readonly unread?: boolean | undefined;
+  readonly menuItems?: MenuItem[] | undefined;
   readonly projectLabel?: string | undefined;
   readonly background?: readonly BackgroundTask[];
   readonly backgroundFailures: readonly BackgroundTaskFailure[];
   readonly onDismissBackgroundFailure: (id: string) => Promise<void>;
-  readonly activity?: "running" | "waiting" | "failed" | undefined;
+  readonly activity?: "running" | "waiting" | "failed" | "approval" | undefined;
   readonly item: ConversationSummary;
   readonly active: boolean;
   readonly busy: boolean;
@@ -35,11 +38,13 @@ interface Props {
   readonly editing: boolean;
   readonly onRename: (title: string) => Promise<void>;
   readonly onEndEdit: () => void;
-  readonly onSelect: () => void;
+  readonly onSelect: (event: React.MouseEvent<HTMLButtonElement>) => void;
   readonly onAction: (action: ConversationAction) => void;
 }
 
 export function ConversationRow({
+  unread,
+  menuItems: batchItems,
   projectLabel,
   item,
   activity,
@@ -58,23 +63,18 @@ export function ConversationRow({
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
   const actions = [
+    { action: "rename", label: "rename", Icon: Pencil },
     {
       action: "pin",
       label: item.pinned ? "unpin" : "pin",
       Icon: item.pinned ? PinOff : Pin,
     },
-    { action: "rename", label: "rename", Icon: Pencil },
+    { action: "read", label: unread ? "markRead" : "markUnread", Icon: Eye },
     {
       action: "archive",
       label: item.archived ? "restore" : "archive",
       Icon: item.archived ? ArchiveRestore : Archive,
     },
-    {
-      action: "hide",
-      label: item.hidden ? "unhide" : "hide",
-      Icon: item.hidden ? Eye : EyeOff,
-    },
-    { action: "delete", label: "delete", Icon: Trash2 },
   ] as const;
   const content = (
     <>
@@ -86,24 +86,22 @@ export function ConversationRow({
         />
       ) : (
         <>
-          {selecting && (
-            <input
-              className="conversation-checkbox"
-              type="checkbox"
-              checked={selected}
-              disabled={busy}
-              aria-label={t("conversations.selectItem", { title: item.title })}
-              onChange={onSelect}
-            />
-          )}
           <button
             type="button"
             className="conversation"
+            data-sidebar-session={item.id}
 
             aria-current={active ? "page" : undefined}
+            aria-pressed={selected || undefined}
             onClick={onSelect}
             disabled={busy}
-            title={item.title}
+            title={[
+              item.title,
+              activity && t(`conversations.activity.${activity}`),
+              projectLabel,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           >
             {activity && (
               <span
@@ -114,7 +112,7 @@ export function ConversationRow({
               >
                 {activity === "running" ? (
                   <LoaderCircle size={15} />
-                ) : activity === "waiting" ? (
+                ) : activity === "waiting" || activity === "approval" ? (
                   <MessageCircleQuestion size={15} />
                 ) : (
                   <AlertCircle size={15} />
@@ -126,7 +124,7 @@ export function ConversationRow({
             <span
               className={`conversation-row-content${activity ? " has-activity" : ""}`}
             >
-              <span className="conversation-row-title">{item.title}</span>
+              <ConversationTitle title={item.title} />
               {(activity || projectLabel || item.delegationSource) && (
                 <span className="conversation-row-meta">
                   {activity && (
@@ -165,21 +163,38 @@ export function ConversationRow({
     </>
   );
   const className = `conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`;
-  if (selecting || editing) return <div className={className}>{content}</div>;
+  if (editing) return <div className={className}>{content}</div>;
   const menuItems: MenuItem[] = actions.map(({ action, label, Icon }) => ({
     label: t(`conversations.${label}`),
     icon: Icon,
     disabled: busy,
-    danger: action === "delete",
+    separatorBefore: action === "archive",
     onSelect: () => onAction(action),
   }));
   return (
     <Menu
       className={className}
       label={t("conversations.actions", { title: item.title })}
-      items={menuItems}
+      items={batchItems ?? menuItems}
     >
       {content}
+      {unread && (
+        <span
+          className="conversation-unread-dot conversation-unread-marker"
+          aria-label={t("conversations.unread")}
+        />
+      )}
+      <button
+        type="button"
+        className="conversation-pin"
+        disabled={busy}
+        aria-label={t(
+          item.pinned ? "conversations.unpin" : "conversations.pin",
+        )}
+        onClick={() => onAction("pin")}
+      >
+        {item.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+      </button>
     </Menu>
   );
 }

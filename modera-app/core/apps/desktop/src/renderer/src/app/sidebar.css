@@ -1,28 +1,39 @@
 .mu-chat-app .app-sidebar .mu-animated-sidebar-content {
   box-sizing: border-box;
   overflow: hidden;
-  gap: 6px;
-  padding: 16px 12px 10px;
+  gap: 2px;
+  padding: 8px 10px;
 }
 .mu-chat-app .app-sidebar .mu-animated-sidebar-header {
   flex: none;
   margin: 0 0 8px;
   padding: 0 8px;
+  gap: 7px;
 }
+.app-sidebar .mu-animated-sidebar-header > span {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+.app-sidebar .mu-animated-sidebar-header .app-mark {
+  width: 20px;
+  height: 20px;
+}
+.app-sidebar-header-action,
 .app-sidebar-collapse {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-left: auto;
-  padding: 0;
   flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   color: var(--mu-muted);
   background: transparent;
   cursor: pointer;
 }
+.app-sidebar-header-action:hover,
 .app-sidebar-collapse:hover {
   color: var(--mu-ink);
   background: var(--mu-soft);
@@ -30,21 +41,23 @@
 .app-sidebar-new {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
   flex: none;
-  min-height: 38px;
+  min-height: 34px;
   width: 100%;
+  padding: 7px 10px;
   border: 0;
-  border-radius: 8px;
-  background: var(--mu-accent);
-  color: white;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mu-ink);
   font: inherit;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
   cursor: pointer;
 }
 .app-sidebar-new:hover {
-  background: color-mix(in srgb, var(--mu-accent) 88%, black);
+  background: var(--mu-soft);
 }
 .app-sidebar button:disabled {
   opacity: 0.5;
@@ -54,55 +67,168 @@
   outline: 2px solid var(--mu-accent);
   outline-offset: -2px;
 }
-.mu-chat-app .app-sidebar .app-sidebar-search {
-  min-height: 36px;
-  border: 1px solid var(--mu-line);
-  border-radius: 8px;
-  color: var(--mu-muted);
-}
-.app-sidebar-search kbd {
-  font: inherit;
-  font-size: 10px;
-  white-space: nowrap;
-}
-.app-sidebar-search .mu-animated-sidebar-item-label {
+.app-sidebar-work-scroll {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding-top: 8px;
 }
-.mu-chat-app .app-sidebar .app-sidebar-recent {
-  margin-top: 6px;
-  border-radius: 8px;
-  color: var(--mu-ink);
+.app-sidebar-work-scroll .mu-chat-sidebar-section {
+  flex: none;
+  overflow: visible;
+  margin-top: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+.app-sidebar-work-scroll .conversation-list,
+.app-sidebar-work-scroll .project-list {
+  flex: none;
+  overflow: visible;
+  max-height: none;
+  padding: 0;
 }
 .mu-chat-app .app-sidebar .project-picker {
   flex: none;
-  margin: 4px 0 0;
+  margin: 12px 0 0;
 }
-.app-sidebar .project-list {
-  max-height: min(220px, 25vh);
-  scrollbar-width: thin;
+.app-sidebar .conversation-list-heading h2,
+.app-sidebar .mu-animated-sidebar-group-label {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mu-muted);
+}
+.app-sidebar .conversation-list-heading-text {
+  padding: 5px 32px 5px 8px;
+}
+.app-sidebar .conversation-list-heading > .mu-menu-trigger {
+  opacity: 0;
+}
+.app-sidebar .conversation-list-heading:hover > .mu-menu-trigger,
+.app-sidebar .conversation-list-heading:has(:focus-visible) > .mu-menu-trigger {
+  opacity: 1;
+}
+.app-sidebar .conversation-group {
+  margin: 0;
+}
+.app-sidebar .conversation-row {
+  margin: 0;
+  border: 0;
+  border-radius: 7px;
+}
+.app-sidebar .conversation {
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 6px 30px 6px 8px;
+  font-family: var(--font-ui-family);
+  line-height: 20px;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--mu-ink);
+}
+.app-sidebar .conversation > svg {
+  display: none;
+}
+.app-sidebar .conversation-row-content {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+.app-sidebar .conversation-row-title {
+  font-weight: 400;
+}
+.app-sidebar .conversation-row-meta {
+  display: none;
+}
+.app-sidebar .conversation-activity {
+  order: 2;
+  margin-left: auto;
+  color: var(--mu-muted);
+}
+.app-sidebar .conversation-activity.waiting,
+.app-sidebar .conversation-activity.approval {
+  color: var(--mu-accent);
+}
+.app-sidebar .conversation-row.active {
+  background: var(--mu-soft);
+  border: 0;
+  box-shadow: none;
+}
+.app-sidebar .conversation-row.active .conversation {
+  color: var(--mu-ink);
+}
+.app-sidebar .conversation-list-empty,
+.app-sidebar .conversation-empty {
+  margin: 6px 8px;
+  font-size: 12px;
+  color: var(--mu-muted);
+}
+.app-sidebar .project-row {
+  min-height: 32px;
+  padding-right: 32px;
+  margin: 0;
+  border-radius: 7px;
+}
+.app-sidebar .project-row.active {
+  background: transparent;
+  color: var(--mu-ink);
 }
 .app-sidebar .project-select {
+  gap: 8px;
+  padding: 6px 8px;
   color: var(--mu-ink);
   font: inherit;
-  font-size: 13px;
-  padding: 7px 10px;
+  font-size: 14px;
+  line-height: 20px;
+  height: 32px;
+  box-sizing: border-box;
 }
 .app-sidebar .project-select svg {
   color: var(--mu-muted);
 }
-.app-sidebar .project-row.active {
-  background: color-mix(in srgb, var(--mu-accent) 8%, var(--mu-page));
+.app-sidebar .project-select > svg:first-child {
+  width: 11px;
 }
-.app-sidebar .project-row.active .project-select svg {
-  color: var(--mu-accent);
+.app-sidebar .project-row > .mu-menu-trigger,
+.app-sidebar .project-new {
+  opacity: 0;
+}
+.app-sidebar .project-row:hover > .mu-menu-trigger,
+.app-sidebar .project-row:has(:focus-visible) > .mu-menu-trigger,
+.app-sidebar .project-row:hover .project-new,
+.app-sidebar .project-row:has(:focus-visible) .project-new {
+  opacity: 1;
+}
+.app-sidebar .project-new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--mu-muted);
+}
+.project-conversations {
+  margin: 0 0 5px;
+  padding-left: 0;
+  border: 0;
+}
+.app-sidebar .project-conversations .mu-chat-sidebar-section {
+  margin: 0;
+}
+.project-conversations .conversation-list-heading {
+  min-height: 25px;
 }
 .project-list-more,
 .conversation-list-more {
   display: block;
   flex: none;
   width: 100%;
-  padding: 9px 10px;
+  padding: 7px 8px;
   border: 0;
   border-radius: 6px;
   color: var(--mu-muted);
@@ -117,64 +243,538 @@
   color: var(--mu-ink);
   background: var(--mu-soft);
 }
-.app-sidebar .mu-chat-sidebar-section {
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--mu-line);
-}
-.app-sidebar .conversation-list {
-  min-height: 0;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
-}
 .mu-chat-app .app-sidebar .mu-animated-sidebar-footer {
   flex: none;
-  padding-top: 6px;
+  padding-top: 5px;
+  border-top: 0;
 }
 .app-sidebar .mu-animated-sidebar-footer .mu-animated-sidebar-item {
-  min-height: 34px;
+  min-height: 30px;
+  font-size: 12px;
 }
 @media (max-height: 700px) {
   .mu-chat-app .app-sidebar .mu-animated-sidebar-content {
     padding-top: 8px;
-    gap: 4px;
   }
   .mu-chat-app .app-sidebar .mu-animated-sidebar-header {
-    margin-bottom: 0;
+    margin-bottom: 5px;
     min-height: 30px;
     height: 30px;
   }
-  .mu-chat-app .app-sidebar .mu-animated-sidebar-item {
-    min-height: 32px;
-    padding-block: 6px;
-    line-height: 20px;
+}
+@media (pointer: coarse) {
+  .app-sidebar .project-row > .mu-menu-trigger,
+  .app-sidebar .project-new,
+  .app-sidebar .conversation-list-heading > .mu-menu-trigger {
+    opacity: 1;
   }
-  .app-sidebar-new {
-    min-height: 34px;
+}
+
+.mu-chat-app .app-sidebar .mu-animated-sidebar-group-label {
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 5px 8px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app-sidebar .conversation-list-heading h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.sidebar-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mu-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.app-sidebar .conversation-list[hidden] {
+  display: none;
+}
+.app-sidebar .project-select > svg:first-child {
+  width: 16px;
+}
+.app-sidebar .project-group-menu {
+  position: relative;
+  width: 24px;
+  height: 24px;
+}
+.app-sidebar .project-group-menu > .mu-menu-trigger {
+  position: static;
+  transform: none;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+}
+.app-sidebar .mu-animated-sidebar-group-heading:hover .mu-menu-trigger,
+.app-sidebar
+  .mu-animated-sidebar-group-heading:has(:focus-visible)
+  .mu-menu-trigger {
+  opacity: 1;
+}
+.app-sidebar .project-row {
+  padding-right: 56px;
+  position: relative;
+}
+.app-sidebar .project-new {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.app-sidebar .project-row > .mu-menu-trigger {
+  right: 29px;
+}
+.app-sidebar .conversation-row {
+  position: relative;
+}
+.app-sidebar .conversation {
+  padding-right: 56px;
+}
+.app-sidebar .conversation-row > .mu-menu-trigger {
+  right: 29px;
+}
+.app-sidebar .conversation-pin {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0;
+  background: transparent;
+  color: var(--mu-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.app-sidebar .conversation-row:hover .conversation-pin,
+.app-sidebar .conversation-row:has(:focus-visible) .conversation-pin {
+  opacity: 1;
+}
+.app-sidebar .conversation-pin:hover,
+.app-sidebar .project-new:hover {
+  background: var(--mu-soft);
+  color: var(--mu-ink);
+}
+
+.app-sidebar .conversation-list-tools .sidebar-group-toggle {
+  padding: 0;
+}
+.app-sidebar .conversation-list-tools .sidebar-group-toggle:hover {
+  background: transparent;
+  color: var(--mu-ink);
+}
+@media (pointer: coarse) {
+  .app-sidebar .conversation-pin,
+  .app-sidebar .project-group-menu > .mu-menu-trigger {
+    opacity: 1;
   }
-  .mu-chat-app .app-sidebar .app-sidebar-recent {
-    margin-top: 2px;
+}
+
+.app-sidebar .project-picker .mu-animated-sidebar-group-heading {
+  min-height: 32px;
+  align-items: center;
+}
+.app-sidebar .project-picker .mu-animated-sidebar-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.app-sidebar .project-picker .mu-animated-sidebar-group-actions > button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.app-sidebar .project-picker .mu-animated-sidebar-group-label > span {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  font-size: 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.app-sidebar
+  .project-picker
+  .mu-animated-sidebar-group-label[aria-expanded="true"]
+  > span {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+/* Shared action grid: 24px controls, 5px trailing inset, 4px between columns. */
+.app-sidebar .project-picker .mu-animated-sidebar-group-heading {
+  padding-right: 5px;
+}
+.app-sidebar .project-picker .mu-animated-sidebar-group-actions > button,
+.app-sidebar .conversation-list-heading > .mu-menu-trigger,
+.app-sidebar .project-row > .mu-menu-trigger,
+.app-sidebar .conversation-row > .mu-menu-trigger {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.app-sidebar .conversation-list-heading > .mu-menu-trigger {
+  right: 5px;
+}
+.app-sidebar .project-row > .mu-menu-trigger,
+.app-sidebar .conversation-row > .mu-menu-trigger {
+  right: 33px;
+}
+.app-sidebar .project-new,
+.app-sidebar .conversation-pin {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Pointer focus must not keep row actions visible after the mouse leaves. */
+.app-sidebar .project-picker .mu-animated-sidebar-group-actions,
+.app-sidebar .conversation-list-heading > .mu-menu-trigger,
+.app-sidebar .project-row > .mu-menu-trigger,
+.app-sidebar .project-new,
+.app-sidebar .conversation-row > .mu-menu-trigger,
+.app-sidebar .conversation-pin {
+  opacity: 0;
+}
+.app-sidebar
+  .mu-animated-sidebar-group-heading:hover
+  .mu-animated-sidebar-group-actions,
+.app-sidebar
+  .mu-animated-sidebar-group-heading:has(:focus-visible)
+  .mu-animated-sidebar-group-actions,
+.app-sidebar .conversation-list-heading:hover > .mu-menu-trigger,
+.app-sidebar .conversation-list-heading:has(:focus-visible) > .mu-menu-trigger,
+.app-sidebar .project-row:hover > .mu-menu-trigger,
+.app-sidebar .project-row:has(:focus-visible) > .mu-menu-trigger,
+.app-sidebar .project-row:hover .project-new,
+.app-sidebar .project-row:has(:focus-visible) .project-new,
+.app-sidebar .conversation-row:hover > .mu-menu-trigger,
+.app-sidebar .conversation-row:has(:focus-visible) > .mu-menu-trigger,
+.app-sidebar .conversation-row:hover .conversation-pin,
+.app-sidebar .conversation-row:has(:focus-visible) .conversation-pin {
+  opacity: 1;
+}
+
+.mu-chat-app .app-sidebar .mu-animated-sidebar-header {
+  min-height: 32px;
+  height: 32px;
+}
+.app-sidebar-work-scroll .conversation-list {
+  margin-top: 0;
+  gap: 0;
+}
+.app-sidebar .conversation,
+.app-sidebar .project-select {
+  color: color-mix(in srgb, var(--mu-ink) 85%, var(--mu-muted));
+}
+.app-sidebar .conversation-row.active .conversation {
+  font-weight: 400;
+}
+.app-sidebar .project-picker .mu-animated-sidebar-group-items {
+  gap: 0;
+}
+
+.app-sidebar .sidebar-group-toggle > svg,
+.app-sidebar .project-picker .mu-animated-sidebar-group-label > span {
+  opacity: 0;
+}
+.app-sidebar .conversation-list-heading:hover .sidebar-group-toggle > svg,
+.app-sidebar
+  .conversation-list-heading:has(:focus-visible)
+  .sidebar-group-toggle
+  > svg,
+.app-sidebar
+  .project-picker
+  .mu-animated-sidebar-group-heading:hover
+  .mu-animated-sidebar-group-label
+  > span,
+.app-sidebar
+  .project-picker
+  .mu-animated-sidebar-group-heading:has(:focus-visible)
+  .mu-animated-sidebar-group-label
+  > span {
+  opacity: 1;
+}
+
+.app-sidebar .project-conversations .conversation {
+  padding-left: 32px;
+}
+.app-sidebar .project-conversations .conversation-list-more {
+  padding-left: 32px;
+}
+.app-sidebar .conversation-row:hover {
+  background: var(--mu-soft);
+}
+
+.app-sidebar .conversation-row > .conversation {
+  padding-right: 8px;
+}
+.app-sidebar .conversation-row-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.app-sidebar .conversation-row-title[data-overflow="true"] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.app-sidebar .conversation-row .conversation-title-text {
+  display: inline-block;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}
+.app-sidebar .conversation-row:hover .conversation-row-title,
+.app-sidebar .conversation-row:has(:focus-visible) .conversation-row-title {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 76px),
+    transparent calc(100% - 52px)
+  );
+}
+.app-sidebar
+  .conversation-row:hover
+  .conversation-row-title[data-scrollable="true"]
+  .conversation-title-text,
+.app-sidebar
+  .conversation-row:has(:focus-visible)
+  .conversation-row-title[data-scrollable="true"]
+  .conversation-title-text {
+  animation: sidebar-title-scroll var(--title-duration) linear infinite
+    alternate;
+}
+.app-sidebar .conversation-row:hover > .mu-menu-trigger,
+.app-sidebar .conversation-row:hover .conversation-pin,
+.app-sidebar .conversation-row:has(:focus-visible) > .mu-menu-trigger,
+.app-sidebar .conversation-row:has(:focus-visible) .conversation-pin {
+  background: var(--mu-soft);
+}
+@keyframes sidebar-title-scroll {
+  0%,
+  15% {
+    transform: translateX(0);
   }
-  .app-sidebar .mu-animated-sidebar-group-label {
-    min-height: 24px;
-    padding-block: 4px;
+  85%,
+  100% {
+    transform: translateX(var(--title-travel));
   }
-  .app-sidebar .project-row {
-    min-height: 28px;
-    margin-block: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar .conversation-row .conversation-title-text {
+    animation: none !important;
   }
-  .app-sidebar .project-select {
-    padding-block: 4px;
-    line-height: 20px;
-  }
-  .app-sidebar .project-list {
-    padding-bottom: 0;
-  }
-  .app-sidebar .project-list-more {
-    padding-block: 6px;
-  }
-  .app-sidebar .conversation-group h3 {
-    margin-top: 10px;
-  }
+}
+
+.app-sidebar .conversation-row > .mu-menu-trigger,
+.app-sidebar .conversation-row .conversation-pin,
+.app-sidebar .project-row > .mu-menu-trigger,
+.app-sidebar .project-new,
+.app-sidebar .project-group-menu > .mu-menu-trigger,
+.app-sidebar .mu-animated-sidebar-group-actions > button,
+.app-sidebar .conversation-list-heading > .mu-menu-trigger {
+  background: transparent !important;
+}
+.app-sidebar .mu-chat-sidebar-section:hover .sidebar-group-toggle > svg,
+.app-sidebar .project-picker:hover .mu-animated-sidebar-group-label > span {
+  opacity: 1;
+}
+
+.app-sidebar .mu-animated-sidebar-header .notification-entry {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--mu-muted);
+}
+.project-preview-popover {
+  width: 304px;
+  min-width: 240px;
+  border-radius: 12px;
+  box-shadow: 0 5px 14px #0000000d;
+}
+.project-preview {
+  padding: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.project-preview-title,
+.project-preview-count,
+.project-preview button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 1px;
+  color: var(--mu-ink);
+}
+.project-preview-title strong {
+  font-weight: 500;
+}
+.project-preview-count {
+  color: var(--mu-muted);
+}
+.project-preview button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 5px;
+}
+.project-preview .project-preview-path {
+  border-top: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--mu-line);
+  border-radius: 0;
+  margin: 4px 0;
+  padding: 7px 1px;
+}
+.project-preview-path span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-preview button:hover {
+  background: var(--mu-soft);
+}
+
+.app-sidebar
+  .conversation-list-heading.has-new-conversation
+  > .mu-menu-trigger {
+  right: 33px;
+}
+.recent-new-conversation {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--mu-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.conversation-list-heading:hover .recent-new-conversation,
+.conversation-list-heading:has(:focus-visible) .recent-new-conversation {
+  opacity: 1;
+}
+
+.app-sidebar .recent-new-conversation {
+  padding: 0;
+  min-height: 24px;
+  background: transparent;
+}
+.app-sidebar .recent-new-conversation:hover {
+  background: transparent;
+  color: var(--mu-ink);
+}
+
+.conversation-unread-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3984ff;
+}
+.conversation-unread-marker,
+.project-unread-marker {
+  position: absolute;
+  right: 13px;
+  top: 12px;
+  pointer-events: none;
+}
+.app-sidebar .conversation-row:hover .conversation-unread-marker,
+.app-sidebar .conversation-row:has(:focus-visible) .conversation-unread-marker,
+.app-sidebar .project-row:hover .project-unread-marker,
+.app-sidebar .project-row:has(:focus-visible) .project-unread-marker,
+.app-sidebar .conversation-row:hover .conversation-activity,
+.app-sidebar .conversation-row:has(:focus-visible) .conversation-activity {
+  opacity: 0;
+}
+.activity-bar button {
+  position: relative;
+}
+.activity-unread-dot {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  box-shadow: 0 0 0 2px var(--mu-page);
+}
+.app-sidebar .conversation-row.selected {
+  background: var(--mu-soft);
+  border-radius: 8px;
+}
+.mu-animated-sidebar-group[data-unread-collapsed]
+  > .mu-animated-sidebar-group-heading {
+  position: relative;
+}
+.mu-animated-sidebar-group[data-unread-collapsed]
+  > .mu-animated-sidebar-group-heading::after {
+  content: "";
+  position: absolute;
+  right: 13px;
+  top: 12px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3984ff;
+  pointer-events: none;
+}
+.mu-animated-sidebar-group[data-unread-collapsed]
+  > .mu-animated-sidebar-group-heading:hover::after {
+  opacity: 0;
+}
+.shell > .mu-chat-app-sidebar {
+  position: relative;
+}
+.sidebar-resize-handle {
+  position: absolute;
+  z-index: 30;
+  left: calc(var(--mu-chat-sidebar-width, 256px) - 3px);
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.sidebar-resize-handle:hover,
+.sidebar-resize-handle:focus-visible {
+  background: color-mix(in srgb, var(--mu-accent) 25%, transparent);
+}
+.shell {
+  position: relative;
+}
+.app-sidebar .mu-animated-sidebar-header .notification-entry {
+  width: 26px;
+  height: 26px;
 }

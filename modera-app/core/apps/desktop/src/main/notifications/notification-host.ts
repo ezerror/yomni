@@ -22,6 +22,23 @@ export class NotificationHost {
       bannerHeight?: number;
     }
   >();
+  private anchors = new Map<
+    number,
+    { x: number; y: number; width: number; height: number }
+  >();
+  private setAnchor(window: BrowserWindow, value: unknown) {
+    const parsed = z
+      .object({
+        x: z.number().finite(),
+        y: z.number().finite(),
+        width: z.number().finite().nonnegative(),
+        height: z.number().finite().nonnegative(),
+      })
+      .optional()
+      .parse(value);
+    if (parsed) this.anchors.set(window.webContents.id, parsed);
+    else this.anchors.delete(window.webContents.id);
+  }
   private contexts = new Map<
     number,
     { projectId?: string | undefined; sessionId?: string | undefined }
@@ -194,10 +211,29 @@ export class NotificationHost {
       overlay.mode === "center"
         ? Math.min(570, height - 100)
         : Math.min(overlay.bannerHeight ?? 190, height - 100);
+    const anchor =
+      overlay.mode !== "banner"
+        ? this.anchors.get(window.webContents.id)
+        : undefined;
     overlay.view.setBounds({
       // Keep the native overlay outside the activity rail so it cannot steal bell hover.
-      x: overlay.mode !== "banner" ? 64 : width - panelWidth - 16,
-      y: height - panelHeight - (overlay.mode !== "banner" ? 70 : 16),
+      x: anchor
+        ? Math.max(
+            48,
+            Math.min(
+              anchor.x + anchor.width - panelWidth,
+              width - panelWidth - 8,
+            ),
+          )
+        : overlay.mode !== "banner"
+          ? 64
+          : width - panelWidth - 16,
+      y: anchor
+        ? Math.max(
+            8,
+            Math.min(anchor.y + anchor.height + 8, height - panelHeight - 8),
+          )
+        : height - panelHeight - (overlay.mode !== "banner" ? 70 : 16),
       width: panelWidth,
       height: panelHeight,
     });
@@ -240,6 +276,7 @@ export class NotificationHost {
         if (!view.webContents.isDestroyed()) view.webContents.close();
         this.overlays.delete(window);
         this.contexts.delete(hostId);
+        this.anchors.delete(hostId);
         this.queue.delete(window);
         this.cancelPreviewTimer(window);
       });
@@ -387,18 +424,24 @@ export class NotificationHost {
       }
       return markViewed();
     });
-    ipcMain.handle("notifications:center", (event, open) => {
+    ipcMain.handle("notifications:center", (event, open, anchor) => {
       const window = guard(event);
-      if (z.boolean().parse(open)) this.show(window, "center");
-      else this.hide(window);
+      if (z.boolean().parse(open)) {
+        this.setAnchor(window, anchor);
+        this.show(window, "center");
+      } else this.hide(window);
     });
-    ipcMain.handle("notifications:preview", (event, raw) => {
+    ipcMain.handle("notifications:preview", (event, raw, anchor) => {
       const window = guard(event);
       const open = z.boolean().parse(raw);
       this.cancelPreviewTimer(window);
       const overlay = this.overlays.get(window);
       if (open) {
-        if (overlay?.view.getVisible()) return;
+        this.setAnchor(window, anchor);
+        if (overlay?.view.getVisible()) {
+          this.layout(window);
+          return;
+        }
         this.show(window, "preview");
       } else if (overlay?.mode === "preview") {
         // Bridge the gap between the main renderer's bell and the native preview view.

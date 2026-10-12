@@ -74,8 +74,14 @@ export interface NotificationsDesktopApi {
   clearRead(): Promise<void>;
   preferences(value: NotificationPreferences): Promise<void>;
   context(value: { projectId?: string; sessionId?: string }): Promise<void>;
-  center(open: boolean): Promise<void>;
-  preview(open: boolean): Promise<void>;
+  center(
+    open: boolean,
+    anchor?: { x: number; y: number; width: number; height: number },
+  ): Promise<void>;
+  preview(
+    open: boolean,
+    anchor?: { x: number; y: number; width: number; height: number },
+  ): Promise<void>;
   settings(): Promise<void>;
   fitBanner(height: number): Promise<void>;
   dismiss(id?: string): Promise<void>;

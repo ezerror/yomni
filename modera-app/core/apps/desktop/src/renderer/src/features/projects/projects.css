@@ -253,3 +253,17 @@
   min-width: 0;
   height: auto;
 }
+
+.composer-project-popover > .composer-project-options.mu-menu-surface {
+  border: 0;
+  box-shadow: none;
+  border-radius: inherit;
+}
+.composer-project-options.mu-menu-surface button {
+  min-height: 28px;
+  padding: 5px 9px;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  border-radius: 7px;
+}

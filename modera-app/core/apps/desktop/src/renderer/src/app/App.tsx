@@ -1,3 +1,7 @@
+import {
+  useConversationReadTracking,
+  useConversationUnread,
+} from "../features/conversations/conversation-read-state";
 import { ChatApp } from "@modera/ui";
 import { ActivityBar } from "./ActivityBar";
 import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
@@ -16,6 +20,7 @@ import { useProjects } from "../features/projects/useProjects";
 import { ProjectPicker } from "../features/projects/ProjectPicker";
 import { ComposerProjectPicker } from "../features/projects/ComposerProjectPicker";
 import { Sidebar } from "./Sidebar";
+import { ConversationList } from "../features/conversations/ConversationList";
 import { CommandPalette } from "./CommandPalette";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
@@ -62,6 +67,7 @@ export function App(): React.JSX.Element {
     projectId?: string;
     target: import("@modera/contracts").NotificationTarget;
     key: number;
+    attention?: boolean | undefined;
   }>();
   useEffect(
     () =>
@@ -117,7 +123,7 @@ export function App(): React.JSX.Element {
       scope={scope}
       projectItems={projects.snapshot.items}
       onScopeChange={changeScope}
-      onOpenConversation={(item) => {
+      onOpenConversation={(item, attention) => {
         void (async () => {
           if (item.projectId !== projects.snapshot?.activeId)
             await projects.perform(async () => {
@@ -130,6 +136,7 @@ export function App(): React.JSX.Element {
             projectId: item.projectId,
             target: { type: "conversation", sessionId: item.id },
             key: Date.now(),
+            attention,
           });
           if (scope !== "recent") setScope(item.projectId);
         })();
@@ -144,19 +151,25 @@ export function App(): React.JSX.Element {
           onSelectProject={changeScope}
         />
       }
-      picker={
+      picker={(renderConversations, onNew, conversationItems) => (
         <ProjectPicker
+          conversations={conversationItems}
+          revealKey={navigation?.key}
           onProjectAdded={setScope}
-          snapshot={projects.snapshot}
+          snapshot={projects.snapshot!}
           selectedProject={
-            scope === "recent" || scope === "independent" ? undefined : scope
+            projects.snapshot?.activeId === "independent"
+              ? undefined
+              : projects.snapshot?.activeId
           }
           onSelectProject={changeScope}
           busy={projects.busy}
           error={projects.error}
           perform={projects.perform}
+          renderConversations={renderConversations}
+          onNew={onNew}
         />
-      }
+      )}
     />
   );
 }
@@ -176,25 +189,31 @@ function ProjectApp({
   onScopeChange: (value: string) => Promise<boolean>;
   onOpenConversation: (
     item: import("@modera/contracts").ConversationSummary,
+    attention?: boolean,
   ) => void;
   projectId: string;
   projectBusy: boolean;
-  picker: React.ReactNode;
+  picker: (
+    renderConversations: (
+      id: string,
+      request?: { action: "archive" | "hidden" | "select"; key: number },
+    ) => React.ReactNode,
+    onNew: (id: string) => void,
+    items: readonly import("@modera/contracts").ConversationSummary[],
+  ) => React.ReactNode;
   projectSelector: React.ReactNode;
   navigation?:
     | {
         projectId?: string;
         target: import("@modera/contracts").NotificationTarget;
         key: number;
+        attention?: boolean | undefined;
       }
     | undefined;
 }): React.JSX.Element {
   const listProjects = useMemo(
-    () =>
-      scope === "recent"
-        ? [...projectItems.map((item) => item.id), "independent"]
-        : [scope],
-    [scope, projectItems],
+    () => [...projectItems.map((item) => item.id), "independent"],
+    [projectItems],
   );
   const conversations = useConversations(projectId, listProjects);
   const api = useModelProfiles();
@@ -202,23 +221,15 @@ function ProjectApp({
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
-  const scopeProject = projectItems.find((item) => item.id === scope);
-  const scopeLabel = scopeProject
-    ? projectLabel(scopeProject, t)
-    : t(
-        scope === "independent"
-          ? "project.independent"
-          : "conversations.recentScope",
-      );
   const [sourceTarget, setSourceTarget] = useState<{
     sessionId: string;
     messageId: string;
     key: number;
   }>();
-  async function newDraft(): Promise<void> {
+  async function newDraft(targetProject = "independent"): Promise<void> {
     if (projectBusy) return;
-    const targetProject = scope === "recent" ? "independent" : scope;
-    if (projectId !== targetProject && !(await onScopeChange(scope))) return;
+    if (projectId !== targetProject && !(await onScopeChange(targetProject)))
+      return;
     conversations.newDraft(targetProject);
   }
   useEffect(() => {
@@ -403,7 +414,29 @@ function ProjectApp({
     onOpenConversation,
   ]);
   const consumedNavigation = useRef<number | undefined>(undefined);
+  const [attentionTarget, setAttentionTarget] = useState<{
+    sessionId: string;
+    key: number;
+  }>();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(() =>
+    Math.max(
+      220,
+      Math.min(
+        420,
+        Number(localStorage.getItem("modera.sidebar.width")) || 256,
+      ),
+    ),
+  );
+  useEffect(() => {
+    localStorage.setItem("modera.sidebar.width", String(sidebarWidth));
+  }, [sidebarWidth]);
+  const unread = useConversationUnread();
+  useConversationReadTracking(
+    !settings && !activeWorkbench && !pluginsPage
+      ? conversations.active?.id
+      : undefined,
+  );
   useEffect(() => {
     void window.modera.notifications.context({
       projectId,
@@ -434,6 +467,11 @@ function ProjectApp({
       return;
     }
     const target = navigation.target;
+    setAttentionTarget(
+      navigation.attention
+        ? { sessionId: target.sessionId, key: navigation.key }
+        : undefined,
+    );
     setWorkbench("home");
     setSettings(null);
     setSourceTarget(undefined);
@@ -466,9 +504,20 @@ function ProjectApp({
   return (
     <div className="application-layout">
       <ActivityBar
+        hasUnread={conversations.items.some(
+          (item) =>
+            unread.has(item.id) &&
+            !item.archived &&
+            !item.hidden &&
+            !item.deletedAt,
+        )}
+        showNotifications={Boolean(
+          activeWorkbench || settings || pluginsPage || sidebarCollapsed,
+        )}
         items={workbenches}
         active={settings ? "settings" : workbench}
         onHome={() => {
+          setSidebarCollapsed(false);
           setWorkbench("home");
           setSettings(null);
         }}
@@ -483,39 +532,72 @@ function ProjectApp({
         }}
       />
       <ChatApp
+        sidebarWidth={sidebarWidth}
         className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}
         sidebar={
           <Sidebar
-            recent={scope === "recent"}
+            onAttention={(id) => {
+              const item = conversations.items.find((item) => item.id === id);
+              if (item) onOpenConversation(item, true);
+            }}
             busy={projectBusy}
-            newProjectLabel={
-              scope === "recent" || scope === "independent"
-                ? t("project.independent")
-                : scopeLabel
-            }
-            onRecent={() => void onScopeChange("recent")}
             onCollapse={() => setSidebarCollapsed(true)}
-            scopeLabel={scopeLabel}
-            scopeDescription={
-              scope === "recent"
-                ? undefined
-                : scope === "independent"
-                  ? t("project.independentHint")
-                  : t("conversations.projectScopeHint")
-            }
-            scopeKey={scope}
             resetKey={conversations.draftGeneration}
-            projectLabels={
-              scope === "recent"
-                ? Object.fromEntries(
+            projectLabels={Object.fromEntries(
+              projectItems.map((item) => [item.id, projectLabel(item, t)]),
+            )}
+            projects={picker(
+              (id, request) => (
+                <ConversationList
+                  allItems={conversations.items}
+                  projectLabels={Object.fromEntries(
                     projectItems.map((item) => [
                       item.id,
                       projectLabel(item, t),
                     ]),
-                  )
-                : undefined
-            }
-            projects={picker}
+                  )}
+                  managementRequest={request}
+                  onAttention={(selectedId) => {
+                    const item = conversations.items.find(
+                      (item) => item.id === selectedId,
+                    );
+                    if (item) onOpenConversation(item, true);
+                  }}
+                  compact
+                  initialLimit={5}
+                  scopeKey={id}
+                  scopeLabel={t("navigation.projectWork")}
+                  items={conversations.items.filter(
+                    (item) =>
+                      (id === "__merged_projects__"
+                        ? item.projectId !== "independent"
+                        : item.projectId === id) &&
+                      !item.hidden &&
+                      !item.archived &&
+                      !item.deletedAt,
+                  )}
+                  activeId={
+                    settings !== null ? undefined : conversations.active?.id
+                  }
+                  archived={false}
+                  onArchiveView={() => {}}
+                  onSelect={(selectedId) => {
+                    const item = conversations.items.find(
+                      (item) => item.id === selectedId,
+                    );
+                    if (item) onOpenConversation(item);
+                  }}
+                  onUpdate={conversations.update}
+                  onDelete={conversations.remove}
+                />
+              ),
+              (id) => {
+                setSourceTarget(undefined);
+                void newDraft(id);
+                setSettings(null);
+              },
+              conversations.items,
+            )}
             items={conversations.items}
             activeId={conversations.active?.id}
             settingsOpen={settings !== null}
@@ -543,6 +625,56 @@ function ProjectApp({
           />
         }
       >
+        {!sidebarCollapsed && !activeWorkbench && !settings && !pluginsPage && (
+          <div
+            className="sidebar-resize-handle"
+            role="separator"
+            aria-label={t("navigation.resizeSidebar", {
+              defaultValue: "调整侧栏宽度",
+            })}
+            aria-orientation="vertical"
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                event.preventDefault();
+                setSidebarWidth((value) => {
+                  const next = Math.max(
+                    220,
+                    Math.min(
+                      420,
+                      value + (event.key === "ArrowLeft" ? -16 : 16),
+                    ),
+                  );
+                  localStorage.setItem("modera.sidebar.width", String(next));
+                  return next;
+                });
+              }
+            }}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              const start = event.clientX;
+              const width = sidebarWidth;
+              const move = (next: PointerEvent) => {
+                const requested = width + next.clientX - start;
+                if (requested <= 100) setSidebarCollapsed(true);
+                else {
+                  setSidebarCollapsed(false);
+                  setSidebarWidth(Math.max(220, Math.min(420, requested)));
+                }
+              };
+              const end = () => {
+                window.removeEventListener("pointermove", move);
+                window.removeEventListener("pointerup", end);
+                window.removeEventListener("pointercancel", end);
+              };
+              window.addEventListener("pointermove", move);
+              window.addEventListener("pointerup", end);
+              window.addEventListener("pointercancel", end);
+            }}
+          />
+        )}
         <HostInjections projectId={projectId} />
         <div className="content-slot">
           <PluginUiProvider
@@ -682,6 +814,14 @@ function ProjectApp({
                 <PanelDock>
                   <div className="workbench-chat">
                     <ChatWorkspace
+                      projectName={
+                        Object.fromEntries(
+                          projectItems.map((item) => [
+                            item.id,
+                            projectLabel(item, t),
+                          ]),
+                        )[conversations.active?.projectId ?? ""]
+                      }
                       workbenchView={
                         activeWorkbench?.conversationView?.placement ===
                         "workbench"
@@ -760,6 +900,7 @@ function ProjectApp({
                       projectId={projectId}
                       projectSelector={projectSelector}
                       sourceTarget={sourceTarget}
+                      attentionTarget={attentionTarget}
                       streams={streams}
                       conversation={
                         conversations.active?.projectId === projectId
@@ -781,7 +922,11 @@ function ProjectApp({
                   className="plugins-workbench"
                   aria-label={t("plugins.title")}
                 >
-                  <PluginSettingsPage key={projectId} projectId={projectId} />
+                  <PluginSettingsPage
+                    key={`${projectId}:${conversations.active?.id ?? ""}`}
+                    projectId={projectId}
+                    sessionId={conversations.active?.id}
+                  />
                 </main>
               )}
               {settings !== null && (
@@ -789,6 +934,7 @@ function ProjectApp({
                   initialPage={settingsPage}
                   projectId={projectId}
                   section={settings}
+                  sessionId={conversations.active?.id}
                   onSectionChange={(section) => {
                     setSettingsPage("");
                     setSettings(section);

@@ -1,5 +1,12 @@
 import { Menu, Tooltip, type MenuItem } from "@modera/ui";
 import {
+  PanelLeft,
+  List,
+  FolderOpen,
+  ArrowDownUp,
+  SquarePen,
+  ChevronDown,
+  ChevronRight,
   Archive,
   ArchiveRestore,
   ListChecks,
@@ -15,6 +22,17 @@ import { useTranslation } from "react-i18next";
 
 export type BatchAction = "pin" | "unpin" | "archive" | "delete";
 export function ConversationListToolbar({
+  unread,
+  layout,
+  onLayout,
+  onNew,
+  showProjectChats,
+  onShowProjectChats,
+  sortMode = "recent",
+  onSort,
+  collapsed,
+  onToggle,
+  pinnedScope = false,
   scopeDescription,
   scopeLabel,
   archived,
@@ -29,6 +47,17 @@ export function ConversationListToolbar({
   onSelectAll,
   onAction,
 }: {
+  readonly unread?: boolean;
+  readonly layout?: string | undefined;
+  readonly onLayout?: ((value: string) => void) | undefined;
+  readonly onNew?: (() => void) | undefined;
+  readonly showProjectChats?: boolean | undefined;
+  readonly onShowProjectChats?: (() => void) | undefined;
+  readonly sortMode?: string;
+  readonly onSort?: (mode: string) => void;
+  readonly collapsed?: boolean | undefined;
+  readonly onToggle?: (() => void) | undefined;
+  readonly pinnedScope?: boolean;
   readonly scopeDescription?: string | undefined;
   readonly scopeLabel?: string | undefined;
   readonly archived: boolean;
@@ -74,14 +103,104 @@ export function ConversationListToolbar({
   return (
     <div className="conversation-list-tools">
       <Menu
-        className="conversation-list-heading"
+        className={
+          "conversation-list-heading" + (onNew ? " has-new-conversation" : "")
+        }
         label={t("conversations.listActions")}
-        items={items}
+        items={
+          collapsed !== undefined
+            ? [
+                ...(onLayout
+                  ? [
+                      {
+                        label: t("navigation.organizeSidebar"),
+                        icon: PanelLeft,
+                        children: [
+                          {
+                            label: t("navigation.byProject"),
+                            icon: FolderOpen,
+                            checked: layout === "projects",
+                            onSelect: () => onLayout("projects"),
+                          },
+                          {
+                            label: t("navigation.merged"),
+                            icon: List,
+                            checked: layout === "merged",
+                            onSelect: () => onLayout("merged"),
+                          },
+                        ],
+                      },
+                      {
+                        label: t("navigation.chatSort"),
+                        icon: ArrowDownUp,
+                        children: [
+                          {
+                            label: t("navigation.recentSort"),
+                            checked: sortMode === "recent",
+                            onSelect: () => onSort?.("recent"),
+                          },
+                          {
+                            label: t("navigation.manualSort"),
+                            checked: sortMode === "manual",
+                            onSelect: () => onSort?.("manual"),
+                          },
+                        ],
+                      },
+                    ]
+                  : [
+                      {
+                        label: t("navigation.recentSort"),
+                        checked: sortMode === "recent",
+                        onSelect: () => onSort?.("recent"),
+                      },
+                      {
+                        label: t("navigation.manualSort"),
+                        checked: sortMode === "manual",
+                        onSelect: () => onSort?.("manual"),
+                      },
+                    ]),
+                ...(onShowProjectChats
+                  ? [
+                      {
+                        label: t("navigation.showProjectChats"),
+                        checked: Boolean(showProjectChats),
+                        separatorBefore: true,
+                        onSelect: onShowProjectChats,
+                      },
+                    ]
+                  : []),
+              ]
+            : items.slice(0, 1)
+        }
       >
         <div className="conversation-list-heading-text">
-          <h2 title={scopeLabel}>
-            {scopeLabel ?? t("navigation.conversations")}
-          </h2>
+          {collapsed !== undefined ? (
+            <button
+              className="sidebar-group-toggle"
+              type="button"
+              aria-expanded={!collapsed}
+              onClick={onToggle}
+            >
+              <h2 title={scopeLabel}>
+                {scopeLabel ?? t("navigation.conversations")}
+              </h2>
+              {unread && (
+                <span
+                  className="conversation-unread-dot"
+                  aria-label={t("conversations.unread")}
+                />
+              )}
+              {collapsed ? (
+                <ChevronRight size={14} />
+              ) : (
+                <ChevronDown size={14} />
+              )}
+            </button>
+          ) : (
+            <h2 title={scopeLabel}>
+              {scopeLabel ?? t("navigation.conversations")}
+            </h2>
+          )}
           {scopeDescription && !archived && !showHidden && (
             <p>{scopeDescription}</p>
           )}
@@ -96,6 +215,17 @@ export function ConversationListToolbar({
             </p>
           )}
         </div>
+        {onNew && (
+          <button
+            className="recent-new-conversation"
+            type="button"
+            aria-label={t("navigation.newIndependentChat")}
+            title={t("navigation.newIndependentChat")}
+            onClick={onNew}
+          >
+            <SquarePen size={15} />
+          </button>
+        )}
       </Menu>
       {(archived || showHidden) && (
         <button

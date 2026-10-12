@@ -87,6 +87,15 @@ export function useConversations(
     void refresh().catch((cause: unknown) => setError(String(cause)));
   }, [refresh]);
 
+  useEffect(() => {
+    const changed = () => {
+      void refresh().catch((cause: unknown) => setError(String(cause)));
+    };
+    window.addEventListener("modera:conversations-changed", changed);
+    return () =>
+      window.removeEventListener("modera:conversations-changed", changed);
+  }, [refresh]);
+
   function newDraft(targetProjectId = projectId): void {
     resetNewComposerDraft(targetProjectId);
     setArchived(false);
@@ -113,9 +122,11 @@ export function useConversations(
     id: SessionId,
     forgetDerivedData = false,
   ): Promise<void> {
+    const ownerProjectId =
+      items.find((item) => item.id === id)?.projectId ?? projectId;
     await conversationApi.delete(id, forgetDerivedData);
     cache.current.delete(id);
-    removeComposerDraft(projectId, id);
+    removeComposerDraft(ownerProjectId, id);
     if (activeRef.current?.id === id) {
       selectionVersion.current += 1;
       activeRef.current = null;

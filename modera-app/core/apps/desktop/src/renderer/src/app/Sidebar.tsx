@@ -1,131 +1,147 @@
+import { useSidebarLayout } from "./sidebar-preferences";
 import {
   AnimatedSidebar,
   AnimatedSidebarContent,
   AnimatedSidebarHeader,
-  AnimatedSidebarItem,
-  AnimatedSidebarFooter,
 } from "@modera/ui";
-import {
-  Clock,
-  MessageSquarePlus,
-  PanelLeftClose,
-  Search,
-  Settings,
-} from "lucide-react";
+import { MessageSquarePlus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useState } from "react";
+import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
+import { NotificationEntry } from "../features/notifications/NotificationEntry";
 import { AppMark } from "./AppMark";
 import {
   ConversationList,
   type ConversationListProps,
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
-
 interface Props extends ConversationListProps {
+  readonly onAttention: (id: import("@modera/contracts").SessionId) => void;
   readonly projects: React.ReactNode;
   readonly settingsOpen: boolean;
   readonly onNew: () => void;
   readonly onSearch: () => void;
   readonly onSettings: () => void;
-  readonly recent: boolean;
   readonly busy: boolean;
-  readonly newProjectLabel: string;
-  readonly onRecent: () => void;
   readonly onCollapse: () => void;
 }
 export function Sidebar({
-  projectLabels,
-  scopeLabel,
-  scopeKey,
+  onAttention,
   resetKey,
-  scopeDescription,
   projects,
+  projectLabels,
   items,
   activeId,
   settingsOpen,
   onNew,
   onSearch,
   onSelect,
-  onSettings,
   archived,
   onArchiveView,
   onUpdate,
   onDelete,
-  recent,
   busy,
-  newProjectLabel,
-  onRecent,
-  onCollapse,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
+  const [layout, setLayout] = useSidebarLayout();
+  const [showProjectChats, setShowProjectChats] = useState(
+    () => localStorage.getItem("modera.sidebar.recent-projects") !== "false",
+  );
+  const personal = items.filter(
+    (item) => item.pinned && !item.archived && !item.hidden && !item.deletedAt,
+  );
+  const shared = {
+    allItems: items,
+    projectLabels,
+    activeId: settingsOpen ? undefined : activeId,
+    onSelect,
+    onAttention,
+    onUpdate,
+    onDelete,
+  };
   return (
-    <AnimatedSidebar className="app-sidebar">
-      <AnimatedSidebarContent>
-        <AnimatedSidebarHeader>
-          <AppMark />
-          <span>{t("brand.name")}</span>
+    <ConversationActivityProvider>
+      <AnimatedSidebar className="app-sidebar">
+        <AnimatedSidebarContent>
+          <AnimatedSidebarHeader>
+            <AppMark />
+            <span>{t("brand.name")}</span>
+            <NotificationEntry anchored />
+            <button
+              type="button"
+              className="app-sidebar-header-action"
+              aria-label={t("navigation.searchConversations")}
+              title={t("navigation.searchConversations") + " (Ctrl K)"}
+              onClick={onSearch}
+            >
+              <Search size={15} />
+            </button>
+          </AnimatedSidebarHeader>
           <button
-            className="app-sidebar-collapse"
             type="button"
-            title={t("navigation.collapseSidebar")}
-            aria-label={t("navigation.collapseSidebar")}
-            onClick={onCollapse}
+            className="app-sidebar-new"
+            disabled={busy}
+            title={t("navigation.newInProject", {
+              project: t("project.independent"),
+            })}
+            onClick={onNew}
           >
-            <PanelLeftClose size={18} aria-hidden="true" />
+            <MessageSquarePlus size={15} />
+            {t("conversation.new")}
           </button>
-        </AnimatedSidebarHeader>
-        <button
-          type="button"
-          className="app-sidebar-new"
-          disabled={busy}
-          title={t("navigation.newInProject", { project: newProjectLabel })}
-          onClick={onNew}
-        >
-          <MessageSquarePlus size={17} aria-hidden="true" />
-          {t("conversation.new")}
-        </button>
-        <AnimatedSidebarItem
-          className="app-sidebar-search"
-          aria-label={t("navigation.searchConversations")}
-          icon={<Search size={17} />}
-          badge={<kbd>Ctrl K</kbd>}
-          onClick={onSearch}
-        >
-          {t("navigation.searchConversations")}
-        </AnimatedSidebarItem>
-        <AnimatedSidebarItem
-          className="app-sidebar-recent"
-          active={recent}
-          disabled={busy}
-          icon={<Clock size={17} />}
-          onClick={onRecent}
-        >
-          {t("conversations.recentScope")}
-        </AnimatedSidebarItem>
-        {projects}
-        <ConversationList
-          projectLabels={projectLabels}
-          scopeLabel={scopeLabel}
-          scopeKey={scopeKey}
-          resetKey={resetKey}
-          scopeDescription={scopeDescription}
-          items={items}
-          activeId={settingsOpen ? undefined : activeId}
-          archived={archived}
-          onArchiveView={onArchiveView}
-          onSelect={onSelect}
-          onUpdate={onUpdate}
-          onDelete={onDelete}
-        />
-        <AnimatedSidebarFooter>
-          <AnimatedSidebarItem
-            aria-label={t("navigation.openSettings")}
-            icon={<Settings size={17} />}
-            onClick={onSettings}
-          >
-            {t("navigation.settings")}
-          </AnimatedSidebarItem>
-        </AnimatedSidebarFooter>
-      </AnimatedSidebarContent>
-    </AnimatedSidebar>
+          <div className="app-sidebar-work-scroll">
+            {personal.length > 0 && (
+              <ConversationList
+                {...shared}
+                flat
+                initialLimit={8}
+                scopeLabel={t("conversations.pinned")}
+                scopeKey="personal"
+                items={personal}
+                archived={false}
+                onArchiveView={() => {}}
+              />
+            )}
+            {layout === "projects" && projects}
+            <ConversationList
+              {...shared}
+              flat
+              scopeLabel={t("navigation.recentWork")}
+              scrollActive={
+                items.find((item) => item.id === activeId)?.projectId ===
+                "independent"
+              }
+              onNew={onNew}
+              layout={layout}
+              onLayout={setLayout}
+              showProjectChats={showProjectChats}
+              onShowProjectChats={
+                layout === "projects"
+                  ? () =>
+                      setShowProjectChats((value) => {
+                        localStorage.setItem(
+                          "modera.sidebar.recent-projects",
+                          String(!value),
+                        );
+                        return !value;
+                      })
+                  : undefined
+              }
+              scopeKey="recent-work"
+              resetKey={resetKey}
+              items={items.filter(
+                (item) =>
+                  !(item.pinned && !item.archived && !item.hidden) &&
+                  (layout === "merged" ||
+                    showProjectChats ||
+                    item.projectId === "independent"),
+              )}
+              archived={false}
+              onArchiveView={() => {}}
+            />
+          </div>
+        </AnimatedSidebarContent>
+      </AnimatedSidebar>
+    </ConversationActivityProvider>
   );
 }
