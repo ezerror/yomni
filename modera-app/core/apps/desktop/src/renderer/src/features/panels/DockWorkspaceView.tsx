@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { PanelResizeHandle } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { type DockRegion } from "./dock-layout";
+import { rightRegionDragAction } from "./dock-region-resize";
 import { DockTreeView } from "./DockTreeView";
 import { PersistentTabContent } from "./PersistentTabContent";
 import "./panels.css";
@@ -31,10 +32,12 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const [expanded, setExpanded] = useState<DockRegion | null>(null);
   const [resizing, setResizing] = useState<DockRegion | null>(null);
   useEffect(() => {
-    if (!resizing) localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
+    if (!resizing)
+      localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
   }, [rightRatio, resizing]);
   useEffect(() => {
-    if (!resizing) localStorage.setItem("modera:dock-bottom-ratio", String(bottomRatio));
+    if (!resizing)
+      localStorage.setItem("modera:dock-bottom-ratio", String(bottomRatio));
   }, [bottomRatio, resizing]);
   const upperRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -66,6 +69,8 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       region === "right"
         ? upperRect.width * rightRatio
         : layoutRect.height * bottomRatio;
+    let requestedSize = nextSize;
+    let moved = false;
     const draw = () => {
       if (region === "right") setRightRatio(nextSize / upperRect.width);
       else setBottomRatio(nextSize / layoutRect.height);
@@ -73,6 +78,9 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     setResizing(region);
     draw();
     const update = (move: PointerEvent) => {
+      if (move.pointerId !== pointerId) return;
+      moved = true;
+      requestedSize = upperRect.right - move.clientX;
       nextSize =
         region === "right"
           ? Math.max(
@@ -94,10 +102,21 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
             );
       draw();
     };
-    const done = () => {
-      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
-      if (region === "right") setRightRatio(nextSize / upperRect.width);
-      else setBottomRatio(nextSize / layoutRect.height);
+    const done = (event?: Event) => {
+      if (event instanceof PointerEvent && event.pointerId !== pointerId)
+        return;
+      if (handle.hasPointerCapture(pointerId))
+        handle.releasePointerCapture(pointerId);
+      if (region === "right") {
+        const action = rightRegionDragAction(requestedSize, upperRect.width);
+        if (moved && event?.type === "pointerup") {
+          setExpanded(action === "expand" ? "right" : null);
+          if (action === "hide") panels.toggleRegion("right");
+        }
+        if (!moved || action === "resize")
+          setRightRatio(nextSize / upperRect.width);
+        else setRightRatio(rightRatio);
+      } else setBottomRatio(nextSize / layoutRect.height);
       setResizing(null);
       window.removeEventListener("pointermove", update);
       window.removeEventListener("pointerup", done);
@@ -107,8 +126,8 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     };
     stopDrag.current = done;
     window.addEventListener("pointermove", update);
-    window.addEventListener("pointerup", done, { once: true });
-    window.addEventListener("pointercancel", done, { once: true });
+    window.addEventListener("pointerup", done);
+    window.addEventListener("pointercancel", done);
     window.addEventListener("blur", done, { once: true });
   };
   return (
