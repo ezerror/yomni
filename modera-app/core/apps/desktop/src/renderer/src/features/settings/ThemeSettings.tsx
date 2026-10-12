@@ -41,6 +41,23 @@ type ThemeEntry = {
 };
 const builtins: ThemeEntry[] = [
   {
+    id: "neutral",
+    name: "白灰",
+    light: true,
+    dark: true,
+    swatches: [
+      "#667085",
+      "#ffffff",
+      "#18191b",
+      "#f5f5f6",
+      "#222326",
+      "#25262b",
+      "#ececef",
+      "#667085",
+    ],
+    source: "built-in",
+  },
+  {
     id: "modera",
     name: "Modera",
     light: true,
@@ -351,6 +368,7 @@ export function ThemeSettings(): React.JSX.Element {
                     {item.source === "built-in"
                       ? ((
                           {
+                            neutral: label("白灰", "White gray"),
                             compact: label("石墨紧凑", "Graphite"),
                             soft: label("暖色柔和", "Warm soft"),
                           } as Record<string, string>

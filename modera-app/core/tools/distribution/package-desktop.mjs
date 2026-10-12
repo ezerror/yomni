@@ -1,3 +1,4 @@
+import { pruneRuntime } from "./prune-runtime.mjs";
 import { packager } from "@electron/packager";
 import { rebuild } from "@electron/rebuild";
 import { execFile } from "node:child_process";
@@ -208,6 +209,12 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     join(run, "native-probe.txt"),
     checked.stdout + checked.stderr,
   );
+  await pruneRuntime(join(appDir, "node_modules"));
+  const pruned = await checkNative();
+  await writeFile(
+    join(run, "native-after-prune.txt"),
+    pruned.stdout + pruned.stderr,
+  );
   await rm(probe);
   const abi = {
     version: 1,
@@ -240,6 +247,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       : {}),
     icon: join(root, "core/assets/modera.ico"),
     extraResource: [
+      join(root, "core/assets/modera.ico"),
       join(resources, "LICENSE"),
       ...(hasNotices ? [join(resources, "third-party")] : []),
       join(resources, "plugin-packages"),
@@ -261,6 +269,10 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
         throw new Error("Unsafe runtime dependency move");
     }
     await rename(source, destination);
+    const localeRoot = join(product, "locales");
+    for (const file of await readdir(localeRoot))
+      if (!["en-US.pak", "zh-CN.pak"].includes(file))
+        await rm(join(localeRoot, file));
   }
   const result = {
     format: "portable-directory",

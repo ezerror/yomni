@@ -1,6 +1,7 @@
 import { SshService } from "./ssh/ssh-service";
 import { registerSsh } from "./ssh/register-ssh";
 import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+import { startDevelopmentBridge } from "./plugins/development-bridge";
 import { configureImageArtifacts } from "./plugins/image-generation";
 import { modelEfforts } from "@modera/model-catalog";
 import {
@@ -350,6 +351,7 @@ app.whenReady().then(async () => {
         process.env.MODERA_DEFAULT_CONFIG ?? bundledConfig,
         bundledRoot,
       ),
+      development: !app.isPackaged && !!process.env.MODERA_DEV_BRIDGE_DIR,
       bundledSkills: [
         await localSkillSource(
           app.isPackaged
@@ -455,7 +457,18 @@ app.whenReady().then(async () => {
   toolSettings.useConfiguration(plugins.config);
   await toolSettings.initialize();
   plugins.notifications = notifications;
-  await plugins.initialize();
+  const market = new PluginMarket(
+    join(dataPath, "plugin-market"),
+    plugins,
+    app.isPackaged ? app.getVersion() : product.version,
+    !app.isPackaged && !!process.env.MODERA_TEST_DATA,
+    app.isPackaged
+      ? join(process.resourcesPath, "market-source.json")
+      : resolve(__dirname, "../../core/market-source.json"),
+    marketFetch,
+  );
+  await market.initialize();
+  await plugins.initialize(() => market.applyPending());
   plugins.onUiChanged(() => {
     const obsolete = notifications
       .snapshot()
@@ -570,17 +583,6 @@ app.whenReady().then(async () => {
     },
   );
   plugins.revisions = revisions;
-  const market = new PluginMarket(
-    join(dataPath, "plugin-market"),
-    plugins,
-    app.isPackaged ? app.getVersion() : product.version,
-    !app.isPackaged && !!process.env.MODERA_TEST_DATA,
-    app.isPackaged
-      ? join(process.resourcesPath, "market-source.json")
-      : resolve(__dirname, "../../core/market-source.json"),
-    marketFetch,
-  );
-  await market.initialize();
   registerPluginIpc(plugins, projects, installer, revisions, market);
   const approvalGrants = new ApprovalGrants(
     join(dataPath, "tool-approvals.json"),
@@ -840,7 +842,7 @@ app.whenReady().then(async () => {
     models,
     journal,
     (event) => {
-      if (event.type === "run.completed" || event.type === "run.failed") {
+      if (event.type === "run.failed") {
         void conversations
           .get(event.sessionId)
           .then((conversation) => {
@@ -857,12 +859,9 @@ app.whenReady().then(async () => {
               "Modera",
               {
                 key: `run:${event.runId}`,
-                title:
-                  event.type === "run.completed"
-                    ? "对话已完成"
-                    : "对话运行失败",
+                title: "对话运行失败",
                 body: conversation.title,
-                level: event.type === "run.completed" ? "success" : "error",
+                level: "error",
                 target: { type: "conversation", sessionId: event.sessionId },
               },
               conversation.projectId,
@@ -1243,6 +1242,32 @@ app.whenReady().then(async () => {
   await projectRemoval.replayPending();
   registerProjectIpc(projects, plugins, projectRemoval);
   createWindow();
+  if (!app.isPackaged && process.env.MODERA_DEV_BRIDGE_DIR) {
+    const closeBridge = await startDevelopmentBridge({
+      directory: process.env.MODERA_DEV_BRIDGE_DIR,
+      plugins,
+      confirm: async (manifests) =>
+        (
+          await dialog.showMessageBox({
+            type: "question",
+            title: "连接开发插件",
+            message: "允许这些本地插件在开发版运行？",
+            detail: manifests
+              .map((m) => `${m.id}\n权限：${m.permissions.join(", ") || "无"}`)
+              .join("\n\n"),
+            buttons: ["连接", "取消"],
+            defaultId: 0,
+            cancelId: 1,
+          })
+        ).response === 0,
+      reload: (ids) => surfaces.reloadDevelopmentViews(ids),
+    });
+    app.once("before-quit", () => {
+      void closeBridge();
+    });
+  }
+  market.start();
+  app.once("before-quit", () => market.stop());
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

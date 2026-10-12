@@ -1,0 +1,468 @@
+import type { PluginManifest } from "./plugins";
+/** Versions belong to individual contracts, not to the plugin release date. */
+export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "plugin.api": 1,
+  "permission.host.inject": 1,
+  "permission.prompts.read": 1,
+  "permission.prompts.write": 1,
+  "permission.plugins.manage": 1,
+  "permission.history.read": 1,
+  "permission.runs.observe": 1,
+  "permission.tools.intercept": 1,
+  "permission.notifications.show": 1,
+  "permission.runs.schedule": 1,
+  "permission.runs.delegate": 1,
+  "permission.models.generate": 1,
+  "permission.audio.record": 1,
+  "permission.workspace.read": 1,
+  "permission.workspace.write": 1,
+  "permission.process.spawn": 1,
+  "permission.network.fetch": 1,
+  "permission.browser.control": 1,
+  "permission.storage.read": 1,
+  "permission.storage.write": 1,
+  "extension.workbench": 1,
+  "extension.panel": 1,
+  "extension.conversation.before-composer": 1,
+  "extension.conversation.header": 1,
+  "extension.conversation.composer": 1,
+  "extension.composer.environment": 1,
+  "extension.conversation.stage": 1,
+  "extension.window.overlay": 1,
+  "extension.tool.result": 1,
+  "extension.tool.approval": 1,
+  "extension.settings": 1,
+  "context.scopeSignal": 1,
+  "context.notifications": 1,
+  "context.scheduling": 1,
+  "context.revisions": 1,
+  "context.services": 1,
+  "context.resourcePath": 1,
+  "context.localData": 1,
+  "context.webPages": 1,
+  "context.panels": 1,
+  "context.config": 1,
+  "context.invalidateUi": 1,
+  "context.runBackground": 1,
+  "context.signal": 1,
+  "context.pluginId": 1,
+  "context.storagePath": 1,
+  "context.grantedPermissions": 1,
+  "context.promptDocuments": 1,
+  "context.delegation": 1,
+  "context.requestObservation": 1,
+  "context.history": 1,
+  "context.notifications.onAction": 1,
+  "context.notifications.publish": 1,
+  "context.notifications.update": 1,
+  "context.notifications.show": 1,
+  "context.scheduling.options": 1,
+  "context.scheduling.prepare": 1,
+  "context.scheduling.workspace": 1,
+  "context.scheduling.archiveWorkspace": 1,
+  "context.scheduling.workspaceStatus": 1,
+  "context.scheduling.createWorkspaceBranch": 1,
+  "context.scheduling.target": 1,
+  "context.scheduling.inspect": 1,
+  "context.scheduling.capture": 1,
+  "context.scheduling.start": 1,
+  "context.scheduling.startRole": 1,
+  "context.scheduling.continueRole": 1,
+  "context.scheduling.stop": 1,
+  "context.scheduling.result": 1,
+  "context.scheduling.snapshot": 1,
+  "context.revisions.execute": 1,
+  "context.localData.imagegen": 1,
+  "context.localData.imagegen.status": 1,
+  "context.localData.imagegen.save": 1,
+  "context.localData.imagegen.clear": 1,
+  "context.localData.imagegen.generate": 1,
+  "context.localData.protect": 1,
+  "context.localData.unprotect": 1,
+  "context.localData.cookies": 1,
+  "context.localData.setCookie": 1,
+  "context.webPages.execute": 1,
+  "context.panels.open": 1,
+  "context.panels.close": 1,
+  "context.config.read": 1,
+  "context.promptDocuments.inspect": 1,
+  "context.delegation.options": 1,
+  "context.delegation.spawn": 1,
+  "context.delegation.list": 1,
+  "context.delegation.wait": 1,
+  "context.delegation.stop": 1,
+  "context.history.execute": 1,
+};
+export function requiredHostCapabilities(
+  manifest: PluginManifest,
+): Record<string, number> {
+  const result: Record<string, number> = { "plugin.api": manifest.apiVersion };
+  for (const name of manifest.extensions ?? []) result[`extension.${name}`] = 1;
+  for (const name of manifest.permissions) result[`permission.${name}`] = 1;
+  for (const [name, version] of Object.entries(manifest.requiresHost ?? {}))
+    result[name] = Math.max(result[name] ?? 0, version);
+  return result;
+}
+export function hostCompatibilityIssues(
+  manifest: PluginManifest,
+  available = HOST_CAPABILITIES,
+): string[] {
+  return Object.entries(requiredHostCapabilities(manifest))
+    .filter(
+      ([name, version]) =>
+        !Object.hasOwn(available, name) || available[name]! < version,
+    )
+    .map(
+      ([name, version]) => `Unsupported host capability: ${name}@${version}`,
+    );
+}
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.entries(value)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${JSON.stringify(k)}:${stable(v)}`)
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+/** Updating approved code never silently changes authority or configuration shape. */
+export function samePluginApproval(
+  a: PluginManifest,
+  b: PluginManifest,
+): boolean {
+  const fields = [
+    "config",
+    "configScope",
+    "activationScope",
+    "dependencies",
+    "consumes",
+    "provides",
+    "hostInjection",
+    "hostRenderers",
+    "frontends",
+  ] as const;
+  return (
+    a.id === b.id &&
+    stable([...a.permissions].sort()) === stable([...b.permissions].sort()) &&
+    fields.every((key) => stable(a[key]) === stable(b[key]))
+  );
+}
+
+/** Stable type-to-capability mapping used by the compiler. */
+export const HOST_CAPABILITY_TYPES: Readonly<
+  Record<string, readonly string[]>
+> = {
+  AgentPluginContext: ["context"],
+  PluginContext: ["context"],
+  PluginNotificationsApi: ["context.notifications"],
+  PluginSchedulingApi: ["context.scheduling"],
+  PluginRevisionsApi: ["context.revisions"],
+  PluginLocalDataApi: ["context.localData"],
+  "PluginLocalDataApi.imagegen": ["context.localData.imagegen"],
+  WebPagesApi: ["context.webPages"],
+  PluginPanelsApi: ["context.panels"],
+  PluginConfigApi: ["context.config"],
+  PluginPromptDocumentsApi: ["context.promptDocuments"],
+  PluginDelegationApi: ["context.delegation"],
+  PluginHistoryApi: ["context.history"],
+};
+
+/** Append each capability revision's first supported host release; never rewrite older entries. */
+export const HOST_CAPABILITY_RELEASES: Readonly<
+  Record<string, Readonly<Record<number, string>>>
+> = {
+  "plugin.api": {
+    "1": "0.1.0",
+  },
+  "permission.host.inject": {
+    "1": "0.1.0",
+  },
+  "permission.prompts.read": {
+    "1": "0.1.0",
+  },
+  "permission.prompts.write": {
+    "1": "0.1.0",
+  },
+  "permission.plugins.manage": {
+    "1": "0.1.0",
+  },
+  "permission.history.read": {
+    "1": "0.1.0",
+  },
+  "permission.tools.intercept": { "1": "0.1.0" },
+  "permission.runs.observe": {
+    "1": "0.1.0",
+  },
+  "permission.notifications.show": {
+    "1": "0.1.0",
+  },
+  "permission.runs.schedule": {
+    "1": "0.1.0",
+  },
+  "permission.runs.delegate": {
+    "1": "0.1.0",
+  },
+  "permission.models.generate": {
+    "1": "0.1.0",
+  },
+  "permission.audio.record": {
+    "1": "0.1.0",
+  },
+  "permission.workspace.read": {
+    "1": "0.1.0",
+  },
+  "permission.workspace.write": {
+    "1": "0.1.0",
+  },
+  "permission.process.spawn": {
+    "1": "0.1.0",
+  },
+  "permission.network.fetch": {
+    "1": "0.1.0",
+  },
+  "permission.browser.control": {
+    "1": "0.1.0",
+  },
+  "permission.storage.read": {
+    "1": "0.1.0",
+  },
+  "permission.storage.write": {
+    "1": "0.1.0",
+  },
+  "extension.workbench": {
+    "1": "0.1.0",
+  },
+  "extension.panel": {
+    "1": "0.1.0",
+  },
+  "extension.conversation.before-composer": {
+    "1": "0.1.0",
+  },
+  "extension.conversation.header": {
+    "1": "0.1.0",
+  },
+  "extension.conversation.composer": {
+    "1": "0.1.0",
+  },
+  "extension.composer.environment": {
+    "1": "0.1.0",
+  },
+  "extension.conversation.stage": {
+    "1": "0.1.0",
+  },
+  "extension.window.overlay": {
+    "1": "0.1.0",
+  },
+  "extension.tool.result": {
+    "1": "0.1.0",
+  },
+  "extension.tool.approval": {
+    "1": "0.1.0",
+  },
+  "extension.settings": {
+    "1": "0.1.0",
+  },
+  "context.scopeSignal": {
+    "1": "0.1.0",
+  },
+  "context.notifications": {
+    "1": "0.1.0",
+  },
+  "context.scheduling": {
+    "1": "0.1.0",
+  },
+  "context.revisions": {
+    "1": "0.1.0",
+  },
+  "context.services": {
+    "1": "0.1.0",
+  },
+  "context.resourcePath": {
+    "1": "0.1.0",
+  },
+  "context.localData": {
+    "1": "0.1.0",
+  },
+  "context.webPages": {
+    "1": "0.1.0",
+  },
+  "context.panels": {
+    "1": "0.1.0",
+  },
+  "context.config": {
+    "1": "0.1.0",
+  },
+  "context.invalidateUi": {
+    "1": "0.1.0",
+  },
+  "context.runBackground": {
+    "1": "0.1.0",
+  },
+  "context.signal": {
+    "1": "0.1.0",
+  },
+  "context.pluginId": {
+    "1": "0.1.0",
+  },
+  "context.storagePath": {
+    "1": "0.1.0",
+  },
+  "context.grantedPermissions": {
+    "1": "0.1.0",
+  },
+  "context.promptDocuments": {
+    "1": "0.1.0",
+  },
+  "context.delegation": {
+    "1": "0.1.0",
+  },
+  "context.requestObservation": {
+    "1": "0.1.0",
+  },
+  "context.history": {
+    "1": "0.1.0",
+  },
+  "context.notifications.onAction": {
+    "1": "0.1.0",
+  },
+  "context.notifications.publish": {
+    "1": "0.1.0",
+  },
+  "context.notifications.update": {
+    "1": "0.1.0",
+  },
+  "context.notifications.show": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.options": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.prepare": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.workspace": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.archiveWorkspace": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.workspaceStatus": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.createWorkspaceBranch": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.target": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.inspect": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.capture": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.start": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.startRole": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.continueRole": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.stop": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.result": {
+    "1": "0.1.0",
+  },
+  "context.scheduling.snapshot": {
+    "1": "0.1.0",
+  },
+  "context.revisions.execute": {
+    "1": "0.1.0",
+  },
+  "context.localData.imagegen": {
+    "1": "0.1.0",
+  },
+  "context.localData.imagegen.status": {
+    "1": "0.1.0",
+  },
+  "context.localData.imagegen.save": {
+    "1": "0.1.0",
+  },
+  "context.localData.imagegen.clear": {
+    "1": "0.1.0",
+  },
+  "context.localData.imagegen.generate": {
+    "1": "0.1.0",
+  },
+  "context.localData.protect": {
+    "1": "0.1.0",
+  },
+  "context.localData.unprotect": {
+    "1": "0.1.0",
+  },
+  "context.localData.cookies": {
+    "1": "0.1.0",
+  },
+  "context.localData.setCookie": {
+    "1": "0.1.0",
+  },
+  "context.webPages.execute": {
+    "1": "0.1.0",
+  },
+  "context.panels.open": {
+    "1": "0.1.0",
+  },
+  "context.panels.close": {
+    "1": "0.1.0",
+  },
+  "context.config.read": {
+    "1": "0.1.0",
+  },
+  "context.promptDocuments.inspect": {
+    "1": "0.1.0",
+  },
+  "context.delegation.options": {
+    "1": "0.1.0",
+  },
+  "context.delegation.spawn": {
+    "1": "0.1.0",
+  },
+  "context.delegation.list": {
+    "1": "0.1.0",
+  },
+  "context.delegation.wait": {
+    "1": "0.1.0",
+  },
+  "context.delegation.stop": {
+    "1": "0.1.0",
+  },
+  "context.history.execute": {
+    "1": "0.1.0",
+  },
+};
+export function minimumHostVersion(
+  requirements: Readonly<Record<string, number>>,
+): string {
+  let minimum = "0.1.0";
+  const compare = (a: string, b: string) => {
+    const aa = a.split(".").map(Number),
+      bb = b.split(".").map(Number);
+    return (
+      aa
+        .map((value, index) => value - bb[index]!)
+        .find((value) => value !== 0) ?? 0
+    );
+  };
+  for (const [name, version] of Object.entries(requirements)) {
+    const since = HOST_CAPABILITY_RELEASES[name]?.[version];
+    if (!since)
+      throw new Error(
+        `Unregistered host capability revision: ${name}@${version}`,
+      );
+    if (compare(since, minimum) > 0) minimum = since;
+  }
+  return minimum;
+}

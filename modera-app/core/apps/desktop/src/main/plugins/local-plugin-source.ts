@@ -1,7 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { parsePluginManifest, type PluginSource } from "@modera/plugin-host";
-import type { PluginModule } from "@modera/contracts";
+import { hostCompatibilityIssues, type PluginModule } from "@modera/contracts";
 import { frontendAssets } from "./frontend-assets";
 import { loadPluginModule } from "./host-modules";
 import { readRevisionFiles, revisionDigest } from "./plugin-revisions";
@@ -36,6 +36,8 @@ export async function localPluginSource(
   const content = await readFile(join(root, "plugin.json"), "utf8");
   if (content.length > 256_000) throw new Error("Plugin manifest too large");
   const manifest = parsePluginManifest(JSON.parse(content));
+  const issues = hostCompatibilityIssues(manifest);
+  if (issues.length) throw new Error(issues.join("; "));
   if (manifest.kind === "skill")
     throw new Error(
       "Skill packages must be imported as SKILL.md, not executable plugins",

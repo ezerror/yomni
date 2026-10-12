@@ -349,6 +349,8 @@ export interface PluginUiContribution extends Omit<
   ): Promise<void>;
 }
 export interface PluginUiChange {
+  /** Host-only development code replacement; invalidates compiled renderer modules. */
+  codeChanged?: boolean;
   owner?: string;
   sessionId?: string;
 }

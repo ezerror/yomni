@@ -33,6 +33,7 @@
     "verify:independent": "npm run build:devkit && node core/tools/plugin-build/verify-independent.mjs",
     "typecheck:core": "tsc --noEmit -p tsconfig.core.json",
     "build:product": "node core/tools/host-command.mjs build",
+    "package:installer": "node core/tools/distribution/package-installer.mjs",
     "package:desktop": "node core/tools/host-command.mjs package",
     "sync:devkit": "node core/tools/plugin-build/sync-devkit.mjs",
     "brand:icons": "electron core/tools/branding/render.cjs",

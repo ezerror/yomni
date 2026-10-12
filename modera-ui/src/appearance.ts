@@ -102,7 +102,7 @@ export function resolveTypography(input: unknown): Typography {
   };
 }
 export interface Appearance {
-  palette: "modera" | "codex" | "graphite" | "warm";
+  palette: "modera" | "codex" | "graphite" | "warm" | "neutral";
   layout: "separated" | "connected";
   execution: ExecutionStyle;
   executionOverflow: "expanded" | "scroll";
@@ -123,7 +123,8 @@ export interface Appearance {
   colors: Partial<Record<"background" | "surface" | "text" | "border", string>>;
   typography: Typography;
 }
-export type AppearancePreset = "modera" | "codex" | "compact" | "soft";
+export type AppearancePreset =
+  "modera" | "codex" | "compact" | "soft" | "neutral";
 const base = {
   conversationWidthMode: "auto",
   executionOverflow: "expanded",
@@ -142,6 +143,19 @@ export const appearancePresets: Record<
   AppearancePreset,
   Readonly<Appearance>
 > = {
+  neutral: {
+    ...base,
+    palette: "neutral",
+    shadow: "none",
+    layout: "separated",
+    execution: "standard",
+    outerSpacing: 8,
+    panelGap: 10,
+    panelRadius: 14,
+    sidebarWidth: 256,
+    conversationWidth: 900,
+    conversationPadding: 20,
+  },
   modera: {
     ...base,
     layout: "connected",
@@ -196,6 +210,7 @@ export const appearancePresets: Record<
   },
 };
 export const appearancePresetAccents: Record<AppearancePreset, string> = {
+  neutral: "#667085",
   modera: "#3978f6",
   codex: "#10a37f",
   compact: "#7c6cf2",
@@ -218,7 +233,8 @@ export function resolveAppearance(input: unknown = {}): Appearance {
     palette:
       value.palette === "codex" ||
       value.palette === "graphite" ||
-      value.palette === "warm"
+      value.palette === "warm" ||
+      value.palette === "neutral"
         ? value.palette
         : "modera",
     conversationWidthMode:
@@ -286,6 +302,14 @@ export function appearanceVariables(value: Appearance): CSSProperties {
   };
   const typography = value.typography;
   const palettes = {
+    neutral: {
+      page: "light-dark(#ffffff,#18191b)",
+      card: "light-dark(#f5f5f6,#222326)",
+      control: "light-dark(#f0f0f2,#2a2b2f)",
+      ink: "light-dark(#25262b,#ececef)",
+      line: "light-dark(#e5e5e8,#38393d)",
+      soft: "light-dark(#f3f3f5,#2b2c30)",
+    },
     modera: {
       page: "light-dark(#ffffff,#17191d)",
       card: "light-dark(#ffffff,#20232a)",

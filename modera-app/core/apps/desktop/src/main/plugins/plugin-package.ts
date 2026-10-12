@@ -3,6 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { hostCompatibilityIssues } from "@modera/contracts";
 import { parsePluginManifest } from "@modera/plugin-host";
 
 export const PACKAGE_LIMIT = 64 * 1024 * 1024;
@@ -91,6 +92,8 @@ export function decodePackage(bytes: Buffer) {
   const manifest = parsePluginManifest(
     JSON.parse(files["plugin.json"].toString("utf8")),
   );
+  const issues = hostCompatibilityIssues(manifest);
+  if (issues.length) throw new Error(issues.join("; "));
   if (
     manifest.kind === "skill" ||
     !manifest.main.endsWith(".cjs") ||

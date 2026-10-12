@@ -15,6 +15,7 @@ const Context = createContext({
   descriptors: [] as readonly PluginUiDescriptor[],
   tools: [] as readonly ToolDefinition[],
   revisions: {} as Record<string, number>,
+  codeRevisions: {} as Record<string, number>,
   openId: "",
   open: (_id: string) => {},
   openConversation: async (
@@ -38,6 +39,9 @@ export function PluginUiProvider({
     [],
   );
   const [revisions, setRevisions] = useState<Record<string, number>>({});
+  const [codeRevisions, setCodeRevisions] = useState<Record<string, number>>(
+    {},
+  );
   const [tools, setTools] = useState<readonly ToolDefinition[]>([]);
   const sessionRef = useRef(sessionId);
   sessionRef.current = sessionId;
@@ -67,6 +71,13 @@ export function PluginUiProvider({
     open("");
     refresh();
     const unsubscribe = window.modera.plugins.onUiChanged((event) => {
+      if (event.codeChanged && event.owner) {
+        const owner = event.owner;
+        setCodeRevisions((value) => ({
+          ...value,
+          [owner]: (value[owner] ?? 0) + 1,
+        }));
+      }
       if (!event.sessionId || event.sessionId === sessionRef.current) refresh();
       if (!event.sessionId || event.sessionId === sessionRef.current)
         setRevisions((value) => ({
@@ -105,6 +116,7 @@ export function PluginUiProvider({
       descriptors,
       tools,
       revisions,
+      codeRevisions,
       openId,
       open,
       openConversation: stableOpenConversation,
@@ -115,6 +127,7 @@ export function PluginUiProvider({
       descriptors,
       tools,
       revisions,
+      codeRevisions,
       openId,
       stableOpenConversation,
     ],

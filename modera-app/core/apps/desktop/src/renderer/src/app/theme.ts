@@ -38,7 +38,13 @@ export interface ThemePreferences {
 export const THEME_STORAGE_KEY = preferenceKey("theme");
 export const THEME_CHANGE_EVENT = "modera:theme-change";
 export const THEME_PACK_CHANGE_EVENT = "modera:theme-pack-change";
-export const builtinThemeIds = ["modera", "codex", "compact", "soft"] as const;
+export const builtinThemeIds = [
+  "modera",
+  "codex",
+  "compact",
+  "soft",
+  "neutral",
+] as const;
 export function resolvedThemeMode(mode: ThemeMode): "light" | "dark" {
   return mode === "system"
     ? matchMedia("(prefers-color-scheme: dark)").matches

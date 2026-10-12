@@ -104,3 +104,21 @@ export async function createFrontendView(
     throw cause;
   }
 }
+
+/** Replace the captured asset reader when a development source changes. */
+export function replaceDevelopmentFrontendAssets(
+  owner: string,
+  projectId: string,
+  assets: Assets,
+): void {
+  const storageId = `p${createHash("sha256")
+    .update(JSON.stringify([owner, projectId]))
+    .digest("hex")
+    .slice(0, 24)}`;
+  const state = assetSessions.get(storageId);
+  if (state) {
+    state.assets = assets;
+    state.requests = 0;
+    state.bytes = 0;
+  }
+}

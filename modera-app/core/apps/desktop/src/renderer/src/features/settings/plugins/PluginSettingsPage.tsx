@@ -91,7 +91,7 @@ function InstalledPluginsPage({
   sessionId?: string | undefined;
   initialId?: string | undefined;
 }): React.JSX.Element {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const [scope, setScope] = useState<"global" | "project">(
     projectId === "independent" && !sessionId ? "global" : "project",
   );
@@ -458,10 +458,14 @@ function InstalledPluginsPage({
                         defaultValue:
                           "插件配置已更新，请移除后重新导入，再确认新的权限。",
                       })
-                    : t("plugins.loadErrorHint", {
-                        defaultValue:
-                          "插件暂时无法加载，请查看详情或重新导入。",
-                      })}
+                    : item.message.includes("configured but not installed")
+                      ? i18n.language.startsWith("zh")
+                        ? "配置引用的插件尚未安装，请从插件市场安装；原有配置会保留。"
+                        : "A configured plugin is not installed. Install it from the market; existing settings are retained."
+                      : t("plugins.loadErrorHint", {
+                          defaultValue:
+                            "插件暂时无法加载，请查看详情或重新导入。",
+                        })}
                 </p>
                 <details>
                   <summary>
@@ -470,14 +474,16 @@ function InstalledPluginsPage({
                   <code>{item.message}</code>
                 </details>
               </div>
-              <Button
-                variant="outline"
-                size="small"
-                disabled={busy}
-                onClick={() => remove(item.id)}
-              >
-                {t("plugins.remove")}
-              </Button>
+              {!item.id.startsWith("composition:") && (
+                <Button
+                  variant="outline"
+                  size="small"
+                  disabled={busy}
+                  onClick={() => remove(item.id)}
+                >
+                  {t("plugins.remove")}
+                </Button>
+              )}
             </div>
           ))}
           <ExtensionList

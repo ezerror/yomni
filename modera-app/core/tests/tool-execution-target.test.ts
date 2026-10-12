@@ -82,4 +82,7 @@ it("avoids arbitrary input fields, inherited properties and structured values", 
     expect(toolInputTarget(input)).toBe("");
   expect(toolInputTarget({ query: " ", path: "file.ts" })).toBe("file.ts");
   expect(toolInputTarget({ query: "x".repeat(500) })).toHaveLength(180);
+  expect(toolInputTarget({ path: "folder/".repeat(50) + "file.ts" })).toBe(
+    "folder/".repeat(50) + "file.ts",
+  );
 });

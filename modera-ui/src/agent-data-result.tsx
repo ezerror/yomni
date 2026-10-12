@@ -82,7 +82,9 @@ export function AgentDataResult({
 }) {
   const [more, setMore] = useState(false);
   if (value === null || value === undefined)
-    return <span className="mu-result-empty">{zh ? "无内容" : "No content"}</span>;
+    return (
+      <span className="mu-result-empty">{zh ? "无内容" : "No content"}</span>
+    );
   if (typeof value === "boolean")
     return (
       <span className={`mu-result-value-bool ${value ? "yes" : "no"}`}>
@@ -91,13 +93,15 @@ export function AgentDataResult({
       </span>
     );
   if (typeof value === "number")
-    return <span className="mu-result-value-number">{value.toLocaleString()}</span>;
+    return (
+      <span className="mu-result-value-number">{value.toLocaleString()}</span>
+    );
   if (typeof value === "string") {
     if (/^https?:\/\//.test(value) && !/\s/.test(value))
       return <AgentResultLink href={value}>{value}</AgentResultLink>;
     return value.includes("\n") || value.length > 160 ? (
       <pre className="mu-result-text-block">
-        {value.slice(0, more ? 24000 : 2500)}
+        {value.slice(0, more ? value.length : 2500)}
         {value.length > 2500 && !more && (
           <button onClick={() => setMore(true)}>
             {zh ? "展开内容" : "Show more"}
@@ -111,19 +115,34 @@ export function AgentDataResult({
   if (depth > 4)
     return (
       <span className="mu-result-empty">
-        {zh ? "嵌套数据请查看原始结果" : "See raw output for nested data"}
+        {zh ? "嵌套内容过深" : "Nested content exceeds display depth"}
       </span>
     );
   if (Array.isArray(value)) {
     if (!value.length)
-      return <div className="mu-result-empty">{zh ? "没有匹配项" : "No items"}</div>;
-    const rows = value.slice(0, more ? 100 : 8);
+      return (
+        <div className="mu-result-empty">{zh ? "没有匹配项" : "No items"}</div>
+      );
+    const rows = value.slice(0, more ? value.length : 8);
     return (
       <div className="mu-result-data-list">
         {rows.map((item, i) => (
           <div className="mu-result-data-row" key={i}>
             <span className="mu-result-row-icon">
-              <FileTypeIcon path={record(item) ? String(item.path ?? item.name ?? "") : typeof item === "string" ? item : ""} kind={record(item) && item.type === "directory" ? "directory" : "file"} />
+              <FileTypeIcon
+                path={
+                  record(item)
+                    ? String(item.path ?? item.name ?? "")
+                    : typeof item === "string"
+                      ? item
+                      : ""
+                }
+                kind={
+                  record(item) && item.type === "directory"
+                    ? "directory"
+                    : "file"
+                }
+              />
             </span>
             <div>
               <AgentDataResult value={item} zh={zh} depth={depth + 1} />
@@ -140,9 +159,7 @@ export function AgentDataResult({
             </button>
           ) : (
             <span className="mu-result-empty">
-              {zh
-                ? "其余项目请查看调用详情"
-                : "See call details for remaining items"}
+              {zh ? "还有更多项目" : "More items available"}
             </span>
           ))}
       </div>
@@ -161,7 +178,7 @@ export function AgentDataResult({
       );
     return (
       <dl className="mu-result-data-fields">
-        {fields.slice(0, 35).map(([key, v]) => (
+        {fields.map(([key, v]) => (
           <div
             key={key}
             className={

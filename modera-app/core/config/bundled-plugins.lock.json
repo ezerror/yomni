@@ -1,0 +1,126 @@
+{
+  "format": 1,
+  "plugins": [
+    {
+      "id": "modera.default-agent",
+      "directory": "default-agent",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-default-agent",
+      "tag": "v0.1.0",
+      "asset": "modera.default-agent-0.1.0-7240f418f941.moderax",
+      "sha256": "7240f418f94132624f0e9b10ef4354b2a4147862cde475b9c2dc7c90bf2ee694",
+      "bytes": 20760,
+      "private": false
+    },
+    {
+      "id": "modera.prompt-manager",
+      "directory": "prompt-manager",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-prompt-manager",
+      "tag": "v0.1.0",
+      "asset": "modera.prompt-manager-0.1.0-f94633714c38.moderax",
+      "sha256": "f94633714c38bf0e51baeb8006f7ed1f5d411705c305bcc41a26789b89293374",
+      "bytes": 209907,
+      "private": false
+    },
+    {
+      "id": "modera.interaction",
+      "directory": "interaction",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-interaction",
+      "tag": "v0.1.0",
+      "asset": "modera.interaction-0.1.0-9387599f2c51.moderax",
+      "sha256": "9387599f2c5188406cf6c5f7ab953fa14a2b841ddaac0a9cbbe956d20c3390d5",
+      "bytes": 27041,
+      "private": false
+    },
+    {
+      "id": "modera.filesystem",
+      "directory": "filesystem",
+      "version": "0.4.1",
+      "repository": "modera-ai/plugin-filesystem",
+      "tag": "v0.4.1",
+      "asset": "modera.filesystem-0.4.1-b8834c4c20a8.moderax",
+      "sha256": "b8834c4c20a82b644fbd1a3eb931e18ee8b838d20d4e84c8d117a77a79d9f1f6",
+      "bytes": 3360931,
+      "private": false
+    },
+    {
+      "id": "modera.terminal",
+      "directory": "terminal",
+      "version": "0.8.0",
+      "repository": "modera-ai/plugin-terminal",
+      "tag": "v0.8.0",
+      "asset": "modera.terminal-0.8.0-953d97d3a0a5.moderax",
+      "sha256": "953d97d3a0a52b7ad56c2610e299f257b5e0909e96af46c11737869e498f2563",
+      "bytes": 1253006,
+      "private": false
+    },
+    {
+      "id": "modera.search",
+      "directory": "search",
+      "version": "0.2.0",
+      "repository": "modera-ai/plugin-search",
+      "tag": "v0.2.0",
+      "asset": "modera.search-0.2.0-3b83c31dd2f1.moderax",
+      "sha256": "3b83c31dd2f105734e7e758b163161af7d0c9938b18fc28ca42079429fd41e41",
+      "bytes": 21052,
+      "private": false
+    },
+    {
+      "id": "modera.browser",
+      "directory": "browser",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-browser",
+      "tag": "v0.1.0",
+      "asset": "modera.browser-0.1.0-8ff3ad51a291.moderax",
+      "sha256": "8ff3ad51a291fe9e51838f411340c2839e0b30ee1df5fe14956063eec51d6f78",
+      "bytes": 1102596,
+      "private": false
+    },
+    {
+      "id": "modera.todo",
+      "directory": "todo",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-todo",
+      "tag": "v0.1.0",
+      "asset": "modera.todo-0.1.0-e082198f21c2.moderax",
+      "sha256": "e082198f21c2f90a21363cbaa8ef36b3c55f6b12b1cd9ec92b4ed14f17baf7a2",
+      "bytes": 21647,
+      "private": false
+    },
+    {
+      "id": "modera.websearch",
+      "directory": "websearch",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-websearch",
+      "tag": "v0.1.0",
+      "asset": "modera.websearch-0.1.0-c19df3654c59.moderax",
+      "sha256": "c19df3654c595c345fa826452292e7fc0a1cf0377f36f21ccd5c6aeb56683369",
+      "bytes": 1682307,
+      "private": false
+    },
+    {
+      "id": "modera.git",
+      "directory": "git",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-git",
+      "tag": "v0.1.0",
+      "asset": "modera.git-0.1.0-fb22f590fe06.moderax",
+      "sha256": "fb22f590fe06a9b6c6ab6d7b8b5029ddb941d25a685e5458b5031c9ded520db5",
+      "bytes": 641420,
+      "private": false
+    },
+    {
+      "id": "modera.notifications",
+      "directory": "notifications",
+      "version": "0.1.0",
+      "repository": "modera-ai/plugin-notifications",
+      "tag": "v0.1.0",
+      "asset": "modera.notifications-0.1.0-7385e10a7a83.moderax",
+      "sha256": "7385e10a7a8366aeb8b57986ae342f906fc18d0c853970b069e02e4dee8b2627",
+      "bytes": 13018,
+      "private": false
+    }
+  ]
+}

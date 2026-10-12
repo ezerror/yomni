@@ -128,4 +128,28 @@ for (const name of [...names, "plugin-build"]) {
   await cp(join(root, "LICENSE"), join(target, "LICENSE"));
 }
 await cp(join(tool, "src/package.mjs"), join(tool, "dist/package.mjs"));
-await cp(join(tool, "src/dev.mjs"), join(tool, "dist/dev.mjs"));
+await cp(
+  join(tool, "src/requirements.mjs"),
+  join(tool, "dist/requirements.mjs"),
+);
+// Distribution tools use the exact runtime package decoder and its limits.
+await build({
+  entryPoints: [
+    join(root, "core/apps/desktop/src/main/plugins/plugin-package.ts"),
+  ],
+  outfile: join(tool, "dist/package-codec.cjs"),
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node22",
+  tsconfig: join(root, "tsconfig.json"),
+  logLevel: "silent",
+});
+
+for (const file of ["dev.mjs", "dev-live.mjs", "dev-compile.mjs"])
+  await cp(join(tool, "src", file), join(tool, "dist", file));
+await mkdir(join(root, "artifacts"), { recursive: true });
+await writeFile(
+  join(root, "artifacts/devkit-state.json"),
+  JSON.stringify({ revision: Date.now() }),
+);

@@ -328,6 +328,12 @@ const manifestSchema = z.object({
     )
     .max(100)
     .optional(),
+  requiresHost: z
+    .record(
+      z.string().regex(/^[a-zA-Z][a-zA-Z0-9.-]{0,119}$/),
+      z.number().int().positive().max(10000),
+    )
+    .optional(),
   apiVersion: z.literal(PLUGIN_API_VERSION),
   id: z
     .string()

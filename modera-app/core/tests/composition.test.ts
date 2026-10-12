@@ -188,15 +188,18 @@ describe("composition resolution", () => {
   });
 
   it("isolates an invalid config value to the offending plugin", () => {
-    const resolved = resolve([
-      layer(
-        "global",
-        doc({
-          "test.alpha": { enabled: true, config: { maxSnippets: 3 } },
-          "test.beta": { enabled: true, config: { nope: "x" } },
-        }),
-      ),
-    ]);
+    const resolved = resolve(
+      [
+        layer(
+          "global",
+          doc({
+            "test.alpha": { enabled: true, config: { maxSnippets: 3 } },
+            "test.beta": { enabled: true, config: { nope: "x" } },
+          }),
+        ),
+      ],
+      ["test.alpha", "test.beta"],
+    );
     expect(resolved.plugins["test.beta"]!.issues).toHaveLength(1);
     expect(resolved.plugins["test.alpha"]!.issues).toHaveLength(0);
     const requested = requestedPlugins(resolved);
@@ -347,3 +350,28 @@ describe("composition resolution", () => {
     expect(resolved.layers[0]).toMatchObject({ level: "global", loaded: true });
   });
 });
+
+it.each(["default", "global", "project", "overlay"] as const)(
+  "retains dormant missing plugin settings in %s and validates them on reinstall",
+  (level) => {
+    const layers = [
+      layer(
+        level,
+        doc({
+          "test.alpha": {
+            enabled: true,
+            config: { label: "retained", maxSnippets: "invalid" },
+          },
+        }),
+      ),
+    ];
+    const dormant = resolve(layers, []);
+    expect(dormant.warnings).toEqual([]);
+    expect(dormant.plugins["test.alpha"]!.config.values.label).toBe("retained");
+    expect(dormant.plugins["test.alpha"]!.issues).toEqual([]);
+    expect(requestedPlugins(dormant).size).toBe(0);
+    const installed = resolve(layers);
+    expect(installed.plugins["test.alpha"]!.issues.length).toBeGreaterThan(0);
+    expect(requestedPlugins(installed).size).toBe(0);
+  },
+);

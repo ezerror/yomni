@@ -24,8 +24,12 @@ class RendererBoundary extends React.Component<
   }
 }
 
-function loadRenderer(id: string, projectId: string): Promise<Renderer> {
-  const key = `${projectId}:${id}`;
+function loadRenderer(
+  id: string,
+  projectId: string,
+  revision = 0,
+): Promise<Renderer> {
+  const key = `${projectId}:${id}:${revision}`;
   let pending = modules.get(key);
   if (!pending) {
     pending = (async () => {
@@ -102,11 +106,12 @@ export function HostToolRenderer({
   fallback: React.ReactNode;
   snapshot?: unknown;
 }) {
-  const { projectId } = usePluginUi();
+  const { projectId, codeRevisions } = usePluginUi();
+  const revision = codeRevisions[descriptor.owner] ?? 0;
   return (
     <AgentResultProvider link={PreviewLink}>
       <RendererBoundary
-        key={`${projectId}:${descriptor.id}`}
+        key={`${projectId}:${descriptor.id}:${revision}`}
         fallback={fallback}
       >
         <React.Suspense fallback={fallback}>
@@ -115,6 +120,7 @@ export function HostToolRenderer({
             <StaticRenderer
               id={descriptor.id}
               projectId={projectId}
+              revision={revision}
               props={{
                 ...props,
                 data: snapshot,
@@ -125,6 +131,7 @@ export function HostToolRenderer({
             <LoadedRenderer
               id={descriptor.id}
               projectId={projectId}
+              revision={revision}
               props={props}
             />
           )}
@@ -137,23 +144,27 @@ export function HostToolRenderer({
 function StaticRenderer({
   id,
   projectId,
+  revision,
   props,
 }: {
   id: string;
   projectId: string;
+  revision: number;
   props: PluginToolRendererProps;
 }) {
-  const renderer = React.use(loadRenderer(id, projectId));
+  const renderer = React.use(loadRenderer(id, projectId, revision));
   return React.createElement(renderer, props);
 }
 
 function LoadedRenderer({
   id,
   projectId,
+  revision,
   props,
 }: {
   id: string;
   projectId: string;
+  revision: number;
   props: PluginToolRendererProps;
 }) {
   const { open } = usePluginUi();
@@ -166,7 +177,7 @@ function LoadedRenderer({
     },
     props.call.id,
   );
-  const renderer = React.use(loadRenderer(id, projectId));
+  const renderer = React.use(loadRenderer(id, projectId, revision));
   return React.createElement(renderer, {
     ...props,
     data: view?.data,

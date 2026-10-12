@@ -29,6 +29,9 @@ export function registerPluginIpc(
     if (!market) throw new Error("Plugin market unavailable");
     return market;
   };
+  ipcMain.handle("plugins:market:installation-progress", () =>
+    marketService().installationProgress(),
+  );
   ipcMain.handle("plugins:market:snapshot", (_event, value: unknown) =>
     marketService().snapshot(z.boolean().optional().parse(value)),
   );
@@ -37,9 +40,31 @@ export function registerPluginIpc(
       marketService().configure(marketSourceSchema.parse(value)),
     ),
   );
+  ipcMain.handle("plugins:market:add-repository", (_event, input: unknown) =>
+    hostIpcResult(() =>
+      marketService().addRepository(z.string().max(300).parse(input)),
+    ),
+  );
+  ipcMain.handle("plugins:market:cancel-pending", () =>
+    hostIpcResult(() => marketService().cancelPending()),
+  );
+  ipcMain.handle("plugins:market:check-updates", () =>
+    hostIpcResult(() => marketService().checkUpdates()),
+  );
   const selection = z
     .object({ id: idSchema, digest: z.string().regex(/^[a-f0-9]{64}$/) })
     .strict();
+  ipcMain.handle("plugins:market:plan-install", (_event, input: unknown) =>
+    hostIpcResult(() => {
+      const value = selection.parse(input);
+      return marketService().planInstall(value.id, value.digest);
+    }),
+  );
+  ipcMain.handle("plugins:market:confirm-install", (_event, input: unknown) =>
+    hostIpcResult(() =>
+      marketService().confirmInstall(z.string().uuid().parse(input)),
+    ),
+  );
   ipcMain.handle("plugins:market:install", (_event, input: unknown) =>
     hostIpcResult(() => {
       const value = selection.parse(input);

@@ -34,6 +34,8 @@ export interface PluginDependency {
 export interface PluginManifest {
   /** Required for project file/process plugins to operate in an SSH workspace. */
   readonly workspaceTargets?: readonly ("local" | "ssh")[];
+  /** Build-generated requirements for individual host contracts. */
+  readonly requiresHost?: Readonly<Record<string, number>>;
   /** Explicitly trusted code and styles running in the host renderer, not an isolated plugin surface. */
   readonly hostInjection?: {
     readonly frontend: string;
@@ -558,6 +560,8 @@ export interface PluginModule {
 }
 
 export interface PluginStatus {
+  /** Present when an independently installed package overrides app-shipped bytes. */
+  readonly bundledVersion?: string;
   readonly package?: import("./plugin-market").PluginPackageRecord;
   readonly revisionId?: string;
   readonly toolDefinitions: readonly ToolDefinition[];
@@ -578,6 +582,7 @@ export interface PluginStatus {
   /** Which layer decided `enabled`. */
   readonly enabledSource: "default" | "global" | "project" | "overlay";
   /** Whether the user confirmed this exact manifest. */
+  readonly dependents?: readonly { id: string; name: string }[];
   readonly granted: boolean;
   /** Wanted in this scope but not yet confirmed, so it must not activate. */
   readonly pendingGrant: boolean;

@@ -85,7 +85,7 @@ function compact(value: string, key: string) {
       return url.hostname + (url.pathname === "/" ? "" : url.pathname);
     } catch {}
   }
-  return value.slice(0, 180);
+  return value;
 }
 export function toolResult(message?: ChatMessage): {
   failed: boolean;
