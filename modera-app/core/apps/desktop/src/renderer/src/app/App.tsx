@@ -663,7 +663,7 @@ function ProjectApp({
                 if (next.pointerId !== pointerId) return;
                 requested = width + next.clientX - start;
                 setSidebarDragWidth(
-                  requested <= 124
+                  requested <= 80
                     ? 0
                     : Math.max(180, Math.min(420, requested)),
                 );
@@ -675,8 +675,8 @@ function ProjectApp({
                 )
                   return;
                 if (next.type === "pointerup") {
-                  setSidebarCollapsed(requested <= 124);
-                  if (requested > 124)
+                  setSidebarCollapsed(requested <= 80);
+                  if (requested > 80)
                     setSidebarWidth(Math.max(180, Math.min(420, requested)));
                 }
                 setSidebarDragWidth(null);

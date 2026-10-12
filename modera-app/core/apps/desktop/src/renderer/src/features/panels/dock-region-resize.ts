@@ -10,8 +10,8 @@ export function rightRegionBounds(width: number) {
 /** Leave a deliberate overdrag zone outside the usable panel sizes. */
 export function rightRegionDragAction(requested: number, width: number) {
   const { minimum, maximum } = rightRegionBounds(width);
-  if (requested <= Math.max(0, minimum - 56)) return "hide";
-  if (requested >= Math.min(width - 8, maximum + 56)) return "expand";
+  if (requested <= Math.max(0, minimum - 100)) return "hide";
+  if (requested >= Math.min(width - 8, maximum + 100)) return "expand";
   return "resize";
 }
 
