@@ -197,6 +197,18 @@
   padding: 0;
   gap: 0;
   background: var(--mu-page);
+  border-top-left-radius: 12px;
+  overflow: hidden;
+}
+
+.desktop-appearance .panel-pane > .mu-panel-dock-header {
+  box-sizing: border-box;
+  height: 52px;
+  min-height: 52px;
+  padding-block: 0;
+}
+.desktop-appearance .panel-region-right .panel-pane {
+  border-top: 0;
 }
 .desktop-appearance[data-layout="connected"] .shell > .mu-chat-app-sidebar {
   border-radius: 0;

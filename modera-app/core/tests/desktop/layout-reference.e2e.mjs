@@ -84,13 +84,23 @@ try {
   await expect(
     page.locator(".message-row.assistant .message-content").first(),
   ).toBeVisible();
+  await page.locator(".panel-toggle").click();
+  await expect(
+    page.locator(".panel-region-right .mu-panel-dock-header"),
+  ).toBeVisible();
   const geometry = await page.evaluate(() => {
     const size = (selector) =>
       document.querySelector(selector).getBoundingClientRect();
     const text = getComputedStyle(
       document.querySelector(".message-row.assistant .message-content"),
     );
+    const dock = size(".panel-region-right .mu-panel-dock-header");
+    const top = size(".workspace > .topbar");
     return {
+      dockHeight: dock.height,
+      headerOffset: dock.bottom - top.bottom,
+      corner: getComputedStyle(document.querySelector(".shell.mu-chat-app"))
+        .borderTopLeftRadius,
       activity: size(".activity-bar").width,
       titlebar: size(".window-titlebar").height,
       topbar: size(".workspace > .topbar").height,
@@ -102,6 +112,9 @@ try {
     };
   });
   expect(geometry).toMatchObject({
+    dockHeight: 52,
+    headerOffset: 0,
+    corner: "12px",
     activity: 52,
     titlebar: 44,
     topbar: 52,
