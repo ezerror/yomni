@@ -703,3 +703,51 @@
   border-radius: 0;
   object-fit: cover;
 }
+
+.markdown-mermaid {
+  padding: 16px;
+  overflow-x: auto;
+  text-align: center;
+  background: var(--surface);
+}
+.markdown-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.markdown-mermaid-source summary {
+  padding: 8px 13px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 0;
+}
+.markdown .hljs-keyword,
+.markdown .hljs-selector-tag,
+.markdown .hljs-literal {
+  color: light-dark(#a626a4, #c792ea);
+}
+.markdown .hljs-string,
+.markdown .hljs-regexp,
+.markdown .hljs-addition {
+  color: light-dark(#38761d, #a5d6a7);
+}
+.markdown .hljs-number,
+.markdown .hljs-attr,
+.markdown .hljs-type {
+  color: light-dark(#986801, #f5c77e);
+}
+.markdown .hljs-title,
+.markdown .hljs-built_in {
+  color: light-dark(#175caa, #82aaff);
+}
+.markdown .hljs-comment,
+.markdown .hljs-quote {
+  color: light-dark(#687580, #98a6b5);
+  font-style: italic;
+}
+.markdown .hljs-deletion {
+  color: light-dark(#b42318, #ff9696);
+}

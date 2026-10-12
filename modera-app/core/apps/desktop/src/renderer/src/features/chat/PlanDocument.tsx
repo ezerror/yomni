@@ -1,11 +1,8 @@
 import { useState } from "react";
 import { Check, Copy, Download, Lightbulb, PanelRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
+import { MessageMarkdown } from "./MessageMarkdown";
 import { downloadMessage } from "./message-export";
-import { PreviewLink } from "../panels/PreviewLink";
 
 export function PlanActions({
   messageId,
@@ -98,16 +95,7 @@ export function PlanSidePanel({
         <PlanActions messageId={messageId} content={content} />
       </header>
       <div className="markdown" dir="auto">
-        <Markdown
-          remarkPlugins={[remarkGfm]}
-          components={{
-            a: PreviewLink,
-            pre: MarkdownCode,
-            table: MarkdownTable,
-          }}
-        >
-          {content}
-        </Markdown>
+        <MessageMarkdown content={content} />
       </div>
     </section>
   );

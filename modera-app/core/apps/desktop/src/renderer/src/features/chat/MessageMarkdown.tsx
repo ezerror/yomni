@@ -2,6 +2,10 @@ import { MarkdownImage, isLocalImage } from "./MarkdownImage";
 import { memo, useEffect, useState, useRef, type ReactElement } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import rehypeHighlight from "rehype-highlight";
+import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
 const components = {
@@ -35,7 +39,14 @@ function renderedMarkdown(content: string): ReactElement {
   }
   const result = Markdown({
     children: content,
-    remarkPlugins: [remarkGfm],
+    remarkPlugins: [remarkGfm, remarkMath],
+    rehypePlugins: [
+      [rehypeKatex, { throwOnError: false, trust: false }],
+      [
+        rehypeHighlight,
+        { detect: false, ignoreMissing: true, plainText: ["mermaid"] },
+      ],
+    ],
     components,
     urlTransform: (url, key) =>
       key === "src" && isLocalImage(url) ? url : defaultUrlTransform(url),

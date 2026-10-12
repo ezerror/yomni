@@ -1,6 +1,18 @@
 import { Children, isValidElement, useState } from "react";
 import { Check, Copy, Code2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { MermaidDiagram } from "./MermaidDiagram";
+export function codeText(value: React.ReactNode): string {
+  return Children.toArray(value)
+    .map((child) =>
+      isValidElement<{ children?: React.ReactNode }>(child)
+        ? codeText(child.props.children)
+        : typeof child === "string" || typeof child === "number"
+          ? String(child)
+          : "",
+    )
+    .join("");
+}
 export function MarkdownCode({ children }: { children?: React.ReactNode }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -10,7 +22,9 @@ export function MarkdownCode({ children }: { children?: React.ReactNode }) {
   )
     ? child.props
     : {};
-  const language = props.className?.replace("language-", "") || "text";
+  const language =
+    props.className?.match(/(?:^|\s)language-(\S+)/)?.[1] || "text";
+  const source = codeText(props.children as React.ReactNode);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
   return (
@@ -24,7 +38,7 @@ export function MarkdownCode({ children }: { children?: React.ReactNode }) {
           aria-label={zh ? "复制代码" : "Copy code"}
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(String(props.children ?? ""));
+              await navigator.clipboard.writeText(source);
               setCopied(true);
               setError(false);
             } catch {
@@ -46,7 +60,16 @@ export function MarkdownCode({ children }: { children?: React.ReactNode }) {
                 : "Copy"}
         </button>
       </div>
-      <pre>{children}</pre>
+      {language === "mermaid" ? (
+        <MermaidDiagram
+          source={source}
+          sourceLabel={zh ? "图表源码" : "Diagram source"}
+        >
+          <pre>{children}</pre>
+        </MermaidDiagram>
+      ) : (
+        <pre>{children}</pre>
+      )}
     </div>
   );
 }
