@@ -96,6 +96,7 @@ export function Pane({
                   y: bounds.bottom + 6,
                   items: available.map((item) => ({
                     id: item.id,
+                    icon: item.launcher!.icon ?? "box",
                     label: localizeMetadata(item.launcher!, i18n.language)
                       .title,
                   })),

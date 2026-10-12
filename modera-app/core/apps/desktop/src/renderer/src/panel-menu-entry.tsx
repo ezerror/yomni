@@ -8,7 +8,17 @@ import {
 import { createRoot } from "react-dom/client";
 import { UiProvider } from "@modera/ui/provider";
 import { MenuSurface, MenuPanel, MenuAction } from "@modera/ui/menu";
-import { X, PanelBottom, PanelRight, Columns2, Rows2 } from "@modera/ui/icons";
+import {
+  X,
+  PanelBottom,
+  PanelRight,
+  Columns2,
+  Rows2,
+  Globe,
+  File,
+  Terminal,
+  Box,
+} from "@modera/ui/icons";
 import type { PanelMenuRequest } from "@modera/contracts";
 import "@modera/ui/styles.css";
 import "./panel-menu-entry.css";
@@ -87,17 +97,22 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
         <MenuSurface ref={ref} variant="context">
           <MenuPanel label="Menu">
             {request.items.map((item) => {
-              const Icon = (
-                {
-                  close: X,
-                  horizontal: Columns2,
-                  vertical: Rows2,
-                  move:
-                    item.label.includes("底部") || item.label.includes("bottom")
-                      ? PanelBottom
-                      : PanelRight,
-                } as Record<string, typeof X>
-              )[item.id];
+              const Icon = item.icon
+                ? { globe: Globe, file: File, terminal: Terminal, box: Box }[
+                    item.icon
+                  ]
+                : (
+                    {
+                      close: X,
+                      horizontal: Columns2,
+                      vertical: Rows2,
+                      move:
+                        item.label.includes("底部") ||
+                        item.label.includes("bottom")
+                          ? PanelBottom
+                          : PanelRight,
+                    } as Record<string, typeof X>
+                  )[item.id];
               return (
                 <MenuAction
                   key={item.id}

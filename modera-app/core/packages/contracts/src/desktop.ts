@@ -425,5 +425,6 @@ export interface PanelMenuRequest {
     id: string;
     label: string;
     disabled?: boolean;
+    icon?: "globe" | "file" | "terminal" | "box";
   }[];
 }

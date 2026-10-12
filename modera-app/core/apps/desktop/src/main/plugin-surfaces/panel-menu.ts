@@ -20,6 +20,7 @@ const requestSchema = z.object({
         id: z.string().min(1).max(200),
         label: z.string().max(200),
         disabled: z.boolean().optional(),
+        icon: z.enum(["globe", "file", "terminal", "box"]).optional(),
       }),
     )
     .max(100),
@@ -108,8 +109,7 @@ export function registerPanelMenu(): void {
       console.error("[panel-menu] preload failed", error);
     });
     popup.webContents.on("console-message", (_event, level, message) => {
-      if (level >= 3)
-        console.error("[panel-menu] renderer:", message);
+      if (level >= 3) console.error("[panel-menu] renderer:", message);
     });
     popup.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     popup.webContents.on("will-navigate", (event) => event.preventDefault());
