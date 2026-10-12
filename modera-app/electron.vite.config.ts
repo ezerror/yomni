@@ -42,7 +42,10 @@ export default defineConfig({
     plugins: [react()],
     build: {
       rollupOptions: {
-        input: resolve("core/apps/desktop/src/renderer/index.html"),
+        input: {
+          index: resolve("core/apps/desktop/src/renderer/index.html"),
+          menu: resolve("core/apps/desktop/src/renderer/menu.html"),
+        },
       },
     },
   },

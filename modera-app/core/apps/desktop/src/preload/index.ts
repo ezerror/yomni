@@ -12,6 +12,18 @@ import type {
 
 const api: DesktopApi = {
   panelMenu: {
+    prepare: () => ipcRenderer.invoke("panel-menu:prepare"),
+    state: () => ipcRenderer.invoke("panel-menu:state"),
+    onChanged: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        state: Parameters<typeof listener>[0],
+      ) => listener(state);
+      ipcRenderer.on("panel-menu:changed", handler);
+      return () => ipcRenderer.removeListener("panel-menu:changed", handler);
+    },
+    fit: (id, height) => ipcRenderer.invoke("panel-menu:fit", id, height),
+    choose: (id, action) => ipcRenderer.invoke("panel-menu:choose", id, action),
     show: (request) => ipcRenderer.invoke("panel-menu:show", request),
   },
   notifications: {

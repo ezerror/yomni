@@ -1,0 +1,18 @@
+html,
+body,
+#root {
+  margin: 0;
+  background: transparent !important;
+}
+body {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.menu-window {
+  width: 256px;
+  box-sizing: border-box;
+  padding: 8px;
+}
+.menu-window .mu-menu-surface {
+  width: 240px;
+}

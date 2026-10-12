@@ -1,9 +1,19 @@
-import { BrowserWindow, ipcMain, Menu } from "electron";
+import {
+  BrowserWindow,
+  ipcMain,
+  screen,
+  type IpcMainInvokeEvent,
+} from "electron";
+import { join } from "node:path";
 import { z } from "zod";
 
 const requestSchema = z.object({
   x: z.number().finite(),
   y: z.number().finite(),
+  tokens: z
+    .record(z.string().regex(/^--mu-/), z.string().max(500))
+    .refine((value) => Object.keys(value).length <= 256)
+    .optional(),
   items: z
     .array(
       z.object({
@@ -14,33 +24,160 @@ const requestSchema = z.object({
     )
     .max(100),
 });
+type Request = z.infer<typeof requestSchema>;
+type Entry = {
+  popup: BrowserWindow;
+  loaded: Promise<void>;
+  id: number;
+  request: Request | null;
+  finish: ((value: string | null) => void) | null;
+};
 
+/** A preloaded, menu-only child window. Never changes plugin view visibility. */
 export function registerPanelMenu(): void {
-  ipcMain.handle("panel-menu:show", (event, input: unknown) => {
-    const window = BrowserWindow.fromWebContents(event.sender);
+  const entries = new Map<BrowserWindow, Entry>();
+  const host = (event: IpcMainInvokeEvent) => {
+    const parent = BrowserWindow.fromWebContents(event.sender);
     if (
-      !window ||
-      window.webContents !== event.sender ||
-      event.senderFrame !== event.sender.mainFrame
+      !parent ||
+      parent.webContents !== event.sender ||
+      event.senderFrame !== event.sender.mainFrame ||
+      [...entries.values()].some((entry) => entry.popup === parent)
     )
-      throw new Error("Host renderer required");
-    const request = requestSchema.parse(input);
-    const zoom = event.sender.getZoomFactor();
-    return new Promise<string | null>((resolve) => {
-      const menu = Menu.buildFromTemplate(
-        request.items.map((item) => ({
-          label: item.label,
-          enabled: !item.disabled,
-          click: () => resolve(item.id),
-        })),
-      );
-      // OS menus sit above native plugin views without changing their visibility.
-      menu.popup({
-        window,
-        x: Math.max(0, Math.round(request.x * zoom)),
-        y: Math.max(0, Math.round(request.y * zoom)),
-        callback: () => resolve(null),
+      throw Error("Host renderer required");
+    return parent;
+  };
+  const owned = (event: IpcMainInvokeEvent) => {
+    const pair = [...entries].find(
+      ([, entry]) => entry.popup.webContents === event.sender,
+    );
+    if (!pair || event.senderFrame !== event.sender.mainFrame)
+      throw Error("Menu renderer required");
+    return pair;
+  };
+  const dismiss = (entry: Entry, value: string | null = null) => {
+    const finish = entry.finish;
+    entry.finish = null;
+    entry.request = null;
+    if (!entry.popup.isDestroyed()) {
+      entry.popup.hide();
+      entry.popup.webContents.send("panel-menu:changed", {
+        id: entry.id,
+        request: null,
       });
+    }
+    finish?.(value);
+  };
+  const ensure = (parent: BrowserWindow): Entry => {
+    const existing = entries.get(parent);
+    if (existing) return existing;
+    const popup = new BrowserWindow({
+      parent,
+      show: false,
+      width: 256,
+      height: 400,
+      frame: false,
+      transparent: true,
+      backgroundColor: "#00000000",
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      webPreferences: {
+        preload: join(__dirname, "../preload/index.cjs"),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        backgroundThrottling: false,
+      },
     });
+    const entry: Entry = {
+      popup,
+      loaded: Promise.resolve(),
+      id: 0,
+      request: null,
+      finish: null,
+    };
+    entries.set(parent, entry);
+    popup.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    popup.webContents.on("will-navigate", (event) => event.preventDefault());
+    const close = () => dismiss(entry);
+    popup.on("blur", close);
+    parent.on("move", close);
+    parent.on("resize", close);
+    parent.on("hide", close);
+    parent.webContents.on("did-start-loading", close);
+    const dispose = () => {
+      if (entries.get(parent) !== entry) return;
+      entries.delete(parent);
+      parent.removeListener("move", close);
+      parent.removeListener("resize", close);
+      parent.removeListener("hide", close);
+      parent.webContents.removeListener("did-start-loading", close);
+      dismiss(entry);
+      if (!popup.isDestroyed()) popup.destroy();
+    };
+    parent.once("closed", dispose);
+    popup.webContents.once("render-process-gone", dispose);
+    const url = process.env.ELECTRON_RENDERER_URL;
+    entry.loaded = url
+      ? popup.loadURL(new URL("menu.html", url).href)
+      : popup.loadFile(join(__dirname, "../renderer/menu.html"));
+    void entry.loaded.catch(dispose);
+    return entry;
+  };
+  ipcMain.handle("panel-menu:prepare", (event) => ensure(host(event)).loaded);
+  ipcMain.handle("panel-menu:show", (event, input: unknown) => {
+    const parent = host(event),
+      request = requestSchema.parse(input),
+      entry = ensure(parent);
+    dismiss(entry);
+    const id = ++entry.id;
+    entry.request = request;
+    entry.popup.webContents.setZoomFactor(parent.webContents.getZoomFactor());
+    return new Promise<string | null>((resolve) => {
+      entry.finish = resolve;
+      void entry.loaded
+        .then(() => {
+          if (entry.id === id && entry.request)
+            entry.popup.webContents.send("panel-menu:changed", { id, request });
+        })
+        .catch(() => dismiss(entry));
+    });
+  });
+  ipcMain.handle("panel-menu:state", (event) => {
+    const [, entry] = owned(event);
+    return { id: entry.id, request: entry.request };
+  });
+  ipcMain.handle("panel-menu:fit", (event, id: unknown, height: unknown) => {
+    const [parent, entry] = owned(event);
+    if (id !== entry.id || !entry.request) return;
+    const cssHeight = z.number().finite().positive().max(10000).parse(height);
+    const zoom = parent.webContents.getZoomFactor(),
+      bounds = parent.getContentBounds();
+    const x = Math.round(bounds.x + entry.request.x * zoom),
+      y = Math.round(bounds.y + entry.request.y * zoom);
+    const area = screen.getDisplayNearestPoint({ x, y }).workArea;
+    const width = Math.min(area.width, Math.ceil(256 * zoom)),
+      h = Math.min(area.height, Math.ceil(cssHeight * zoom));
+    entry.popup.setBounds({
+      x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
+      y: Math.max(area.y, Math.min(y, area.y + area.height - h)),
+      width,
+      height: h,
+    });
+    entry.popup.show();
+  });
+  ipcMain.handle("panel-menu:choose", (event, id: unknown, value: unknown) => {
+    const [, entry] = owned(event);
+    if (id !== entry.id || !entry.request) return;
+    const action = z.string().nullable().parse(value);
+    if (
+      action !== null &&
+      !entry.request.items.some((item) => item.id === action && !item.disabled)
+    )
+      throw Error("Invalid menu action");
+    dismiss(entry, action);
   });
 }

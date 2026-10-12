@@ -67,6 +67,16 @@ export interface DesktopApi {
     ): Promise<readonly import("./session").Attachment[]>;
   };
   readonly panelMenu: {
+    prepare(): Promise<void>;
+    state(): Promise<{ id: number; request: PanelMenuRequest | null }>;
+    onChanged(
+      listener: (state: {
+        id: number;
+        request: PanelMenuRequest | null;
+      }) => void,
+    ): () => void;
+    fit(id: number, height: number): Promise<void>;
+    choose(id: number, action: string | null): Promise<void>;
     show(request: PanelMenuRequest): Promise<string | null>;
   };
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
@@ -408,6 +418,7 @@ export interface DesktopApi {
 }
 
 export interface PanelMenuRequest {
+  tokens?: Record<string, string>;
   x: number;
   y: number;
   items: {

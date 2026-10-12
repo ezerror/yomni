@@ -9,7 +9,12 @@ import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
 import { NotificationOverlay } from "./features/notifications/NotificationOverlay";
 
 const notificationOverlay = location.hash === "#notification-overlay";
-if (!notificationOverlay) initializeTheme();
+if (!notificationOverlay) {
+  initializeTheme();
+  window.requestIdleCallback(() => {
+    void window.modera.panelMenu.prepare().catch(console.error);
+  });
+}
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Renderer root element is missing");
