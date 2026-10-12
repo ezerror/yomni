@@ -8,7 +8,10 @@ import { useTranslation } from "react-i18next";
 import { PanelResizeHandle } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { type DockRegion } from "./dock-layout";
-import { rightRegionDragAction } from "./dock-region-resize";
+import {
+  rightRegionDragAction,
+  visibleExpandedRegion,
+} from "./dock-region-resize";
 import { DockTreeView } from "./DockTreeView";
 import { PersistentTabContent } from "./PersistentTabContent";
 import "./panels.css";
@@ -29,7 +32,11 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       ? saved
       : 0.35;
   });
-  const [expanded, setExpanded] = useState<DockRegion | null>(null);
+  const [requestedExpanded, setExpanded] = useState<DockRegion | null>(null);
+  const expanded = visibleExpandedRegion(panels.layout, requestedExpanded);
+  useEffect(() => {
+    if (requestedExpanded && !expanded) setExpanded(null);
+  }, [requestedExpanded, expanded]);
   const [resizing, setResizing] = useState<DockRegion | null>(null);
   useEffect(() => {
     if (!resizing)
