@@ -42,6 +42,19 @@
 }
 .panel-region-right {
   border-left: 1px solid var(--mu-line);
+  transition: width 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.panel-region-right[data-hidden] {
+  border-left-width: 0;
+}
+.panel-workspace-layout[data-resize-region="right"] .panel-region-right {
+  transition-duration: 80ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-region-right,
+  .panel-workspace-layout[data-resize-region="right"] .panel-region-right {
+    transition: none;
+  }
 }
 .panel-region-bottom {
   width: 100%;
@@ -159,6 +172,7 @@
   overflow: hidden;
 }
 .panel-primary {
+  overflow: hidden;
   /* Keep the workspace stretched after inserting a panel wrapper into the grid. */
   display: grid;
   grid-template-rows: minmax(0, 1fr);

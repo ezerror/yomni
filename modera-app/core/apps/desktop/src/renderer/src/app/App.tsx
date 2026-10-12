@@ -419,6 +419,7 @@ function ProjectApp({
     key: number;
   }>();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     Math.max(
       220,
@@ -532,8 +533,8 @@ function ProjectApp({
         }}
       />
       <ChatApp
-        sidebarWidth={sidebarWidth}
-        className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}
+        sidebarWidth={sidebarDragWidth ?? sidebarWidth}
+        className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}
         sidebar={
           <Sidebar
             onAttention={(id) => {
@@ -656,22 +657,36 @@ function ProjectApp({
               event.currentTarget.setPointerCapture(event.pointerId);
               const start = event.clientX;
               const width = sidebarWidth;
+              const pointerId = event.pointerId;
+              let requested = width;
               const move = (next: PointerEvent) => {
-                const requested = width + next.clientX - start;
-                if (requested <= 100) setSidebarCollapsed(true);
-                else {
-                  setSidebarCollapsed(false);
-                  setSidebarWidth(Math.max(220, Math.min(420, requested)));
-                }
+                if (next.pointerId !== pointerId) return;
+                requested = width + next.clientX - start;
+                setSidebarDragWidth(
+                  requested <= 100 ? 0 : Math.min(420, requested),
+                );
               };
-              const end = () => {
+              const end = (next: Event) => {
+                if (
+                  next instanceof PointerEvent &&
+                  next.pointerId !== pointerId
+                )
+                  return;
+                if (next.type === "pointerup") {
+                  setSidebarCollapsed(requested <= 100);
+                  if (requested > 100)
+                    setSidebarWidth(Math.max(220, Math.min(420, requested)));
+                }
+                setSidebarDragWidth(null);
                 window.removeEventListener("pointermove", move);
                 window.removeEventListener("pointerup", end);
                 window.removeEventListener("pointercancel", end);
+                window.removeEventListener("blur", end);
               };
               window.addEventListener("pointermove", move);
               window.addEventListener("pointerup", end);
               window.addEventListener("pointercancel", end);
+              window.addEventListener("blur", end);
             }}
           />
         )}

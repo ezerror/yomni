@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   rightRegionDragAction,
+  rightRegionDragWidth,
   visibleExpandedRegion,
 } from "../apps/desktop/src/renderer/src/features/panels/dock-region-resize";
 import {
@@ -48,6 +49,13 @@ describe("expanded region visibility", () => {
 });
 
 describe("right region drag", () => {
+  it("previews collapse and expansion before pointer release", () => {
+    expect(rightRegionDragWidth(100, 1200)).toBe(0);
+    expect(rightRegionDragWidth(180, 1200)).toBe(180);
+    expect(rightRegionDragWidth(950, 1200)).toBe(950);
+    expect(rightRegionDragWidth(1100, 1200)).toBe(1192);
+    expect(rightRegionDragWidth(600, 1200)).toBe(600);
+  });
   it("hides at the right edge and expands at the left edge", () => {
     expect(rightRegionDragAction(100, 1200)).toBe("hide");
     expect(rightRegionDragAction(-40, 1200)).toBe("hide");

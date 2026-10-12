@@ -4,6 +4,13 @@ export function rightRegionDragAction(requested: number, width: number) {
   if (requested >= width - Math.min(100, width * 0.15)) return "expand";
   return "resize";
 }
+
+export function rightRegionDragWidth(requested: number, width: number) {
+  const action = rightRegionDragAction(requested, width);
+  if (action === "hide") return 0;
+  if (action === "expand") return Math.max(0, width - 8);
+  return Math.max(0, Math.min(width - 8, requested));
+}
 import { paneIds, type DockLayout, type DockRegion } from "./dock-layout";
 
 export function visibleExpandedRegion(
