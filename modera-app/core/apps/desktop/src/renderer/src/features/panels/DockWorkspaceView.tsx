@@ -11,6 +11,9 @@ import { type DockRegion } from "./dock-layout";
 import {
   rightRegionDragAction,
   rightRegionBounds,
+  RIGHT_PANEL_MIN_WIDTH,
+  MAIN_CONTENT_MIN_WIDTH,
+  PANEL_RESIZER_WIDTH,
   rightRegionDragWidth,
   visibleExpandedRegion,
 } from "./dock-region-resize";
@@ -24,9 +27,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const zh = i18n.language.startsWith("zh");
   const [rightRatio, setRightRatio] = useState(() => {
     const saved = Number(localStorage.getItem("modera:dock-right-ratio"));
-    return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.72
-      ? saved
-      : 0.4;
+    return Number.isFinite(saved) && saved >= 0.15 && saved < 1 ? saved : 0.4;
   });
   const [bottomRatio, setBottomRatio] = useState(() => {
     const saved = Number(localStorage.getItem("modera:dock-bottom-ratio"));
@@ -189,7 +190,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                     ? `${rightDragWidth}px`
                     : expanded === "right"
                       ? "calc(100% - 8px)"
-                      : `clamp(min(280px, calc(100% - 8px)), ${rightRatio * 100}%, max(280px, min(max(640px, 60%), calc(100% - 428px))))`,
+                      : `clamp(min(${RIGHT_PANEL_MIN_WIDTH}px, calc(100% - ${PANEL_RESIZER_WIDTH}px)), ${rightRatio * 100}%, max(${RIGHT_PANEL_MIN_WIDTH}px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px)))`,
               }}
             >
               <DockTreeView

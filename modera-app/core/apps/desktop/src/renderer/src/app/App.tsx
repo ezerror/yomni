@@ -15,6 +15,10 @@ import { projectLabel } from "../features/projects/project-label";
 import { useTranslation } from "react-i18next";
 import { PanelProvider } from "../features/panels/PanelProvider";
 import { PanelDock } from "../features/panels/PanelDock";
+import {
+  LEFT_SIDEBAR_MIN_WIDTH,
+  leftSidebarDragWidth,
+} from "../features/panels/dock-region-resize";
 import { PluginUiProvider } from "../features/plugin-ui/PluginUiProvider";
 import { useProjects } from "../features/projects/useProjects";
 import { ProjectPicker } from "../features/projects/ProjectPicker";
@@ -422,7 +426,7 @@ function ProjectApp({
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     Math.max(
-      180,
+      LEFT_SIDEBAR_MIN_WIDTH,
       Math.min(
         420,
         Number(localStorage.getItem("modera.sidebar.width")) || 256,
@@ -640,7 +644,7 @@ function ProjectApp({
                 event.preventDefault();
                 setSidebarWidth((value) => {
                   const next = Math.max(
-                    180,
+                    LEFT_SIDEBAR_MIN_WIDTH,
                     Math.min(
                       420,
                       value + (event.key === "ArrowLeft" ? -16 : 16),
@@ -662,9 +666,7 @@ function ProjectApp({
               const move = (next: PointerEvent) => {
                 if (next.pointerId !== pointerId) return;
                 requested = width + next.clientX - start;
-                setSidebarDragWidth(
-                  requested <= 80 ? 0 : Math.max(180, Math.min(420, requested)),
-                );
+                setSidebarDragWidth(leftSidebarDragWidth(requested));
               };
               const end = (next: Event) => {
                 if (
@@ -673,9 +675,14 @@ function ProjectApp({
                 )
                   return;
                 if (next.type === "pointerup") {
-                  setSidebarCollapsed(requested <= 80);
-                  if (requested > 80)
-                    setSidebarWidth(Math.max(180, Math.min(420, requested)));
+                  setSidebarCollapsed(requested <= LEFT_SIDEBAR_MIN_WIDTH / 2);
+                  if (requested > LEFT_SIDEBAR_MIN_WIDTH / 2)
+                    setSidebarWidth(
+                      Math.max(
+                        LEFT_SIDEBAR_MIN_WIDTH,
+                        Math.min(420, requested),
+                      ),
+                    );
                 }
                 setSidebarDragWidth(null);
                 window.removeEventListener("pointermove", move);

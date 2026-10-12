@@ -79,14 +79,24 @@ try {
   await expect.poll(width).toBeGreaterThan(400);
   await start();
   await page.mouse.move(960, 200);
-  await expect.poll(width).toBeGreaterThanOrEqual(280);
-  await expect.poll(width).toBeLessThan(281);
+  await expect.poll(width).toBeGreaterThanOrEqual(323);
+  await expect.poll(width).toBeLessThan(324);
   await page.mouse.move(1150, 200);
   await expect.poll(width).toBeLessThan(1);
   await page.mouse.move(600, 200);
   await expect.poll(width).toBeGreaterThan(550);
   await page.mouse.up();
   await start();
+  await page.mouse.move(100, 200);
+  await expect.poll(width).toBeGreaterThan(1091);
+  await expect.poll(width).toBeLessThan(1093);
+  await expect
+    .poll(
+      async () => (await page.locator(".panel-primary").boundingBox()).width,
+    )
+    .toBeGreaterThan(99);
+  await page.mouse.move(59, 200);
+  await expect.poll(width).toBeLessThan(1093);
   await page.mouse.move(50, 200);
   await expect.poll(width).toBeGreaterThan(1180);
   await page.mouse.up();
