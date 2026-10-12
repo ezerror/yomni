@@ -1,3 +1,5 @@
+import { stageRemoteAttachment } from "./remote-attachments";
+import { physicalPath } from "@modera/plugin-sdk/workspace-path";
 import type {
   AgentEvent,
   AgentRuntime,
@@ -22,7 +24,7 @@ import { executionModeInstructions } from "../../services/execution-mode";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 export type { ThreadBinding } from "../adapter";
 export interface CodexRuntimePorts extends RuntimePorts {
-  connect(): Promise<AgentRpc>;
+  connect(cwd?: string): Promise<AgentRpc>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
   approve(input: unknown, context: ToolContext): Promise<boolean>;
@@ -37,7 +39,7 @@ export class CodexRuntime implements AgentRuntime {
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
     await this.ports.imageTask?.progress?.("connecting", "", "");
-    const rpc = await this.ports.connect();
+    const rpc = await this.ports.connect(request.workspacePath);
     let wake: (() => void) | undefined;
     const queue: RpcMessage[] = [];
     const processedImages = new Set<string>();
@@ -80,7 +82,7 @@ export class CodexRuntime implements AgentRuntime {
         ...(binding ? { threadId: binding.threadId } : {}),
         ...(binding && !binding.pending ? { excludeTurns: true } : {}),
         model: this.selection.model,
-        cwd: request.workspacePath,
+        cwd: physicalPath(request.workspacePath),
         approvalPolicy:
           this.executionMode === "plan" || approvalMode === "full"
             ? "never"
@@ -144,11 +146,16 @@ export class CodexRuntime implements AgentRuntime {
         .map((m) => (binding ? m.content : `${m.role}: ${m.content}`))
         .join("\n\n");
       const last = request.messages.at(-1)!;
-      const images = [
-        ...(await imageInput(request, this.ports, binding)),
-        ...(await codexGeneratedReferences(request, binding)),
-        ...(this.ports.imageTask?.references.map((path) => ({ path })) ?? []),
-      ];
+      const images = await Promise.all(
+        [
+          ...(await imageInput(request, this.ports, binding)),
+          ...(await codexGeneratedReferences(request, binding)),
+          ...(this.ports.imageTask?.references.map((path) => ({ path })) ?? []),
+        ].map(async (image) => ({
+          ...image,
+          path: physicalPath(await stageRemoteAttachment(image.path, request))!,
+        })),
+      );
       if (images.length > 8)
         throw new Error("IMAGE_REFERENCE_LIMIT: choose at most 8 images");
       const files = await fileInput(request, this.ports, binding);

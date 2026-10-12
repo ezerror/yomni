@@ -19,7 +19,9 @@ export function registerProjectIpc(
       .parse(input);
     // Openers follow the project's own enablement, so the list is resolved per
     // project. An unknown project is rejected here rather than silently empty.
-    return plugins.listOpeners(projects.get(projectId).id);
+    return projects.get(projectId).source === "ssh"
+      ? []
+      : plugins.listOpeners(projectId);
   });
   ipcMain.handle("projects:open-with", async (_event, input: unknown) => {
     const { id, opener } = z
@@ -27,12 +29,16 @@ export function registerProjectIpc(
       .strict()
       .parse(input);
     const project = projects.get(id);
+    if (project.source === "ssh")
+      throw new Error("远程项目请在 Modera 的文件面板中打开");
     // The directory always comes from the host's own project record. The renderer
     // only names an opener; it never supplies a path or a command.
     if (!(await plugins.openProjectWith(opener, project.path, project.id)))
       throw new Error("Editor unavailable");
   });
   ipcMain.handle("projects:reveal", async (_event, input: unknown) => {
+    if (projects.get(idSchema.parse(input)).source === "ssh")
+      throw new Error("远程目录不能在本机文件管理器中打开");
     const error = await shell.openPath(
       projects.get(idSchema.parse(input)).path,
     );

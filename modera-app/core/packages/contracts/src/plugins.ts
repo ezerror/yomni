@@ -32,6 +32,8 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Required for project file/process plugins to operate in an SSH workspace. */
+  readonly workspaceTargets?: readonly ("local" | "ssh")[];
   /** Explicitly trusted code and styles running in the host renderer, not an isolated plugin surface. */
   readonly hostInjection?: {
     readonly frontend: string;

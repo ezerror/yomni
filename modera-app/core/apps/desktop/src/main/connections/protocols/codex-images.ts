@@ -1,5 +1,5 @@
-import { open } from "node:fs/promises";
-import { isAbsolute, relative } from "node:path";
+import { open } from "@modera/plugin-sdk/workspace-fs";
+import { isAbsolute, relative } from "@modera/plugin-sdk/workspace-path";
 import type { AgentEvent, ModelRequest } from "@modera/contracts";
 import { readExactFile } from "../../infrastructure/read-exact-file";
 import {

@@ -1,7 +1,12 @@
-import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  rename,
+  unlink,
+  writeFile,
+} from "@modera/plugin-sdk/workspace-fs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { dirname } from "node:path";
+import { dirname } from "@modera/plugin-sdk/workspace-path";
 
 /** Replace a text file without truncating the previous version on a failed write. */
 export async function writeAtomicText(

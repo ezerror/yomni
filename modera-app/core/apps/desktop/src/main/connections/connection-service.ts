@@ -1,3 +1,4 @@
+import { releaseRemoteAttachments } from "./protocols/remote-attachments";
 import type {
   AgentConnectionInput,
   AgentRuntime,
@@ -143,15 +144,29 @@ export class ConnectionService {
       !connection.models.includes(input.selection.model)
     )
       throw new Error("CLI model is disabled");
-    return this.adapter(connection.adapterId).runtime(connection, input, {
-      ...(this.image ? { image: this.image } : {}),
-      ...(this.file ? { file: this.file } : {}),
-      ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),
-      load: (session) => this.store.loadBinding(id, session),
-      save: (session, binding) => this.store.saveBinding(id, session, binding),
-      approve: (params, context) => this.approve(params, context),
-      approvalMode: () => this.approvalMode(),
-    });
+    const runtime = this.adapter(connection.adapterId).runtime(
+      connection,
+      input,
+      {
+        ...(this.image ? { image: this.image } : {}),
+        ...(this.file ? { file: this.file } : {}),
+        ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),
+        load: (session) => this.store.loadBinding(id, session),
+        save: (session, binding) =>
+          this.store.saveBinding(id, session, binding),
+        approve: (params, context) => this.approve(params, context),
+        approvalMode: () => this.approvalMode(),
+      },
+    );
+    return {
+      async *run(request) {
+        try {
+          yield* runtime.run(request);
+        } finally {
+          await releaseRemoteAttachments(request);
+        }
+      },
+    };
   }
   close() {
     for (const adapter of this.registry.values()) adapter.close?.();

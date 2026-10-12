@@ -1,7 +1,7 @@
-import { basename, dirname } from "node:path";
+import { basename, dirname } from "@modera/plugin-sdk/workspace-path";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { open, realpath } from "node:fs/promises";
+import { open, realpath } from "@modera/plugin-sdk/workspace-fs";
 import { parse } from "yaml";
 import { z } from "zod";
 import type { PluginSource } from "@modera/plugin-host";

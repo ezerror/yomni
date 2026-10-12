@@ -1,3 +1,8 @@
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
+import {
+  remoteTransport,
+  type WorkspacePty,
+} from "@modera/plugin-sdk/workspace-transport";
 import { access } from "node:fs/promises";
 import { constants } from "node:fs";
 import { basename } from "node:path";
@@ -27,7 +32,7 @@ function childEnvironment(): NodeJS.ProcessEnv {
 interface Session {
   id: string;
   owner: Surface;
-  process: pty.IPty;
+  process: pty.IPty | WorkspacePty;
 }
 
 export class TerminalService {
@@ -135,10 +140,11 @@ export class TerminalService {
       typeof config.integratedShell === "string"
         ? config.integratedShell.trim()
         : "auto";
+    if (isRemotePath(cwd)) shell = "/bin/sh";
     if (!shell || shell === "auto")
       shell = (await detectTerminalOptions())[0]?.path ?? "";
     if (!shell) throw new Error("No terminal shell was detected");
-    if (shell.includes("/") || shell.includes("\\"))
+    if (!isRemotePath(cwd) && (shell.includes("/") || shell.includes("\\")))
       await access(shell, constants.X_OK);
     const name = basename(shell).toLowerCase();
     const isWsl = name === "wsl.exe" || name === "wsl";
@@ -162,14 +168,16 @@ export class TerminalService {
         (entry): entry is [string, string] => typeof entry[1] === "string",
       ),
     );
-    const processHandle = pty.spawn(shell, args, {
-      name: "xterm-256color",
-      cols,
-      rows,
-      ...(!isWsl ? { cwd } : {}),
-      env: { ...env, TERM: "xterm-256color" },
-      useConpty: process.platform === "win32",
-    });
+    const processHandle = isRemotePath(cwd)
+      ? await remoteTransport().pty(cwd, cols, rows)
+      : pty.spawn(shell, args, {
+          name: "xterm-256color",
+          cols,
+          rows,
+          ...(!isWsl ? { cwd } : {}),
+          env: { ...env, TERM: "xterm-256color" },
+          useConpty: process.platform === "win32",
+        });
     const id = randomUUID();
     const session: Session = { id, owner: surface, process: processHandle };
     // The surface clears its view while node-pty can still deliver a final

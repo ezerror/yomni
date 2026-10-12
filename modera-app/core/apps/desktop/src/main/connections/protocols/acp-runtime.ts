@@ -1,3 +1,8 @@
+import {
+  physicalPath,
+  isRemotePath,
+  resolve,
+} from "@modera/plugin-sdk/workspace-path";
 import type {
   AgentEvent,
   AgentRuntime,
@@ -16,20 +21,20 @@ import {
 import { acpTool } from "./tool-events";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL } from "@modera/plugin-sdk/workspace-path";
 import { sessionInput } from "./session-input";
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";
 
 export class AcpRuntime implements AgentRuntime {
   constructor(
-    private readonly connect: () => AgentRpc,
+    private readonly connect: (cwd?: string) => AgentRpc,
     private readonly ports: RuntimePorts,
     private readonly selection: StartRunInput["selection"],
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
-    const rpc = this.connect();
+    const rpc = this.connect(request.workspacePath);
     const queue = new EventQueue<RpcMessage>();
     let sessionId = "";
     let streaming = false;
@@ -75,7 +80,7 @@ export class AcpRuntime implements AgentRuntime {
       )
         throw new Error("This ACP CLI does not support images");
       const params = {
-        cwd: request.workspacePath ?? process.cwd(),
+        cwd: physicalPath(request.workspacePath) ?? process.cwd(),
         mcpServers: acpMcpServers(
           handshake,
           (await this.ports.mcpServers?.()) ?? [],
@@ -127,7 +132,11 @@ export class AcpRuntime implements AgentRuntime {
               })),
               ...files.map((file) => ({
                 type: "resource_link",
-                uri: pathToFileURL(file.path).href,
+                uri: pathToFileURL(
+                  isRemotePath(request.workspacePath)
+                    ? resolve(request.workspacePath, file.path)
+                    : file.path,
+                ).href,
                 name: file.name,
                 mimeType: file.mimeType,
                 size: file.size,

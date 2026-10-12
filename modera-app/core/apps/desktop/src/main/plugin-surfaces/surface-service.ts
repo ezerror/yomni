@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, stat } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { mkdir, stat } from "@modera/plugin-sdk/workspace-fs";
+import { isAbsolute, join } from "@modera/plugin-sdk/workspace-path";
 import { bindSurfaceParent } from "./parent-listeners";
 import {
   BrowserWindow,

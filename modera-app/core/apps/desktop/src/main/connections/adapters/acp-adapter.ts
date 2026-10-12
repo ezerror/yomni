@@ -1,3 +1,4 @@
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
@@ -46,7 +47,16 @@ export class AcpAdapter implements ConnectionAdapter {
       },
     };
   }
-  private connect(connection: AgentConnection) {
+  private connect(connection: AgentConnection, cwd?: string) {
+    if (isRemotePath(cwd))
+      return new StdioRpc(
+        connection.executable,
+        this.definition.id === "custom-acp"
+          ? (connection.launchArgs ?? [])
+          : this.definition.args,
+        true,
+        { cwd },
+      );
     return this.transport(
       connection.executable,
       this.definition.id === "custom-acp"
@@ -101,7 +111,7 @@ export class AcpAdapter implements ConnectionAdapter {
     ports: RuntimePorts,
   ) {
     return new AcpRuntime(
-      () => this.connect(connection),
+      (cwd?: string) => this.connect(connection, cwd),
       ports,
       input.selection,
     );

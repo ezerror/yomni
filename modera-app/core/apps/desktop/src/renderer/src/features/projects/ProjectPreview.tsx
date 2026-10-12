@@ -40,6 +40,10 @@ export function ProjectPreview({
       alive = false;
     };
   }, [project.id]);
+  const displayPath =
+    project.source === "ssh"
+      ? decodeURIComponent(new URL(project.path).pathname)
+      : project.path;
   return (
     <PopoverMorph
       className="project-preview-popover"
@@ -75,14 +79,16 @@ export function ProjectPreview({
         </div>
         <button
           className="project-preview-path"
-          title={project.path}
+          title={displayPath}
+          disabled={project.source === "ssh"}
           onClick={() => {
-            void window.modera.projects.reveal(project.id);
+            if (project.source !== "ssh")
+              void window.modera.projects.reveal(project.id);
           }}
         >
           <Folder size={15} />
-          <span>{project.path}</span>
-          <ArrowUpRight size={14} />
+          <span>{displayPath}</span>
+          {project.source !== "ssh" && <ArrowUpRight size={14} />}
         </button>
         <button onClick={onEdit}>
           <Settings size={15} />

@@ -190,6 +190,7 @@ export interface DesktopApi {
       projectId: string,
     ): Promise<readonly import("./plugins").TranslationContribution[]>;
   };
+  readonly ssh: import("./ssh").SshApi;
   readonly projects: {
     openers(
       projectId: string,

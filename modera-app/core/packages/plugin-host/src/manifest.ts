@@ -56,6 +56,10 @@ const themePalette = z
   })
   .strict();
 const manifestSchema = z.object({
+  workspaceTargets: z
+    .array(z.enum(["local", "ssh"]))
+    .min(1)
+    .optional(),
   hostInjection: z
     .object({
       frontend: z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),

@@ -1,5 +1,18 @@
-import { lstat, readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
+import {
+  lstat,
+  readFile,
+  realpath,
+  stat,
+  writeFile,
+} from "@modera/plugin-sdk/workspace-fs";
+import {
+  dirname,
+  isAbsolute,
+  relative,
+  resolve,
+  sep,
+} from "@modera/plugin-sdk/workspace-path";
 import type { ModelRequest } from "@modera/contracts";
 import type { RuntimePorts } from "../adapter";
 
@@ -15,22 +28,30 @@ export class AcpFiles {
   private async checked(path: unknown, existing: boolean) {
     if (typeof path !== "string" || !isAbsolute(path))
       throw new Error("ACP file path must be absolute");
+    const normalized = isRemotePath(this.workspace)
+      ? resolve(this.workspace, path)
+      : path;
     const root = await realpath(this.workspace);
     const target = existing
-      ? await realpath(path)
+      ? await realpath(normalized)
       : await (async () => {
-          const entry = await lstat(path).catch(() => undefined);
+          const entry = await lstat(normalized).catch(() => undefined);
           if (entry?.isSymbolicLink())
             throw new Error("ACP write target is a symlink");
           return entry
-            ? realpath(path)
+            ? realpath(normalized)
             : resolve(
-                await realpath(dirname(path)),
-                path.split(/[\\/]/).at(-1)!,
+                await realpath(dirname(normalized)),
+                normalized.split(/[\\/]/).at(-1)!,
               );
         })();
     const inside = relative(root, target);
-    if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+    if (
+      inside === ".." ||
+      inside.startsWith("../") ||
+      inside.startsWith("..\\") ||
+      isAbsolute(inside)
+    )
       throw new Error("ACP file is outside the workspace");
     return target;
   }

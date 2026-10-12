@@ -1,3 +1,4 @@
+import { SshConnectionsDialog } from "./SshConnectionsDialog";
 import { useConversationUnread } from "../conversations/conversation-read-state";
 import { SidebarReveal } from "@modera/ui";
 import { useSidebarLayout } from "../../app/sidebar-preferences";
@@ -77,6 +78,7 @@ export function ProjectPicker({
     return () =>
       window.removeEventListener("modera:sidebar-project-sort", sync);
   }, []);
+  const [sshOpen, setSshOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
@@ -307,8 +309,24 @@ export function ProjectPicker({
             >
               {t("project.import")}
             </MenuAction>
+            <MenuAction
+              icon={<FolderOpen size={16} />}
+              disabled={busy}
+              onSelect={() => {
+                setAdding(false);
+                setSshOpen(true);
+              }}
+            >
+              {t("ssh.title")}
+            </MenuAction>
           </MenuPanel>
         </PopoverMorph>
+        {sshOpen && (
+          <SshConnectionsDialog
+            close={() => setSshOpen(false)}
+            added={() => addProject(async () => {})}
+          />
+        )}
         {creating && (
           <form
             onSubmit={(event) => {

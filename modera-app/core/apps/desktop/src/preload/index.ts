@@ -316,6 +316,16 @@ const api: DesktopApi = {
     translations: (projectId) =>
       ipcRenderer.invoke("plugins:translations", projectId),
   },
+  ssh: {
+    list: () => ipcRenderer.invoke("ssh:list"),
+    save: (input, id) => ipcRenderer.invoke("ssh:save", { input, id }),
+    connect: (id, secret) => ipcRenderer.invoke("ssh:connect", { id, secret }),
+    disconnect: (id) => ipcRenderer.invoke("ssh:disconnect", id),
+    remove: (id) => ipcRenderer.invoke("ssh:remove", id),
+    importConfig: (alias) => ipcRenderer.invoke("ssh:import-config", alias),
+    addProject: (id, path) =>
+      ipcRenderer.invoke("ssh:add-project", { id, path }),
+  },
   projects: {
     openers: (projectId) =>
       ipcRenderer.invoke("projects:openers", { projectId }),

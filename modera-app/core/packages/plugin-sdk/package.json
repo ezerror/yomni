@@ -32,6 +32,26 @@
       "types": "./dist/types/net.d.ts",
       "import": "./dist/net.js",
       "require": "./dist/net.cjs"
+    },
+    "./workspace-path": {
+      "types": "./dist/types/workspace-path.d.ts",
+      "import": "./dist/workspace-path.js",
+      "require": "./dist/workspace-path.cjs"
+    },
+    "./workspace-fs": {
+      "types": "./dist/types/workspace-fs.d.ts",
+      "import": "./dist/workspace-fs.js",
+      "require": "./dist/workspace-fs.cjs"
+    },
+    "./workspace-process": {
+      "types": "./dist/types/workspace-process.d.ts",
+      "import": "./dist/workspace-process.js",
+      "require": "./dist/workspace-process.cjs"
+    },
+    "./workspace-transport": {
+      "types": "./dist/types/workspace-transport.d.ts",
+      "import": "./dist/workspace-transport.js",
+      "require": "./dist/workspace-transport.cjs"
     }
   },
   "dependencies": {

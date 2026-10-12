@@ -1,5 +1,5 @@
-import { lstat, realpath } from "node:fs/promises";
-import { isAbsolute, join, relative } from "node:path";
+import { lstat, realpath } from "./workspace-fs";
+import { isAbsolute, join, relative } from "./workspace-path";
 
 /** Shared filesystem primitive, not another plugin's runtime/service. */
 export async function readTarget(workspace: string, path: string) {

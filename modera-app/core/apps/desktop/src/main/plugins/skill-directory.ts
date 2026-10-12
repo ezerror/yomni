@@ -1,5 +1,5 @@
-import { readdir, realpath, stat } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { readdir, realpath, stat } from "@modera/plugin-sdk/workspace-fs";
+import { join, relative } from "@modera/plugin-sdk/workspace-path";
 import { localSkillSource } from "./local-skill-source";
 import type { PluginSource } from "@modera/plugin-host";
 

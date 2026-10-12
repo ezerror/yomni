@@ -11,11 +11,22 @@ import type {
 } from "../plugin-surfaces/surface-service";
 import type { WebContents } from "electron";
 import { webUrl } from "./policy";
-import { realpath, stat } from "node:fs/promises";
-import { relative, isAbsolute } from "node:path";
+import { realpath, stat, readFile } from "@modera/plugin-sdk/workspace-fs";
+import {
+  relative,
+  isAbsolute,
+  isRemotePath,
+  resolve,
+  basename,
+} from "@modera/plugin-sdk/workspace-path";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
 
 /** Generic backend capability; tools and selector semantics remain in the plugin. */
 export class PageAutomation {
+  private uploads = new WeakMap<WebContents, { path: string; count: number }>();
   private logs = new WeakMap<
     WebContents,
     { level: number; message: string }[]
@@ -25,6 +36,13 @@ export class PageAutomation {
     private contents: (surface: Surface) => WebContents,
   ) {}
   observe(contents: WebContents) {
+    const clearUploads = () => {
+      const directory = this.uploads.get(contents);
+      this.uploads.delete(contents);
+      if (directory) void rm(directory.path, { recursive: true, force: true });
+    };
+    contents.on("did-navigate", clearUploads);
+    contents.once("destroyed", clearUploads);
     const log: { level: number; message: string }[] = [];
     this.logs.set(contents, log);
     contents.on("console-message", (event) => {
@@ -165,7 +183,9 @@ export class PageAutomation {
             const root = await realpath(context.workspacePath);
             const files: string[] = [];
             for (const file of command.params.files) {
-              const path = await realpath(String(file));
+              const path = await realpath(
+                isRemotePath(root) ? resolve(root, String(file)) : String(file),
+              );
               const rel = relative(root, path);
               const info = await stat(path);
               if (
@@ -177,7 +197,33 @@ export class PageAutomation {
                 info.size > 10 * 1024 * 1024
               )
                 throw new Error("Upload must be a workspace file up to 10 MiB");
-              files.push(path);
+              if (!isRemotePath(path)) files.push(path);
+              else {
+                let directory = this.uploads.get(wc);
+                if (!directory) {
+                  directory = {
+                    path: await mkdtemp(
+                      join(tmpdir(), "modera-browser-upload-"),
+                    ),
+                    count: 0,
+                  };
+                  this.uploads.set(wc, directory);
+                }
+                if (directory.count >= 20)
+                  throw new Error(
+                    "Remote browser upload limit reached; reload the page to clear staged files",
+                  );
+                const bytes = await readFile(path);
+                if (bytes.length > 10 * 1024 * 1024)
+                  throw new Error("Upload exceeds 10 MiB");
+                const staged = join(
+                  directory.path,
+                  `${randomUUID()}-${basename(path).replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+                );
+                await writeFile(staged, bytes, { flag: "wx", mode: 0o600 });
+                directory.count++;
+                files.push(staged);
+              }
             }
             params = { ...command.params, files };
           }

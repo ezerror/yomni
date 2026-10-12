@@ -1,7 +1,13 @@
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
-import { isAbsolute, relative, sep } from "node:path";
-import { realpath } from "node:fs/promises";
+import {
+  isAbsolute,
+  relative,
+  sep,
+  resolve,
+} from "@modera/plugin-sdk/workspace-path";
+import { realpath } from "@modera/plugin-sdk/workspace-fs";
 import type { ModelRequest } from "@modera/contracts";
 import type { RuntimePorts } from "../adapter";
 import { spawnCli } from "../transport/launch";
@@ -44,13 +50,21 @@ export class AcpTerminals {
       args.some((item) => typeof item !== "string")
     )
       throw new Error("Invalid ACP terminal arguments");
-    const cwd = params.cwd ?? this.workspace;
+    const cwd =
+      isRemotePath(this.workspace) && typeof params.cwd === "string"
+        ? resolve(this.workspace, params.cwd)
+        : (params.cwd ?? this.workspace);
     if (typeof cwd !== "string" || !isAbsolute(cwd))
       throw new Error("Invalid ACP terminal directory");
     const root = await realpath(this.workspace);
     const actualCwd = await realpath(cwd);
     const inside = relative(root, actualCwd);
-    if (inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+    if (
+      inside === ".." ||
+      inside.startsWith("../") ||
+      inside.startsWith("..\\") ||
+      isAbsolute(inside)
+    )
       throw new Error("ACP terminal directory is outside the workspace");
     const extra = params.env ?? [];
     if (

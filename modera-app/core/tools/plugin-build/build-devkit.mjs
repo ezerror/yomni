@@ -70,6 +70,10 @@ for (const name of names) {
           presentation: "src/presentation.ts",
           paths: "src/paths.ts",
           net: "src/net.ts",
+          "workspace-path": "src/workspace-path.ts",
+          "workspace-fs": "src/workspace-fs.ts",
+          "workspace-process": "src/workspace-process.ts",
+          "workspace-transport": "src/workspace-transport.ts",
         };
   for (const [entry, source] of Object.entries(entries))
     for (const format of ["esm", "cjs"]) {

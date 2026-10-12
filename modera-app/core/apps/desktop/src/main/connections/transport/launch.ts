@@ -1,5 +1,15 @@
+import { isRemotePath, remotePath } from "@modera/plugin-sdk/workspace-path";
+import { remoteTransport } from "@modera/plugin-sdk/workspace-transport";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, extname, isAbsolute, join, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  resolve,
+} from "node:path";
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
 import { childProxyEnv } from "../../network/network-proxy-state";
@@ -87,6 +97,34 @@ export function spawnCli(
   args: readonly string[],
   options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ) {
+  if (isRemotePath(options.cwd)) {
+    let remoteExecutable = executable;
+    if (/^[A-Za-z]:/.test(executable) || executable.includes("\\")) {
+      const name = basename(executable)
+        .replace(/\.(?:exe|cmd|bat)$/i, "")
+        .toLowerCase();
+      if (
+        [
+          "codex",
+          "claude",
+          "gemini",
+          "opencode",
+          "qwen",
+          "kimi",
+          "copilot",
+        ].includes(name)
+      )
+        remoteExecutable = name;
+      else
+        throw new Error(
+          "远程 CLI 需要服务器上的可执行文件名或 POSIX 路径，请配置远程命令名",
+        );
+    }
+    return remoteTransport().spawn(remoteExecutable, args, {
+      cwd: options.cwd,
+      stdio: ["pipe", "pipe", "pipe"],
+    }) as ChildProcessWithoutNullStreams;
+  }
   // Every CLI child (codex/claude/acp) inherits the configured outbound proxy
   // here, so a sandboxed child that only speaks HTTP cannot silently bypass it.
   const env = childProxyEnv(options.env ?? process.env);

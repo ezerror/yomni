@@ -40,3 +40,5 @@ export * from "./plugin-database";
 export * from "./notifications";
 export * from "./network-proxy";
 export * from "./tool-hooks";
+
+export type { SshProfileInput, SshProfile, SshApi } from "./ssh";

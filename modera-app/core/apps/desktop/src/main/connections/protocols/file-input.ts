@@ -1,3 +1,5 @@
+import { stageRemoteAttachment } from "./remote-attachments";
+import { physicalPath } from "@modera/plugin-sdk/workspace-path";
 import type { ModelRequest } from "@modera/contracts";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 
@@ -25,14 +27,22 @@ export async function fileInput(
   if (!ports.file) throw new Error("CLI file forwarding is unavailable");
   if (attachments.some((file) => !fileTypes.has(file.mimeType)))
     throw new Error("CLI accepts PDF, TXT, Markdown and JSON files only");
-  return Promise.all(attachments.map((file) => ports.file!(file.id)));
+  return Promise.all(
+    attachments.map(async (file) => {
+      const value = await ports.file!(file.id);
+      const path = physicalPath(
+        await stageRemoteAttachment(value.path, request),
+      )!;
+      return { ...value, path };
+    }),
+  );
 }
 export function fileReferences(
   files: readonly { name: string; path: string }[],
 ) {
   if (!files.length) return "";
   return (
-    "\n\n本地附件（请按需读取文件）：\n" +
+    "\n\n附件（请按需读取文件）：\n" +
     files.map((file) => `${JSON.stringify(file.name)}: ${file.path}`).join("\n")
   );
 }

@@ -51,7 +51,11 @@ export class ProjectService {
   }
   async ensureWorkspace(id: string, sessionId: string): Promise<string> {
     const path = this.workspacePath(id, sessionId)!;
-    return id === "independent" ? this.directories.ensure(path) : path;
+    return id === "independent"
+      ? this.directories.ensure(path)
+      : path.startsWith("ssh://")
+        ? this.directories.resolve(path)
+        : path;
   }
   private state: ProjectCatalogState = { activeId: "default", items: [] };
   private queue = Promise.resolve();
@@ -104,7 +108,7 @@ export class ProjectService {
     return { ...project };
   }
 
-  async importDirectory(path: string): Promise<void> {
+  async importDirectory(path: string, displayName?: string): Promise<void> {
     const resolved = await this.directories.resolve(path);
     await this.update((state) => {
       const existing = state.items.find((item) =>
@@ -113,9 +117,11 @@ export class ProjectService {
       if (existing) return { ...state, activeId: existing.id };
       const project: Project = {
         id: randomUUID(),
-        name: this.directories.basename(resolved) || resolved,
+        name: displayName
+          ? this.name(displayName)
+          : this.directories.basename(resolved) || resolved,
         path: resolved,
-        source: "local",
+        source: resolved.startsWith("ssh://") ? "ssh" : "local",
       };
       return { activeId: project.id, items: [...state.items, project] };
     });

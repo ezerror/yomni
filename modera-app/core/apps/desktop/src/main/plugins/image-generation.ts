@@ -7,8 +7,14 @@ import {
   rm,
   rmdir,
   open,
-} from "node:fs/promises";
-import { join, isAbsolute, relative } from "node:path";
+} from "@modera/plugin-sdk/workspace-fs";
+import {
+  join,
+  isAbsolute,
+  relative,
+  resolve,
+  isRemotePath,
+} from "@modera/plugin-sdk/workspace-path";
 import type { ToolContext } from "@modera/contracts";
 import { readExactFile } from "../infrastructure/read-exact-file";
 
@@ -332,6 +338,27 @@ export async function saveImageArtifact(
 /** Absolute references are confined to host-managed outputs. */
 export async function imageReferencePath(workspace: string, path: string) {
   if (!isAbsolute(path)) return imagePath(workspace, path);
+  if (isRemotePath(workspace)) {
+    // Host-managed outputs stay local even while the conversation is remote.
+    const hostRelative = isRemotePath(path)
+      ? ".."
+      : relative(resolve(imageOutputRoot()), resolve(path));
+    const hostOutput =
+      !!hostRelative &&
+      hostRelative !== ".." &&
+      !hostRelative.startsWith("../") &&
+      !hostRelative.startsWith("..\\") &&
+      !isAbsolute(hostRelative);
+    if (!hostOutput) {
+      if (!isRemotePath(path) && !path.startsWith("/"))
+        throw new Error("IMAGE_PATH_INVALID");
+      const target = isRemotePath(path) ? path : resolve(workspace, path);
+      const rel = relative(workspace, target);
+      if (!rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel))
+        throw new Error("IMAGE_PATH_INVALID");
+      return imagePath(workspace, rel);
+    }
+  }
   const root = await realpath(imageOutputRoot());
   const target = await realpath(path);
   const rel = relative(root, target);

@@ -2,6 +2,7 @@ import { conversationApi } from "../../app/conversation-api";
 import { useEffect, useState, useRef } from "react";
 import {
   Folder,
+  Server,
   FolderOpen,
   Pencil,
   X,
@@ -89,8 +90,8 @@ export function ProjectRow({
       label: t("project.reveal"),
       separatorBefore: true,
       icon: FolderOpen,
-      disabled: busy,
       onSelect: reveal,
+      disabled: busy || project.source === "ssh",
     },
     ...openers.map((opener) => ({
       label: t("project.openWith", { editor: opener.label }),
@@ -203,7 +204,13 @@ export function ProjectRow({
             }
           >
             {(expanded ?? active) ? (
-              <FolderOpen size={16} />
+              project.source === "ssh" ? (
+                <Server size={16} />
+              ) : (
+                <FolderOpen size={16} />
+              )
+            ) : project.source === "ssh" ? (
+              <Server size={16} />
             ) : (
               <Folder size={16} />
             )}

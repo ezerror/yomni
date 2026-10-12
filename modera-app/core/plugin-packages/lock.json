@@ -5,60 +5,60 @@
       "id": "modera.browser",
       "version": "0.1.0",
       "directory": "browser",
-      "package": "modera.browser-0.1.0-8c58339036be.moderax",
-      "sha256": "8c58339036be71440514e9b3d871d05427b3e55b71c5d846655afbaa57c355b6",
+      "package": "modera.browser-0.1.0-dbd0ec600fc5.moderax",
+      "sha256": "dbd0ec600fc548363b1da2141afab427de23886a13252e009226befed38d9bee",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-browser.git",
         "commit": "3deb63607303d06dd0f4a1a77883eda4298f3980",
-        "dirty": false
+        "dirty": true
       }
     },
     {
       "id": "modera.default-agent",
       "version": "0.1.0",
       "directory": "default-agent",
-      "package": "modera.default-agent-0.1.0-1726d1072a13.moderax",
-      "sha256": "1726d1072a13195152460324442d5a785b18ab379d9a01a748d3ad02ce3617f5",
+      "package": "modera.default-agent-0.1.0-802748febc49.moderax",
+      "sha256": "802748febc49ba529a8144283c4507403cf358bbaa5291de123c705e91a7db64",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-default-agent.git",
         "commit": "0fadfb24da014e725322a04d94e85c23dd0526ec",
-        "dirty": false
+        "dirty": true
       }
     },
     {
       "id": "modera.file-manager",
       "version": "0.3.0",
       "directory": "file-manager",
-      "package": "modera.file-manager-0.3.0-a94b2de06d4d.moderax",
-      "sha256": "a94b2de06d4d45b9426511f2090581ac0d693b3efc476059495e78597f8e5c14",
+      "package": "modera.file-manager-0.3.0-c2a4364c27f2.moderax",
+      "sha256": "c2a4364c27f2c07f361c7125d001fe25d00ccdaf720f5ee480e910e8afb1f6df",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
         "commit": "c10109347047e4a42f3ce879771e94696497ca19",
-        "dirty": false
+        "dirty": true
       }
     },
     {
       "id": "modera.filesystem",
       "version": "0.4.1",
       "directory": "filesystem",
-      "package": "modera.filesystem-0.4.1-b5fa27da5a89.moderax",
-      "sha256": "b5fa27da5a8971d21cc599d287dda4bf6923cc1914b8cb6116854631543ca845",
+      "package": "modera.filesystem-0.4.1-f37d20492bca.moderax",
+      "sha256": "f37d20492bcaf6b1f7b9ff351516843ecc7333fe7fc7b0a62145ac970ccd4763",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
         "commit": "aa76753fcbbc44318e1c14d9a54f2ab048276057",
-        "dirty": false
+        "dirty": true
       }
     },
     {
       "id": "modera.git",
       "version": "0.1.0",
       "directory": "git",
-      "package": "modera.git-0.1.0-7c739a7a4c88.moderax",
-      "sha256": "7c739a7a4c88122776249e4c2597db64bbcd78853a51e4fc5e85c770c820b141",
+      "package": "modera.git-0.1.0-c39a187721c1.moderax",
+      "sha256": "c39a187721c1eb5ab549595e88dc7d75932fa650f341cd6e78ca6e1bbb08ee9f",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-git.git",
         "commit": "0d450c85402d53380998a458b2180689e39d92f5",
-        "dirty": false
+        "dirty": true
       }
     },
     {
@@ -89,24 +89,24 @@
       "id": "modera.search",
       "version": "0.2.0",
       "directory": "search",
-      "package": "modera.search-0.2.0-05b5dc67e168.moderax",
-      "sha256": "05b5dc67e16830335905ec2266bf959b8712c2f152533930fb4cce70258b3fb0",
+      "package": "modera.search-0.2.0-90df689b343c.moderax",
+      "sha256": "90df689b343c7c3e6b53d21867ba05a8999e2b6b4b8bf0021660dcae7ebc1627",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-search.git",
         "commit": "94bfac401bec42b4d9a8161ea5e56f2be2da131d",
-        "dirty": false
+        "dirty": true
       }
     },
     {
       "id": "modera.terminal",
       "version": "0.8.0",
       "directory": "terminal",
-      "package": "modera.terminal-0.8.0-c23d84728f5b.moderax",
-      "sha256": "c23d84728f5b4e4a28f01f71e0a138094799bb3629b219e8cd6d9a9e6ff89cc1",
+      "package": "modera.terminal-0.8.0-eebd4e74f4c2.moderax",
+      "sha256": "eebd4e74f4c26257241023fa81c8f79412cdaec31004bf521cb6ba168ebf8019",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-terminal.git",
         "commit": "86afc28c72960adb0de5404fd0526e79152a81e2",
-        "dirty": false
+        "dirty": true
       }
     },
     {

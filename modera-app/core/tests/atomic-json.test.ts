@@ -1,18 +1,13 @@
 import { it, expect, vi } from "vitest";
-import {
-  mkdtemp,
-  readFile,
-  writeFile,
-  readdir,
-  rename,
-  rm,
-} from "node:fs/promises";
+import { mkdtemp, writeFile, readdir, rm } from "node:fs/promises";
+import { readFile, rename } from "@modera/plugin-sdk/workspace-fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { writeJson } from "../apps/desktop/src/main/infrastructure/atomic-json";
 import { setLayerEnabled } from "../apps/desktop/src/main/plugins/composition-store";
-vi.mock("node:fs/promises", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs/promises")>();
+vi.mock("@modera/plugin-sdk/workspace-fs", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@modera/plugin-sdk/workspace-fs")>();
   return {
     ...actual,
     readFile: vi.fn(actual.readFile),

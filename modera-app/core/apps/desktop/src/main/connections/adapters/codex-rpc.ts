@@ -2,7 +2,7 @@ import { StdioRpc } from "../transport/stdio-rpc";
 export type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 /** Codex handshake and environment policy; transport is protocol independent. */
 export class CodexRpc extends StdioRpc {
-  constructor(executable: string, home?: string) {
+  constructor(executable: string, home?: string, cwd?: string) {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       ...(home ? { CODEX_HOME: home } : {}),
@@ -15,6 +15,7 @@ export class CodexRpc extends StdioRpc {
     // A single 25 MiB generated image is about 35 million base64 characters.
     super(executable, ["app-server", "--listen", "stdio://"], false, {
       env,
+      ...(cwd ? { cwd } : {}),
       maxResponseChars: 36_000_000,
     });
   }

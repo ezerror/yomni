@@ -1,4 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readFile } from "@modera/plugin-sdk/workspace-fs";
+import { isRemotePath, remotePath } from "@modera/plugin-sdk/workspace-path";
+import { remoteTransport } from "@modera/plugin-sdk/workspace-transport";
 import { isDeepStrictEqual } from "node:util";
 import { parse, parseDocument } from "yaml";
 import { writeAtomicText } from "../infrastructure/atomic-file";
@@ -67,6 +69,16 @@ async function readLayer(
 ): Promise<CompositionLayer> {
   let raw: string;
   try {
+    if (
+      isRemotePath(path) &&
+      remoteTransport().connected?.(remotePath(path).profileId) === false
+    )
+      return {
+        level,
+        path,
+        error:
+          "SSH workspace disconnected; connect before reading project configuration",
+      };
     raw = await readFile(path, "utf8");
   } catch (cause) {
     const missing = (cause as NodeJS.ErrnoException).code === "ENOENT";

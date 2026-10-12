@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { execFile } from "node:child_process";
+import { execFile } from "@modera/plugin-sdk/workspace-process";
 import {
   mkdir,
   realpath,
@@ -10,8 +10,15 @@ import {
   chmod,
   mkdtemp,
   rm,
-} from "node:fs/promises";
-import { dirname, join, resolve, relative, isAbsolute } from "node:path";
+} from "@modera/plugin-sdk/workspace-fs";
+import {
+  dirname,
+  join,
+  resolve,
+  relative,
+  isAbsolute,
+  isRemotePath,
+} from "@modera/plugin-sdk/workspace-path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import type { ScheduledTaskWorkspace } from "@modera/contracts";
@@ -131,7 +138,9 @@ async function capture(source: string) {
   };
 }
 const samePath = (left: string, right: string) =>
-  resolve(left).toLowerCase() === resolve(right).toLowerCase();
+  isRemotePath(left) || isRemotePath(right)
+    ? resolve(left) === resolve(right)
+    : resolve(left).toLowerCase() === resolve(right).toLowerCase();
 const taskId = (
   source: string,
   request: { projectId: string; owner: string; taskId: string },
@@ -150,9 +159,19 @@ const taskId = (
 
 /** Generic host workspace provider. It knows task ownership, never plugin behavior. */
 export function gitTaskWorkspaceAllocator(
-  root: string,
+  configuredRoot: string,
   projectPath: (projectId: string) => string | undefined,
 ): ScheduledWorkspaceAllocator {
+  const rootFor = async (source: string) =>
+    isRemotePath(source)
+      ? join(
+          resolve(
+            source,
+            (await git(source, "rev-parse", "--git-common-dir")).trim(),
+          ),
+          "modera-worktrees",
+        )
+      : configuredRoot;
   const repository = async (projectId: string): Promise<string | undefined> => {
     const path = projectPath(projectId);
     if (!path) return undefined;
@@ -162,7 +181,7 @@ export function gitTaskWorkspaceAllocator(
         ["-C", path, "rev-parse", "--show-toplevel"],
         { timeout: 10_000 },
       );
-      const top = stdout.trim();
+      const top = resolve(path, stdout.trim());
       await exec("git", ["-C", top, "rev-parse", "--verify", "HEAD"], {
         timeout: 10_000,
       });
@@ -178,6 +197,7 @@ export function gitTaskWorkspaceAllocator(
     const source = await repository(request.projectId);
     if (!source || workspace.released)
       throw new Error("Task worktree is unavailable");
+    const root = await rootFor(source);
     const expected = join(await realpath(root), taskId(source, request)),
       path = await realpath(workspace.path);
     if (
@@ -196,7 +216,8 @@ export function gitTaskWorkspaceAllocator(
         .split("\0")
         .some(
           (item) =>
-            item.startsWith("worktree ") && samePath(item.slice(9), path),
+            item.startsWith("worktree ") &&
+            samePath(resolve(source, item.slice(9)), path),
         )
     )
       throw new Error("Task worktree is no longer registered");
@@ -252,6 +273,7 @@ export function gitTaskWorkspaceAllocator(
         throw new Error(
           "Local changes require the current branch HEAD as the starting commit",
         );
+      const root = await rootFor(source);
       await mkdir(root, { recursive: true });
       const path = join(await realpath(root), taskId(source, request)),
         branch = `modera/task-${taskId(source, request)}`;
@@ -275,7 +297,10 @@ export function gitTaskWorkspaceAllocator(
       try {
         if (snapshot) {
           const temporary = await mkdtemp(
-            join(tmpdir(), "modera-worktree-patch-"),
+            join(
+              isRemotePath(source) ? root : tmpdir(),
+              "modera-worktree-patch-",
+            ),
           );
           try {
             for (const [name, patch, indexed] of [

@@ -1,3 +1,6 @@
+import { SshService } from "./ssh/ssh-service";
+import { registerSsh } from "./ssh/register-ssh";
+import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
 import { configureImageArtifacts } from "./plugins/image-generation";
 import { modelEfforts } from "@modera/model-catalog";
 import {
@@ -275,6 +278,38 @@ app.whenReady().then(async () => {
       return safeStorage.decryptString(Buffer.from(value, "base64"));
     },
   };
+  const ssh = new SshService(
+    join(dataPath, "ssh-connections.json"),
+    credentialCodec,
+    async (host, fingerprint, previous) => {
+      const result = await dialog.showMessageBox({
+        type: previous ? "warning" : "question",
+        title: previous ? "SSH 主机密钥已改变" : "确认 SSH 主机",
+        message: previous
+          ? "服务器的身份与之前记录不一致。请核对指纹后再连接。"
+          : "首次连接这台服务器，请核对主机密钥指纹。",
+        detail:
+          host + "\n" + fingerprint + (previous ? "\n原指纹：" + previous : ""),
+        buttons: ["取消", "信任并连接"],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      return result.response === 1;
+    },
+  );
+  await ssh.initialize();
+  const uninstallRemoteTransport = installRemoteWorkspaceTransport(ssh);
+  registerSsh(ssh, projects, () =>
+    plugins.prepareConfiguration({
+      sessionId: "ssh-connect",
+      runId: "ssh-connect",
+      signal: new AbortController().signal,
+    }),
+  );
+  app.on("before-quit", () => {
+    ssh.dispose();
+    uninstallRemoteTransport();
+  });
   // One catalog instance: a settings refresh also updates the vendor-account
   // metadata that reads the same snapshot.
   const modelCatalog = new ModelCatalogService(

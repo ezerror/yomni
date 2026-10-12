@@ -1,5 +1,9 @@
-import { mkdir, realpath, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { mkdir, realpath, stat } from "@modera/plugin-sdk/workspace-fs";
+import {
+  basename,
+  join,
+  isRemotePath,
+} from "@modera/plugin-sdk/workspace-path";
 import type { WorkspaceDirectoryPort } from "../projects/project-service";
 
 /** Host filesystem boundary for project-directory operations. */
@@ -26,7 +30,9 @@ export class NodeWorkspaceDirectory implements WorkspaceDirectoryPort {
   }
 
   samePath(left: string, right: string): boolean {
-    return process.platform === "win32"
+    return !isRemotePath(left) &&
+      !isRemotePath(right) &&
+      process.platform === "win32"
       ? left.toLowerCase() === right.toLowerCase()
       : left === right;
   }

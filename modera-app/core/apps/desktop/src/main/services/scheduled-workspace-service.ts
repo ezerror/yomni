@@ -1,5 +1,5 @@
-import { realpath, stat } from "node:fs/promises";
-import { isAbsolute } from "node:path";
+import { realpath, stat } from "@modera/plugin-sdk/workspace-fs";
+import { isAbsolute } from "@modera/plugin-sdk/workspace-path";
 import type {
   ScheduledTaskSource,
   ScheduledTaskWorkspace,

@@ -23,7 +23,8 @@
       "@modera/plugin-sdk": ["core/packages/plugin-sdk/src/index.ts"],
       "@modera/plugin-host": ["core/packages/plugin-host/src/index.ts"],
       "@desktop/*": ["core/apps/desktop/src/renderer/*"],
-      "@modera/agent-host": ["core/packages/agent-host/src/index.ts"]
+      "@modera/agent-host": ["core/packages/agent-host/src/index.ts"],
+      "@modera/plugin-sdk/*": ["core/packages/plugin-sdk/src/*"]
     },
     "types": ["node"]
   },

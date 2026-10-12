@@ -10,8 +10,13 @@ import {
   rename,
   rm,
   lstat,
-} from "node:fs/promises";
-import { dirname, join, basename, resolve } from "node:path";
+} from "@modera/plugin-sdk/workspace-fs";
+import {
+  dirname,
+  join,
+  basename,
+  resolve,
+} from "@modera/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import { readPackageTree, treeDigest } from "./plugin-package";
 import { localizeMetadata, type PluginStatus } from "@modera/contracts";
@@ -181,9 +186,19 @@ export class PluginService {
     await this.refreshSkillDirectories(request.signal);
     await this.prepareConfiguration(request);
     await this.runtime.skills.prepare(request);
-    return this.toolRegistry.withContext(request, () =>
+    const sections = await this.toolRegistry.withContext(request, () =>
       this.runtime.promptSections.collect(request),
     );
+    if (!request.workspacePath?.startsWith("ssh://")) return sections;
+    return [
+      {
+        owner: "host",
+        id: "ssh-workspace",
+        source: "SSH workspace",
+        text: `The selected project is an SSH remote workspace. Project file tools and terminal commands operate on the server, while chat history and plugin storage stay on this desktop. terminal_execute uses POSIX /bin/sh -lc; use POSIX commands or invoke bash explicitly when needed. Do not use Windows drive paths or infer the server OS from the desktop OS. Use project-relative paths. Workspace handle: ${JSON.stringify(request.workspacePath.slice(0, 2048))}`,
+      },
+      ...sections,
+    ];
   }
   listOpeners(projectId?: string) {
     return this.runtime.openers.list(projectId);
@@ -2320,6 +2335,21 @@ export class PluginService {
     );
   }
   private enabled(id: string, projectId?: string): boolean {
+    const manifest = this.sources.get(id)?.manifest;
+    const workspace =
+      this.toolRegistry.currentContext()?.workspacePath ??
+      (projectId ? this.projectPath(projectId) : undefined);
+    if (
+      workspace?.startsWith("ssh://") &&
+      manifest &&
+      manifest.permissions.some((permission) =>
+        ["workspace.read", "workspace.write", "process.spawn"].includes(
+          permission,
+        ),
+      ) &&
+      !manifest.workspaceTargets?.includes("ssh")
+    )
+      return false;
     const current = this.toolRegistry.currentContext();
     if (!this.managedSkillVisible(id, projectId, current?.sessionId))
       return false;

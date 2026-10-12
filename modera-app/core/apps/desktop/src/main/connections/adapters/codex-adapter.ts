@@ -1,3 +1,4 @@
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
@@ -34,8 +35,9 @@ export class CodexAdapter implements ConnectionAdapter {
     private readonly transport = async (
       connection: AgentConnection,
       home?: string,
+      cwd?: string,
     ): Promise<AgentRpc> => {
-      const rpc = new CodexRpc(connection.executable, home);
+      const rpc = new CodexRpc(connection.executable, home, cwd);
       try {
         await rpc.initialize();
         return rpc;
@@ -45,13 +47,15 @@ export class CodexAdapter implements ConnectionAdapter {
       }
     },
   ) {}
-  private async connect(connection: AgentConnection) {
+  private async connect(connection: AgentConnection, cwd?: string) {
     const home =
-      connection.authentication === "isolated-cli"
+      !isRemotePath(cwd) && connection.authentication === "isolated-cli"
         ? join(this.root, "cli-homes", connection.id)
         : undefined;
     if (home) await mkdir(home, { recursive: true });
-    return this.transport(connection, home);
+    return isRemotePath(cwd)
+      ? this.transport(connection, home, cwd)
+      : this.transport(connection, home);
   }
   async inspect(connection: AgentConnection): Promise<ConnectionInspection> {
     const rpc = await this.connect(connection);
@@ -177,7 +181,7 @@ export class CodexAdapter implements ConnectionAdapter {
     ports: RuntimePorts,
   ) {
     return new CodexRuntime(
-      { ...ports, connect: () => this.connect(connection) },
+      { ...ports, connect: (cwd?: string) => this.connect(connection, cwd) },
       input.selection,
       input.executionMode,
     );

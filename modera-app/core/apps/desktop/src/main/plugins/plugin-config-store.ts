@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { dirname, join } from "node:path";
+import { dirname, join } from "@modera/plugin-sdk/workspace-path";
 import type {
   PluginConfigSnapshot,
   PluginConfigUpdate,
