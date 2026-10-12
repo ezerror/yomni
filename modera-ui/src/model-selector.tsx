@@ -1,9 +1,23 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Brain, Check, ChevronDown, ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import {
+  Brain,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Settings,
+} from "lucide-react";
+import { MenuSurface } from "./menu.js";
 import { cx } from "./provider.js";
 
-export interface ChatModelOption { id: string; label: string; provider: string; icon?: ReactNode; disabled?: boolean; }
+export interface ChatModelOption {
+  id: string;
+  label: string;
+  provider: string;
+  icon?: ReactNode;
+  disabled?: boolean;
+}
 export interface ModelSelectorProps {
   models: readonly ChatModelOption[];
   value: string;
@@ -15,10 +29,30 @@ export interface ModelSelectorProps {
   disabled?: boolean;
   locale?: "zh" | "en";
   className?: string;
-  labels?: Partial<{ dialog: string; model: string; reasoning: string; search: string; settings: string; choose: string }>;
+  labels?: Partial<{
+    dialog: string;
+    model: string;
+    reasoning: string;
+    search: string;
+    settings: string;
+    choose: string;
+  }>;
   status?: ReactNode;
 }
-export function ModelSelector({ models, value, onValueChange, reasoningOptions = [], reasoningValue, onReasoningChange, onSettings, disabled, locale = "zh", className, labels, status }: ModelSelectorProps) {
+export function ModelSelector({
+  models,
+  value,
+  onValueChange,
+  reasoningOptions = [],
+  reasoningValue,
+  onReasoningChange,
+  onSettings,
+  disabled,
+  locale = "zh",
+  className,
+  labels,
+  status,
+}: ModelSelectorProps) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -26,36 +60,199 @@ export function ModelSelector({ models, value, onValueChange, reasoningOptions =
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const current = models.find((item) => item.id === value);
-  const currentReasoning = reasoningOptions.find((item) => item.value === reasoningValue);
+  const currentReasoning = reasoningOptions.find(
+    (item) => item.value === reasoningValue,
+  );
   const zh = locale !== "en";
-  const text = { dialog: zh ? "模型配置" : "Model configuration", model: zh ? "模型" : "Model", reasoning: zh ? "思考等级" : "Reasoning", search: zh ? "搜索模型" : "Search models", settings: zh ? "设置" : "Settings", choose: zh ? "选择模型" : "Choose model", ...labels };
+  const text = {
+    dialog: zh ? "模型配置" : "Model configuration",
+    model: zh ? "模型" : "Model",
+    reasoning: zh ? "思考等级" : "Reasoning",
+    search: zh ? "搜索模型" : "Search models",
+    settings: zh ? "设置" : "Settings",
+    choose: zh ? "选择模型" : "Choose model",
+    ...labels,
+  };
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); } };
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
   }, [open]);
-  const close = () => { setOpen(false); trigger.current?.focus(); };
-  const selectModel = async (next: string) => { setBusy(true); try { await onValueChange(next); close(); } catch { /* The caller supplies a localized status message. */ } finally { setBusy(false); } };
-  return <div className={cx("mu-model-selector", "model-menu", className)} ref={root}>
-    <button ref={trigger} type="button" className="mu-model-selector-trigger model-menu-trigger" disabled={disabled || busy} aria-label={labels?.dialog ?? (zh ? "选择模型和思考等级" : "Choose model and reasoning")} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setView("root"); setQuery(""); setOpen(!open); }}>
-      <span className="mu-model-selector-icon">{current?.icon ?? <Brain size={15} />}</span><span className="mu-model-selector-name selected-model">{current?.label ?? text.choose}</span>
-      {!!reasoningOptions.length && <><span className="mu-model-selector-divider" /><Brain size={14} /><span>{currentReasoning?.label ?? (zh ? "默认" : "Default")}</span></>}
-      <ChevronDown size={13} />
-    </button>
-    {open && <div className="mu-model-selector-popover model-popover" role="dialog" aria-label={text.dialog}>
-      {view === "root" ? <>
-        <button type="button" className="mu-model-selector-row model-menu-row" onClick={() => setView("model")}><span>{text.model}</span><span className="mu-model-selector-value">{current?.label}</span><ChevronRight size={14} /></button>
-        {!!reasoningOptions.length && <button type="button" className="mu-model-selector-row model-menu-row" onClick={() => setView("reasoning")}><span>{text.reasoning}</span><span className="mu-model-selector-value">{currentReasoning?.label}</span><ChevronRight size={14} /></button>}
-      </> : <>
-        <button type="button" className="mu-model-selector-back" onClick={() => setView("root")}><ChevronLeft size={14} />{view === "model" ? text.model : text.reasoning}</button>
-        {view === "model" && <input autoFocus className="mu-model-selector-search" aria-label={text.search} placeholder={text.search} value={query} onChange={(event) => setQuery(event.target.value)} />}
-        <div className="mu-model-selector-options model-options">{view === "model" ? models.filter((item) => `${item.label} ${item.id} ${item.provider}`.toLowerCase().includes(query.toLowerCase())).map((item) => <button type="button" key={item.id} disabled={busy || item.disabled} onClick={() => void selectModel(item.id)}><span className="mu-model-selector-icon">{item.icon ?? <Brain size={15} />}</span><span>{item.label} · {item.provider}</span>{value === item.id && <Check size={14} />}</button>) : reasoningOptions.map((item) => <button type="button" key={item.value} onClick={() => { onReasoningChange?.(item.value); close(); }}><Brain size={14} /><span>{item.label}</span>{reasoningValue === item.value && <Check size={14} />}</button>)}</div>
-      </>}
-      {status}
-      {onSettings && <button type="button" className="mu-model-selector-settings" onClick={() => { close(); onSettings(); }}><Settings size={14} />{text.settings}</button>}
-    </div>}
-  </div>;
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const selectModel = async (next: string) => {
+    setBusy(true);
+    try {
+      await onValueChange(next);
+      close();
+    } catch {
+      /* The caller supplies a localized status message. */
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      className={cx("mu-model-selector", "model-menu", className)}
+      ref={root}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className="mu-model-selector-trigger model-menu-trigger"
+        disabled={disabled || busy}
+        aria-label={
+          labels?.dialog ??
+          (zh ? "选择模型和思考等级" : "Choose model and reasoning")
+        }
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setView("root");
+          setQuery("");
+          setOpen(!open);
+        }}
+      >
+        <span className="mu-model-selector-icon">
+          {current?.icon ?? <Brain size={15} />}
+        </span>
+        <span className="mu-model-selector-name selected-model">
+          {current?.label ?? text.choose}
+        </span>
+        {!!reasoningOptions.length && (
+          <>
+            <span className="mu-model-selector-divider" />
+            <Brain size={14} />
+            <span>{currentReasoning?.label ?? (zh ? "默认" : "Default")}</span>
+          </>
+        )}
+        <ChevronDown size={13} />
+      </button>
+      {open && (
+        <MenuSurface
+          className="mu-model-selector-popover model-popover"
+          role="dialog"
+          aria-label={text.dialog}
+        >
+          {view === "root" ? (
+            <>
+              <button
+                type="button"
+                className="mu-model-selector-row model-menu-row"
+                onClick={() => setView("model")}
+              >
+                <span>{text.model}</span>
+                <span className="mu-model-selector-value">
+                  {current?.label}
+                </span>
+                <ChevronRight size={14} />
+              </button>
+              {!!reasoningOptions.length && (
+                <button
+                  type="button"
+                  className="mu-model-selector-row model-menu-row"
+                  onClick={() => setView("reasoning")}
+                >
+                  <span>{text.reasoning}</span>
+                  <span className="mu-model-selector-value">
+                    {currentReasoning?.label}
+                  </span>
+                  <ChevronRight size={14} />
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="mu-model-selector-back"
+                onClick={() => setView("root")}
+              >
+                <ChevronLeft size={14} />
+                {view === "model" ? text.model : text.reasoning}
+              </button>
+              {view === "model" && (
+                <input
+                  autoFocus
+                  className="mu-model-selector-search"
+                  aria-label={text.search}
+                  placeholder={text.search}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              )}
+              <div className="mu-model-selector-options model-options">
+                {view === "model"
+                  ? models
+                      .filter((item) =>
+                        `${item.label} ${item.id} ${item.provider}`
+                          .toLowerCase()
+                          .includes(query.toLowerCase()),
+                      )
+                      .map((item) => (
+                        <button
+                          type="button"
+                          key={item.id}
+                          disabled={busy || item.disabled}
+                          onClick={() => void selectModel(item.id)}
+                        >
+                          <span className="mu-model-selector-icon">
+                            {item.icon ?? <Brain size={15} />}
+                          </span>
+                          <span>
+                            {item.label} · {item.provider}
+                          </span>
+                          {value === item.id && <Check size={14} />}
+                        </button>
+                      ))
+                  : reasoningOptions.map((item) => (
+                      <button
+                        type="button"
+                        key={item.value}
+                        onClick={() => {
+                          onReasoningChange?.(item.value);
+                          close();
+                        }}
+                      >
+                        <Brain size={14} />
+                        <span>{item.label}</span>
+                        {reasoningValue === item.value && <Check size={14} />}
+                      </button>
+                    ))}
+              </div>
+            </>
+          )}
+          {status}
+          {onSettings && (
+            <button
+              type="button"
+              className="mu-model-selector-settings"
+              onClick={() => {
+                close();
+                onSettings();
+              }}
+            >
+              <Settings size={14} />
+              {text.settings}
+            </button>
+          )}
+        </MenuSurface>
+      )}
+    </div>
+  );
 }

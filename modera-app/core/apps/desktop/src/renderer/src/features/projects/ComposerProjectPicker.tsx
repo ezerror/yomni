@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Folder, Plus, X, Search } from "lucide-react";
-import { PopoverMorph } from "@modera/ui";
+import { PopoverMorph, MenuSurface } from "@modera/ui";
 import type { ProjectSnapshot } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import "./projects.css";
@@ -55,9 +55,9 @@ export function ComposerProjectPicker({
         onOpenChange={setOpen}
         anchor={trigger.current}
         align="start"
-        className="composer-project-popover"
+        className="composer-project-popover mu-menu-popover mu-menu-dropdown"
       >
-        <div
+        <MenuSurface
           role="dialog"
           aria-label={t("project.conversationLocation")}
           className="composer-project-options"
@@ -129,7 +129,7 @@ export function ComposerProjectPicker({
               <span>{t("project.noProject")}</span>
             </button>
           )}
-        </div>
+        </MenuSurface>
       </PopoverMorph>
     </div>
   );

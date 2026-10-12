@@ -1,3 +1,4 @@
+import { MenuSurface } from "@modera/ui";
 import {
   Check,
   ChevronDown,
@@ -81,7 +82,7 @@ export function ApprovalModeMenu() {
           <span>{active.title}</span>
           <ChevronDown size={13} />
         </summary>
-        <div className="approval-mode-popover">
+        <MenuSurface className="approval-mode-popover">
           <p>
             {zh
               ? "应如何批准 Modera 操作？"
@@ -111,7 +112,7 @@ export function ApprovalModeMenu() {
             );
           })}
           {error && <small role="alert">{error}</small>}
-        </div>
+        </MenuSurface>
       </details>
       <FullAccessConfirmation
         open={confirmFull}
