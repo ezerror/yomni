@@ -10,18 +10,20 @@ export function notificationDelivery(
     projectId?: string | undefined;
     sessionId?: string | undefined;
   },
-): "none" | "banner" | "desktop" {
+): "none" | "desktop" {
   if (
+    !preferences.desktop ||
     preferences.doNotDisturb ||
     preferences.mutedSources.includes(item.source)
   )
     return "none";
-  if (!context.focused) return preferences.desktop ? "desktop" : "none";
   if (
+    context.focused &&
+    !item.pending &&
     item.target?.type === "conversation" &&
     item.target.sessionId === context.sessionId &&
     item.projectId === context.projectId
   )
     return "none";
-  return "banner";
+  return "desktop";
 }

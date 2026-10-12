@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, PanelLeft } from "@modera/ui/icons";
+import { IconButton } from "@modera/ui";
+import { windowShortcut } from "./window-shortcuts";
 import "./window-titlebar.css";
 
 /** Window controls use Electron's native overlay (snap layouts, accessibility, OS shortcuts). */
@@ -12,6 +14,24 @@ export function WindowTitlebar(): React.JSX.Element {
     forward: false,
     sidebar: true,
   });
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const action = windowShortcut(event);
+      if (
+        !action ||
+        (action === "modera:toggle-sidebar" && !navigation.sidebar)
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu("");
+      if (action === "reload") location.reload();
+      else if (action === "redo") document.execCommand("redo");
+      else window.dispatchEvent(new Event(action));
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [navigation.sidebar]);
   useEffect(() => {
     const update = (event: Event) =>
       setNavigation((event as CustomEvent<typeof navigation>).detail);
@@ -105,30 +125,30 @@ export function WindowTitlebar(): React.JSX.Element {
     <header className="window-titlebar">
       <div className="window-titlebar-controls">
         {navigation.sidebar && (
-          <button
+          <IconButton
             type="button"
             aria-label={t("titlebar.toggleSidebar")}
             onClick={() => emit("modera:toggle-sidebar")}
           >
             <PanelLeft size={16} />
-          </button>
+          </IconButton>
         )}
-        <button
+        <IconButton
           type="button"
           aria-label={t("titlebar.back")}
           disabled={!navigation.back}
           onClick={() => emit("modera:navigate-back")}
         >
           <ArrowLeft size={16} />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           type="button"
           aria-label={t("titlebar.forward")}
           disabled={!navigation.forward}
           onClick={() => emit("modera:navigate-forward")}
         >
           <ArrowRight size={16} />
-        </button>
+        </IconButton>
         <nav aria-label={t("titlebar.appMenu")}>
           {menus.map((entry) => (
             <div className="window-titlebar-menu" key={entry.label}>

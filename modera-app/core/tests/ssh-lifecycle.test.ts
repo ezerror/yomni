@@ -1,0 +1,199 @@
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Client, ClientChannel } from "ssh2";
+import { openChannel } from "../apps/desktop/src/main/ssh/ssh-operation";
+import { SshService } from "../apps/desktop/src/main/ssh/ssh-service";
+
+const state = vi.hoisted(() => ({ clients: [] as any[] }));
+vi.mock("ssh2", () => ({
+  default: {
+    Client: class extends EventEmitter {
+      config: any;
+      exec = vi.fn();
+      forwardOut = vi.fn(
+        (
+          _src: string,
+          _port: number,
+          _host: string,
+          _targetPort: number,
+          done: Function,
+        ) => done(undefined, channel()),
+      );
+      end = vi.fn(() => this.emit("close"));
+      connect(config: any) {
+        this.config = config;
+        state.clients.push(this);
+      }
+    },
+  },
+}));
+const cleanups: (() => unknown)[] = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  state.clients.length = 0;
+  vi.useRealTimers();
+});
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), "ssh-lifecycle-"));
+  cleanups.push(() => rm(root, { force: true, recursive: true }));
+  const service = new SshService(
+    join(root, "profiles.json"),
+    {
+      encrypt: (value) => value,
+      decrypt: (value) => value,
+    },
+    async () => true,
+  );
+  cleanups.push(() => service.dispose());
+  await service.initialize();
+  const profile = await service.save({
+    name: "test",
+    host: "test",
+    port: 22,
+    username: "me",
+    authMethod: "password",
+    secret: "test",
+  });
+  return { service, id: profile.id };
+}
+async function clientStarted() {
+  await vi.waitFor(() => expect(state.clients.length).toBeGreaterThan(0));
+  return state.clients.at(-1)!;
+}
+function channel() {
+  return Object.assign(new PassThrough(), {
+    stderr: new PassThrough(),
+    signal: vi.fn(),
+    close: vi.fn(),
+  }) as unknown as ClientChannel;
+}
+describe("SSH lifecycle adapted from Snow", () => {
+  it("reconnects a lost transport with backoff, but never retries a manual disconnect", async () => {
+    const { service, id } = await fixture();
+    const first = service.connect(id);
+    const client = await clientStarted();
+    client.emit("ready");
+    await first;
+    vi.useFakeTimers();
+    client.emit("close");
+    expect(service.list()[0]?.status).toBe("reconnecting");
+    await expect(
+      service.file("stat", [`ssh://${id}/project`]),
+    ).rejects.toMatchObject({ code: "SSH_RECONNECTING" });
+    await vi.advanceTimersByTimeAsync(1201);
+    expect(state.clients).toHaveLength(2);
+    state.clients[1].emit("ready");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.connected(id)).toBe(true);
+    service.disconnect(id);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(state.clients).toHaveLength(2);
+    expect(service.connected(id)).toBe(false);
+  });
+  it("uses independent jump credentials and releases both transports", async () => {
+    const { service, id: jumpId } = await fixture();
+    const target = await service.save({
+      name: "target",
+      host: "private",
+      port: 22,
+      username: "target",
+      authMethod: "password",
+      secret: "target-secret",
+      jumpProfileId: jumpId,
+    });
+    const pending = service.connect(target.id);
+    const jump = await clientStarted();
+    expect(jump.config.password).toBe("test");
+    jump.emit("ready");
+    await vi.waitFor(() => expect(state.clients).toHaveLength(2));
+    const destination = state.clients[1];
+    expect(destination.config.password).toBe("target-secret");
+    expect(destination.config.sock).toBeDefined();
+    destination.emit("ready");
+    await pending;
+    expect(JSON.stringify(service.list())).not.toContain("target-secret");
+    await expect(service.remove(jumpId)).rejects.toThrow("跳板");
+    service.disconnect(target.id);
+    expect(jump.end).toHaveBeenCalled();
+    expect(destination.end).toHaveBeenCalled();
+  });
+  it("rejects a transport close before authentication instead of hanging", async () => {
+    const { service, id } = await fixture();
+    const pending = service.connect(id);
+    const rejection = expect(pending).rejects.toMatchObject({
+      code: "SSH_CONNECTION_CLOSED",
+    });
+    (await clientStarted()).emit("close");
+    await rejection;
+    expect(service.list()[0]?.status).toBe("error");
+  });
+  it("cancels a pending handshake and never resurrects it after disconnect", async () => {
+    const { service, id } = await fixture();
+    const pending = service.connect(id);
+    const rejection = expect(pending).rejects.toMatchObject({
+      code: "SSH_OPERATION_CANCELLED",
+    });
+    const client = await clientStarted();
+    service.disconnect(id);
+    await rejection;
+    client.emit("ready");
+    expect(service.connected(id)).toBe(false);
+    await expect(
+      service.file("stat", [`ssh://${id}/project`]),
+    ).rejects.toMatchObject({ code: "SSH_DISCONNECTED" });
+  });
+  it("closes a channel arriving after cancellation and removes connection listeners", async () => {
+    const client = new EventEmitter() as Client;
+    const controller = new AbortController();
+    let reply!: (error: Error | undefined, channel: ClientChannel) => void;
+    const pending = openChannel(
+      client,
+      (done) => {
+        reply = done;
+      },
+      controller.signal,
+    );
+    const rejection = expect(pending).rejects.toMatchObject({
+      code: "SSH_OPERATION_CANCELLED",
+      sideEffect: "possible",
+    });
+    controller.abort();
+    await rejection;
+    const late = channel();
+    reply(undefined, late);
+    expect(late.close).toHaveBeenCalledOnce();
+    expect(late.signal).toHaveBeenCalledWith("TERM");
+    expect(client.listenerCount("close")).toBe(0);
+    expect(client.listenerCount("error")).toBe(0);
+  });
+  it("bounds pending exec callbacks even when the server never replies", async () => {
+    vi.useFakeTimers();
+    const pending = openChannel(
+      new EventEmitter() as Client,
+      () => {},
+      undefined,
+      100,
+    );
+    const rejection = expect(pending).rejects.toMatchObject({
+      code: "SSH_CHANNEL_TIMED_OUT",
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    await rejection;
+  });
+  it("does not establish a connection for a command cancelled before spawn", async () => {
+    const { service, id } = await fixture();
+    const controller = new AbortController();
+    controller.abort();
+    const child = service.spawn("touch", ["should-not-exist"], {
+      cwd: `ssh://${id}/project`,
+      signal: controller.signal,
+    });
+    await new Promise<void>((resolve) => child.once("close", () => resolve()));
+    expect(state.clients).toHaveLength(0);
+    expect(child.killed).toBe(true);
+  });
+});

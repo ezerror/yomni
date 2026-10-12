@@ -75,7 +75,9 @@ export class ToolExecutor implements AgentToolExecutor {
       this.activeCall(context.sessionId, context.toolCallId);
     return !!call && this.registry.get(call.name)?.ownerPluginId === owner;
   }
-  ownsTool(owner: string, id: string): boolean {
+  ownsTool(owner: string, id: string, context?: ToolContext): boolean {
+    if (context)
+      return this.registry.withContext(context, () => this.ownsTool(owner, id));
     return this.registry.get(id)?.ownerPluginId === owner;
   }
   private readonly validator = new Ajv({

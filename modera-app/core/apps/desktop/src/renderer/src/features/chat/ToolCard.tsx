@@ -23,6 +23,7 @@ export function ToolCard({
   icon,
   label,
   state,
+  awaitingInput = false,
   zh,
   open,
   onToggle,
@@ -34,6 +35,7 @@ export function ToolCard({
   icon?: ToolPresentation["icon"];
   label: string;
   state: ToolState;
+  awaitingInput?: boolean;
   zh: boolean;
   open: boolean;
   onToggle: (value: boolean) => void;
@@ -69,7 +71,13 @@ export function ToolCard({
         </div>
       </div>
     ) : message ? (
-      <ToolOutput name={call.name} input={call.input} value={output} kind={presentation?.kind} zh={zh} />
+      <ToolOutput
+        name={call.name}
+        input={call.input}
+        value={output}
+        kind={presentation?.kind}
+        zh={zh}
+      />
     ) : (
       <div className={`tool-live-stage ${state}`} role="status">
         <div className="tool-live-orbit">
@@ -106,6 +114,7 @@ export function ToolCard({
       target={target}
       metric={metric}
       state={state}
+      awaitingInput={awaitingInput}
       tone={presentation?.tone ?? "slate"}
       icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
       locale={zh ? "zh" : "en"}

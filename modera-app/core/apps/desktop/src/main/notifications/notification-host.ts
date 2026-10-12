@@ -114,15 +114,13 @@ export class NotificationHost {
         focused: !!focused,
         ...context,
       });
-      if (delivery === "banner" && focused) {
-        this.show(focused, "banner", item);
-      } else if (delivery === "desktop" && Notification.isSupported()) {
+      if (delivery === "desktop" && Notification.isSupported()) {
         const now = Date.now();
         if (now - (this.lastReminder.get(item.source) ?? 0) < 1000) return;
         this.lastReminder.set(item.source, now);
         // No model response, tool arguments or filenames on the lock screen by default.
         const notice = new Notification({
-          title: item.pending ? "需要你的确认" : item.title,
+          title: item.title,
           body: `${item.sourceLabel} · 打开 Modera 查看详情`,
           silent: !snapshot.preferences.sound,
         });

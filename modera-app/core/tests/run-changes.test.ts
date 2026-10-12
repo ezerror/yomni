@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { RunChangesRegistry } from "../packages/agent-host/src/run-changes-registry";
 const signal = () => new AbortController().signal;
 const context = () => ({
@@ -93,4 +93,26 @@ it("does not finalize a disabled provider and isolates disposal failures", async
   expect(await capture.finish()).toEqual([]);
   expect(finishes).toBe(0);
   expect(() => capture.dispose()).not.toThrow();
+});
+
+it("disposes a late baseline after cancellation without retaining or finalizing it", async () => {
+  const controller = new AbortController();
+  const registry = new RunChangesRegistry(() => true);
+  let resolve!: (capture: any) => void;
+  const pending = new Promise<any>((accept) => {
+    resolve = accept;
+  });
+  const dispose = vi.fn();
+  const finish = vi.fn();
+  registry.register("example", { begin: () => pending }, signal());
+  const starting = registry.begin({ ...context(), signal: controller.signal });
+  controller.abort();
+  const capture = await starting;
+  resolve({ dispose, finish });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(dispose).toHaveBeenCalledTimes(1);
+  expect(await capture.finish()).toEqual([]);
+  expect(finish).not.toHaveBeenCalled();
+  capture.dispose();
 });

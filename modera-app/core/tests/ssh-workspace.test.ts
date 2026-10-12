@@ -11,8 +11,6 @@ import {
   SshService,
   shellQuote,
 } from "../apps/desktop/src/main/ssh/ssh-service";
-import { remoteFileAgent } from "../apps/desktop/src/main/ssh/remote-file-agent";
-import { RemoteFiles } from "../apps/desktop/src/main/ssh/remote-files";
 import {
   workspaceUri,
   remotePath,
@@ -25,6 +23,7 @@ import { installRemoteWorkspaceTransport } from "../packages/plugin-sdk/src/work
 import * as files from "../packages/plugin-sdk/src/workspace-fs";
 import { execFile } from "../packages/plugin-sdk/src/workspace-process";
 import { createRequire } from "node:module";
+import { createConnection } from "node:net";
 import { gitTaskWorkspaceAllocator } from "../apps/desktop/src/main/services/git-task-workspace-allocator";
 
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -62,6 +61,26 @@ async function fixture(
     client.on("ready", () =>
       client.on("session", (accept) => {
         const session = accept();
+        session.on(
+          "subsystem",
+          (accept: Function, reject: Function, info: { name: string }) => {
+            if (info.name !== "sftp" || !execute) {
+              reject();
+              return;
+            }
+            const channel = accept();
+            const child = execute("exec /usr/lib/openssh/sftp-server");
+            children.add(child);
+            channel.pipe(child.stdin!);
+            child.stdout!.pipe(channel);
+            child.on("error", () => channel.end());
+            child.on("close", () => {
+              children.delete(child);
+              channel.end();
+            });
+            channel.on("close", () => child.kill());
+          },
+        );
         session.on("pty", (accept: Function) => accept());
         session.on("window-change", (accept: Function | undefined) =>
           accept?.(),
@@ -140,6 +159,12 @@ const server=new Server({hostKeys:[${JSON.stringify(key)}]},client=>{
  client.on('authentication',context=>context.method==='password'&&context.password===${JSON.stringify(linuxPassword)}?context.accept():context.reject());
  client.on('ready',()=>client.on('session',accept=>{
   const session=accept();session.on('pty',accept=>accept());session.on('window-change',accept=>accept?.());
+  session.on('subsystem',(accept,reject,info)=>{
+   if(info.name!=='sftp'){reject();return;}
+   const channel=accept();const child=spawn('/usr/lib/openssh/sftp-server',[],{stdio:'pipe'});children.add(child);
+   channel.pipe(child.stdin);child.stdout.pipe(channel);child.on('error',()=>channel.end());
+   child.on('close',()=>{children.delete(child);channel.end();});channel.on('close',()=>child.kill());
+  });
   session.on('exec',(accept,reject,info)=>{
    const channel=accept();const child=spawn('/bin/sh',['-lc',info.command],{stdio:'pipe'});children.add(child);
    channel.pipe(child.stdin);child.stdout.pipe(channel,{end:false});child.stderr.pipe(channel.stderr,{end:false});
@@ -228,6 +253,62 @@ process.stdin.setEncoding('utf8');process.stdin.on('data',data=>{if(data.include
 }
 
 describe("SSH connection and workspace routing", () => {
+  it("authenticates through a real single-hop SSH forwarding channel with separate passwords", async () => {
+    const { service, profile, trust } = await fixture();
+    const jumpClients = new Set<any>();
+    const jump = new Server({ hostKeys: [key] }, (client) => {
+      jumpClients.add(client);
+      client.on("error", () => {});
+      client.on("authentication", (context) =>
+        context.method === "password" && context.password === "jump-password"
+          ? context.accept()
+          : context.reject(),
+      );
+      client.on("ready", () =>
+        client.on("tcpip", (accept, reject, info) => {
+          const socket = createConnection({
+            host: info.destIP,
+            port: info.destPort,
+          });
+          socket.once("error", () => {
+            reject();
+            socket.destroy();
+          });
+          socket.once("connect", () => {
+            const stream = accept();
+            socket.pipe(stream).pipe(socket);
+            stream.once("close", () => socket.destroy());
+          });
+        }),
+      );
+    });
+    await new Promise<void>((resolve) => jump.listen(0, "127.0.0.1", resolve));
+    cleanups.push(async () => {
+      service.dispose();
+      for (const client of jumpClients) client.end();
+      await new Promise<void>((resolve) => jump.close(() => resolve()));
+    });
+    const hop = await service.save({
+      name: "Jump",
+      host: "127.0.0.1",
+      port: (jump.address() as { port: number }).port,
+      username: "jump",
+      authMethod: "password",
+      secret: "jump-password",
+    });
+    const {
+      id,
+      hasSavedSecret: _saved,
+      status: _status,
+      error: _error,
+      ...input
+    } = profile;
+    await service.save({ ...input, jumpProfileId: hop.id }, id);
+    await service.connect(id);
+    expect(service.connected(id)).toBe(true);
+    expect(trust).toHaveBeenCalledTimes(2);
+    service.disconnect(id);
+  });
   it("preserves POSIX paths, case and quoting on Windows without mixing hosts", () => {
     const root = workspaceUri("profile-a", "/home/User/project name");
     expect(join(root, "src", "中文.ts")).toBe(

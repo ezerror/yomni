@@ -2,6 +2,18 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createElement, Fragment } from "react";
 import { renderToString } from "react-dom/server";
+import { AgentTerminal } from "../dist/agent-terminal.js";
+for (const locale of ["zh", "en"]) {
+  const terminal = renderToString(createElement(AgentTerminal, { locale, data: {
+    command: "echo hello", output: "hello", status: "completed", exitCode: 0,
+    unavailable: true, logTruncated: true, logPath: "/private/terminal.log",
+    log: { path: "/private/terminal.log", open: true, output: "hidden log output", hasMore: true },
+  } }));
+  assert.ok(terminal.includes("echo hello") && terminal.includes("hello"));
+  for (const hidden of ["/private/terminal.log", "hidden log output", "查看日志", "View log", "后台任务已不可用", "Background task unavailable", "4 MiB"]) {
+    assert.ok(!terminal.includes(hidden), `terminal result must hide log metadata: ${hidden}`);
+  }
+}
 import { UiProvider, useUi, Button, Input, Select, Switch, Tooltip } from "../dist/index.js";
 assert.ok(renderToString(createElement(Tooltip, { content: "Hint" }, createElement("button", null, "Action"))).includes("Action"));
 const tooltipButton = renderToString(createElement(Button,{title:"Copy"},"Action"));

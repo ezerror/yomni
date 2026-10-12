@@ -16,7 +16,6 @@ import {
   SettingsPage,
   SettingsPanel,
 } from "@modera/ui/settings";
-import { ThemePreview } from "./ThemePreview";
 import {
   defaultThemePreferences,
   isAvailableThemePlugin,
@@ -495,9 +494,6 @@ export function ThemeSettings(): React.JSX.Element {
           >
             {label("重置当前主题微调", "Reset current theme overrides")}
           </Button>
-        </SettingsDisclosure>
-        <SettingsDisclosure title={label("效果预览", "Preview")}>
-          <ThemePreview />
         </SettingsDisclosure>
       </SettingsColumns>
     </SettingsPage>

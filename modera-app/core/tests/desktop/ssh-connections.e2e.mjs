@@ -26,6 +26,46 @@ const server = new Server({ hostKeys: [key] }, (client) => {
       ? request.accept()
       : request.reject(),
   );
+  client.on("ready", () =>
+    client.on("session", (accept) => {
+      const session = accept();
+      session.on("sftp", (accept) => {
+        const sftp = accept();
+        const listed = new Set();
+        const attrs = {
+          mode: 0o40755,
+          size: 0,
+          uid: 0,
+          gid: 0,
+          atime: 0,
+          mtime: 0,
+        };
+        sftp.on("REALPATH", (id, path) =>
+          sftp.name(id, [
+            {
+              filename: path === "." ? "/home/developer" : path,
+              longname: "",
+              attrs,
+            },
+          ]),
+        );
+        sftp.on("OPENDIR", (id, path) => {
+          listed.delete(path);
+          sftp.handle(id, Buffer.from(path));
+        });
+        sftp.on("READDIR", (id, handle) => {
+          const path = handle.toString();
+          if (listed.has(path) || path !== "/home/developer") {
+            sftp.status(id, 1);
+            return;
+          }
+          listed.add(path);
+          sftp.name(id, [{ filename: "project", longname: "project", attrs }]);
+        });
+        sftp.on("CLOSE", (id) => sftp.status(id, 0));
+      });
+    }),
+  );
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const port = server.address().port;
@@ -63,7 +103,7 @@ try {
   await dialog.getByLabel("服务器地址", { exact: true }).fill("127.0.0.1");
   await dialog.getByLabel("端口", { exact: true }).fill(String(port));
   await dialog.getByLabel("用户名", { exact: true }).fill("developer");
-  await dialog.getByRole("combobox").selectOption("password");
+  await dialog.getByLabel("认证方式", { exact: true }).selectOption("password");
   await dialog.getByLabel("密码", { exact: true }).fill(password);
   await dialog.getByLabel("加密保存凭据", { exact: true }).check();
   await dialog.getByRole("button", { name: "保存连接", exact: true }).click();
@@ -80,6 +120,16 @@ try {
       password,
     ),
   );
+  await dialog
+    .getByRole("button", { name: "浏览远程目录", exact: true })
+    .click();
+  await expect(
+    dialog.getByLabel("远程项目目录", { exact: true }).first(),
+  ).toHaveValue("/home/developer");
+  await dialog.getByRole("listbox").selectOption("project");
+  await expect(
+    dialog.getByLabel("远程项目目录", { exact: true }).first(),
+  ).toHaveValue("/home/developer/project");
   await page.screenshot({ path: join(artifacts, "ssh-connections.png") });
   await dialog.getByRole("button", { name: "断开", exact: true }).click();
   await expect

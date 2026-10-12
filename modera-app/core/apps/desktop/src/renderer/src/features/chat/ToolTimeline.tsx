@@ -40,8 +40,18 @@ export function ToolTimeline({
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const { tools, descriptors } = usePluginUi();
+  const awaitingInteraction = (call: ToolCall) =>
+    running &&
+    !results?.has(call.id) &&
+    (definitions ?? tools).some(
+      (tool) =>
+        tool.id === call.name.replace(/-/g, "_") &&
+        tool.executionKind === "interaction",
+    );
+  const waitingForInput = calls.some(awaitingInteraction);
   const [localGroupOpen, setLocalGroupOpen] = useState(groupOpen);
-  const visibleGroup = onGroupOpenChange ? groupOpen : localGroupOpen;
+  const visibleGroup =
+    waitingForInput || (onGroupOpenChange ? groupOpen : localGroupOpen);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(initiallyExpanded ? calls.map((c) => c.id) : []),
   );
@@ -85,6 +95,7 @@ export function ToolTimeline({
         const definition = (definitions ?? tools).find(
           (tool) => tool.id === call.name.replace(/-/g, "_"),
         );
+        const awaitingInput = awaitingInteraction(call);
         const cli = cliToolPresentation(
           call.name,
           i18n.language.startsWith("zh"),
@@ -109,6 +120,7 @@ export function ToolTimeline({
                 : (cli?.label ?? call.title ?? call.name)
             }
             state={state}
+            awaitingInput={awaitingInput}
             zh={i18n.language.startsWith("zh")}
             open={expanded.has(call.id)}
             onToggle={(value) => toggle(call.id, value)}
@@ -188,7 +200,7 @@ export function ToolTimeline({
                 ? localizeMetadata(definition, i18n.language).title
                 : (cli?.label ?? call.title ?? call.name),
               locale: i18n.language.startsWith("zh") ? "zh" : "en",
-              open: expanded.has(call.id),
+              open: awaitingInput || expanded.has(call.id),
               onOpenChange: (value) => toggle(call.id, value),
             }}
             fallback={fallback}

@@ -348,6 +348,7 @@ const api: DesktopApi = {
     disconnect: (id) => ipcRenderer.invoke("ssh:disconnect", id),
     remove: (id) => ipcRenderer.invoke("ssh:remove", id),
     importConfig: (alias) => ipcRenderer.invoke("ssh:import-config", alias),
+    browse: (id, path) => ipcRenderer.invoke("ssh:browse", { id, path }),
     addProject: (id, path) =>
       ipcRenderer.invoke("ssh:add-project", { id, path }),
   },

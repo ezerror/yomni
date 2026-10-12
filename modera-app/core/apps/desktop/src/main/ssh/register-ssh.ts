@@ -1,6 +1,10 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
-import { workspaceUri, basename } from "@modera/plugin-sdk/workspace-path";
+import {
+  workspaceUri,
+  basename,
+  remotePath,
+} from "@modera/plugin-sdk/workspace-path";
 import type { ProjectService } from "../projects/project-service";
 import type { SshService } from "./ssh-service";
 
@@ -25,6 +29,7 @@ export const sshProfileSchema = z
     secret: z.string().max(8192).optional(),
     saveSecret: z.boolean().optional(),
     jumpHost: z.string().trim().max(255).optional(),
+    jumpProfileId: z.string().uuid().optional(),
     forwardAgent: z.boolean().optional(),
   })
   .strict()
@@ -106,11 +111,41 @@ export function registerSsh(
       .strict()
       .parse(input);
     await service.connect(parsed.id);
-    const uri = workspaceUri(parsed.id, parsed.path);
+    const uri = (await service.file("realpath", [
+      workspaceUri(parsed.id, parsed.path),
+    ])) as string;
+    const info = (await service.file("stat", [uri])) as {
+      isDirectory(): boolean;
+    };
+    if (!info.isDirectory()) throw new Error("请选择服务器上的目录");
     const profile = service.list().find((item) => item.id === parsed.id)!;
     await projects.importDirectory(
       uri,
       `${basename(uri) || "/"} · ${profile.name}`.slice(0, 80),
     );
+  });
+  handle("browse", async (input) => {
+    const parsed = z
+      .object({
+        id,
+        path: z.string().min(1).max(4096).startsWith("/").optional(),
+      })
+      .strict()
+      .parse(input);
+    await service.connect(parsed.id);
+    const uri = (await service.file("realpath", [
+      workspaceUri(parsed.id, parsed.path ?? "/~"),
+    ])) as string;
+    const entries = (await service.file("readdir", [
+      uri,
+      { withFileTypes: true },
+    ])) as { name: string; isDirectory(): boolean }[];
+    return {
+      path: remotePath(uri).path,
+      directories: entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort(),
+    };
   });
 }

@@ -6,6 +6,11 @@ export const en: Record<keyof typeof zhCN, string> = {
   "ssh.connections": "Saved connections",
   "ssh.new": "New connection",
   "ssh.configAlias": "SSH config alias",
+  "ssh.browse": "Browse remote directories",
+  "ssh.parentDirectory": "Parent directory",
+  "ssh.reconnecting": "Reconnecting",
+  "ssh.jumpConnection": "Use a saved connection as jump host",
+  "ssh.noJumpConnection": "No saved jump connection",
   "ssh.importConfig": "Import config",
   "ssh.name": "Connection name",
   "ssh.host": "Host",
@@ -22,11 +27,12 @@ export const en: Record<keyof typeof zhCN, string> = {
   "ssh.save": "Save connection",
   "ssh.saved": "Connection saved",
   "ssh.connect": "Connect",
+  "ssh.cancelConnection": "Cancel connection",
   "ssh.disconnect": "Disconnect",
   "ssh.remove": "Delete connection",
   "ssh.directory": "Remote project directory",
   "ssh.requirement":
-    "Full remote projects require Linux/macOS and Node.js 18+; terminal, Git and search use tools installed on the server.",
+    "File browsing uses SFTP without remote Node.js; terminal, Git and search require Linux/macOS and the corresponding tools.",
   "ssh.addProject": "Add remote project",
   "ssh.connected": "Connected",
   "ssh.disconnected": "Disconnected",
@@ -205,11 +211,10 @@ export const en: Record<keyof typeof zhCN, string> = {
   "settings.notConfigured": "Not configured",
   "settings.contextWindowHelp":
     "Use the provider-documented combined input/output window and set an output limit. Input and summary requests reserve output plus 5% (at least 1024) for protocol overhead, leaving at least 10000 input units. Conservative estimates cannot guarantee every model stays within its window.",
-  "conversation.recoveryTitle":
-    "The previous task stopped during tool execution",
+  "conversation.recoveryTitle": "Task interrupted",
   "conversation.recoveryHelp":
-    "{{saved}} / {{total}} results were saved and will be retained. Dispatched operations without saved results may already have taken effect; verify them before continuing. You can also add instructions below.",
-  "conversation.recoveryContinue": "Check state and continue",
+    "{{saved}} / {{total}} results retained. Unresolved operations will be checked before continuing.",
+  "conversation.recoveryContinue": "Check and continue",
   "conversation.recoveryInstruction":
     "Continue the interrupted task. First verify operations whose outcome is uncertain, retain completed results, and do not blindly repeat mutations. Ask me if the outcome cannot be verified.",
   "settings.modelBudgets": "Per-model budgets",

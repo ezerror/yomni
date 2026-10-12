@@ -5,11 +5,11 @@
       "id": "modera.browser",
       "version": "0.1.0",
       "directory": "browser",
-      "package": "modera.browser-0.1.0-c7640efcca27.moderax",
-      "sha256": "c7640efcca27016cba95618a2611c37300da0b53186c4e8be589967b6d68ea08",
+      "package": "modera.browser-0.1.0-5d94f387c92f.moderax",
+      "sha256": "5d94f387c92fba847f9e51710696ce51ceee3784367ae0881e1314425626fc18",
       "source": {
-        "repository": "modera-ai/plugin-browser",
-        "commit": "4bcd80a7de121da100bb6f241846570b4f00ab73",
+        "repository": "https://github.com/modera-ai/plugin-browser.git",
+        "commit": "285982dc2017e8779656ae6145491d55b4499b84",
         "dirty": true
       }
     },
@@ -41,11 +41,11 @@
       "id": "modera.filesystem",
       "version": "0.4.1",
       "directory": "filesystem",
-      "package": "modera.filesystem-0.4.1-f37d20492bca.moderax",
-      "sha256": "f37d20492bcaf6b1f7b9ff351516843ecc7333fe7fc7b0a62145ac970ccd4763",
+      "package": "modera.filesystem-0.4.1-f0465f892060.moderax",
+      "sha256": "f0465f8920602c5eb0d49714ae6f3e05156702e7e757b37f5bd48a94210c144e",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-filesystem.git",
-        "commit": "aa76753fcbbc44318e1c14d9a54f2ab048276057",
+        "commit": "c29091177e694b209a81686ff6cdb1669b7f2c6f",
         "dirty": true
       }
     },
@@ -89,12 +89,12 @@
       "id": "modera.interaction",
       "version": "0.1.0",
       "directory": "interaction",
-      "package": "modera.interaction-0.1.0-29660b67d623.moderax",
-      "sha256": "29660b67d6234f0a4f2475c9ecc139039120c4af644bf766642a6521368b64de",
+      "package": "modera.interaction-0.1.0-d76d9843139a.moderax",
+      "sha256": "d76d9843139a6b1ee70bc2a1eb0b361f9ddaef28cd36a370b0c52e6acae05601",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-interaction.git",
-        "commit": "0a0fc7947f206f7a5b3f95a2f71c0c1058956e93",
-        "dirty": false
+        "commit": "e7e7652bee5832f604a098a14370ab50fa5803f6",
+        "dirty": true
       }
     },
     {

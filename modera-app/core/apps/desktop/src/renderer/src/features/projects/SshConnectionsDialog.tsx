@@ -28,8 +28,13 @@ export function SshConnectionsDialog({
     setDirty(true);
   };
   const [path, setPath] = useState("");
+  const [directory, setDirectory] = useState<{
+    path: string;
+    directories: string[];
+  }>();
   const [alias, setAlias] = useState("");
   const [busy, setBusy] = useState(false);
+  const [connectingId, setConnectingId] = useState<string>();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const refresh = async () => setProfiles(await window.modera.ssh.list());
@@ -78,6 +83,8 @@ export function SshConnectionsDialog({
     return profile.id;
   };
   const select = (profile: SshProfile) => {
+    setDirectory(undefined);
+    setPath("");
     setSelected(profile.id);
     const {
       id: _id,
@@ -93,6 +100,23 @@ export function SshConnectionsDialog({
   };
   // Unchanged saved profiles can connect without replacing their encrypted credentials.
   const currentId = async () => (selected && !dirty ? selected : save());
+  const connectProfile = async (id: string) => {
+    setConnectingId(id);
+    try {
+      await window.modera.ssh.connect(id, input.secret || undefined);
+    } finally {
+      setConnectingId(undefined);
+    }
+  };
+  const browse = (target?: string) =>
+    perform(async () => {
+      const id = await currentId();
+      await connectProfile(id);
+      const result = await window.modera.ssh.browse(id, target);
+      setDirectory(result);
+      setPath(result.path);
+      setInput((value) => ({ ...value, secret: "" }));
+    });
   return (
     <Dialog
       open
@@ -107,7 +131,7 @@ export function SshConnectionsDialog({
           onClick={() => {
             void perform(async () => {
               const id = await currentId();
-              await window.modera.ssh.connect(id, input.secret || undefined);
+              await connectProfile(id);
               await window.modera.ssh.addProject(id, path);
               await added();
               close();
@@ -128,6 +152,9 @@ export function SshConnectionsDialog({
             onClick={() => {
               setSelected(undefined);
               setInput(initial);
+              setDirectory(undefined);
+              setPath("");
+              setDirty(false);
               setMessage("");
               setError("");
             }}
@@ -146,7 +173,11 @@ export function SshConnectionsDialog({
               <span>
                 {profile.username}@{profile.host}:{profile.port}
               </span>
-              <span>{t(`ssh.${profile.status}`)}</span>
+              <span>
+                {profile.status === "reconnecting"
+                  ? t("ssh.reconnecting", "正在重新连接")
+                  : t(`ssh.${profile.status}`)}
+              </span>
             </button>
           ))}
         </aside>
@@ -178,6 +209,9 @@ export function SshConnectionsDialog({
                       await window.modera.ssh.importConfig(alias.trim()),
                     );
                     setSelected(undefined);
+                    setDirectory(undefined);
+                    setPath("");
+                    setDirty(true);
                   });
                 }}
               >
@@ -236,6 +270,7 @@ export function SshConnectionsDialog({
             <label>
               {t("ssh.authentication")}
               <select
+                aria-label={t("ssh.authentication")}
                 value={input.authMethod}
                 onChange={(event) =>
                   updateInput({
@@ -307,10 +342,43 @@ export function SshConnectionsDialog({
               <input
                 value={input.jumpHost ?? ""}
                 onChange={(event) =>
-                  updateInput({ ...input, jumpHost: event.target.value })
+                  updateInput({
+                    ...input,
+                    jumpHost: event.target.value,
+                    jumpProfileId: undefined,
+                  })
                 }
                 placeholder="bastion"
               />
+            </label>
+            <label>
+              {t("ssh.jumpConnection", "使用已保存的连接作为跳板")}
+              <select
+                value={input.jumpProfileId ?? ""}
+                onChange={(event) =>
+                  updateInput({
+                    ...input,
+                    jumpProfileId: event.target.value || undefined,
+                    jumpHost: undefined,
+                  })
+                }
+              >
+                <option value="">
+                  {t("ssh.noJumpConnection", "不使用已保存的跳板连接")}
+                </option>
+                {profiles
+                  .filter(
+                    (profile) =>
+                      profile.id !== selected &&
+                      !profile.jumpHost &&
+                      !profile.jumpProfileId,
+                  )
+                  .map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </option>
+                  ))}
+              </select>
             </label>
             <label className="ssh-save-secret">
               <input
@@ -329,10 +397,7 @@ export function SshConnectionsDialog({
                 disabled={!input.host || !input.username}
                 onClick={() => {
                   void perform(async () => {
-                    await window.modera.ssh.connect(
-                      await currentId(),
-                      input.secret || undefined,
-                    );
+                    await connectProfile(await currentId());
                     setInput((value) => ({ ...value, secret: "" }));
                     setMessage(t("ssh.connected"));
                   });
@@ -376,8 +441,67 @@ export function SshConnectionsDialog({
               />
             </label>
             <p className="ssh-requirement">{t("ssh.requirement")}</p>
+            <Button
+              type="button"
+              disabled={!input.host || !input.username}
+              onClick={() => {
+                void browse(path || undefined);
+              }}
+            >
+              {t("ssh.browse", "浏览远程目录")}
+            </Button>
+            {directory && (
+              <div className="ssh-directory-browser">
+                <Button
+                  type="button"
+                  disabled={directory.path === "/"}
+                  onClick={() => {
+                    void browse(
+                      directory.path.replace(/\/[^/]+\/?$/, "") || "/",
+                    );
+                  }}
+                >
+                  {t("ssh.parentDirectory", "上一级")}
+                </Button>
+                <span>{directory.path}</span>
+                <select
+                  size={5}
+                  aria-label={t("ssh.directory")}
+                  value=""
+                  onChange={(event) => {
+                    void browse(
+                      `${directory.path.replace(/\/$/, "")}/${event.target.value}`,
+                    );
+                  }}
+                >
+                  {directory.directories.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </fieldset>
-          {error && <p role="alert">{error}</p>}
+          {connectingId && (
+            <Button
+              type="button"
+              onClick={() => {
+                void window.modera.ssh
+                  .disconnect(connectingId)
+                  .catch((cause) => setError(String(cause)));
+              }}
+            >
+              {t("ssh.cancelConnection", "取消连接")}
+            </Button>
+          )}
+          {(error ||
+            profiles.find((profile) => profile.id === selected)?.error) && (
+            <p role="alert">
+              {error ||
+                profiles.find((profile) => profile.id === selected)?.error}
+            </p>
+          )}
           {message && <p role="status">{message}</p>}
         </form>
       </div>

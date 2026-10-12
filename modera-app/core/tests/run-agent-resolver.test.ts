@@ -17,6 +17,45 @@ const input = {
 const runtime = { async *run() {} } satisfies AgentRuntime;
 
 describe("RunAgentResolver", () => {
+  it("skips change capture only for known read tools without write or command permissions", () => {
+    const definitions = [
+      {
+        id: "read",
+        concurrency: "independent-read",
+        requiredPermissions: ["workspace.read"],
+      },
+      {
+        id: "write",
+        concurrency: "independent-read",
+        requiredPermissions: ["workspace.write"],
+      },
+      {
+        id: "command",
+        concurrency: "independent-read",
+        requiredPermissions: ["process.spawn"],
+      },
+      { id: "question", executionKind: "interaction", requiredPermissions: [] },
+      { id: "delegate", requiredPermissions: [] },
+    ];
+    const resolver = new RunAgentResolver(
+      undefined,
+      vi.fn() as never,
+      vi.fn() as never,
+      undefined,
+      undefined,
+      undefined,
+      { definitions: () => definitions, ownsTool: () => false } as never,
+    );
+    const context = {
+      sessionId: "s",
+      runId: "r",
+      signal: new AbortController().signal,
+    };
+    expect(resolver.isReadOnlyTool("read", context)).toBe(true);
+    expect(resolver.isReadOnlyTool("question", context)).toBe(true);
+    for (const name of ["write", "command", "delegate", "unknown"])
+      expect(resolver.isReadOnlyTool(name, context)).toBe(false);
+  });
   it("uses the external runtime without constructing a second in-process Agent", async () => {
     const external = vi.fn(async () => runtime);
     const createAgent = vi.fn(() => runtime);

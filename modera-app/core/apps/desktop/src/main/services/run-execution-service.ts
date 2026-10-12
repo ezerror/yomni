@@ -1,3 +1,4 @@
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import {
   ModelLimitError,
@@ -36,7 +37,8 @@ export class RunExecutionService {
       | "update"
     >,
     private readonly events: Pick<RunEventPublisher, "publish">,
-    private readonly agentResolver: Pick<RunAgentResolver, "resolve">,
+    private readonly agentResolver: Pick<RunAgentResolver, "resolve"> &
+      Partial<Pick<RunAgentResolver, "isReadOnlyTool">>,
     private readonly queue: Pick<SessionInputQueue, "steers">,
     private readonly observations: Pick<
       RunObservationService,
@@ -91,14 +93,27 @@ export class RunExecutionService {
     let changes:
       | Awaited<ReturnType<import("@modera/contracts").BeginRunChanges>>
       | undefined;
+    const lazyCapture =
+      isRemotePath(workspacePath) && profile.connection?.kind !== "agent";
+    let captureStarted = false;
+    const captureController = new AbortController();
     try {
-      changes = await this.beginChanges?.({
-        projectId: input.projectId,
-        sessionId: input.sessionId,
-        runId,
-        ...(workspacePath ? { workspacePath } : {}),
-        signal: controller.signal,
-      });
+      const beginCapture = async () => {
+        captureStarted = true;
+        return this.beginChanges?.({
+          projectId: input.projectId,
+          sessionId: input.sessionId,
+          runId,
+          ...(workspacePath ? { workspacePath } : {}),
+          signal: AbortSignal.any([
+            controller.signal,
+            captureController.signal,
+          ]),
+        });
+      };
+      // Read-only remote turns must not scan/download the workspace. Capture
+      // once at the first potentially mutating tool, before it can execute.
+      if (!lazyCapture) changes = await beginCapture();
       await this.conversations.updateRun(input.sessionId, runId, {
         status: "running",
         updatedAt: new Date().toISOString(),
@@ -175,6 +190,25 @@ export class RunExecutionService {
         signal: controller.signal,
       })) {
         if (await projection.accept(event)) break;
+        if (
+          event.type === "tool-started" &&
+          lazyCapture &&
+          !captureStarted &&
+          !this.agentResolver.isReadOnlyTool?.(
+            event.call.name,
+            {
+              projectId: input.projectId,
+              sessionId: input.sessionId,
+              runId,
+              signal: controller.signal,
+              ...(workspacePath ? { workspacePath } : {}),
+            },
+            event.call.input,
+          )
+        ) {
+          changes = await beginCapture();
+          controller.signal.throwIfAborted();
+        }
         const active = this.registry.get(runId);
         if (
           active &&
@@ -340,6 +374,7 @@ export class RunExecutionService {
           .update(input.sessionId, { goalAction: "pause" })
           .catch((error) => console.warn("[Goal pause]", error));
     } finally {
+      captureController.abort();
       this.delegation?.finishParent(runId);
       this.delegation?.settled(input.sessionId);
       changes?.dispose();

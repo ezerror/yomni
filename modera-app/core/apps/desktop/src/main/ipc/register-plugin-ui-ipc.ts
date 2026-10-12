@@ -425,6 +425,18 @@ export function registerPluginUiIpc(
         .uiList(project.id)
         .find((item) => item.id === request.id);
       const configuration = contribution?.slot === "composer.environment";
+      const hostOverlay =
+        contribution?.slot === "window.overlay" &&
+        plugins
+          .list(project.id)
+          .plugins.some(
+            (item) =>
+              item.manifest.id === contribution.owner &&
+              item.granted &&
+              item.effectiveEnabled &&
+              !!item.manifest.hostInjection &&
+              item.manifest.permissions.includes("host.inject"),
+          );
       const projectComposer =
         contribution?.slot === "conversation.composer" &&
         !!contribution.audioInput;
@@ -434,6 +446,7 @@ export function registerPluginUiIpc(
         !!contribution.frontend;
       if (
         (!configuration &&
+          !hostOverlay &&
           !projectComposer &&
           contribution?.slot !== "workbench") ||
         (request.sessionId && !conversationView) ||
@@ -570,13 +583,15 @@ export function registerPluginUiIpc(
           ? {
               workspacePath:
                 conversation.scheduledSource?.workspace?.path ??
-                (await projects.ensureWorkspace(
-                  project.id,
-                  await conversations.workspaceSession(
-                    conversation.id,
-                    project.id,
-                  ),
-                )),
+                (project.id !== "independent"
+                  ? projects.workspacePath(project.id)!
+                  : await projects.ensureWorkspace(
+                      project.id,
+                      await conversations.workspaceSession(
+                        conversation.id,
+                        project.id,
+                      ),
+                    )),
             }
           : {}),
         runId: "user-interface",

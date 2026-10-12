@@ -1,5 +1,4 @@
-import { isRemotePath, remotePath } from "@modera/plugin-sdk/workspace-path";
-import { remoteTransport } from "@modera/plugin-sdk/workspace-transport";
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import {
@@ -98,32 +97,9 @@ export function spawnCli(
   options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ) {
   if (isRemotePath(options.cwd)) {
-    let remoteExecutable = executable;
-    if (/^[A-Za-z]:/.test(executable) || executable.includes("\\")) {
-      const name = basename(executable)
-        .replace(/\.(?:exe|cmd|bat)$/i, "")
-        .toLowerCase();
-      if (
-        [
-          "codex",
-          "claude",
-          "gemini",
-          "opencode",
-          "qwen",
-          "kimi",
-          "copilot",
-        ].includes(name)
-      )
-        remoteExecutable = name;
-      else
-        throw new Error(
-          "远程 CLI 需要服务器上的可执行文件名或 POSIX 路径，请配置远程命令名",
-        );
-    }
-    return remoteTransport().spawn(remoteExecutable, args, {
-      cwd: options.cwd,
-      stdio: ["pipe", "pipe", "pipe"],
-    }) as ChildProcessWithoutNullStreams;
+    throw new Error(
+      "SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型，避免自动在服务器启动 AI CLI",
+    );
   }
   // Every CLI child (codex/claude/acp) inherits the configured outbound proxy
   // here, so a sandboxed child that only speaks HTTP cannot silently bypass it.

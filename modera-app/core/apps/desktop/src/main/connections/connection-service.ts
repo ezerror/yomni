@@ -1,3 +1,4 @@
+import { isRemotePath } from "@modera/plugin-sdk/workspace-path";
 import { releaseRemoteAttachments } from "./protocols/remote-attachments";
 import type {
   AgentConnectionInput,
@@ -138,6 +139,8 @@ export class ConnectionService {
     );
   }
   async runtime(id: string, input: StartRunInput): Promise<AgentRuntime> {
+    if (isRemotePath(input.workspacePath))
+      throw new Error("SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型");
     const connection = await this.store.get(id);
     if (
       !connection.enabled ||
@@ -160,6 +163,10 @@ export class ConnectionService {
     );
     return {
       async *run(request) {
+        if (isRemotePath(request.workspacePath))
+          throw new Error(
+            "SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型",
+          );
         try {
           yield* runtime.run(request);
         } finally {

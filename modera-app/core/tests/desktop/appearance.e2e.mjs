@@ -37,11 +37,10 @@ try {
     .toBeLessThan(1);
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
-  const previewAnswer = page.getByRole("textbox", {
-    name: "补充回答",
-    exact: true,
-  });
-  await previewAnswer.fill("关注科技");
+  await expect(page.getByText("效果预览", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("聊天与执行效果预览", { exact: true }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Codex", exact: true }).click();
   await expect
     .poll(() =>
@@ -64,13 +63,6 @@ try {
     "data-execution-style",
     "standard",
   );
-  await expect(previewAnswer).toHaveValue("关注科技");
-  await page.getByRole("button", { name: "提交回答", exact: true }).click();
-  await expect(previewAnswer).toBeDisabled();
-  await expect(page.getByText("示例结果", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "重置演示数据", exact: true }).click();
-  await expect(previewAnswer).toHaveValue("");
-  await expect(previewAnswer).toBeEnabled();
   await page.reload();
   await expect(page.locator(".desktop-appearance")).toHaveAttribute(
     "data-layout",

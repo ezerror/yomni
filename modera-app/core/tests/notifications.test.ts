@@ -205,7 +205,7 @@ test("current conversation is quiet, background uses OS only, DND and muted sour
       focused: true,
       projectId: "other",
     }),
-  ).toBe("banner");
+  ).toBe("desktop");
   expect(notificationDelivery(item, preferences, { focused: false })).toBe(
     "desktop",
   );
@@ -224,6 +224,44 @@ test("current conversation is quiet, background uses OS only, DND and muted sour
     ),
   ).toBe("none");
   expect(service.snapshot().items).toHaveLength(1);
+});
+
+test("pending questions use OS notifications even in the focused conversation, and desktop opt-out suppresses all popups", async () => {
+  const { service } = await fixture();
+  const sessionId = "00000000-0000-4000-8000-000000000001";
+  const item = await service.publish(
+    "one",
+    "One",
+    {
+      title: "Question",
+      body: "",
+      pending: true,
+      target: { type: "conversation", sessionId },
+    },
+    "project",
+  );
+  const preferences = service.snapshot().preferences;
+  const context = { focused: true, projectId: "project", sessionId };
+  expect(notificationDelivery(item, preferences, context)).toBe("desktop");
+  for (const focused of [true, false]) {
+    expect(
+      notificationDelivery(
+        item,
+        { ...preferences, desktop: false },
+        { ...context, focused },
+      ),
+    ).toBe("none");
+  }
+  expect(
+    notificationDelivery(item, { ...preferences, doNotDisturb: true }, context),
+  ).toBe("none");
+  expect(
+    notificationDelivery(
+      item,
+      { ...preferences, mutedSources: ["one"] },
+      context,
+    ),
+  ).toBe("none");
 });
 
 test("interactive actions are owner/project bound, validate values, reject duplicate execution and expire", async () => {

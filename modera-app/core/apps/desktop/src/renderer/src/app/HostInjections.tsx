@@ -3,11 +3,14 @@ import {
   readThemePreferences,
   themePluginIdFor,
   THEME_CHANGE_EVENT,
+  saveThemePreferences,
 } from "./theme";
 
 type InjectionModule = {
   default?: (context: {
     pluginId: string;
+    projectId: string;
+    setTheme: (mode: "system" | "light" | "dark") => void;
     signal: AbortSignal;
   }) => void | (() => void) | Promise<void | (() => void)>;
 };
@@ -99,6 +102,9 @@ export function HostInjections({ projectId }: { projectId: string }): null {
               dispose =
                 (await module.default?.({
                   pluginId: item.manifest.id,
+                  projectId,
+                  setTheme: (mode) =>
+                    saveThemePreferences({ ...readThemePreferences(), mode }),
                   signal: controller.signal,
                 })) ?? undefined;
             } finally {

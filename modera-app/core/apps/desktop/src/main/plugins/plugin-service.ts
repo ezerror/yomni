@@ -522,7 +522,10 @@ export class PluginService {
       try {
         return await this.runtime.ui.request(request, context);
       } finally {
-        if (request.action) {
+        if (
+          request.action &&
+          this.runtime.ui.actionChangesState(request.id, request.action.id)
+        ) {
           const owner = this.runtime.ui
             .list(context.projectId ?? "")
             .find((item) => item.id === request.id)?.owner;

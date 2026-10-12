@@ -400,6 +400,15 @@ export class UiRegistry {
         .parse(contribution.viewLimits);
       contribution.viewLimits = Object.freeze({ ...limits });
     }
+    if (contribution.readOnlyActions !== undefined) {
+      const actions = z
+        .array(z.string().min(1).max(120))
+        .max(200)
+        .parse(contribution.readOnlyActions);
+      if (actions.some((action) => !contribution.actions?.includes(action)))
+        throw new Error("Read-only UI actions must be declared actions");
+      contribution.readOnlyActions = Object.freeze([...actions]);
+    }
     if (contribution.actionLimits !== undefined) {
       if (
         !(
@@ -1107,6 +1116,11 @@ export class UiRegistry {
     } finally {
       this.calls.delete(call);
     }
+  }
+  actionChangesState(id: string, action: string): boolean {
+    return !this.entries
+      .get(id)
+      ?.contribution.readOnlyActions?.includes(action);
   }
   private async execute(
     request: PluginUiRequest,

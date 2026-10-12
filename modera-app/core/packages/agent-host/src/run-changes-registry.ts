@@ -43,14 +43,25 @@ export class RunChangesRegistry {
           AbortSignal.timeout(15_000),
         ]);
         try {
-          const capture = await cancellable(
+          const pending = Promise.resolve(
             provider.contribution.begin({ ...context, signal }),
-            signal,
           );
+          void pending
+            .then(
+              (capture) => {
+                if (signal.aborted) capture?.dispose?.();
+              },
+              () => {},
+            )
+            .catch((error) =>
+              console.warn("[Run changes disposal]", owner, error),
+            );
+          const capture = await cancellable(pending, signal);
           if (capture)
             captures.push({ owner, capture, signal: provider.signal });
         } catch (error) {
-          console.warn("[Run changes baseline]", owner, error);
+          if (!context.signal.aborted)
+            console.warn("[Run changes baseline]", owner, error);
         }
       }),
     );

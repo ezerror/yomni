@@ -1,0 +1,159 @@
+import { expect, it, vi } from "vitest";
+vi.mock("electron", () => ({
+  ipcMain: { handle: vi.fn() },
+  BrowserWindow: { getAllWindows: () => [] },
+}));
+import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
+import { ToolRegistry, AgentPluginRuntime } from "@modera/agent-host";
+import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
+import { registerPluginUiIpc } from "../apps/desktop/src/main/ipc/register-plugin-ui-ipc";
+import { installRemoteWorkspaceTransport } from "../packages/plugin-sdk/src/workspace-transport";
+import { builtPlugin } from "./built-plugin";
+
+it("built file browser passes IPC, service and registry without project probes or read-triggered invalidation", async () => {
+  const requests: { operation: string; path: unknown }[] = [];
+  const uninstall = installRemoteWorkspaceTransport({
+    async file(operation, args) {
+      requests.push({ operation, path: args[0] });
+      if (operation === "realpath") return args[0];
+      if (operation === "readFile") return "";
+      if (operation === "readdir")
+        return [
+          {
+            name: "a.txt",
+            size: 3,
+            isDirectory: () => false,
+            isSymbolicLink: () => false,
+          },
+        ];
+      if (operation === "writeFile") return;
+      throw new Error(`Unexpected remote request ${operation}`);
+    },
+    spawn() {
+      throw new Error("unexpected exec");
+    },
+    async pty() {
+      throw new Error("unexpected PTY");
+    },
+  });
+  const controller = new AbortController();
+  const toolRegistry = new ToolRegistry();
+  const runtime = new AgentPluginRuntime(
+    toolRegistry,
+    () => true,
+    async () => process.cwd(),
+  );
+  try {
+    const { source } = await builtPlugin("file-manager");
+    runtime.add(source);
+    await runtime.reconcile(new Set([source.manifest.id]));
+    const ui = runtime.ui;
+    const notify = vi.fn();
+    const service = {
+      runtime,
+      toolRegistry,
+      notify,
+    };
+    const requestUi = registerPluginUiIpc(
+      {
+        uiList: () => ui.list("p"),
+        onUiChanged() {},
+        uiRequest: (request: any, context: any) =>
+          PluginService.prototype.uiRequest.call(
+            service as never,
+            request,
+            context,
+          ),
+      } as never,
+      {
+        get: () => ({ id: "p" }),
+        workspacePath: () => "ssh://test/project",
+        ensureWorkspace: () => {
+          throw new Error(
+            "UI must not probe the remote project before every action",
+          );
+        },
+      } as never,
+      {
+        get: async () => ({
+          id: "11111111-1111-4111-8111-111111111111",
+          projectId: "p",
+          messages: [],
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+    );
+    const request = {
+      id: "modera.file-manager.panel",
+      sessionId: "11111111-1111-4111-8111-111111111111",
+      locale: "en",
+    };
+    await requestUi(request);
+    requests.length = 0;
+    const expanded = await requestUi({
+      ...request,
+      action: { id: "list", value: JSON.stringify({ path: "folder" }) },
+    });
+    expect(expanded.data).toMatchObject({ result: { path: "folder" } });
+    expect(requests).toHaveLength(5);
+    expect(requests.filter((item) => item.operation === "readdir")).toEqual([
+      { operation: "readdir", path: "ssh://test/project/folder" },
+    ]);
+    expect(notify).not.toHaveBeenCalled();
+    const nested = await requestUi({
+      ...request,
+      action: { id: "list", value: '{"path":"folder/nested"}' },
+    });
+    expect(nested.data).toMatchObject({
+      result: {
+        path: "folder/nested",
+        entries: [{ path: "folder/nested/a.txt" }],
+      },
+    });
+    expect(notify).not.toHaveBeenCalled();
+    await requestUi({
+      ...request,
+      action: { id: "list", value: '{"path":""}' },
+    });
+    expect(notify).not.toHaveBeenCalled();
+    await requestUi({
+      ...request,
+      action: { id: "create", value: '{"path":"new.txt","kind":"file"}' },
+    });
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith({
+      owner: "modera.file-manager",
+      sessionId: request.sessionId,
+    });
+  } finally {
+    await runtime.close();
+    controller.abort();
+    uninstall();
+  }
+});
+
+it("validates readonly action declarations and preserves mutation/unknown invalidations", () => {
+  const ui = new UiRegistry(() => true);
+  const actions = ["list"];
+  const contribution = {
+    id: "example.panel",
+    slot: "panel" as const,
+    actions: ["list", "save"],
+    readOnlyActions: actions,
+    requiredPermissions: [],
+    render: async () => ({ title: "Files", children: [] }),
+  };
+  ui.register("example", contribution, new AbortController().signal);
+  actions.push("save");
+  expect(ui.actionChangesState(contribution.id, "list")).toBe(false);
+  expect(ui.actionChangesState(contribution.id, "save")).toBe(true);
+  expect(ui.actionChangesState("missing", "list")).toBe(true);
+  expect(() =>
+    new UiRegistry(() => true).register(
+      "example",
+      { ...contribution, readOnlyActions: ["missing"] },
+      new AbortController().signal,
+    ),
+  ).toThrow("declared actions");
+});

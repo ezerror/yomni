@@ -96,7 +96,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
                   <Square
                     size={13}
                     fill="currentColor"
-                    strokeWidth={0}
+
                     aria-hidden="true"
                   />
                 )}

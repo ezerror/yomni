@@ -89,14 +89,19 @@
   max-height: 45vh;
   overflow: auto;
 }
-.immersive-stage > .waiting,
-.immersive-stage > .execution-recovery {
+.immersive-stage > .waiting {
   z-index: 2;
   position: relative;
   background: var(--surface);
   margin: 8px 20px;
   max-height: 150px;
   overflow: auto;
+}
+.immersive-stage > .execution-recovery {
+  z-index: 2;
+  position: relative;
+  width: min(var(--stage-composer-width, 800px), calc(100% - 100px));
+  margin: 0 auto 10px;
 }
 .immersive-stage > .composer-with-accessory {
   width: min(var(--stage-composer-width, 800px), calc(100% - 100px));

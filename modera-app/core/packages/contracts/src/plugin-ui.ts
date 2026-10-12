@@ -316,6 +316,8 @@ export interface PluginUiContribution extends Omit<
 > {
   requiredPermissions: readonly PluginPermission[];
   actions?: readonly string[];
+  /** Actions that return a view without changing shared plugin state. Skip broadcast invalidation. */
+  readOnlyActions?: readonly string[];
   /** Host-only hooks for fresh native role tasks. No policy or owner comes from the renderer. */
   roleTasks?: {
     catalog(

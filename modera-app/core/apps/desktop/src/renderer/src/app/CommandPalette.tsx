@@ -68,18 +68,22 @@ export function CommandPalette({
     const key = (event: KeyboardEvent) => {
       if (
         (event.ctrlKey || event.metaKey) &&
-        (event.key.toLowerCase() === "k" ||
+        !event.altKey &&
+        !event.isComposing &&
+        !event.repeat &&
+        ((!event.shiftKey && event.key.toLowerCase() === "k") ||
           (event.shiftKey && event.key.toLowerCase() === "p"))
       ) {
         event.preventDefault();
+        event.stopPropagation();
         setOpen((value) => !value);
       }
     };
     const show = () => setOpen(true);
-    window.addEventListener("keydown", key);
+    window.addEventListener("keydown", key, true);
     window.addEventListener("modera:open-command-palette", show);
     return () => {
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key, true);
       window.removeEventListener("modera:open-command-palette", show);
     };
   }, []);

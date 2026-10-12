@@ -13,6 +13,7 @@ import type { RunAttachmentPort } from "./run-attachment-port";
 import { withUserImages } from "../model/user-image-adapter";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "../infrastructure/host-error";
+import { isReadonlyShellCommand } from "./readonly-shell-command";
 import {
   approvedPlanInHistory,
   executionModeInstructions,
@@ -36,6 +37,54 @@ export class RunAgentResolver {
     private readonly collectPromptSections?: AgentRuntimeDependencies["collectPromptSections"],
     private readonly executor?: ToolExecutor,
   ) {}
+
+  /** Unknown tools and commands remain barriers; declared independent reads do not. */
+  isReadOnlyTool(
+    name: string,
+    context: import("@modera/contracts").ToolContext,
+    input?: unknown,
+  ): boolean {
+    name = name.replace(/-/g, "_");
+    const tool = this.executor
+      ?.definitions(context)
+      .find((item) => item.id === name);
+    if (!tool) return false;
+    if (this.executor?.ownsTool("modera.terminal", name, context)) {
+      if (
+        [
+          "terminal_read",
+          "terminal_list",
+          "terminal_wait",
+          "terminal_focus",
+        ].includes(name)
+      )
+        return true;
+      if (name === "terminal_session")
+        return (
+          !!input &&
+          typeof input === "object" &&
+          "action" in input &&
+          ["read", "list", "logs", "read_log"].includes(String(input.action))
+        );
+      if (name === "terminal_execute")
+        return isReadonlyShellCommand(
+          input && typeof input === "object" && "command" in input
+            ? input.command
+            : undefined,
+        );
+    }
+    return (
+      !!tool &&
+      (tool.executionKind === "interaction" ||
+        tool.concurrency === "independent-read") &&
+      !tool.requiredPermissions.some(
+        (permission) =>
+          permission === "workspace.write" ||
+          (permission === "process.spawn" &&
+            !this.executor?.ownsTool("modera.search", name, context)),
+      )
+    );
+  }
 
   async resolve(
     profile: ResolvedProfile,

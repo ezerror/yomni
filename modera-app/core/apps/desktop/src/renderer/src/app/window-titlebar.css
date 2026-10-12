@@ -15,7 +15,6 @@
   gap: 4px;
   -webkit-app-region: no-drag;
 }
-.window-titlebar-controls > button,
 .window-titlebar-menu > button {
   display: grid;
   place-items: center;
@@ -32,13 +31,13 @@
 .window-titlebar-menu > button {
   min-width: auto;
 }
-.window-titlebar-controls > button:disabled {
+.window-titlebar-controls > .mu-icon-button:disabled {
   opacity: 0.35;
   cursor: default;
   background: transparent;
 }
-.window-titlebar-controls button:hover,
-.window-titlebar-controls button[aria-expanded="true"] {
+.window-titlebar-menu > button:hover,
+.window-titlebar-menu > button[aria-expanded="true"] {
   background: var(--mu-control, var(--surface-hover));
   color: var(--mu-ink, var(--text));
 }

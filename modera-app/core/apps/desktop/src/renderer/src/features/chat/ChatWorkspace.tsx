@@ -79,6 +79,7 @@ import {
   Plus,
   X,
   Target,
+  ArrowRight,
 } from "@modera/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "../panels/PanelProvider";
@@ -2878,20 +2879,28 @@ export function ChatWorkspace({
       </div>
       {conversation?.toolExecution && !taskSource && !running && (
         <div className="execution-recovery" role="status">
-          <strong>{t("conversation.recoveryTitle")}</strong>
-          <p>
-            {t("conversation.recoveryHelp", {
-              saved: conversation.toolExecution.results.length,
-              total:
-                conversation.toolExecution.assistant.toolCalls?.length ?? 0,
-            })}
-          </p>
+          <Clock
+            size={16}
+            className="execution-recovery-icon"
+            aria-hidden="true"
+          />
+          <div className="execution-recovery-copy">
+            <strong>{t("conversation.recoveryTitle")}</strong>
+            <p>
+              {t("conversation.recoveryHelp", {
+                saved: conversation.toolExecution.results.length,
+                total:
+                  conversation.toolExecution.assistant.toolCalls?.length ?? 0,
+              })}
+            </p>
+          </div>
           <button
             type="button"
             disabled={pending || !selection.profileId || !selection.model}
             onClick={() => void send(t("conversation.recoveryInstruction"))}
           >
             {t("conversation.recoveryContinue")}
+            <ArrowRight size={14} aria-hidden="true" />
           </button>
         </div>
       )}
