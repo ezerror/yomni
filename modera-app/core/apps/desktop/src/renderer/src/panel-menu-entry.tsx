@@ -49,9 +49,20 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!ref.current) return;
-    void window.modera.panelMenu
-      .fit(id, ref.current.getBoundingClientRect().height + 16)
-      .then(() => ref.current?.parentElement?.focus({ preventScroll: true }));
+    window.scrollTo(0, 0);
+    let previousHeight = 0;
+    const fit = () => {
+      const height =
+        Math.ceil(ref.current?.getBoundingClientRect().height ?? 0) + 16;
+      if (height <= 16 || height === previousHeight) return;
+      previousHeight = height;
+      void window.modera.panelMenu.fit(id, height);
+    };
+    fit();
+    ref.current.parentElement?.focus({ preventScroll: true });
+    const observer = new ResizeObserver(fit);
+    observer.observe(ref.current);
+    return () => observer.disconnect();
   }, [id]);
   const choose = (action: string | null) =>
     void window.modera.panelMenu.choose(id, action);
@@ -130,4 +141,7 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
     </UiProvider>
   );
 }
-createRoot(document.getElementById("root")!).render(<Popup />);
+const root = createRoot(document.getElementById("root")!);
+root.render(<Popup />);
+// This entry owns its root; dispose it before Vite evaluates the entry again.
+if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
