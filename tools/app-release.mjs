@@ -28,6 +28,17 @@ export function releaseNotes(text, version) {
   if (!notes) throw new Error("Release notes are empty");
   return notes;
 }
+export function releaseDraft(releases, tag, expectedTarget) {
+  const matches = releases.filter((item) => item.tag_name === tag);
+  if (
+    matches.length !== 1 ||
+    !matches[0].draft ||
+    matches[0].prerelease ||
+    matches[0].target_commitish !== expectedTarget
+  )
+    throw new Error("Expected a matching unpublished release draft");
+  return matches[0];
+}
 export async function releaseApi() {
   await mkdir(join(host, "artifacts/app-release-api"), { recursive: true });
   await require("esbuild").build({
@@ -187,14 +198,15 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         windowsHide: true,
       })
     ).stdout.trim();
-    const remote = (
-      await exec("git", ["ls-remote", "origin", `refs/heads/${branch}`], {
-        cwd: root,
-        windowsHide: true,
-      })
-    ).stdout
-      .trim()
-      .split(/\s/)[0];
+    const remote = JSON.parse(
+      (
+        await exec(
+          gh,
+          ["api", `repos/modera-ai/modera/git/ref/heads/${branch}`],
+          { windowsHide: true },
+        )
+      ).stdout,
+    ).object.sha;
     if (source !== remote)
       throw new Error("Push the reviewed source commit before publishing");
   }
@@ -384,14 +396,18 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       ],
       { windowsHide: true, timeout: 30 * 60 * 1000 },
     );
-    const published = JSON.parse(
-      (
-        await exec(
-          gh,
-          ["api", `repos/modera-ai/modera-releases/releases/tags/v${version}`],
-          { windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
-        )
-      ).stdout,
+    const published = releaseDraft(
+      JSON.parse(
+        (
+          await exec(
+            gh,
+            ["api", "repos/modera-ai/modera-releases/releases?per_page=100"],
+            { windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+          )
+        ).stdout,
+      ),
+      `v${version}`,
+      distributionBranch,
     );
     const asset = published.assets.find(
       (item) => item.name === metadata.assets[0].filename,

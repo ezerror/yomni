@@ -8,16 +8,37 @@ import { digest } from "../apps/desktop/src/main/plugins/plugin-package";
 import { unpackBundledPlugins } from "../apps/desktop/src/main/plugins/bundled-plugin-packages";
 
 it("ships the browser package and enables it in the default profile", async () => {
-  const packages = fileURLToPath(new URL("../plugin-packages/", import.meta.url));
+  const packages = fileURLToPath(
+    new URL("../plugin-packages/", import.meta.url),
+  );
   const lock = JSON.parse(await readFile(join(packages, "lock.json"), "utf8"));
-  expect(lock.plugins.find((item: { id: string }) => item.id === "modera.browser")).toMatchObject({ directory: "browser", version: "0.1.0" });
-  const defaults = await readFile(new URL("../config/default.yml", import.meta.url), "utf8");
+  expect(
+    lock.plugins.find((item: { id: string }) => item.id === "modera.browser"),
+  ).toMatchObject({ directory: "browser", version: "0.1.1" });
+  const defaults = await readFile(
+    new URL("../config/default.yml", import.meta.url),
+    "utf8",
+  );
   expect(defaults).toContain("modera.browser: { enabled: true }");
-  const root = await unpackBundledPlugins(packages, join(packages, "../../artifacts/bundled-plugins"), "0.1.0", ["modera.browser"]);
-  const manifest = JSON.parse(await readFile(join(root, "browser/plugin.json"), "utf8"));
+  const root = await unpackBundledPlugins(
+    packages,
+    join(packages, "../../artifacts/bundled-plugins"),
+    "0.1.0",
+    ["modera.browser"],
+  );
+  const manifest = JSON.parse(
+    await readFile(join(root, "browser/plugin.json"), "utf8"),
+  );
   expect(manifest.id).toBe("modera.browser");
-  expect(manifest.tools.some((tool: { id: string }) => tool.id === "browser_navigate")).toBe(true);
-  expect(await readFile(join(root, "browser", manifest.main))).not.toHaveLength(0);
+  expect(manifest.version).toBe("0.1.1");
+  expect(
+    manifest.tools.some(
+      (tool: { id: string }) => tool.id === "browser_navigate",
+    ),
+  ).toBe(true);
+  expect(await readFile(join(root, "browser", manifest.main))).not.toHaveLength(
+    0,
+  );
 });
 
 async function fixture(

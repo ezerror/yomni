@@ -2,11 +2,13 @@
   "mode": "github",
   "autoUpdate": true,
   "repositories": [
+    "modera-ai/plugin-boot-animation",
     "modera-ai/plugin-browser",
     "modera-ai/plugin-database",
     "modera-ai/plugin-default-agent",
     "modera-ai/plugin-evolution",
     "modera-ai/plugin-file-manager",
+    "modera-ai/plugin-filesystem",
     "modera-ai/plugin-genshin-theme",
     "modera-ai/plugin-git",
     "modera-ai/plugin-glass-theme",
@@ -19,6 +21,8 @@
     "modera-ai/plugin-memory",
     "modera-ai/plugin-notifications",
     "modera-ai/plugin-openers",
+    "modera-ai/plugin-pets",
+    "modera-ai/plugin-pi-agent",
     "modera-ai/plugin-prompt-manager",
     "modera-ai/plugin-scheduler",
     "modera-ai/plugin-search",
@@ -29,9 +33,9 @@
     "modera-ai/plugin-todo",
     "modera-ai/plugin-usage",
     "modera-ai/plugin-voice-input",
+    "modera-ai/plugin-wallpaper-engine",
     "modera-ai/plugin-websearch",
     "modera-ai/plugin-workflow",
-    "modera-ai/plugin-filesystem",
     "modera-ai/plugin-worktree"
   ]
 }

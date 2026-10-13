@@ -155,6 +155,26 @@
       "id": "modera.worktree",
       "directory": "worktree",
       "repository": "modera-ai/plugin-worktree"
+    },
+    {
+      "id": "modera.boot-animation",
+      "directory": "boot-animation",
+      "repository": "modera-ai/plugin-boot-animation"
+    },
+    {
+      "id": "modera.pets",
+      "directory": "pets",
+      "repository": "modera-ai/plugin-pets"
+    },
+    {
+      "id": "modera.pi-agent",
+      "directory": "pi-agent",
+      "repository": "modera-ai/plugin-pi-agent"
+    },
+    {
+      "id": "modera.wallpaper-engine",
+      "directory": "wallpaper-engine",
+      "repository": "modera-ai/plugin-wallpaper-engine"
     }
   ]
 }

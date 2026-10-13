@@ -7,6 +7,7 @@ import {
   createReleaseMetadata,
   releaseNotes,
   releaseApi,
+  releaseDraft,
 } from "../../../tools/app-release.mjs";
 it("extracts versioned Chinese notes and excludes internal commit bookkeeping", () => {
   expect(
@@ -63,4 +64,28 @@ it("generates runtime-validated metadata and rejects partial installers", async 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+it("selects the owned draft from release listings before its tag is published", () => {
+  const draft = {
+    id: 123,
+    tag_name: "v0.1.1",
+    draft: true,
+    prerelease: false,
+    target_commitish: "main",
+    assets: [],
+  };
+  expect(
+    releaseDraft(
+      [{ ...draft, tag_name: "v0.1.0", draft: false }, draft],
+      "v0.1.1",
+      "main",
+    ),
+  ).toBe(draft);
+  expect(() => releaseDraft([], "v0.1.1", "main")).toThrow();
+  expect(() =>
+    releaseDraft([{ ...draft, draft: false }], "v0.1.1", "main"),
+  ).toThrow();
+  expect(() => releaseDraft([draft, draft], "v0.1.1", "main")).toThrow();
+  expect(() => releaseDraft([draft], "v0.1.1", "other")).toThrow();
 });
