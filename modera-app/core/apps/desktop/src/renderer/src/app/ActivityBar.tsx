@@ -1,26 +1,12 @@
 import { Tooltip } from "@modera/ui";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
-import {
-  Home,
-  Settings,
-  Box,
-  CalendarDays,
-  Clock,
-  Files,
-  Blocks,
-  Network,
-  Waypoints,
-  KanbanSquare,
-} from "@modera/ui/icons";
-import { localizeMetadata, type PluginUiDescriptor } from "@modera/contracts";
+import { Home, Settings } from "@modera/ui/icons";
+import type { PluginUiDescriptor } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import { NotificationEntry } from "../features/notifications/NotificationEntry";
+import { WorkbenchEntry, WorkbenchDropZone } from "./WorkbenchNavigation";
+export { workbenchTitle } from "./WorkbenchNavigation";
 
-export function workbenchTitle(item: PluginUiDescriptor, language: string) {
-  return item.workbench
-    ? localizeMetadata(item.workbench, language).title
-    : item.id;
-}
 export function ActivityBar({
   hasUnread = false,
   items,
@@ -30,8 +16,12 @@ export function ActivityBar({
   onPlugins,
   onWorkbench,
   showNotifications = true,
+  showPlugins = true,
+  onMove,
 }: {
   hasUnread?: boolean;
+  showPlugins?: boolean;
+  onMove(id: string, sidebar: boolean): void;
   showNotifications?: boolean;
   items: readonly PluginUiDescriptor[];
   active: string;
@@ -49,7 +39,11 @@ export function ActivityBar({
         i18n.language.startsWith("zh") ? "工作台导航" : "Workbench navigation"
       }
     >
-      <div className="activity-bar-primary">
+      <WorkbenchDropZone
+        className="activity-bar-primary"
+        sidebar={false}
+        onMove={onMove}
+      >
         <Tooltip content={home} side="right">
           <button
             type="button"
@@ -68,41 +62,19 @@ export function ActivityBar({
             )}
           </button>
         </Tooltip>
-        {items.map((item) => {
-          const title = workbenchTitle(item, i18n.language);
-          const Icon = {
-            box: Box,
-            calendar: CalendarDays,
-            clock: Clock,
-            files: Files,
-            network: Network,
-            waypoints: Waypoints,
-            kanban: KanbanSquare,
-          }[item.workbench?.icon ?? "box"];
-          return (
-            <Tooltip key={item.id} content={title} side="right">
-              <button
-                type="button"
-                aria-label={title}
-                aria-current={active === item.id ? "page" : undefined}
-                onClick={() => onWorkbench(item.id)}
-              >
-                <Icon size={18} selected={active === item.id} />
-              </button>
-            </Tooltip>
-          );
-        })}
-        <Tooltip content={t("plugins.title")} side="right">
-          <button
-            type="button"
-            aria-label={t("plugins.title")}
-            aria-current={active === "plugins" ? "page" : undefined}
-            onClick={onPlugins}
-          >
-            <Blocks size={18} selected={active === "plugins"} />
-          </button>
-        </Tooltip>
-      </div>
+        {items.map((item) => (
+          <WorkbenchEntry
+            key={item.id}
+            item={item}
+            active={active}
+            onOpen={onWorkbench}
+            onMove={onMove}
+          />
+        ))}
+        {showPlugins && (
+          <WorkbenchEntry active={active} onOpen={onPlugins} onMove={onMove} />
+        )}
+      </WorkbenchDropZone>
       <div className="activity-bar-footer">
         <AppUpdateEntry />
         {showNotifications && <NotificationEntry />}

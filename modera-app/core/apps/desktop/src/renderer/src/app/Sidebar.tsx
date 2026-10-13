@@ -17,6 +17,8 @@ import {
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
 interface Props extends ConversationListProps {
+  readonly navigation?: React.ReactNode;
+  readonly footer?: React.ReactNode;
   readonly onAttention: (id: import("@modera/contracts").SessionId) => void;
   readonly projects: React.ReactNode;
   readonly settingsOpen: boolean;
@@ -29,6 +31,8 @@ interface Props extends ConversationListProps {
   readonly onCollapse: () => void;
 }
 export function Sidebar({
+  navigation,
+  footer,
   onAttention,
   resetKey,
   projects,
@@ -102,6 +106,7 @@ export function Sidebar({
               {t("conversation.new")}
             </button>
           </Tooltip>
+          {navigation}
           <div className="app-sidebar-work-scroll">
             {personal.length > 0 && (
               <ConversationList
@@ -154,9 +159,16 @@ export function Sidebar({
             />
           </div>
           <div
-            className="app-sidebar-plugin-footer"
-            data-plugin-sidebar-footer
+            className="app-sidebar-plugin-above-footer"
+            data-plugin-sidebar-above-footer
           />
+          <div className="app-sidebar-bottom-row">
+            {footer}
+            <div
+              className="app-sidebar-plugin-footer"
+              data-plugin-sidebar-footer
+            />
+          </div>
         </AnimatedSidebarContent>
       </AnimatedSidebar>
     </ConversationActivityProvider>

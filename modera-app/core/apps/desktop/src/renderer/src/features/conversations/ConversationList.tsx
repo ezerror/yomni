@@ -1,3 +1,9 @@
+import { SidebarDropIndicator } from "../../app/SidebarDropIndicator";
+import {
+  insertSidebarEntry,
+  sidebarDropEdge,
+  type SidebarDropEdge,
+} from "../../app/sidebar-drag";
 import {
   useConversationUnread,
   setConversationUnread,
@@ -109,6 +115,10 @@ export function ConversationList({
     }
   });
   const dragged = useRef<SessionId | undefined>(undefined);
+  const [dropTarget, setDropTarget] = useState<{
+    id: SessionId;
+    edge: SidebarDropEdge;
+  } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     if (!compact && scopeKey !== "recent-work") return;
@@ -433,27 +443,74 @@ export function ConversationList({
                     className="conversation-sort-item"
                     key={item.id}
                     draggable={sortMode === "manual"}
-                    onDragStart={() => {
+                    onDragStart={(event) => {
                       dragged.current = item.id;
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData(
+                        "application/x-modera-conversation",
+                        item.id,
+                      );
+                    }}
+                    onDragEnd={() => {
+                      dragged.current = undefined;
+                      setDropTarget(null);
                     }}
                     onDragOver={(event) => {
-                      if (sortMode === "manual") event.preventDefault();
+                      if (
+                        sortMode !== "manual" ||
+                        !dragged.current ||
+                        dragged.current === item.id
+                      )
+                        return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                      setDropTarget({
+                        id: item.id,
+                        edge: sidebarDropEdge(
+                          event.clientY,
+                          event.currentTarget.getBoundingClientRect(),
+                        ),
+                      });
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        !(event.relatedTarget instanceof Node) ||
+                        !event.currentTarget.contains(event.relatedTarget)
+                      )
+                        setDropTarget(null);
                     }}
                     onDrop={(event) => {
-                      event.preventDefault();
                       const source = dragged.current;
-                      if (!source || source === item.id) return;
+                      dragged.current = undefined;
+                      setDropTarget(null);
+                      if (
+                        sortMode !== "manual" ||
+                        !source ||
+                        source === item.id
+                      )
+                        return;
+                      event.preventDefault();
                       const current = groups.flatMap((value) =>
                         value.items.map((entry) => entry.id),
                       );
-                      const target = current.indexOf(item.id);
-                      const ids = current.filter((id) => id !== source);
-                      ids.splice(target, 0, source);
+                      const ids = insertSidebarEntry(
+                        current,
+                        source,
+                        item.id,
+                        dropTarget?.id === item.id
+                          ? dropTarget.edge
+                          : sidebarDropEdge(
+                              event.clientY,
+                              event.currentTarget.getBoundingClientRect(),
+                            ),
+                      );
                       setManualOrder(ids);
                       localStorage.setItem(preferenceKey, JSON.stringify(ids));
-                      dragged.current = undefined;
                     }}
                   >
+                    {dropTarget?.id === item.id && (
+                      <SidebarDropIndicator edge={dropTarget.edge} />
+                    )}
                     <ConversationRow
                       projectLabel={projectLabels?.[item.projectId]}
                       key={item.id}

@@ -4,6 +4,11 @@ import {
 } from "../features/conversations/conversation-read-state";
 import { ChatApp } from "@modera/ui";
 import { ActivityBar } from "./ActivityBar";
+import type { SidebarDropEdge } from "./sidebar-drag";
+import { useWorkbenchPlacement } from "./workbench-placement";
+import { WorkbenchEntry, WorkbenchDropZone } from "./WorkbenchNavigation";
+import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
+import { Settings as SettingsIcon } from "@modera/ui/icons";
 import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
 import { PluginSettingsPage } from "../features/settings/plugins/PluginSettingsPage";
 import type { PluginUiDescriptor } from "@modera/contracts";
@@ -334,6 +339,32 @@ function ProjectApp({
       unsubscribe();
     };
   }, [projectId, conversations.active?.id]);
+  const [sidebarWorkbenchIds, moveWorkbench] = useWorkbenchPlacement();
+  const railWorkbenches = workbenches.filter(
+    (item) => !sidebarWorkbenchIds.includes(item.id),
+  );
+  const sidebarWorkbenches = sidebarWorkbenchIds.flatMap((id) => {
+    const item = workbenches.find((entry) => entry.id === id);
+    return item ? [item] : [];
+  });
+  const sidebarPlugins = sidebarWorkbenchIds.includes("plugins");
+  const mergedNavigation = sidebarPlugins && railWorkbenches.length === 0;
+  const hasSidebarNavigation = sidebarPlugins || sidebarWorkbenches.length > 0;
+  const moveWorkbenchNavigation = (
+    id: string,
+    sidebar: boolean,
+    target?: string,
+    edge?: SidebarDropEdge,
+  ) => {
+    if (id !== "plugins" && !workbenches.some((item) => item.id === id)) return;
+    moveWorkbench(id, sidebar, target, edge);
+    if (sidebar) setSidebarCollapsed(false);
+  };
+  const openWorkbenchNavigation = (id: string) => {
+    setWorkbench(id);
+    if (id === "plugins") setWorkbenchResource(undefined);
+    setSettings(null);
+  };
   const activeWorkbench = workbenches.find((item) => item.id === workbench);
   const pluginsPage = workbench === "plugins" && !pageSettings;
   type Route = {
@@ -552,41 +583,86 @@ function ProjectApp({
     };
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   return (
-    <div className="application-layout">
-      <ActivityBar
-        hasUnread={conversations.items.some(
-          (item) =>
-            unread.has(item.id) &&
-            !item.archived &&
-            !item.hidden &&
-            !item.deletedAt,
-        )}
-        showNotifications={Boolean(
-          activeWorkbench || pageSettings || pluginsPage || sidebarCollapsed,
-        )}
-        items={workbenches}
-        active={settings ? "settings" : workbench}
-        onHome={() => {
-          setSidebarCollapsed(false);
-          setWorkbench("home");
-          setSettings(null);
-        }}
-        onSettings={() => setSettings("general")}
-        onPlugins={() => {
-          setWorkbenchResource(undefined);
-          setWorkbench("plugins");
-          setSettings(null);
-        }}
-        onWorkbench={(id) => {
-          setWorkbench(id);
-          setSettings(null);
-        }}
-      />
+    <div
+      className={`application-layout${mergedNavigation ? " navigation-merged" : ""}${hasSidebarNavigation ? " navigation-docked" : ""}`}
+    >
+      {!mergedNavigation && (
+        <ActivityBar
+          hasUnread={conversations.items.some(
+            (item) =>
+              unread.has(item.id) &&
+              !item.archived &&
+              !item.hidden &&
+              !item.deletedAt,
+          )}
+          showNotifications={Boolean(
+            activeWorkbench || pageSettings || pluginsPage || sidebarCollapsed,
+          )}
+          items={railWorkbenches}
+          showPlugins={!sidebarPlugins}
+          onMove={moveWorkbenchNavigation}
+          active={settings ? "settings" : workbench}
+          onHome={() => {
+            setSidebarCollapsed(false);
+            setWorkbench("home");
+            setSettings(null);
+          }}
+          onSettings={() => setSettings("general")}
+          onPlugins={() => {
+            setWorkbenchResource(undefined);
+            setWorkbench("plugins");
+            setSettings(null);
+          }}
+          onWorkbench={(id) => {
+            setWorkbench(id);
+            setSettings(null);
+          }}
+        />
+      )}
       <ChatApp
         sidebarWidth={sidebarDragWidth ?? sidebarWidth}
         className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || pluginsPage ? " workbench-mode" : ""}`}
         sidebar={
           <Sidebar
+            navigation={
+              <WorkbenchDropZone
+                className="app-sidebar-workbenches"
+                sidebar
+                onMove={moveWorkbenchNavigation}
+              >
+                {sidebarWorkbenchIds
+                  .filter(
+                    (id) =>
+                      id === "plugins" ||
+                      workbenches.some((item) => item.id === id),
+                  )
+                  .map((id) => (
+                    <WorkbenchEntry
+                      key={id}
+                      item={workbenches.find((item) => item.id === id)}
+                      active={settings ? "settings" : workbench}
+                      sidebar
+                      onOpen={openWorkbenchNavigation}
+                      onMove={moveWorkbenchNavigation}
+                    />
+                  ))}
+              </WorkbenchDropZone>
+            }
+            footer={
+              mergedNavigation ? (
+                <div className="app-sidebar-navigation-footer">
+                  <button
+                    type="button"
+                    className="app-sidebar-new"
+                    onClick={() => setSettings("general")}
+                  >
+                    <SettingsIcon size={15} />
+                    {t("navigation.settings")}
+                  </button>
+                  <AppUpdateEntry />
+                </div>
+              ) : undefined
+            }
             onAttention={(id) => {
               const item = conversations.items.find((item) => item.id === id);
               if (item) onOpenConversation(item, true);
@@ -651,7 +727,7 @@ function ProjectApp({
             )}
             items={conversations.items}
             activeId={conversations.active?.id}
-            settingsOpen={settings !== null}
+            settingsOpen={settings !== null || workbench !== "home"}
             archived={conversations.archived}
             onArchiveView={conversations.setArchived}
             onUpdate={conversations.update}
@@ -662,11 +738,13 @@ function ProjectApp({
             onNew={() => {
               setSourceTarget(undefined);
               void newDraft(projectId);
+              setWorkbench("home");
               setSettings(null);
             }}
             onNewIndependent={() => {
               setSourceTarget(undefined);
               void newDraft();
+              setWorkbench("home");
               setSettings(null);
             }}
             onSearch={() =>
@@ -678,6 +756,7 @@ function ProjectApp({
               if (item && item.projectId !== projectId)
                 onOpenConversation(item);
               else void conversations.select(id);
+              setWorkbench("home");
               setSettings(null);
             }}
             onSettings={() => setSettings("general")}
