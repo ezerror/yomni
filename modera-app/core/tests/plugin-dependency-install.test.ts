@@ -64,7 +64,10 @@ const board = pack("kanban", {
   ],
   consumes: { "modera.subagents.roles": { apiVersion: 1 } },
 });
-async function setup(packs = [board, role, interaction]) {
+async function setup(
+  packs = [board, role, interaction],
+  remoteProject = false,
+) {
   const root = await mkdtemp(join(tmpdir(), "modera-dependencies-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   const project = join(root, "project");
@@ -147,7 +150,12 @@ async function setup(packs = [board, role, interaction]) {
     new ToolRegistry(),
     [],
     {
-      projects: () => [{ id: "p", path: project }],
+      projects: () => [
+        {
+          id: "p",
+          path: remoteProject ? "ssh://offline/opt/project" : project,
+        },
+      ],
       configurationWorkspace: async () => project,
     },
   );
@@ -192,6 +200,21 @@ async function setup(packs = [board, role, interaction]) {
     },
   };
 }
+it("installs packages and edits project settings without accessing an offline SSH workspace", async () => {
+  const f = await setup(undefined, true);
+  await f.market.confirmInstall((await f.select()).token);
+  await f.service.setEnabled(board.manifest.id, "p", true);
+  expect(
+    f.service
+      .list("p")
+      .plugins.find((item) => item.manifest.id === board.manifest.id)
+      ?.effectiveEnabled,
+  ).toBe(true);
+  expect(await readFile(await f.service.config.target("p"), "utf8")).toContain(
+    board.manifest.id,
+  );
+  await f.service.uninstall(board.manifest.id);
+});
 it("resolves transitive shared dependencies once, skips optional dependencies and validates service APIs", () => {
   const shared = pack("shared");
   const dependency = { id: shared.manifest.id, version: "1.0.0" };
@@ -579,7 +602,10 @@ it("enables package dependencies in an independent conversation workspace", asyn
       plugins.find((item) => item.manifest.id === id)?.effectiveEnabled,
     ).toBe(true);
   }
-  const config = await readFile(join(f.project, ".modera/config.yml"), "utf8");
+  const config = await readFile(
+    await f.service.config.target("independent", "session"),
+    "utf8",
+  );
   expect(config).toContain(board.manifest.id);
   expect(config).toContain(role.manifest.id);
 });

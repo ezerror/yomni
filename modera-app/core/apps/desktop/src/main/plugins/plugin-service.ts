@@ -46,11 +46,7 @@ import {
   configurationScopeKey,
 } from "./plugin-config-store";
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
-import {
-  COMPOSITION_FILE,
-  PROJECT_COMPOSITION_DIR,
-  setLayerEnabled,
-} from "./composition-store";
+import { COMPOSITION_FILE, setLayerEnabled } from "./composition-store";
 
 interface ImportRecord {
   skillScope?: { projectId: string; workspacePath?: string };
@@ -581,6 +577,7 @@ export class PluginService {
     { projectId: string; sessionId: string; path: string }
   >();
   private readonly configurationWorkspaces = new Map<string, string>();
+  private readonly configurationSessions = new Set<string>();
   private readonly requestedConfigurationWorkspaces = new Map<
     string,
     { projectId: string; sessionId: string; path: string }
@@ -637,8 +634,10 @@ export class PluginService {
           : {}),
         legacyFile: file + ".config.json",
         ...(options.projects ? { projects: options.projects } : {}),
-        projectPath: (projectId, sessionId) =>
-          this.configurationDirectory(projectId, sessionId),
+        scopeRequested: (projectId, sessionId) => {
+          if (projectId === "independent" && sessionId)
+            this.configurationSessions.add(sessionId);
+        },
         ...(options.configurationScopeCommitted
           ? { scopeCommitted: options.configurationScopeCommitted }
           : {}),
@@ -1261,11 +1260,7 @@ export class PluginService {
       if (!project) continue;
       for (const [id, enabled] of Object.entries(scope)) {
         if (!enabled) continue;
-        await this.writeLayer(
-          join(project, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
-          id,
-          true,
-        );
+        await this.writeLayer(await this.config.target(projectId), id, true);
       }
     }
     for (const [id, enabled] of Object.entries(legacyGlobal ?? {})) {
@@ -1341,8 +1336,11 @@ export class PluginService {
     // override before considering the uninstall cleanup complete. The pending
     // marker remains durable if any layer fails and replay is idempotent.
     for (const project of this.options.projects?.() ?? [])
+      if (project.id !== "independent")
+        await this.writeLayer(await this.config.target(project.id), id, null);
+    for (const sessionId of this.configurationSessions)
       await this.writeLayer(
-        join(project.path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
+        await this.config.target("independent", sessionId),
         id,
         null,
       );
@@ -1453,7 +1451,8 @@ export class PluginService {
     const next = new Map<string | null, ResolvedComposition>();
     next.set(null, await this.resolveScope(null));
     for (const project of this.options.projects?.() ?? [])
-      next.set(project.id, await this.resolveScope(project.id));
+      if (project.id !== "independent")
+        next.set(project.id, await this.resolveScope(project.id));
     const workspaces = [
       ...((await this.options.skillWorkspaces?.()) ?? [
         ...this.activeSkillWorkspaces.values(),
@@ -1478,6 +1477,11 @@ export class PluginService {
       next.set(
         configurationScopeKey("independent", workspace.sessionId),
         await this.resolveScope("independent", workspace.sessionId),
+      );
+    for (const sessionId of this.configurationSessions)
+      next.set(
+        configurationScopeKey("independent", sessionId),
+        await this.resolveScope("independent", sessionId),
       );
     this.snapshot = next;
     this.config.retainScopes(
@@ -2080,12 +2084,16 @@ export class PluginService {
       );
       const layerPaths = new Set([
         this.globalCompositionPath,
-        ...[...this.configurationWorkspaces.values()].map((path) =>
-          join(path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
-        ),
-        ...(this.options.projects?.() ?? []).map((project) =>
-          join(project.path, PROJECT_COMPOSITION_DIR, COMPOSITION_FILE),
-        ),
+        ...(await Promise.all(
+          [...this.configurationSessions].map((sessionId) =>
+            this.config.target("independent", sessionId),
+          ),
+        )),
+        ...(await Promise.all(
+          (this.options.projects?.() ?? [])
+            .filter((item) => item.id !== "independent")
+            .map((project) => this.config.target(project.id)),
+        )),
       ]);
       const layers = new Map<string, Buffer | undefined>();
       for (const path of layerPaths)

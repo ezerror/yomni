@@ -51,13 +51,9 @@ it("uses one MCP transport while isolating tool availability across independent 
   await once(server, "listening");
   const root = await mkdtemp(join(tmpdir(), "modera-mcp-scopes-"));
   const registry = new ToolRegistry();
-  const config = new PluginConfigStore(
-    join(root, "config.yml"),
-    () => {
-      throw new Error("No plugin parameters");
-    },
-    { projectPath: async (_, sessionId) => join(root, sessionId!) },
-  );
+  const config = new PluginConfigStore(join(root, "config.yml"), () => {
+    throw new Error("No plugin parameters");
+  });
   const mcp = new McpService(join(root, "mcp.json"), registry, config);
   try {
     await config.initialize();
@@ -112,7 +108,7 @@ it("uses one MCP transport while isolating tool availability across independent 
     await mcp.disconnect("docs");
     expect(registry.entries()).toEqual([]);
     expect(
-      await readFile(join(root, "a", ".modera", "config.yml"), "utf8"),
+      await readFile(await config.target("independent", "a"), "utf8"),
     ).not.toContain("url:");
     expect(await readFile(join(root, "config.yml"), "utf8")).toContain("mcp:");
   } finally {

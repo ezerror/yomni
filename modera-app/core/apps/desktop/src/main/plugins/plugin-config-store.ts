@@ -21,10 +21,7 @@ interface Options {
   defaultPath?: string;
   overlayPath?: string;
   legacyFile?: string;
-  projectPath?: (
-    projectId: string,
-    sessionId?: string,
-  ) => Promise<string | undefined>;
+  scopeRequested?: (projectId: string, sessionId?: string) => void;
   projects?: () => readonly { id: string; path: string }[];
   scopeCommitted?: (
     projectId: string | null,
@@ -40,6 +37,25 @@ export const configurationScopeKey = (
       ? `session:${sessionId}`
       : "global"
     : (projectId ?? "global");
+
+/** Host-owned settings never live in, or require access to, a workspace. */
+export const userScopeConfigurationPath = (
+  globalFile: string,
+  projectId: string,
+  sessionId?: string,
+) => {
+  if (projectId === "independent" && !sessionId)
+    throw new Error(
+      "Choose an independent conversation before changing configuration",
+    );
+  return join(
+    dirname(globalFile),
+    "configuration",
+    projectId === "independent" ? "sessions" : "projects",
+    `scope-${encodeURIComponent(projectId === "independent" ? sessionId! : projectId)}`,
+    "config.yml",
+  );
+};
 
 /** All editors and runtime consumers read the same disk-backed configuration layers. */
 export class PluginConfigStore {
@@ -81,7 +97,7 @@ export class PluginConfigStore {
           .find((item) => item.id === projectId);
         if (project)
           await this.migrateValues(
-            join(project.path, ".modera", "config.yml"),
+            userScopeConfigurationPath(this.file, project.id),
             id,
             values,
           );
@@ -114,11 +130,8 @@ export class PluginConfigStore {
       throw new Error(
         "Choose an independent conversation before changing workspace configuration",
       );
-    const root = this.options.projectPath
-      ? await this.options.projectPath(projectId, sessionId)
-      : join(dirname(this.file), "projects", encodeURIComponent(projectId));
-    if (!root) throw new Error("Configuration workspace unavailable");
-    const path = join(root, ".modera", "config.yml");
+    const path = userScopeConfigurationPath(this.file, projectId, sessionId);
+    this.options.scopeRequested?.(projectId, sessionId);
     this.paths.set(configurationScopeKey(projectId, sessionId), path);
     return path;
   }

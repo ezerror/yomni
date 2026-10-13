@@ -121,7 +121,7 @@ describe("local plugin service", () => {
 
   it("reports broken project configuration separately from plugin discovery", async () => {
     const { service, projects } = await setup();
-    const directory = join(projects[0]!.path, ".modera");
+    const directory = join(await service.config.target("one"), "..");
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, "config.yml"), "version: [broken");
     try {
@@ -206,13 +206,10 @@ describe("local plugin service", () => {
     await service.setEnabled("example.local", "one", true);
     expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(true);
     await service.uninstall("example.local");
-    const layer = await readFile(
-      join(projects[0]!.path, ".modera", "config.yml"),
-      "utf8",
-    );
+    const layer = await readFile(await service.config.target("one"), "utf8");
     expect(layer).not.toContain("example.local");
     await expect(
-      stat(join(projects[1]!.path, ".modera", "config.yml")),
+      stat(await service.config.target("two")),
     ).rejects.toMatchObject({ code: "ENOENT" });
     await service.importDirectory(directory);
     expect(service.list("one").plugins[0]?.effectiveEnabled).toBe(false);
@@ -338,7 +335,7 @@ describe("local plugin service", () => {
     const { root, directory, service, projects, registry } = await setup();
     await service.importDirectory(directory);
     await service.setEnabled("example.local", "one", true);
-    const projectLayer = join(projects[0]!.path, ".modera", "config.yml");
+    const projectLayer = await service.config.target("one");
     const original = service["writeLayer"].bind(service);
     const failed = new Error("project layer unavailable");
     const write = vi

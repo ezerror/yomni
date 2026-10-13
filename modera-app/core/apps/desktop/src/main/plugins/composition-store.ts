@@ -11,8 +11,6 @@ import {
 
 /** Name of a composition file inside each scope. */
 export const COMPOSITION_FILE = "config.yml";
-/** Directory a project carries so its composition can travel with the repo. */
-export const PROJECT_COMPOSITION_DIR = ".modera";
 const edits = new Map<string, Promise<void>>();
 
 /** All settings editors share the same queue and preserve unrelated fields and comments. */

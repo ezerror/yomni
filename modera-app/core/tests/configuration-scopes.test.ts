@@ -218,18 +218,31 @@ it("isolates independent workspace switches and config during concurrent plugin 
       .count,
   ).toBe(4); // Reset switch retains parameters.
   expect(
-    await readFile(
-      join(h.workspaces[0]!.path, ".modera", "config.yml"),
-      "utf8",
-    ),
+    await readFile(await h.service.config.target("independent", "a"), "utf8"),
   ).toContain("count: 4");
 });
-it("uses hand-edited project YAML in both the editor and plugin runtime", async () => {
+it("ignores workspace configuration and stores project settings in user data", async () => {
+  const h = await fixture();
+  await mkdir(join(h.project, ".modera"), { recursive: true });
+  const legacy = join(h.project, ".modera", "config.yml");
+  await writeFile(legacy, "version: [broken");
+  const before = await readFile(legacy, "utf8");
+  await h.service.config.fresh("test.settings", "p");
+  await h.service.setEnabled("test.settings", "p", true);
+  expect(await readFile(legacy, "utf8")).toBe(before);
+  expect(await h.service.config.target("p")).toBe(
+    join(h.root, "configuration", "projects", "scope-p", "config.yml"),
+  );
+  expect(h.service.list("p").configurationDiagnostics).toEqual([]);
+});
+it("uses hand-edited project YAML in user data in both the editor and plugin runtime", async () => {
   const h = await fixture();
   await h.service.setEnabled("test.settings", null, true);
-  await mkdir(join(h.project, ".modera"), { recursive: true });
+  await mkdir(join(h.root, "configuration", "projects", "scope-p"), {
+    recursive: true,
+  });
   await writeFile(
-    join(h.project, ".modera", "config.yml"),
+    await h.service.config.target("p"),
     "version: 1\nprofiles:\n  default:\n    plugins:\n      test.settings:\n        config: { count: 8 }\n",
   );
   await h.service.collectPromptSections(h.context("p-chat", "p"));
@@ -316,7 +329,7 @@ it("keeps new independent settings readable before a conversation is saved and p
   ).toEqual({ count: 9 });
   expect(
     await readFile(
-      join(h.root, "drafts", draft.id, ".modera", "config.yml"),
+      await h.service.config.target("independent", draft.id),
       "utf8",
     ),
   ).toContain("count: 9");
@@ -337,9 +350,11 @@ it("clears legacy skill-owner enablement when canonical skill overrides inherit"
 });
 it("warns about project endpoint definitions while retaining scoped MCP enablement", async () => {
   const h = await fixture();
-  await mkdir(join(h.project, ".modera"), { recursive: true });
+  await mkdir(join(h.root, "configuration", "projects", "scope-p"), {
+    recursive: true,
+  });
   await writeFile(
-    join(h.project, ".modera", "config.yml"),
+    await h.service.config.target("p"),
     "version: 1\nprofiles:\n  default:\n    mcp:\n      example: { url: 'https://example.com/mcp', enabled: false }\n",
   );
   const list = await h.service.listFresh("p");
@@ -393,7 +408,6 @@ it("migrates legacy parameters once without overwriting YAML or changing the bac
   const store = new PluginConfigStore(file, () => h.source.manifest, {
     legacyFile,
     projects: () => [{ id: "p", path: h.project }],
-    projectPath: async () => h.project,
   });
   await store.initialize();
   expect((await store.fresh("test.settings", "p")).values.count).toBe(3);
@@ -438,10 +452,7 @@ it("shares tool preferences with the same layers and supports conversation inher
   await settings.setEnabled(["configuration_echo"], true, false);
   expect(h.executor.definitions(h.context("a"))).toHaveLength(1);
   expect(
-    await readFile(
-      join(h.workspaces[0]!.path, ".modera", "config.yml"),
-      "utf8",
-    ),
+    await readFile(await h.service.config.target("independent", "a"), "utf8"),
   ).not.toContain("enabled: true");
 });
 it("installs skills in the selected directory and keeps managed project files out of other scopes", async () => {
@@ -579,9 +590,9 @@ it("imports a project skill disabled even when the same global skill is enabled"
       .plugins.find((item) => item.manifest.id === local.skillId)
       ?.effectiveEnabled,
   ).toBe(false);
-  expect(
-    await readFile(join(h.project, ".modera", "config.yml"), "utf8"),
-  ).toContain("enabled: false");
+  expect(await readFile(await h.service.config.target("p"), "utf8")).toContain(
+    "enabled: false",
+  );
 });
 it("commits beside the project destination even when application staging is on another volume", async () => {
   const artifacts = join(process.cwd(), "artifacts");
