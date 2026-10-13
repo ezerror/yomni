@@ -14,7 +14,7 @@ it("ships the browser package and enables it in the default profile", async () =
   const lock = JSON.parse(await readFile(join(packages, "lock.json"), "utf8"));
   expect(
     lock.plugins.find((item: { id: string }) => item.id === "modera.browser"),
-  ).toMatchObject({ directory: "browser", version: "0.1.1" });
+  ).toMatchObject({ directory: "browser", version: "0.1.2" });
   const defaults = await readFile(
     new URL("../config/default.yml", import.meta.url),
     "utf8",
@@ -30,7 +30,7 @@ it("ships the browser package and enables it in the default profile", async () =
     await readFile(join(root, "browser/plugin.json"), "utf8"),
   );
   expect(manifest.id).toBe("modera.browser");
-  expect(manifest.version).toBe("0.1.1");
+  expect(manifest.version).toBe("0.1.2");
   expect(
     manifest.tools.some(
       (tool: { id: string }) => tool.id === "browser_navigate",

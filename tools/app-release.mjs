@@ -126,7 +126,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     return args[at + 1];
   };
   for (const arg of args.filter((a) => a.startsWith("--")))
-    if (!["--publish", "--installer", "--notes"].includes(arg))
+    if (!["--publish", "--installer", "--notes", "--skip-checks"].includes(arg))
       throw new Error(`Unknown release option: ${arg}`);
   if (process.platform !== "win32" || process.arch !== "x64")
     throw new Error("The desktop release command currently builds Windows x64");
@@ -136,6 +136,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
   const api = await releaseApi();
   api.compareAppVersions(version, version);
   const publish = args.includes("--publish");
+  const skipChecks = args.includes("--skip-checks");
   const source = (
     await exec("git", ["rev-parse", "HEAD"], { cwd: root, windowsHide: true })
   ).stdout.trim();
@@ -228,7 +229,11 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         throw error;
       }),
     );
-    await run(root, "run", "check:release");
+    if (skipChecks)
+      console.log(
+        "Release checks skipped by explicit --skip-checks; building and verifying release assets.",
+      );
+    else await run(root, "run", "check:release");
     await run(root, "run", "package:desktop");
     const products = (await readdir(join(host, "release")))
       .filter((name) => name.startsWith("modera-") && !before.has(name))
@@ -300,6 +305,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       {
         source,
         dirty: !!dirty,
+        checksSkipped: skipChecks,
         bundledSources: selected.map((item) => ({
           id: item.id,
           source: item.source,
