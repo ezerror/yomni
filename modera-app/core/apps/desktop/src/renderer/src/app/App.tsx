@@ -532,6 +532,7 @@ function ProjectApp({
     };
     window.addEventListener("modera:toggle-sidebar", toggleSidebar);
     window.addEventListener("modera:new-conversation", newConversation);
+    window.dispatchEvent(new Event("modera:shell-ready"));
     window.addEventListener("modera:open-settings", openSettings);
     return () => {
       window.removeEventListener("modera:toggle-sidebar", toggleSidebar);

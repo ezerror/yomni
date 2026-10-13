@@ -1,3 +1,4 @@
+import { DesktopShell } from "./window/desktop-shell";
 import { SshService } from "./ssh/ssh-service";
 import { registerSsh } from "./ssh/register-ssh";
 import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
@@ -153,6 +154,16 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+const mainWindows = new Set<BrowserWindow>();
+let desktopShell: DesktopShell | undefined;
+let pendingShellArgs: string[] | undefined;
+const primaryInstance = !!process.env.MODERA_TEST_DATA || app.requestSingleInstanceLock();
+if (!primaryInstance) app.quit();
+app.on("second-instance", (_event, args) => {
+  if (desktopShell) void desktopShell.command(args).catch(console.warn);
+  else pendingShellArgs = args;
+});
+
 function createWindow(): BrowserWindow {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
   const window = new BrowserWindow({
@@ -173,6 +184,9 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  mainWindows.add(window);
+  desktopShell?.attach(window);
+  window.once("closed", () => mainWindows.delete(window));
   window.once("ready-to-show", () => window.show());
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
@@ -188,6 +202,7 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(async () => {
+  if (!primaryInstance) return;
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
   const bundledConfig = app.isPackaged
@@ -1241,7 +1256,16 @@ app.whenReady().then(async () => {
   );
   await projectRemoval.replayPending();
   registerProjectIpc(projects, plugins, projectRemoval);
+  if (process.platform !== "darwin" && !process.env.MODERA_TEST_DATA) {
+    desktopShell = new DesktopShell({
+      dataPath,
+      window: () => [...mainWindows].find(window => !window.isDestroyed()) ?? createWindow(),
+      tasks: () => new JsonConversationRepository(join(dataPath, "sessions")).list(),
+    });
+    await desktopShell.initialize();
+  }
   createWindow();
+  if (desktopShell) void desktopShell.command(pendingShellArgs ?? process.argv).catch(console.warn);
   if (!app.isPackaged && process.env.MODERA_DEV_BRIDGE_DIR) {
     const closeBridge = await startDevelopmentBridge({
       directory: process.env.MODERA_DEV_BRIDGE_DIR,
@@ -1270,7 +1294,7 @@ app.whenReady().then(async () => {
   app.once("before-quit", () => market.stop());
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (mainWindows.size === 0) createWindow();
   });
 });
 

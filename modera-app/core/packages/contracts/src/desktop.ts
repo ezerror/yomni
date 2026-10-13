@@ -22,6 +22,11 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly desktopShell: {
+    closeState(): Promise<{ open: boolean; tray: boolean }>;
+    closeChoice(choice: "cancel" | "tray" | "exit", remember: boolean): Promise<void>;
+    onCloseRequest(listener: () => void): () => void;
+  };
   readonly notifications: import("./notifications").NotificationsDesktopApi;
   readonly composer: {
     list(projectId: string): Promise<

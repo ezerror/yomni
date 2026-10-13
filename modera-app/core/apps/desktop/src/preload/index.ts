@@ -10,7 +10,24 @@ import type {
   VendorLoginEvent,
 } from "@modera/contracts";
 
+let pendingShellNavigation:
+  | Parameters<Parameters<DesktopApi["notifications"]["onNavigate"]>[0]>[0]
+  | undefined;
+let shellNavigationListener:
+  Parameters<DesktopApi["notifications"]["onNavigate"]>[0] | undefined;
+ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
+  if (shellNavigationListener) shellNavigationListener(value);
+  else pendingShellNavigation = value;
+});
 const api: DesktopApi = {
+  desktopShell: {
+    closeState: () => ipcRenderer.invoke("desktop-shell:close-state"),
+    closeChoice: (choice, remember) => ipcRenderer.invoke("desktop-shell:close-choice", choice, remember),
+    onCloseRequest: listener => {
+      ipcRenderer.on("desktop-shell:close-request", listener);
+      return () => ipcRenderer.removeListener("desktop-shell:close-request", listener);
+    },
+  },
   panelMenu: {
     prepare: () => ipcRenderer.invoke("panel-menu:prepare"),
     state: () => ipcRenderer.invoke("panel-menu:state"),
@@ -63,6 +80,11 @@ const api: DesktopApi = {
       };
     },
     onNavigate: (listener) => {
+      shellNavigationListener = listener;
+      if (pendingShellNavigation) {
+        listener(pendingShellNavigation);
+        pendingShellNavigation = undefined;
+      }
       const handler = (
         _event: Electron.IpcRendererEvent,
         value: {
@@ -73,6 +95,8 @@ const api: DesktopApi = {
       ipcRenderer.on("notifications:navigate", handler);
       return () => {
         ipcRenderer.removeListener("notifications:navigate", handler);
+        if (shellNavigationListener === listener)
+          shellNavigationListener = undefined;
       };
     },
   },
@@ -561,3 +585,17 @@ window.addEventListener(
   () => ipcRenderer.send("notifications:outside"),
   true,
 );
+
+let shellReady = false;
+let pendingNewChat = false;
+window.addEventListener("modera:shell-ready", () => {
+  shellReady = true;
+  if (pendingNewChat) {
+    pendingNewChat = false;
+    window.dispatchEvent(new Event("modera:new-conversation"));
+  }
+});
+ipcRenderer.on("desktop-shell:new-chat", () => {
+  if (shellReady) window.dispatchEvent(new Event("modera:new-conversation"));
+  else pendingNewChat = true;
+});
