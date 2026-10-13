@@ -23,6 +23,8 @@ export function ServiceProfileCard({
   const { t } = useTranslation("core");
   return (
     <ManageItem
+      variant="row"
+      density="compact"
       icon={<ModelBrandIcon model={profile.defaultModel} size={22} />}
       title={profile.name}
       description={`${profile.protocol === "anthropic-messages" ? "Anthropic Messages" : "OpenAI Compatible"} · ${profile.models.length} ${t("api.models")}`}

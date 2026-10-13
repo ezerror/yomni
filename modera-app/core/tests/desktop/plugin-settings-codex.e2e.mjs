@@ -131,6 +131,16 @@ try {
     .toBe(15);
   await capture("terminal-light");
   await navigate("代理和搜索引擎");
+  expect(
+    await guest(
+      "document.body.innerText.includes('搜索诊断') || document.body.innerText.includes('控制网络出口、默认搜索来源和等待时间。')",
+    ),
+  ).toBe(false);
+  expect(
+    await guest(
+      "getComputedStyle(document.querySelector('.search-blocked-hosts')).flexDirection",
+    ),
+  ).toBe("row");
   await selectOption("搜索引擎", "DuckDuckGo");
   await expect
     .poll(async () => (await config("modera.websearch")).searchEngine)
@@ -174,7 +184,7 @@ try {
           "getComputedStyle(document.querySelector('input:not([type=checkbox])')).backgroundColor",
         ),
       )
-      .toBe("rgb(37, 40, 48)");
+      .toMatch(/^color\(srgb/);
     await capture(`${stem}-dark`);
   }
   await navigate("浏览器设置");
@@ -182,11 +192,46 @@ try {
     "https://example.com/settings-fixture",
   );
   await guest(
-    "[...document.querySelectorAll('button')].find(b=>b.textContent==='管理书签').click()",
+    "[...document.querySelectorAll('.mu-form-item')].find(row=>row.textContent.includes('书签')).querySelector('button').click()",
   );
   await expect
     .poll(() => guest("document.querySelector('h1')?.textContent"))
     .toBe("书签管理器");
+  for (const [button, title] of [
+    ["密码", "密码管理器"],
+    ["浏览历史", "浏览历史"],
+    ["Cookie", "Cookie 导入"],
+  ]) {
+    await guest("document.querySelector('button[aria-label=返回]').click()");
+    await expect
+      .poll(() => guest("document.querySelector('h1')?.textContent"))
+      .toBe("浏览器设置");
+    expect(
+      await guest(
+        "document.querySelector('.mu-settings-breadcrumbs') === null",
+      ),
+    ).toBe(true);
+    await guest(
+      `[...document.querySelectorAll('.mu-form-item')].find(row=>row.textContent.includes(${JSON.stringify(button)})).querySelector('button').click()`,
+    );
+    await expect
+      .poll(() => guest("document.querySelector('h1')?.textContent"))
+      .toBe(title);
+    expect(
+      await guest(
+        "document.querySelector('.mu-settings-breadcrumbs')?.textContent",
+      ),
+    ).toContain(title);
+  }
+  await guest("document.querySelector('[aria-current=page]').scrollIntoView()");
+  await expect
+    .poll(() =>
+      guest(
+        "document.querySelector('.mu-settings-breadcrumbs [aria-current=page]')?.textContent",
+      ),
+    )
+    .toBe("Cookie 导入");
+  await capture("browser-child-navigation");
   console.log(
     `PASS: three isolated settings pages, autosave, navigation and theme sync. Screenshots: ${artifacts}`,
   );

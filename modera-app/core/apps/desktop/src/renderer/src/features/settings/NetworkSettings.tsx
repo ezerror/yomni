@@ -86,13 +86,7 @@ export function NetworkSettings(): React.JSX.Element {
   };
 
   return (
-    <SettingsPanel
-      title={label("网络代理", "Network proxy")}
-      description={label(
-        "适用于所有工作区的出网请求：模型账户登录、模型目录、插件下载以及外部 CLI（Codex / Claude 等）。",
-        "Applies to every workspace's outbound requests: account sign-in, the model catalog, plugin downloads, and external CLIs (Codex, Claude, and others).",
-      )}
-    >
+    <SettingsPanel title={label("网络代理", "Network proxy")}>
       <Form>
         <FormItem
           variant="inline"

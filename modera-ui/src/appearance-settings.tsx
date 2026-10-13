@@ -415,7 +415,8 @@ export function AppearanceSettings({
 
 export function TypographySettings({
   showLineHeight = true,
-}: { showLineHeight?: boolean } = {}) {
+  layout = "stacked",
+}: { showLineHeight?: boolean; layout?: "inline" | "stacked" } = {}) {
   const { appearance, onAppearanceChange } = useUi();
   const t = useLabel();
   const value = appearance.typography;
@@ -424,7 +425,7 @@ export function TypographySettings({
   return (
     <SettingsPanel title={t("字体与排版", "Typography")}>
       <Form columns={2}>
-        <FormItem label={t("界面字体", "UI font")}>
+        <FormItem variant={layout} label={t("界面字体", "UI font")}>
           <Select
             label={t("界面字体", "UI font")}
             value={value.uiFont}
@@ -438,7 +439,7 @@ export function TypographySettings({
             ]}
           />
         </FormItem>
-        <FormItem label={t("内容字体", "Content font")}>
+        <FormItem variant={layout} label={t("内容字体", "Content font")}>
           <Select
             label={t("内容字体", "Content font")}
             value={value.contentFont}
@@ -452,7 +453,7 @@ export function TypographySettings({
             ]}
           />
         </FormItem>
-        <FormItem label={t("代码字体", "Code font")}>
+        <FormItem variant={layout} label={t("代码字体", "Code font")}>
           <Select
             label={t("代码字体", "Code font")}
             value={value.codeFont}
@@ -475,7 +476,7 @@ export function TypographySettings({
         )
           .filter(([key]) => showLineHeight || key !== "lineHeight")
           .map(([key, zh, en, min, max, step]) => (
-            <FormItem key={key} label={t(zh, en)}>
+            <FormItem variant={layout} key={key} label={t(zh, en)}>
               <Input
                 label={t(zh, en)}
                 hideLabel

@@ -198,6 +198,53 @@ async function setup(onRequest?: (url: string) => Promise<void>) {
     },
   };
 }
+it("removes retired experiments from saved sources and authenticated discovery", async () => {
+  const requested: string[] = [];
+  const { root, service } = await setup();
+  const folder = join(root, "retired-market");
+  await mkdir(folder);
+  const retired = [
+    "modera-ai/plugin-genshin-theme",
+    "modera-ai/plugin-starlight-theme",
+  ];
+  await writeFile(
+    join(folder, "source.json"),
+    JSON.stringify({
+      mode: "github",
+      repositories: [...retired, "example/plugin-market"],
+      autoUpdate: false,
+    }),
+  );
+  const request = vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    requested.push(url);
+    if (url.includes("search/repositories"))
+      return Response.json({
+        items: retired.map((full_name) => ({ full_name })),
+      });
+    return new Response("missing", { status: 404 });
+  }) as typeof fetch;
+  const market = new PluginMarket(
+    folder,
+    service,
+    "0.1.0",
+    false,
+    undefined,
+    request,
+  );
+  await market.initialize();
+  const saved = JSON.parse(await readFile(join(folder, "source.json"), "utf8"));
+  expect(saved.repositories).toEqual(["example/plugin-market"]);
+  expect(saved.autoUpdate).toBe(false);
+  await market.snapshot(true);
+  expect(requested.some((url) => url.includes("example/plugin-market"))).toBe(
+    true,
+  );
+  for (const repository of retired)
+    expect(requested.some((url) => url.includes(`/repos/${repository}/`))).toBe(
+      false,
+    );
+});
 it("downloads GitHub binary packages, never executes on install, and detects asset tampering before activation", async () => {
   const { root, market, service, install, update } = await setup();
   update(

@@ -43,10 +43,20 @@ const semver = z
   .regex(/^\d+\.\d+\.\d+$/)
   .max(40);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const retiredRepositories = new Set([
+  "modera-ai/plugin-genshin-theme",
+  "modera-ai/plugin-starlight-theme",
+]);
+const availableRepository = (repository: string) =>
+  !retiredRepositories.has(repositoryName(repository).toLowerCase());
 export const marketSourceSchema = z
   .object({
     mode: z.literal("github").default("github"),
-    repositories: z.array(repositorySchema).max(100).optional(),
+    repositories: z
+      .array(repositorySchema)
+      .max(100)
+      .transform((repositories) => repositories.filter(availableRepository))
+      .optional(),
     autoUpdate: z.boolean().optional(),
   })
   .strict();
@@ -787,10 +797,9 @@ export class PluginMarket {
           );
       }
       const entries: PluginMarketEntry[] = [];
-      const list = [...new Set([...repositories].map(repositoryName))].slice(
-        0,
-        100,
-      );
+      const list = [...new Set([...repositories].map(repositoryName))]
+        .filter(availableRepository)
+        .slice(0, 100);
       // Bound network concurrency and keep one unavailable author from hiding the rest.
       let offset = 0;
       await Promise.all(

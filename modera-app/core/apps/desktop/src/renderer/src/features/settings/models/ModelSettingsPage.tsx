@@ -79,30 +79,9 @@ export function ModelSettingsPage({
   }
   return (
     <div className="model-settings-view">
-      <Tabs
-        variant="quiet"
-        value={page}
-        onValueChange={(value) => setPage(value as typeof page)}
-      >
-        <TabsList aria-label={label("模型页面", "Model pages")}>
-          <TabsTrigger value="models">{label("模型", "Models")}</TabsTrigger>
-          <TabsTrigger value="cli">
-            {label("本地 CLI", "Local CLI")}
-          </TabsTrigger>
-          <TabsTrigger value="accounts">
-            {label("厂商账户", "Provider accounts")}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
       <SettingsPage
         className="api-settings"
-        title={
-          page === "models"
-            ? label("模型", "Models")
-            : page === "cli"
-              ? label("本地 CLI", "Local CLI")
-              : label("厂商账户", "Provider accounts")
-        }
+        title={label("模型", "Models")}
         description={
           page === "models"
             ? t("settings.apiDescription")
@@ -142,6 +121,21 @@ export function ModelSettingsPage({
           )
         }
       >
+        <Tabs
+          variant="quiet"
+          value={page}
+          onValueChange={(value) => setPage(value as typeof page)}
+        >
+          <TabsList aria-label={label("模型页面", "Model pages")}>
+            <TabsTrigger value="models">{label("模型", "Models")}</TabsTrigger>
+            <TabsTrigger value="cli">
+              {label("本地 CLI", "Local CLI")}
+            </TabsTrigger>
+            <TabsTrigger value="accounts">
+              {label("厂商账户", "Provider accounts")}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
         {page === "models" && (
           <>
             <div className="api-list-toolbar">
@@ -160,6 +154,7 @@ export function ModelSettingsPage({
                 })}
               </span>
             </div>
+
             {error && (
               <p role="alert" className="form-status error">
                 {error}

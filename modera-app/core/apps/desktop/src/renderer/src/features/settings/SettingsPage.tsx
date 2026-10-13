@@ -6,8 +6,16 @@ import {
   AnimatedSidebarItem,
   SettingsWorkspace,
   UiProvider,
+  Button,
 } from "@modera/ui";
 import "@modera/ui/styles.css";
+
+import { SettingsPage as SettingsContentPage } from "@modera/ui/settings";
+import {
+  readThemePreferences,
+  themePluginIdFor,
+  THEME_CHANGE_EVENT,
+} from "../../app/theme";
 
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 
@@ -81,6 +89,16 @@ export function SettingsPage({
   const [pages, setPages] = useState<readonly PluginSettingsDescriptor[]>([]);
 
   const [error, setError] = useState("");
+  const [themePluginIds, setThemePluginIds] = useState<readonly string[]>([]);
+  const [activeThemePlugin, setActiveThemePlugin] = useState(() =>
+    themePluginIdFor(readThemePreferences()),
+  );
+  useEffect(() => {
+    const refresh = () =>
+      setActiveThemePlugin(themePluginIdFor(readThemePreferences()));
+    window.addEventListener(THEME_CHANGE_EVENT, refresh);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, refresh);
+  }, []);
   const [warmedPlugins, setWarmedPlugins] = useState<readonly string[]>([]);
   const [uiTheme, setUiTheme] = useState<"light" | "dark">(
     document.documentElement.dataset.theme === "dark" ? "dark" : "light",
@@ -107,11 +125,18 @@ export function SettingsPage({
     let alive = true;
 
     const refresh = () =>
-      window.modera.plugins
-        .settings(target, sessionId)
-        .then((items) => {
+      Promise.all([
+        window.modera.plugins.settings(target, sessionId),
+        window.modera.plugins.list(target),
+      ])
+        .then(([items, snapshot]) => {
           if (alive) {
             setPages(items);
+            setThemePluginIds(
+              snapshot.plugins
+                .filter((item) => item.manifest.theme)
+                .map((item) => item.manifest.id),
+            );
             setError("");
           }
         })
@@ -171,6 +196,7 @@ export function SettingsPage({
       aria-label={t("settings.sections")}
     >
       <AnimatedSidebarContent>
+        <div className="settings-nav-title">{t("navigation.settings")}</div>
         <AnimatedSidebarItem
           icon={<Bell size={18} />}
           active={section === "notifications"}
@@ -213,6 +239,7 @@ export function SettingsPage({
       <style>{hostSettingsStyle}</style>
       <SettingsWorkspace
         title={t("navigation.settings")}
+        showHeader={false}
         sidebar={sidebar}
         onClose={onBack}
         closeLabel={t("settings.back")}
@@ -235,7 +262,26 @@ export function SettingsPage({
               aria-hidden={page.id === selected?.id ? undefined : true}
             >
               {page.renderMode === "host-injection" ? (
-                <div data-plugin-settings-host={page.id} />
+                themePluginIds.includes(page.id) &&
+                activeThemePlugin !== page.id ? (
+                  <SettingsContentPage
+                    title={localizeMetadata(page, i18n.language).title}
+                    description={
+                      zh
+                        ? "选择此插件主题后才能使用外观设置。"
+                        : "Select this plugin's theme to use its appearance settings."
+                    }
+                  >
+                    <Button
+                      variant="outline"
+                      onClick={() => onSectionChange("theme")}
+                    >
+                      {zh ? "选择主题" : "Choose theme"}
+                    </Button>
+                  </SettingsContentPage>
+                ) : (
+                  <div data-plugin-settings-host={page.id} />
+                )
               ) : (
                 <PluginFrontend
                   panel

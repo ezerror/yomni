@@ -39,11 +39,6 @@ export function GeneralSettings(): React.JSX.Element {
               ? "界面与语言"
               : "Interface and language"
           }
-          description={
-            i18n.language.startsWith("zh")
-              ? "适用于所有工作区。"
-              : "Applies to every workspace."
-          }
         >
           <Form>
             <FormItem
@@ -94,11 +89,6 @@ export function GeneralSettings(): React.JSX.Element {
           title={
             i18n.language.startsWith("zh") ? "操作确认" : "Action approvals"
           }
-          description={
-            i18n.language.startsWith("zh")
-              ? "选择何时询问，并管理已记住的授权。"
-              : "Choose when to ask and manage remembered approvals."
-          }
         >
           <Form>
             <FormItem
@@ -131,19 +121,6 @@ export function GeneralSettings(): React.JSX.Element {
               />
             </FormItem>
           </Form>
-          <p className="settings-description">
-            {approval.mode === "ask"
-              ? zh
-                ? "编辑文件和访问网络等操作会请求批准。"
-                : "File changes and network access require approval."
-              : approval.mode === "smart"
-                ? zh
-                  ? "只自动批准已识别的低风险读取；不确定的操作仍会询问。"
-                  : "Only recognized low-risk reads are automatic; uncertain actions still ask."
-                : zh
-                  ? "不再逐次询问。外部 Codex 新任务也可访问工作区外文件。请仅在信任当前任务时使用。"
-                  : "No per-action prompts. New external Codex runs can access files outside the workspace. Use only for trusted tasks."}
-          </p>
           {approval.error && (
             <p role="alert" className="settings-description">
               {approval.error}

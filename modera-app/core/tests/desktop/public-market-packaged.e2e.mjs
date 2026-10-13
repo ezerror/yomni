@@ -100,13 +100,13 @@ try {
   assert.ok(!catalog.error, catalog.error);
   assert.equal(
     catalog.entries.filter((e) => e.repository.startsWith("modera-ai/")).length,
-    31,
+    29,
   );
   await page.getByRole("tab", { name: "发现", exact: true }).click();
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setSize(1920, 1080),
   );
-  await expect(page.locator(".market-card")).toHaveCount(31);
+  await expect(page.locator(".market-card")).toHaveCount(29);
   assert.equal(
     await page
       .locator(".market-grid")

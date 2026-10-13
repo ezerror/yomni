@@ -119,21 +119,21 @@ try {
     .toBe("#101a2a");
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.starlight-theme",
+      "modera.terminal",
       null,
       true,
     );
     if (!ticket.ok) throw new Error("Failed to prepare preview plugin");
     const enabled = await window.modera.plugins.setEnabled(
-      "modera.starlight-theme",
+      "modera.terminal",
       null,
       true,
       ticket.value.token,
     );
     if (!enabled.ok) throw new Error("Failed to enable preview plugin");
   });
-  await page.getByRole("button", { name: "星灯主题预览" }).click();
-  await page.screenshot({ path: join(data, "starlight-after-open.png") });
+  await page.getByRole("button", { name: "终端设置" }).click();
+  await page.screenshot({ path: join(data, "terminal-after-open.png") });
   await expect
     .poll(async () => {
       const guest = app

@@ -27,11 +27,6 @@
       "repository": "modera-ai/plugin-file-manager"
     },
     {
-      "id": "modera.genshin-theme",
-      "directory": "genshin-theme",
-      "repository": "modera-ai/plugin-genshin-theme"
-    },
-    {
       "id": "modera.git",
       "directory": "git",
       "repository": "modera-ai/plugin-git"
@@ -100,11 +95,6 @@
       "id": "modera.search",
       "directory": "search",
       "repository": "modera-ai/plugin-search"
-    },
-    {
-      "id": "modera.starlight-theme",
-      "directory": "starlight-theme",
-      "repository": "modera-ai/plugin-starlight-theme"
     },
     {
       "id": "modera.subagents",

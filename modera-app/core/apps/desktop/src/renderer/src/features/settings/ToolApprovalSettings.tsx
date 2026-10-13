@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ShieldCheck } from "@modera/ui/icons";
 import type { RememberedToolApproval } from "@modera/contracts";
-import { ActionTile, Button, Dialog, DialogNotice } from "@modera/ui";
+import { Button, Dialog, DialogNotice } from "@modera/ui";
+import { Form, FormItem } from "@modera/ui/settings";
 import { useToolLabel } from "../plugin-ui/useToolLabel";
 
 export function ToolApprovalSettings(): React.JSX.Element {
@@ -68,16 +69,21 @@ export function ToolApprovalSettings(): React.JSX.Element {
     })[name] ?? name;
   return (
     <>
-      <ActionTile
-        icon={<ShieldCheck size={17} />}
-        title={t("tools.remembered")}
-        description={
-          zh
-            ? `按插件管理长期授权 · ${grants.length} 项`
-            : `Manage persistent access by plugin · ${grants.length}`
-        }
-        onClick={() => setOpen(true)}
-      />
+      <Form className="tool-approval-form">
+        <FormItem
+          variant="inline"
+          label={t("tools.remembered")}
+          description={
+            zh
+              ? `管理已记住的工具授权 · ${grants.length} 项`
+              : `Manage remembered tool approvals · ${grants.length}`
+          }
+        >
+          <Button variant="outline" size="small" onClick={() => setOpen(true)}>
+            {zh ? "管理" : "Manage"}
+          </Button>
+        </FormItem>
+      </Form>
       <Dialog
         open={open}
         onOpenChange={setOpen}

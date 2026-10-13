@@ -92,7 +92,8 @@
 .mu-scope.mu-settings-codex .mu-settings-columns > .mu-settings-panel {
   margin: 0;
 }
-.mu-scope.mu-settings-codex .mu-settings-panel > h2 {
+.mu-scope.mu-settings-codex .mu-settings-panel > h2,
+.mu-scope.mu-settings-codex .mu-settings-panel-heading > h2 {
   padding: 0;
   margin: 0 0 10px;
   font-size: 16px;
@@ -216,11 +217,7 @@
   border-radius: 5px;
   font-size: 13px;
 }
-.mu-scope.mu-settings-codex .mu-settings-page .mu-input {
-  min-height: 32px;
-  border-radius: 8px;
-  font-size: 13px;
-}
+
 .mu-scope.mu-settings-codex .mu-settings-page .mu-button {
   min-height: 32px;
   border-radius: 8px;
@@ -317,5 +314,312 @@
     .settings-path-row
     .mu-form-item-control {
     width: 100%;
+  }
+}
+
+.mu-scope.mu-settings-codex .mu-settings-workspace {
+  border: 0;
+  border-radius: 0;
+  background: var(--mu-page);
+}
+.mu-scope.mu-settings-codex .mu-settings-workspace-content {
+  background: var(--mu-page);
+}
+.mu-scope.mu-settings-codex .mu-animated-sidebar {
+  background: var(
+    --navigation-sidebar-surface,
+    var(--mu-theme-sidebar, var(--mu-page))
+  );
+}
+.mu-scope.mu-settings-codex .mu-settings-heading p {
+  margin-bottom: 0;
+}
+.mu-scope.mu-settings-codex .model-settings-view .mu-settings-page > .mu-tabs {
+  margin: 0 0 24px;
+}
+.mu-scope.mu-settings-codex .api-profile-list {
+  gap: 0;
+  border: 1px solid var(--mu-settings-divider);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.mu-scope.mu-settings-codex .api-profile-list .mu-manage-item {
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--mu-settings-divider);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .api-profile-list .mu-manage-item:last-child {
+  border-bottom: 0;
+}
+.mu-scope.mu-settings-codex .api-profile-list .mu-manage-item-copy strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.mu-scope.mu-settings-codex .api-profile-list .mu-manage-item-copy small {
+  font-size: 12px;
+}
+.mu-settings-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 24px 0;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.mu-settings-breadcrumb-history {
+  display: flex;
+  gap: 2px;
+}
+.mu-settings-breadcrumbs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.mu-settings-breadcrumb-history button {
+  width: 28px;
+}
+.mu-settings-breadcrumbs button:hover:not(:disabled) {
+  background: var(--mu-soft);
+  color: var(--mu-ink);
+}
+.mu-settings-breadcrumbs button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mu-settings-breadcrumbs button:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 2px;
+}
+.mu-settings-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.mu-settings-breadcrumbs li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mu-settings-breadcrumbs [aria-current="page"] {
+  color: var(--mu-ink);
+}
+@media (max-width: 620px) {
+  .settings-nav-title {
+    overflow: hidden;
+    padding: 8px 0 18px;
+    text-align: center;
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) {
+  .mu-settings-breadcrumbs button {
+    min-height: 44px;
+  }
+  .mu-settings-breadcrumb-history button {
+    width: 44px;
+  }
+}
+
+.mu-settings-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mu-settings-panel-actions {
+  flex: none;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-heading {
+  margin: 0 0 14px;
+  min-height: 28px;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-heading h2 {
+  margin: 0;
+}
+
+/* Shared controls for settings pages and their dialogs. */
+.mu-scope.mu-settings-codex {
+  --mu-settings-input-surface: color-mix(
+    in srgb,
+    var(--mu-ink) 4%,
+    var(--mu-page)
+  );
+  --mu-settings-control-border: color-mix(
+    in srgb,
+    var(--mu-ink) 14%,
+    var(--mu-page)
+  );
+}
+.mu-scope.mu-settings-codex .mu-input,
+.mu-scope.mu-settings-codex .mu-select-trigger,
+.mu-scope.mu-settings-codex .mu-button {
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border-width: 1px;
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-input,
+.mu-scope.mu-settings-codex .mu-select-trigger {
+  background-color: var(--mu-settings-input-surface) !important;
+  border-color: var(--mu-settings-control-border);
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .mu-input::placeholder {
+  color: var(--mu-muted);
+  opacity: 1;
+}
+.mu-scope.mu-settings-codex .mu-input:hover:not(:disabled),
+.mu-scope.mu-settings-codex .mu-select-trigger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--mu-ink) 26%, var(--mu-page));
+}
+.mu-scope.mu-settings-codex .mu-input:focus-visible,
+.mu-scope.mu-settings-codex .mu-select-trigger:focus-visible,
+.mu-scope.mu-settings-codex .mu-button:focus-visible,
+.mu-scope.mu-settings-codex .mu-switch:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-input:focus,
+.mu-scope.mu-settings-codex .mu-select-trigger[data-state="open"] {
+  border-color: var(--mu-accent);
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-input-error > .mu-input,
+.mu-scope.mu-settings-codex .mu-input[aria-invalid="true"] {
+  border-color: var(--mu-danger);
+}
+.mu-scope.mu-settings-codex .mu-input:disabled,
+.mu-scope.mu-settings-codex .mu-select-trigger:disabled,
+.mu-scope.mu-settings-codex .mu-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mu-scope.mu-settings-codex .mu-textarea {
+  min-height: 84px;
+  padding: 8px 10px;
+  line-height: 20px;
+  resize: vertical;
+}
+.mu-scope.mu-settings-codex .mu-form-item-control:has(input[type="number"]) {
+  width: 96px;
+}
+.mu-scope.mu-settings-codex input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+.mu-scope.mu-settings-codex .mu-input-unit {
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.mu-scope.mu-settings-codex .mu-button {
+  gap: 6px;
+  font-weight: 400;
+}
+.mu-scope.mu-settings-codex .mu-button > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.mu-scope.mu-settings-codex .mu-button-default,
+.mu-scope.mu-settings-codex .mu-button-secondary,
+.mu-scope.mu-settings-codex .mu-button-outline {
+  border-color: var(--mu-settings-control-border);
+  background: transparent;
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .mu-button-quiet,
+.mu-scope.mu-settings-codex .mu-button-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mu-muted);
+}
+.mu-scope.mu-settings-codex
+  .mu-button:hover:not(:disabled):not(.mu-button-primary) {
+  background: color-mix(in srgb, var(--mu-ink) 6%, var(--mu-page));
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .mu-button-primary {
+  border-color: transparent;
+  background: var(--mu-accent);
+  color: var(--mu-on-accent, #fff);
+}
+.mu-scope.mu-settings-codex .mu-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mu-accent) 90%, var(--mu-ink));
+}
+.mu-scope.mu-settings-codex .mu-button-icon {
+  width: 32px;
+  padding: 6px;
+}
+.mu-scope.mu-settings-codex .mu-select-content {
+  min-width: var(--radix-select-trigger-width);
+  padding: 4px;
+  border: 1px solid var(--mu-settings-control-border);
+  background: var(--mu-page);
+}
+.mu-scope.mu-settings-codex .mu-select-item {
+  padding: 6px 8px;
+  gap: 10px;
+  line-height: 18px;
+}
+.mu-scope.mu-settings-codex .mu-select-item[data-state="checked"] {
+  background: transparent;
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .mu-select-item[data-highlighted] {
+  background: color-mix(in srgb, var(--mu-ink) 6%, var(--mu-page));
+}
+.mu-scope.mu-settings-codex .mu-switch {
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-switch-thumb {
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0002;
+}
+.mu-scope.mu-settings-codex .mu-switch::before {
+  content: "";
+  position: absolute;
+  inset: -5px -2px;
+}
+@media (max-width: 520px) {
+  .mu-scope.mu-settings-codex .mu-form-item-control:has(input[type="number"]) {
+    width: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .mu-scope.mu-settings-codex .mu-input:not(.mu-textarea),
+  .mu-scope.mu-settings-codex .mu-select-trigger,
+  .mu-scope.mu-settings-codex .mu-button {
+    min-height: 44px;
+  }
+  .mu-scope.mu-settings-codex .mu-button-icon {
+    width: 44px;
+  }
+  .mu-scope.mu-settings-codex .mu-switch::before {
+    inset: -11px -3px;
   }
 }

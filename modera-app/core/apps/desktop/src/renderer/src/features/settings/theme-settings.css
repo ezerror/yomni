@@ -1,18 +1,33 @@
 .theme-palette-swatch {
+  position: relative;
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 2px;
+  width: 28px;
+  height: 20px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mu-ink) 18%, transparent);
+  border-radius: 5px;
 }
-.theme-palette-swatch i {
-  width: 10px;
-  height: 10px;
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 50%;
-}
-.theme-color-reset {
+.theme-palette-lines {
   display: flex;
-  justify-content: flex-end;
-  padding: 8px 12px;
-  border-top: 1px solid var(--mu-settings-divider, var(--mu-line));
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 4px;
+}
+.theme-palette-lines i {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.85;
+}
+.theme-palette-lines i:last-child {
+  width: 8px;
+  opacity: 0.5;
+}
+.theme-palette-accent {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 6px;
 }

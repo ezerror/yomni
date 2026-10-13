@@ -2,7 +2,10 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { X } from "./icons.js";
 import { Card } from "./card.js";
-import { AnimatedSidebarInset, AnimatedSidebarProvider } from "./animated-sidebar.js";
+import {
+  AnimatedSidebarInset,
+  AnimatedSidebarProvider,
+} from "./animated-sidebar.js";
 import { cx } from "./provider.js";
 
 export interface SettingsWorkspaceProps extends HTMLAttributes<HTMLDivElement> {
@@ -11,10 +14,42 @@ export interface SettingsWorkspaceProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   onClose?: () => void;
   closeLabel?: string;
+  showHeader?: boolean;
 }
-export function SettingsWorkspace({ title, sidebar, children, onClose, closeLabel = "Close settings", className, ...props }: SettingsWorkspaceProps) {
-  return <Card variant="frame" className={cx("mu-settings-workspace", className)} {...props}>
-    <header className="mu-settings-workspace-topbar"><strong>{title}</strong>{onClose && <button type="button" aria-label={closeLabel} onClick={onClose}><X size={19} /></button>}</header>
-    <div className="mu-settings-workspace-layout"><AnimatedSidebarProvider>{sidebar}<AnimatedSidebarInset className="mu-settings-workspace-content">{children}</AnimatedSidebarInset></AnimatedSidebarProvider></div>
-  </Card>;
+export function SettingsWorkspace({
+  title,
+  sidebar,
+  children,
+  onClose,
+  closeLabel = "Close settings",
+  showHeader = true,
+  className,
+  ...props
+}: SettingsWorkspaceProps) {
+  return (
+    <Card
+      variant="frame"
+      className={cx("mu-settings-workspace", className)}
+      {...props}
+    >
+      {showHeader && (
+        <header className="mu-settings-workspace-topbar">
+          <strong>{title}</strong>
+          {onClose && (
+            <button type="button" aria-label={closeLabel} onClick={onClose}>
+              <X size={19} />
+            </button>
+          )}
+        </header>
+      )}
+      <div className="mu-settings-workspace-layout">
+        <AnimatedSidebarProvider>
+          {sidebar}
+          <AnimatedSidebarInset className="mu-settings-workspace-content">
+            {children}
+          </AnimatedSidebarInset>
+        </AnimatedSidebarProvider>
+      </div>
+    </Card>
+  );
 }

@@ -223,6 +223,16 @@ export function ThemeSettings(): React.JSX.Element {
   const accent = pluginThemeSnapshot(preferences).accent;
   const appearance = themeAppearance(preferences);
   const colors = pluginThemeSnapshot(preferences).colors;
+  const hasColorChanges =
+    Object.keys(
+      (activeMode === "light"
+        ? preferences.lightAppearance
+        : preferences.darkAppearance
+      )?.colors ?? {},
+    ).length > 0 ||
+    (activeMode === "light"
+      ? preferences.lightAccent !== undefined
+      : preferences.darkAccent !== undefined);
   const updateColor = (
     key: "background" | "surface" | "text",
     value: string,
@@ -319,14 +329,26 @@ export function ThemeSettings(): React.JSX.Element {
                           ? { description: label("插件", "Plugin") }
                           : {}),
                         icon: (
-                          <span className="theme-palette-swatch">
-                            {[
-                              item.swatches[mode === "light" ? 1 : 2],
-                              item.swatches[mode === "light" ? 5 : 6],
-                              item.swatches[mode === "light" ? 0 : 7],
-                            ].map((color, index) => (
-                              <i key={index} style={{ background: color }} />
-                            ))}
+                          <span
+                            className="theme-palette-swatch"
+                            aria-hidden="true"
+                            style={{
+                              background:
+                                item.swatches[mode === "light" ? 1 : 2],
+                              color: item.swatches[mode === "light" ? 5 : 6],
+                            }}
+                          >
+                            <span className="theme-palette-lines">
+                              <i />
+                              <i />
+                            </span>
+                            <i
+                              className="theme-palette-accent"
+                              style={{
+                                background:
+                                  item.swatches[mode === "light" ? 0 : 7],
+                              }}
+                            />
                           </span>
                         ),
                       })),
@@ -338,7 +360,35 @@ export function ThemeSettings(): React.JSX.Element {
             })}
           </Form>
         </SettingsPanel>
-        <SettingsPanel title={label("颜色", "Colors")} variant="preferences">
+        <SettingsPanel
+          title={label("颜色", "Colors")}
+          variant="preferences"
+          className="theme-colors-panel"
+          actions={
+            hasColorChanges ? (
+              <Button
+                className="theme-color-reset"
+                variant="quiet"
+                size="small"
+                onClick={() =>
+                  update(
+                    activeMode === "light"
+                      ? {
+                          lightAppearance: { ...appearance, colors: {} },
+                          lightAccent: undefined,
+                        }
+                      : {
+                          darkAppearance: { ...appearance, colors: {} },
+                          darkAccent: undefined,
+                        },
+                  )
+                }
+              >
+                {label("恢复主题默认颜色", "Reset theme colors")}
+              </Button>
+            ) : undefined
+          }
+        >
           <Form>
             <FormItem variant="inline" label={label("强调色", "Accent")}>
               <ColorPicker
@@ -368,29 +418,8 @@ export function ThemeSettings(): React.JSX.Element {
               />
             </FormItem>
           </Form>
-          <div className="theme-color-reset">
-            <Button
-              variant="quiet"
-              size="small"
-              onClick={() =>
-                update(
-                  activeMode === "light"
-                    ? {
-                        lightAppearance: { ...appearance, colors: {} },
-                        lightAccent: undefined,
-                      }
-                    : {
-                        darkAppearance: { ...appearance, colors: {} },
-                        darkAccent: undefined,
-                      },
-                )
-              }
-            >
-              {label("恢复主题默认颜色", "Reset theme colors")}
-            </Button>
-          </div>
         </SettingsPanel>
-        <TypographySettings showLineHeight={false} />
+        <TypographySettings showLineHeight={false} layout="inline" />
       </SettingsColumns>
     </SettingsPage>
   );

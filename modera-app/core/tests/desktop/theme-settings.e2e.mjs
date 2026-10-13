@@ -24,6 +24,32 @@ try {
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
   const settings = page.locator(".theme-settings-stack");
+  const sidebarColors = await page.evaluate(() => {
+    const nav = document.querySelector(".settings-nav");
+    const reference = document.createElement("div");
+    reference.style.backgroundColor = "var(--navigation-sidebar-surface)";
+    nav.appendChild(reference);
+    const colors = [
+      getComputedStyle(nav).backgroundColor,
+      getComputedStyle(reference).backgroundColor,
+    ];
+    reference.remove();
+    return colors;
+  });
+  assert.equal(sidebarColors[0], sidebarColors[1]);
+
+  await expect(page.locator(".mu-settings-workspace-topbar")).toHaveCount(0);
+  const typography = page.getByRole("combobox", {
+    name: "界面字体",
+    exact: true,
+  });
+  await expect(typography).toBeVisible();
+  assert.equal(
+    await typography.evaluate(
+      (el) => getComputedStyle(el.closest(".mu-form-item")).flexDirection,
+    ),
+    "row",
+  );
   await expect(
     settings.getByRole("combobox", { name: "浅色主题", exact: true }),
   ).toBeVisible();
@@ -112,6 +138,25 @@ try {
     .toBe("#282a36");
   await settings.getByRole("button", { name: "强调色", exact: true }).click();
   await expect(page.locator(".mu-color-picker-content")).toBeVisible();
+  await expect(
+    settings.getByRole("button", { name: "恢复主题默认颜色", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .locator(".mu-color-picker-content")
+    .getByLabel("#6E49D8", { exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const reset = settings.getByRole("button", {
+    name: "恢复主题默认颜色",
+    exact: true,
+  });
+  await expect(reset).toBeVisible();
+  await expect(
+    page.locator(".theme-colors-panel .mu-settings-panel-heading"),
+  ).toContainText("恢复主题默认颜色");
+  await reset.click();
+  await expect(reset).toHaveCount(0);
+
   await page.keyboard.press("Escape");
   await page.screenshot({
     path: join(artifacts, "theme-dark.png"),
