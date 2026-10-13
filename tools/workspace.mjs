@@ -3,12 +3,17 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { developmentPluginDirectories } from "./development-plugin-selection.mjs";
+import {
+  parseDevUserDirectory,
+  prepareDevUserDirectory,
+} from "./dev-user-directory.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const host = join(root, "modera-app");
 let pluginDir;
 const config = join(host, "core", "config", "default.yml");
-const [command, ...forwarded] = process.argv.slice(2);
+const [command, ...rawArgs] = process.argv.slice(2);
+let forwarded = rawArgs;
 const pluginOption = forwarded.findIndex(
   (arg) => arg === "--plugin" || arg.startsWith("--plugin="),
 );
@@ -27,7 +32,12 @@ if (command === "dev" && requestedPlugin) {
       forwarded[pluginOption].includes("=") ? 1 : 2,
     );
   else if (process.env.npm_config_plugin === "true") remaining.shift();
-  await startPluginDev(requestedPlugin, root, { args: remaining });
+  const dryRun = remaining.includes("--dry-run");
+  const result = await startPluginDev(requestedPlugin, root, {
+    args: remaining.filter((arg) => arg !== "--dry-run"),
+    dryRun,
+  });
+  if (dryRun) console.log(JSON.stringify(result, null, 2));
   process.exit(0);
 }
 if (
@@ -35,6 +45,18 @@ if (
   !requestedPlugin
 )
   throw new Error("--plugin requires a plugin name or path");
+const userDirectory = parseDevUserDirectory(forwarded);
+if (userDirectory.userDir !== undefined && command !== "dev")
+  throw new Error(
+    "--user-dir is supported by dev; use dev -- --user-dir new for a fresh profile",
+  );
+forwarded = userDirectory.args;
+if (userDirectory.userDir !== undefined) {
+  process.env.MODERA_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
+    freshRoot: join(host, "artifacts", "test-profiles"),
+  });
+  process.stdout.write(`Modera data: ${process.env.MODERA_DATA_DIR}\n`);
+}
 const npmCli = process.env.npm_execpath;
 
 if (!npmCli || !existsSync(npmCli)) {

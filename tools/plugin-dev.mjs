@@ -1,7 +1,19 @@
 import { spawn } from "node:child_process";
 import { existsSync, watch, writeFileSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import {
+  parseDevUserDirectory,
+  prepareDevUserDirectory,
+} from "./dev-user-directory.mjs";
 
 export function resolvePlugin(plugin, host) {
   const name = plugin.replace(/^modera\./, "").replace(/^plugin-/, "");
@@ -17,7 +29,11 @@ export function resolvePlugin(plugin, host) {
   return directory;
 }
 
-export function developmentComposition(config, id) {
+export function developmentComposition(
+  config,
+  id,
+  { selectAgent = true } = {},
+) {
   const result = structuredClone(config);
   if (id === "modera.filesystem")
     delete result.profiles.default.plugins["modera.workspace"];
@@ -25,7 +41,7 @@ export function developmentComposition(config, id) {
     ...result.profiles.default.plugins[id],
     enabled: true,
   };
-  if (id === "modera.pi-agent") {
+  if (selectAgent && id === "modera.pi-agent") {
     const profile = result.profiles.default;
     profile.services ??= {};
     profile.services.host ??= {};
@@ -37,19 +53,75 @@ export function developmentComposition(config, id) {
   return result;
 }
 
+export async function resolveAllDevelopmentPlugins(host) {
+  const root =
+    process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
+    join(dirname(host), "plugins");
+  const entries = await readdir(root, { withFileTypes: true });
+  const plugins = [];
+  const ids = new Set();
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory() || !entry.name.startsWith("plugin-")) continue;
+    const directory = join(root, entry.name);
+    if (!existsSync(join(directory, "plugin.json"))) continue;
+    const manifest = JSON.parse(
+      await readFile(join(directory, "plugin.json"), "utf8"),
+    );
+    if (!manifest.id || ids.has(manifest.id))
+      throw new Error(`Missing or duplicate plugin ID in ${directory}`);
+    ids.add(manifest.id);
+    plugins.push({ directory, id: manifest.id });
+  }
+  if (!plugins.length) throw new Error(`No local plugins found in ${root}`);
+  return plugins;
+}
+
+export function isPluginSourceChange(file) {
+  return Boolean(
+    file &&
+    !file.endsWith(".tsbuildinfo") &&
+    !file
+      .split(/[\\/]/)
+      .some((part) =>
+        [
+          ".git",
+          "node_modules",
+          "dist",
+          "release",
+          "vendor",
+          ".test-cache",
+          "artifacts",
+          ".cache",
+        ].includes(part),
+      ),
+  );
+}
+
 export async function startPluginDev(
   plugin,
   workspace,
   { args = [], dryRun = false } = {},
 ) {
+  const { args: forwarded, userDir } = parseDevUserDirectory(args);
+  args = forwarded;
   const host = resolve(workspace);
-  const directory = resolvePlugin(plugin, host);
-  const manifest = JSON.parse(
-    await readFile(join(directory, "plugin.json"), "utf8"),
-  );
-  if (args.includes("--plugins-dir"))
+  const all = plugin === "all";
+  const selected = all
+    ? await resolveAllDevelopmentPlugins(host)
+    : [{ directory: resolvePlugin(plugin, host) }];
+  if (!all)
+    selected[0].id = JSON.parse(
+      await readFile(join(selected[0].directory, "plugin.json"), "utf8"),
+    ).id;
+  if (
+    args.includes("--plugins-dir") ||
+    args.some((arg) => arg.startsWith("--plugins-dir="))
+  )
     throw new Error("--plugin cannot be combined with --plugins-dir");
-  if (dryRun) return { host, directory, id: manifest.id };
+  if (dryRun) {
+    const result = all ? { host, plugins: selected } : { host, ...selected[0] };
+    return userDir === undefined ? result : { ...result, userDir };
+  }
   const npm = process.env.npm_execpath;
   if (!npm || !existsSync(npm)) throw new Error("Start through npm run dev");
   const app = join(host, "modera-app");
@@ -71,38 +143,42 @@ export async function startPluginDev(
       );
     });
   // Refresh development tools in the host; published vendor SDKs remain untouched.
+  await run(host, ["run", "ui:prepare"]);
   await run(app, ["run", "build:devkit"]);
-  if (!existsSync(join(directory, "node_modules"))) {
-    const lockfile = join(directory, "package-lock.json");
-    const original = await readFile(lockfile, "utf8");
-    const official = original.replaceAll(
-      "https://registry.npmmirror.com/",
-      "https://registry.npmjs.org/",
-    );
-    const restoreOnSignal = () => {
-      if (official !== original) writeFileSync(lockfile, original);
-      process.exit(130);
-    };
-    process.once("SIGINT", restoreOnSignal);
-    process.once("SIGTERM", restoreOnSignal);
-    try {
-      if (official !== original) await writeFile(lockfile, official);
-      await run(directory, ["ci", "--no-audit", "--no-fund"], {
-        ...process.env,
-        npm_config_registry: "https://registry.npmjs.org/",
-      });
-    } finally {
-      if (official !== original) await writeFile(lockfile, original);
-      process.removeListener("SIGINT", restoreOnSignal);
-      process.removeListener("SIGTERM", restoreOnSignal);
+  for (const { directory } of selected) {
+    if (!existsSync(join(directory, "node_modules"))) {
+      const lockfile = join(directory, "package-lock.json");
+      const original = await readFile(lockfile, "utf8");
+      const official = original.replaceAll(
+        "https://registry.npmmirror.com/",
+        "https://registry.npmjs.org/",
+      );
+      const restoreOnSignal = () => {
+        if (official !== original) writeFileSync(lockfile, original);
+        process.exit(130);
+      };
+      process.once("SIGINT", restoreOnSignal);
+      process.once("SIGTERM", restoreOnSignal);
+      try {
+        if (official !== original) await writeFile(lockfile, official);
+        await run(directory, ["ci", "--no-audit", "--no-fund"], {
+          ...process.env,
+          npm_config_registry: "https://registry.npmjs.org/",
+        });
+      } finally {
+        if (official !== original) await writeFile(lockfile, original);
+        process.removeListener("SIGINT", restoreOnSignal);
+        process.removeListener("SIGTERM", restoreOnSignal);
+      }
     }
   }
   const { parse, stringify } = await import(
     new URL("../modera-app/node_modules/yaml/dist/index.js", import.meta.url)
   );
-  const config = developmentComposition(
+  const config = selected.reduce(
+    (current, item) =>
+      developmentComposition(current, item.id, { selectAgent: !all }),
     parse(await readFile(join(app, "core/config/default.yml"), "utf8")),
-    manifest.id,
   );
   const { prepareBundledPlugins } = await import("./bundled-plugins.mjs");
   const internal = await prepareBundledPlugins();
@@ -117,10 +193,12 @@ export async function startPluginDev(
     internal,
     ["modera.find-skills"],
   );
-  const replacing = new Set([
-    manifest.id,
-    ...(manifest.id === "modera.filesystem" ? ["modera.workspace"] : []),
-  ]);
+  const replacing = new Set(
+    selected.flatMap((item) => [
+      item.id,
+      ...(item.id === "modera.filesystem" ? ["modera.workspace"] : []),
+    ]),
+  );
   const core = [];
   for (const name of names) {
     const source = join(internal, name);
@@ -132,6 +210,10 @@ export async function startPluginDev(
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
   const session = await mkdtemp(join(profiles, "session-"));
+  const dataDir = prepareDevUserDirectory(userDir, {
+    fallback: join(session, "data"),
+    freshRoot: join(app, "artifacts", "test-profiles"),
+  });
   const plugins = join(session, "plugins");
   await mkdir(plugins);
   const copy = (source, target) =>
@@ -146,10 +228,15 @@ export async function startPluginDev(
     await copy(source, join(plugins, basename(source)));
   const configFile = join(session, "default.yml");
   await writeFile(configFile, stringify(config));
-  const target = join(plugins, basename(directory));
+  const targets = selected.map((item) => ({
+    ...item,
+    target: join(plugins, basename(item.directory)),
+  }));
+  const revisions = new Map(targets.map((item) => [item, 0]));
+  const dirty = new Map(targets.map((item) => [item, 0]));
   const env = {
     ...process.env,
-    MODERA_DATA_DIR: join(session, "data"),
+    MODERA_DATA_DIR: dataDir,
     MODERA_DEFAULT_CONFIG: configFile,
     MODERA_TRUSTED_CORE_PLUGINS_DIR: plugins,
   };
@@ -182,13 +269,20 @@ export async function startPluginDev(
     }
     busy = true;
     try {
-      await run(directory, ["run", "build"]);
+      const changes = [...dirty];
+      for (const [item] of changes) await run(item.directory, ["run", "build"]);
       await stop();
-      await rm(target, { recursive: true, force: true });
-      await copy(directory, target);
       if (stopping) return;
+      for (const [item, revision] of changes) {
+        // Targets are direct children of the freshly created session plugin directory.
+        if (dirname(resolve(item.target)) !== resolve(plugins))
+          throw new Error("Invalid development target");
+        await rm(item.target, { recursive: true, force: true });
+        await copy(item.directory, item.target);
+        if (dirty.get(item) === revision) dirty.delete(item);
+      }
       console.log(
-        `Plugin development: ${manifest.id}\nSource: ${directory}\nProfile: ${session}`,
+        `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nModera data: ${dataDir}`,
       );
       child = spawn(
         process.execPath,
@@ -227,23 +321,20 @@ export async function startPluginDev(
     );
   };
   await rebuild();
-  const watcher = watch(directory, { recursive: true }, (_event, file) => {
-    if (
-      !file ||
-      file
-        .split(/[\\/]/)
-        .some((part) =>
-          [".git", "node_modules", "dist", "release", "vendor"].includes(part),
-        )
-    )
-      return;
-    schedule();
-  });
+  const watchers = targets.map((item) =>
+    watch(item.directory, { recursive: true }, (_event, file) => {
+      if (!isPluginSourceChange(file)) return;
+      const revision = revisions.get(item) + 1;
+      revisions.set(item, revision);
+      dirty.set(item, revision);
+      schedule();
+    }),
+  );
   await new Promise((done) => {
     const close = async () => {
       if (stopping) return;
       stopping = true;
-      watcher.close();
+      for (const watcher of watchers) watcher.close();
       clearTimeout(timer);
       await stop();
       done();

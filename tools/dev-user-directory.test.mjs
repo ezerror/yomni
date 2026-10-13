@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  parseDevUserDirectory,
+  prepareDevUserDirectory,
+} from "./dev-user-directory.mjs";
+
+test("user directory flags are consumed without losing other host arguments", () => {
+  const cwd = resolve("caller");
+  assert.deepEqual(
+    parseDevUserDirectory(
+      ["--user-dir", "data with spaces", "--config", "config.yml"],
+      cwd,
+    ),
+    {
+      userDir: join(cwd, "data with spaces"),
+      args: ["--config", "config.yml"],
+    },
+  );
+  for (const value of ["default", "new"])
+    assert.deepEqual(
+      parseDevUserDirectory([`--user-dir=${value}`, "--forward"], cwd),
+      {
+        userDir: value,
+        args: ["--forward"],
+      },
+    );
+  assert.equal(
+    parseDevUserDirectory(["--user-dir", "./new"], cwd).userDir,
+    join(cwd, "new"),
+  );
+  assert.deepEqual(parseDevUserDirectory(["--forward"]), {
+    userDir: undefined,
+    args: ["--forward"],
+  });
+  for (const args of [
+    ["--user-dir"],
+    ["--user-dir="],
+    ["--user-dir", " "],
+    ["--user-dir", "--plugin", "all"],
+  ])
+    assert.throws(() => parseDevUserDirectory(args), /requires default, new/);
+  assert.throws(
+    () => parseDevUserDirectory(["--user-dir=new", "--user-dir", "default"]),
+    /only be specified once/,
+  );
+});
+
+test("fixed directories preserve data, new directories stay unique, and default uses the product home", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-user-dir-"));
+  try {
+    const options = {
+      fallback: join(root, "session", "data"),
+      freshRoot: join(root, "fresh"),
+    };
+    assert.equal(prepareDevUserDirectory(undefined, options), options.fallback);
+    const fixed = join(root, "custom", "data");
+    assert.equal(prepareDevUserDirectory(fixed, options), fixed);
+    await writeFile(join(fixed, "conversation.json"), "existing conversation");
+    prepareDevUserDirectory(fixed, options);
+    assert.equal(
+      await readFile(join(fixed, "conversation.json"), "utf8"),
+      "existing conversation",
+    );
+    const first = prepareDevUserDirectory("new", options);
+    const second = prepareDevUserDirectory("new", options);
+    assert.notEqual(first, second);
+    assert.ok(existsSync(first) && existsSync(second));
+    assert.equal(
+      prepareDevUserDirectory("default", options),
+      join(homedir(), ".modera"),
+    );
+    const file = join(root, "file");
+    await writeFile(file, "not a directory");
+    assert.throws(() => prepareDevUserDirectory(file, options));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("workspace dev sets the child data directory and does not forward user flags to Electron", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-user-cli-"));
+  try {
+    await mkdir(join(root, "tools"));
+    await mkdir(join(root, "modera-app"));
+    for (const name of [
+      "workspace.mjs",
+      "dev-user-directory.mjs",
+      "development-plugin-selection.mjs",
+    ])
+      await cp(new URL(name, import.meta.url), join(root, "tools", name));
+    const npm = join(root, "npm.mjs");
+    await writeFile(
+      npm,
+      "console.log(JSON.stringify({ dataDir: process.env.MODERA_DATA_DIR, args: process.argv.slice(2) }));",
+    );
+    const run = (args) =>
+      spawnSync(
+        process.execPath,
+        [
+          join(root, "tools/workspace.mjs"),
+          "dev",
+          "--plugins-dir",
+          root,
+          ...args,
+        ],
+        {
+          cwd: root,
+          encoding: "utf8",
+          windowsHide: true,
+          env: {
+            ...process.env,
+            npm_execpath: npm,
+            npm_config_plugin: "",
+            MODERA_DATA_DIR: join(root, "environment-data"),
+          },
+        },
+      );
+    const results = [];
+    for (const args of [
+      [],
+      ["--user-dir", "default"],
+      ["--user-dir=custom data"],
+      ["--user-dir", "new"],
+      ["--user-dir", "new"],
+    ]) {
+      const result = run(args);
+      assert.equal(result.status, 0, result.stderr);
+      const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
+      assert.deepEqual(output.args, [
+        "run",
+        "dev",
+        "--",
+        "--plugins-dir",
+        root,
+      ]);
+      results.push(output.dataDir);
+    }
+    assert.equal(results[0], join(root, "environment-data"));
+    assert.equal(results[1], join(homedir(), ".modera"));
+    assert.equal(results[2], join(root, "custom data"));
+    assert.notEqual(results[3], results[4]);
+    assert.ok(existsSync(results[3]) && existsSync(results[4]));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("plugin development uses the selected data directory across source rebuilds", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-plugin-user-cli-"));
+  let child;
+  try {
+    const host = join(root, "modera");
+    const plugin = join(root, "plugins", "plugin-kanban");
+    for (const path of [
+      join(host, "tools"),
+      join(host, "modera-app", "node_modules", "yaml", "dist"),
+      join(host, "modera-app", "core", "tools", "distribution"),
+      join(host, "modera-app", "core", "config"),
+      join(root, "bundled"),
+      join(plugin, "node_modules"),
+      join(plugin, "src"),
+    ])
+      await mkdir(path, { recursive: true });
+    for (const name of ["plugin-dev.mjs", "dev-user-directory.mjs"])
+      await cp(new URL(name, import.meta.url), join(host, "tools", name));
+    await writeFile(
+      join(host, "tools", "bundled-plugins.mjs"),
+      `export async function prepareBundledPlugins() { return ${JSON.stringify(join(root, "bundled"))}; }`,
+    );
+    await writeFile(
+      join(
+        host,
+        "modera-app",
+        "core",
+        "tools",
+        "distribution",
+        "core-selection.mjs",
+      ),
+      "export async function corePluginDirectories() { return []; }",
+    );
+    await writeFile(
+      join(host, "modera-app", "node_modules", "yaml", "package.json"),
+      '{"type":"module"}',
+    );
+    await writeFile(
+      join(host, "modera-app", "node_modules", "yaml", "dist", "index.js"),
+      "export const parse = JSON.parse; export const stringify = JSON.stringify;",
+    );
+    await writeFile(
+      join(host, "modera-app", "core", "config", "default.yml"),
+      JSON.stringify({ profiles: { default: { plugins: {} } } }),
+    );
+    await writeFile(join(plugin, "plugin.json"), '{"id":"modera.kanban"}');
+    const source = join(plugin, "src", "index.ts");
+    await writeFile(source, "initial source");
+    const captured = join(root, "launches.jsonl");
+    const npm = join(root, "npm.mjs");
+    await writeFile(
+      npm,
+      `import { appendFileSync } from "node:fs";
+      if (process.argv.includes("dev")) appendFileSync(${JSON.stringify(captured)}, JSON.stringify({ dataDir: process.env.MODERA_DATA_DIR, args: process.argv.slice(2) }) + "\\n");`,
+    );
+    const launcher = join(host, "tools", "launch-test.mjs");
+    await writeFile(
+      launcher,
+      `import { startPluginDev } from "./plugin-dev.mjs";
+      process.on("message", () => process.emit("SIGINT"));
+      await startPluginDev("kanban", ${JSON.stringify(host)}, { args: process.argv.slice(2) });
+      process.disconnect();`,
+    );
+    let output = "";
+    const launches = async (count) => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const rows = existsSync(captured)
+          ? (await readFile(captured, "utf8"))
+              .trim()
+              .split(/\r?\n/)
+              .filter(Boolean)
+              .map(JSON.parse)
+          : [];
+        if (rows.length >= count) return rows;
+        if (child.exitCode !== null) assert.fail(output);
+        await delay(50);
+      }
+      assert.fail(`Development launch timed out: ${output}`);
+    };
+    for (const userDir of ["default", join(root, "fixed data"), "new"]) {
+      await writeFile(captured, "");
+      child = spawn(
+        process.execPath,
+        [launcher, "--user-dir", userDir, "--forward"],
+        {
+          cwd: root,
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "pipe", "ipc"],
+          env: {
+            ...process.env,
+            npm_execpath: npm,
+            MODERA_DATA_DIR: join(root, "ignored-env"),
+          },
+        },
+      );
+      child.stdout.on("data", (data) => {
+        output += data;
+      });
+      child.stderr.on("data", (data) => {
+        output += data;
+      });
+      const [first] = await launches(1);
+      const expected =
+        userDir === "default" ? join(homedir(), ".modera") : userDir;
+      if (userDir === "new")
+        assert.ok(
+          first.dataDir.startsWith(
+            join(host, "modera-app", "artifacts", "test-profiles"),
+          ),
+        );
+      else assert.equal(first.dataDir, expected);
+      assert.ok(!first.args.includes("--user-dir"));
+      assert.ok(first.args.includes("--forward"));
+      await writeFile(source, `changed source ${userDir}`);
+      const [, second] = await launches(2);
+      assert.equal(second.dataDir, first.dataDir);
+      assert.ok(output.includes(`Modera data: ${first.dataDir}`));
+      const stopped = new Promise((done) => child.once("exit", done));
+      child.send("stop");
+      await stopped;
+      assert.equal(child.exitCode, 0, output);
+      child = undefined;
+    }
+  } finally {
+    if (child && child.exitCode === null) {
+      const stopped = new Promise((done) => child.once("exit", done));
+      child.kill();
+      await stopped;
+    }
+    await rm(root, { recursive: true, force: true });
+  }
+});

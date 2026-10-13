@@ -23,6 +23,7 @@
     "test:plugins": "node tools/independent-plugins.mjs test",
     "dev:bridge": "node tools/dev-session.mjs",
     "release:app": "node tools/app-release.mjs",
-    "check:release": "npm --prefix modera-app run boundary && npm --prefix modera-app run typecheck && npm --prefix modera-app test"
+    "check:release": "npm --prefix modera-app run boundary && npm --prefix modera-app run typecheck && npm --prefix modera-app test",
+    "dev:all": "node tools/workspace.mjs dev --plugin all"
   }
 }

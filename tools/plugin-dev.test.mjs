@@ -7,6 +7,8 @@ import {
   developmentComposition,
   resolvePlugin,
   startPluginDev,
+  resolveAllDevelopmentPlugins,
+  isPluginSourceChange,
 } from "./plugin-dev.mjs";
 
 test("Pi development selects the runtime without changing the original binding", () => {
@@ -63,6 +65,17 @@ test("independent plugin names, ids and paths resolve to the same repository", a
       });
     }
     assert.throws(() => resolvePlugin("missing", host), /Plugin not found/);
+    for (const userDir of ["default", "new", join(root, "custom data")]) {
+      const result = await startPluginDev("kanban", host, {
+        args: ["--user-dir", userDir],
+        dryRun: true,
+      });
+      assert.equal(result.userDir, userDir);
+    }
+    await assert.rejects(
+      startPluginDev("kanban", host, { args: ["--user-dir"], dryRun: true }),
+      /requires default, new/,
+    );
     await assert.rejects(
       startPluginDev("kanban", host, {
         args: ["--plugins-dir", root],
@@ -102,4 +115,96 @@ test("filesystem replaces legacy workspace without changing the source compositi
     config: { keep: true },
   });
   assert.deepEqual(kanban.profiles.minimal, config.profiles.minimal);
+});
+
+test("all plugins include optional local repositories, skip non-plugin directories and preserve the default agent", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-dev-all-"));
+  try {
+    const host = join(root, "modera");
+    for (const name of ["pets", "pi-agent", "filesystem"]) {
+      const directory = join(root, "plugins", `plugin-${name}`);
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        join(directory, "plugin.json"),
+        JSON.stringify({ id: `modera.${name}` }),
+      );
+    }
+    await mkdir(join(root, "plugins", "plugin-empty"));
+    await mkdir(join(root, "plugins", ".abandoned"));
+    const result = await startPluginDev("all", host, { dryRun: true });
+    assert.equal(
+      (
+        await startPluginDev("all", host, {
+          args: ["--user-dir=default"],
+          dryRun: true,
+        })
+      ).userDir,
+      "default",
+    );
+    assert.deepEqual(
+      result.plugins.map((item) => item.id),
+      ["modera.filesystem", "modera.pets", "modera.pi-agent"],
+    );
+    const config = {
+      profiles: {
+        default: {
+          plugins: { "modera.workspace": { enabled: true } },
+          services: {
+            host: {
+              agent: {
+                provider: "modera.default-agent",
+                service: "modera.default-agent.runtime",
+              },
+            },
+          },
+        },
+      },
+    };
+    const composed = result.plugins.reduce(
+      (value, item) =>
+        developmentComposition(value, item.id, { selectAgent: false }),
+      config,
+    );
+    assert.equal(
+      composed.profiles.default.services.host.agent.provider,
+      "modera.default-agent",
+    );
+    assert.equal(
+      composed.profiles.default.plugins["modera.pets"].enabled,
+      true,
+    );
+    assert.equal(
+      composed.profiles.default.plugins["modera.workspace"],
+      undefined,
+    );
+    assert.equal(
+      config.profiles.default.plugins["modera.workspace"].enabled,
+      true,
+    );
+    const duplicate = join(root, "plugins", "plugin-duplicate");
+    await mkdir(duplicate);
+    await writeFile(
+      join(duplicate, "plugin.json"),
+      JSON.stringify({ id: "modera.pets" }),
+    );
+    await assert.rejects(
+      resolveAllDevelopmentPlugins(host),
+      /duplicate plugin ID/,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("plugin screenshots and generated caches do not restart development", () => {
+  for (const name of [
+    ".test-cache/modera-desktop/settings.png",
+    "dist/index.cjs",
+    "upstream/node_modules/a.js",
+    "upstream/tsconfig.app.tsbuildinfo",
+    "artifacts/snapshot.png",
+  ])
+    assert.equal(isPluginSourceChange(name), false, name);
+  for (const name of ["plugin.json", "src/index.ts", "ui/host.css"])
+    assert.equal(isPluginSourceChange(name), true, name);
 });

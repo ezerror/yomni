@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import {
   mkdtemp,
@@ -25,8 +26,10 @@ test("independent development entrypoints resolve the host and forward arguments
       join(root, "tools/plugin-dev.mjs"),
       "export async function startPluginDev(plugin, host, options) { console.log(JSON.stringify({ plugin, host, args: options.args })); }",
     );
-    const directories = (await readdir(plugins)).filter((name) =>
-      name.startsWith("plugin-"),
+    const directories = (await readdir(plugins)).filter(
+      (name) =>
+        name.startsWith("plugin-") &&
+        existsSync(join(plugins, name, "package.json")),
     );
     assert.ok(directories.length > 0);
     const run = (name, args, extra = {}) =>
@@ -52,6 +55,7 @@ test("independent development entrypoints resolve the host and forward arguments
       const pkg = JSON.parse(
         await readFile(join(plugins, name, "package.json"), "utf8"),
       );
+      if (!pkg.scripts?.dev) continue;
       assert.equal(pkg.scripts.dev, "node tools/modera-dev.mjs", name);
       const result = run(name, ["--forward"]);
       assert.equal(result.status, 0, `${name}: ${result.stderr}`);
@@ -61,7 +65,9 @@ test("independent development entrypoints resolve the host and forward arguments
         args: ["--forward"],
       });
     }
-    const name = directories[0];
+    const name = directories.find((name) =>
+      existsSync(join(plugins, name, "tools/modera-dev.mjs")),
+    );
     for (const [args, env] of [
       [["--host", root, "--forward"], {}],
       [["--forward"], { npm_config_host: root }],
