@@ -249,6 +249,7 @@ function ProjectApp({
     if (projectId !== targetProject && !(await onScopeChange(targetProject)))
       return;
     conversations.newDraft(targetProject);
+    window.dispatchEvent(new Event("modera:conversation-created-draft"));
   }
   useEffect(() => {
     conversations.setArchived(false);
@@ -356,7 +357,10 @@ function ProjectApp({
         await conversations.select(
           target.sessionId as import("@modera/contracts").SessionId,
         );
-      else conversations.newDraft();
+      else {
+        conversations.newDraft();
+        window.dispatchEvent(new Event("modera:conversation-created-draft"));
+      }
       setWorkbench(target.workbench);
       setWorkbenchResource(target.resource);
       setSettings(target.settings);
@@ -407,7 +411,10 @@ function ProjectApp({
           );
           if (!source || source.deletedAt) throw Error("对话不可用");
           await conversations.select(source.id);
-        } else conversations.newDraft();
+        } else {
+          conversations.newDraft();
+          window.dispatchEvent(new Event("modera:conversation-created-draft"));
+        }
         setWorkbench(target.workbench);
         setWorkbenchResource(target.resource);
         setSettings(target.settings);
@@ -721,7 +728,11 @@ function ProjectApp({
         )}
         <HostInjections
           projectId={projectId}
-          sessionId={conversations.active?.id ?? ""}
+          sessionId={
+            settings === null && workbench === "home"
+              ? (conversations.active?.id ?? "")
+              : ""
+          }
         />
         <div className="content-slot">
           <PluginUiProvider
