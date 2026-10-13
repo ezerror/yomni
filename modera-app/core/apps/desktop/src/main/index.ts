@@ -1,5 +1,12 @@
 import { DesktopShell } from "./window/desktop-shell";
 import { SshService } from "./ssh/ssh-service";
+import { AppUpdateService } from "./updates/app-update-service";
+import { registerAppUpdates } from "./updates/register-app-updates";
+import {
+  installedWindowsApplication,
+  prepareWindowsUpdate,
+} from "./updates/windows-update";
+import { requiredHostCapabilities } from "@modera/contracts";
 import { registerSsh } from "./ssh/register-ssh";
 import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
 import { startDevelopmentBridge } from "./plugins/development-bridge";
@@ -1256,6 +1263,49 @@ app.whenReady().then(async () => {
   );
   await projectRemoval.replayPending();
   registerProjectIpc(projects, plugins, projectRemoval);
+  const updates = new AppUpdateService({
+    currentVersion: app.getVersion(),
+    directory: join(dataPath, "app-updates"),
+    automatic:
+      app.isPackaged && process.platform === "win32" && process.arch === "x64",
+    canInstall: await installedWindowsApplication(app.isPackaged),
+    request: marketFetch,
+    busy: () => runs.hasUnsettledWork(),
+    warnings: async (release) =>
+      plugins.list("").plugins.flatMap((plugin) => {
+        if (!plugin.effectiveEnabled && plugin.state !== "active") return [];
+        if (
+          plugin.origin === "bundled" &&
+          release.bundledPlugins.some((item) => item.id === plugin.manifest.id)
+        )
+          return [];
+        return Object.entries(requiredHostCapabilities(plugin.manifest))
+          .filter(
+            ([capability, version]) =>
+              (release.capabilities[capability] ?? 0) < version,
+          )
+          .map(([capability]) => `${plugin.manifest.id}: ${capability}`);
+      }),
+    install: async (installer, asset) => {
+      const resume = runs.suspendForUpdate();
+      try {
+        if (await runs.hasUnsettledWork())
+          throw new Error("Tasks are still running");
+        await prepareWindowsUpdate(
+          join(dataPath, "app-updates"),
+          installer,
+          asset,
+          updates.snapshot().release!.version,
+        );
+        setTimeout(() => app.quit(), 150);
+      } catch (error) {
+        resume();
+        throw error;
+      }
+    },
+  });
+  registerAppUpdates(updates);
+  await updates.initialize();
   if (process.platform !== "darwin" && !process.env.MODERA_TEST_DATA) {
     desktopShell = new DesktopShell({
       dataPath,
@@ -1265,6 +1315,8 @@ app.whenReady().then(async () => {
     await desktopShell.initialize();
   }
   createWindow();
+  updates.start();
+  app.once("before-quit", () => updates.stop());
   if (desktopShell) void desktopShell.command(pendingShellArgs ?? process.argv).catch(console.warn);
   if (!app.isPackaged && process.env.MODERA_DEV_BRIDGE_DIR) {
     const closeBridge = await startDevelopmentBridge({

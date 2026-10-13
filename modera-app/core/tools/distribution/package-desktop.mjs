@@ -1,3 +1,4 @@
+import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
 import { pruneRuntime } from "./prune-runtime.mjs";
 import { packager } from "@electron/packager";
 import { rebuild } from "@electron/rebuild";
@@ -29,6 +30,7 @@ const appDir = join(staging, "app");
 const resources = join(staging, "resources");
 await mkdir(appDir, { recursive: true });
 await mkdir(join(resources, "plugin-packages"), { recursive: true });
+await buildWindowsUpdateHelper(join(resources, "update-helper"));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const electronVersion = JSON.parse(
   await readFile(join(root, "node_modules/electron/package.json"), "utf8"),
@@ -257,6 +259,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(resources, "market-source.json"),
       join(resources, "plugin-build"),
       join(resources, "host-runtime.json"),
+      join(resources, "update-helper"),
     ],
   });
   // Both app and plugin CJS/ESM/worker imports resolve through this common ancestor.

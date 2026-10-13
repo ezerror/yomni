@@ -316,10 +316,8 @@ export async function startPluginDev(directory, host) {
       lastGood = deployRoots;
       if (previous) for (const path of previous) await removeSnapshot(path);
       deployedSession = descriptor.sessionId;
-      sdkStamp = await readFile(
-        join(host, "modera-app/artifacts/devkit-state.json"),
-        "utf8",
-      );
+      // Keep the stamp captured before building: SDK changes during deployment
+      // must trigger another build on the next heartbeat.
       console.log(
         `[modera-dev] 已重载 ${directories.map((d) => basename(d)).join(", ")}`,
       );

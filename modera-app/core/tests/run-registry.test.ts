@@ -8,12 +8,15 @@ const runId = "run" as RunId;
 describe("RunRegistry", () => {
   it("serializes session reservations and ignores stale releases", () => {
     const registry = new RunRegistry();
+    expect(registry.hasUnsettledWork()).toBe(false);
     const first = registry.reserve(sessionId, "first")!;
+    expect(registry.hasUnsettledWork()).toBe(true);
     expect(registry.reserve(sessionId, "second")).toBeUndefined();
     registry.release(sessionId, Symbol("stale"));
     expect(registry.isStarting(sessionId)).toBe(true);
     registry.release(sessionId, first);
     expect(registry.isStarting(sessionId)).toBe(false);
+    expect(registry.hasUnsettledWork()).toBe(false);
     expect(registry.reserve(sessionId, "next")).toBeDefined();
   });
 
@@ -34,6 +37,7 @@ describe("RunRegistry", () => {
       acceptingInput: true,
       controller,
     });
+    expect(registry.hasUnsettledWork()).toBe(true);
     const execution = Promise.resolve();
     registry.trackExecution(runId, execution);
     expect(registry.getForSession(sessionId)?.[0]).toBe(runId);
@@ -53,6 +57,7 @@ describe("RunRegistry", () => {
     expect(registry.execution(runId)).toBeUndefined();
     registry.deactivate(runId);
     expect(registry.hasActiveSession(sessionId)).toBe(false);
+    expect(registry.hasUnsettledWork()).toBe(false);
     expect(registry.cancel(runId)).toBe(false);
   });
 });

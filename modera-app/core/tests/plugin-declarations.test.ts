@@ -331,13 +331,13 @@ it("accepts all eleven UI declarations and rejects duplicates and unknown contri
   ).toHaveLength(11);
   expect(() =>
     parsePluginManifest({ ...manifest, extensions: ["panel", "panel"] }),
-  ).toThrow("Duplicate");
+  ).toThrow("extensions");
   expect(() =>
     parsePluginManifest({
       ...manifest,
       contributions: ["commands", "commands"],
     }),
-  ).toThrow("Duplicate");
+  ).toThrow("contributions");
   expect(() =>
     parsePluginManifest({ ...manifest, contributions: ["unknown"] }),
   ).toThrow();

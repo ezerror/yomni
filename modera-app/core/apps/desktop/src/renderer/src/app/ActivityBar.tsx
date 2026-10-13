@@ -1,4 +1,5 @@
 import { Tooltip } from "@modera/ui";
+import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
 import {
   Home,
   Settings,
@@ -103,6 +104,7 @@ export function ActivityBar({
         </Tooltip>
       </div>
       <div className="activity-bar-footer">
+        <AppUpdateEntry />
         {showNotifications && <NotificationEntry />}
         <Tooltip content={t("navigation.settings")} side="right">
           <button

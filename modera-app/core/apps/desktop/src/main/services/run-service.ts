@@ -41,6 +41,27 @@ export type { ModelAdapterFactory } from "./run-agent-resolver";
 
 export type RunEventSink = (event: RunEvent) => void;
 export class RunService {
+  private updatingApplication = false;
+  async hasUnsettledWork(): Promise<boolean> {
+    return (
+      this.registry.hasUnsettledWork() ||
+      (await this.list()).some((run) =>
+        ["starting", "running", "pause-requested", "paused"].includes(
+          run.status,
+        ),
+      )
+    );
+  }
+  suspendForUpdate(): () => void {
+    this.updatingApplication = true;
+    return () => {
+      this.updatingApplication = false;
+    };
+  }
+  private assertNotUpdating(): void {
+    if (this.updatingApplication)
+      throw new Error("Application update installation is in progress");
+  }
   readonly delegation: DelegationService;
   private readonly runInputs: RunInputService;
   private readonly cleanup: SessionCleanupService;
@@ -618,6 +639,7 @@ export class RunService {
   }
 
   async start(input: StartRunInput): Promise<StartedRun> {
+    this.assertNotUpdating();
     // Reserve before profile/storage awaits: a competing start must never
     // reconcile the checkpoint belonging to a live execution.
     const token = this.registry.reserve(input.sessionId, "starting run");
@@ -740,6 +762,7 @@ export class RunService {
     signal?: AbortSignal,
     authorize?: () => void,
   ): Promise<StartedRun> {
+    this.assertNotUpdating();
     const {
       runId,
       controller,

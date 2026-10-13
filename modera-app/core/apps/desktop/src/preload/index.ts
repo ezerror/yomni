@@ -20,6 +20,21 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
+  updates: {
+    snapshot: () => ipcRenderer.invoke("app-updates:snapshot"),
+    check: () => ipcRenderer.invoke("app-updates:check"),
+    download: () => ipcRenderer.invoke("app-updates:download"),
+    cancel: () => ipcRenderer.invoke("app-updates:cancel"),
+    install: () => ipcRenderer.invoke("app-updates:install"),
+    onChanged: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        state: Parameters<typeof listener>[0],
+      ) => listener(state);
+      ipcRenderer.on("app-updates:changed", handler);
+      return () => ipcRenderer.removeListener("app-updates:changed", handler);
+    },
+  },
   desktopShell: {
     closeState: () => ipcRenderer.invoke("desktop-shell:close-state"),
     closeChoice: (choice, remember) => ipcRenderer.invoke("desktop-shell:close-choice", choice, remember),

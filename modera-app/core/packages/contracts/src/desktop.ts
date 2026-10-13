@@ -22,6 +22,7 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly updates: import("./app-update").AppUpdateApi;
   readonly desktopShell: {
     closeState(): Promise<{ open: boolean; tray: boolean }>;
     closeChoice(choice: "cancel" | "tray" | "exit", remember: boolean): Promise<void>;

@@ -21,6 +21,8 @@
     "package:plugins": "node tools/workspace.mjs package:plugins",
     "package:desktop": "node tools/workspace.mjs package:desktop",
     "test:plugins": "node tools/independent-plugins.mjs test",
-    "dev:bridge": "node tools/dev-session.mjs"
+    "dev:bridge": "node tools/dev-session.mjs",
+    "release:app": "node tools/app-release.mjs",
+    "check:release": "npm --prefix modera-app run boundary && npm --prefix modera-app run typecheck && npm --prefix modera-app test"
   }
 }

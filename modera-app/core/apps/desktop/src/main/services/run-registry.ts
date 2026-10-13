@@ -19,6 +19,12 @@ export class RunRegistry {
   private readonly starting = new Map<SessionId, symbol>();
   private readonly executions = new Map<RunId, Promise<void>>();
 
+  hasUnsettledWork(): boolean {
+    return (
+      this.starting.size > 0 || this.active.size > 0 || this.executions.size > 0
+    );
+  }
+
   isStarting(sessionId: SessionId): boolean {
     return this.starting.has(sessionId);
   }

@@ -1,0 +1,73 @@
+.activity-bar button.app-update-entry {
+  position: relative;
+}
+.activity-bar button.app-update-active {
+  color: var(--mu-accent);
+}
+.app-update-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mu-accent);
+}
+.app-update-entry-progress {
+  position: absolute;
+  bottom: 0;
+  font-size: 9px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--mu-page);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+.app-update-status,
+.app-update-hint {
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.app-update-transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 16px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.app-update-transfer progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--mu-accent);
+}
+.app-update-notes h3 {
+  font-size: 13px;
+  margin: 16px 0 12px;
+}
+.app-update-notes > div {
+  max-height: 380px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.app-update-notes ul,
+.app-update-notes ol {
+  padding-left: 22px;
+}
+.app-update-notes h1,
+.app-update-notes h2,
+.app-update-notes h3 {
+  font-size: 14px;
+}
+.app-update-notes pre {
+  overflow: auto;
+  padding: 10px;
+  background: var(--mu-page);
+  border-radius: 6px;
+}
+@media (max-height: 650px) {
+  .app-update-notes > div {
+    max-height: 230px;
+  }
+}

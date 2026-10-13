@@ -1,17 +1,7 @@
-import { createRequire } from "node:module";
-import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { ToolExecution, toolInputTarget } from "@modera/ui";
-
-// The UI workspace has its own React installation, so use its matching server renderer.
-const uiRequire = createRequire(
-  resolve(realpathSync("node_modules/@modera/ui"), "package.json"),
-);
-const { createElement } = uiRequire("react") as typeof import("react");
-const { renderToStaticMarkup } = uiRequire(
-  "react-dom/server",
-) as typeof import("react-dom/server");
 
 it.each([
   { query: "Today's headlines" },
