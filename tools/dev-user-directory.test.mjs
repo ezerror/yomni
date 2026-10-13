@@ -84,6 +84,44 @@ test("fixed directories preserve data, new directories stay unique, and default 
   }
 });
 
+test("npm-consumed user directory flags do not leak a positional root to Electron", () => {
+  const cwd = resolve("caller");
+  assert.deepEqual(
+    parseDevUserDirectory(["default", "--forward"], cwd, "true"),
+    {
+      userDir: "default",
+      args: ["--forward"],
+    },
+  );
+  assert.deepEqual(
+    parseDevUserDirectory(["custom data", "--forward"], cwd, "true"),
+    {
+      userDir: join(cwd, "custom data"),
+      args: ["--forward"],
+    },
+  );
+  for (const userDir of ["default", "new"])
+    assert.deepEqual(parseDevUserDirectory(["--forward"], cwd, userDir), {
+      userDir,
+      args: ["--forward"],
+    });
+  assert.deepEqual(
+    parseDevUserDirectory(["--user-dir", "new"], cwd, "default"),
+    {
+      userDir: "new",
+      args: [],
+    },
+  );
+  assert.throws(
+    () => parseDevUserDirectory([], cwd, "true"),
+    /requires default, new/,
+  );
+  assert.throws(
+    () => parseDevUserDirectory(["--forward"], cwd, "true"),
+    /requires default, new/,
+  );
+});
+
 test("workspace dev sets the child data directory and does not forward user flags to Electron", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-user-cli-"));
   try {
@@ -100,15 +138,15 @@ test("workspace dev sets the child data directory and does not forward user flag
       npm,
       "console.log(JSON.stringify({ dataDir: process.env.MODERA_DATA_DIR, args: process.argv.slice(2) }));",
     );
-    const run = (args) =>
+    const run = (args, extraEnv = {}) =>
       spawnSync(
         process.execPath,
         [
           join(root, "tools/workspace.mjs"),
           "dev",
+          ...args,
           "--plugins-dir",
           root,
-          ...args,
         ],
         {
           cwd: root,
@@ -118,7 +156,9 @@ test("workspace dev sets the child data directory and does not forward user flag
             ...process.env,
             npm_execpath: npm,
             npm_config_plugin: "",
+            npm_config_user_dir: "",
             MODERA_DATA_DIR: join(root, "environment-data"),
+            ...extraEnv,
           },
         },
       );
@@ -147,6 +187,22 @@ test("workspace dev sets the child data directory and does not forward user flag
     assert.equal(results[2], join(root, "custom data"));
     assert.notEqual(results[3], results[4]);
     assert.ok(existsSync(results[3]) && existsSync(results[4]));
+    for (const [args, npmUserDir] of [
+      [["default"], "true"],
+      [[], "default"],
+    ]) {
+      const result = run(args, { npm_config_user_dir: npmUserDir });
+      assert.equal(result.status, 0, result.stderr);
+      const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
+      assert.equal(output.dataDir, join(homedir(), ".modera"));
+      assert.deepEqual(output.args, [
+        "run",
+        "dev",
+        "--",
+        "--plugins-dir",
+        root,
+      ]);
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }
