@@ -42,7 +42,13 @@ const projectRecords = records.slice(0, 45).map((record, index) => ({
   projectId: "scroll-project",
   title: `项目会话 ${index + 1}`,
 }));
-for (const record of [...records, ...projectRecords]) {
+const pinnedRecords = records.slice(0, 2).map((record, index) => ({
+  ...record,
+  id: randomUUID(),
+  title: `置顶会话 ${index + 1}`,
+  pinned: true,
+}));
+for (const record of [...records, ...projectRecords, ...pinnedRecords]) {
   await writeFile(
     join(data, "sessions", "conversations", `${record.id}.json`),
     JSON.stringify(record),
@@ -50,7 +56,7 @@ for (const record of [...records, ...projectRecords]) {
 }
 await writeFile(
   join(data, "sessions", "index.json"),
-  JSON.stringify([...records, ...projectRecords]),
+  JSON.stringify([...records, ...projectRecords, ...pinnedRecords]),
 );
 const env = {
   ...process.env,
@@ -71,6 +77,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.waitForFunction(() => Boolean(window.modera));
+  await page.setViewportSize({ width: 1100, height: 600 });
   await page.evaluate(() => {
     localStorage.setItem("modera.locale", "zh-CN");
     localStorage.setItem("modera.sidebar.recent-projects", "false");
@@ -83,7 +90,27 @@ try {
     .locator("..")
     .locator("..")
     .locator(".conversation-row");
-  await expect(rows).toHaveCount(20);
+  await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(20);
+  const assertFirstGroupAtTop = async () => {
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await expect
+      .poll(() =>
+        scroller.evaluate((element) => {
+          const first = element.firstElementChild;
+          return Math.abs(
+            first.getBoundingClientRect().top -
+              element.getBoundingClientRect().top,
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+  };
+  await expect(
+    scroller.locator(".conversation-list-heading").first(),
+  ).toContainText("置顶");
+  await assertFirstGroupAtTop();
   await expect(sidebar.locator(".conversation-list-more")).toHaveCount(0);
   const scrollbarStyle = () =>
     scroller.evaluate((element) => {
@@ -136,14 +163,11 @@ try {
     document.documentElement.dataset.theme = "light";
   });
   // A tall viewport must fill itself without a click or scroll event.
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0].setSize(1100, 1600);
-  });
-  await expect.poll(() => rows.count()).toBeGreaterThan(20);
+  const initialCount = await rows.count();
+  await page.setViewportSize({ width: 1100, height: 1600 });
+  await expect.poll(() => rows.count()).toBeGreaterThan(initialCount);
   await page.screenshot({ path: join(artifacts, "tall-auto-fill.png") });
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0].setSize(1100, 800);
-  });
+  await page.setViewportSize({ width: 1100, height: 800 });
   // Opening the first row must not pull the scroller back during later batches.
   await rows.first().locator(".conversation").click();
   while ((await rows.count()) < records.length) {
@@ -195,6 +219,21 @@ try {
   await projectButton.click();
   await expect.poll(() => projectRows.count()).toBeGreaterThan(5);
   await page.screenshot({ path: join(artifacts, "project-auto-load.png") });
+  // With no pinned conversations, the project group also starts at the top.
+  await page.evaluate(
+    async (ids) => {
+      for (const id of ids) {
+        await window.modera.conversations.update(id, { pinned: false });
+      }
+    },
+    pinnedRecords.map((record) => record.id),
+  );
+  await page.reload();
+  await expect(scroller.locator(".project-picker").first()).toBeVisible();
+  await expect(
+    scroller.locator(".conversation-list-heading").first(),
+  ).not.toContainText("置顶");
+  await assertFirstGroupAtTop();
   assert.deepEqual(errors, []);
   console.log(`Sidebar infinite scroll passed. Evidence: ${artifacts}`);
 } catch (error) {
