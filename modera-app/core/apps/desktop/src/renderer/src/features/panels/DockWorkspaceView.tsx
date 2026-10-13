@@ -146,7 +146,13 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       <div ref={upperRef} className="panel-upper">
         <div
           className="panel-primary"
-          style={{ display: expanded === "bottom" ? "none" : undefined }}
+          style={{
+            display:
+              expanded === "bottom" ||
+              (expanded === "right" && rightDragWidth === null)
+                ? "none"
+                : undefined,
+          }}
         >
           {children}
         </div>
@@ -158,7 +164,14 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
               tabIndex={0}
               aria-label={zh ? "调整面板宽度" : "Resize panel"}
               aria-orientation="vertical"
-              style={{ flexBasis: rightVisible ? 8 : 0, overflow: "hidden" }}
+              style={{
+                display:
+                  expanded === "right" && rightDragWidth === null
+                    ? "none"
+                    : undefined,
+                flexBasis: rightVisible ? 8 : 0,
+                overflow: "hidden",
+              }}
               inert={!rightVisible}
               onPointerDown={(event) => resizeRegion("right", event)}
               onKeyDown={(event) => {
@@ -189,7 +202,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                   : rightDragWidth !== null
                     ? `${rightDragWidth}px`
                     : expanded === "right"
-                      ? "calc(100% - 8px)"
+                      ? "100%"
                       : `clamp(min(${RIGHT_PANEL_MIN_WIDTH}px, calc(100% - ${PANEL_RESIZER_WIDTH}px)), ${rightRatio * 100}%, max(${RIGHT_PANEL_MIN_WIDTH}px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px)))`,
               }}
             >

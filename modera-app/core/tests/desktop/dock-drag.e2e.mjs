@@ -100,6 +100,13 @@ try {
   await page.mouse.move(50, 200);
   await expect.poll(width).toBeGreaterThan(1180);
   await page.mouse.up();
+  await expect(handle).toBeHidden();
+  await expect(page.locator(".panel-primary")).toBeHidden();
+  await expect.poll(width).toBe(1200);
+  await page.getByRole("button", { name: "Expand or restore" }).click();
+  await expect(handle).toBeVisible();
+  await expect(page.locator(".panel-primary")).toBeVisible();
+  await expect.poll(width).toBe(600);
   await start();
   await page.mouse.move(700, 200);
   await expect.poll(width).toBeLessThan(550);
@@ -155,7 +162,7 @@ try {
     await sidebar.evaluate((el) => getComputedStyle(el).transitionDuration),
   ).toBe("0s");
   console.log(
-    "PASS: live shrink, hide/reverse before release, expand/drag back, reopen, sidebar width transition, reduced motion",
+    "PASS: live shrink, hide/reverse before release, full-width expansion without separator, restore/drag, reopen, sidebar width transition, reduced motion",
   );
 } finally {
   await browser.close();
