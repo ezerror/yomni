@@ -153,6 +153,7 @@ export function ConversationList({
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const listRef = useRef<HTMLElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<SessionId | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -236,12 +237,33 @@ export function ConversationList({
   const visibleIds = displayedGroups.flatMap((group) =>
     group.items.map((item) => item.id),
   );
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!hasMore || (flat && collapsed) || !sentinel) return;
+    // Lists share the sidebar scroller; project lists do not scroll themselves.
+    let root: HTMLElement | null = listRef.current;
+    while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) {
+      root = root.parentElement;
+    }
+    let expanded = false;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting || expanded) return;
+        expanded = true;
+        setLimit((value) => value + 20);
+      },
+      { root, rootMargin: "0px 0px 160px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, limit, visibleIds.length, flat, collapsed, scopeKey, resetKey]);
   const selectedIds = [...selected].filter((id) =>
     (allItems ?? items).some(
       (item) =>
         item.id === id && !item.archived && !item.hidden && !item.deletedAt,
     ),
   );
+  const activeVisible = !!activeId && visibleIds.includes(activeId);
   useEffect(() => {
     if (!activeId || !scrollActive) return;
     const frame = window.requestAnimationFrame(() => {
@@ -250,7 +272,7 @@ export function ConversationList({
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [activeId, visibleIds.length, scopeKey, scrollActive]);
+  }, [activeId, activeVisible, scopeKey, scrollActive]);
   function toggle(ids: readonly SessionId[]): void {
     if (locked.current) return;
     setSelected((previous) => {
@@ -664,17 +686,11 @@ export function ConversationList({
               </section>
             ))}
             {hasMore && (
-              <button
-                type="button"
-                className="conversation-list-more"
-                onClick={() => setLimit((value) => value + 20)}
-              >
-                {t(
-                  compact
-                    ? "navigation.expandThreads"
-                    : "conversations.showMore",
-                )}
-              </button>
+              <div
+                ref={loadMoreRef}
+                className="conversation-list-sentinel"
+                aria-hidden="true"
+              />
             )}
             {!groups.length && (
               <p className="conversation-empty">

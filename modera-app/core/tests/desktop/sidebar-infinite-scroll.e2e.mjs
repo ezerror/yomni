@@ -1,0 +1,196 @@
+import { _electron as electron, expect } from "@playwright/test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const data = await mkdtemp(join(tmpdir(), "modera-sidebar-scroll-"));
+const artifacts = resolve("artifacts/desktop", `sidebar-scroll-${Date.now()}`);
+await mkdir(artifacts, { recursive: true });
+await mkdir(join(data, "plugins"));
+await mkdir(join(data, "sessions", "conversations"), { recursive: true });
+const records = Array.from({ length: 105 }, (_, index) => {
+  const updatedAt = new Date(Date.now() - index * 60_000).toISOString();
+  return {
+    id: randomUUID(),
+    projectId: "independent",
+    title: `滚动会话 ${index + 1}`,
+    createdAt: updatedAt,
+    updatedAt,
+    messages: [],
+  };
+});
+await mkdir(join(data, "scroll-project"));
+await writeFile(
+  join(data, "projects.json"),
+  JSON.stringify({
+    activeId: "independent",
+    items: [
+      {
+        id: "scroll-project",
+        name: "滚动项目",
+        path: join(data, "scroll-project"),
+        source: "local",
+      },
+    ],
+  }),
+);
+const projectRecords = records.slice(0, 45).map((record, index) => ({
+  ...record,
+  id: randomUUID(),
+  projectId: "scroll-project",
+  title: `项目会话 ${index + 1}`,
+}));
+for (const record of [...records, ...projectRecords]) {
+  await writeFile(
+    join(data, "sessions", "conversations", `${record.id}.json`),
+    JSON.stringify(record),
+  );
+}
+await writeFile(
+  join(data, "sessions", "index.json"),
+  JSON.stringify([...records, ...projectRecords]),
+);
+const env = {
+  ...process.env,
+  MODERA_TEST_DATA: data,
+  MODERA_PLUGINS_DIR: join(data, "plugins"),
+  ELECTRON_RENDERER_URL: "",
+};
+delete env.ELECTRON_RUN_AS_NODE;
+let app;
+let page;
+try {
+  app = await electron.launch({
+    args: [resolve("core/tests/desktop/bootstrap.mjs")],
+    env,
+  });
+  page = await app.firstWindow();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.waitForFunction(() => Boolean(window.modera));
+  await page.evaluate(() => {
+    localStorage.setItem("modera.locale", "zh-CN");
+    localStorage.setItem("modera.sidebar.recent-projects", "false");
+  });
+  await page.reload();
+  const sidebar = page.locator(".app-sidebar");
+  const scroller = sidebar.locator(".app-sidebar-work-scroll");
+  const rows = sidebar
+    .locator(".conversation-list-heading.has-new-conversation")
+    .locator("..")
+    .locator("..")
+    .locator(".conversation-row");
+  await expect(rows).toHaveCount(20);
+  await expect(sidebar.locator(".conversation-list-more")).toHaveCount(0);
+  const scrollbarStyle = () =>
+    scroller.evaluate((element) => {
+      const thumb = getComputedStyle(element, "::-webkit-scrollbar-thumb");
+      return {
+        width: getComputedStyle(element, "::-webkit-scrollbar").width,
+        button: getComputedStyle(element, "::-webkit-scrollbar-button").display,
+        track: getComputedStyle(element, "::-webkit-scrollbar-track")
+          .backgroundColor,
+        thumb: thumb.backgroundColor,
+        radius: thumb.borderRadius,
+        standardColor: getComputedStyle(element).scrollbarColor,
+      };
+    });
+  await page.mouse.move(700, 100);
+  const idle = await scrollbarStyle();
+  assert.equal(idle.width, "8px");
+  assert.equal(idle.button, "none");
+  assert.equal(idle.track, "rgba(0, 0, 0, 0)");
+  assert.equal(idle.thumb, "rgba(0, 0, 0, 0)");
+  assert.equal(idle.radius, "999px");
+  assert.equal(idle.standardColor, "auto");
+  await page.screenshot({ path: join(artifacts, "scrollbar-idle-light.png") });
+  await scroller.hover();
+  assert.notEqual((await scrollbarStyle()).thumb, idle.thumb);
+  assert.equal((await scrollbarStyle()).standardColor, "auto");
+  await page.screenshot({ path: join(artifacts, "scrollbar-hover-light.png") });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  assert.notEqual((await scrollbarStyle()).thumb, idle.thumb);
+  await page.screenshot({ path: join(artifacts, "scrollbar-hover-dark.png") });
+  await page.mouse.move(700, 100);
+  assert.equal((await scrollbarStyle()).thumb, idle.thumb);
+  await rows.first().locator(".conversation").focus();
+  assert.notEqual((await scrollbarStyle()).thumb, idle.thumb);
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    document.documentElement.dataset.theme = "light";
+  });
+  // A tall viewport must fill itself without a click or scroll event.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].setSize(1100, 1600);
+  });
+  await expect.poll(() => rows.count()).toBeGreaterThan(20);
+  await page.screenshot({ path: join(artifacts, "tall-auto-fill.png") });
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].setSize(1100, 800);
+  });
+  // Opening the first row must not pull the scroller back during later batches.
+  await rows.first().locator(".conversation").click();
+  while ((await rows.count()) < records.length) {
+    const previous = await rows.count();
+    const before = await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      return element.scrollTop;
+    });
+    await expect.poll(() => rows.count()).toBeGreaterThan(previous);
+    assert.ok(
+      (await scroller.evaluate((element) => element.scrollTop)) >= before - 2,
+      "Loading a batch must preserve the scroll position",
+    );
+  }
+  await expect(rows).toHaveCount(records.length);
+  await expect(sidebar.locator(".conversation-list-sentinel")).toHaveCount(0);
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(rows.last()).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "all-conversations.png") });
+  // Project children also use the shared scroller and refill on reopening.
+  await scroller.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  const tree = sidebar.locator(
+    '.project-tree[data-project-id="scroll-project"]',
+  );
+  const projectButton = tree.getByRole("button", {
+    name: "滚动项目",
+    exact: true,
+  });
+  if ((await projectButton.getAttribute("aria-expanded")) === "true")
+    await projectButton.click();
+  await projectButton.click();
+  const projectRows = tree.locator(".conversation-row");
+  await expect.poll(() => projectRows.count()).toBeGreaterThan(5);
+  while ((await projectRows.count()) < projectRecords.length) {
+    const previous = await projectRows.count();
+    await tree.locator(".conversation-list-sentinel").evaluate((element) => {
+      element.scrollIntoView({ block: "end" });
+    });
+    await expect.poll(() => projectRows.count()).toBeGreaterThan(previous);
+  }
+  await expect(projectRows).toHaveCount(projectRecords.length);
+  await expect(tree.locator(".conversation-list-sentinel")).toHaveCount(0);
+  await projectButton.click();
+  await expect(projectRows).toHaveCount(0);
+  await projectButton.click();
+  await expect.poll(() => projectRows.count()).toBeGreaterThan(5);
+  await page.screenshot({ path: join(artifacts, "project-auto-load.png") });
+  assert.deepEqual(errors, []);
+  console.log(`Sidebar infinite scroll passed. Evidence: ${artifacts}`);
+} catch (error) {
+  await page
+    ?.screenshot({ path: join(artifacts, "failure.png") })
+    .catch(() => {});
+  throw error;
+} finally {
+  await app?.close();
+}
