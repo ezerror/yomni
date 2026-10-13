@@ -21,6 +21,7 @@ import type {
 import { remotePath } from "@modera/plugin-sdk/workspace-path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { RemoteFiles } from "./remote-files";
+import { assertOptionalRemoteConnection } from "../infrastructure/optional-remote-operations";
 import {
   openChannel,
   SshOperationError,
@@ -597,6 +598,7 @@ export class SshService implements RemoteWorkspaceTransport {
     signal?: AbortSignal,
   ): Promise<ClientChannel> {
     signal?.throwIfAborted();
+    assertOptionalRemoteConnection(this.connected(id));
     const connection = await this.connection(id);
     signal?.throwIfAborted();
     const execOptions = {
@@ -621,6 +623,7 @@ export class SshService implements RemoteWorkspaceTransport {
     return channel;
   }
   private async files(id: string): Promise<RemoteFiles> {
+    assertOptionalRemoteConnection(this.connected(id));
     const connection = await this.connection(id);
     if (!connection.files) {
       connection.files = new Promise<RemoteFiles>((resolve, reject) => {

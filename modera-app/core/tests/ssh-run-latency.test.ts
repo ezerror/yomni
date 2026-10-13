@@ -1,8 +1,28 @@
-import { it, expect, vi } from "vitest";
+import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { RunExecutionService } from "../apps/desktop/src/main/services/run-execution-service";
 import type { AgentEvent } from "@modera/contracts";
 import { RunAgentResolver } from "../apps/desktop/src/main/services/run-agent-resolver";
 import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
+import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+
+let connected = true;
+let uninstall: () => void;
+beforeEach(() => {
+  connected = true;
+  uninstall = installRemoteWorkspaceTransport({
+    connected: () => connected,
+    file: async () => {
+      throw new Error("Unexpected remote read");
+    },
+    spawn: () => {
+      throw new Error("Unexpected remote spawn");
+    },
+    pty: async () => {
+      throw new Error("Unexpected remote terminal");
+    },
+  });
+});
+afterEach(() => uninstall());
 
 function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
   const published: any[] = [];
@@ -60,6 +80,17 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
         },
         execute: async () => ({}),
       });
+  for (const id of ["web_search", "notify", "delegate"])
+    registry.register("host-local", {
+      definition: {
+        id,
+        title: id,
+        description: id,
+        inputSchema: {},
+        requiredPermissions: [],
+      },
+      execute: async () => ({}),
+    });
   const executor = new ToolExecutor(
     registry,
     async () => true,
@@ -84,6 +115,8 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
     {
       resolve: async () => ({ run }),
       isReadOnlyTool: resolver.isReadOnlyTool.bind(resolver),
+      requiresWorkspaceCapture:
+        resolver.requiresWorkspaceCapture.bind(resolver),
     } as any,
     { steers: async () => [] },
     { enabled: false, enqueue: async () => {} } as any,
@@ -116,6 +149,92 @@ function deferred() {
   });
   return { promise, resolve };
 }
+it.each(["web_search", "notify", "delegate"])(
+  "does not scan SSH for host or network tool %s even when connected",
+  async (name) => {
+    const executed = vi.fn();
+    const f = fixture(
+      async function* () {
+        yield { type: "tool-started", call: { id: "local", name, input: {} } };
+        executed();
+        yield { type: "text-delta", text: "done" };
+      },
+      new Promise(() => {}),
+    );
+    await f.execute("ssh://test/project");
+    expect(executed).toHaveBeenCalledOnce();
+    expect(f.begin).not.toHaveBeenCalled();
+    expect(f.terminal.complete).toHaveBeenCalledOnce();
+  },
+);
+it("lets an offline remote tool report its error and the model continue without a baseline", async () => {
+  connected = false;
+  const f = fixture(
+    async function* () {
+      yield {
+        type: "tool-started",
+        call: { id: "remote", name: "write", input: {} },
+      };
+      yield {
+        type: "tool-finished",
+        message: {
+          id: "result",
+          role: "tool",
+          toolCallId: "remote",
+          content: '{"error":"SSH_DISCONNECTED"}',
+          createdAt: "now",
+        },
+      };
+      yield { type: "text-delta", text: "连接不可用，仍可继续聊天" };
+    },
+    new Promise(() => {}),
+  );
+  await f.execute("ssh://test/project");
+  expect(f.begin).not.toHaveBeenCalled();
+  expect(f.terminal.complete).toHaveBeenCalledOnce();
+  expect(f.terminal.stop).not.toHaveBeenCalled();
+});
+it("completes a reply without a final remote scan when SSH drops after the baseline", async () => {
+  const finish = vi.fn(() => new Promise(() => {}));
+  const dispose = vi.fn();
+  const f = fixture(async function* () {
+    yield {
+      type: "tool-started",
+      call: { id: "remote", name: "write", input: {} },
+    };
+    connected = false;
+    yield { type: "text-delta", text: "SSH disconnected" };
+  }, Promise.resolve({ finish, dispose }));
+  await f.execute("ssh://test/project");
+  expect(f.begin).toHaveBeenCalledOnce();
+  expect(finish).not.toHaveBeenCalled();
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(f.terminal.complete).toHaveBeenCalledOnce();
+});
+it("captures before a later remote write when SSH recovers within the same reply", async () => {
+  connected = false;
+  const baseline = deferred();
+  const order: string[] = [];
+  const f = fixture(async function* () {
+    yield {
+      type: "tool-started",
+      call: { id: "offline", name: "write", input: {} },
+    };
+    order.push("offline-error");
+    connected = true;
+    yield {
+      type: "tool-started",
+      call: { id: "online", name: "write", input: {} },
+    };
+    order.push("online-write");
+  }, baseline.promise);
+  const running = f.execute("ssh://test/project");
+  await vi.waitFor(() => expect(f.begin).toHaveBeenCalledOnce());
+  expect(order).toEqual(["offline-error"]);
+  baseline.resolve({ finish: async () => [], dispose() {} });
+  await running;
+  expect(order).toEqual(["offline-error", "online-write"]);
+});
 it.each([
   ["terminal_execute", { command: "ls -la" }],
   ["terminal-execute", { command: "find . -maxdepth 2 -type d | head -20" }],

@@ -51,11 +51,9 @@ export class ProjectService {
   }
   async ensureWorkspace(id: string, sessionId: string): Promise<string> {
     const path = this.workspacePath(id, sessionId)!;
-    return id === "independent"
-      ? this.directories.ensure(path)
-      : path.startsWith("ssh://")
-        ? this.directories.resolve(path)
-        : path;
+    // Imported projects already have a canonical path. Remote availability is
+    // checked by file/process operations, never by conversation creation or send.
+    return id === "independent" ? this.directories.ensure(path) : path;
   }
   private state: ProjectCatalogState = { activeId: "default", items: [] };
   private queue = Promise.resolve();

@@ -38,6 +38,24 @@ export class RunAgentResolver {
     private readonly executor?: ToolExecutor,
   ) {}
 
+  /** Host/network-only tools do not need a remote file-change baseline. */
+  requiresWorkspaceCapture(
+    name: string,
+    context: import("@modera/contracts").ToolContext,
+    input?: unknown,
+  ): boolean {
+    const tool = this.executor
+      ?.definitions(context)
+      .find((item) => item.id === name.replace(/-/g, "_"));
+    if (!tool) return true;
+    return (
+      tool.requiredPermissions.some(
+        (permission) =>
+          permission === "workspace.write" || permission === "process.spawn",
+      ) && !this.isReadOnlyTool(name, context, input)
+    );
+  }
+
   /** Unknown tools and commands remain barriers; declared independent reads do not. */
   isReadOnlyTool(
     name: string,

@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectService } from "../apps/desktop/src/main/projects/project-service";
 import { JsonProjectRepository } from "../apps/desktop/src/main/infrastructure/json-project-repository";
 import { NodeWorkspaceDirectory } from "../apps/desktop/src/main/infrastructure/node-workspace-directory";
@@ -24,6 +24,47 @@ async function setup() {
   return { root, file, service };
 }
 describe("project catalog", () => {
+  it("prepares saved SSH workspaces without probing an offline server, including after restart", async () => {
+    const { root, file } = await setup();
+    const directories = new NodeWorkspaceDirectory();
+    const resolve = vi.spyOn(directories, "resolve");
+    const remote = "ssh://profile/opt/component";
+    resolve.mockResolvedValueOnce(remote);
+    const repository = new JsonProjectRepository(file);
+    const service = new ProjectService(
+      repository,
+      join(root, "workspace"),
+      directories,
+    );
+    await service.initialize();
+    await service.importDirectory(remote);
+    const id = service.snapshot().activeId;
+    expect(resolve).toHaveBeenCalledOnce();
+    resolve.mockRejectedValue(new Error("ECONNREFUSED"));
+    resolve.mockClear();
+    const reopened = new ProjectService(
+      repository,
+      join(root, "workspace"),
+      directories,
+    );
+    await reopened.initialize();
+    for (const project of [service, reopened]) {
+      await project.select(id);
+      expect(await project.ensureWorkspace(id, "new-conversation")).toBe(
+        remote,
+      );
+      expect(await project.ensureWorkspace(id, "existing-conversation")).toBe(
+        remote,
+      );
+    }
+    expect(resolve).not.toHaveBeenCalled();
+    await expect(
+      reopened.importDirectory("ssh://profile/missing"),
+    ).rejects.toThrow("ECONNREFUSED");
+    await expect(
+      reopened.ensureWorkspace("missing", "session"),
+    ).rejects.toThrow("项目不存在");
+  });
   it("derives independent workspaces from the canonical Default directory instead of its input alias", async () => {
     const { root } = await setup();
     const alias = join(root, "alias", "workspace");

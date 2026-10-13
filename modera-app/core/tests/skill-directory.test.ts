@@ -9,14 +9,104 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { ToolExecutor, ToolRegistry } from "@modera/agent-host";
 import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
 import { scanSkillDirectory } from "../apps/desktop/src/main/plugins/skill-directory";
 import { localSkillSource } from "../apps/desktop/src/main/plugins/local-skill-source";
+import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
 import { skillEnvelope, skillCatalog } from "./fixtures/skill-envelope";
 
 const cleanups: (() => Promise<void>)[] = [];
+it("keeps local skills and prompt preparation usable without probing offline SSH projects", async () => {
+  const h = await setup();
+  await skill(join(h.global, "local-review"), "local-review", "Local guidance");
+  let connected = false;
+  const file = vi.fn(async (operation: string, args: unknown[]) => {
+    if (!connected) return new Promise(() => {});
+    if (operation === "realpath") return args[0];
+    if (operation === "readdir") return [];
+    throw new Error(`Unexpected operation: ${operation}`);
+  });
+  const uninstall = installRemoteWorkspaceTransport({
+    connected: () => connected,
+    file,
+    spawn: () => {
+      throw new Error("Unexpected remote spawn");
+    },
+    pty: async () => {
+      throw new Error("Unexpected remote terminal");
+    },
+  });
+  cleanups.push(async () => uninstall());
+  const remote = "ssh://offline/opt/component";
+  h.options.projects = () => [{ id: "one", path: remote }];
+  const sections = await h.service.collectPromptSections({
+    ...context,
+    workspacePath: remote,
+  });
+  expect(sections.some((section) => section.id === "ssh-workspace")).toBe(true);
+  expect(
+    sections.find((section) => section.id === "ssh-workspace")?.text,
+  ).toContain(
+    "Normal conversation and tools that do not access the server remain available",
+  );
+  expect(h.catalog().map((item) => item.id)).toContain("local-review");
+  expect(file).not.toHaveBeenCalled();
+  connected = true;
+  await h.service.collectPromptSections({ ...context, workspacePath: remote });
+  expect(file.mock.calls.map(([operation]) => operation)).toEqual([
+    "realpath",
+    "readdir",
+    "realpath",
+    "readdir",
+  ]);
+});
+it("does not list offline SSH discovery roots as broken extensions and retries after reconnect", async () => {
+  const h = await setup();
+  let failure: Error | undefined = new Error(
+    "connect ECONNREFUSED 127.0.0.1:1070",
+  );
+  const reads: string[] = [];
+  const uninstall = installRemoteWorkspaceTransport({
+    async file(operation, args) {
+      reads.push(operation);
+      if (failure) throw failure;
+      if (operation === "realpath") return args[0];
+      if (operation === "readdir") return [];
+      if (operation === "readFile")
+        throw Object.assign(new Error("Missing project configuration"), {
+          code: "ENOENT",
+        });
+      throw new Error(`Unexpected operation: ${operation}`);
+    },
+    spawn() {
+      throw new Error("Unexpected spawn");
+    },
+    async pty() {
+      throw new Error("Unexpected pty");
+    },
+  });
+  cleanups.push(async () => uninstall());
+  const remote = "ssh://offline/opt/component";
+  h.options.projects = () => [{ id: "one", path: remote }];
+  expect((await h.service.listFresh("one")).errors).toEqual([]);
+  expect(reads.filter((operation) => operation !== "readFile")).toEqual([
+    "realpath",
+    "realpath",
+  ]);
+  failure = new Error("Permission denied");
+  expect((await h.service.listFresh("one")).errors).toHaveLength(2);
+  failure = undefined;
+  reads.length = 0;
+  expect((await h.service.listFresh("one")).errors).toEqual([]);
+  expect(reads.filter((operation) => operation !== "readFile")).toEqual([
+    "realpath",
+    "readdir",
+    "realpath",
+    "readdir",
+  ]);
+});
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });

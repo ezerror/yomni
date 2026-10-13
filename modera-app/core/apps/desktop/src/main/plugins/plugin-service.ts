@@ -47,6 +47,10 @@ import {
 } from "./plugin-config-store";
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
 import { COMPOSITION_FILE, setLayerEnabled } from "./composition-store";
+import {
+  isWorkspaceDisconnected,
+  withOptionalRemoteOperations,
+} from "../infrastructure/optional-remote-operations";
 
 interface ImportRecord {
   skillScope?: { projectId: string; workspacePath?: string };
@@ -170,10 +174,20 @@ export class PluginService {
     signal?: AbortSignal,
     owner?: string,
   ) {
-    return this.runtime.observeRun(event, generate, signal, owner);
+    return withOptionalRemoteOperations(() =>
+      this.runtime.observeRun(event, generate, signal, owner),
+    );
   }
   beginRunChanges(context: import("@modera/contracts").RunChangesContext) {
-    return this.runtime.agent.runChanges.begin(context);
+    if (isWorkspaceDisconnected(context.workspacePath))
+      return Promise.resolve({ finish: async () => [], dispose() {} });
+    return withOptionalRemoteOperations(async () => {
+      const capture = await this.runtime.agent.runChanges.begin(context);
+      return {
+        finish: () => withOptionalRemoteOperations(() => capture.finish()),
+        dispose: () => capture.dispose(),
+      };
+    });
   }
   observationSchedule(
     items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
@@ -181,11 +195,20 @@ export class PluginService {
     this.runtime.observationSchedule(items);
   }
   collectContext(request: import("@modera/contracts").ContextRequest) {
-    return this.toolRegistry.withContext(request, () =>
-      this.runtime.context.collect(request),
+    return withOptionalRemoteOperations(() =>
+      this.toolRegistry.withContext(request, () =>
+        this.runtime.context.collect(request),
+      ),
     );
   }
-  async collectPromptSections(
+  collectPromptSections(
+    request: import("@modera/contracts").PromptSectionRequest,
+  ) {
+    return withOptionalRemoteOperations(() =>
+      this.preparePromptSections(request),
+    );
+  }
+  private async preparePromptSections(
     request: import("@modera/contracts").PromptSectionRequest,
   ) {
     if (request.workspacePath && request.projectId)
@@ -206,7 +229,7 @@ export class PluginService {
         owner: "host",
         id: "ssh-workspace",
         source: "SSH workspace",
-        text: `The selected project is an SSH remote workspace. Project file tools and terminal commands operate on the server, while chat history and plugin storage stay on this desktop. terminal_execute uses POSIX /bin/sh -lc; use POSIX commands or invoke bash explicitly when needed. Do not use Windows drive paths or infer the server OS from the desktop OS. Use project-relative paths. Workspace handle: ${JSON.stringify(request.workspacePath.slice(0, 2048))}`,
+        text: `The selected project is an SSH remote workspace. Project file tools and terminal commands operate on the server, while chat history and plugin storage stay on this desktop. terminal_execute uses POSIX /bin/sh -lc; use POSIX commands or invoke bash explicitly when needed. Do not use Windows drive paths or infer the server OS from the desktop OS. Use project-relative paths. Workspace handle: ${JSON.stringify(request.workspacePath.slice(0, 2048))}${isWorkspaceDisconnected(request.workspacePath) ? "\nThe SSH workspace is currently offline. Normal conversation and tools that do not access the server remain available. Optional remote project material was skipped. Report connection errors only for operations that need the server; do not require reconnection for unrelated requests or substitute a local workspace." : ""}`,
       },
       ...sections,
     ];
@@ -995,6 +1018,8 @@ export class PluginService {
       await writeJson(this.file, this.prefs);
     }
     for (const record of this.prefs.installed) {
+      if (record.kind === "skill" && isWorkspaceDisconnected(record.directory))
+        continue;
       try {
         const source = await (record.kind === "skill"
           ? localSkillSource(
@@ -1058,7 +1083,9 @@ export class PluginService {
   }
   /** Refresh before each model request, including the step following a terminal install. */
   private refreshSkillDirectories(signal?: AbortSignal): Promise<void> {
-    return this.serialize(() => this.scanSkillDirectories(signal));
+    return this.serialize(() =>
+      withOptionalRemoteOperations(() => this.scanSkillDirectories(signal)),
+    );
   }
   /** Called only within the service mutation queue. */
   private async scanSkillDirectories(signal?: AbortSignal): Promise<void> {
@@ -1204,6 +1231,7 @@ export class PluginService {
     for (const [index, record] of installed.entries()) {
       if (record.kind !== "skill") continue;
       signal?.throwIfAborted();
+      if (isWorkspaceDisconnected(record.directory)) continue;
       try {
         const previous = JSON.parse(record.manifest);
         const source = await localSkillSource(
@@ -1647,17 +1675,16 @@ export class PluginService {
       (projectId) => this.resolved(projectId)?.serviceBindings?.host?.agent,
     )({
       ...dependencies,
-      transformPromptDocument: async (blocks, request) => {
-        if (!this.runtime.agent.promptDocuments.hasEditor(request.projectId))
-          return dependencies.transformPromptDocument?.(blocks, request);
-        const transformed = await this.runtime.agent.promptDocuments.transform(
-          blocks,
-          request,
-        );
-        return dependencies.transformPromptDocument
-          ? dependencies.transformPromptDocument(transformed, request)
-          : transformed;
-      },
+      transformPromptDocument: (blocks, request) =>
+        withOptionalRemoteOperations(async () => {
+          if (!this.runtime.agent.promptDocuments.hasEditor(request.projectId))
+            return dependencies.transformPromptDocument?.(blocks, request);
+          const transformed =
+            await this.runtime.agent.promptDocuments.transform(blocks, request);
+          return dependencies.transformPromptDocument
+            ? dependencies.transformPromptDocument(transformed, request)
+            : transformed;
+        }),
     });
 
   /** Inspect the resolved composition, including provenance, for `dump`. */

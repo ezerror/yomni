@@ -20,6 +20,7 @@ import { selectRunContext } from "./run-context";
 import { goalCompletionSignal } from "./execution-mode";
 import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
+import { isWorkspaceDisconnected } from "../infrastructure/optional-remote-operations";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -38,7 +39,9 @@ export class RunExecutionService {
     >,
     private readonly events: Pick<RunEventPublisher, "publish">,
     private readonly agentResolver: Pick<RunAgentResolver, "resolve"> &
-      Partial<Pick<RunAgentResolver, "isReadOnlyTool">>,
+      Partial<
+        Pick<RunAgentResolver, "isReadOnlyTool" | "requiresWorkspaceCapture">
+      >,
     private readonly queue: Pick<SessionInputQueue, "steers">,
     private readonly observations: Pick<
       RunObservationService,
@@ -97,8 +100,28 @@ export class RunExecutionService {
       isRemotePath(workspacePath) && profile.connection?.kind !== "agent";
     let captureStarted = false;
     const captureController = new AbortController();
+    const finishChanges = () =>
+      isWorkspaceDisconnected(workspacePath) ? [] : (changes?.finish() ?? []);
+    const requiresCapture = (call: import("@modera/contracts").ToolCall) => {
+      const context = {
+        projectId: input.projectId,
+        sessionId: input.sessionId,
+        runId,
+        signal: controller.signal,
+        ...(workspacePath ? { workspacePath } : {}),
+      };
+      return (
+        this.agentResolver.requiresWorkspaceCapture?.(
+          call.name,
+          context,
+          call.input,
+        ) ??
+        !this.agentResolver.isReadOnlyTool?.(call.name, context, call.input)
+      );
+    };
     try {
       const beginCapture = async () => {
+        if (isWorkspaceDisconnected(workspacePath)) return undefined;
         captureStarted = true;
         return this.beginChanges?.({
           projectId: input.projectId,
@@ -194,17 +217,7 @@ export class RunExecutionService {
           event.type === "tool-started" &&
           lazyCapture &&
           !captureStarted &&
-          !this.agentResolver.isReadOnlyTool?.(
-            event.call.name,
-            {
-              projectId: input.projectId,
-              sessionId: input.sessionId,
-              runId,
-              signal: controller.signal,
-              ...(workspacePath ? { workspacePath } : {}),
-            },
-            event.call.input,
-          )
+          requiresCapture(event.call)
         ) {
           changes = await beginCapture();
           controller.signal.throwIfAborted();
@@ -267,7 +280,7 @@ export class RunExecutionService {
         ...(projection.reasoning ? { reasoning: projection.reasoning } : {}),
         metrics: projection.metrics.snapshot(),
         outcome: "completed",
-        ...(changes ? { changes: await changes.finish() } : {}),
+        ...(changes ? { changes: await finishChanges() } : {}),
         ...(projection.phase ? { phase: projection.phase } : {}),
       };
       const startMessage = [...messages]
@@ -339,7 +352,7 @@ export class RunExecutionService {
             ? error.recovery?.usage
             : undefined;
       if (failureUsage) projection.metrics.setUsage(failureUsage);
-      const changeSummaries = await changes?.finish();
+      const changeSummaries = changes ? await finishChanges() : undefined;
       const partial =
         projection.content || projection.thinking || changeSummaries?.length
           ? ({

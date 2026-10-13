@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,12 +18,18 @@ import {
 } from "@modera/contracts";
 import {
   SessionEventJournal,
+  ToolExecutor,
+  ToolRegistry,
   type SessionEventStore,
 } from "@modera/agent-host";
 import { RunService } from "./fixtures/default-agent";
 import { AttachmentService } from "../apps/desktop/src/main/extensions/attachment-service";
 import { openAiMessages } from "../apps/desktop/src/main/model/tool-wire";
 import { OpenAiChatAdapter } from "../apps/desktop/src/main/model/openai-chat-adapter";
+import { ProjectService } from "../apps/desktop/src/main/projects/project-service";
+import { NodeWorkspaceDirectory } from "../apps/desktop/src/main/infrastructure/node-workspace-directory";
+import { installRemoteWorkspaceTransport } from "../packages/plugin-sdk/src/workspace-transport";
+import { readFile as readWorkspaceFile } from "../packages/plugin-sdk/src/workspace-fs";
 
 const sessionId = "00000000-0000-0000-0000-000000000001" as SessionId;
 
@@ -39,13 +45,18 @@ class MemoryEvents implements SessionEventStore {
 
 function harness(
   adapter: ModelAdapter,
-  workspacePath?: (projectId: string) => string,
+  workspacePath?: (projectId: string) => string | Promise<string>,
   failures?: { finishRun?: boolean },
   attachments?: AttachmentService,
+  executor?: ToolExecutor,
 ) {
   const messages: ChatMessage[] = [];
   const events: RunEvent[] = [];
   const conversations = {
+    async appendToolTurn(_id: SessionId, turn: readonly ChatMessage[]) {
+      messages.push(...turn);
+    },
+    async saveToolExecution() {},
     run: undefined as Conversation["run"],
     async listRuns() {
       return this.run ? [{ ...this.run, sessionId, projectId: "default" }] : [];
@@ -127,7 +138,7 @@ function harness(
     new SessionEventJournal(new MemoryEvents()),
     (event) => events.push(event),
     () => adapter,
-    undefined,
+    executor,
     workspacePath,
     attachments,
   );
@@ -146,6 +157,147 @@ const input = {
 };
 
 describe("RunService", () => {
+  it("returns a remote tool failure to the actual Agent loop and completes its reply", async () => {
+    const remote = "ssh://offline/opt/component";
+    const file = vi.fn(async () => {
+      throw new Error("SSH_DISCONNECTED");
+    });
+    const uninstall = installRemoteWorkspaceTransport({
+      connected: () => false,
+      file,
+      spawn: () => {
+        throw new Error("Unexpected spawn");
+      },
+      pty: async () => {
+        throw new Error("Unexpected pty");
+      },
+    });
+    try {
+      const registry = new ToolRegistry();
+      registry.register("test.remote", {
+        definition: {
+          id: "remote_read",
+          title: "Read",
+          description: "Read remote file",
+          inputSchema: { type: "object" },
+          requiredPermissions: ["workspace.read"],
+          concurrency: "independent-read",
+        },
+        execute: async (_input, context) =>
+          readWorkspaceFile(context.workspacePath! + "/file", "utf8"),
+      });
+      const executor = new ToolExecutor(
+        registry,
+        async () => true,
+        new Set(["workspace.read"]),
+      );
+      let round = 0;
+      const { service, events, messages } = harness(
+        {
+          async *stream(request) {
+            if (round++ === 0)
+              yield {
+                type: "tool-call",
+                id: "remote-call",
+                name: "remote_read",
+                input: {},
+              };
+            else {
+              expect(request.messages.at(-1)).toMatchObject({
+                role: "tool",
+                content: expect.stringContaining("SSH_DISCONNECTED"),
+              });
+              yield { type: "text-delta", text: "SSH 不可用，可以继续聊天" };
+            }
+            yield { type: "completed" };
+          },
+        },
+        () => remote,
+        undefined,
+        undefined,
+        executor,
+      );
+      await service.start(input);
+      await waitFor(() =>
+        events.some((event) => event.type === "run.completed"),
+      );
+      expect(file).toHaveBeenCalledOnce();
+      expect(messages.at(-1)).toMatchObject({
+        role: "assistant",
+        outcome: "completed",
+        content: "SSH 不可用，可以继续聊天",
+      });
+      expect(events.some((event) => event.type === "run.failed")).toBe(false);
+    } finally {
+      uninstall();
+    }
+  });
+  it("sends and completes repeated API replies in a saved SSH project without contacting the offline server", async () => {
+    const root = await mkdtemp(join(tmpdir(), "modera-offline-chat-"));
+    const remote = "ssh://offline/opt/component";
+    const file = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const uninstall = installRemoteWorkspaceTransport({
+      connected: () => false,
+      file,
+      spawn: () => {
+        throw new Error("ECONNREFUSED");
+      },
+      pty: async () => {
+        throw new Error("ECONNREFUSED");
+      },
+    });
+    try {
+      const projects = new ProjectService(
+        {
+          load: async (initial) => ({
+            ...initial,
+            items: initial.items.map((project) => ({
+              ...project,
+              source: "ssh" as const,
+              path: remote,
+            })),
+          }),
+          save: async () => {},
+        },
+        root,
+        new NodeWorkspaceDirectory(),
+      );
+      await projects.initialize();
+      const observed: (string | undefined)[] = [];
+      const { service, events, messages } = harness(
+        {
+          async *stream(request) {
+            observed.push(request.workspacePath);
+            yield { type: "text-delta", text: "仍可对话" };
+            yield { type: "completed" };
+          },
+        },
+        (id) => projects.ensureWorkspace(id, sessionId),
+      );
+      for (const content of ["你好", "继续聊"]) {
+        if (content === "继续聊")
+          await expect(
+            readWorkspaceFile(remote + "/AGENTS.md", "utf8"),
+          ).rejects.toThrow("ECONNREFUSED");
+        const start = events.length;
+        await service.start({ ...input, content });
+        await waitFor(() =>
+          events.slice(start).some((event) => event.type === "run.completed"),
+        );
+        expect(file).toHaveBeenCalledTimes(content === "你好" ? 0 : 1);
+      }
+      expect(observed).toEqual([remote, remote]);
+      expect(
+        messages.filter((message) => message.role === "assistant"),
+      ).toHaveLength(2);
+      expect(events.some((event) => event.type === "run.failed")).toBe(false);
+    } finally {
+      uninstall();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   it("includes uploaded image bytes in the actual OpenAI-compatible HTTP request", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-vision-http-"));
     let body: Record<string, unknown> | undefined;

@@ -36,6 +36,8 @@ describe("RunAgentResolver", () => {
       },
       { id: "question", executionKind: "interaction", requiredPermissions: [] },
       { id: "delegate", requiredPermissions: [] },
+      { id: "web_search", requiredPermissions: ["network.fetch"] },
+      { id: "notify", requiredPermissions: ["notifications.publish"] },
     ];
     const resolver = new RunAgentResolver(
       undefined,
@@ -55,6 +57,10 @@ describe("RunAgentResolver", () => {
     expect(resolver.isReadOnlyTool("question", context)).toBe(true);
     for (const name of ["write", "command", "delegate", "unknown"])
       expect(resolver.isReadOnlyTool(name, context)).toBe(false);
+    for (const name of ["read", "question", "delegate", "web-search", "notify"])
+      expect(resolver.requiresWorkspaceCapture(name, context)).toBe(false);
+    for (const name of ["write", "command", "unknown"])
+      expect(resolver.requiresWorkspaceCapture(name, context)).toBe(true);
   });
   it("uses the external runtime without constructing a second in-process Agent", async () => {
     const external = vi.fn(async () => runtime);

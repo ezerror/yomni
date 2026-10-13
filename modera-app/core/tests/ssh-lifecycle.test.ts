@@ -1,12 +1,16 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Client, ClientChannel } from "ssh2";
 import { openChannel } from "../apps/desktop/src/main/ssh/ssh-operation";
 import { SshService } from "../apps/desktop/src/main/ssh/ssh-service";
+import { withOptionalRemoteOperations } from "../apps/desktop/src/main/infrastructure/optional-remote-operations";
+import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
+import { ToolRegistry } from "@modera/agent-host";
+import type { PluginSource } from "@modera/plugin-host";
 
 const state = vi.hoisted(() => ({ clients: [] as any[] }));
 vi.mock("ssh2", () => ({
@@ -58,7 +62,7 @@ async function fixture() {
     authMethod: "password",
     secret: "test",
   });
-  return { service, id: profile.id };
+  return { service, id: profile.id, root };
 }
 async function clientStarted() {
   await vi.waitFor(() => expect(state.clients.length).toBeGreaterThan(0));
@@ -72,6 +76,155 @@ function channel() {
   }) as unknown as ClientChannel;
 }
 describe("SSH lifecycle adapted from Snow", () => {
+  it("defers persisted remote skill imports at startup without dropping the import or logging a plugin failure", async () => {
+    const { id, root } = await fixture();
+    const file = join(root, "plugin-prefs.json");
+    const record = {
+      id: "skill.remote",
+      kind: "skill",
+      directory: `ssh://${id}/project/SKILL.md`,
+      manifest: JSON.stringify({
+        apiVersion: 1,
+        id: "skill.remote",
+        name: "Remote",
+        version: "1.0.0",
+        kind: "skill",
+        main: "SKILL.md",
+        permissions: [],
+      }),
+    };
+    await writeFile(file, JSON.stringify({ installed: [record] }));
+    const plugins = new PluginService(
+      file,
+      join(root, "plugin-data"),
+      new ToolRegistry(),
+    );
+    cleanups.push(() => plugins.close());
+    await plugins.initialize();
+    expect(plugins.list("p").errors).toEqual([]);
+    expect(JSON.parse(await readFile(file, "utf8")).installed).toEqual([
+      record,
+    ]);
+    expect(state.clients).toHaveLength(0);
+  });
+  it("keeps local prompt and context providers after remote material fails, without any SSH login", async () => {
+    const { service: ssh, id, root } = await fixture();
+    const workspacePath = `ssh://${id}/project`;
+    const source: PluginSource = {
+      manifest: {
+        apiVersion: 1,
+        id: "test.context",
+        name: "Context",
+        version: "1.0.0",
+        main: "index.cjs",
+        permissions: [],
+        contributions: ["promptSections", "contextProviders"],
+      },
+      load: async () => ({
+        activate: async () => ({
+          promptSections: [
+            {
+              provide: async () => {
+                await ssh.file("stat", [workspacePath]);
+                return [];
+              },
+            },
+            {
+              provide: async () => [
+                { id: "local-policy", text: "Local guidance" },
+              ],
+            },
+          ],
+          contextProviders: [
+            {
+              provide: async () => {
+                await ssh.pty(workspacePath, 80, 24);
+                return [];
+              },
+            },
+            {
+              provide: async () => [
+                { id: "local-memory", text: "Local memory" },
+              ],
+            },
+          ],
+        }),
+      }),
+    };
+    const plugins = new PluginService(
+      join(root, "plugin-prefs.json"),
+      join(root, "plugin-data"),
+      new ToolRegistry(),
+      [source],
+      {
+        projects: () => [{ id: "p", path: workspacePath }],
+      },
+    );
+    cleanups.push(() => plugins.close());
+    await plugins.initialize();
+    await plugins.setEnabled(source.manifest.id, null, true);
+    const context = {
+      projectId: "p",
+      sessionId: "s",
+      runId: "r",
+      workspacePath,
+      signal: new AbortController().signal,
+    };
+    const sections = await plugins.collectPromptSections(context);
+    expect(sections.map((section) => section.id)).toContain("local-policy");
+    expect(
+      await plugins.collectContext({
+        ...context,
+        query: "hello",
+        maxChars: 100,
+      }),
+    ).toMatchObject([{ id: "local-memory", text: "Local memory" }]);
+    expect(state.clients).toHaveLength(0);
+    expect(ssh.list()[0]?.status).toBe("disconnected");
+  });
+  it("skips optional files and processes while offline without starting or changing SSH login", async () => {
+    const { service, id } = await fixture();
+    const uri = `ssh://${id}/project`;
+    const before = service.list();
+    await withOptionalRemoteOperations(async () => {
+      await expect(service.file("stat", [uri])).rejects.toMatchObject({
+        code: "SSH_WORKSPACE_OFFLINE",
+      });
+      await expect(service.pty(uri, 80, 24)).rejects.toMatchObject({
+        code: "SSH_WORKSPACE_OFFLINE",
+      });
+      const child = service.spawn("pwd", [], { cwd: uri });
+      const error = await new Promise<Error>((resolve) =>
+        child.once("error", resolve),
+      );
+      expect(error).toMatchObject({ code: "SSH_WORKSPACE_OFFLINE" });
+    });
+    expect(state.clients).toHaveLength(0);
+    expect(service.list()).toEqual(before);
+  });
+  it("does not let optional discovery await a pending login or prevent an explicit terminal from connecting", async () => {
+    const { service, id } = await fixture();
+    const uri = `ssh://${id}/project`;
+    const terminal = service.pty(uri, 80, 24);
+    const client = await clientStarted();
+    await expect(
+      withOptionalRemoteOperations(() => service.file("stat", [uri])),
+    ).rejects.toMatchObject({ code: "SSH_WORKSPACE_OFFLINE" });
+    client.exec.mockImplementation(
+      (_command: string, _options: unknown, done: Function) =>
+        done(undefined, channel()),
+    );
+    client.emit("ready");
+    const pty = await terminal;
+    expect(service.connected(id)).toBe(true);
+    expect(state.clients).toHaveLength(1);
+    const optionalPty = await withOptionalRemoteOperations(() =>
+      service.pty(uri, 80, 24),
+    );
+    expect(client.exec).toHaveBeenCalledTimes(2);
+    pty.kill();
+    optionalPty.kill();
+  });
   it("reconnects a lost transport with backoff, but never retries a manual disconnect", async () => {
     const { service, id } = await fixture();
     const first = service.connect(id);
