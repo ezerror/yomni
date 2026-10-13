@@ -16,6 +16,7 @@ import { Menu, type MenuItem } from "@modera/ui";
 import { Pin, PinOff, Eye, Archive } from "@modera/ui/icons";
 import { SidebarReveal } from "@modera/ui";
 import { useConversationActivity } from "./useConversationActivity";
+import { conversationStatusIds } from "./conversation-status";
 import { useBackgroundTasks } from "./BackgroundTasks";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -94,6 +95,12 @@ export function ConversationList({
   const unread = useConversationUnread();
   const activity = useConversationActivity();
   const background = useBackgroundTasks();
+  const statusIds = conversationStatusIds(
+    unread,
+    activity,
+    background.tasks,
+    background.failures,
+  );
   const { t } = useTranslation("core");
   const preferenceKey = "modera.sidebar.order." + (scopeKey ?? "default");
   const [sortMode, setSortMode] = useState(
@@ -389,9 +396,7 @@ export function ConversationList({
               collapsed &&
               items.some(
                 (item) =>
-                  (unread.has(item.id) ||
-                    activity[item.id] === "waiting" ||
-                    activity[item.id] === "approval") &&
+                  statusIds.has(item.id) &&
                   !item.archived &&
                   !item.hidden &&
                   !item.deletedAt,

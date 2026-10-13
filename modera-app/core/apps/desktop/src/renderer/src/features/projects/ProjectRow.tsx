@@ -1,3 +1,4 @@
+import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import { conversationApi } from "../../app/conversation-api";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -245,10 +246,14 @@ export function ProjectRow({
             <span>{projectLabel(project, t)}</span>
           </button>
           {unread && (
-            <span
-              className="conversation-unread-dot project-unread-marker"
-              aria-label={t("conversations.unread")}
-            />
+            <SidebarRowStatus>
+              <span className="sidebar-status-unread">
+                <span
+                  className="conversation-unread-dot project-unread-marker"
+                  aria-label={t("conversations.unread")}
+                />
+              </span>
+            </SidebarRowStatus>
           )}
           {onNew && (
             <button

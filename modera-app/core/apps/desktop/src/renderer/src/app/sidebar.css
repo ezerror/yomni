@@ -1071,3 +1071,107 @@
   width: 26px;
   height: 26px;
 }
+
+/* Reserve the same trailing edge for status indicators and hover actions. */
+.app-sidebar .sidebar-row-status {
+  position: absolute;
+  right: 5px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.app-sidebar .sidebar-status-unread {
+  width: 24px;
+  display: flex;
+  justify-content: center;
+}
+.app-sidebar .sidebar-row-status .conversation-unread-marker,
+.app-sidebar .sidebar-row-status .project-unread-marker {
+  position: static;
+}
+.app-sidebar .sidebar-row-status .conversation-activity {
+  order: initial;
+  margin: 0;
+  width: 24px;
+  display: flex;
+  justify-content: center;
+}
+.app-sidebar .sidebar-row-status .conversation-background {
+  margin: 0;
+}
+.app-sidebar
+  .conversation-row:has(> .sidebar-row-status)
+  .conversation-row-title,
+.app-sidebar .project-select > span {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--sidebar-status-width, 0px) - 16px),
+    transparent calc(100% - var(--sidebar-status-width, 0px))
+  );
+}
+.app-sidebar .project-select > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+.app-sidebar .conversation-row:hover .conversation-row-title,
+.app-sidebar .conversation-row:has(:focus-visible) .conversation-row-title,
+.app-sidebar .project-row:hover .project-select > span,
+.app-sidebar .project-row:has(:focus-visible) .project-select > span {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 68px),
+    transparent calc(100% - 52px)
+  );
+}
+.app-sidebar .conversation-row:hover > .sidebar-row-status,
+.app-sidebar .conversation-row:has(:focus-visible) > .sidebar-row-status,
+.app-sidebar .project-row:hover > .sidebar-row-status,
+.app-sidebar .project-row:has(:focus-visible) > .sidebar-row-status {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Background task details remain clickable alongside row actions. */
+.app-sidebar
+  .conversation-row:has(.conversation-background)
+  > .sidebar-row-status {
+  visibility: visible;
+  pointer-events: auto;
+}
+.app-sidebar
+  .conversation-row:is(:hover, :has(:focus-visible)):has(
+    .conversation-background
+  )
+  .sidebar-status-unread,
+.app-sidebar
+  .conversation-row:is(:hover, :has(:focus-visible)):has(
+    .conversation-background
+  )
+  .conversation-activity {
+  display: none;
+}
+.app-sidebar .conversation-row:has(.conversation-background) .conversation-pin {
+  right: calc(var(--sidebar-status-width, 0px) + 5px);
+}
+.app-sidebar
+  .conversation-row:has(.conversation-background)
+  > .mu-menu-trigger {
+  right: calc(var(--sidebar-status-width, 0px) + 33px);
+}
+.app-sidebar
+  .conversation-row:has(.conversation-background):is(
+    :hover,
+    :has(:focus-visible)
+  )
+  .conversation-row-title {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--sidebar-status-width, 0px) - 68px),
+    transparent calc(100% - var(--sidebar-status-width, 0px) - 52px)
+  );
+}

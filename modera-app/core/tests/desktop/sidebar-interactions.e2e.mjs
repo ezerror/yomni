@@ -136,6 +136,23 @@ try {
     "box-shadow",
     "none",
   );
+  const statusGeometry = await row("消息操作回归").evaluate((element) => {
+    const row = element.getBoundingClientRect();
+    const status = element
+      .querySelector(".sidebar-row-status")
+      .getBoundingClientRect();
+    const title = element.querySelector(".conversation-row-title");
+    return {
+      right: row.right - status.right,
+      mask: getComputedStyle(title).maskImage,
+      width: parseFloat(
+        element.style.getPropertyValue("--sidebar-status-width"),
+      ),
+    };
+  });
+  assert.ok(Math.abs(statusGeometry.right - 5) < 1);
+  assert.ok(statusGeometry.width > 0);
+  assert.notEqual(statusGeometry.mask, "none");
   await row("消息操作回归").hover();
   await expect(
     row("消息操作回归").locator(".conversation-unread-marker"),
@@ -222,6 +239,7 @@ try {
     .locator(".project-select")
     .filter({ hasText: "测试项目" });
   await project.click();
+  await page.mouse.move(900, 200);
   await expect(page.locator(".project-unread-marker")).toBeVisible();
   await page
     .locator(".project-picker .mu-animated-sidebar-group-label")
@@ -262,6 +280,7 @@ try {
       .locator(".conversation-activity.waiting"),
   ).toBeVisible();
   await project.click();
+  await page.mouse.move(900, 200);
   await expect(page.locator(".project-unread-marker")).toBeVisible();
   await page
     .locator(".project-picker .mu-animated-sidebar-group-label")
@@ -285,6 +304,45 @@ try {
       });
   }, extra[0].id);
 
+  for (const type of ["run.started", "run.failed"]) {
+    await app.evaluate(
+      ({ BrowserWindow }, { sessionId, type }) => {
+        BrowserWindow.getAllWindows()
+          .find((window) => window.webContents.getURL().includes("/index.html"))
+          .webContents.send("runs:event", {
+            type,
+            sessionId,
+            runId: "aggregate-fixture",
+            eventSequence: 3,
+          });
+      },
+      { sessionId: extra[0].id, type },
+    );
+    await project.click();
+    await page.mouse.move(900, 200);
+    await expect(page.locator(".project-unread-marker")).toBeVisible();
+    await page
+      .locator(".project-picker .mu-animated-sidebar-group-label")
+      .click();
+    await expect(page.locator(".project-picker")).toHaveAttribute(
+      "data-unread-collapsed",
+      "true",
+    );
+    await page
+      .locator(".project-picker .mu-animated-sidebar-group-label")
+      .click();
+    await project.click();
+  }
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().includes("/index.html"))
+      .webContents.send("runs:event", {
+        type: "run.cancelled",
+        sessionId,
+        runId: "aggregate-fixture",
+        eventSequence: 4,
+      });
+  }, extra[0].id);
   await row("消息操作回归")
     .getByRole("button", { name: "消息操作回归", exact: true })
     .click();
@@ -407,6 +465,28 @@ try {
   await expect
     .poll(async () => (await sidebar.boundingBox()).width)
     .toBeGreaterThanOrEqual(220);
+  const longTitle =
+    "调整主题与未读提示样式，同时验证状态图标下方的长标题渐隐与右侧对齐";
+  await page.evaluate(
+    async ({ id, title }) => {
+      await window.modera.conversations.update(id, { title, archived: false });
+    },
+    { id, title: longTitle },
+  );
+  await page.reload();
+  const longRow = page
+    .locator(".conversation-row")
+    .filter({ hasText: longTitle })
+    .first();
+  await expect(longRow).toBeVisible();
+  await openMenu(longRow);
+  await page.getByRole("menuitem", { name: "标记为未读", exact: true }).click();
+  await page.mouse.move(900, 200);
+  await expect(longRow.locator(".sidebar-row-status")).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "long-title-status.png") });
+  await longRow.hover();
+  await expect(longRow.locator(".conversation-pin")).toHaveCSS("opacity", "1");
+  await page.screenshot({ path: join(artifacts, "long-title-actions.png") });
   assert.deepEqual(errors, []);
   console.log(
     "PASS: unread menus/persistence/background completion/ancestor indicators, hover masking, Shift cross-list batch selection/archive, resize/collapse and header icon order.",

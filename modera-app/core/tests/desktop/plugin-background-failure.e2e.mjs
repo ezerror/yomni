@@ -97,6 +97,13 @@ exports.activate = async (context) => {
     ".conversation-background.has-failures > summary",
   );
   await expect(indicator).toBeVisible();
+  const recentToggle = page
+    .locator(".conversation-list-heading .sidebar-group-toggle")
+    .filter({ hasText: "最近" });
+  await recentToggle.click();
+  await expect(recentToggle.locator(".conversation-unread-dot")).toBeVisible();
+  await recentToggle.click();
+
   await indicator.click();
   await expect(row.locator(".background-popover")).toContainText(
     "Fixture background task",

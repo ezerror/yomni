@@ -1,3 +1,5 @@
+import { useBackgroundTasks } from "../conversations/BackgroundTasks";
+import { conversationStatusIds } from "../conversations/conversation-status";
 import { SshConnectionsDialog } from "./SshConnectionsDialog";
 import { useConversationActivity } from "../conversations/useConversationActivity";
 import { useConversationUnread } from "../conversations/conversation-read-state";
@@ -55,13 +57,18 @@ export function ProjectPicker({
 }: Props): React.JSX.Element {
   const unread = useConversationUnread();
   const activity = useConversationActivity();
+  const background = useBackgroundTasks();
+  const statusIds = conversationStatusIds(
+    unread,
+    activity,
+    background.tasks,
+    background.failures,
+  );
   const unreadProjects = new Set(
     conversations
       .filter(
         (item) =>
-          (unread.has(item.id) ||
-            activity[item.id] === "waiting" ||
-            activity[item.id] === "approval") &&
+          statusIds.has(item.id) &&
           !item.archived &&
           !item.hidden &&
           !item.deletedAt,

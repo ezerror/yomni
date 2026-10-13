@@ -1,3 +1,4 @@
+import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import {
   LoaderCircle,
   MessageCircleQuestion,
@@ -103,22 +104,6 @@ export function ConversationRow({
               .filter(Boolean)
               .join(" · ")}
           >
-            {activity && (
-              <span
-                className={`conversation-activity ${activity}`}
-
-                role="status"
-                aria-label={t(`conversations.activity.${activity}`)}
-              >
-                {activity === "running" ? (
-                  <LoaderCircle size={15} />
-                ) : activity === "waiting" || activity === "approval" ? (
-                  <MessageCircleQuestion size={15} />
-                ) : (
-                  <AlertCircle size={15} />
-                )}
-              </span>
-            )}
             {!activity &&
               (item.pinned ? (
                 <Pin size={14} selected={active || selected} />
@@ -157,13 +142,6 @@ export function ConversationRow({
           </button>
         </>
       )}
-      {!selecting && !editing && (
-        <BackgroundTasks
-          tasks={background}
-          failures={backgroundFailures}
-          onDismiss={onDismissBackgroundFailure}
-        />
-      )}
     </>
   );
   const className = `conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`;
@@ -182,12 +160,44 @@ export function ConversationRow({
       items={batchItems ?? menuItems}
     >
       {content}
-      {unread && (
-        <span
-          className="conversation-unread-dot conversation-unread-marker"
-          aria-label={t("conversations.unread")}
-        />
-      )}
+      {!selecting &&
+        !editing &&
+        (activity ||
+          unread ||
+          background.length > 0 ||
+          backgroundFailures.length > 0) && (
+          <SidebarRowStatus>
+            {activity && (
+              <span
+                className={`conversation-activity ${activity}`}
+
+                role="status"
+                aria-label={t(`conversations.activity.${activity}`)}
+              >
+                {activity === "running" ? (
+                  <LoaderCircle size={15} />
+                ) : activity === "waiting" || activity === "approval" ? (
+                  <MessageCircleQuestion size={15} />
+                ) : (
+                  <AlertCircle size={15} />
+                )}
+              </span>
+            )}
+            {unread && (
+              <span className="sidebar-status-unread">
+                <span
+                  className="conversation-unread-dot conversation-unread-marker"
+                  aria-label={t("conversations.unread")}
+                />
+              </span>
+            )}
+            <BackgroundTasks
+              tasks={background}
+              failures={backgroundFailures}
+              onDismiss={onDismissBackgroundFailure}
+            />
+          </SidebarRowStatus>
+        )}
       <button
         type="button"
         className="conversation-pin"
