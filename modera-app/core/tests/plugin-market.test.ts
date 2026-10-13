@@ -52,7 +52,7 @@ function pack(version = "1.0.0", extra: Record<string, string> = {}) {
   const bytes = gzipSync(JSON.stringify({ format: 1, compatibility, files }));
   return { bytes, manifest, files };
 }
-async function setup() {
+async function setup(onRequest?: (url: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "modera-market-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   const project = join(root, "project");
@@ -77,6 +77,7 @@ async function setup() {
   const api = `https://api.github.com/repos/${repo}/releases/assets/`;
   const request = (async (input: string | URL | Request) => {
     const url = String(input);
+    await onRequest?.(url);
     if (failing) return new Response("offline", { status: 503 });
     if (url.includes("search/repositories"))
       return Response.json({ items: [] });
@@ -274,6 +275,27 @@ it("imports a selected local package over a GitHub package without inheriting it
   expect(
     (await service.config.read("example.market", null)).overrides.greeting,
   ).toBe("retained");
+});
+it("queues a local import while a GitHub catalog refresh is running", async () => {
+  const discoveryStarted = Promise.withResolvers<void>();
+  const continueDiscovery = Promise.withResolvers<void>();
+  const { root, market, service } = await setup(async (url) => {
+    if (url.includes("search/repositories")) {
+      discoveryStarted.resolve();
+      await continueDiscovery.promise;
+    }
+  });
+  const path = join(root, "queued-local.moderax");
+  await writeFile(path, pack().bytes);
+  const refreshing = market.snapshot(true);
+  await discoveryStarted.promise;
+  const importing = market.importFile(path);
+  continueDiscovery.resolve();
+  await Promise.all([refreshing, importing]);
+  expect(service.list("p").plugins[0]).toMatchObject({
+    manifest: { id: "example.market" },
+    package: { source: "local" },
+  });
 });
 it("still rejects a GitHub repository switch for an installed package", async () => {
   const { root, service, install } = await setup();

@@ -146,7 +146,7 @@ export class PluginMarket {
   private entries: PluginMarketEntry[] = [];
   private fetchedAt: string | undefined;
   private error: string | undefined;
-  private pending = false;
+  private operationTail: Promise<void> = Promise.resolve();
   private installations = new Map<string, PluginInstallProgress>();
   private githubRefresh: Promise<void> | undefined;
   constructor(
@@ -227,18 +227,16 @@ export class PluginMarket {
     };
   }
   private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
-    if (this.pending)
-      throw new HostError(
-        "CONFLICT",
-        "plugin-market",
-        "Market operation in progress",
-        true,
-      );
-    this.pending = true;
+    const previous = this.operationTail;
+    let release!: () => void;
+    this.operationTail = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
     try {
       return await operation();
     } finally {
-      this.pending = false;
+      release();
     }
   }
   private plans = new Map<
