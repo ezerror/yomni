@@ -1,4 +1,5 @@
 import { preferenceKey, readPreference } from "./preference-storage";
+import { codexThemeSeed, codexThemeColors } from "./codex-themes";
 import {
   appearancePresets,
   appearancePresetAccents,
@@ -74,6 +75,15 @@ export function themeAppearance(
     : appearancePresets.modera;
   const override =
     mode === "dark" ? preferences.darkAppearance : preferences.lightAppearance;
+  const seed = codexThemeSeed(id, mode);
+  if (seed) {
+    const colors = codexThemeColors(seed);
+    return {
+      ...appearancePresets.codex,
+      ...override,
+      colors: { ...colors, ...override?.colors },
+    };
+  }
   return (
     override ?? {
       ...preset,
@@ -96,6 +106,8 @@ export function themeAccent(
     mode === "dark" ? preferences.darkAccent : preferences.lightAccent;
   if (stored) return stored;
   const id = selectedThemeId(preferences, mode);
+  const seed = codexThemeSeed(id, mode);
+  if (seed) return seed.accent;
   return builtinThemeIds.includes(id as AppearancePreset)
     ? appearancePresetAccents[id as AppearancePreset]
     : preferences.accent;
@@ -239,9 +251,19 @@ export function pluginThemeSnapshot(
       card: color("card"),
       control: color("control"),
       ink: color("ink"),
-      muted: mode === "dark" ? "#9297a0" : "#777d87",
+      muted: codexThemeSeed(selectedThemeId(preferences, mode), mode)
+        ? codexThemeColors(
+            codexThemeSeed(selectedThemeId(preferences, mode), mode)!,
+          ).muted
+        : mode === "dark"
+          ? "#9297a0"
+          : "#777d87",
       line: color("line"),
-      soft: color("soft"),
+      soft: codexThemeSeed(selectedThemeId(preferences, mode), mode)
+        ? codexThemeColors(
+            codexThemeSeed(selectedThemeId(preferences, mode), mode)!,
+          ).soft
+        : color("soft"),
     },
   };
 }
@@ -341,14 +363,14 @@ export function readThemePreferences(): ThemePreferences {
         : {}),
       lightThemeId:
         typeof stored.lightThemeId === "string" &&
-        /^(?:modera|codex|compact|soft|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:modera|codex|compact|soft|neutral|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.lightThemeId,
         )
           ? stored.lightThemeId
           : migratedId,
       darkThemeId:
         typeof stored.darkThemeId === "string" &&
-        /^(?:modera|codex|compact|soft|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:modera|codex|compact|soft|neutral|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.darkThemeId,
         )
           ? stored.darkThemeId
@@ -459,6 +481,11 @@ export function applyThemePreferences(preferences: ThemePreferences): void {
     if (value) root.style.setProperty(key, value);
   for (const [key, value] of Object.entries(appearanceVariables(appearance)))
     root.style.setProperty(key, String(value));
+  const seed = codexThemeSeed(
+    selectedThemeId(preferences),
+    dark ? "dark" : "light",
+  );
+  if (seed) root.style.setProperty("--mu-soft", codexThemeColors(seed).soft);
   root.style.setProperty(
     "--mu-accent",
     pluginThemeSnapshot(preferences).accent,

@@ -413,7 +413,9 @@ export function AppearanceSettings({
   );
 }
 
-export function TypographySettings() {
+export function TypographySettings({
+  showLineHeight = true,
+}: { showLineHeight?: boolean } = {}) {
   const { appearance, onAppearanceChange } = useUi();
   const t = useLabel();
   const value = appearance.typography;
@@ -470,24 +472,26 @@ export function TypographySettings() {
             ["codeSize", "代码字号", "Code size", 10, 20, 1],
             ["lineHeight", "行高", "Line height", 1.2, 2, 0.025],
           ] as const
-        ).map(([key, zh, en, min, max, step]) => (
-          <FormItem key={key} label={t(zh, en)}>
-            <Input
-              label={t(zh, en)}
-              hideLabel
-              type="number"
-              min={min}
-              max={max}
-              step={step}
-              value={value[key]}
-              onChange={(raw) => {
-                const number = Number(raw);
-                if (raw && Number.isFinite(number))
-                  update({ [key]: Math.max(min, Math.min(max, number)) });
-              }}
-            />
-          </FormItem>
-        ))}
+        )
+          .filter(([key]) => showLineHeight || key !== "lineHeight")
+          .map(([key, zh, en, min, max, step]) => (
+            <FormItem key={key} label={t(zh, en)}>
+              <Input
+                label={t(zh, en)}
+                hideLabel
+                type="number"
+                min={min}
+                max={max}
+                step={step}
+                value={value[key]}
+                onChange={(raw) => {
+                  const number = Number(raw);
+                  if (raw && Number.isFinite(number))
+                    update({ [key]: Math.max(min, Math.min(max, number)) });
+                }}
+              />
+            </FormItem>
+          ))}
       </Form>
     </SettingsPanel>
   );

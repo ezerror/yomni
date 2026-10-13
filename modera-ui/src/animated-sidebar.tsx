@@ -239,7 +239,7 @@ export function AnimatedSidebarItem({
       type="button"
       aria-label={
         props["aria-label"] ??
-        (!open && typeof children === "string" ? children : undefined)
+        (typeof children === "string" ? children : undefined)
       }
       aria-current={active ? "page" : undefined}
       className={cx("mu-animated-sidebar-item", className)}

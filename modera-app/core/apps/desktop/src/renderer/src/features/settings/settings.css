@@ -25,6 +25,18 @@
 .desktop-settings-ui .settings-content-ui {
   padding: 0;
 }
+.desktop-settings-ui.mu-settings-codex .settings-content {
+  width: min(100%, 768px);
+}
+.desktop-settings-ui.mu-settings-codex .settings-content:not(.plugin-settings-content) {
+  padding: 0;
+}
+.desktop-settings-ui.mu-settings-codex .mu-settings-workspace-content {
+  padding-inline: 12px;
+}
+.desktop-settings-ui.mu-settings-codex .model-settings-view > .mu-tabs {
+  margin: 24px 24px 0;
+}
 .desktop-settings-ui .plugin-manager-content {
   scrollbar-width: none;
 }

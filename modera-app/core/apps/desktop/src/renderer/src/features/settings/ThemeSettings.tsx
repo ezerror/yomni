@@ -1,18 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TypographySettings, Button, ColorPicker, Select } from "@modera/ui";
 import {
-  AppearanceSettings,
-  TypographySettings,
-  Button,
-  ColorPicker,
-  Input,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@modera/ui";
-import {
+  Form,
+  FormItem,
   SettingsColumns,
-  SettingsDisclosure,
   SettingsPage,
   SettingsPanel,
 } from "@modera/ui/settings";
@@ -20,6 +12,7 @@ import {
   defaultThemePreferences,
   isAvailableThemePlugin,
   pluginThemeSnapshot,
+  themeAppearance,
   readThemePreferences,
   resolvedThemeMode,
   saveThemePreferences,
@@ -29,6 +22,7 @@ import {
 } from "../../app/theme";
 import { PROJECT_CHANGE_EVENT } from "../../app/project-events";
 import "./theme-settings.css";
+import { codexThemePresets } from "../../app/codex-themes";
 
 type ThemeEntry = {
   id: string;
@@ -75,7 +69,7 @@ const builtins: ThemeEntry[] = [
   },
   {
     id: "codex",
-    name: "Codex",
+    name: "Codex Classic",
     light: true,
     dark: true,
     swatches: [
@@ -133,9 +127,6 @@ export function ThemeSettings(): React.JSX.Element {
   const [preferences, setPreferences] = useState(readThemePreferences);
   const [plugins, setPlugins] = useState<ThemeEntry[]>([]);
   const [catalogReady, setCatalogReady] = useState(false);
-  const [editingMode, setEditingMode] = useState<"light" | "dark">(() =>
-    resolvedThemeMode(readThemePreferences().mode),
-  );
   useEffect(() => {
     const refresh = () => setPreferences(readThemePreferences());
     window.addEventListener(THEME_CHANGE_EVENT, refresh);
@@ -207,25 +198,45 @@ export function ThemeSettings(): React.JSX.Element {
           }),
     });
   };
-  const catalog = [...builtins, ...plugins];
-  const selected = selectedThemeId(preferences, editingMode);
-  const selectedAvailable = catalog.some(
-    (item) => item.id === selected && item[editingMode],
-  );
-  const custom =
-    editingMode === "light"
-      ? !!(
-          preferences.lightAppearance ||
-          preferences.lightAccent ||
-          preferences.lightRadiusOverride !== undefined
-        )
-      : !!(
-          preferences.darkAppearance ||
-          preferences.darkAccent ||
-          preferences.darkRadiusOverride !== undefined
-        );
+  const catalog: ThemeEntry[] = [
+    ...builtins,
+    ...Object.entries(codexThemePresets).map(([id, preset]) => ({
+      id: `codex:${id}`,
+      name: preset.label,
+      light: !!preset.light,
+      dark: !!preset.dark,
+      swatches: [
+        preset.light?.accent ?? preset.dark!.accent,
+        preset.light?.surface ?? preset.dark!.surface,
+        preset.dark?.surface ?? preset.light!.surface,
+        preset.light?.surface ?? preset.dark!.surface,
+        preset.dark?.surface ?? preset.light!.surface,
+        preset.light?.ink ?? preset.dark!.ink,
+        preset.dark?.ink ?? preset.light!.ink,
+        preset.dark?.accent ?? preset.light!.accent,
+      ],
+      source: "built-in" as const,
+    })),
+    ...plugins,
+  ];
   const activeMode = resolvedThemeMode(preferences.mode);
   const accent = pluginThemeSnapshot(preferences).accent;
+  const appearance = themeAppearance(preferences);
+  const colors = pluginThemeSnapshot(preferences).colors;
+  const updateColor = (
+    key: "background" | "surface" | "text",
+    value: string,
+  ) => {
+    const next = {
+      ...appearance,
+      colors: { ...appearance.colors, [key]: value },
+    };
+    update(
+      activeMode === "light"
+        ? { lightAppearance: next }
+        : { darkAppearance: next },
+    );
+  };
   return (
     <SettingsPage
       title={t("theme.title")}
@@ -245,256 +256,141 @@ export function ThemeSettings(): React.JSX.Element {
     >
       <SettingsColumns columns={1} className="theme-settings-stack">
         <SettingsPanel
-          title={label("显示模式", "Display mode")}
+          title={label("外观", "Appearance")}
           variant="preferences"
         >
-          <p className="theme-settings-hint">
-            {label(
-              "跟随系统时，自动使用你分别选定的浅色与深色主题。",
-              "System mode automatically uses your separately chosen light and dark themes.",
-            )}
-          </p>
-          <Tabs
-            variant="segment"
-            value={preferences.mode}
-            onValueChange={(value) => {
-              const mode = value as ThemePreferences["mode"];
-              update({ mode });
-              if (mode !== "system") setEditingMode(mode);
-            }}
-          >
-            <TabsList aria-label={label("显示模式", "Display mode")}>
-              <TabsTrigger value="system">{t("theme.mode.system")}</TabsTrigger>
-              <TabsTrigger value="light">{t("theme.mode.light")}</TabsTrigger>
-              <TabsTrigger value="dark">{t("theme.mode.dark")}</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </SettingsPanel>
-        <SettingsPanel
-          title={label("主题搭配", "Theme pairing")}
-          description={label(
-            "内置与插件主题统一选择，浅色和深色分别保存。",
-            "Choose built-in and plugin themes together; light and dark are saved separately.",
-          )}
-        >
-          <div
-            className="theme-mode-tabs"
-            role="group"
-            aria-label={label("选择要配置的主题", "Choose theme to configure")}
-          >
-            <button
-              type="button"
-              aria-pressed={editingMode === "light"}
-              onClick={() => setEditingMode("light")}
-            >
-              {label("浅色主题", "Light theme")}
-            </button>
-            <button
-              type="button"
-              aria-pressed={editingMode === "dark"}
-              onClick={() => setEditingMode("dark")}
-            >
-              {label("深色主题", "Dark theme")}
-            </button>
-          </div>
-          {catalogReady && !selectedAvailable && (
-            <p className="theme-settings-fallback" role="status">
-              {label(
-                "所选插件主题当前不可用，已临时使用 Modera；重新启用后会恢复。",
-                "The selected plugin theme is unavailable. Modera is active until it returns.",
-              )}
-            </p>
-          )}
-          <div
-            className="theme-card-grid"
-            role="group"
-            aria-label={
-              editingMode === "light"
-                ? label("浅色主题", "Light themes")
-                : label("深色主题", "Dark themes")
-            }
-          >
-            {catalog
-              .filter((item) => item[editingMode])
-              .map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="theme-card"
-                  aria-pressed={selected === item.id}
-                  onClick={() => choose(editingMode, item.id)}
+          <Form>
+            <FormItem variant="inline" label={label("显示模式", "Mode")}>
+              <Select
+                label={label("显示模式", "Mode")}
+                width="compact"
+                value={preferences.mode}
+                options={[
+                  { value: "system", label: t("theme.mode.system") },
+                  { value: "light", label: t("theme.mode.light") },
+                  { value: "dark", label: t("theme.mode.dark") },
+                ]}
+                onValueChange={(value) =>
+                  update({ mode: value as ThemePreferences["mode"] })
+                }
+              />
+            </FormItem>
+            {(["light", "dark"] as const).map((mode) => {
+              const selected = selectedThemeId(preferences, mode);
+              const available = catalog.filter((item) => item[mode]);
+              const unavailable =
+                catalogReady && !available.some((item) => item.id === selected);
+              const name =
+                mode === "light"
+                  ? label("浅色主题", "Light theme")
+                  : label("深色主题", "Dark theme");
+              return (
+                <FormItem
+                  key={mode}
+                  variant="inline"
+                  label={name}
+                  {...(unavailable
+                    ? {
+                        description: label(
+                          "所选主题暂不可用，恢复可用后会自动启用。",
+                          "The selected theme will resume when it becomes available.",
+                        ),
+                      }
+                    : {})}
                 >
-                  <span
-                    className="theme-card-preview"
-                    data-mode={editingMode}
-                    style={{
-                      background:
-                        editingMode === "light"
-                          ? item.swatches[1]
-                          : item.swatches[2],
-                      color:
-                        editingMode === "light"
-                          ? item.swatches[5]
-                          : item.swatches[6],
-                    }}
-                  >
-                    <i
-                      style={{
-                        background:
-                          editingMode === "light"
-                            ? item.swatches[0]
-                            : item.swatches[7],
-                      }}
-                    />
-                    <span
-                      style={{
-                        background:
-                          editingMode === "light"
-                            ? item.swatches[3]
-                            : item.swatches[4],
-                      }}
-                    />
-                    <span
-                      style={{
-                        background:
-                          editingMode === "light"
-                            ? item.swatches[3]
-                            : item.swatches[4],
-                      }}
-                    />
-                  </span>
-                  <span className="theme-card-name">
-                    {item.source === "built-in"
-                      ? ((
-                          {
-                            neutral: label("白灰", "White gray"),
-                            compact: label("石墨紧凑", "Graphite"),
-                            soft: label("暖色柔和", "Warm soft"),
-                          } as Record<string, string>
-                        )[item.id] ?? item.name)
-                      : item.name}
-                  </span>
-                  <small>
-                    {item.source === "plugin"
-                      ? label("插件", "Plugin")
-                      : label("内置", "Built-in")}
-                  </small>
-                </button>
-              ))}
-          </div>
+                  <Select
+                    label={name}
+                    width="compact"
+                    value={selected}
+                    options={[
+                      ...(unavailable
+                        ? [
+                            {
+                              value: selected,
+                              label: label("主题暂不可用", "Theme unavailable"),
+                              disabled: true,
+                            },
+                          ]
+                        : []),
+                      ...available.map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                        ...(item.source === "plugin"
+                          ? { description: label("插件", "Plugin") }
+                          : {}),
+                        icon: (
+                          <span className="theme-palette-swatch">
+                            {[
+                              item.swatches[mode === "light" ? 1 : 2],
+                              item.swatches[mode === "light" ? 5 : 6],
+                              item.swatches[mode === "light" ? 0 : 7],
+                            ].map((color, index) => (
+                              <i key={index} style={{ background: color }} />
+                            ))}
+                          </span>
+                        ),
+                      })),
+                    ]}
+                    onValueChange={(id) => choose(mode, id)}
+                  />
+                </FormItem>
+              );
+            })}
+          </Form>
         </SettingsPanel>
-        <SettingsDisclosure
-          title={label(
-            `高级设置${custom ? " · 已自定义" : ""}`,
-            `Advanced settings${custom ? " · Customized" : ""}`,
-          )}
-          description={label(
-            "色彩、组件、布局、排版与动态效果",
-            "Colors, components, layout, typography and motion",
-          )}
-        >
-          <p className="theme-settings-hint">
-            {label(
-              `当前修改${activeMode === "light" ? "浅色" : "深色"}主题。切换显示模式后可修改另一套。`,
-              `Editing the active ${activeMode} theme. Change display mode to edit the other.`,
-            )}
-          </p>
-          <div className="theme-advanced-row">
-            <span>{label("主题色", "Accent color")}</span>
-            <ColorPicker
-              label={label("主题色", "Accent color")}
-              value={accent}
-              onChange={(value) =>
-                update(
-                  activeMode === "light"
-                    ? { lightAccent: value }
-                    : { darkAccent: value },
-                )
-              }
-            />
+        <SettingsPanel title={label("颜色", "Colors")} variant="preferences">
+          <Form>
+            <FormItem variant="inline" label={label("强调色", "Accent")}>
+              <ColorPicker
+                label={label("强调色", "Accent")}
+                value={accent}
+                onChange={(value) =>
+                  update(
+                    activeMode === "light"
+                      ? { lightAccent: value }
+                      : { darkAccent: value },
+                  )
+                }
+              />
+            </FormItem>
+            <FormItem variant="inline" label={label("背景色", "Background")}>
+              <ColorPicker
+                label={label("背景色", "Background")}
+                value={colors.page ?? "#ffffff"}
+                onChange={(value) => updateColor("background", value)}
+              />
+            </FormItem>
+            <FormItem variant="inline" label={label("文字色", "Foreground")}>
+              <ColorPicker
+                label={label("文字色", "Foreground")}
+                value={colors.ink ?? "#191b20"}
+                onChange={(value) => updateColor("text", value)}
+              />
+            </FormItem>
+          </Form>
+          <div className="theme-color-reset">
             <Button
               variant="quiet"
               size="small"
               onClick={() =>
                 update(
                   activeMode === "light"
-                    ? { lightAccent: undefined }
-                    : { darkAccent: undefined },
+                    ? {
+                        lightAppearance: { ...appearance, colors: {} },
+                        lightAccent: undefined,
+                      }
+                    : {
+                        darkAppearance: { ...appearance, colors: {} },
+                        darkAccent: undefined,
+                      },
                 )
               }
             >
-              {label("使用主题默认值", "Use theme default")}
+              {label("恢复主题默认颜色", "Reset theme colors")}
             </Button>
           </div>
-          {selectedThemeId(preferences, activeMode).startsWith("plugin:") && (
-            <div className="theme-advanced-row">
-              <Input
-                label={label("主题圆角", "Theme radius")}
-                type="number"
-                min={0}
-                max={24}
-                unit="px"
-                value={
-                  pluginThemeSnapshot(preferences).components?.radius ?? 10
-                }
-                onChange={(raw) => {
-                  if (raw !== "")
-                    update(
-                      activeMode === "light"
-                        ? {
-                            lightRadiusOverride: Math.max(
-                              0,
-                              Math.min(24, Number(raw)),
-                            ),
-                          }
-                        : {
-                            darkRadiusOverride: Math.max(
-                              0,
-                              Math.min(24, Number(raw)),
-                            ),
-                          },
-                    );
-                }}
-              />
-              <Button
-                variant="quiet"
-                size="small"
-                onClick={() =>
-                  update(
-                    activeMode === "light"
-                      ? { lightRadiusOverride: undefined }
-                      : { darkRadiusOverride: undefined },
-                  )
-                }
-              >
-                {label("使用主题默认值", "Use theme default")}
-              </Button>
-            </div>
-          )}
-          <AppearanceSettings showPresets={false} />
-          <TypographySettings />
-          <Button
-            variant="outline"
-            size="small"
-            onClick={() =>
-              update(
-                activeMode === "light"
-                  ? {
-                      lightAppearance: undefined,
-                      lightAccent: undefined,
-                      lightRadiusOverride: undefined,
-                    }
-                  : {
-                      darkAppearance: undefined,
-                      darkAccent: undefined,
-                      darkRadiusOverride: undefined,
-                    },
-              )
-            }
-          >
-            {label("重置当前主题微调", "Reset current theme overrides")}
-          </Button>
-        </SettingsDisclosure>
+        </SettingsPanel>
+        <TypographySettings showLineHeight={false} />
       </SettingsColumns>
     </SettingsPage>
   );

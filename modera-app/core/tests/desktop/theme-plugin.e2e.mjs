@@ -32,10 +32,11 @@ try {
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
-  const card = page
-    .locator(".theme-card")
-    .filter({ hasText: "Starlight Theme" });
-  await card.click();
+  const select = async (name, option) => {
+    await page.getByRole("combobox", { name, exact: true }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  await select("浅色主题", "Starlight Theme");
   await expect
     .poll(() =>
       page
@@ -59,9 +60,8 @@ try {
         ),
     )
     .toBe("4px");
-  await page.locator(".theme-mode-tabs button").nth(1).click();
-  await card.click();
-  await page.locator('.theme-settings-stack [role="tab"]').nth(2).click();
+  await select("深色主题", "Starlight Theme");
+  await select("显示模式", "深色");
   await expect
     .poll(() =>
       page
@@ -74,10 +74,9 @@ try {
         ),
     )
     .toBe("#171c25");
-  await page.locator('.theme-settings-stack [role="tab"]').nth(1).click();
-  await page.getByRole("button", { name: "浅色主题", exact: true }).click();
-  await page.locator(".theme-card").filter({ hasText: "Modera" }).click();
-  await page.locator('.theme-settings-stack [role="tab"]').nth(2).click();
+  await select("显示模式", "浅色");
+  await select("浅色主题", "Modera");
+  await select("显示模式", "深色");
   await expect
     .poll(() =>
       page
@@ -96,7 +95,7 @@ try {
   expect(selected.lightThemeId).toBe("modera");
   expect(selected.darkThemeId).toBe("plugin:modera.starlight-theme");
   await page.emulateMedia({ colorScheme: "light" });
-  await page.locator('.theme-settings-stack [role="tab"]').nth(0).click();
+  await select("显示模式", "跟随系统");
   await expect
     .poll(() =>
       page
@@ -161,7 +160,12 @@ try {
     )
     .toBe("");
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
-  await expect(page.locator(".theme-settings-fallback")).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "深色主题", exact: true }),
+  ).toContainText("主题暂不可用");
+  await expect(
+    page.getByText("所选主题暂不可用，恢复可用后会自动启用。", { exact: true }),
+  ).toBeVisible();
   console.log(
     "PASS: unified light/dark theme selection and disabled-plugin fallback",
   );

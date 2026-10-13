@@ -233,7 +233,7 @@ app.whenReady().then(async () => {
       ? await unpackBundledPlugins(
           packageRoot,
           join(dataPath, "bundled-plugins"),
-          app.getVersion(),
+          app.isPackaged ? app.getVersion() : product.version,
           bundledIds,
         )
       : selectedPluginRoot;

@@ -1,0 +1,321 @@
+/* Optional settings skin. Mirrors the shipped Codex section/group/row hierarchy. */
+.mu-scope.mu-settings-codex {
+  --mu-settings-content-width: 768px;
+  --mu-settings-control-width: 192px;
+  --mu-settings-divider: color-mix(in srgb, var(--mu-ink) 12%, var(--mu-page));
+}
+.mu-scope.mu-settings-codex .mu-settings-workspace {
+  border-radius: 8px;
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-settings-workspace-topbar {
+  height: 44px;
+  padding-inline: 18px;
+  border-bottom: 0;
+}
+.mu-scope.mu-settings-codex .mu-settings-workspace-topbar strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.mu-scope.mu-settings-codex .mu-settings-workspace-topbar button {
+  width: 36px;
+  height: 36px;
+}
+.mu-scope.mu-settings-codex .mu-animated-sidebar {
+  width: 208px !important;
+  border: 0;
+  background: var(--mu-page);
+}
+.mu-scope.mu-settings-codex .mu-animated-sidebar-content {
+  padding: 20px 12px;
+  gap: 2px;
+}
+.mu-scope.mu-settings-codex .mu-animated-sidebar-item {
+  min-height: 36px;
+  padding: 7px 10px;
+  gap: 9px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .mu-animated-sidebar-item-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.mu-scope.mu-settings-codex .mu-animated-sidebar-item[aria-current="page"] {
+  color: var(--mu-ink);
+  font-weight: 500;
+}
+.mu-scope.mu-settings-codex .mu-animated-sidebar-active {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--mu-ink) 6%, var(--mu-page));
+}
+.mu-scope.mu-settings-codex .mu-settings-page {
+  width: 100%;
+  max-width: var(--mu-settings-content-width);
+  margin-inline: auto;
+  padding: 24px 24px 64px;
+}
+.mu-scope.mu-settings-codex .mu-settings-heading {
+  margin-bottom: 28px;
+  gap: 16px;
+  align-items: flex-start;
+}
+.mu-scope.mu-settings-codex .mu-settings-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: -0.3px;
+}
+.mu-scope.mu-settings-codex .mu-settings-heading p {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--mu-muted);
+}
+.mu-scope.mu-settings-codex .mu-settings-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel {
+  padding: 0;
+  margin: 0 0 28px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+.mu-scope.mu-settings-codex .mu-settings-columns > .mu-settings-panel {
+  margin: 0;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel > h2 {
+  padding: 0;
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--mu-ink);
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-body {
+  padding: 0;
+  border: 1px solid var(--mu-settings-divider);
+  border-radius: 16px;
+  background: transparent;
+  overflow: visible;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-description {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-body > .settings-description {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-body > .settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--mu-settings-divider);
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-body > .mu-action-tile {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--mu-settings-divider);
+  border-radius: 0 0 16px 16px;
+  box-shadow: none;
+  background: transparent;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  gap: 24px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form-item + .mu-form-item {
+  border-top: 1px solid var(--mu-settings-divider);
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-copy {
+  flex: 1;
+  min-width: 0;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-copy strong {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-copy small {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 58%;
+  width: var(--mu-settings-control-width);
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .mu-form-item-control
+  > .mu-field {
+  width: 100%;
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .mu-form-item-control
+  > .mu-field
+  > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-select-trigger,
+.mu-scope.mu-settings-codex .mu-color-picker-trigger {
+  min-height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-select-trigger {
+  width: 100%;
+  min-width: 0;
+}
+.mu-scope.mu-settings-codex .mu-select-content {
+  border-radius: 10px;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--mu-ink) 12%, transparent);
+}
+.mu-scope.mu-settings-codex .mu-select-item {
+  min-height: 32px;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-input {
+  min-height: 32px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-button {
+  min-height: 32px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: none;
+}
+.mu-scope.mu-settings-codex .mu-settings-disclosure {
+  margin-top: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.mu-scope.mu-settings-codex .mu-settings-disclosure > summary {
+  padding: 8px 0;
+  font-size: 14px;
+}
+.mu-scope.mu-settings-codex .mu-settings-disclosure-body {
+  padding: 12px 0;
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  > .mu-settings-columns
+  + .mu-settings-panel {
+  margin-top: 28px;
+}
+.mu-scope.mu-settings-codex
+  .mu-animated-sidebar-provider[data-sidebar-state="collapsed"]
+  .mu-animated-sidebar {
+  width: 64px !important;
+}
+@media (max-width: 760px) {
+  .mu-scope.mu-settings-codex .mu-settings-page {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 620px) {
+  .mu-scope.mu-settings-codex .mu-animated-sidebar {
+    width: 64px !important;
+  }
+  .mu-scope.mu-settings-codex .mu-animated-sidebar-content {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 520px) {
+  .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-control {
+    max-width: none;
+    width: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .mu-scope.mu-settings-codex .mu-select-item,
+  .mu-scope.mu-settings-codex .mu-settings-page .mu-select-trigger,
+  .mu-scope.mu-settings-codex .mu-color-picker-trigger,
+  .mu-scope.mu-settings-codex .mu-settings-page .mu-button,
+  .mu-scope.mu-settings-codex .mu-settings-workspace-topbar button,
+  .mu-scope.mu-settings-codex .mu-animated-sidebar-item {
+    min-height: 44px;
+  }
+}
+
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .settings-path-row
+  .mu-form-item-control {
+  width: 340px;
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .mu-form-item-control
+  > .mu-field-row {
+  width: 100%;
+  align-items: center;
+}
+.mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.mu-scope.mu-settings-codex
+  .mu-settings-page
+  .mu-form-item-stacked
+  .mu-form-item-control {
+  max-width: none;
+  width: 100%;
+}
+@media (max-width: 520px) {
+  .mu-scope.mu-settings-codex
+    .mu-settings-page
+    .settings-path-row
+    .mu-form-item-control {
+    width: 100%;
+  }
+}

@@ -44,7 +44,11 @@ try {
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
-  await page.locator(".theme-card").filter({ hasText: "Glass Theme" }).click();
+  const select = async (name, option) => {
+    await page.getByRole("combobox", { name, exact: true }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  await select("浅色主题", "Glass Theme");
   await expect
     .poll(() => page.locator("html").getAttribute("data-modera-glass"))
     .toBe("on");
@@ -90,20 +94,16 @@ try {
   await page.screenshot({ path: join(data, "glass-chat-light.png") });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
-  await page
-    .locator(".theme-card")
-    .filter({ hasText: "Modera" })
-    .first()
-    .click();
+  await select("浅色主题", "Modera");
   await expect
     .poll(() => page.locator("html").getAttribute("data-modera-glass"))
     .toBeNull();
-  await page.locator(".theme-card").filter({ hasText: "Glass Theme" }).click();
+  await select("浅色主题", "Glass Theme");
   await expect
     .poll(() => page.locator("html").getAttribute("data-modera-glass"))
     .toBe("on");
-  await page.locator('.theme-settings-stack [role="tab"]').nth(2).click();
-  await page.locator(".theme-card").filter({ hasText: "Glass Theme" }).click();
+  await select("显示模式", "深色");
+  await select("深色主题", "Glass Theme");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect
     .poll(() => page.locator("html").getAttribute("data-modera-glass"))

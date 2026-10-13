@@ -208,7 +208,7 @@ export function SettingsPage({
     <UiProvider
       theme={uiTheme}
       locale={zh ? "zh-CN" : "en"}
-      className="desktop-settings-ui"
+      className="desktop-settings-ui mu-settings-codex"
     >
       <style>{hostSettingsStyle}</style>
       <SettingsWorkspace

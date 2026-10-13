@@ -5,11 +5,11 @@
       "id": "modera.browser",
       "version": "0.1.1",
       "directory": "browser",
-      "package": "modera.browser-0.1.1-6bdffe00685b.moderax",
-      "sha256": "6bdffe00685bb1b4434d7aca38fd712ad5067106188ba446d34a162ac0d393a1",
+      "package": "modera.browser-0.1.1-1a57ab521931.moderax",
+      "sha256": "1a57ab521931ff9e0ec5e5e982085fff3ad19eb216fe5c58e270f7725a44652b",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-browser.git",
-        "commit": "5f4fea306353965e05b0ec897264e74576b7b8f8",
+        "commit": "0ef56dbf824b2118ffbacc2cf7145cd7a397c5b7",
         "dirty": false
       }
     },
@@ -173,11 +173,11 @@
       "id": "modera.terminal",
       "version": "0.8.2",
       "directory": "terminal",
-      "package": "modera.terminal-0.8.2-2a48344da206.moderax",
-      "sha256": "2a48344da20686706602d8469d3576cfac2b0386bb8fc1363cc033126204ed72",
+      "package": "modera.terminal-0.8.2-ee77c7d9030e.moderax",
+      "sha256": "ee77c7d9030eafd4904c72c16896ebbe7c99d37953566486e48018d4536173f4",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-terminal.git",
-        "commit": "2897e683cac336dc247ac24a7dbd8710ef82384f",
+        "commit": "043d246dbfde5846b5706f495de4aef0fa80917f",
         "dirty": false
       }
     },
@@ -221,11 +221,11 @@
       "id": "modera.websearch",
       "version": "0.1.1",
       "directory": "websearch",
-      "package": "modera.websearch-0.1.1-fe02569a1970.moderax",
-      "sha256": "fe02569a197003bd2d80c2880f3c66c6e9818c66ecd7f28942bd974756fcbe5c",
+      "package": "modera.websearch-0.1.1-4e0c4c15f3f4.moderax",
+      "sha256": "4e0c4c15f3f4fef27d98ae226d7ef6d8cf4f0227a9e59468d15acdc8a5c8795b",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-websearch.git",
-        "commit": "09c9ca29cdcbc83f791681e658cda598bfbc9df8",
+        "commit": "b72b515ed2a6273ff98c003744b77cfb87926ec3",
         "dirty": false
       }
     }
