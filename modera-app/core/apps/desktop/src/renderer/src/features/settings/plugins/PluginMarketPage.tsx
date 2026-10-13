@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
+  operationErrorDetail,
   type PluginMarketSnapshot,
   type PluginMarketEntry,
   type PluginPackageRecord,
@@ -419,7 +420,7 @@ export function PluginMarketPage({
         ))}
       {(failure || error || catalog?.error) && (
         <DialogNotice tone="error">
-          {(failure || error) ||
+          {(failure || error ? operationErrorDetail(failure || error) : "") ||
             (zh
               ? "部分插件仓库暂时无法访问，请刷新目录重试。已有插件仍可使用。"
               : "Some plugin repositories are unavailable. Refresh to retry. Installed plugins remain available.")}
@@ -503,7 +504,7 @@ export function PluginMarketPage({
         </Form>
         {error && (
           <DialogNotice tone="error">
-            {error}
+            {operationErrorDetail(error)}
           </DialogNotice>
         )}
       </Dialog>

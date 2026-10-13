@@ -52,6 +52,38 @@ function pack(version = "1.0.0", extra: Record<string, string> = {}) {
   const bytes = gzipSync(JSON.stringify({ format: 1, compatibility, files }));
   return { bytes, manifest, files };
 }
+it.each([
+  [{ permissions: ["desktop.future"] }, "desktop.future"],
+  [{ apiVersion: 99 }, "apiVersion"],
+  [{ extensions: ["future.surface"] }, "future.surface"],
+  [{ requiresHost: { "context.future": 1 } }, "context.future"],
+  [{ requiresHost: { "plugin.api": 99 } }, "plugin.api@99"],
+])(
+  "explains unsupported plugin contracts before installation: %j",
+  (patch, detail) => {
+    const { manifest } = pack();
+    const bytes = pack("1.0.0", {
+      "plugin.json": Buffer.from(
+        JSON.stringify({ ...manifest, ...patch }),
+      ).toString("base64"),
+    }).bytes;
+    expect(() => decodePackage(bytes)).toThrow("插件与当前 Modera 不兼容");
+    expect(() => decodePackage(bytes)).toThrow("重新启动");
+    expect(() => decodePackage(bytes)).toThrow(detail);
+    expect(() => decodePackage(bytes)).not.toThrow("invalid_enum_value");
+  },
+);
+
+it("reports malformed manifests separately from unsupported host contracts", () => {
+  const { manifest } = pack();
+  const bytes = pack("1.0.0", {
+    "plugin.json": Buffer.from(
+      JSON.stringify({ ...manifest, permissions: 42 }),
+    ).toString("base64"),
+  }).bytes;
+  expect(() => decodePackage(bytes)).toThrow("插件清单格式无效");
+  expect(() => decodePackage(bytes)).not.toThrow("升级");
+});
 async function setup(onRequest?: (url: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "modera-market-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));

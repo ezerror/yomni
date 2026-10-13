@@ -385,7 +385,35 @@ const manifestSchema = z.object({
 });
 
 export function parsePluginManifest(input: unknown): PluginManifest {
-  const parsed = manifestSchema.parse(input) as PluginManifest;
+  const result = manifestSchema.safeParse(input);
+  if (!result.success) {
+    // Future contract declarations must still be rejected, but should not leak
+    // Zod's enum inventory to someone installing a newer plugin on an older host.
+    const unsupported = result.error.issues.filter(
+      (issue) =>
+        (issue.code === "invalid_enum_value" &&
+          (["permissions", "extensions", "contributions"].includes(
+            String(issue.path[0]),
+          ) ||
+            issue.path.includes("requiredPermissions"))) ||
+        (issue.code === "invalid_literal" && issue.path[0] === "apiVersion"),
+    );
+    if (unsupported.length) {
+      const details = unsupported.map((issue) => {
+        const received = "received" in issue ? issue.received : undefined;
+        return `${issue.path.join(".")}: ${String(received).slice(0, 120)}`;
+      });
+      throw new Error(
+        `插件与当前 Modera 不兼容：当前宿主不支持以下声明：${details.join("；")}。请升级 Modera 后重试；如果刚刚更新过，请完全退出并重新启动。若最新版仍不支持，请联系插件作者检查兼容性声明。`,
+      );
+    }
+    throw new Error(
+      `插件清单格式无效，请联系插件作者修复：${result.error.issues
+        .map((issue) => issue.path.join(".") || "plugin.json")
+        .join("、")}。`,
+    );
+  }
+  const parsed = result.data as PluginManifest;
   if (parsed.hostInjection) {
     if (!parsed.permissions.includes("host.inject"))
       throw new Error("Host injection requires host.inject permission");

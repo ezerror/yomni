@@ -93,7 +93,10 @@ export function decodePackage(bytes: Buffer) {
     JSON.parse(files["plugin.json"].toString("utf8")),
   );
   const issues = hostCompatibilityIssues(manifest);
-  if (issues.length) throw new Error(issues.join("; "));
+  if (issues.length)
+    throw new Error(
+      `插件与当前 Modera 不兼容：缺少插件要求的宿主能力。请升级 Modera 后重试；如果刚刚更新过，请完全退出并重新启动。详情：${issues.join("; ")}`,
+    );
   if (
     manifest.kind === "skill" ||
     !manifest.main.endsWith(".cjs") ||

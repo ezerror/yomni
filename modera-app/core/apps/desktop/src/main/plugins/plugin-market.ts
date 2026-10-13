@@ -629,7 +629,7 @@ export class PluginMarket {
       throw new HostError(
         "INVALID_STATE",
         "plugin-market",
-        "Plugin package is incompatible with this application",
+        `插件与当前 Modera 不兼容：插件要求宿主版本 ${value.compatibility.minHostVersion}–${value.compatibility.maxHostVersion}，当前为 ${this.hostVersion}；支持平台：${value.compatibility.platforms.join("、")}，当前为 ${process.platform}-${process.arch}。请安装匹配的插件版本或升级 Modera；如果刚刚更新过，请完全退出并重新启动。`,
         false,
       );
     if (
