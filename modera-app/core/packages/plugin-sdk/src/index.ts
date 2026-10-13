@@ -168,3 +168,10 @@ export type {
   NotificationInteraction,
   NotificationActionValues,
 } from "@modera/contracts";
+
+export type {
+  PluginDesktopActivity,
+  PluginDesktopWindowOptions,
+  PluginDesktopWindow,
+  PluginDesktopWindowsApi,
+} from "@modera/contracts";

@@ -1,6 +1,9 @@
 import type { PluginManifest } from "./plugins";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "permission.desktop.windows": 1,
+  "context.desktopWindows": 1,
+  "context.desktopWindows.open": 1,
   "plugin.api": 1,
   "permission.host.inject": 1,
   "permission.prompts.read": 1,
@@ -154,6 +157,7 @@ export const HOST_CAPABILITY_TYPES: Readonly<
 > = {
   AgentPluginContext: ["context"],
   PluginContext: ["context"],
+  PluginDesktopWindowsApi: ["context.desktopWindows"],
   PluginNotificationsApi: ["context.notifications"],
   PluginSchedulingApi: ["context.scheduling"],
   PluginRevisionsApi: ["context.revisions"],
@@ -171,6 +175,9 @@ export const HOST_CAPABILITY_TYPES: Readonly<
 export const HOST_CAPABILITY_RELEASES: Readonly<
   Record<string, Readonly<Record<number, string>>>
 > = {
+  "permission.desktop.windows": { "1": "0.1.0" },
+  "context.desktopWindows": { "1": "0.1.0" },
+  "context.desktopWindows.open": { "1": "0.1.0" },
   "plugin.api": {
     "1": "0.1.0",
   },

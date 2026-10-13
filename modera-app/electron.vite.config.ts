@@ -19,6 +19,9 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve("core/apps/desktop/src/preload/index.ts"),
+          "desktop-window": resolve(
+            "core/apps/desktop/src/preload/desktop-window.ts",
+          ),
           "plugin-frontend": resolve(
             "core/apps/desktop/src/preload/plugin-frontend.ts",
           ),

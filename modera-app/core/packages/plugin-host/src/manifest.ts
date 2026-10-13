@@ -4,6 +4,7 @@ import { serviceOwner } from "./service-registry";
 import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
 
 const permissionSchema = z.enum([
+  "desktop.windows",
   "host.inject",
   "prompts.read",
   "prompts.write",

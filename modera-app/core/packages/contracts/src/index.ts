@@ -44,3 +44,10 @@ export * from "./tool-hooks";
 
 export type { SshProfileInput, SshProfile, SshApi } from "./ssh";
 export * from "./host-capabilities";
+
+export type {
+  PluginDesktopActivity,
+  PluginDesktopWindowOptions,
+  PluginDesktopWindow,
+  PluginDesktopWindowsApi,
+} from "./plugin-desktop-windows";

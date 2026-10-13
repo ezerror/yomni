@@ -234,6 +234,7 @@ export const zhCN = {
   "trust.network.fetch": "访问网络",
   "trust.storage.read": "读取插件存储",
   "trust.storage.write": "写入插件存储",
+  "trust.desktop.windows": "显示桌面悬浮窗口",
   "trust.notifications.show": "显示系统通知",
   "trust.runs.schedule": "定时启动对话任务",
   "trust.runs.delegate": "启动和管理子智能体与子智能体会话",

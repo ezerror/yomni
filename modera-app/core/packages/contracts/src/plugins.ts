@@ -5,6 +5,7 @@ import type {
 export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
+  | "desktop.windows"
   | "host.inject"
   | "prompts.read"
   | "prompts.write"
@@ -498,6 +499,7 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  readonly desktopWindows?: import("./plugin-desktop-windows").PluginDesktopWindowsApi;
   /** Long-lived resources in a project must use this revocable signal. Call after activation. */
   scopeSignal?(projectId?: string): AbortSignal;
   readonly notifications?: import("./plugin-notifications").PluginNotificationsApi;

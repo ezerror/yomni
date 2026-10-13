@@ -1,5 +1,6 @@
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
+import { desktopWindowsExtension } from "./desktop-windows-extension";
 import { notificationExtension } from "./notification-extension";
 import { schedulingExtension } from "./scheduling-extension";
 import { delegationExtension } from "./delegation-extension";
@@ -119,6 +120,7 @@ export interface PluginServiceOptions {
 
 export class PluginService {
   configurationReady?: () => Promise<void>;
+  desktopWindows?: import("../desktop-windows/desktop-window-service").DesktopWindowService;
   notifications?: import("../notifications/notification-service").NotificationService;
   private readonly development = new Map<
     string,
@@ -780,6 +782,10 @@ export class PluginService {
       }),
       [
         delegationExtension(() => this.delegation),
+        desktopWindowsExtension(
+          (id) => this.runtime.available(id),
+          () => this.desktopWindows,
+        ),
         notificationExtension(
           (id, projectId) => this.runtime.available(id, projectId),
           () => this.notifications,

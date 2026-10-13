@@ -87,6 +87,7 @@ import { ToolSettingsService } from "./tools/tool-settings-service";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRemovalService } from "./services/project-removal-service";
 import { registerProjectIpc } from "./ipc/register-project-ipc";
+import { DesktopWindowService } from "./desktop-windows/desktop-window-service";
 import { PluginService } from "./plugins/plugin-service";
 import { registerPluginIpc } from "./ipc/register-plugin-ipc";
 import { registerPluginUiIpc } from "./ipc/register-plugin-ui-ipc";
@@ -162,6 +163,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const mainWindows = new Set<BrowserWindow>();
+let desktopWindows: DesktopWindowService | undefined;
 let desktopShell: DesktopShell | undefined;
 let pendingShellArgs: string[] | undefined;
 const primaryInstance = !!process.env.MODERA_TEST_DATA || app.requestSingleInstanceLock();
@@ -193,7 +195,10 @@ function createWindow(): BrowserWindow {
 
   mainWindows.add(window);
   desktopShell?.attach(window);
-  window.once("closed", () => mainWindows.delete(window));
+  window.once("closed", () => {
+    mainWindows.delete(window);
+    if (mainWindows.size === 0) desktopWindows?.closeAll();
+  });
   window.once("ready-to-show", () => window.show());
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
@@ -479,6 +484,8 @@ app.whenReady().then(async () => {
   toolSettings.useConfiguration(plugins.config);
   await toolSettings.initialize();
   plugins.notifications = notifications;
+  desktopWindows = new DesktopWindowService();
+  plugins.desktopWindows = desktopWindows;
   const market = new PluginMarket(
     join(dataPath, "plugin-market"),
     plugins,
@@ -844,6 +851,7 @@ app.whenReady().then(async () => {
     if (closing) return;
     closing = true;
     runs.cancelAll();
+    desktopWindows?.dispose();
     surfaces.disposeAll();
     terminals.dispose();
     approvals.close();
@@ -891,8 +899,10 @@ app.whenReady().then(async () => {
           })
           .catch((error) => console.warn("Run notification failed", error));
       }
+      desktopWindows?.onRunEvent(event);
       for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed()) window.webContents.send("runs:event", event);
+        if (!window.isDestroyed() && !desktopWindows?.owns(window))
+          window.webContents.send("runs:event", event);
       }
     },
     undefined,
