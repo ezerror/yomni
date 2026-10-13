@@ -460,6 +460,10 @@
 .plugin-settings-layer.active {
   display: block;
 }
+.plugin-settings-layer [data-plugin-settings-host] {
+  height: 100%;
+  overflow: auto;
+}
 .plugin-settings-layer.active::before {
   content: "";
   position: absolute;

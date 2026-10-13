@@ -3,8 +3,10 @@ import type { PluginConfigSnapshot, PluginConfigValues } from "./plugin-config";
 export interface PluginSettingsDefinition {
   /** Opt in to a full-width settings surface; omitted pages keep the standard width. */
   width?: "standard" | "wide";
-  /** Sidebar placement for this page. Defaults to workspace. */
+  /** Legacy sidebar placement; retained for older manifests, no longer used by the host. */
   group?: "workspace" | "connections" | "statistics";
+  /** Render into the host settings anchor from an approved host injection. */
+  renderMode?: "host-injection";
   /** Keep the native surface hidden until frontend.ready() signals its first content commit. */
   waitForReady?: boolean;
   title: string;

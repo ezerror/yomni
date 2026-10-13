@@ -25,6 +25,31 @@ describe("plugin manifest", () => {
       }),
     ).toThrow();
   });
+  it("allows host-injected settings only for plugins with an approved injection", () => {
+    const manifest = {
+      apiVersion: 1,
+      id: "example.settings-injection",
+      name: "Settings injection",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: ["host.inject"],
+      frontends: { assets: { root: "dist/ui", entry: "index.html" } },
+      settings: {
+        title: "Appearance",
+        frontend: "assets",
+        renderMode: "host-injection",
+      },
+    };
+    expect(() => parsePluginManifest(manifest)).toThrow(
+      "Host-injected settings require a host injection",
+    );
+    expect(
+      parsePluginManifest({
+        ...manifest,
+        hostInjection: { frontend: "assets", script: "host.js" },
+      }).settings?.renderMode,
+    ).toBe("host-injection");
+  });
   it("validates activation scope separately from configuration scope", () => {
     const manifest = {
       apiVersion: 1,

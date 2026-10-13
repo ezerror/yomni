@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import {
   AnimatedSidebar,
   AnimatedSidebarContent,
-  AnimatedSidebarGroup,
   AnimatedSidebarItem,
   SettingsWorkspace,
   UiProvider,
@@ -166,62 +165,41 @@ export function SettingsPage({
       </AnimatedSidebarItem>
     );
   };
-  const workspacePages = pages.filter(
-    (page) => !page.group || page.group === "workspace",
-  );
-  const connectionPages = pages.filter((page) => page.group === "connections");
-  const statisticsPages = pages.filter((page) => page.group === "statistics");
-
   const sidebar = (
     <AnimatedSidebar
       className="settings-nav"
       aria-label={t("settings.sections")}
     >
       <AnimatedSidebarContent>
-        <AnimatedSidebarGroup label={zh ? "偏好" : "Preferences"}>
-          <AnimatedSidebarItem
-            icon={<Bell size={18} />}
-            active={section === "notifications"}
-            onClick={() => onSectionChange("notifications")}
-          >
-            {zh ? "消息与通知" : "Notifications"}
-          </AnimatedSidebarItem>
-          <AnimatedSidebarItem
-            icon={<SlidersHorizontal size={18} />}
-            active={section === "general"}
-            onClick={() => onSectionChange("general")}
-          >
-            {t("settings.general")}
-          </AnimatedSidebarItem>
-          <AnimatedSidebarItem
-            icon={<Palette size={18} />}
-            active={section === "theme"}
-            onClick={() => onSectionChange("theme")}
-          >
-            {t("theme.title")}
-          </AnimatedSidebarItem>
-        </AnimatedSidebarGroup>
-        <AnimatedSidebarGroup label={zh ? "工作台" : "Workspace"}>
-          <AnimatedSidebarItem
-            icon={<Plug size={18} />}
-            active={section === "models"}
-            onClick={() => onSectionChange("models")}
-          >
-            {t("settings.api")}
-          </AnimatedSidebarItem>
-
-          {workspacePages.map(pluginItem)}
-        </AnimatedSidebarGroup>
-        {connectionPages.length > 0 && (
-          <AnimatedSidebarGroup label={zh ? "连接" : "Connections"}>
-            {connectionPages.map(pluginItem)}
-          </AnimatedSidebarGroup>
-        )}
-        {statisticsPages.length > 0 && (
-          <AnimatedSidebarGroup label={zh ? "统计" : "Statistics"}>
-            {statisticsPages.map(pluginItem)}
-          </AnimatedSidebarGroup>
-        )}
+        <AnimatedSidebarItem
+          icon={<Bell size={18} />}
+          active={section === "notifications"}
+          onClick={() => onSectionChange("notifications")}
+        >
+          {zh ? "消息与通知" : "Notifications"}
+        </AnimatedSidebarItem>
+        <AnimatedSidebarItem
+          icon={<SlidersHorizontal size={18} />}
+          active={section === "general"}
+          onClick={() => onSectionChange("general")}
+        >
+          {t("settings.general")}
+        </AnimatedSidebarItem>
+        <AnimatedSidebarItem
+          icon={<Palette size={18} />}
+          active={section === "theme"}
+          onClick={() => onSectionChange("theme")}
+        >
+          {t("theme.title")}
+        </AnimatedSidebarItem>
+        <AnimatedSidebarItem
+          icon={<Plug size={18} />}
+          active={section === "models"}
+          onClick={() => onSectionChange("models")}
+        >
+          {t("settings.api")}
+        </AnimatedSidebarItem>
+        {pages.map(pluginItem)}
       </AnimatedSidebarContent>
     </AnimatedSidebar>
   );
@@ -256,20 +234,24 @@ export function SettingsPage({
               key={`${page.id}:${initialPage ?? ""}`}
               aria-hidden={page.id === selected?.id ? undefined : true}
             >
-              <PluginFrontend
-                panel
-                prewarm
-                request={{
-                  kind: "settings",
-                  ...(page.id === selected?.id && initialPage
-                    ? { page: initialPage }
-                    : {}),
-                  id: page.id,
-                  projectId: target,
-                  ...(sessionId ? { sessionId } : {}),
-                  locale: i18n.language,
-                }}
-              />
+              {page.renderMode === "host-injection" ? (
+                <div data-plugin-settings-host={page.id} />
+              ) : (
+                <PluginFrontend
+                  panel
+                  prewarm
+                  request={{
+                    kind: "settings",
+                    ...(page.id === selected?.id && initialPage
+                      ? { page: initialPage }
+                      : {}),
+                    id: page.id,
+                    projectId: target,
+                    ...(sessionId ? { sessionId } : {}),
+                    locale: i18n.language,
+                  }}
+                />
+              )}
             </div>
           ))}
           {section.startsWith("plugin:") ? (

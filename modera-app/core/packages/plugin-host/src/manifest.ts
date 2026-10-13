@@ -174,6 +174,7 @@ const manifestSchema = z.object({
   settings: z
     .object({
       group: z.enum(["workspace", "connections", "statistics"]).optional(),
+      renderMode: z.literal("host-injection").optional(),
       waitForReady: z.boolean().optional(),
       width: z.enum(["standard", "wide"]).optional(),
       title: z.string().min(1).max(200),
@@ -395,6 +396,8 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     !Object.hasOwn(parsed.frontends ?? {}, parsed.settings.frontend)
   )
     throw new Error("Settings frontend must be declared");
+  if (parsed.settings?.renderMode === "host-injection" && !parsed.hostInjection)
+    throw new Error("Host-injected settings require a host injection");
   if (
     parsed.theme?.chatBackground &&
     !Object.hasOwn(parsed.frontends ?? {}, parsed.theme.chatBackground.frontend)

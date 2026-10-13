@@ -525,7 +525,11 @@ function ProjectApp({
       newDraft();
       setSettings(null);
     };
-    const openSettings = () => setSettings("general");
+    const openSettings = (event: Event) => {
+      const pluginId = (event as CustomEvent<{ pluginId?: string }>).detail
+        ?.pluginId;
+      setSettings(pluginId ? `plugin:${pluginId}` : "general");
+    };
     window.addEventListener("modera:toggle-sidebar", toggleSidebar);
     window.addEventListener("modera:new-conversation", newConversation);
     window.addEventListener("modera:open-settings", openSettings);
