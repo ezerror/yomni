@@ -24,8 +24,12 @@ import type {
 export interface DesktopApi {
   readonly updates: import("./app-update").AppUpdateApi;
   readonly desktopShell: {
+    setUnreadCount(count: number): Promise<void>;
     closeState(): Promise<{ open: boolean; tray: boolean }>;
-    closeChoice(choice: "cancel" | "tray" | "exit", remember: boolean): Promise<void>;
+    closeChoice(
+      choice: "cancel" | "tray" | "exit",
+      remember: boolean,
+    ): Promise<void>;
     onCloseRequest(listener: () => void): () => void;
   };
   readonly notifications: import("./notifications").NotificationsDesktopApi;

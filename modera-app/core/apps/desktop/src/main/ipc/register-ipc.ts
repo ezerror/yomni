@@ -29,6 +29,7 @@ import type { RunService } from "../services/run-service";
 import { conversationUpdateSchema, idSchema, startRunSchema } from "./schemas";
 import { hostIpcResult } from "./host-ipc-result";
 import { HostError } from "../infrastructure/host-error";
+import { registerTaskbarBadge } from "../window/taskbar-badge";
 
 export function registerIpc(
   conversations: ConversationService,
@@ -39,6 +40,7 @@ export function registerIpc(
   historyIndex: HistoryIndexClient,
   composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
 ): void {
+  registerTaskbarBadge();
   ipcMain.handle("app:get-version", () => app.getVersion());
   ipcMain.handle("app:set-theme", (event, input: unknown) => {
     const theme = z.enum(["system", "light", "dark"]).parse(input);

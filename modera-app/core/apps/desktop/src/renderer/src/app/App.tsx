@@ -502,6 +502,17 @@ function ProjectApp({
     localStorage.setItem("modera.sidebar.width", String(sidebarWidth));
   }, [sidebarWidth]);
   const unread = useConversationUnread();
+  const unreadCount = conversations.items.filter(
+    (item) =>
+      unread.has(item.id) && !item.archived && !item.hidden && !item.deletedAt,
+  ).length;
+  useEffect(() => {
+    void window.modera.desktopShell
+      .setUnreadCount(unreadCount)
+      .catch((error) => {
+        console.warn("Taskbar unread sync failed", error);
+      });
+  }, [unreadCount]);
   useConversationReadTracking(
     !settings && !activeWorkbench && !pluginsPage
       ? conversations.active?.id
@@ -595,13 +606,7 @@ function ProjectApp({
     >
       {showActivityBar && (
         <ActivityBar
-          hasUnread={conversations.items.some(
-            (item) =>
-              unread.has(item.id) &&
-              !item.archived &&
-              !item.hidden &&
-              !item.deletedAt,
-          )}
+          hasUnread={unreadCount > 0}
           showNotifications={!sidebarVisible}
           items={railWorkbenches}
           showPlugins={!sidebarPlugins}

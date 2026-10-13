@@ -36,11 +36,15 @@ const api: DesktopApi = {
     },
   },
   desktopShell: {
+    setUnreadCount: (count) =>
+      ipcRenderer.invoke("desktop-shell:unread-count", count),
     closeState: () => ipcRenderer.invoke("desktop-shell:close-state"),
-    closeChoice: (choice, remember) => ipcRenderer.invoke("desktop-shell:close-choice", choice, remember),
-    onCloseRequest: listener => {
+    closeChoice: (choice, remember) =>
+      ipcRenderer.invoke("desktop-shell:close-choice", choice, remember),
+    onCloseRequest: (listener) => {
       ipcRenderer.on("desktop-shell:close-request", listener);
-      return () => ipcRenderer.removeListener("desktop-shell:close-request", listener);
+      return () =>
+        ipcRenderer.removeListener("desktop-shell:close-request", listener);
     },
   },
   panelMenu: {
