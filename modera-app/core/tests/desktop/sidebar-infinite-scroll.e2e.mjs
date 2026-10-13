@@ -100,7 +100,18 @@ try {
     });
   await page.mouse.move(700, 100);
   const idle = await scrollbarStyle();
-  assert.equal(idle.width, "8px");
+  assert.equal(idle.width, "4px");
+  const rightGap = await scroller.evaluate((element) => {
+    const sidebar = element.closest(".app-sidebar");
+    return (
+      sidebar.getBoundingClientRect().right -
+      element.getBoundingClientRect().right
+    );
+  });
+  assert.ok(
+    Math.abs(rightGap) <= 1,
+    "Scrollbar gutter must touch the sidebar's right edge",
+  );
   assert.equal(idle.button, "none");
   assert.equal(idle.track, "rgba(0, 0, 0, 0)");
   assert.equal(idle.thumb, "rgba(0, 0, 0, 0)");

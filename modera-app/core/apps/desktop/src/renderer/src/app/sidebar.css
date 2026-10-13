@@ -101,6 +101,9 @@
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
   scrollbar-gutter: stable;
+  margin-right: -10px;
+  /* Extend the gutter to the edge while preserving the existing row width. */
+  padding-right: 14px;
 }
 :root[data-theme="dark"]
   .mu-chat-app
@@ -134,8 +137,8 @@
 .mu-chat-app
   .app-sidebar
   :is(.app-sidebar-work-scroll, .app-sidebar-workbenches)::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 4px;
+  height: 4px;
 }
 .mu-chat-app
   .app-sidebar
