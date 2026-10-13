@@ -4,12 +4,38 @@ import {
   readThemePreferences,
   themeAppearance,
   pluginThemeSnapshot,
+  themeAccent,
 } from "../apps/desktop/src/renderer/src/app/theme";
 import { codexThemePresets } from "../apps/desktop/src/renderer/src/app/codex-themes";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("theme preference migration", () => {
+  it("defaults both modes and plugin surfaces to the logo orange", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    for (const mode of ["light", "dark"] as const) {
+      const preferences = { ...readThemePreferences(), mode };
+      expect(preferences.accent).toBe("#ef6624");
+      expect(themeAccent(preferences)).toBe("#ef6624");
+      expect(pluginThemeSnapshot(preferences).accent).toBe("#ef6624");
+    }
+  });
+
+  it("replaces the old implicit blue default but preserves explicit overrides", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ mode: "light", accent: "#3978F6" }),
+    });
+    expect(themeAccent(readThemePreferences())).toBe("#ef6624");
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ mode: "light", lightAccent: "#3978F6" }),
+    });
+    expect(themeAccent(readThemePreferences())).toBe("#3978F6");
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ mode: "light", accent: "#123456" }),
+    });
+    expect(themeAccent(readThemePreferences())).toBe("#123456");
+  });
+
   it("retains every extracted preset after reload and synchronizes plugin base colors", () => {
     expect(Object.keys(codexThemePresets)).toHaveLength(29);
     vi.stubGlobal("matchMedia", () => ({ matches: false }));

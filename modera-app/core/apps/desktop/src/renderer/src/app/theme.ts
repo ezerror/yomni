@@ -272,7 +272,7 @@ export const defaultThemePreferences: ThemePreferences = {
   lightThemeId: "modera",
   darkThemeId: "modera",
   mode: "system",
-  accent: "#3978F6",
+  accent: "#ef6624",
   uiFont: "system",
   contentFont: "noto",
   codeFont: "system",
@@ -349,6 +349,10 @@ export function readThemePreferences(): ThemePreferences {
     const legacyAccent =
       !stored.lightThemeId &&
       !stored.themePluginId &&
+      !(
+        (legacyPreset ?? "modera") === "modera" &&
+        stored.accent?.toLowerCase() === "#3978f6"
+      ) &&
       /^#[0-9a-f]{6}$/i.test(stored.accent ?? "") &&
       stored.accent!.toLowerCase() !==
         appearancePresetAccents[

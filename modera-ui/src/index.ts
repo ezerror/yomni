@@ -1,5 +1,6 @@
 "use client";
 export * from "./provider.js";
+export * from "./modera-logo.js";
 export * from "./appearance.js";
 export * from "./appearance-settings.js";
 export * from "./primitives.js";

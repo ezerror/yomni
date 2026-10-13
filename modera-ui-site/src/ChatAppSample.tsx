@@ -14,7 +14,7 @@ import {
   Sparkles,
   Trash2,
 } from "@modera/ui/icons";
-import moderaIcon from "./assets/modera.png";
+import { ModeraLogo } from "@modera/ui";
 import lucaIcon from "./assets/luca.png";
 import WebResult from "../../../plugins/plugin-websearch/ui/web-result";
 import {
@@ -646,7 +646,7 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
     <AnimatedSidebar aria-label={t("会话侧栏", "Conversation sidebar")}>
       <AnimatedSidebarContent className="sample-chat-sidebar-content">
         <AnimatedSidebarHeader className="sample-chat-brand">
-          <img className="sample-chat-mascot" src={moderaIcon} alt="" />
+          <ModeraLogo className="sample-chat-mascot" />
           <strong>Modera</strong>
         </AnimatedSidebarHeader>
         <AnimatedSidebarItem
@@ -988,7 +988,7 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
             </ChatMessageList>
           ) : (
             <ChatEmptyState
-              icon={<img src={moderaIcon} alt="" />}
+              icon={<ModeraLogo />}
               title={t("我们要做些什么?", "What shall we do?")}
               description={t(
                 "核心保持精简，具体能力通过明确授权的插件提供。",

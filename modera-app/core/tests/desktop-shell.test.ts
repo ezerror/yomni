@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   load: vi.fn(async () => ({})),
   menu: vi.fn(),
+  trayImage: vi.fn(),
+  trayDestroy: vi.fn(),
 }));
 vi.mock("electron", () => ({
   app: Object.assign(new EventEmitter(), {
@@ -21,11 +23,13 @@ vi.mock("electron", () => ({
       mocks.handlers.set(name, handler),
   },
   Menu: { buildFromTemplate: mocks.menu },
+  nativeTheme: new EventEmitter(),
   Tray: class extends EventEmitter {
+    setImage = mocks.trayImage;
     setToolTip() {}
     setContextMenu() {}
     popUpContextMenu() {}
-    destroy() {}
+    destroy = mocks.trayDestroy;
   },
 }));
 vi.mock("../apps/desktop/src/main/window/app-icon", () => ({
@@ -35,7 +39,7 @@ vi.mock("../apps/desktop/src/main/infrastructure/atomic-json", () => ({
   readJson: mocks.load,
   writeJson: mocks.save,
 }));
-import { app } from "electron";
+import { app, nativeTheme } from "electron";
 import { DesktopShell } from "../apps/desktop/src/main/window/desktop-shell";
 import { taskMenuGroups } from "../apps/desktop/src/main/window/task-menu";
 afterEach(() => {
@@ -51,6 +55,7 @@ function windowFixture() {
     restore: vi.fn(),
     isMinimized: () => false,
     isDestroyed: () => false,
+    setIcon: vi.fn(),
     webContents: Object.assign(new EventEmitter(), {
       send: vi.fn(),
       isLoadingMainFrame: () => false,
@@ -69,6 +74,21 @@ async function fixture() {
   Object.assign(window.webContents, { owner: window });
   return { window, shell };
 }
+test("refreshes tray and live window icons on native theme changes and cleans up", async () => {
+  const { window, shell } = await fixture();
+  const second = windowFixture();
+  shell.attach(second as never);
+  nativeTheme.emit("updated");
+  expect(mocks.trayImage).toHaveBeenCalledTimes(1);
+  expect(window.setIcon).toHaveBeenCalledTimes(2);
+  expect(second.setIcon).toHaveBeenCalledTimes(2);
+  second.emit("closed");
+  nativeTheme.emit("updated");
+  expect(second.setIcon).toHaveBeenCalledTimes(2);
+  app.emit("will-quit");
+  expect(nativeTheme.listenerCount("updated")).toBe(0);
+  expect(mocks.trayDestroy).toHaveBeenCalledTimes(1);
+});
 test("groups exclude removed, archived and hidden tasks and sort recent first", () => {
   const item = (id: string, rest = {}) =>
     ({

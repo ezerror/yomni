@@ -35,7 +35,7 @@ import "./site.css";
 
 const demos: Record<string, { default: ComponentType }> = { ...import.meta.glob<{ default: ComponentType }>("./demos/*.tsx", { eager: true }), ...import.meta.glob<{ default: ComponentType }>("./components/previews/motion/*.preview.tsx", { eager: true }) };
 const sources: Record<string, string> = { ...import.meta.glob<string>("./demos/*.tsx", { eager: true, query: "?raw", import: "default" }), ...import.meta.glob<string>("./components/previews/motion/*.preview.tsx", { eager: true, query: "?raw", import: "default" }) };
-const colors = ["#3978f6", "#6e49d8", "#0969c9", "#19834a", "#df8c15", "#cf4e0a", "#d93962", "#dd0934", "#008783", "#4046c9", "#70b71a"];
+const colors = ["#ef6624", "#6e49d8", "#0969c9", "#19834a", "#df8c15", "#cf4e0a", "#d93962", "#dd0934", "#008783", "#4046c9", "#70b71a"];
 const route = () => location.hash.slice(1) || "/components";
 const names: Record<string, string> = { button: "Button", "chat-toolbar-button": "ChatToolbarButton", input: "Input", select: "Select", combobox: "Combobox", "multi-select": "MultiSelect", switch: "Switch", dialog: "Dialog", "action-tile": "ActionTile", "manage-item": "ManageItem", card: "Card", "animated-sidebar": "AnimatedSidebar", "panel-dock": "PanelDock", "settings-workspace": "SettingsWorkspace", "toggle-row": "ToggleRow", tabs: "Tabs", "settings-panel": "SettingsPanel", form: "Form", "settings-columns": "SettingsColumns", "settings-page": "Settings", "token-activity": "TokenActivity", charts: "Charts", "chat-app": "ChatApp", "conversation-list": "ConversationList", "chat-empty-state": "ChatEmptyState", "prompt-input": "PromptInput", "chat-topbar": "ChatTopbar", "scroll-area": "ScrollArea", "popover-morph": "PopoverMorph", menu: "Menu", "agent-tool-results": "AgentToolResults" };
 const descriptions: Record<string, [string, string, string]> = {
@@ -79,7 +79,7 @@ function App() {
   const [theme, setTheme] = useState<Theme>(() => { try { const value = localStorage.getItem("modera-ui-mode"); return value === "dark" || value === "system" ? value : "light"; } catch { return "light"; } });
   const density = appearance.density;
   const setDensity = (density: Density) => setAppearance(current => ({ ...current, density }));
-  const [accent, setAccent] = useState(() => { try { const value = localStorage.getItem("modera-ui-accent"); return value && /^#[0-9a-f]{6}$/i.test(value) ? value : "#3978f6"; } catch { return "#3978f6"; } });
+  const [accent, setAccent] = useState(() => { try { const value = localStorage.getItem("modera-ui-accent"); return value && /^#[0-9a-f]{6}$/i.test(value) ? value : "#ef6624"; } catch { return "#ef6624"; } });
   useEffect(() => { try { localStorage.setItem("modera-ui-mode", theme); localStorage.setItem("modera-ui-accent", accent); } catch {} }, [theme, accent]);
   const [locale, setLocale] = useState<Locale>("zh-CN");
   const [customize, setCustomize] = useState(false);

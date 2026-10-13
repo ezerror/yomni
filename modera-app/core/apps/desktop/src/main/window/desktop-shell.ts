@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   ipcMain,
   Menu,
+  nativeTheme,
   Tray,
   type MenuItemConstructorOptions,
 } from "electron";
@@ -19,6 +20,16 @@ export class DesktopShell {
   private preference: "ask" | "tray" | "exit" = "ask";
   private timer?: ReturnType<typeof setInterval>;
   private refreshing = false;
+  private windows = new Set<BrowserWindow>();
+  private updateIcons = () => {
+    const icon = appIcon();
+    this.tray?.setImage(icon.resize({ width: 32, height: 32 }));
+    if (process.platform !== "darwin") {
+      for (const window of this.windows) {
+        if (!window.isDestroyed()) window.setIcon(icon);
+      }
+    }
+  };
   constructor(
     private readonly options: {
       dataPath: string;
@@ -67,11 +78,14 @@ export class DesktopShell {
     } catch (error) {
       console.warn("System tray unavailable", error);
     }
+    nativeTheme.on("updated", this.updateIcons);
     app.on("before-quit", () => {
       this.quitting = true;
     });
     app.once("will-quit", () => {
       clearInterval(this.timer);
+      nativeTheme.off("updated", this.updateIcons);
+      this.windows.clear();
       this.tray?.destroy();
     });
     await this.refresh();
@@ -84,6 +98,9 @@ export class DesktopShell {
     return join(this.options.dataPath, "desktop-shell.json");
   }
   attach(window: BrowserWindow) {
+    this.windows.add(window);
+    window.once("closed", () => this.windows.delete(window));
+    if (process.platform !== "darwin") window.setIcon(appIcon());
     window.on("close", (event) => {
       if (this.quitting) return;
       event.preventDefault();

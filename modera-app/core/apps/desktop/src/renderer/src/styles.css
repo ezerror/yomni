@@ -35,11 +35,11 @@
   --text: #24272d;
   --text-secondary: #596273;
   --text-muted: #667085;
-  --accent: #3977f6;
-  --accent-soft: #edf4ff;
+  --accent: #ef6624;
+  --accent-soft: #fff0e8;
   --danger: #c94b55;
   --on-accent: #fff;
-  --button-primary: #3977f6;
+  --button-primary: #ef6624;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -51,8 +51,8 @@
   --text: #e5e7ed;
   --text-secondary: #b5bbc8;
   --text-muted: #a0a8b8;
-  --accent: #91b4ff;
-  --accent-soft: #26354e;
+  --accent: #ef6624;
+  --accent-soft: #3c2a20;
   --danger: #f28d98;
 }
 * {

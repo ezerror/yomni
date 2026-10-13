@@ -5,7 +5,7 @@
   --mu-card: rgba(255, 255, 255, .72);
   --mu-control: rgba(255, 255, 255, .84);
   --mu-soft: rgba(30, 38, 55, .055);
-  --mu-accent: #3978f6;
+  --mu-accent: #ef6624;
   --mu-success: #19834a;
   --mu-danger: #d93962;
   --mu-page: #ffffff;
@@ -25,7 +25,7 @@
   --mu-card: rgba(24, 26, 30, .76);
   --mu-control: rgba(24, 26, 30, .88);
   --mu-soft: rgba(255, 255, 255, .065);
-  --mu-accent: #3978f6;
+  --mu-accent: #ef6624;
   --mu-success: #19834a;
   --mu-danger: #d93962;
   --mu-page: #17191d;
@@ -40,7 +40,7 @@
     --mu-card: rgba(24, 26, 30, .76);
     --mu-control: rgba(24, 26, 30, .88);
     --mu-soft: rgba(255, 255, 255, .065);
-    --mu-accent: #3978f6;
+    --mu-accent: #ef6624;
   --mu-success: #19834a;
   --mu-danger: #d93962;
     --mu-page: #17191d;

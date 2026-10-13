@@ -15,7 +15,7 @@ export type Locale = "zh-CN" | "en";
 const defaultContext: { portal: HTMLElement | null; locale: Locale; density: Density; motion: MotionPreference; appearance: Appearance; theme: Theme; accent: string; onThemeConfigurationChange?: (configuration: ThemeConfiguration) => void; onAppearanceChange?: (appearance: Appearance) => void } = {
   portal: null,
   theme: "system",
-  accent: "#3978f6",
+  accent: "#ef6624",
   locale: "zh-CN",
   density: "comfortable",
   motion: "system",

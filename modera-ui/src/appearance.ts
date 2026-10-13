@@ -18,7 +18,7 @@ export function resolveThemeConfiguration(value?: unknown): ThemeConfiguration {
     accent:
       typeof input.accent === "string" && /^#[0-9a-f]{6}$/i.test(input.accent)
         ? input.accent
-        : "#3978f6",
+        : "#ef6624",
     appearance: resolveAppearance(input.appearance),
   };
 }
@@ -211,7 +211,7 @@ export const appearancePresets: Record<
 };
 export const appearancePresetAccents: Record<AppearancePreset, string> = {
   neutral: "#667085",
-  modera: "#3978f6",
+  modera: "#ef6624",
   codex: "#10a37f",
   compact: "#7c6cf2",
   soft: "#d16f4d",

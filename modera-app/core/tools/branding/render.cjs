@@ -1,4 +1,4 @@
-const { app, nativeImage } = require("electron");
+const { app, BrowserWindow, nativeImage } = require("electron");
 const { readFile, writeFile } = require("node:fs/promises");
 const { resolve } = require("node:path");
 
@@ -6,11 +6,36 @@ const { resolve } = require("node:path");
 const assets = resolve(__dirname, "../../assets");
 const sizes = [16, 24, 32, 48, 64, 128, 256];
 
+// Keep writing assets after the hidden SVG rasterization window is destroyed.
+app.on("window-all-closed", () => {});
+
 app.whenReady().then(async () => {
   try {
-    const source = nativeImage.createFromBuffer(
-      await readFile(resolve(assets, "modera-source.png")),
-    );
+    const svg = await readFile(resolve(assets, "modera-source.svg"), "utf8");
+    const window = new BrowserWindow({ show: false });
+    let source;
+    let darkSource;
+    try {
+      await window.loadURL("about:blank");
+      const rasterize = async (artwork) => {
+        const data = await window.webContents.executeJavaScript(`(async () => {
+        const image = new Image();
+        image.src = ${JSON.stringify(`data:image/svg+xml;base64,${Buffer.from(artwork).toString("base64")}`)};
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1024;
+        canvas.getContext("2d").drawImage(image, 0, 0, 1024, 1024);
+        return canvas.toDataURL("image/png");
+      })()`);
+        return nativeImage.createFromDataURL(data);
+      };
+      source = await rasterize(svg);
+      darkSource = await rasterize(
+        svg.replace(/fill="url\(#[^"]+\)"/, 'fill="#ffffff"'),
+      );
+    } finally {
+      window.destroy();
+    }
     if (source.isEmpty()) throw new Error("Cannot decode Modera icon source");
     // Reject opaque backgrounds before they reach taskbar and in-app icons.
     const bitmap = source.toBitmap();
@@ -21,14 +46,24 @@ app.whenReady().then(async () => {
         "Modera icon must have transparent corners, not a background plate",
       );
     }
+    await writeFile(resolve(assets, "modera-source.png"), source.toPNG());
     const png = source
       .resize({ width: 256, height: 256, quality: "best" })
       .toPNG();
+    const darkPng = darkSource
+      .resize({ width: 256, height: 256, quality: "best" })
+      .toPNG();
+    await writeFile(resolve(assets, "modera-dark.png"), darkPng);
     await writeFile(resolve(assets, "modera.png"), png);
+    await writeFile(
+      resolve(__dirname, "../../../../modera-ui-site/src/assets/modera.png"),
+      png,
+    );
     await writeFile(
       resolve(assets, "modera-icon.json"),
       JSON.stringify({
         data: `data:image/png;base64,${png.toString("base64")}`,
+        darkData: `data:image/png;base64,${darkPng.toString("base64")}`,
       }) + "\n",
     );
 

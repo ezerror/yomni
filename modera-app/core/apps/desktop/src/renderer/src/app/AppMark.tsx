@@ -1,6 +1,6 @@
-import mark from "../../../../../../assets/modera.png";
+import { ModeraLogo } from "@modera/ui";
 
-/** 蟹Bro, Modera's portable-workshop hermit crab companion. */
+/** Modera's theme-aware eye mark. */
 export function AppMark(): React.JSX.Element {
-  return <img src={mark} alt="" aria-hidden="true" className="app-mark" />;
+  return <ModeraLogo className="app-mark" />;
 }
