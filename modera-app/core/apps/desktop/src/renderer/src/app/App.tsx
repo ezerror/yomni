@@ -40,6 +40,9 @@ import {
   type SettingsSection,
 } from "../features/settings/SettingsPage";
 
+import { SettingsContainer } from "../features/settings/SettingsContainer";
+import { useSettingsPresentation } from "./settings-presentation";
+
 export function App(): React.JSX.Element {
   const projects = useProjects();
   const [scope, setScope] = useState("recent");
@@ -269,6 +272,14 @@ function ProjectApp({
     [],
   );
   const [settings, setSettings] = useState<SettingsSection | null>(null);
+  const preferredPresentation = useSettingsPresentation();
+  const [settingsPresentation, setSettingsPresentation] = useState(
+    preferredPresentation,
+  );
+  useEffect(() => {
+    if (settings === null) setSettingsPresentation(preferredPresentation);
+  }, [settings, preferredPresentation]);
+  const pageSettings = settings !== null && settingsPresentation === "page";
   const [workbench, setWorkbench] = useState("home");
   const [workbenchResource, setWorkbenchResource] = useState<string>();
   const [workbenchError, setWorkbenchError] = useState("");
@@ -324,7 +335,7 @@ function ProjectApp({
     };
   }, [projectId, conversations.active?.id]);
   const activeWorkbench = workbenches.find((item) => item.id === workbench);
-  const pluginsPage = workbench === "plugins" && settings === null;
+  const pluginsPage = workbench === "plugins" && !pageSettings;
   type Route = {
     projectId: string;
     workbench: string;
@@ -551,7 +562,7 @@ function ProjectApp({
             !item.deletedAt,
         )}
         showNotifications={Boolean(
-          activeWorkbench || settings || pluginsPage || sidebarCollapsed,
+          activeWorkbench || pageSettings || pluginsPage || sidebarCollapsed,
         )}
         items={workbenches}
         active={settings ? "settings" : workbench}
@@ -573,7 +584,7 @@ function ProjectApp({
       />
       <ChatApp
         sidebarWidth={sidebarDragWidth ?? sidebarWidth}
-        className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || settings || pluginsPage ? " workbench-mode" : ""}`}
+        className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || pluginsPage ? " workbench-mode" : ""}`}
         sidebar={
           <Sidebar
             onAttention={(id) => {
@@ -673,77 +684,82 @@ function ProjectApp({
           />
         }
       >
-        {!sidebarCollapsed && !activeWorkbench && !settings && !pluginsPage && (
-          <div
-            className="sidebar-resize-handle"
-            role="separator"
-            aria-label={t("navigation.resizeSidebar", {
-              defaultValue: "调整侧栏宽度",
-            })}
-            aria-orientation="vertical"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                event.preventDefault();
-                setSidebarWidth((value) => {
-                  const next = Math.max(
-                    LEFT_SIDEBAR_MIN_WIDTH,
-                    Math.min(
-                      420,
-                      value + (event.key === "ArrowLeft" ? -16 : 16),
-                    ),
-                  );
-                  localStorage.setItem("modera.sidebar.width", String(next));
-                  return next;
-                });
-              }
-            }}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              const start = event.clientX;
-              const width = sidebarWidth;
-              const pointerId = event.pointerId;
-              let requested = width;
-              const move = (next: PointerEvent) => {
-                if (next.pointerId !== pointerId) return;
-                requested = width + next.clientX - start;
-                setSidebarDragWidth(leftSidebarDragWidth(requested));
-              };
-              const end = (next: Event) => {
-                if (
-                  next instanceof PointerEvent &&
-                  next.pointerId !== pointerId
-                )
-                  return;
-                if (next.type === "pointerup") {
-                  setSidebarCollapsed(requested <= LEFT_SIDEBAR_MIN_WIDTH / 2);
-                  if (requested > LEFT_SIDEBAR_MIN_WIDTH / 2)
-                    setSidebarWidth(
-                      Math.max(
-                        LEFT_SIDEBAR_MIN_WIDTH,
-                        Math.min(420, requested),
+        {!sidebarCollapsed &&
+          !activeWorkbench &&
+          !pageSettings &&
+          !pluginsPage && (
+            <div
+              className="sidebar-resize-handle"
+              role="separator"
+              aria-label={t("navigation.resizeSidebar", {
+                defaultValue: "调整侧栏宽度",
+              })}
+              aria-orientation="vertical"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  event.preventDefault();
+                  setSidebarWidth((value) => {
+                    const next = Math.max(
+                      LEFT_SIDEBAR_MIN_WIDTH,
+                      Math.min(
+                        420,
+                        value + (event.key === "ArrowLeft" ? -16 : 16),
                       ),
                     );
+                    localStorage.setItem("modera.sidebar.width", String(next));
+                    return next;
+                  });
                 }
-                setSidebarDragWidth(null);
-                window.removeEventListener("pointermove", move);
-                window.removeEventListener("pointerup", end);
-                window.removeEventListener("pointercancel", end);
-                window.removeEventListener("blur", end);
-              };
-              window.addEventListener("pointermove", move);
-              window.addEventListener("pointerup", end);
-              window.addEventListener("pointercancel", end);
-              window.addEventListener("blur", end);
-            }}
-          />
-        )}
+              }}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                const start = event.clientX;
+                const width = sidebarWidth;
+                const pointerId = event.pointerId;
+                let requested = width;
+                const move = (next: PointerEvent) => {
+                  if (next.pointerId !== pointerId) return;
+                  requested = width + next.clientX - start;
+                  setSidebarDragWidth(leftSidebarDragWidth(requested));
+                };
+                const end = (next: Event) => {
+                  if (
+                    next instanceof PointerEvent &&
+                    next.pointerId !== pointerId
+                  )
+                    return;
+                  if (next.type === "pointerup") {
+                    setSidebarCollapsed(
+                      requested <= LEFT_SIDEBAR_MIN_WIDTH / 2,
+                    );
+                    if (requested > LEFT_SIDEBAR_MIN_WIDTH / 2)
+                      setSidebarWidth(
+                        Math.max(
+                          LEFT_SIDEBAR_MIN_WIDTH,
+                          Math.min(420, requested),
+                        ),
+                      );
+                  }
+                  setSidebarDragWidth(null);
+                  window.removeEventListener("pointermove", move);
+                  window.removeEventListener("pointerup", end);
+                  window.removeEventListener("pointercancel", end);
+                  window.removeEventListener("blur", end);
+                };
+                window.addEventListener("pointermove", move);
+                window.addEventListener("pointerup", end);
+                window.addEventListener("pointercancel", end);
+                window.addEventListener("blur", end);
+              }}
+            />
+          )}
         <HostInjections
           projectId={projectId}
           sessionId={
-            settings === null && workbench === "home"
+            !pageSettings && workbench === "home"
               ? (conversations.active?.id ?? "")
               : ""
           }
@@ -881,7 +897,7 @@ function ProjectApp({
                     activeWorkbench.conversationView?.placement !==
                       "workbench") ||
                   pluginsPage ||
-                  settings !== null
+                  pageSettings
                 }
               >
                 <PanelDock>
@@ -1004,23 +1020,28 @@ function ProjectApp({
                 </main>
               )}
               {settings !== null && (
-                <SettingsPage
-                  initialPage={settingsPage}
-                  projectId={projectId}
-                  section={settings}
-                  sessionId={conversations.active?.id}
-                  onSectionChange={(section) => {
-                    setSettingsPage("");
-                    setSettings(section);
-                  }}
-                  onBack={() => setSettings(null)}
-                  profiles={api.profiles}
-                  onProfilesChanged={api.refresh}
-                />
+                <SettingsContainer
+                  presentation={settingsPresentation}
+                  onClose={() => setSettings(null)}
+                >
+                  <SettingsPage
+                    initialPage={settingsPage}
+                    projectId={projectId}
+                    section={settings}
+                    sessionId={conversations.active?.id}
+                    onSectionChange={(section) => {
+                      setSettingsPage("");
+                      setSettings(section);
+                    }}
+                    onBack={() => setSettings(null)}
+                    profiles={api.profiles}
+                    onProfilesChanged={api.refresh}
+                  />
+                </SettingsContainer>
               )}
               {activeWorkbench &&
                 activeWorkbench.conversationView?.placement !== "workbench" &&
-                settings === null && (
+                !pageSettings && (
                   <PluginWorkbench
                     key={`${activeWorkbench.scopeProjectId}:${activeWorkbench.id}`}
                     descriptor={activeWorkbench}

@@ -1,4 +1,9 @@
 import { preferenceKey } from "../../app/preference-storage";
+import {
+  saveSettingsPresentation,
+  useSettingsPresentation,
+  type SettingsPresentation,
+} from "../../app/settings-presentation";
 import { ToolApprovalSettings } from "./ToolApprovalSettings";
 import { useApprovalMode } from "./useApprovalMode";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
@@ -16,6 +21,7 @@ import {
 export function GeneralSettings(): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const approval = useApprovalMode();
+  const settingsPresentation = useSettingsPresentation();
   const zh = i18n.language.startsWith("zh");
   const languages = [
     { value: "zh-CN", label: "简体中文" },
@@ -40,6 +46,28 @@ export function GeneralSettings(): React.JSX.Element {
           }
         >
           <Form>
+            <FormItem
+              variant="inline"
+              label={zh ? "设置打开方式" : "Open settings as"}
+              description={
+                zh
+                  ? "下次打开设置时生效。弹窗关闭后返回原工作区。"
+                  : "Applies the next time you open settings. Closing the dialog returns to your workspace."
+              }
+            >
+              <Select
+                label={zh ? "设置打开方式" : "Open settings as"}
+                width="compact"
+                value={settingsPresentation}
+                options={[
+                  { value: "page", label: zh ? "页面" : "Page" },
+                  { value: "modal", label: zh ? "弹窗" : "Dialog" },
+                ]}
+                onValueChange={(value) =>
+                  saveSettingsPresentation(value as SettingsPresentation)
+                }
+              />
+            </FormItem>
             <FormItem
               variant="inline"
               label={t("settings.language")}

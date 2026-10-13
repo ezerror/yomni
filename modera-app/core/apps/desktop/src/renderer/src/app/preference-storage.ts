@@ -1,4 +1,5 @@
-export type PreferenceName = "theme" | "locale" | "modelSelection";
+export type PreferenceName =
+  "theme" | "locale" | "modelSelection" | "settingsPresentation";
 
 export function preferenceKey(name: PreferenceName): string {
   return `modera.${name}`;

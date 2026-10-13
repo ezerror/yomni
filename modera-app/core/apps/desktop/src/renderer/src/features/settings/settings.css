@@ -1,4 +1,42 @@
 @import "./settings-preferences.css";
+.settings-dialog.mu-dialog {
+  overflow: clip;
+  width: min(1180px, calc(100vw - 64px));
+  height: min(860px, calc(100dvh - 64px));
+  max-height: calc(100dvh - 64px);
+}
+.settings-dialog > .mu-dialog-header {
+  flex-shrink: 0;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--mu-line);
+}
+.settings-dialog > .mu-dialog-header p {
+  display: none;
+}
+.settings-dialog .mu-dialog-close {
+  width: 44px;
+  height: 44px;
+}
+.settings-dialog .settings-nav-title {
+  display: none;
+}
+.settings-dialog > .mu-dialog-body {
+  flex: 1;
+  padding: 0;
+  overflow: clip;
+}
+.settings-dialog .desktop-settings-ui > .mu-settings-workspace {
+  border: 0;
+  border-radius: 0;
+}
+@media (max-width: 760px) {
+  .settings-dialog.mu-dialog {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+}
 .desktop-settings-ui {
   min-width: 0;
   min-height: 0;
@@ -28,7 +66,8 @@
 .desktop-settings-ui.mu-settings-codex .settings-content {
   width: min(100%, 768px);
 }
-.desktop-settings-ui.mu-settings-codex .settings-content:not(.plugin-settings-content) {
+.desktop-settings-ui.mu-settings-codex
+  .settings-content:not(.plugin-settings-content) {
   padding: 0;
 }
 .desktop-settings-ui.mu-settings-codex .mu-settings-workspace-content {
