@@ -78,8 +78,3 @@ fs.mkdirSync('modera-docs/architecture/codex-themes', {recursive:true});
 fs.writeFileSync('modera-docs/architecture/codex-themes/original-themes.json', JSON.stringify(originals, null, 2) + '\n');
 fs.writeFileSync('modera-docs/architecture/codex-themes/extraction-evidence.json', JSON.stringify({asar, sha256:crypto.createHash('sha256').update(bytes).digest('hex'), catalog:initial.path, evidence},null,2)+'\n');
 console.log(Object.keys(seeds).length + ' themes extracted');
-
-
-
-
-
