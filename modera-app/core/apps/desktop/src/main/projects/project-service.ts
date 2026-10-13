@@ -141,6 +141,67 @@ export class ProjectService {
     await this.importDirectory(path);
   }
 
+  async assertLocalDirectory(id: string): Promise<void> {
+    const project = this.get(id);
+    if (project.source === "ssh") return;
+    try {
+      await this.directories.resolve(project.path);
+    } catch (cause) {
+      if (
+        (cause as NodeJS.ErrnoException)?.code === "ENOENT" ||
+        (cause as NodeJS.ErrnoException)?.code === "ENOTDIR"
+      )
+        throw new HostError(
+          "NOT_FOUND",
+          "project-directory",
+          "项目文件夹不存在，可能已移动、改名或删除",
+          true,
+          cause,
+        );
+      throw cause;
+    }
+  }
+
+  async relocate(id: string, path: string): Promise<void> {
+    const project = this.get(id);
+    if (project.source !== "local")
+      throw new HostError(
+        "INVALID_STATE",
+        "project-directory",
+        "只能重新选择本地项目的文件夹",
+        false,
+      );
+    const resolved = await this.directories.resolve(path);
+    if (resolved.startsWith("ssh://"))
+      throw new HostError(
+        "INVALID_STATE",
+        "project-directory",
+        "请选择本地文件夹",
+        false,
+      );
+    await this.update((state) => {
+      this.get(id);
+      if (
+        state.items.some(
+          (item) =>
+            item.id !== id && this.directories.samePath(item.path, resolved),
+        )
+      )
+        throw new HostError(
+          "CONFLICT",
+          "project-directory",
+          "此文件夹已经属于另一个项目，请选择其他文件夹",
+          false,
+        );
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.id === id ? { ...item, path: resolved } : item,
+        ),
+      };
+    });
+  }
+
   select(id: string): Promise<void> {
     return this.update((state) => {
       this.get(id);

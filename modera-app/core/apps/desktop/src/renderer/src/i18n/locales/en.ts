@@ -410,6 +410,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "project.joinProject": "Join a project",
   "project.create": "Create project (choose parent folder)",
   "project.rename": "Rename project",
+  "project.relocate": "Choose project folder again",
   "project.remove": "Remove project",
   "project.name": "Project name",
   "project.confirm": "Confirm",

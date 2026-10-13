@@ -21,6 +21,10 @@ import {
 } from "../features/panels/dock-region-resize";
 import { PluginUiProvider } from "../features/plugin-ui/PluginUiProvider";
 import { useProjects } from "../features/projects/useProjects";
+import {
+  OperationErrorCard,
+  OperationErrorOverlay,
+} from "../features/errors/OperationErrorCard";
 import { ProjectPicker } from "../features/projects/ProjectPicker";
 import { ComposerProjectPicker } from "../features/projects/ComposerProjectPicker";
 import { Sidebar } from "./Sidebar";
@@ -117,64 +121,73 @@ export function App(): React.JSX.Element {
   if (!projects.snapshot)
     return (
       <main className="shell">
-        <p role="status">{projects.error || "Modera…"}</p>
+        {projects.error ? (
+          <OperationErrorCard
+            cause={projects.error}
+            onRetry={() => void projects.perform(async () => {})}
+          />
+        ) : (
+          <p role="status">Modera…</p>
+        )}
       </main>
     );
   return (
-    <ProjectApp
-      projectId={projects.snapshot.activeId}
-      projectBusy={projects.busy}
-      scope={scope}
-      projectItems={projects.snapshot.items}
-      onScopeChange={changeScope}
-      onOpenConversation={(item, attention) => {
-        void (async () => {
-          if (item.projectId !== projects.snapshot?.activeId)
-            await projects.perform(async () => {
-              const result = await window.modera.projects.select(
-                item.projectId,
-              );
-              if (!result.ok) throw Error(result.error.message);
+    <>
+      <OperationErrorOverlay />
+      <ProjectApp
+        projectId={projects.snapshot.activeId}
+        projectBusy={projects.busy}
+        scope={scope}
+        projectItems={projects.snapshot.items}
+        onScopeChange={changeScope}
+        onOpenConversation={(item, attention) => {
+          void (async () => {
+            if (item.projectId !== projects.snapshot?.activeId)
+              await projects.perform(async () => {
+                const result = await window.modera.projects.select(
+                  item.projectId,
+                );
+                if (!result.ok) throw Error(result.error.message);
+              });
+            setNavigation({
+              projectId: item.projectId,
+              target: { type: "conversation", sessionId: item.id },
+              key: Date.now(),
+              attention,
             });
-          setNavigation({
-            projectId: item.projectId,
-            target: { type: "conversation", sessionId: item.id },
-            key: Date.now(),
-            attention,
-          });
-          if (scope !== "recent") setScope(item.projectId);
-        })();
-      }}
-      navigation={navigation}
-      projectSelector={
-        <ComposerProjectPicker
-          onProjectAdded={setScope}
-          snapshot={projects.snapshot}
-          busy={projects.busy}
-          perform={projects.perform}
-          onSelectProject={changeScope}
-        />
-      }
-      picker={(renderConversations, onNew, conversationItems) => (
-        <ProjectPicker
-          conversations={conversationItems}
-          revealKey={navigation?.key}
-          onProjectAdded={setScope}
-          snapshot={projects.snapshot!}
-          selectedProject={
-            projects.snapshot?.activeId === "independent"
-              ? undefined
-              : projects.snapshot?.activeId
-          }
-          onSelectProject={changeScope}
-          busy={projects.busy}
-          error={projects.error}
-          perform={projects.perform}
-          renderConversations={renderConversations}
-          onNew={onNew}
-        />
-      )}
-    />
+            if (scope !== "recent") setScope(item.projectId);
+          })();
+        }}
+        navigation={navigation}
+        projectSelector={
+          <ComposerProjectPicker
+            onProjectAdded={setScope}
+            snapshot={projects.snapshot}
+            busy={projects.busy}
+            perform={projects.perform}
+            onSelectProject={changeScope}
+          />
+        }
+        picker={(renderConversations, onNew, conversationItems) => (
+          <ProjectPicker
+            conversations={conversationItems}
+            revealKey={navigation?.key}
+            onProjectAdded={setScope}
+            snapshot={projects.snapshot!}
+            selectedProject={
+              projects.snapshot?.activeId === "independent"
+                ? undefined
+                : projects.snapshot?.activeId
+            }
+            onSelectProject={changeScope}
+            busy={projects.busy}
+            perform={projects.perform}
+            renderConversations={renderConversations}
+            onNew={onNew}
+          />
+        )}
+      />
+    </>
   );
 }
 function ProjectApp({

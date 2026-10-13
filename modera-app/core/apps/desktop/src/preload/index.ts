@@ -358,6 +358,7 @@ const api: DesktopApi = {
     openWith: (id, opener) =>
       ipcRenderer.invoke("projects:open-with", { id, opener }),
     reveal: (id) => ipcRenderer.invoke("projects:reveal", id),
+    relocate: (id) => ipcRenderer.invoke("projects:relocate", id),
     list: () => ipcRenderer.invoke("projects:list"),
     importDirectory: () => ipcRenderer.invoke("projects:import"),
     createDirectory: (name) => ipcRenderer.invoke("projects:create", name),

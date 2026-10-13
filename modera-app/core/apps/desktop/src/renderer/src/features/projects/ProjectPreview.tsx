@@ -1,4 +1,5 @@
 import { conversationApi } from "../../app/conversation-api";
+import { reportOperationError } from "../errors/operation-error-events";
 import { useEffect, useRef, useState } from "react";
 import {
   Folder,
@@ -88,7 +89,9 @@ export function ProjectPreview({
           disabled={project.source === "ssh"}
           onClick={() => {
             if (project.source !== "ssh")
-              void window.modera.projects.reveal(project.id);
+              void window.modera.projects
+                .reveal(project.id)
+                .catch((cause) => reportOperationError(cause, project.id));
           }}
         >
           <Folder size={15} />

@@ -33,17 +33,33 @@ export function registerProjectIpc(
       throw new Error("远程项目请在 Modera 的文件面板中打开");
     // The directory always comes from the host's own project record. The renderer
     // only names an opener; it never supplies a path or a command.
+    await projects.assertLocalDirectory(id);
     if (!(await plugins.openProjectWith(opener, project.path, project.id)))
       throw new Error("Editor unavailable");
   });
   ipcMain.handle("projects:reveal", async (_event, input: unknown) => {
     if (projects.get(idSchema.parse(input)).source === "ssh")
       throw new Error("远程目录不能在本机文件管理器中打开");
+    await projects.assertLocalDirectory(idSchema.parse(input));
     const error = await shell.openPath(
       projects.get(idSchema.parse(input)).path,
     );
     if (error) throw new Error(error);
   });
+  ipcMain.handle("projects:relocate", (_event, input: unknown) =>
+    hostIpcResult(async () => {
+      const id = idSchema.parse(input);
+      if (projects.get(id).source !== "local")
+        throw new Error("只能重新选择本地项目的文件夹");
+      const result = await dialog.showOpenDialog({
+        title: "重新选择项目文件夹",
+        properties: ["openDirectory"],
+      });
+      if (result.canceled || !result.filePaths[0]) return false;
+      await projects.relocate(id, result.filePaths[0]);
+      return true;
+    }),
+  );
   ipcMain.handle("projects:import", async () => {
     const result = await dialog.showOpenDialog({
       properties: ["openDirectory"],

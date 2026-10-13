@@ -210,6 +210,7 @@ export interface DesktopApi {
     ): Promise<readonly { id: string; label: string }[]>;
     openWith(id: string, opener: string): Promise<void>;
     reveal(id: string): Promise<void>;
+    relocate(id: string): Promise<HostResult<boolean>>;
     list(): Promise<import("./projects").ProjectSnapshot>;
     importDirectory(): Promise<void>;
     createDirectory(name: string): Promise<void>;

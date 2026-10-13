@@ -6,6 +6,8 @@ import { PanelBoundary } from "./PanelBoundary";
 import { usePluginView } from "../plugin-ui/usePluginView";
 import { PluginView } from "../plugin-ui/PluginView";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
+import { OperationErrorCard } from "../errors/OperationErrorCard";
+import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { ChildConversationPanel } from "../chat/ChildConversationPanel";
 import { PlanSidePanel } from "../chat/PlanDocument";
 
@@ -22,7 +24,8 @@ function StagePanelTarget({ id }: { id: string }) {
 
 function PluginPanelContent({ tab }: { tab: PanelTab }) {
   const { i18n } = useTranslation();
-  const { view, error, busy, act } = usePluginView(
+  const { projectId } = usePluginUi();
+  const { view, error, busy, act, retry } = usePluginView(
     tab.id,
     undefined,
     undefined,
@@ -31,7 +34,13 @@ function PluginPanelContent({ tab }: { tab: PanelTab }) {
   );
   return (
     <>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <OperationErrorCard
+          cause={error}
+          projectId={projectId}
+          onRetry={retry}
+        />
+      )}
       {view &&
         (tab.frontend ? (
           <PluginFrontend

@@ -37,8 +37,7 @@ interface Props {
   onSelectProject?: ((id: string) => void) | undefined;
   snapshot: ProjectSnapshot;
   busy: boolean;
-  error: string;
-  perform(action: () => Promise<void>): Promise<void>;
+  perform(action: () => Promise<void>, projectId?: string): Promise<void>;
   onProjectAdded?: ((id: string) => void) | undefined;
 }
 export function ProjectPicker({
@@ -50,7 +49,6 @@ export function ProjectPicker({
   onSelectProject,
   snapshot,
   busy,
-  error,
   perform,
   onProjectAdded,
 }: Props): React.JSX.Element {
@@ -355,7 +353,6 @@ export function ProjectPicker({
             </button>
           </form>
         )}
-        {error && <p role="alert">{error}</p>}
       </AnimatedSidebarGroup>
     </>
   );

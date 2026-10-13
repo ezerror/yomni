@@ -3,6 +3,9 @@ import type { PluginUiRequest } from "@modera/contracts";
 import { useTranslation } from "react-i18next";
 import "./frontend.css";
 import { frontendBounds } from "./frontend-layout";
+import { OperationErrorCard } from "../errors/OperationErrorCard";
+import { usePluginUi } from "./PluginUiProvider";
+import { PROJECT_DIRECTORY_CHANGE_EVENT } from "../errors/operation-error-events";
 import {
   THEME_CHANGE_EVENT,
   THEME_PACK_CHANGE_EVENT,
@@ -28,6 +31,16 @@ export function PluginFrontend({
   const ref = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const { projectId } = usePluginUi();
+  useEffect(() => {
+    const changed = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === projectId)
+        setRetry((value) => value + 1);
+    };
+    window.addEventListener(PROJECT_DIRECTORY_CHANGE_EVENT, changed);
+    return () =>
+      window.removeEventListener(PROJECT_DIRECTORY_CHANGE_EVENT, changed);
+  }, [projectId]);
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const key = JSON.stringify(
@@ -304,18 +317,11 @@ export function PluginFrontend({
         </div>
       )}
       {error && (
-        <div role="alert" className="plugin-frontend-error">
-          {zh
-            ? "插件界面暂时不可用，对话不受影响。"
-            : "Plugin interface unavailable. Chat is unaffected."}
-          <details>
-            <summary>{zh ? "详情" : "Details"}</summary>
-            {error}
-          </details>
-          <button onClick={() => setRetry((value) => value + 1)}>
-            {zh ? "重新加载" : "Reload"}
-          </button>
-        </div>
+        <OperationErrorCard
+          cause={error}
+          projectId={projectId}
+          onRetry={() => setRetry((value) => value + 1)}
+        />
       )}
       <div ref={ref} className="plugin-frontend-surface" hidden={!!error} />
     </div>

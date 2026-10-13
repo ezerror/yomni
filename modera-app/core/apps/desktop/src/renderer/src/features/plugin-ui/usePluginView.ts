@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginUiRequest, PluginUiView } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
+import { PROJECT_DIRECTORY_CHANGE_EVENT } from "../errors/operation-error-events";
 
 export function usePluginView(
   id: string,
@@ -25,6 +26,16 @@ export function usePluginView(
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [liveTick, setLiveTick] = useState(0);
+  const [retryVersion, setRetryVersion] = useState(0);
+  const retry = () => setRetryVersion((value) => value + 1);
+  useEffect(() => {
+    const changed = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === projectId) retry();
+    };
+    window.addEventListener(PROJECT_DIRECTORY_CHANGE_EVENT, changed);
+    return () =>
+      window.removeEventListener(PROJECT_DIRECTORY_CHANGE_EVENT, changed);
+  }, [projectId]);
   const generation = useRef(0);
   const busyRef = useRef(false);
   const toolKey = JSON.stringify(tool);
@@ -63,6 +74,7 @@ export function usePluginView(
       .catch((cause) => {
         if (generation.current === current) {
           setError(String(cause));
+          console.warn("Plugin panel request failed", cause);
           setView(null);
         }
       });
@@ -80,6 +92,7 @@ export function usePluginView(
     toolCallId,
     resource,
     liveTick,
+    retryVersion,
   ]);
   async function act(action: string, value?: string): Promise<boolean> {
     if (busyRef.current) return false;
@@ -108,5 +121,5 @@ export function usePluginView(
       setBusy(false);
     }
   }
-  return { view, error, busy, act };
+  return { view, error, busy, act, retry };
 }

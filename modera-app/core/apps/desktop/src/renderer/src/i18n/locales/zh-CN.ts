@@ -380,6 +380,7 @@ export const zhCN = {
   "project.joinProject": "加入项目",
   "project.create": "新建项目（选择父目录）",
   "project.rename": "重命名项目",
+  "project.relocate": "重新选择文件夹",
   "project.remove": "移除项目",
   "project.name": "项目名称",
   "project.confirm": "确定",

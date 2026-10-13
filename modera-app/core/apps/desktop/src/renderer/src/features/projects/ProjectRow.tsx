@@ -19,6 +19,9 @@ import { ProjectPreview } from "./ProjectPreview";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
 import { projectApi } from "../../app/project-api";
 import { projectLabel } from "./project-label";
+import { unwrapHostResult } from "@modera/contracts";
+import { PROJECT_CHANGE_EVENT } from "../../app/project-events";
+import { PROJECT_DIRECTORY_CHANGE_EVENT } from "../errors/operation-error-events";
 
 export function ProjectRow({
   unread,
@@ -35,7 +38,7 @@ export function ProjectRow({
   project: ProjectSnapshot["items"][number];
   active: boolean;
   busy: boolean;
-  perform(action: () => Promise<void>): Promise<void>;
+  perform(action: () => Promise<void>, projectId?: string): Promise<void>;
   onSelect?: ((id: string) => void) | undefined;
   expanded?: boolean | undefined;
   onNew?: ((id: string) => void) | undefined;
@@ -75,8 +78,32 @@ export function ProjectRow({
     };
   }, [menu, project.id]);
   const reveal = () =>
-    void perform(() => window.modera.projects.reveal(project.id));
+    void perform(() => window.modera.projects.reveal(project.id), project.id);
   const items: MenuItem[] = [
+    ...(project.source === "local"
+      ? [
+          {
+            label: t("project.relocate", { defaultValue: "重新选择文件夹" }),
+            icon: FolderOpen,
+            disabled: busy,
+            onSelect: () =>
+              void perform(async () => {
+                if (
+                  unwrapHostResult(
+                    await window.modera.projects.relocate(project.id),
+                  )
+                ) {
+                  window.dispatchEvent(
+                    new CustomEvent(PROJECT_DIRECTORY_CHANGE_EVENT, {
+                      detail: project.id,
+                    }),
+                  );
+                  window.dispatchEvent(new Event(PROJECT_CHANGE_EVENT));
+                }
+              }, project.id),
+          },
+        ]
+      : []),
     {
       label: t("project.rename"),
       icon: Settings,
@@ -98,8 +125,9 @@ export function ProjectRow({
       icon: FolderOpen,
       disabled: busy,
       onSelect: () =>
-        void perform(() =>
-          window.modera.projects.openWith(project.id, opener.id),
+        void perform(
+          () => window.modera.projects.openWith(project.id, opener.id),
+          project.id,
         ),
     })),
     {

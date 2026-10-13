@@ -1,0 +1,79 @@
+.operation-error-card {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 8px 12px;
+  max-width: min(300px, calc(100% - 24px));
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 7px;
+  background: #191b1f;
+  color: #f5f6f8;
+  font:
+    12px/1.5 "Segoe UI",
+    "Microsoft YaHei UI",
+    system-ui,
+    sans-serif;
+  line-height: 1.5;
+  box-shadow: 0 4px 18px #0003;
+}
+.operation-error-card.floating {
+  position: fixed;
+  z-index: 10000;
+  bottom: 12px;
+  right: 12px;
+  margin: 0;
+  width: auto;
+  max-width: min(300px, calc(100vw - 24px));
+  box-sizing: border-box;
+}
+.operation-error-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.operation-error-heading strong {
+  font-size: inherit;
+  font-weight: 500;
+}
+.operation-error-card p {
+  margin: 2px 0 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.operation-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.operation-error-actions:not(:empty) {
+  margin-top: 2px;
+}
+.operation-error-card button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.operation-error-card button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.operation-error-card button:focus-visible {
+  outline: 2px solid #f5f6f8;
+  outline-offset: 2px;
+}
+.operation-error-card .operation-error-dismiss {
+  min-width: 32px;
+  margin: -6px -8px -6px 0;
+  font-size: 16px;
+  text-decoration: none;
+}
