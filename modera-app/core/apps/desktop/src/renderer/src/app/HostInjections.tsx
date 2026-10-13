@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   readThemePreferences,
   themePluginIdFor,
@@ -10,13 +10,27 @@ type InjectionModule = {
   default?: (context: {
     pluginId: string;
     projectId: string;
+    currentSessionId: () => string;
+    onSessionChanged: (listener: (sessionId: string) => void) => () => void;
     setTheme: (mode: "system" | "light" | "dark") => void;
     signal: AbortSignal;
   }) => void | (() => void) | Promise<void | (() => void)>;
 };
 
 /** Opt-in, unisolated customization. Never used for ordinary plugin frontends. */
-export function HostInjections({ projectId }: { projectId: string }): null {
+export function HostInjections({
+  projectId,
+  sessionId,
+}: {
+  projectId: string;
+  sessionId: string;
+}): null {
+  const sessionRef = useRef(sessionId);
+  const sessionListeners = useRef(new Set<(sessionId: string) => void>());
+  sessionRef.current = sessionId;
+  useEffect(() => {
+    for (const listener of sessionListeners.current) listener(sessionId);
+  }, [sessionId]);
   useEffect(() => {
     let generation = 0;
     let disposed = false;
@@ -103,6 +117,11 @@ export function HostInjections({ projectId }: { projectId: string }): null {
                 (await module.default?.({
                   pluginId: item.manifest.id,
                   projectId,
+                  currentSessionId: () => sessionRef.current,
+                  onSessionChanged: (listener) => {
+                    sessionListeners.current.add(listener);
+                    return () => sessionListeners.current.delete(listener);
+                  },
                   setTheme: (mode) =>
                     saveThemePreferences({ ...readThemePreferences(), mode }),
                   signal: controller.signal,
@@ -130,6 +149,7 @@ export function HostInjections({ projectId }: { projectId: string }): null {
       window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
       for (const entry of active.values()) entry.cleanup();
       active.clear();
+      sessionListeners.current.clear();
     };
   }, [projectId]);
   return null;

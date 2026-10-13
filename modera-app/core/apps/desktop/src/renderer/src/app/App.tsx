@@ -719,7 +719,10 @@ function ProjectApp({
             }}
           />
         )}
-        <HostInjections projectId={projectId} />
+        <HostInjections
+          projectId={projectId}
+          sessionId={conversations.active?.id ?? ""}
+        />
         <div className="content-slot">
           <PluginUiProvider
             projectId={projectId}
