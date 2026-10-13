@@ -21,10 +21,6 @@
   color: var(--mu-muted);
   cursor: pointer;
 }
-.notification-entry:hover {
-  background: var(--mu-hover);
-  color: var(--mu-ink);
-}
 .notification-entry > span {
   position: absolute;
   top: 0;
@@ -185,4 +181,9 @@ html.notification-overlay-document #root {
   border: 1px solid var(--mu-line);
   border-radius: 12px;
   background: var(--mu-card);
+}
+
+.activity-bar .notification-entry:hover {
+  background: transparent;
+  color: var(--mu-muted);
 }

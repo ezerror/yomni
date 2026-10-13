@@ -13,6 +13,7 @@ import {
   isAvailableThemePlugin,
   pluginThemeSnapshot,
   themeAppearance,
+  themeAccent,
   readThemePreferences,
   resolvedThemeMode,
   saveThemePreferences,
@@ -34,87 +35,19 @@ type ThemeEntry = {
 };
 const builtins: ThemeEntry[] = [
   {
-    id: "neutral",
-    name: "白灰",
-    light: true,
-    dark: true,
-    swatches: [
-      "#667085",
-      "#ffffff",
-      "#18191b",
-      "#f5f5f6",
-      "#222326",
-      "#25262b",
-      "#ececef",
-      "#667085",
-    ],
-    source: "built-in",
-  },
-  {
     id: "modera",
     name: "Modera",
     light: true,
     dark: true,
     swatches: [
-      "#3978f6",
+      "#ef6624",
       "#ffffff",
       "#17191d",
       "#ffffff",
       "#20232a",
       "#191b20",
       "#ecedf0",
-      "#3978f6",
-    ],
-    source: "built-in",
-  },
-  {
-    id: "codex",
-    name: "Codex Classic",
-    light: true,
-    dark: true,
-    swatches: [
-      "#10a37f",
-      "#ffffff",
-      "#171717",
-      "#f7f7f7",
-      "#212121",
-      "#202123",
-      "#ececec",
-      "#10a37f",
-    ],
-    source: "built-in",
-  },
-  {
-    id: "compact",
-    name: "石墨紧凑",
-    light: true,
-    dark: true,
-    swatches: [
-      "#7c6cf2",
-      "#f7f8fa",
-      "#15171b",
-      "#ffffff",
-      "#1d2026",
-      "#20242b",
-      "#eef0f4",
-      "#7c6cf2",
-    ],
-    source: "built-in",
-  },
-  {
-    id: "soft",
-    name: "暖色柔和",
-    light: true,
-    dark: true,
-    swatches: [
-      "#d16f4d",
-      "#fffaf7",
-      "#1d1917",
-      "#faf1eb",
-      "#27211e",
-      "#302722",
-      "#f3ebe6",
-      "#d16f4d",
+      "#ef6624",
     ],
     source: "built-in",
   },
@@ -346,7 +279,10 @@ export function ThemeSettings(): React.JSX.Element {
                               className="theme-palette-accent"
                               style={{
                                 background:
-                                  item.swatches[mode === "light" ? 0 : 7],
+                                  item.id === selected &&
+                                  item.source === "built-in"
+                                    ? themeAccent(preferences, mode)
+                                    : item.swatches[mode === "light" ? 0 : 7],
                               }}
                             />
                           </span>

@@ -1,4 +1,5 @@
 import { SshConnectionsDialog } from "./SshConnectionsDialog";
+import { useConversationActivity } from "../conversations/useConversationActivity";
 import { useConversationUnread } from "../conversations/conversation-read-state";
 import { SidebarReveal } from "@modera/ui";
 import { useSidebarLayout } from "../../app/sidebar-preferences";
@@ -53,11 +54,14 @@ export function ProjectPicker({
   onProjectAdded,
 }: Props): React.JSX.Element {
   const unread = useConversationUnread();
+  const activity = useConversationActivity();
   const unreadProjects = new Set(
     conversations
       .filter(
         (item) =>
-          unread.has(item.id) &&
+          (unread.has(item.id) ||
+            activity[item.id] === "waiting" ||
+            activity[item.id] === "approval") &&
           !item.archived &&
           !item.hidden &&
           !item.deletedAt,

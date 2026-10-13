@@ -34,16 +34,6 @@ export function NotificationEntry({
           bounds(event.currentTarget),
         );
       }}
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse")
-          void window.modera.notifications.preview(
-            true,
-            bounds(event.currentTarget),
-          );
-      }}
-      onPointerLeave={() => {
-        void window.modera.notifications.preview(false);
-      }}
     >
       <Bell size={anchored ? 15 : 18} />
       {count > 0 && <span>{count > 99 ? "99+" : count}</span>}

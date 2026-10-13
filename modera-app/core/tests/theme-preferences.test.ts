@@ -83,7 +83,7 @@ describe("theme preference migration", () => {
     expect(themeAppearance(preferences).colors.background).toBe("#234567");
     expect(pluginThemeSnapshot(preferences).accent).toBe("#123456");
   });
-  it("maps a legacy built-in preset to independent light and dark choices", () => {
+  it("migrates retired built-in presets to Modera", () => {
     vi.stubGlobal("localStorage", {
       getItem: () =>
         JSON.stringify({
@@ -93,8 +93,26 @@ describe("theme preference migration", () => {
         }),
     });
     const preferences = readThemePreferences();
-    expect(preferences.lightThemeId).toBe("compact");
-    expect(preferences.darkThemeId).toBe("compact");
+    expect(preferences.lightThemeId).toBe("modera");
+    expect(preferences.darkThemeId).toBe("modera");
+  });
+
+  it("replaces retired mode choices and retains explicit accent overrides", () => {
+    for (const id of ["compact", "soft", "neutral", "codex"]) {
+      vi.stubGlobal("localStorage", {
+        getItem: () =>
+          JSON.stringify({
+            mode: "light",
+            lightThemeId: id,
+            darkThemeId: id,
+            lightAccent: "#123456",
+          }),
+      });
+      const preferences = readThemePreferences();
+      expect(preferences.lightThemeId).toBe("modera");
+      expect(preferences.darkThemeId).toBe("modera");
+      expect(themeAccent(preferences)).toBe("#123456");
+    }
   });
 
   it("preserves a legacy plugin choice for both modes", () => {

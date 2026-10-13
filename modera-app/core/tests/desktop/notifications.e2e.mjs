@@ -55,25 +55,8 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.waitForFunction(() => !!window.modera?.notifications);
-  // A DOM-visible button can still be clipped by the sidebar's overflow.
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const entry = document.querySelector(
-          ".activity-bar-footer .notification-entry",
-        );
-        const footer = document.querySelector(".activity-bar-footer");
-        if (!entry || !footer) return false;
-        const button = entry.getBoundingClientRect();
-        const container = footer.getBoundingClientRect();
-        return (
-          button.width > 0 &&
-          button.left >= container.left &&
-          button.right <= container.right + 1
-        );
-      }),
-    )
-    .toBe(true);
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await expect(page.locator(".notification-entry:visible")).toBeInViewport();
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
       "test.notices",
@@ -116,7 +99,9 @@ try {
     );
   await page.bringToFront();
   await app.evaluate(({ BrowserWindow }) => {
-    const window = BrowserWindow.getAllWindows()[0];
+    const window = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().includes("/index.html"),
+    );
     window.show();
     window.focus();
   });
@@ -179,7 +164,7 @@ try {
     ),
     1,
   );
-  await page.locator(".notification-entry").click();
+  await page.locator(".notification-entry:visible").click();
   await expect(overlay.locator(".notification-center")).toBeVisible();
   await expect(
     overlay.getByRole("button", { name: "待处理", exact: true }),
@@ -403,7 +388,9 @@ try {
     "Native notice",
   );
   const onTop = await app.evaluate(({ BrowserWindow }) => {
-    const children = BrowserWindow.getAllWindows()[0].contentView.children;
+    const children = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().includes("/index.html"),
+    ).contentView.children;
     return children
       .at(-1)
       .webContents.getURL()
@@ -530,38 +517,26 @@ try {
   await page.evaluate(() => window.modera.notifications.dismiss());
   await page.evaluate((id) => window.modera.surfaces.close(id), mountedSurface);
   await page.mouse.move(600, 50);
-  await page.locator(".notification-entry").hover();
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await page.locator(".notification-entry:visible").hover();
   // Keep the pointer on the bell through the old hide/reopen cycle.
   await page.waitForTimeout(700);
   const previewBounds = await app.evaluate(({ BrowserWindow }) => {
-    const window = BrowserWindow.getAllWindows()[0];
+    const window = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().includes("/index.html"),
+    );
     const view = window.contentView.children.find((child) =>
       child.webContents?.getURL().endsWith("#notification-overlay"),
     );
     return view && { visible: view.getVisible(), bounds: view.getBounds() };
   });
-  const bellBounds = await page.locator(".notification-entry").boundingBox();
   assert.ok(
-    previewBounds?.visible &&
-      previewBounds.bounds.x >= bellBounds.x + bellBounds.width,
-    JSON.stringify(previewBounds),
+    !previewBounds?.visible,
+    "hovering the bell must not open a preview",
   );
-  await expect(
-    overlay.locator(".notification-preview .mu-notification-stack"),
-  ).toHaveAttribute("data-expanded", "false");
-  await overlay.locator(".mu-notification-stack-footer").hover();
-  await expect(
-    overlay.locator(".notification-preview .mu-notification-stack"),
-  ).toHaveAttribute("data-expanded", "true");
-  await screenshot("preview-dark.png");
-  await expect(overlay.locator(".notification-preview")).not.toContainText(
-    "Background export complete",
-  );
-  await overlay.getByRole("button", { name: /查看待处理/ }).click();
+  await page.locator(".notification-entry:visible").click();
   await expect(overlay.locator(".notification-center")).toBeVisible();
-  await expect(
-    overlay.getByRole("button", { name: "待处理", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await overlay.getByRole("button", { name: "待处理", exact: true }).click();
   const attentionCount = await page.evaluate(
     async () =>
       (await window.modera.notifications.snapshot()).items.filter(
@@ -600,11 +575,13 @@ try {
   assert.equal(visibleRequest.read, true);
   assert.equal(visibleRequest.pending, true);
   const overlayVisible = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].contentView.children.some(
-      (view) =>
-        view.webContents?.getURL().endsWith("#notification-overlay") &&
-        view.getVisible(),
-    ),
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().includes("/index.html"))
+      .contentView.children.some(
+        (view) =>
+          view.webContents?.getURL().endsWith("#notification-overlay") &&
+          view.getVisible(),
+      ),
   );
   assert.equal(
     overlayVisible,

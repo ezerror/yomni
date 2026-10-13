@@ -582,11 +582,18 @@ function ProjectApp({
       window.removeEventListener("modera:open-settings", openSettings);
     };
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
+  const sidebarVisible =
+    !pageSettings &&
+    !(sidebarCollapsed && sidebarDragWidth === null) &&
+    (mergedNavigation ||
+      hasSidebarNavigation ||
+      !(activeWorkbench || pluginsPage));
+  const showActivityBar = !mergedNavigation || !sidebarVisible;
   return (
     <div
-      className={`application-layout${mergedNavigation ? " navigation-merged" : ""}${hasSidebarNavigation ? " navigation-docked" : ""}`}
+      className={`application-layout${mergedNavigation && sidebarVisible ? " navigation-merged" : ""}${hasSidebarNavigation ? " navigation-docked" : ""}`}
     >
-      {!mergedNavigation && (
+      {showActivityBar && (
         <ActivityBar
           hasUnread={conversations.items.some(
             (item) =>
@@ -595,9 +602,7 @@ function ProjectApp({
               !item.hidden &&
               !item.deletedAt,
           )}
-          showNotifications={Boolean(
-            activeWorkbench || pageSettings || pluginsPage || sidebarCollapsed,
-          )}
+          showNotifications={!sidebarVisible}
           items={railWorkbenches}
           showPlugins={!sidebarPlugins}
           onMove={moveWorkbenchNavigation}
@@ -621,9 +626,10 @@ function ProjectApp({
       )}
       <ChatApp
         sidebarWidth={sidebarDragWidth ?? sidebarWidth}
-        className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || pluginsPage ? " workbench-mode" : ""}`}
+        className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || pluginsPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
         sidebar={
           <Sidebar
+            showNotifications={sidebarVisible}
             navigation={
               <WorkbenchDropZone
                 className="app-sidebar-workbenches"

@@ -128,6 +128,14 @@ try {
     row("消息操作回归").locator(".conversation-unread-marker"),
   ).toBeVisible();
   await expect(page.locator(".activity-unread-dot")).toBeVisible();
+  await expect(page.locator(".activity-unread-dot")).toHaveCSS(
+    "background-color",
+    "rgb(239, 102, 36)",
+  );
+  await expect(page.locator(".activity-unread-dot")).toHaveCSS(
+    "box-shadow",
+    "none",
+  );
   await row("消息操作回归").hover();
   await expect(
     row("消息操作回归").locator(".conversation-unread-marker"),
@@ -139,16 +147,77 @@ try {
     row("消息操作回归").locator(".conversation-unread-marker"),
   ).toHaveCount(0);
   await app.evaluate(({ BrowserWindow }, sessionId) => {
-    BrowserWindow.getAllWindows()[0].webContents.send("runs:event", {
-      type: "run.completed",
-      sessionId,
-      runId: "unread-fixture",
-      eventSequence: 1,
-    });
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().includes("/index.html"))
+      .webContents.send("runs:event", {
+        type: "run.completed",
+        sessionId,
+        runId: "unread-fixture",
+        eventSequence: 1,
+      });
   }, extra[0].id);
   await expect(
     row("会话 1").locator(".conversation-unread-marker"),
   ).toBeVisible();
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  const messageButton = page.locator(".notification-entry:visible");
+  const messageButtonColors = await messageButton.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundColor, color: style.color };
+  });
+  await messageButton.hover();
+  await page.waitForTimeout(500);
+  assert.deepEqual(
+    await messageButton.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, color: style.color };
+    }),
+    messageButtonColors,
+  );
+  const overlayVisible = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((window) =>
+        window.webContents.getURL().includes("/index.html"),
+      );
+      return main.contentView.children.some(
+        (view) =>
+          view.webContents?.getURL().endsWith("#notification-overlay") &&
+          view.getVisible(),
+      );
+    });
+  assert.equal(
+    await overlayVisible(),
+    false,
+    "hover must not open notifications",
+  );
+  await messageButton.click();
+  await expect.poll(overlayVisible).toBe(true);
+  await page.evaluate(() => window.modera.notifications.center(false));
+  await expect.poll(overlayVisible).toBe(false);
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await expect(page.locator(".activity-bar .notification-entry")).toBeVisible();
+  await expect(page.locator(".app-sidebar .notification-entry")).toHaveCount(0);
+  const railButton = page.locator(".activity-bar .notification-entry");
+  const railColors = await railButton.evaluate((element) => ({
+    background: getComputedStyle(element).backgroundColor,
+    color: getComputedStyle(element).color,
+  }));
+  await railButton.hover();
+  await page.waitForTimeout(400);
+  assert.deepEqual(
+    await railButton.evaluate((element) => ({
+      background: getComputedStyle(element).backgroundColor,
+      color: getComputedStyle(element).color,
+    })),
+    railColors,
+  );
+  assert.equal(await overlayVisible(), false);
+  await page.getByRole("button", { name: "主页", exact: true }).click();
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+
+  await page.screenshot({ path: join(artifacts, "accent-indicators.png") });
+
   const project = page
     .locator(".project-select")
     .filter({ hasText: "测试项目" });
@@ -174,6 +243,48 @@ try {
     .getByRole("button", { name: "会话 1", exact: true })
     .click();
   await expect(page.locator(".activity-unread-dot")).toHaveCount(0);
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().includes("/index.html"))
+      .webContents.send("runs:event", {
+        type: "run.input.wait",
+        sessionId,
+        runId: "attention-fixture",
+        toolCallId: "question",
+        waiting: true,
+        eventSequence: 1,
+      });
+  }, extra[0].id);
+  await expect(
+    page
+      .locator(".project-conversations .conversation-row")
+      .filter({ hasText: "会话 1" })
+      .locator(".conversation-activity.waiting"),
+  ).toBeVisible();
+  await project.click();
+  await expect(page.locator(".project-unread-marker")).toBeVisible();
+  await page
+    .locator(".project-picker .mu-animated-sidebar-group-label")
+    .click();
+  await expect(page.locator(".project-picker")).toHaveAttribute(
+    "data-unread-collapsed",
+    "true",
+  );
+  await page
+    .locator(".project-picker .mu-animated-sidebar-group-label")
+    .click();
+  await project.click();
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().includes("/index.html"))
+      .webContents.send("runs:event", {
+        type: "run.cancelled",
+        sessionId,
+        runId: "attention-fixture",
+        eventSequence: 2,
+      });
+  }, extra[0].id);
+
   await row("消息操作回归")
     .getByRole("button", { name: "消息操作回归", exact: true })
     .click();

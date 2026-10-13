@@ -367,7 +367,9 @@ export function ConversationList({
               collapsed &&
               items.some(
                 (item) =>
-                  unread.has(item.id) &&
+                  (unread.has(item.id) ||
+                    activity[item.id] === "waiting" ||
+                    activity[item.id] === "approval") &&
                   !item.archived &&
                   !item.hidden &&
                   !item.deletedAt,

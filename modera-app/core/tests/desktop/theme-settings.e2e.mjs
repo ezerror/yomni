@@ -57,6 +57,10 @@ try {
     settings.getByRole("combobox", { name: "深色主题", exact: true }),
   ).toBeVisible();
   await expect(settings.locator(".theme-card")).toHaveCount(0);
+  await expect(settings.locator(".theme-palette-accent").first()).toHaveCSS(
+    "background-color",
+    "rgb(239, 102, 36)",
+  );
   await expect(
     settings.getByRole("button", { name: "强调色", exact: true }),
   ).toBeVisible();
@@ -86,6 +90,11 @@ try {
   await settings
     .getByRole("combobox", { name: "浅色主题", exact: true })
     .click();
+  for (const name of ["石墨紧凑", "暖色柔和", "白灰", "Codex Classic"]) {
+    await expect(page.getByRole("option", { name, exact: true })).toHaveCount(
+      0,
+    );
+  }
   await page.getByRole("option", { name: "Catppuccin", exact: true }).click();
   await expect(
     settings.getByRole("combobox", { name: "浅色主题", exact: true }),
@@ -146,6 +155,11 @@ try {
     .getByLabel("#6E49D8", { exact: true })
     .click();
   await page.keyboard.press("Escape");
+  await expect(
+    settings
+      .getByRole("combobox", { name: "深色主题", exact: true })
+      .locator(".theme-palette-accent"),
+  ).toHaveCSS("background-color", "rgb(110, 73, 216)");
   const reset = settings.getByRole("button", {
     name: "恢复主题默认颜色",
     exact: true,

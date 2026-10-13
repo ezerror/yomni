@@ -207,7 +207,7 @@
 }
 .desktop-appearance
   .navigation-docked
-  .shell.workbench-mode:not(.sidebar-collapsed)
+  .shell.workbench-mode:not(.sidebar-collapsed):not(.settings-page-mode)
   > .mu-chat-app-sidebar {
   display: flex;
 }
@@ -920,7 +920,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #3984ff;
+  background: var(--mu-accent);
 }
 .conversation-unread-marker,
 .project-unread-marker {
@@ -942,9 +942,8 @@
 }
 .activity-unread-dot {
   position: absolute;
-  right: 1px;
-  top: 1px;
-  box-shadow: 0 0 0 2px var(--mu-page);
+  right: calc(50% - 12px);
+  top: calc(50% - 12px);
 }
 .app-sidebar .conversation-row.selected {
   --conversation-row-surface: var(--conversation-selected-surface);
@@ -964,12 +963,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #3984ff;
+  background: var(--mu-accent);
   pointer-events: none;
-}
-.mu-animated-sidebar-group[data-unread-collapsed]
-  > .mu-animated-sidebar-group-heading:hover::after {
-  opacity: 0;
 }
 .shell > .mu-chat-app-sidebar {
   position: relative;

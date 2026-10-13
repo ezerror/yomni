@@ -39,13 +39,7 @@ export interface ThemePreferences {
 export const THEME_STORAGE_KEY = preferenceKey("theme");
 export const THEME_CHANGE_EVENT = "modera:theme-change";
 export const THEME_PACK_CHANGE_EVENT = "modera:theme-pack-change";
-export const builtinThemeIds = [
-  "modera",
-  "codex",
-  "compact",
-  "soft",
-  "neutral",
-] as const;
+export const builtinThemeIds: readonly AppearancePreset[] = ["modera"];
 export function resolvedThemeMode(mode: ThemeMode): "light" | "dark" {
   return mode === "system"
     ? matchMedia("(prefers-color-scheme: dark)").matches
@@ -345,7 +339,7 @@ export function readThemePreferences(): ThemePreferences {
     );
     const migratedId = stored.themePluginId
       ? `plugin:${stored.themePluginId}`
-      : (legacyPreset ?? "modera");
+      : "modera";
     const legacyAccent =
       !stored.lightThemeId &&
       !stored.themePluginId &&
@@ -367,14 +361,14 @@ export function readThemePreferences(): ThemePreferences {
         : {}),
       lightThemeId:
         typeof stored.lightThemeId === "string" &&
-        /^(?:modera|codex|compact|soft|neutral|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:modera|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.lightThemeId,
         )
           ? stored.lightThemeId
           : migratedId,
       darkThemeId:
         typeof stored.darkThemeId === "string" &&
-        /^(?:modera|codex|compact|soft|neutral|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:modera|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.darkThemeId,
         )
           ? stored.darkThemeId

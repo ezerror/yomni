@@ -17,6 +17,7 @@ import {
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
 interface Props extends ConversationListProps {
+  readonly showNotifications?: boolean;
   readonly navigation?: React.ReactNode;
   readonly footer?: React.ReactNode;
   readonly onAttention: (id: import("@modera/contracts").SessionId) => void;
@@ -31,6 +32,7 @@ interface Props extends ConversationListProps {
   readonly onCollapse: () => void;
 }
 export function Sidebar({
+  showNotifications = true,
   navigation,
   footer,
   onAttention,
@@ -75,7 +77,7 @@ export function Sidebar({
           <AnimatedSidebarHeader>
             <AppMark />
             <span>{t("brand.name")}</span>
-            <NotificationEntry anchored />
+            {showNotifications && <NotificationEntry anchored />}
             <Tooltip
               content={t("navigation.searchConversations") + " (Ctrl K)"}
             >

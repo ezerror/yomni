@@ -149,6 +149,22 @@ try {
     page.getByRole("region", { name: "任务验收", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".mu-chat-app-sidebar")).toBeVisible();
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await expect(page.locator(".app-sidebar-header-action")).toBeVisible();
+  await expect(page.locator(".app-sidebar .notification-entry")).toBeVisible();
+  await expect(page.locator(".activity-bar .notification-entry")).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await expect(page.locator(".mu-chat-app-sidebar")).toBeHidden();
+  await expect(
+    page.getByRole("complementary", { name: "设置分类" }),
+  ).toBeVisible();
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await expect(page.locator(".activity-bar .notification-entry")).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "docked-settings.png") });
+  await page.getByRole("button", { name: "主页", exact: true }).click();
+
   await page.locator(".app-sidebar-new").filter({ hasText: "新对话" }).click();
   await expect(page.locator(".workspace")).toBeVisible();
   await contextMove("test.workbench.page", "移到新对话下方");
@@ -163,7 +179,12 @@ try {
   await expect(
     page.getByRole("complementary", { name: "设置分类" }),
   ).toBeVisible();
-  await expect(dock).toBeVisible();
+  await expect(dock).toBeHidden();
+  await expect(page.locator(".activity-bar")).toBeVisible();
+  await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
+  await page.screenshot({ path: join(artifacts, "merged-settings.png") });
+  await page.getByRole("button", { name: "主页", exact: true }).click();
+  await expect(page.locator(".activity-bar")).toHaveCount(0);
   await page.locator(".app-sidebar-new").filter({ hasText: "新对话" }).click();
   await expect(page.locator(".workspace")).toBeVisible();
   await entry("test.workbench.tasks").dragTo(entry("plugins"), {
