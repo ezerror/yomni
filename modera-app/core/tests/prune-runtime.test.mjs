@@ -16,6 +16,8 @@ test("runtime pruning preserves current native files and directories, licenses a
     "node-pty/lib/index.js",
   ];
   const removed = [
+    "electron/dist/electron.exe",
+    "electron/index.js",
     "better-sqlite3/prebuilds/unused.node",
     "node-pty/prebuilds/unused/conpty.node",
     "node-pty/third_party/compiler.cpp",

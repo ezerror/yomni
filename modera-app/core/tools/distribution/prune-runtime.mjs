@@ -29,6 +29,9 @@ export async function pruneRuntime(root) {
     }
   }
   await walk(root);
+  // Electron is supplied by the packaged executable, including its built-in API.
+  // Offline staging may copy the development package's second runtime binary.
+  await remove(join(root, "electron"));
   for (const name of ["node-pty", "better-sqlite3"])
     for (const directory of ["deps", "src", "third_party", "scripts"])
       await remove(join(root, name, directory));
