@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import {
   Download,
   RefreshCw,
-  ArrowLeft,
   Package,
   Search,
   Check,
@@ -24,17 +23,12 @@ import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import {
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
+  CatalogCard,
+  CollectionToolbar,
   CardGrid,
-  CardHeader,
-  CardMedia,
-  CardTitle,
+  Dialog,
   DialogNotice,
   Input,
-  Select,
 } from "@modera/ui";
 import { Form, FormItem, SettingsPage } from "@modera/ui/settings";
 
@@ -69,6 +63,7 @@ export function PluginMarketPage({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [repository, setRepository] = useState("");
+  const [addingRepository, setAddingRepository] = useState(false);
   const [selected, setSelected] = useState<PluginMarketEntry>();
   const [uninstallId, setUninstallId] = useState<string>();
   const [installPlan, setInstallPlan] = useState<PluginInstallPlan>();
@@ -84,6 +79,7 @@ export function PluginMarketPage({
       files: "文件",
       search: "搜索",
       testing: "测试",
+      interaction: "用户交互",
     };
     return value
       ? zh
@@ -122,7 +118,7 @@ export function PluginMarketPage({
   );
   const renderProgress = (id: string) => {
     const progress = progressFor(id);
-    if (!progress) return null;
+    if (!progress || progress.phase === "completed") return null;
     const labels = {
       queued: zh ? "等待下载" : "Queued",
       downloading: zh ? "下载中" : "Downloading",
@@ -190,13 +186,22 @@ export function PluginMarketPage({
       entry.platforms.includes(catalog.platform));
   const find = (id: string) =>
     installed.plugins.find((item) => item.manifest.id === id);
+  const pendingUpdates = catalog?.pendingUpdates ?? [];
+  const pendingFor = (id: string) =>
+    pendingUpdates.find((item) => item.id === id);
   const entries = (catalog?.entries ?? []).filter((entry) => {
     const item = find(entry.manifest.id),
       localized = localizeMetadata(entry.manifest, i18n.language);
     return (
       (!updates ||
-        (item?.package &&
-          version(entry.manifest.version, item.manifest.version) > 0)) &&
+        (item &&
+          (item.package || item.origin === "bundled") &&
+          version(entry.manifest.version, item.manifest.version) > 0 &&
+          (!pendingFor(entry.manifest.id) ||
+            version(
+              entry.manifest.version,
+              pendingFor(entry.manifest.id)!.version,
+            ) > 0))) &&
       (category === "all" || entry.manifest.category === category) &&
       [localized.name, localized.description, entry.manifest.id]
         .join(" ")
@@ -246,14 +251,18 @@ export function PluginMarketPage({
       setInstallPlan(undefined);
     });
   };
-  const action = (entry: PluginMarketEntry) => {
+  const action = (entry: PluginMarketEntry, compact = false) => {
     const item = find(entry.manifest.id);
+    const pending = pendingFor(entry.manifest.id);
+    const awaitingRestart =
+      !!pending && version(pending.version, entry.manifest.version) >= 0;
     const newer =
       item && version(entry.manifest.version, item.manifest.version) > 0;
     const disabled =
       loading ||
       !!activeInstall ||
       !!installingId ||
+      awaitingRestart ||
       !compatible(entry) ||
       (!!item && ((!item.package && item.origin !== "bundled") || !newer));
     if (item)
@@ -267,13 +276,27 @@ export function PluginMarketPage({
               onClick={() => install(entry)}
             >
               <Download size={14} />
-              {zh ? "更新" : "Update"}
+              {awaitingRestart
+                ? zh
+                  ? "待重启生效"
+                  : "Restart to apply"
+                : zh
+                  ? "更新"
+                  : "Update"}
             </Button>
           )}
-          <Button variant="quiet" onClick={() => onInstalled(item.manifest.id)}>
-            {zh ? "管理" : "Manage"}
-          </Button>
-          {(item.removable ?? item.origin === "installed") && (
+          {(!compact ||
+            !newer ||
+            (!item.package && item.origin !== "bundled")) && (
+            <Button
+              variant="quiet"
+              onClick={() => onInstalled(item.manifest.id)}
+            >
+              {compact && <Check size={14} />}
+              {zh ? "管理" : "Manage"}
+            </Button>
+          )}
+          {!compact && (item.removable ?? item.origin === "installed") && (
             <Button
               variant="quiet"
               className="market-uninstall"
@@ -305,7 +328,7 @@ export function PluginMarketPage({
             ? "版本不兼容"
             : "Incompatible"
           : zh
-            ? "下载安装"
+            ? "安装"
             : "Install"}
       </Button>
     );
@@ -325,26 +348,43 @@ export function PluginMarketPage({
             : "Plugin market"
       }
       description={
-        zh
-          ? "按需添加能力，让工作台保持轻巧。"
-          : "Add the capabilities you need."
+        updates
+          ? zh
+            ? "检查插件新版本，查看待生效的更新。"
+            : "Check for new versions and updates awaiting restart."
+          : zh
+            ? "按需添加能力，让工作台保持轻巧。"
+            : "Add the capabilities you need."
       }
       actions={
         !selected ? (
           <div className="market-header-actions">
+            {!updates && (
+              <Button
+                variant="outline"
+                onClick={() => setAddingRepository(true)}
+              >
+                <Download size={14} />
+                {zh ? "从其他来源安装" : "Install from another source"}
+              </Button>
+            )}
             <Button
-              variant="outline"
+              variant="quiet"
+              size={updates ? "default" : "icon"}
+              aria-label={zh ? "刷新目录" : "Refresh catalog"}
+              title={zh ? "刷新目录" : "Refresh catalog"}
               disabled={loading || busy}
               onClick={() => void refresh(true)}
             >
               <RefreshCw size={14} />
-              {loading
-                ? zh
-                  ? "正在获取…"
-                  : "Loading…"
-                : zh
-                  ? "刷新目录"
-                  : "Refresh"}
+              {updates &&
+                (loading
+                  ? zh
+                    ? "正在获取…"
+                    : "Loading…"
+                  : zh
+                    ? "刷新目录"
+                    : "Refresh")}
             </Button>
           </div>
         ) : undefined
@@ -379,8 +419,7 @@ export function PluginMarketPage({
         ))}
       {(failure || error || catalog?.error) && (
         <DialogNotice tone="error">
-          {failure ||
-            error ||
+          {(failure || error) ||
             (zh
               ? "部分插件仓库暂时无法访问，请刷新目录重试。已有插件仍可使用。"
               : "Some plugin repositories are unavailable. Refresh to retry. Installed plugins remain available.")}
@@ -409,91 +448,166 @@ export function PluginMarketPage({
           </Button>
         </DialogNotice>
       )}
-      <Form>
-        <FormItem
-          label={zh ? "添加 GitHub 插件仓库" : "Add GitHub plugin repository"}
-        >
-          <div className="market-repository-row">
-            <Input
-              label={zh ? "GitHub 仓库" : "GitHub repository"}
-              hideLabel
-              value={repository}
-              onChange={setRepository}
-              placeholder="OWNER/REPO"
-            />
-            <Button
-              disabled={busy || loading || !repository.trim()}
-              onClick={() =>
-                void perform(async () => {
-                  await pluginMarketApi.addRepository(repository);
-                  setRepository("");
-                  await refresh(false);
-                })
-              }
-            >
-              {zh ? "添加到市场" : "Add to market"}
-            </Button>
-          </div>
-        </FormItem>
-      </Form>
-      {catalog && (
-        <div className="market-update-controls market-header-actions">
+      <Dialog
+        open={addingRepository}
+        onOpenChange={setAddingRepository}
+        title={zh ? "从其他来源安装" : "Install from another source"}
+        description={
+          zh
+            ? "添加 GitHub 仓库后，在目录中选择插件安装；也可以导入本地插件包。"
+            : "Add a GitHub repository to browse its plugins, or import a local package."
+        }
+        footer={
           <Button
-            aria-pressed={!!catalog.source.autoUpdate}
-            disabled={busy || loading}
-            onClick={() =>
-              void perform(async () => {
-                await pluginMarketApi.configure({
-                  ...catalog.source,
-                  autoUpdate: !catalog.source.autoUpdate,
-                });
-                await refresh(false);
-              })
-            }
-          >
-            {catalog.source.autoUpdate
-              ? zh
-                ? "自动更新：开启"
-                : "Auto updates: on"
-              : zh
-                ? "自动更新：关闭"
-                : "Auto updates: off"}
-          </Button>
-          <Button
-            disabled={busy || loading}
-            onClick={() =>
-              void perform(async () => {
-                await pluginMarketApi.checkUpdates();
-                await refresh(false);
-              })
-            }
-          >
-            {zh ? "检查更新" : "Check updates"}
-          </Button>
-        </div>
-      )}
-      {!!catalog?.pendingUpdates?.length && (
-        <DialogNotice>
-          {zh
-            ? "更新已下载，下次启动应用。"
-            : "Updates downloaded; applied on next launch."}{" "}
-          {catalog.pendingUpdates
-            .map((item) => `${item.id} ${item.version}`)
-            .join(", ")}
-          <Button
-            variant="quiet"
-            size="small"
+            variant="outline"
             disabled={busy}
             onClick={() =>
               void perform(async () => {
-                await pluginMarketApi.cancelPending();
-                setCatalog(await window.modera.plugins.market.snapshot());
+                await pluginMarketApi.importPackage();
+                setAddingRepository(false);
+                await refresh(false);
               })
             }
           >
-            {zh ? "取消全部待生效安装" : "Cancel all pending installations"}
+            {zh ? "导入本地插件包" : "Import local package"}
           </Button>
-        </DialogNotice>
+        }
+      >
+        <Form>
+          <FormItem
+            label={zh ? "添加 GitHub 插件仓库" : "Add GitHub plugin repository"}
+          >
+            <div className="market-repository-row">
+              <Input
+                label={zh ? "GitHub 仓库" : "GitHub repository"}
+                hideLabel
+                value={repository}
+                onChange={setRepository}
+                placeholder="OWNER/REPO"
+              />
+              <Button
+                disabled={busy || loading || !repository.trim()}
+                onClick={() =>
+                  void perform(async () => {
+                    await pluginMarketApi.addRepository(repository);
+                    setRepository("");
+                    await refresh(false);
+                    setAddingRepository(false);
+                  })
+                }
+              >
+                {zh ? "添加到市场" : "Add to market"}
+              </Button>
+            </div>
+          </FormItem>
+        </Form>
+        {error && (
+          <DialogNotice tone="error">
+            {error}
+          </DialogNotice>
+        )}
+      </Dialog>
+      {updates && !selected && (
+        <div className="market-management">
+          {catalog && (
+            <div className="market-update-controls market-header-actions">
+              <Button
+                aria-pressed={!!catalog.source.autoUpdate}
+                disabled={busy || loading}
+                onClick={() =>
+                  void perform(async () => {
+                    await pluginMarketApi.configure({
+                      ...catalog.source,
+                      autoUpdate: !catalog.source.autoUpdate,
+                    });
+                    await refresh(false);
+                  })
+                }
+              >
+                {catalog.source.autoUpdate
+                  ? zh
+                    ? "自动更新：开启"
+                    : "Auto updates: on"
+                  : zh
+                    ? "自动更新：关闭"
+                    : "Auto updates: off"}
+              </Button>
+              <Button
+                disabled={busy || loading}
+                onClick={() =>
+                  void perform(async () => {
+                    await pluginMarketApi.checkUpdates();
+                    await refresh(false);
+                  })
+                }
+              >
+                {zh ? "检查更新" : "Check updates"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {!!catalog?.pendingUpdates?.length && (
+        <section
+          className="market-pending"
+          aria-label={zh ? "待生效更新" : "Pending updates"}
+        >
+          <div className="market-pending-heading">
+            <div className="market-pending-copy" role="status">
+              <Check size={18} aria-hidden="true" />
+              <div>
+                <strong>
+                  {zh
+                    ? `${pendingUpdates.length} 个插件更新已就绪`
+                    : `${pendingUpdates.length} plugin updates ready`}
+                </strong>
+                <p>
+                  {zh
+                    ? "下次启动时生效，无需重复下载。"
+                    : "Applied on next launch. No further download needed."}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="quiet"
+              size="small"
+              disabled={busy}
+              onClick={() =>
+                void perform(async () => {
+                  await pluginMarketApi.cancelPending();
+                  setCatalog(await window.modera.plugins.market.snapshot());
+                })
+              }
+            >
+              {zh ? "取消全部" : "Cancel all"}
+            </Button>
+          </div>
+          <details className="market-pending-details">
+            <summary>{zh ? "查看更新详情" : "View update details"}</summary>
+            <ul>
+              {pendingUpdates.map((item) => {
+                const manifest =
+                  catalog.entries.find((entry) => entry.manifest.id === item.id)
+                    ?.manifest ?? find(item.id)?.manifest;
+                return (
+                  <li key={item.id}>
+                    <span>
+                      <strong>
+                        {manifest
+                          ? localizeMetadata(manifest, i18n.language).name
+                          : item.id}
+                      </strong>
+                      <small>{item.id}</small>
+                    </span>
+                    <span className="market-pending-version">
+                      v{item.version}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        </section>
       )}
       {selected && selectedManifest ? (
         <div className="market-detail extension-detail">
@@ -575,135 +689,135 @@ export function PluginMarketPage({
         </div>
       ) : (
         <>
-          <div className="market-filters">
-            <Input
-              label={zh ? "搜索市场" : "Search market"}
-              hideLabel
-              leftIcon={<Search size={16} />}
-              placeholder={zh ? "搜索插件名称或功能" : "Search plugins"}
-              value={query}
-              onChange={setQuery}
-            />
-            <Select
-              label={zh ? "插件分类" : "Category"}
-              width="compact"
-              value={category}
-              onValueChange={setCategory}
-              options={[
-                { value: "all", label: zh ? "全部分类" : "All categories" },
-                ...[
+          <CollectionToolbar
+            search={
+              <Input
+                label={zh ? "搜索市场" : "Search market"}
+                hideLabel
+                leftIcon={<Search size={16} />}
+                placeholder={
+                  zh ? "搜索插件名称或功能" : "Search plugins or features"
+                }
+                value={query}
+                onChange={setQuery}
+              />
+            }
+            filters={
+              <div
+                className="market-categories"
+                role="group"
+                aria-label={zh ? "插件分类" : "Category"}
+              >
+                {[
+                  "all",
                   ...new Set(
-                    catalog?.entries
+                    (catalog?.entries ?? [])
                       .map((entry) => entry.manifest.category)
-                      .filter(Boolean),
+                      .filter((value): value is string => !!value),
                   ),
-                ].map((value) => ({
-                  value: value!,
-                  label: categoryLabel(value),
-                })),
-              ]}
-            />
-          </div>
+                ].map((value) => (
+                  <Button
+                    key={value}
+                    variant={category === value ? "primary" : "quiet"}
+                    aria-pressed={category === value}
+                    onClick={() => setCategory(value)}
+                  >
+                    {value === "all"
+                      ? zh
+                        ? "全部"
+                        : "All"
+                      : categoryLabel(value)}
+                  </Button>
+                ))}
+              </div>
+            }
+          />
           <div className="market-results-label">
-            {zh ? `${entries.length} 个插件` : `${entries.length} plugins`}
+            {updates
+              ? zh
+                ? `${entries.length} 个可下载更新 · ${pendingUpdates.length} 个待重启生效`
+                : `${entries.length} available updates · ${pendingUpdates.length} awaiting restart`
+              : zh
+                ? `${entries.length} 个插件`
+                : `${entries.length} plugins`}
             <span>
-              {zh ? "为你的工作台添加新能力" : "Make your workspace your own"}
+              {updates
+                ? zh
+                  ? "让已安装插件保持最新"
+                  : "Keep installed plugins up to date"
+                : zh
+                  ? "为你的工作台添加新能力"
+                  : "Make your workspace your own"}
             </span>
           </div>
-          <CardGrid className="market-grid">
+          <CardGrid className="market-catalog-grid">
             {entries.map((entry) => {
               const manifest = localizeMetadata(entry.manifest, i18n.language);
               return (
-                <Card
-                  interactive
-                  className="market-card"
-                  data-category={manifest.category}
+                <CatalogCard
                   key={manifest.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={manifest.name}
-                  onClick={(event) => {
-                    if (
-                      !(event.target as HTMLElement).closest(
-                        "button,a,input,select,textarea",
-                      )
-                    )
-                      setSelected(entry);
-                  }}
-                  onKeyDown={(event) => {
-                    if (
-                      event.target === event.currentTarget &&
-                      (event.key === "Enter" || event.key === " ")
-                    ) {
-                      event.preventDefault();
-                      setSelected(entry);
-                    }
-                  }}
+                  title={manifest.name}
+                  description={manifest.description}
+                  icon={
+                    <ExtensionIcon
+                      kind={manifest.kind === "skill" ? "skill" : "plugin"}
+                      bare
+                      icon={manifest.icon}
+                      {...(manifest.category
+                        ? { category: manifest.category }
+                        : {})}
+                    />
+                  }
+                  badge={
+                    find(manifest.id)?.origin === "bundled"
+                      ? zh
+                        ? "内置"
+                        : "Built-in"
+                      : undefined
+                  }
+                  metadata={
+                    <>
+                      {categoryLabel(manifest.category)}
+                      {find(manifest.id) && (
+                        <span className="market-installed-label">
+                          {zh ? "已安装" : "Installed"}
+                        </span>
+                      )}
+                    </>
+                  }
+                  action={action(entry, true)}
+                  onOpen={() => setSelected(entry)}
                 >
-                  <div className="market-card-info">
-                    <CardHeader>
-                      {manifest.icon?.startsWith("data:image/") ? (
-                        <ExtensionIcon
-                          kind="plugin"
-                          bare
-                          large
-                          icon={manifest.icon}
-                        />
-                      ) : (
-                        <CardMedia>
-                          <ExtensionIcon
-                            kind="plugin"
-                            bare
-                            icon={manifest.icon}
-                          />
-                        </CardMedia>
-                      )}
-                      <div>
-                        <CardTitle>{manifest.name}</CardTitle>
-                        <CardDescription>
-                          {manifest.description}
-                        </CardDescription>
-                      </div>
-                    </CardHeader>
-                  </div>
-                  <CardContent>
-                    v{manifest.version} · {sizeLabel(entry.bytes)}
-                    {renderProgress(manifest.id)}
-                  </CardContent>
-                  <CardFooter>
-                    <span className="market-card-status">
-                      {find(manifest.id) ? (
-                        <>
-                          <Check size={12} />
-                          {find(manifest.id)?.origin === "bundled" &&
-                          !find(manifest.id)?.removable
-                            ? zh
-                              ? "自带"
-                              : "Built-in"
-                            : zh
-                              ? "已安装"
-                              : "Installed"}
-                        </>
-                      ) : (
-                        categoryLabel(manifest.category)
-                      )}
-                    </span>
-                    {action(entry)}
-                  </CardFooter>
-                </Card>
+                  {renderProgress(manifest.id)}
+                </CatalogCard>
               );
             })}
           </CardGrid>
-          {!entries.length && (
+          {loading && !catalog && (
+            <div role="status" className="market-loading">
+              {zh ? "正在加载插件目录…" : "Loading plugin catalog…"}
+            </div>
+          )}
+          {!loading && !entries.length && (
             <DialogNotice>
               <Package size={20} />
               <span>
                 {updates
-                  ? zh
-                    ? "没有可用更新，点击刷新检查最新版本。"
-                    : "No updates. Refresh to check."
+                  ? query.trim() || category !== "all"
+                    ? zh
+                      ? "没有匹配的可下载更新，请调整搜索或分类。"
+                      : "No matching updates. Adjust the search or category."
+                    : pendingUpdates.length
+                      ? zh
+                        ? "已下载的更新等待重启生效，暂无其他可下载更新。"
+                        : "Downloaded updates await restart. No other updates are available."
+                      : zh
+                        ? "暂无可下载更新，点击“检查更新”获取最新版本。"
+                        : "No updates available. Select Check updates to check for new versions."
                   : zh
-                    ? "暂无匹配插件，点击刷新获取目录。"
+                    ? query.trim() || category !== "all"
+                      ? "没有匹配的插件，请调整搜索或分类。"
+                      : "目录暂无插件，请刷新目录或添加插件来源。"
                     : "No matches. Refresh the catalog."}
               </span>
             </DialogNotice>

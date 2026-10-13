@@ -43,15 +43,8 @@ import { Bell } from "@modera/ui/icons";
 
 import "./settings.css";
 
-import { PluginSettingsPage } from "./plugins/PluginSettingsPage";
-
 export type SettingsSection =
-  | "general"
-  | "theme"
-  | "models"
-  | "plugins"
-  | "notifications"
-  | `plugin:${string}`;
+  "general" | "theme" | "models" | "notifications" | `plugin:${string}`;
 
 interface Props {
   readonly initialPage?: string;
@@ -216,13 +209,7 @@ export function SettingsPage({
           >
             {t("settings.api")}
           </AnimatedSidebarItem>
-          <AnimatedSidebarItem
-            icon={<Plug size={18} />}
-            active={section === "plugins"}
-            onClick={() => onSectionChange("plugins")}
-          >
-            {t("plugins.title")}
-          </AnimatedSidebarItem>
+
           {workspacePages.map(pluginItem)}
         </AnimatedSidebarGroup>
         {connectionPages.length > 0 && (
@@ -256,13 +243,11 @@ export function SettingsPage({
           className={
             section.startsWith("plugin:")
               ? `settings-content plugin-settings-content${selected?.width === "wide" ? " plugin-settings-wide" : ""}`
-              : section === "plugins"
-                ? "settings-content settings-content-ui plugin-manager-content"
-                : section === "general" ||
-                    section === "theme" ||
-                    section === "models"
-                  ? "settings-content settings-content-ui"
-                  : "settings-content"
+              : section === "general" ||
+                  section === "theme" ||
+                  section === "models"
+                ? "settings-content settings-content-ui"
+                : "settings-content"
           }
         >
           {mountedPages.map((page) => (
@@ -291,17 +276,6 @@ export function SettingsPage({
             error ? (
               <p role="alert">{error}</p>
             ) : null
-          ) : section === "plugins" ? (
-            <PluginSettingsPage
-              key={`${projectId}:${initialPage ?? ""}`}
-              projectId={projectId}
-              sessionId={sessionId}
-              initialPluginId={
-                initialPage?.startsWith("plugin-details:")
-                  ? initialPage.slice("plugin-details:".length)
-                  : undefined
-              }
-            />
           ) : section === "notifications" ? (
             <NotificationSettings />
           ) : section === "theme" ? (

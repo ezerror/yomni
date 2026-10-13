@@ -114,17 +114,12 @@
   min-height: 0;
   height: 100%;
   overflow: auto;
-  padding: 24px 30px;
+  padding: 0;
   background: var(--mu-page);
 }
 .plugins-workbench > .plugin-settings-view {
   width: 100%;
   min-height: 100%;
-}
-@media (max-width: 800px) {
-  .plugins-workbench {
-    padding: 18px;
-  }
 }
 
 .application-layout {

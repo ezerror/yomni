@@ -3,6 +3,7 @@ import { ChevronDown, Globe2, Search } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   Button,
+  CollectionToolbar,
   DialogNotice,
   Dialog,
   Input,
@@ -46,22 +47,31 @@ export function PluginSettingsPage({
   const zh = i18n.language.startsWith("zh");
   return (
     <div className="plugin-settings-view">
-      <Tabs
-        variant="quiet"
-        value={page}
-        onValueChange={(value) => {
-          setManageId(undefined);
-          setPage(value as typeof page);
-        }}
-      >
-        <TabsList aria-label={zh ? "插件管理" : "Plugin management"}>
-          <TabsTrigger value="discover">{zh ? "发现" : "Discover"}</TabsTrigger>
-          <TabsTrigger value="installed">
-            {zh ? "已安装" : "Installed"}
-          </TabsTrigger>
-          <TabsTrigger value="updates">{zh ? "更新" : "Updates"}</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <header className="plugin-workbench-header">
+        <div className="plugin-workbench-navigation">
+          <strong>{zh ? "插件" : "Plugins"}</strong>
+          <Tabs
+            variant="quiet"
+            value={page}
+            onValueChange={(value) => {
+              setManageId(undefined);
+              setPage(value as typeof page);
+            }}
+          >
+            <TabsList aria-label={zh ? "插件管理" : "Plugin management"}>
+              <TabsTrigger value="discover">
+                {zh ? "发现" : "Discover"}
+              </TabsTrigger>
+              <TabsTrigger value="installed">
+                {zh ? "已安装" : "Installed"}
+              </TabsTrigger>
+              <TabsTrigger value="updates">
+                {zh ? "更新" : "Updates"}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      </header>
       {page === "installed" ? (
         <InstalledPluginsPage
           projectId={projectId}
@@ -215,7 +225,7 @@ function InstalledPluginsPage({
   return (
     <SettingsPage
       className="extension-manager"
-      title={t("plugins.title")}
+      title={i18n.language.startsWith("zh") ? "已安装" : "Installed"}
       description={t("extensions.subtitle")}
       actions={
         !detail && !selected ? (
@@ -361,6 +371,9 @@ function InstalledPluginsPage({
         </p>
       )}
       <div className="extension-scope">
+        <span>
+          {i18n.language.startsWith("zh") ? "管理范围" : "Manage scope"}
+        </span>
         <Select
           label={t("extensions.scope")}
           value={scope}
@@ -379,11 +392,24 @@ function InstalledPluginsPage({
                         : t("plugins.project"),
                   },
                 ]),
-            { value: "global", label: t("plugins.global") },
+            {
+              value: "global",
+              label: i18n.language.startsWith("zh")
+                ? "所有工作区"
+                : "All workspaces",
+            },
           ]}
           onValueChange={(value) => setScope(value as typeof scope)}
         />
-        <span>{t("extensions.scopeHint")}</span>
+        <span>
+          {scope === "global"
+            ? i18n.language.startsWith("zh")
+              ? "单独设置过的工作区不受影响"
+              : "Workspace overrides are preserved"
+            : i18n.language.startsWith("zh")
+              ? "未单独设置的插件沿用全局设置"
+              : "Plugins without overrides use global settings"}
+        </span>
       </div>
       {detail ? (
         <PluginDetail
@@ -419,29 +445,43 @@ function InstalledPluginsPage({
         />
       ) : (
         <>
-          <div className="extension-toolbar">
-            <Tabs
-              variant="quiet"
-              value={tab}
-              onValueChange={(value) => setTab(value as Tab)}
-            >
-              <TabsList aria-label={t("extensions.tab.all")}>
-                {(["all", "plugin", "mcp", "skill"] as const).map((value) => (
-                  <TabsTrigger key={value} value={value} count={counts[value]}>
-                    {t(`extensions.tab.${value}`)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-            <Input
-              label={t("extensions.search")}
-              hideLabel
-              leftIcon={<Search size={14} />}
-              placeholder={t("extensions.search")}
-              value={query}
-              onChange={setQuery}
-            />
-          </div>
+          <CollectionToolbar
+            layout="inline"
+            className="extension-collection-toolbar"
+            filters={
+              <Tabs
+                variant="quiet"
+                value={tab}
+                onValueChange={(value) => setTab(value as Tab)}
+              >
+                <TabsList aria-label={t("extensions.tab.all")}>
+                  {(["all", "plugin", "mcp", "skill"] as const).map((value) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      count={counts[value]}
+                    >
+                      {t(`extensions.tab.${value}`)}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            }
+            search={
+              <Input
+                label={t("extensions.search")}
+                hideLabel
+                leftIcon={<Search size={14} />}
+                placeholder={
+                  i18n.language.startsWith("zh")
+                    ? "搜索已安装的扩展"
+                    : "Search installed extensions"
+                }
+                value={query}
+                onChange={setQuery}
+              />
+            }
+          />
           <PluginConfigurationNotice
             diagnostics={snapshot.configurationDiagnostics}
           />

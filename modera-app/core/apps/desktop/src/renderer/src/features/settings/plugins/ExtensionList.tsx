@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ManageItem } from "@modera/ui";
+import { ManageItem, ManageList } from "@modera/ui";
 import type { PluginStatus, McpServerStatus } from "@modera/contracts";
 import { ExtensionIcon } from "./ExtensionVisuals";
 
@@ -22,12 +22,14 @@ export function ExtensionList({
   onTogglePlugin,
   onToggleMcp,
 }: Props): React.JSX.Element {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
   return (
-    <div className="extension-list">
+    <ManageList className="extension-list">
       {plugins.map((item) => (
         <ManageItem
           variant="row"
+          density="compact"
           key={item.manifest.id}
           iconBare={Boolean(item.manifest.icon?.startsWith("data:image/"))}
           icon={
@@ -41,18 +43,45 @@ export function ExtensionList({
             />
           }
           title={item.manifest.name}
+          metadata={
+            <>
+              {item.origin === "bundled"
+                ? zh
+                  ? "内置 · "
+                  : "Built-in · "
+                : ""}
+              {item.manifest.kind === "skill"
+                ? zh
+                  ? "技能"
+                  : "Skill"
+                : zh
+                  ? "插件"
+                  : "Plugin"}
+            </>
+          }
+          status={
+            item.error
+              ? zh
+                ? "异常"
+                : "Error"
+              : item.pendingGrant
+                ? zh
+                  ? "待授权"
+                  : "Needs approval"
+                : enabled(item)
+                  ? zh
+                    ? "已启用"
+                    : "Enabled"
+                  : zh
+                    ? "已停用"
+                    : "Disabled"
+          }
           badge={
             item.manifest.activationScope === "global"
               ? t("plugins.globalManaged")
               : undefined
           }
-          description={
-            item.error
-              ? t("plugins.error")
-              : item.pendingGrant
-                ? t("plugins.pendingGrantShort")
-                : (item.manifest.description ?? "")
-          }
+          description={item.manifest.description ?? ""}
           enabled={enabled(item)}
           onEnabledChange={() => onTogglePlugin(item)}
           onOpen={() => onSelect({ kind: "plugin", id: item.manifest.id })}
@@ -62,10 +91,12 @@ export function ExtensionList({
       {servers.map((item) => (
         <ManageItem
           variant="row"
+          density="compact"
           key={item.id}
           icon={<ExtensionIcon bare kind="mcp" />}
           title={item.name}
-          badge="MCP"
+          metadata="MCP"
+          status={t(`mcp.${item.state}`)}
           description={`${t(`mcp.${item.state}`)} · ${item.url}`}
           enabled={item.enabled ?? false}
           onEnabledChange={() => onToggleMcp(item)}
@@ -73,6 +104,6 @@ export function ExtensionList({
           disabled={busy}
         />
       ))}
-    </div>
+    </ManageList>
   );
 }

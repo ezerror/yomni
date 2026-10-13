@@ -1094,9 +1094,69 @@
 .plugin-settings-view > .plugin-market.mu-settings-page,
 .plugin-settings-view > .extension-manager.mu-settings-page {
   width: 100%;
-  max-width: none;
-  margin: 0;
+  max-width: 1160px;
+  margin: 0 auto;
   padding: 29px 32px 42px;
+}
+
+/* Collection geometry is shared by catalog and management pages. */
+.plugin-market .market-catalog-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+.market-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plugin-market .mu-catalog-card-open {
+  font: inherit;
+}
+.market-installed-label {
+  margin-left: 10px;
+}
+.market-loading {
+  padding: 36px 0;
+  color: var(--mu-muted);
+}
+.plugin-settings-view .extension-list {
+  display: grid;
+  gap: 0;
+  margin-top: 16px;
+}
+.plugin-workbench-navigation {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-height: 72px;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding-inline: 32px;
+}
+.extension-collection-toolbar .mu-collection-search {
+  max-width: 330px;
+  margin-left: auto;
+}
+.extension-scope {
+  flex-wrap: wrap;
+}
+.extension-scope > span:first-child {
+  color: var(--mu-ink);
+  font-size: 12px;
+}
+.plugin-market .market-header-actions,
+.plugin-market .market-actions {
+  flex-wrap: wrap;
+}
+.plugin-market .market-actions .mu-button-primary {
+  background: var(--mu-accent);
+  border-color: var(--mu-accent);
+  color: var(--mu-accent-contrast, white);
+}
+@media (max-width: 600px) {
+  .extension-collection-toolbar .mu-collection-search {
+    max-width: none;
+  }
 }
 .plugin-settings-view > .mu-settings-page > .mu-settings-heading h1 {
   margin: 0;
@@ -1204,4 +1264,138 @@
 }
 .market-update-controls {
   margin-block: 16px;
+}
+
+.market-management {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-bottom: 20px;
+}
+.market-management > .mu-form {
+  flex: 1 1 360px;
+  max-width: 640px;
+}
+.market-management .market-update-controls {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.market-pending {
+  margin-bottom: 20px;
+  padding: 14px 16px 0;
+  border: 1px solid var(--mu-line);
+  border-radius: 10px;
+  background: var(--mu-card);
+  color: var(--mu-ink);
+}
+.market-pending-heading,
+.market-pending-copy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.market-pending-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.market-pending-copy > svg {
+  flex: none;
+  color: var(--mu-accent);
+}
+.market-pending-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.market-pending-copy p {
+  margin: 4px 0 0;
+  color: var(--mu-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.market-pending-heading > button,
+.market-pending-details summary {
+  min-height: 44px;
+}
+.market-pending-details summary {
+  align-content: center;
+  width: fit-content;
+  cursor: pointer;
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.market-pending-details summary:focus-visible {
+  outline: 2px solid var(--mu-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.market-pending-details ul {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+  border-top: 1px solid var(--mu-line);
+}
+.market-pending-details li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  font-size: 12px;
+}
+.market-pending-details li strong,
+.market-pending-details li small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.market-pending-details li strong {
+  font-weight: 500;
+}
+.market-pending-details li small {
+  margin-top: 3px;
+  color: var(--mu-muted);
+}
+.market-pending-version {
+  flex: none;
+  color: var(--mu-muted);
+  font-variant-numeric: tabular-nums;
+}
+.plugin-market .market-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.plugin-market .market-filters > .mu-field:first-child {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+@media (max-width: 760px) {
+  .market-management > .mu-form {
+    max-width: none;
+  }
+  .market-pending-heading {
+    align-items: flex-start;
+  }
+}
+
+.plugin-workbench-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--mu-page);
+  border-bottom: 1px solid var(--border);
+}
+.plugin-workbench-navigation > strong {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+@media (max-width: 760px) {
+  .plugin-workbench-navigation {
+    padding-inline: 18px;
+    gap: 16px;
+    min-height: 64px;
+  }
 }

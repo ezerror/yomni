@@ -9,6 +9,18 @@ import {
   Compass,
   Terminal,
   MessageCircle,
+  Sparkles,
+  Camera,
+  Mic,
+  Database,
+  Brain,
+  Bell,
+  GitBranch,
+  Code2,
+  Clock,
+  Box,
+  BarChart3,
+  Play,
 } from "@modera/ui/icons";
 
 export function ExtensionIcon({
@@ -34,6 +46,19 @@ export function ExtensionIcon({
       folder: Folder,
       message: MessageCircle,
       puzzle: Puzzle,
+      sparkles: Sparkles,
+      camera: Camera,
+      mic: Mic,
+      database: Database,
+      brain: Brain,
+      bell: Bell,
+      "git-branch": GitBranch,
+      code: Code2,
+      clock: Clock,
+      box: Box,
+      "chart-no-axes-column-increasing": BarChart3,
+      play: Play,
+      file: FileText,
     } as Record<string, typeof Globe>
   )[icon ?? ""];
   const Icon =

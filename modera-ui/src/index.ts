@@ -29,6 +29,7 @@ export * from "./tool-execution.js";
 export * from "./agent-tool-results.js";
 export * from "./manage-item.js";
 export * from "./card.js";
+export * from "./collection.js";
 export * from "./model-card.js";
 export * from "./request-headers.js";
 export * from "./agent-question.js";

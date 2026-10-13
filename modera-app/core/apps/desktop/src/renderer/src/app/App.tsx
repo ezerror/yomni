@@ -257,12 +257,14 @@ function ProjectApp({
   useEffect(
     () =>
       window.modera.surfaces.onOpenSettings((value) => {
-        setSettingsPage(value.page);
-        setSettings(
-          value.page.startsWith("plugin-details:")
-            ? "plugins"
-            : `plugin:${value.id}`,
-        );
+        if (value.page.startsWith("plugin-details:")) {
+          setWorkbenchResource(value.page.slice("plugin-details:".length));
+          setWorkbench("plugins");
+          setSettings(null);
+        } else {
+          setSettingsPage(value.page);
+          setSettings(`plugin:${value.id}`);
+        }
       }),
     [],
   );
@@ -489,7 +491,13 @@ function ProjectApp({
     if (consumedNavigation.current === navigation.key) return;
     consumedNavigation.current = navigation.key;
     if (navigation.target.type === "settings") {
-      setSettings(navigation.target.section);
+      if (navigation.target.section === "plugins") {
+        setWorkbenchResource(undefined);
+        setWorkbench("plugins");
+        setSettings(null);
+      } else {
+        setSettings(navigation.target.section);
+      }
       return;
     }
     const target = navigation.target;
@@ -549,6 +557,7 @@ function ProjectApp({
         }}
         onSettings={() => setSettings("general")}
         onPlugins={() => {
+          setWorkbenchResource(undefined);
           setWorkbench("plugins");
           setSettings(null);
         }}
@@ -814,6 +823,7 @@ function ProjectApp({
                     keywords: ["plugins", "extensions", "插件"],
                     kind: "navigation",
                     run: () => {
+                      setWorkbenchResource(undefined);
                       setWorkbench("plugins");
                       setSettings(null);
                     },
@@ -981,7 +991,8 @@ function ProjectApp({
                   aria-label={t("plugins.title")}
                 >
                   <PluginSettingsPage
-                    key={`${projectId}:${conversations.active?.id ?? ""}`}
+                    key={`${projectId}:${conversations.active?.id ?? ""}:${workbenchResource ?? ""}`}
+                    initialPluginId={workbenchResource}
                     projectId={projectId}
                     sessionId={conversations.active?.id}
                   />
