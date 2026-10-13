@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "git:status": "node tools/workspace-git.mjs",
+    "git:push": "node tools/workspace-git.mjs --push",
     "sync:plugin-repositories": "node tools/sync-plugin-repositories.mjs",
     "publish:plugin-packages": "node tools/publish-prebuilt-plugins.mjs",
     "lock:bundled-plugins": "node modera-app/core/tools/distribution/update-bundled-lock.mjs",
