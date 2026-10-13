@@ -121,14 +121,16 @@ export function registerPanelMenu(): void {
     parent.on("move", close);
     parent.on("resize", close);
     parent.on("hide", close);
-    parent.webContents.on("did-start-loading", close);
+    const parentContents = parent.webContents;
+    parentContents.on("did-start-loading", close);
     const dispose = () => {
       if (entries.get(parent) !== entry) return;
       entries.delete(parent);
       parent.removeListener("move", close);
       parent.removeListener("resize", close);
       parent.removeListener("hide", close);
-      parent.webContents.removeListener("did-start-loading", close);
+      parent.removeListener("closed", dispose);
+      parentContents.removeListener("did-start-loading", close);
       dismiss(entry);
       if (!popup.isDestroyed()) popup.destroy();
     };
