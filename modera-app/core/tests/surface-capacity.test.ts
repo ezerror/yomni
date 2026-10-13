@@ -8,7 +8,7 @@ vi.mock("electron", () => ({
 import { SurfaceService } from "../apps/desktop/src/main/plugin-surfaces/surface-service";
 
 function fixture() {
-  const parent = { id: 1 };
+  const parent = { id: 1, getContentSize: () => [800, 600] };
   // Exercise the actual admission path without spawning native windows.
   const service = Object.create(SurfaceService.prototype);
   service.entries = new Map();
@@ -48,6 +48,49 @@ function fixture() {
   });
   return { parent, service };
 }
+
+it("makes native glass surfaces transparent and restores opaque themes", async () => {
+  const { parent, service } = fixture();
+  service.attachments = [];
+  const id = await service.mount(parent, { id: "panel", sessionId: "s" });
+  const entry = service.entries.get(id);
+  Object.assign(entry.view, {
+    setBackgroundColor: vi.fn(),
+    getVisible: () => false,
+    setBounds: vi.fn(),
+  });
+  entry.view.webContents.isLoadingMainFrame = () => false;
+  entry.themeReady = true;
+  const bounds = {
+    x: 0,
+    y: 0,
+    width: 400,
+    height: 300,
+    visible: true,
+    accent: "#ef6624",
+    colors: {
+      page: "#17191d",
+      card: "#20232a",
+      control: "#252830",
+      soft: "#26282d",
+      ink: "#ecedf0",
+      line: "#383b43",
+    },
+    components: { surface: "glass", radius: 10, borderWidth: 1 },
+  };
+  service.layout(parent, id, bounds);
+  await vi.waitFor(() => expect(entry.themeReady).toBe(true));
+  expect(entry.view.setBackgroundColor).toHaveBeenLastCalledWith("#00000000");
+  expect(entry.view.webContents.executeJavaScript.mock.calls[0][0]).toContain(
+    "background-color:transparent!important",
+  );
+  service.layout(parent, id, {
+    ...bounds,
+    components: { ...bounds.components, surface: "flat" },
+  });
+  await vi.waitFor(() => expect(entry.themeReady).toBe(true));
+  expect(entry.view.setBackgroundColor).toHaveBeenLastCalledWith("#17191d");
+});
 
 it("admits more than eight persistent tabs alongside settings and tool UI", async () => {
   const { parent, service } = fixture();

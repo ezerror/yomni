@@ -1323,6 +1323,11 @@ export class SurfaceService {
       entry.themeReady = false;
       entry.view.setVisible(false);
       const revision = (entry.themeRevision = (entry.themeRevision ?? 0) + 1);
+      entry.view.setBackgroundColor(
+        bounds.components?.surface === "glass"
+          ? "#00000000"
+          : (bounds.colors?.page ?? "#ffffff"),
+      );
       entry.accent = bounds.accent;
       entry.themeSignature = themeSignature;
       void entry.view.webContents
@@ -1336,6 +1341,14 @@ export class SurfaceService {
             Object.assign(map, { sidebar: ['--mu-theme-sidebar'], sidebarActive: ['--mu-theme-sidebar-active'], project: ['--mu-theme-project'], chatTint: ['--mu-theme-chat-tint'], thinking: ['--mu-theme-thinking'], tool: ['--mu-theme-tool'], settings: ['--mu-theme-settings'] });
             const declarations = ['color-scheme:' + theme.mode + '!important', ...['--accent','--mu-accent','--settings-primary','--settings-focus'].map(name => name + ':' + theme.accent + '!important')];
             for (const [token, names] of Object.entries(map)) if (theme.colors[token]) for (const name of names) declarations.push(name + ':' + theme.colors[token] + '!important');
+            const transparent = theme.components?.surface === 'glass';
+            if (transparent) {
+              for (const name of map.page) declarations.push(name + ':transparent!important');
+              for (const name of map.card) declarations.push(name + ':color-mix(in srgb,' + theme.colors.card + ' 28%,transparent)!important');
+              for (const name of map.control) declarations.push(name + ':color-mix(in srgb,' + theme.colors.control + ' 38%,transparent)!important');
+              for (const name of map.soft) declarations.push(name + ':color-mix(in srgb,' + theme.colors.soft + ' 22%,transparent)!important');
+            }
+
             if (theme.components) {
               declarations.push('--mu-theme-radius:' + theme.components.radius + 'px!important');
               declarations.push('--mu-theme-border-width:' + theme.components.borderWidth + 'px!important');
@@ -1344,8 +1357,8 @@ export class SurfaceService {
             let style = document.getElementById('__modera-host-theme');
             if (!style) { style = document.createElement('style'); style.id = '__modera-host-theme'; document.head.append(style); }
             const glass = theme.components?.surface === 'glass'
-              ? ' :root,body{background-image:linear-gradient(135deg,color-mix(in srgb,' + theme.colors.page + ' 80%,transparent),color-mix(in srgb,' + theme.colors.soft + ' 70%,transparent))!important}' +
-                ' :is(.mu-card,.df-card,.df-list-row,.df-stat,.mu-panel-dock-surface,.mu-settings-panel,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 78%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:0 8px 24px color-mix(in srgb,' + theme.colors.ink + ' 12%,transparent),inset 0 1px color-mix(in srgb,' + theme.colors.card + ' 70%,white)!important;backdrop-filter:blur(16px) saturate(140%)}'
+              ? ' :root,body,.mu-scope,#root{background-color:transparent!important} :root,body{background-image:linear-gradient(135deg,color-mix(in srgb,' + theme.colors.page + ' 16%,transparent),color-mix(in srgb,' + theme.colors.soft + ' 22%,transparent))!important}' +
+                ' :is(.mu-card,.df-card,.df-list-row,.df-stat,.mu-panel-dock-surface,.mu-settings-panel-body,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 28%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:none!important;backdrop-filter:blur(16px) saturate(140%)} .mu-settings-panel{background:transparent!important;box-shadow:none!important}'
               : '';
             style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}' + glass;
           })()`,
