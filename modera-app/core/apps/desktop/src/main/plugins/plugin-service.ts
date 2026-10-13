@@ -2313,6 +2313,7 @@ export class PluginService {
             `modera-ai/plugin-${id.replace(/^modera\./, "")}`);
     if (
       previous?.package?.repository &&
+      record.source !== "local" &&
       previous.package.repository !== record.repository
     )
       throw new Error("Plugin update repository changed");

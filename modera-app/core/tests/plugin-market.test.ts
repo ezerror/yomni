@@ -250,6 +250,51 @@ it("preserves settings on update, rollback and uninstall, and stages replacement
   ).toBe("retained");
   expect(service.list("p").plugins[0]!.state).toBe("inactive");
 });
+it("imports a selected local package over a GitHub package without inheriting its repository or grant", async () => {
+  const { root, service, market, install } = await setup();
+  await install();
+  await service.setEnabled("example.market", null, true);
+  await service.setEnabled("example.market", null, false);
+  const config = await service.config.read("example.market", null);
+  await service.updateConfig({
+    id: "example.market",
+    projectId: null,
+    revision: config.revision,
+    overrides: { greeting: "retained" },
+  });
+  const path = join(root, "local-update.moderax");
+  await writeFile(path, pack("1.1.0").bytes);
+  await market.importFile(path);
+  expect(service.list("p").plugins[0]).toMatchObject({
+    granted: false,
+    manifest: { version: "1.1.0" },
+    package: { source: "local" },
+  });
+  expect(service.list("p").plugins[0]!.package!.repository).toBeUndefined();
+  expect(
+    (await service.config.read("example.market", null)).overrides.greeting,
+  ).toBe("retained");
+});
+it("still rejects a GitHub repository switch for an installed package", async () => {
+  const { root, service, install } = await setup();
+  await install();
+  const item = service.list("p").plugins[0]!;
+  const packed = pack();
+  await expect(
+    service.installPackage(
+      join(root, "market/packages/example.market", item.package!.digest),
+      {
+        ...item.package!,
+        source: "github:other/plugin-market",
+        repository: "other/plugin-market",
+        treeDigest: decodePackage(packed.bytes).treeDigest,
+      },
+    ),
+  ).rejects.toThrow("Plugin update repository changed");
+  expect(service.list("p").plugins[0]!.package!.repository).toBe(
+    "example/plugin-market",
+  );
+});
 it("restores the previous exact-manifest grant when a package update fails", async () => {
   const { root, project, service, install, update } = await setup();
   await install();
