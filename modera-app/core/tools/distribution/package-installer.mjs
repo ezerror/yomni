@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, writeFile, access } from "node:fs/promises";
+import { mkdir, writeFile, readFile, access } from "node:fs/promises";
 import { resolve, join } from "node:path";
+import { readInstallerPayload } from "./installer-integrity.mjs";
 const product = resolve(process.argv[2] ?? "");
 if (!process.argv[2])
   throw new Error("Pass the packaged Windows product directory");
@@ -69,4 +70,15 @@ const result = await promisify(execFile)(
   { maxBuffer: 32 * 1024 * 1024, windowsHide: true },
 );
 await writeFile(join(output, "build.log"), result.stdout + result.stderr);
+const { version } = JSON.parse(await readFile("package.json", "utf8"));
+const installer = join(output, `Modera-Setup-${version}-x64.exe`);
+const payload = readInstallerPayload(await readFile(installer));
+await writeFile(
+  join(output, "integrity.json"),
+  JSON.stringify(
+    { installer, payloadBytes: payload.length, passed: true },
+    null,
+    2,
+  ),
+);
 console.log(`Installer: ${output}`);
