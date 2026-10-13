@@ -106,6 +106,11 @@ export function PersistentTabContent({
         <ChildConversationPanel sessionId={tab.childSessionId} />
       ) : tab.stageId ? (
         <StagePanelTarget id={tab.stageId} />
+      ) : tab.id === "host.injected" ? (
+        <div
+          className="host-injection-panel"
+          data-host-injection-panel={tab.resource}
+        />
       ) : (
         <PluginPanelContent tab={tab} />
       )}

@@ -153,6 +153,10 @@ export function Sidebar({
               onArchiveView={() => {}}
             />
           </div>
+          <div
+            className="app-sidebar-plugin-footer"
+            data-plugin-sidebar-footer
+          />
         </AnimatedSidebarContent>
       </AnimatedSidebar>
     </ConversationActivityProvider>

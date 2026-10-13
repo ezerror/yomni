@@ -125,6 +125,45 @@ export function PanelProvider({
       window.removeEventListener("modera:open-child", handler);
     };
   }, [sessionId]);
+  useEffect(() => {
+    const openHostPanel = (event: Event) => {
+      const detail = (event as CustomEvent<{ id: string; title: string }>)
+        .detail;
+      if (!detail || !/^modera\.[a-z0-9.-]+$/.test(detail.id)) return;
+      const key = JSON.stringify(["host.injected", detail.id]);
+      setTabs((current) =>
+        current.some((tab) => tab.key === key)
+          ? current
+          : [
+              ...current,
+              {
+                key,
+                id: "host.injected",
+                resource: detail.id,
+                title: detail.title,
+                sessionId: "",
+                frontend: false,
+              },
+            ],
+      );
+      setLayout((current) =>
+        moveTabToRegion(openTab(current, key), key, "right"),
+      );
+    };
+    const closeHostPanel = (event: Event) => {
+      const id = (event as CustomEvent<{ id: string }>).detail?.id;
+      if (!id) return;
+      const key = JSON.stringify(["host.injected", id]);
+      setTabs((current) => current.filter((tab) => tab.key !== key));
+      setLayout((current) => closeTabs(current, [key]));
+    };
+    window.addEventListener("modera:host-panel-open", openHostPanel);
+    window.addEventListener("modera:host-panel-close", closeHostPanel);
+    return () => {
+      window.removeEventListener("modera:host-panel-open", openHostPanel);
+      window.removeEventListener("modera:host-panel-close", closeHostPanel);
+    };
+  }, []);
   const [stageTargets, setStageTargets] = useState(
     new Map<string, HTMLElement>(),
   );
