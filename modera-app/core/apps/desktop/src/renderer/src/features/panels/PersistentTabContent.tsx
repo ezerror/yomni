@@ -24,13 +24,23 @@ function StagePanelTarget({ id }: { id: string }) {
 
 function PluginPanelContent({ tab }: { tab: PanelTab }) {
   const { i18n } = useTranslation();
-  const { projectId } = usePluginUi();
+  const { projectId, sessionId: currentSessionId } = usePluginUi();
+  const followsWorkspace = tab.scope === "project";
+  // A project panel must not rebind whenever the selected conversation changes.
+  // Independent conversations are the exception: each owns its own directory.
+  const sessionId = followsWorkspace
+    ? projectId === "independent"
+      ? currentSessionId
+      : ""
+    : tab.sessionId;
   const { view, error, busy, act, retry } = usePluginView(
     tab.id,
     undefined,
     undefined,
     tab.resource,
-    tab.sessionId,
+    sessionId,
+    followsWorkspace,
+    !tab.frontend,
   );
   return (
     <>
@@ -41,20 +51,20 @@ function PluginPanelContent({ tab }: { tab: PanelTab }) {
           onRetry={retry}
         />
       )}
-      {view &&
-        (tab.frontend ? (
-          <PluginFrontend
-            panel
-            request={{
-              id: tab.id,
-              sessionId: tab.sessionId,
-              locale: i18n.language,
-              ...(tab.resource ? { resource: tab.resource } : {}),
-            }}
-          />
-        ) : (
-          <PluginView nodes={view.children} busy={busy} act={act} />
-        ))}
+      {tab.frontend ? (
+        <PluginFrontend
+          panel
+          request={{
+            id: tab.id,
+            sessionId,
+            ...(followsWorkspace ? { projectId } : {}),
+            locale: i18n.language,
+            ...(tab.resource ? { resource: tab.resource } : {}),
+          }}
+        />
+      ) : view ? (
+        <PluginView nodes={view.children} busy={busy} act={act} />
+      ) : null}
     </>
   );
 }

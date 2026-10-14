@@ -33,6 +33,9 @@ import {
   modelLabel,
 } from "@modera/model-catalog";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
+import { readWorkspaceDirectory } from "./workspace-directory";
+import { PanelBinding } from "./panel-binding";
+import { cancellable } from "@modera/plugin-host";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
 // Real-time terminal input/output uses the ownership-checked terminal port instead.
@@ -40,6 +43,9 @@ const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
+  panelBinding?: PanelBinding;
+  panelGroup?: string;
+  cachedAt?: number;
   pickedWorkspaceDirectories?: Set<string>;
   /** No plugin code is loaded in the control view; actual frontend is an opaque frame. */
   composerFrame?: boolean;
@@ -67,7 +73,9 @@ export interface Surface {
   themeRetry?: ReturnType<typeof setTimeout> | undefined;
   themeRetryCount?: number;
   themeReady?: boolean;
+  themePendingSignature?: string;
   pendingBounds?: PluginSurfaceBounds;
+  presenting?: boolean;
   requestTail?: Promise<void>;
   queuedRequests?: number;
   lastCall: number;
@@ -106,6 +114,7 @@ export class SurfaceService {
   }
 
   private frontendChanged(entry: Surface): void {
+    if (entry.panelBinding?.active === false) return;
     if (entry.composerFrame) {
       if (!entry.parent.isDestroyed())
         entry.parent.webContents.send("surfaces:frontend-changed", entry.id);
@@ -1007,7 +1016,10 @@ export class SurfaceService {
   constructor(
     private plugins: PluginService,
     private conversations: ConversationService,
-    private requestUi: (input: unknown) => Promise<PluginUiView>,
+    private requestUi: (
+      input: unknown,
+      signal?: AbortSignal,
+    ) => Promise<PluginUiView>,
     private validateProject: (id: string) => void = () => {},
     private readonly attachmentFiles?: import("../extensions/attachment-service").AttachmentService,
     private readonly composerStartJournal?: ComposerStartJournal,
@@ -1207,6 +1219,9 @@ export class SurfaceService {
       owner: descriptor.owner,
       projectId,
       slot: descriptor.slot,
+      ...(descriptor.slot === "panel"
+        ? { panelBinding: new PanelBinding(), panelGroup: id }
+        : {}),
       ...(!settings &&
       "conversationView" in descriptor &&
       descriptor.conversationView?.nativeComposer
@@ -1251,6 +1266,8 @@ export class SurfaceService {
     view.webContents.on("did-finish-load", () => {
       delete entry.themeSignature;
       delete entry.themeReady;
+      delete entry.themePendingSignature;
+      entry.themeRevision = (entry.themeRevision ?? 0) + 1;
       entry.view.setVisible(false);
       if (entry.pendingBounds && this.entries.get(entry.id) === entry)
         this.layout(entry.parent, entry.id, entry.pendingBounds);
@@ -1270,13 +1287,28 @@ export class SurfaceService {
     );
     if (!entry) throw new Error("Frontend unavailable");
     entry.ready = true;
-    delete entry.themeSignature;
     if (entry.pendingBounds)
       this.layout(entry.parent, entry.id, entry.pendingBounds);
   }
   layout(parent: BrowserWindow, id: string, bounds: PluginSurfaceBounds): void {
     const entry = this.owned(parent, id);
     entry.pendingBounds = bounds;
+    if (entry.slot === "panel" && entry.panelBinding?.active) {
+      // A pending handoff must obey tab/modal visibility and geometry too.
+      for (const other of this.entries.values()) {
+        if (
+          other !== entry &&
+          other.parent === parent &&
+          other.panelGroup === entry.panelGroup &&
+          other.presenting
+        )
+          this.layout(parent, other.id, bounds);
+      }
+    }
+    if (entry.panelBinding?.active === false && !entry.presenting) {
+      entry.view.setVisible(false);
+      return;
+    }
     if (entry.composerFrame) {
       const [width = 0, height = 0] = parent.getContentSize();
       const zoom = parent.webContents.getZoomFactor();
@@ -1318,10 +1350,11 @@ export class SurfaceService {
     if (
       bounds.accent &&
       (entry.themeSignature !== themeSignature || entry.themeReady !== true) &&
+      entry.themePendingSignature !== themeSignature &&
       !entry.view.webContents.isLoadingMainFrame()
     ) {
-      entry.themeReady = false;
-      entry.view.setVisible(false);
+      const initialTheme = entry.themeReady !== true;
+      if (initialTheme) entry.view.setVisible(false);
       const revision = (entry.themeRevision = (entry.themeRevision ?? 0) + 1);
       entry.view.setBackgroundColor(
         bounds.components?.surface === "glass"
@@ -1330,6 +1363,7 @@ export class SurfaceService {
       );
       entry.accent = bounds.accent;
       entry.themeSignature = themeSignature;
+      entry.themePendingSignature = themeSignature;
       void entry.view.webContents
         .executeJavaScript(
           `(() => {
@@ -1361,15 +1395,18 @@ export class SurfaceService {
                 ' :is(.mu-card,.df-card,.df-list-row,.df-stat,.mu-panel-dock-surface,.mu-settings-panel-body,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 28%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:none!important;backdrop-filter:blur(16px) saturate(140%)} .mu-settings-panel{background:transparent!important;box-shadow:none!important}'
               : '';
             style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}' + glass;
+            // Hidden native views may receive no animation frames. Acknowledge
+            // the style update synchronously so visibility never waits on itself.
           })()`,
         )
         .then(() => {
           if (
-            entry.themeSignature !== themeSignature ||
+            entry.themeRevision !== revision ||
             this.entries.get(entry.id) !== entry
           )
             return;
           entry.themeReady = true;
+          delete entry.themePendingSignature;
           entry.themeRetryCount = 0;
           entry.view.webContents.send("frontend:theme-changed", {
             mode: bounds.mode ?? "light",
@@ -1382,9 +1419,15 @@ export class SurfaceService {
             this.layout(entry.parent, entry.id, entry.pendingBounds);
         })
         .catch((cause) => {
+          if (
+            entry.themeRevision !== revision ||
+            this.entries.get(entry.id) !== entry
+          )
+            return;
           console.error("Plugin theme injection failed", cause);
           delete entry.accent;
           delete entry.themeSignature;
+          delete entry.themePendingSignature;
         });
     }
     const [width = 0, height = 0] = parent.getContentSize();
@@ -1408,7 +1451,31 @@ export class SurfaceService {
       height: bounds.height,
     });
     if (becomingVisible) entry.lastPong = Date.now();
-    entry.view.setVisible(entry.ready !== false && entry.themeReady === true);
+    entry.view.setVisible(
+      entry.ready !== false &&
+        ((entry.themeReady === true && !entry.themePendingSignature) ||
+          entry.view.getVisible()),
+    );
+    if (
+      entry.slot === "panel" &&
+      entry.panelBinding?.active &&
+      entry.view.getVisible()
+    ) {
+      // Commit presentation only after the destination has usable geometry,
+      // its initial theme and (when requested) the frontend ready handshake.
+      for (const other of this.entries.values()) {
+        if (
+          other !== entry &&
+          other.parent === parent &&
+          other.panelGroup === entry.panelGroup
+        ) {
+          delete other.presenting;
+          other.view.setVisible(false);
+          for (const attachment of this.attachments) attachment.layout(other);
+        }
+      }
+      this.evictIdlePanels(parent);
+    }
     this.notifyVisibility(entry);
     for (const attachment of this.attachments) attachment.layout(entry);
   }
@@ -1520,7 +1587,155 @@ export class SurfaceService {
         entry.pendingBounds = { ...entry.pendingBounds, visible: false };
       return;
     }
-    this.dispose(entry);
+    if (entry.slot === "panel" && entry.panelGroup) {
+      for (const item of [...this.entries.values()])
+        if (item.parent === parent && item.panelGroup === entry.panelGroup)
+          this.dispose(item);
+    } else this.dispose(entry);
+  }
+  assertGuestActive(sender: WebContents): void {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.parent.isDestroyed() || sender.isDestroyed())
+      throw new Error("Frontend unavailable");
+    if (entry.panelBinding) entry.panelBinding.assert(entry.panelBinding.epoch);
+  }
+  suspendPanel(
+    parent: BrowserWindow,
+    id: string,
+    retainPresentation = false,
+  ): void {
+    const entry = this.owned(parent, id);
+    if (entry.slot !== "panel") throw new Error("Panel required");
+    entry.panelBinding?.suspend();
+    entry.presenting = retainPresentation;
+    entry.cachedAt = Date.now();
+    if (!retainPresentation) entry.view.setVisible(false);
+    // A retained picture has no authority and must not accept local UI edits.
+    void entry.view.webContents
+      .executeJavaScript?.("document.documentElement.inert = true")
+      .catch(() => {});
+    for (const attachment of this.attachments) attachment.layout(entry);
+    entry.view.webContents.send("frontend:workspace-changed", {
+      epoch: entry.panelBinding?.epoch ?? 0,
+      active: false,
+      projectId: entry.projectId,
+      sessionId: entry.request.sessionId ?? "",
+    });
+  }
+  async switchPanel(
+    parent: BrowserWindow,
+    id: string,
+    request: PluginUiRequest,
+  ): Promise<string> {
+    const previous = this.owned(parent, id);
+    if (
+      previous.slot !== "panel" ||
+      "kind" in previous.request ||
+      request.id !== previous.request.id ||
+      request.resource !== previous.request.resource
+    )
+      throw new Error(
+        "Panel identity cannot change while switching workspaces",
+      );
+    if (
+      previous.panelBinding?.active &&
+      JSON.stringify(previous.request) === JSON.stringify(request)
+    )
+      return id;
+    // Revocation is immediate; removing the old pixels waits for a prepared
+    // destination. This also covers cold projects, not just cache hits.
+    this.suspendPanel(parent, id, previous.view.getVisible());
+    try {
+      const conversation = request.sessionId
+        ? await this.conversations.get(
+            request.sessionId as import("@modera/contracts").SessionId,
+          )
+        : null;
+      const projectId = request.projectId ?? conversation?.projectId;
+      if (
+        !projectId ||
+        (request.sessionId &&
+          (!conversation ||
+            conversation.deletedAt ||
+            conversation.projectId !== projectId))
+      )
+        throw new Error("Conversation unavailable in this project");
+      this.validateProject(projectId);
+      const descriptor = this.plugins
+        .uiList(projectId, request.sessionId)
+        .find(
+          (item) =>
+            item.id === request.id &&
+            item.owner === previous.owner &&
+            item.slot === "panel",
+        );
+      if (!descriptor?.frontend)
+        throw new Error("Panel unavailable in this project");
+      const group = previous.panelGroup ?? previous.id;
+      const cached = [...this.entries.values()].find(
+        (item) =>
+          item.parent === parent &&
+          item.panelGroup === group &&
+          item.projectId === projectId &&
+          (descriptor.scope === "project" ||
+            item.request.sessionId === request.sessionId) &&
+          !item.view.webContents.isDestroyed(),
+      );
+      await this.requestUi(request);
+      if (this.owned(parent, id) !== previous) throw new Error("Panel closed");
+      const nextId = cached ? cached.id : await this.mount(parent, request);
+      const next = this.owned(parent, nextId);
+      if (this.entries.get(id) !== previous || parent.isDestroyed()) {
+        this.dispose(next);
+        throw new Error("Panel closed during workspace switch");
+      }
+      next.panelGroup = group;
+      next.request = { ...request };
+      next.panelBinding?.resume();
+      delete next.presenting;
+      void next.view.webContents
+        .executeJavaScript?.("document.documentElement.inert = false")
+        .catch(() => {});
+      delete next.cachedAt;
+      delete next.conversation;
+      next.view.webContents.send("frontend:workspace-changed", {
+        epoch: next.panelBinding?.epoch ?? 0,
+        active: true,
+        projectId,
+        sessionId: request.sessionId,
+      });
+      this.frontendChanged(next);
+      if (previous.pendingBounds)
+        this.layout(parent, nextId, previous.pendingBounds);
+      this.evictIdlePanels(parent);
+      return nextId;
+    } catch (cause) {
+      for (const item of this.entries.values()) {
+        if (
+          item.parent === parent &&
+          item.panelGroup === previous.panelGroup &&
+          item.presenting
+        ) {
+          delete item.presenting;
+          item.view.setVisible(false);
+        }
+      }
+      throw cause;
+    }
+  }
+  private evictIdlePanels(parent: BrowserWindow): void {
+    const idle = [...this.entries.values()]
+      .filter(
+        (item) =>
+          item.parent === parent &&
+          item.panelBinding?.active === false &&
+          !item.presenting,
+      )
+      .sort((a, b) => (a.cachedAt ?? 0) - (b.cachedAt ?? 0));
+    for (const item of idle.slice(0, Math.max(0, idle.length - 8)))
+      this.dispose(item);
   }
   private owned(parent: BrowserWindow, id: string): Surface {
     const entry = this.entries.get(id);
@@ -1535,17 +1750,21 @@ export class SurfaceService {
   async invoke(
     sender: WebContents,
     action?: { id: string; value?: string },
+    epoch = 0,
   ): Promise<PluginSurfaceSnapshot> {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
     if (!entry) throw new Error("Unknown frontend");
+    const lease = entry.panelBinding?.capture(epoch);
+    const request = { ...entry.request };
     const release = await this.beginRequest(entry);
     try {
+      if (lease) entry.panelBinding!.assert(lease.epoch);
       // The frontend only supplies action/value. Owner, session and tool binding cannot be replaced.
       if ("kind" in entry.request && action)
         throw new Error("Use settings actions");
-      const view =
+      const operation =
         "kind" in entry.request
           ? this.plugins.settingsSnapshot(
               entry.owner,
@@ -1553,10 +1772,17 @@ export class SurfaceService {
               entry.request.locale,
               entry.request.sessionId,
             )
-          : await this.requestUi({
-              ...entry.request,
-              ...(action ? { action } : {}),
-            });
+          : this.requestUi(
+              {
+                ...request,
+                ...(action ? { action } : {}),
+              },
+              lease?.signal,
+            );
+      const view = await (lease
+        ? cancellable(Promise.resolve(operation), lease.signal)
+        : operation);
+      if (lease) entry.panelBinding!.assert(lease.epoch);
       if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
       return {
         locale: entry.request.locale,
@@ -1958,6 +2184,83 @@ export class SurfaceService {
       release();
     }
   }
+  private workspaceGuest(sender: WebContents): Surface {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (
+      !entry ||
+      entry.slot !== "panel" ||
+      "kind" in entry.request ||
+      entry.parent.isDestroyed() ||
+      sender.isDestroyed() ||
+      !this.plugins.canReadWorkspace(entry.owner, entry.projectId) ||
+      !this.plugins
+        .uiList(entry.projectId, entry.request.sessionId)
+        .some(
+          (item) => item.id === entry.request.id && item.owner === entry.owner,
+        )
+    )
+      throw new Error("Workspace access unavailable");
+    return entry;
+  }
+  async currentWorkspace(sender: WebContents, epoch = 0) {
+    const entry = this.workspaceGuest(sender);
+    const lease = entry.panelBinding?.capture(epoch);
+    const operation = this.plugins.configurationDirectory(
+      entry.projectId,
+      entry.request.sessionId,
+    );
+    const path = await (lease
+      ? cancellable(operation, lease.signal)
+      : operation);
+    this.workspaceGuest(sender);
+    if (lease) entry.panelBinding!.assert(lease.epoch);
+    return path ? { projectId: entry.projectId, path } : null;
+  }
+  async readWorkspaceDirectory(
+    sender: WebContents,
+    path: string,
+    offset: number,
+    epoch = 0,
+  ) {
+    const entry = this.workspaceGuest(sender);
+    const lease = entry.panelBinding?.capture(epoch);
+    const request = { ...entry.request };
+    const release = await this.beginRequest(entry);
+    try {
+      if (lease) entry.panelBinding!.assert(lease.epoch);
+      const operation = this.plugins.configurationDirectory(
+        entry.projectId,
+        request.sessionId,
+      );
+      const root = await (lease
+        ? cancellable(operation, lease.signal)
+        : operation);
+      if (lease) entry.panelBinding!.assert(lease.epoch);
+      if (!root) throw new Error("No workspace selected");
+      const directoryRead = readWorkspaceDirectory(root, path, offset, () => {
+        if (lease) entry.panelBinding!.assert(lease.epoch);
+        if (this.workspaceGuest(sender) !== entry)
+          throw new Error("Workspace changed");
+      });
+      const result = await (lease
+        ? cancellable(directoryRead, lease.signal)
+        : directoryRead);
+      if (
+        (await this.plugins.configurationDirectory(
+          entry.projectId,
+          request.sessionId,
+        )) !== root
+      )
+        throw new Error("Workspace changed");
+      this.workspaceGuest(sender);
+      if (lease) entry.panelBinding!.assert(lease.epoch);
+      return result;
+    } finally {
+      release();
+    }
+  }
   copyText(sender: WebContents, text: string): void {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
@@ -2106,6 +2409,21 @@ export class SurfaceService {
     }
   }
   private dispose(entry: Surface): void {
+    if (entry.panelBinding?.active) {
+      for (const other of this.entries.values()) {
+        if (
+          other !== entry &&
+          other.parent === entry.parent &&
+          other.panelGroup === entry.panelGroup &&
+          other.presenting
+        ) {
+          delete other.presenting;
+          other.view.setVisible(false);
+          for (const attachment of this.attachments) attachment.layout(other);
+        }
+      }
+    }
+    entry.panelBinding?.suspend();
     if (!this.entries.delete(entry.id)) return;
     clearTimeout(entry.themeRetry);
     entry.disposeVisibility?.();
@@ -2117,7 +2435,6 @@ export class SurfaceService {
     }
     const contents = entry.view.webContents;
     if (!contents.isDestroyed()) {
-      contents.session.webRequest.onBeforeRequest(null);
       contents.close();
     }
   }

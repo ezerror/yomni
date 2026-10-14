@@ -1,6 +1,10 @@
 import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
-import { parsePluginManifest, type PluginSource } from "@modera/plugin-host";
+import {
+  parsePluginManifest,
+  lightweightModule,
+  type PluginSource,
+} from "@modera/plugin-host";
 import { hostCompatibilityIssues, type PluginModule } from "@modera/contracts";
 import { frontendAssets } from "./frontend-assets";
 import { loadPluginModule } from "./host-modules";
@@ -42,6 +46,23 @@ export async function localPluginSource(
     throw new Error(
       "Skill packages must be imported as SKILL.md, not executable plugins",
     );
+  if (manifest.lightweight)
+    return {
+      manifest,
+      resourcePath: root,
+      readFrontend: async (...args) => {
+        await verify();
+        return frontendAssets(root, manifest)(...args);
+      },
+      load: async () => {
+        if ((await readFile(join(root, "plugin.json"), "utf8")) !== content)
+          throw new Error(
+            "Manifest changed; remove and import the plugin again",
+          );
+        await verify();
+        return lightweightModule(manifest);
+      },
+    };
   if (!manifest.main.endsWith(".cjs"))
     throw new Error("Local plugins must use a compiled .cjs entry point");
   const main = await realpath(join(root, manifest.main));

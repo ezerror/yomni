@@ -10,6 +10,42 @@ import type { ConversationService } from "../apps/desktop/src/main/services/conv
 import type { ApprovalService } from "../apps/desktop/src/main/tools/approval-service";
 import type { ToolExecutor } from "../packages/agent-host/src/tool-executor";
 import type { ChatMessage, ToolCall, SessionId } from "@modera/contracts";
+it("allows project panels without a conversation and rejects cross-project session binding", async () => {
+  const render = vi.fn(async () => ({ title: "Panel", children: [] }));
+  const request = registerPluginUiIpc(
+    {
+      uiList: () => [
+        { id: "small.panel", slot: "panel", scope: "project", owner: "small" },
+      ],
+      uiRequest: render,
+      onUiChanged() {},
+    } as unknown as PluginService,
+    {
+      get: (id: string) => ({ id }),
+      workspacePath: () => "D:/project",
+    } as unknown as ProjectService,
+    {
+      get: async () => ({ projectId: "other" }),
+    } as unknown as ConversationService,
+    { list: () => [] } as unknown as ApprovalService,
+    {} as ToolExecutor,
+  );
+  await request({
+    id: "small.panel",
+    projectId: "project",
+    sessionId: "",
+    locale: "zh-CN",
+  });
+  expect(render).toHaveBeenCalledOnce();
+  await expect(
+    request({
+      id: "small.panel",
+      projectId: "project",
+      sessionId: "11111111-1111-4111-8111-111111111111",
+      locale: "zh-CN",
+    }),
+  ).rejects.toThrow("Conversation unavailable");
+});
 it("allows project environment slots without allocating a conversation or requiring a slash command", async () => {
   const render = vi.fn(async () => ({ title: "Environment", children: [] }));
   const getConversation = vi.fn();

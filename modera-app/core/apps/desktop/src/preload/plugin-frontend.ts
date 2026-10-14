@@ -1,7 +1,31 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { PluginFrontendApi } from "@modera/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
+let bindingEpoch = 0;
+const workspaceListeners = new Set<
+  (binding: { active: boolean; projectId: string; sessionId: string }) => void
+>();
+ipcRenderer.on("frontend:workspace-changed", (_event, binding) => {
+  bindingEpoch = binding.epoch;
+  for (const listener of workspaceListeners) listener(binding);
+});
 const api: PluginFrontendApi = {
+  workspace: {
+    onChanged: (listener) => {
+      workspaceListeners.add(listener);
+      return () => {
+        workspaceListeners.delete(listener);
+      };
+    },
+    current: () =>
+      ipcRenderer.invoke("frontend:workspace-current", bindingEpoch),
+    readDirectory: (path = "", offset = 0) =>
+      ipcRenderer.invoke("frontend:workspace-directory", {
+        path,
+        offset,
+        epoch: bindingEpoch,
+      }),
+  },
   listModels: () => ipcRenderer.invoke("frontend:list-models"),
   pickWorkspaceDirectory: () =>
     ipcRenderer.invoke("frontend:pick-workspace-directory"),
@@ -118,10 +142,11 @@ const api: PluginFrontendApi = {
     return () => ipcRenderer.removeListener("frontend:theme-changed", handler);
   },
   setTheme: (mode) => ipcRenderer.invoke("frontend:set-theme", mode),
-  snapshot: () => ipcRenderer.invoke("frontend:snapshot"),
+  snapshot: () => ipcRenderer.invoke("frontend:snapshot", bindingEpoch),
   action: (id, value) =>
     ipcRenderer.invoke("frontend:action", {
       id,
+      epoch: bindingEpoch,
       ...(value === undefined ? {} : { value }),
     }),
 };

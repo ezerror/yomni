@@ -44,12 +44,15 @@ export function PluginFrontend({
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const key = JSON.stringify(
-    retainConversation && !("kind" in request)
-      ? { ...request, sessionId: "" }
-      : request,
+    panel && !("kind" in request)
+      ? { id: request.id, resource: request.resource }
+      : retainConversation && !("kind" in request)
+        ? { ...request, sessionId: "" }
+        : request,
   );
   const requestRef = useRef(request);
   requestRef.current = request;
+  const bindingKey = JSON.stringify(request);
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const conversationRef = useRef(conversation);
@@ -60,6 +63,9 @@ export function PluginFrontend({
     return () => clearTimeout(timer);
   }, [conversation]);
   useEffect(() => {
+    updateRef.current?.();
+  }, [bindingKey]);
+  useEffect(() => {
     const element = ref.current!;
     let alive = true,
       mounting = false;
@@ -69,6 +75,8 @@ export function PluginFrontend({
     let previousStage = "";
     let previousConversation = "";
     let boundSession = "";
+    let boundRequest = "";
+    let suspended = false;
     let theme = pluginThemeSnapshot();
     let updating = false;
     let queued = false;
@@ -76,6 +84,38 @@ export function PluginFrontend({
     setError("");
     const updateOnce = async () => {
       if (!alive || mounting) return;
+      if (
+        panel &&
+        id &&
+        (suspended || boundRequest !== JSON.stringify(requestRef.current))
+      ) {
+        const nextRequest = requestRef.current as PluginUiRequest;
+        const nextKey = JSON.stringify(nextRequest);
+        const nextId = await window.modera.surfaces.switchPanel(
+          id,
+          nextRequest,
+        );
+        if (!alive) {
+          await window.modera.surfaces.close(nextId);
+          return;
+        }
+        id = nextId;
+        setError("");
+        suspended = false;
+        boundRequest = nextKey;
+        previous = "";
+        if (JSON.stringify(requestRef.current) !== nextKey) {
+          if (
+            !("projectId" in requestRef.current) ||
+            requestRef.current.projectId !== nextRequest.projectId
+          ) {
+            await window.modera.surfaces.suspendPanel(nextId);
+            suspended = true;
+          }
+          queued = true;
+          return;
+        }
+      }
       theme = pluginThemeSnapshot();
       const bounds = frontendBounds(element, theme);
       const { visible } = bounds;
@@ -100,10 +140,17 @@ export function PluginFrontend({
             return;
           }
           id = created;
+          boundRequest = JSON.stringify(mountRequest);
           boundSession = "kind" in mountRequest ? "" : mountRequest.sessionId;
           previousStage = "";
           previousConversation = "";
           setError("");
+          if (panel && JSON.stringify(requestRef.current) !== boundRequest) {
+            await window.modera.surfaces.suspendPanel(created);
+            suspended = true;
+            queued = true;
+            return;
+          }
           const mountedBounds = frontendBounds(element, theme);
           await window.modera.surfaces.layout(created, mountedBounds);
           previous = JSON.stringify(mountedBounds);

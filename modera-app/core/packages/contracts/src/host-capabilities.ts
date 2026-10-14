@@ -5,6 +5,9 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "context.desktopWindows": 1,
   "context.desktopWindows.open": 1,
   "plugin.api": 1,
+  "plugin.lightweight": 1,
+  "frontend.workspace.current": 1,
+  "frontend.workspace.readDirectory": 1,
   "permission.host.inject": 1,
   "permission.prompts.read": 1,
   "permission.prompts.write": 1,
@@ -100,6 +103,7 @@ export function requiredHostCapabilities(
   manifest: PluginManifest,
 ): Record<string, number> {
   const result: Record<string, number> = { "plugin.api": manifest.apiVersion };
+  if (manifest.lightweight) result["plugin.lightweight"] = 1;
   for (const name of manifest.extensions ?? []) result[`extension.${name}`] = 1;
   for (const name of manifest.permissions) result[`permission.${name}`] = 1;
   for (const [name, version] of Object.entries(manifest.requiresHost ?? {}))
@@ -134,6 +138,7 @@ export function samePluginApproval(
   b: PluginManifest,
 ): boolean {
   const fields = [
+    "lightweight",
     "config",
     "configScope",
     "activationScope",

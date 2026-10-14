@@ -415,7 +415,7 @@ export function registerPluginUiIpc(
       descriptor.hostRenderer,
     );
   });
-  const requestUi = async (input: unknown) => {
+  const requestUi = async (input: unknown, signal?: AbortSignal) => {
     if (JSON.stringify(input).length > 150_000)
       throw new Error("UI request too large");
     const request = requestSchema.parse(input);
@@ -425,6 +425,8 @@ export function registerPluginUiIpc(
         .uiList(project.id)
         .find((item) => item.id === request.id);
       const configuration = contribution?.slot === "composer.environment";
+      const projectPanel =
+        contribution?.slot === "panel" && contribution.scope === "project";
       const hostOverlay =
         contribution?.slot === "window.overlay" &&
         plugins
@@ -446,10 +448,11 @@ export function registerPluginUiIpc(
         !!contribution.frontend;
       if (
         (!configuration &&
+          !projectPanel &&
           !hostOverlay &&
           !projectComposer &&
           contribution?.slot !== "workbench") ||
-        (request.sessionId && !conversationView) ||
+        (request.sessionId && !conversationView && !projectPanel) ||
         request.tool ||
         request.toolCallId ||
         request.approvalId
@@ -475,7 +478,10 @@ export function registerPluginUiIpc(
             ? { workspacePath: projects.workspacePath(project.id)! }
             : {}),
           runId: "user-interface",
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.any([
+            AbortSignal.timeout(5000),
+            ...(signal ? [signal] : []),
+          ]),
         },
       );
     }
@@ -595,7 +601,10 @@ export function registerPluginUiIpc(
             }
           : {}),
         runId: "user-interface",
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(5000),
+          ...(signal ? [signal] : []),
+        ]),
       },
     );
   };

@@ -27,6 +27,7 @@ import {
 } from "./dock-layout";
 
 export interface PanelTab {
+  scope?: "project" | "conversation";
   childSessionId?: string;
   plan?: { messageId: string; content: string };
   stageId?: string;
@@ -202,7 +203,7 @@ export function PanelProvider({
         )
       )
         return;
-      if (!sessionId && !descriptor.stageId) {
+      if (!sessionId && !descriptor.stageId && descriptor.scope !== "project") {
         if (pending.current) return;
         pending.current = { id, title, ...(resource ? { resource } : {}) };
         void ensureSession().catch((e) => {
@@ -223,6 +224,7 @@ export function PanelProvider({
                 title,
                 sessionId,
                 frontend: Boolean(descriptor.frontend),
+                ...(descriptor.scope ? { scope: descriptor.scope } : {}),
                 ...(descriptor.stageId ? { stageId: descriptor.stageId } : {}),
                 ...(resource ? { resource } : {}),
               },

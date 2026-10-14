@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>空文件统计</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="index.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>空文件统计</h1>
+        <button id="scan">重新扫描</button
+        ><button id="cancel" hidden>取消</button>
+      </header>
+      <p id="workspace">选择一个项目后开始扫描。</p>
+      <label
+        ><input id="ignored" type="checkbox" checked /> 跳过
+        node_modules、.git、dist 等目录</label
+      >
+      <p id="status" role="status" aria-live="polite"></p>
+      <section aria-label="扫描统计">
+        <strong id="count">0</strong><span>个空文件</span>
+      </section>
+      <button id="copy" disabled>复制完整相对路径列表</button>
+      <p id="details"></p>
+      <ul id="files"></ul>
+    </main>
+  </body>
+</html>

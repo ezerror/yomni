@@ -123,6 +123,29 @@ export interface PluginSurfaceTheme {
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
+  /** Read-only, host-bound workspace access. Paths are relative; links are not followed. */
+  workspace: {
+    onChanged(
+      listener: (binding: {
+        active: boolean;
+        projectId: string;
+        sessionId: string;
+      }) => void,
+    ): () => void;
+    current(): Promise<{ projectId: string; path: string } | null>;
+    readDirectory(
+      path?: string,
+      offset?: number,
+    ): Promise<{
+      entries: readonly {
+        name: string;
+        path: string;
+        kind: "file" | "directory" | "link" | "other";
+        size: number;
+      }[];
+      nextOffset?: number;
+    }>;
+  };
   /** Public labels and identifiers of enabled host models; no credentials or endpoints. */
   listModels(): Promise<
     readonly {
@@ -239,6 +262,8 @@ export interface PluginResizeGuideBounds {
   height: number;
 }
 export interface PluginSurfaceApi {
+  switchPanel(id: string, request: PluginUiRequest): Promise<string>;
+  suspendPanel(id: string): Promise<void>;
   composerWorkbenchDocument(id: string): Promise<string>;
   composerWorkbenchCall(
     id: string,

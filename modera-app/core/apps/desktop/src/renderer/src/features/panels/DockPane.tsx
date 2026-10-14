@@ -39,7 +39,7 @@ export function Pane({
   onExpand: () => void;
 }) {
   const panels = usePanels();
-  const { descriptors } = usePluginUi();
+  const { descriptors, catalogError, refreshCatalog } = usePluginUi();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const keys = panels.layout.paneTabs[id] ?? [];
@@ -241,6 +241,16 @@ export function Pane({
           </PanelDockAction>
         </PanelDockToolbar>
       </PanelDockHeader>
+      {catalogError && (
+        <div role="status" className="panel-catalog-error">
+          <span>
+            {zh ? "插件入口暂时加载失败" : "Plugin entries could not load"}
+          </span>
+          <button type="button" onClick={refreshCatalog}>
+            {zh ? "重试" : "Retry"}
+          </button>
+        </div>
+      )}
       {!active && (
         <PanelDockLauncher className="panel-launcher">
           {available.map((item) => {

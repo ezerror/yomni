@@ -12,6 +12,7 @@
   font-size: 11px;
 }
 .plugin-frontend-surface {
+  position: relative;
   height: 260px;
   background: var(--mu-page, var(--surface));
 }

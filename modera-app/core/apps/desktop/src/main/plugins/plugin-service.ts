@@ -508,6 +508,14 @@ export class PluginService {
       this.runtime.available(owner, projectId)
     );
   }
+  canReadWorkspace(owner: string, projectId: string): boolean {
+    return (
+      !!this.sources
+        .get(owner)
+        ?.manifest.permissions.includes("workspace.read") &&
+      this.runtime.available(owner, projectId)
+    );
+  }
   canDelegate(owner: string, projectId: string): boolean {
     return (
       !!this.sources

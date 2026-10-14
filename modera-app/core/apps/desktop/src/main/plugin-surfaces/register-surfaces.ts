@@ -15,8 +15,41 @@ import {
   conversationViewStateSchema,
 } from "./policy";
 export function registerSurfaces(service: SurfaceService): void {
+  const handle: typeof ipcMain.handle = (channel, listener) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (channel.startsWith("frontend:") && channel !== "frontend:ready")
+        service.assertGuestActive(event.sender);
+      return listener(event, ...args);
+    });
+  };
   registerPanelMenu();
-  ipcMain.handle("frontend:set-theme", (event, value: unknown) => {
+  handle("frontend:workspace-current", (event, epoch: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    return service.currentWorkspace(
+      event.sender,
+      z.number().int().nonnegative().parse(epoch),
+    );
+  });
+  handle("frontend:workspace-directory", (event, value: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const input = z
+      .object({
+        path: z.string().max(4096),
+        offset: z.number().int().min(0).max(200000),
+        epoch: z.number().int().nonnegative(),
+      })
+      .strict()
+      .parse(value);
+    return service.readWorkspaceDirectory(
+      event.sender,
+      input.path,
+      input.offset,
+      input.epoch,
+    );
+  });
+  handle("frontend:set-theme", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     service.setTheme(
@@ -24,17 +57,17 @@ export function registerSurfaces(service: SurfaceService): void {
       z.enum(["system", "light", "dark"]).parse(value),
     );
   });
-  ipcMain.handle("frontend:list-models", (event) => {
+  handle("frontend:list-models", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.listModels(event.sender);
   });
-  ipcMain.handle("frontend:pick-workspace-directory", (event) => {
+  handle("frontend:pick-workspace-directory", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.pickWorkspaceDirectory(event.sender);
   });
-  ipcMain.handle("frontend:focus-composer-draft", (event, value: unknown) => {
+  handle("frontend:focus-composer-draft", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const input = z
@@ -47,7 +80,7 @@ export function registerSurfaces(service: SurfaceService): void {
       .parse(value);
     return service.focusComposerDraft(event.sender, input);
   });
-  ipcMain.handle(
+  handle(
     "surfaces:rebind-conversation",
     (event, id: unknown, sessionId: unknown) =>
       service.rebindConversation(
@@ -56,7 +89,7 @@ export function registerSurfaces(service: SurfaceService): void {
         z.union([z.literal(""), z.string().uuid()]).parse(sessionId),
       ),
   );
-  ipcMain.handle("frontend:request-conversation", (event, value: unknown) => {
+  handle("frontend:request-conversation", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const input = z
@@ -115,13 +148,13 @@ export function registerSurfaces(service: SurfaceService): void {
       })),
     });
   });
-  ipcMain.handle("surfaces:claim-conversation-request", (event, id: unknown) =>
+  handle("surfaces:claim-conversation-request", (event, id: unknown) =>
     service.claimConversationRequest(
       parent(event),
       z.string().uuid().parse(id),
     ),
   );
-  ipcMain.handle(
+  handle(
     "surfaces:complete-conversation-request",
     (event, id: unknown, error: unknown, started: unknown) =>
       service.completeConversationRequest(
@@ -148,7 +181,7 @@ export function registerSurfaces(service: SurfaceService): void {
     )
     .min(1)
     .max(8);
-  ipcMain.handle("surfaces:import-materials", (event, value: unknown) => {
+  handle("surfaces:import-materials", (event, value: unknown) => {
     const input = z
       .object({
         id: z.string().min(1).max(200),
@@ -160,13 +193,13 @@ export function registerSurfaces(service: SurfaceService): void {
       .parse(value);
     return service.importMaterials(parent(event), input);
   });
-  ipcMain.handle("frontend:materials-upload", (event, value: unknown) => {
+  handle("frontend:materials-upload", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const files = materialFiles.parse(value);
     return service.uploadMaterials(event.sender, files);
   });
-  ipcMain.handle("frontend:materials-resolve", (event, value: unknown) => {
+  handle("frontend:materials-resolve", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.resolveMaterials(
@@ -174,7 +207,7 @@ export function registerSurfaces(service: SurfaceService): void {
       z.array(z.string().uuid()).max(8).parse(value),
     );
   });
-  ipcMain.handle("frontend:materials-extract", (event, value: unknown) => {
+  handle("frontend:materials-extract", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.extractMaterial(
@@ -182,7 +215,7 @@ export function registerSurfaces(service: SurfaceService): void {
       z.string().uuid().parse(value),
     );
   });
-  ipcMain.handle(
+  handle(
     "frontend:extract-conversation-attachment",
     (event, value: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
@@ -203,7 +236,7 @@ export function registerSurfaces(service: SurfaceService): void {
       );
     },
   );
-  ipcMain.handle(
+  handle(
     "surfaces:update-conversation",
     (event, id: unknown, state: unknown) => {
       const parsed = conversationViewStateSchema.parse(state);
@@ -236,7 +269,7 @@ export function registerSurfaces(service: SurfaceService): void {
       });
     },
   );
-  ipcMain.handle(
+  handle(
     "frontend:focus-conversation-message",
     (event, messageId: unknown, sessionId: unknown, mode: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
@@ -249,7 +282,7 @@ export function registerSurfaces(service: SurfaceService): void {
       );
     },
   );
-  ipcMain.handle("frontend:notification", (event, operation, input) => {
+  handle("frontend:notification", (event, operation, input) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw Error("Top frame required");
     const op = z.enum(["publish", "update"]).parse(operation);
@@ -264,7 +297,7 @@ export function registerSurfaces(service: SurfaceService): void {
         : input,
     );
   });
-  ipcMain.handle("frontend:copy-text", (event, input: unknown) => {
+  handle("frontend:copy-text", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw Error("Top frame required");
     service.copyText(
@@ -281,7 +314,7 @@ export function registerSurfaces(service: SurfaceService): void {
       throw new Error("Host renderer required");
     return window;
   };
-  ipcMain.handle(
+  handle(
     "surfaces:composer-workbench-call",
     (event, id: unknown, call: unknown) =>
       service.composerWorkbenchCall(
@@ -292,7 +325,7 @@ export function registerSurfaces(service: SurfaceService): void {
         ) as import("@modera/contracts").ComposerWorkbenchCall,
       ),
   );
-  ipcMain.handle(
+  handle(
     "surfaces:commit-composer-draft",
     (event, binding: unknown, started: unknown) => {
       const value = composerDraftBindingSchema.parse(binding);
@@ -306,13 +339,13 @@ export function registerSurfaces(service: SurfaceService): void {
       );
     },
   );
-  ipcMain.handle("surfaces:composer-draft-receipt", (event, binding: unknown) =>
+  handle("surfaces:composer-draft-receipt", (event, binding: unknown) =>
     service.composerDraftReceipt(
       parent(event),
       composerDraftBindingSchema.parse(binding),
     ),
   );
-  ipcMain.handle("surfaces:mount", (event, input: unknown) =>
+  handle("surfaces:mount", (event, input: unknown) =>
     service.mount(
       parent(event),
       z.union([surfaceRequestSchema, settingsRequestSchema]).parse(input) as
@@ -320,23 +353,33 @@ export function registerSurfaces(service: SurfaceService): void {
         | import("@modera/contracts").PluginSettingsRequest,
     ),
   );
-  ipcMain.handle("surfaces:layout", (event, id: unknown, bounds: unknown) =>
+  handle("surfaces:layout", (event, id: unknown, bounds: unknown) =>
     service.layout(
       parent(event),
       z.string().uuid().parse(id),
       boundsSchema.parse(bounds),
     ),
   );
-  ipcMain.handle(
-    "surfaces:update-stage",
-    (event, id: unknown, state: unknown) =>
-      service.updateStage(
-        parent(event),
-        z.string().uuid().parse(id),
-        stageStateSchema.parse(state),
-      ),
+  handle("surfaces:switch-panel", (event, id: unknown, input: unknown) =>
+    service.switchPanel(
+      parent(event),
+      z.string().uuid().parse(id),
+      surfaceRequestSchema.parse(
+        input,
+      ) as import("@modera/contracts").PluginUiRequest,
+    ),
   );
-  ipcMain.handle("surfaces:close", (event, id: unknown) =>
+  handle("surfaces:suspend-panel", (event, id: unknown) =>
+    service.suspendPanel(parent(event), z.string().uuid().parse(id), true),
+  );
+  handle("surfaces:update-stage", (event, id: unknown, state: unknown) =>
+    service.updateStage(
+      parent(event),
+      z.string().uuid().parse(id),
+      stageStateSchema.parse(state),
+    ),
+  );
+  handle("surfaces:close", (event, id: unknown) =>
     service.close(parent(event), z.string().uuid().parse(id)),
   );
   ipcMain.on("surfaces:resize-guide", (event, bounds: unknown) => {
@@ -346,7 +389,7 @@ export function registerSurfaces(service: SurfaceService): void {
     if (parsed && !parsed.success) return;
     service.resizeGuide.show(window, parsed ? parsed.data : null);
   });
-  ipcMain.handle("frontend:open-settings", (event, page) => {
+  handle("frontend:open-settings", (event, page) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     service.openSettings(
@@ -358,7 +401,7 @@ export function registerSurfaces(service: SurfaceService): void {
         .parse(page),
     );
   });
-  ipcMain.handle("frontend:open-conversation", (event, input: unknown) => {
+  handle("frontend:open-conversation", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.openConversation(
@@ -366,88 +409,90 @@ export function registerSurfaces(service: SurfaceService): void {
       z.string().uuid().parse(input),
     );
   });
-  ipcMain.handle("frontend:ready", (event) => {
+  handle("frontend:ready", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     service.ready(event.sender);
   });
-  ipcMain.handle("frontend:snapshot", (event) => {
+  handle("frontend:snapshot", (event, epoch: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
-    return service.invoke(event.sender);
+    return service.invoke(
+      event.sender,
+      undefined,
+      z.number().int().nonnegative().parse(epoch),
+    );
   });
-  ipcMain.handle(
-    "frontend:settings",
-    (event, operation: unknown, input: unknown) => {
-      if (event.senderFrame !== event.sender.mainFrame)
-        throw new Error("Top frame required");
-      const op = z
-        .enum(["read", "save", "action", "pickFile"])
-        .parse(operation);
-      const value =
-        op === "save"
-          ? z
-              .object({
-                scope: z.enum(["global", "project"]).optional(),
-                revision: z.number().int().nonnegative(),
-                overrides: z
-                  .record(
-                    z.union([
-                      z.string().max(4000),
-                      z.boolean(),
-                      z.number().finite(),
-                    ]),
-                  )
-                  .refine((v) => Object.keys(v).length <= 40),
-              })
-              .strict()
-              .parse(input)
-          : op === "action"
-            ? actionSchema.parse(input)
-            : op === "read"
-              ? z
-                  .object({ scope: z.enum(["global", "project"]).optional() })
-                  .strict()
-                  .parse(input ?? {})
-              : undefined;
-      return service.settings(
-        event.sender,
-        op,
-        value && "id" in value
-          ? {
-              id: value.id,
-              ...(value.value === undefined ? {} : { value: value.value }),
-            }
-          : value,
-      );
-    },
-  );
-  ipcMain.handle("frontend:action", (event, input: unknown) => {
+  handle("frontend:settings", (event, operation: unknown, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
-    const action = actionSchema.parse(input);
-    return service.invoke(event.sender, {
-      id: action.id,
-      ...(action.value === undefined ? {} : { value: action.value }),
-    });
+    const op = z.enum(["read", "save", "action", "pickFile"]).parse(operation);
+    const value =
+      op === "save"
+        ? z
+            .object({
+              scope: z.enum(["global", "project"]).optional(),
+              revision: z.number().int().nonnegative(),
+              overrides: z
+                .record(
+                  z.union([
+                    z.string().max(4000),
+                    z.boolean(),
+                    z.number().finite(),
+                  ]),
+                )
+                .refine((v) => Object.keys(v).length <= 40),
+            })
+            .strict()
+            .parse(input)
+        : op === "action"
+          ? actionSchema.parse(input)
+          : op === "read"
+            ? z
+                .object({ scope: z.enum(["global", "project"]).optional() })
+                .strict()
+                .parse(input ?? {})
+            : undefined;
+    return service.settings(
+      event.sender,
+      op,
+      value && "id" in value
+        ? {
+            id: value.id,
+            ...(value.value === undefined ? {} : { value: value.value }),
+          }
+        : value,
+    );
+  });
+  handle("frontend:action", (event, input: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const action = actionSchema
+      .extend({ epoch: z.number().int().nonnegative() })
+      .parse(input);
+    return service.invoke(
+      event.sender,
+      {
+        id: action.id,
+        ...(action.value === undefined ? {} : { value: action.value }),
+      },
+      action.epoch,
+    );
   });
   ipcMain.on("frontend:pong", (event) => {
     if (event.senderFrame === event.sender.mainFrame)
       service.pong(event.sender);
   });
-  ipcMain.handle(
-    "frontend:open-panel",
-    (event, input: unknown, resource: unknown) => {
-      if (event.senderFrame !== event.sender.mainFrame)
-        throw new Error("Top frame required");
-      return service.openPanel(
-        event.sender,
-        z.string().min(1).max(200).parse(input),
-        z.string().min(1).max(4000).optional().parse(resource),
-      );
-    },
-  );
-  ipcMain.handle("frontend:open-file", (event, input: unknown) => {
+  handle("frontend:open-panel", (event, input: unknown, resource: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    return service.openPanel(
+      event.sender,
+      z.string().min(1).max(200).parse(input),
+      z.string().min(1).max(4000).optional().parse(resource),
+    );
+  });
+  handle("frontend:open-file", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.openFile(

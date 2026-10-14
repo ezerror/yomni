@@ -250,6 +250,9 @@ const api: DesktopApi = {
       };
     },
     mount: (request) => ipcRenderer.invoke("surfaces:mount", request),
+    switchPanel: (id, request) =>
+      ipcRenderer.invoke("surfaces:switch-panel", id, request),
+    suspendPanel: (id) => ipcRenderer.invoke("surfaces:suspend-panel", id),
     layout: (id, bounds) => ipcRenderer.invoke("surfaces:layout", id, bounds),
     updateStage: (id, state) =>
       ipcRenderer.invoke("surfaces:update-stage", id, state),

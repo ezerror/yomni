@@ -176,6 +176,8 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
+  /** Opt-in project binding. Omitted scope preserves the opening conversation. */
+  scope?: "project" | "conversation";
   /** Opt-in bounds for frontend or trusted renderer actions; legacy controls retain 4000 chars/5s. */
   actionLimits?: {
     readonly maxValueChars: number;

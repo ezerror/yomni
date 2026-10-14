@@ -99,8 +99,9 @@ export function decodePackage(bytes: Buffer) {
     );
   if (
     manifest.kind === "skill" ||
-    !manifest.main.endsWith(".cjs") ||
-    !files[safePackagePath(manifest.main)]
+    (!manifest.lightweight &&
+      (!manifest.main.endsWith(".cjs") ||
+        !files[safePackagePath(manifest.main)]))
   )
     throw new Error("Compiled plugin entry required");
   for (const frontend of Object.values(manifest.frontends ?? {})) {

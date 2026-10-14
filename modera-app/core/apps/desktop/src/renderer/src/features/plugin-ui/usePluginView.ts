@@ -10,6 +10,8 @@ export function usePluginView(
   toolCallId?: string,
   resource?: string,
   sessionOverride?: string,
+  projectScopeOverride = false,
+  enabled = true,
 ) {
   const {
     projectId,
@@ -20,7 +22,9 @@ export function usePluginView(
   const sessionId = sessionOverride ?? currentSessionId;
   const owner = descriptors.find((item) => item.id === id)?.owner ?? "";
   const projectComposer =
-    !sessionId && !!descriptors.find((item) => item.id === id)?.audioInput;
+    projectScopeOverride ||
+    (!sessionId && !!descriptors.find((item) => item.id === id)?.audioInput) ||
+    descriptors.find((item) => item.id === id)?.scope === "project";
   const { i18n } = useTranslation();
   const [view, setView] = useState<PluginUiView | null>(null);
   const [error, setError] = useState("");
@@ -54,7 +58,11 @@ export function usePluginView(
   useEffect(() => {
     const current = ++generation.current;
     setError("");
-    if (!sessionId && !projectComposer) {
+    if (
+      !enabled ||
+      (!sessionOverride && !descriptors.some((item) => item.id === id)) ||
+      (!sessionId && !projectComposer)
+    ) {
       setView(null);
       return;
     }
@@ -93,6 +101,8 @@ export function usePluginView(
     resource,
     liveTick,
     retryVersion,
+    descriptors,
+    enabled,
   ]);
   async function act(action: string, value?: string): Promise<boolean> {
     if (busyRef.current) return false;

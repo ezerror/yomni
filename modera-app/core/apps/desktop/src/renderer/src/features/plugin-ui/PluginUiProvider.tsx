@@ -8,11 +8,15 @@ import {
   useMemo,
 } from "react";
 import type { PluginUiDescriptor, ToolDefinition } from "@modera/contracts";
+import { createCatalogRefresh } from "./catalog-refresh";
+const emptyDescriptors: readonly PluginUiDescriptor[] = [];
 
 const Context = createContext({
   projectId: "",
   sessionId: "",
   descriptors: [] as readonly PluginUiDescriptor[],
+  catalogError: "",
+  refreshCatalog: () => {},
   tools: [] as readonly ToolDefinition[],
   revisions: {} as Record<string, number>,
   codeRevisions: {} as Record<string, number>,
@@ -35,9 +39,14 @@ export function PluginUiProvider({
   openConversation: (id: string, messageId?: string) => Promise<boolean>;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const [descriptors, setDescriptors] = useState<readonly PluginUiDescriptor[]>(
-    [],
-  );
+  const [catalogSnapshot, setCatalogSnapshot] = useState<{
+    projectId: string;
+    items: readonly PluginUiDescriptor[];
+  }>({ projectId, items: [] });
+  const descriptors =
+    catalogSnapshot.projectId === projectId
+      ? catalogSnapshot.items
+      : emptyDescriptors;
   const [revisions, setRevisions] = useState<Record<string, number>>({});
   const [codeRevisions, setCodeRevisions] = useState<Record<string, number>>(
     {},
@@ -47,26 +56,27 @@ export function PluginUiProvider({
   sessionRef.current = sessionId;
   const previousProject = useRef(projectId);
   const [openId, open] = useState("");
+  const [catalogError, setCatalogError] = useState("");
+  const refreshRef = useRef(() => {});
+  const refreshCatalog = useStableEvent(() => refreshRef.current());
   useEffect(() => {
-    let active = true;
-    let generation = 0;
-    const refresh = () => {
-      const current = ++generation;
-      void Promise.all([
+    const catalog = createCatalogRefresh({
+      loadUi: () =>
         window.modera.plugins.uiList(projectId, sessionId || undefined),
+      loadTools: () =>
         window.modera.plugins.list(projectId, sessionId || undefined),
-      ])
-        .then(([items, snapshot]) => {
-          if (active && generation === current) {
-            setDescriptors(items);
-            setTools(snapshot.plugins.flatMap((item) => item.toolDefinitions));
-          }
-        })
-        .catch(() => {
-          if (active && generation === current) setDescriptors([]);
-        });
-    };
-    if (previousProject.current !== projectId) setDescriptors([]);
+      ui: (items) => setCatalogSnapshot({ projectId, items }),
+      tools: (snapshot) =>
+        setTools(snapshot.plugins.flatMap((item) => item.toolDefinitions)),
+      error: setCatalogError,
+    });
+    const refresh = catalog.refresh;
+    refreshRef.current = refresh;
+    setCatalogError("");
+    if (previousProject.current !== projectId) {
+      setCatalogSnapshot({ projectId, items: [] });
+      setTools([]);
+    }
     previousProject.current = projectId;
     open("");
     refresh();
@@ -86,7 +96,8 @@ export function PluginUiProvider({
         }));
     });
     return () => {
-      active = false;
+      catalog.dispose();
+      refreshRef.current = () => {};
       unsubscribe();
     };
   }, [projectId, sessionId]);
@@ -114,6 +125,8 @@ export function PluginUiProvider({
       projectId,
       sessionId,
       descriptors,
+      catalogError,
+      refreshCatalog,
       tools,
       revisions,
       codeRevisions,
@@ -125,6 +138,8 @@ export function PluginUiProvider({
       projectId,
       sessionId,
       descriptors,
+      catalogError,
+      refreshCatalog,
       tools,
       revisions,
       codeRevisions,

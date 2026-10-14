@@ -467,6 +467,12 @@ export class UiRegistry {
       typeof contribution.render !== "function"
     )
       throw new Error("Invalid UI contribution");
+    if (
+      contribution.scope !== undefined &&
+      (!["project", "conversation"].includes(contribution.scope) ||
+        contribution.slot !== "panel")
+    )
+      throw new Error("Project scope requires a panel contribution");
     if (contribution.slot === "workbench") {
       z.object({
         title: z.string().min(1).max(200),
@@ -809,6 +815,7 @@ export class UiRegistry {
           contribution: {
             id,
             slot,
+            scope,
             toolNames,
             icon,
             accepts,
@@ -827,6 +834,11 @@ export class UiRegistry {
           },
         }) => ({
           owner,
+          ...(slot === "panel"
+            ? {
+                scope: scope ?? ("conversation" as const),
+              }
+            : {}),
           ...(actionLimits ? { actionLimits: { ...actionLimits } } : {}),
           ...(viewLimits ? { viewLimits: { ...viewLimits } } : {}),
           ...(workbench ? { workbench } : {}),

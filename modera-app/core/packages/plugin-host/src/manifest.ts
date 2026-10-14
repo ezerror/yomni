@@ -345,7 +345,11 @@ const manifestSchema = z.object({
   name: z.string().min(1),
   version: z.string().min(1),
   description: z.string().optional(),
-  main: z.string().min(1),
+  main: z.string().optional().default(""),
+  lightweight: z
+    .object({ frontend: z.string().min(1).max(100) })
+    .strict()
+    .optional(),
   permissions: z.array(permissionSchema),
   dependencies: z
     .array(
@@ -414,6 +418,29 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     );
   }
   const parsed = result.data as PluginManifest;
+  if (parsed.lightweight) {
+    if (!Object.hasOwn(parsed.frontends ?? {}, parsed.lightweight.frontend))
+      throw new Error("Lightweight panel frontend must be declared");
+    if (
+      parsed.main ||
+      parsed.kind === "skill" ||
+      parsed.hostInjection ||
+      parsed.hostRenderers ||
+      parsed.tools?.length ||
+      parsed.skills?.length ||
+      parsed.contributions?.length ||
+      parsed.provides ||
+      parsed.consumes ||
+      parsed.settings ||
+      parsed.theme ||
+      parsed.extensions?.some((slot) => slot !== "panel")
+    )
+      throw new Error(
+        "Lightweight panels cannot declare backend contributions",
+      );
+    return { ...parsed, extensions: ["panel"] };
+  }
+  if (!parsed.main) throw new Error("Plugin entry required");
   if (parsed.hostInjection) {
     if (!parsed.permissions.includes("host.inject"))
       throw new Error("Host injection requires host.inject permission");

@@ -25,6 +25,7 @@ import {
   leftSidebarDragWidth,
 } from "../features/panels/dock-region-resize";
 import { PluginUiProvider } from "../features/plugin-ui/PluginUiProvider";
+import { scopedUiSession } from "../features/plugin-ui/catalog-refresh";
 import { useProjects } from "../features/projects/useProjects";
 import {
   OperationErrorCard,
@@ -241,6 +242,7 @@ function ProjectApp({
     [projectItems],
   );
   const conversations = useConversations(projectId, listProjects);
+  const uiSessionId = scopedUiSession(projectId, conversations.active);
   const api = useModelProfiles();
   const streams = useRunStreams(conversations.refresh);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
@@ -297,7 +299,7 @@ function ProjectApp({
     const refresh = () => {
       const version = ++generation;
       void window.modera.plugins
-        .workbenches(projectId, conversations.active?.id)
+        .workbenches(projectId, uiSessionId || undefined)
         .then((items) => {
           if (!alive || version !== generation) return;
           const available = items
@@ -338,7 +340,7 @@ function ProjectApp({
       alive = false;
       unsubscribe();
     };
-  }, [projectId, conversations.active?.id]);
+  }, [projectId, uiSessionId]);
   const [sidebarWorkbenchIds, moveWorkbench] = useWorkbenchPlacement();
   const railWorkbenches = workbenches.filter(
     (item) => !sidebarWorkbenchIds.includes(item.id),
@@ -857,7 +859,7 @@ function ProjectApp({
         <div className="content-slot">
           <PluginUiProvider
             projectId={projectId}
-            sessionId={conversations.active?.id ?? ""}
+            sessionId={uiSessionId}
             openConversation={async (id, messageId) => {
               const source = await conversationApi
                 .get(id as import("@modera/contracts").SessionId)

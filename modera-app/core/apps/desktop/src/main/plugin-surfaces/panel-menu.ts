@@ -108,8 +108,9 @@ export function registerPanelMenu(): void {
     popup.webContents.on("preload-error", (_event, _path, error) => {
       console.error("[panel-menu] preload failed", error);
     });
-    popup.webContents.on("console-message", (_event, level, message) => {
-      if (level >= 3) console.error("[panel-menu] renderer:", message);
+    popup.webContents.on("console-message", (event) => {
+      if (event.level === "error")
+        console.error("[panel-menu] renderer:", event.message);
     });
     popup.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     popup.webContents.on("will-navigate", (event) => event.preventDefault());

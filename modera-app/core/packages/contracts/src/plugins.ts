@@ -33,6 +33,8 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Declarative isolated panel; no backend entry or build is needed. */
+  readonly lightweight?: { readonly frontend: string };
   /** Required for project file/process plugins to operate in an SSH workspace. */
   readonly workspaceTargets?: readonly ("local" | "ssh")[];
   /** Build-generated requirements for individual host contracts. */
