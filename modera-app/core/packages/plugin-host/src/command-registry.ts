@@ -30,6 +30,8 @@ export class CommandRegistry {
     commands: readonly PluginCommandContribution[],
     signal: AbortSignal,
   ): () => void {
+    if (owner === "host" || owner.startsWith("host."))
+      throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
     const ids = new Set<string>();
     for (const command of commands) {

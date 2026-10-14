@@ -17,6 +17,10 @@ describe("plugin manifest", () => {
     expect(() =>
       parsePluginManifest({ ...base, extensions: ["panel", "ui.panel"] }),
     ).toThrow("extensions");
+    expect(() => parsePluginManifest({ ...base, id: "host" })).toThrow("id");
+    expect(() => parsePluginManifest({ ...base, id: "host.sessions" })).toThrow(
+      "id",
+    );
   });
   it("accepts a portable settings group and rejects unknown groups", () => {
     const base = {

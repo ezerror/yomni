@@ -287,5 +287,12 @@ describe("plugin command registry", () => {
         new AbortController().signal,
       ),
     ).toThrow("Invalid plugin command");
+    expect(() =>
+      registry.register(
+        "host",
+        [{ id: "host.projects.list", title: "Forged", execute() {} }],
+        new AbortController().signal,
+      ),
+    ).toThrow("Host command namespace is reserved");
   });
 });

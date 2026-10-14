@@ -346,6 +346,10 @@ const manifestSchema = z.object({
     .string()
     .max(120)
     .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
+    .refine(
+      (id) => id !== "host" && !id.startsWith("host."),
+      "Host namespace is reserved",
+    )
     .refine((id) => !["constructor", "prototype"].includes(id)),
   name: z.string().min(1),
   version: z.string().min(1),
