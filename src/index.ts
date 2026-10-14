@@ -111,6 +111,23 @@ export const activate: PluginModule["activate"] = async (
     { once: true },
   );
   return {
+    commands: [
+      {
+        id: "modera.pets.show",
+        title: "Show pet",
+        accountMenu: {
+          title: "Show pet",
+          locales: { "zh-CN": { title: "显示宠物" } },
+        },
+        execute: () =>
+          enqueue(async () => {
+            const selected = await store.readSelection();
+            const id = selected.selectedId ?? (await store.list())[0]?.id;
+            if (!id) throw new Error("请先在桌面宠物设置中导入一个宠物。");
+            await show(id);
+          }),
+      },
+    ],
     settings: {
       timeoutMs: 120000,
       actions: ["snapshot", "import", "select", "hide", "remove"],

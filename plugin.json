@@ -18,6 +18,7 @@
     "runs.observe"
   ],
   "extensions": ["settings"],
+  "contributions": ["commands"],
   "settings": {
     "title": "Desktop pets",
     "frontend": "pets",

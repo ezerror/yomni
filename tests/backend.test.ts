@@ -49,6 +49,8 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     },
   } as any);
   const settings = module!.settings!;
+  const command = module!.commands![0]!;
+  assert.equal(command.accountMenu?.locales?.["zh-CN"]?.title, "显示宠物");
   const act = (id: string, value?: string) =>
     settings.act(
       { id, value: value === undefined ? undefined : JSON.stringify(value) },
@@ -63,6 +65,14 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   await act("hide");
   assert.equal(closed, 1);
   assert.equal((await act("snapshot")).enabled, false);
+  await command.execute({
+    projectId: "independent",
+    sessionId: "",
+    signal: controller.signal,
+  });
+  assert.equal((await act("snapshot")).enabled, true);
+  await act("hide");
+  assert.equal(closed, 2);
   await assert.rejects(act("import", "https://example.com/pet.png"), /权限/);
   await assert.rejects(
     settings.act({ id: "select", value: "42" }, { signal: controller.signal }),
