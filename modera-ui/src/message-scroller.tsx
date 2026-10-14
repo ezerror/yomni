@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import { cx, useUi } from "./provider.js";
+import { ChevronDown } from "lucide-react";
 
 export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   navigation?: "rail" | undefined;
@@ -29,6 +30,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
   const [active, setActive] = useState(""), [preview, setPreview] = useState<string | null>(null);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   const [previewOffset, setPreviewOffset] = useState(0);
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
   const changeFollow = useCallback((next: boolean) => {
     if (following.current === next) return;
     following.current = next; onFollowChange?.(next);
@@ -37,6 +39,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
   const measure = useCallback((rebuild = false) => {
     const view = viewport.current, body = content.current;
     if (!view || !body) return;
+    setAwayFromBottom(view.scrollHeight - view.scrollTop - view.clientHeight > followThreshold);
     const viewportTop = view.getBoundingClientRect().top;
     const candidates = Array.from(body.querySelectorAll<HTMLElement>("[data-message-id], [data-slot=message], p, pre, .mu-tool-execution"));
     const anchor = candidates.find(node => { const rect = node.getBoundingClientRect(); return rect.top >= viewportTop && rect.top < viewportTop + view.clientHeight; })
@@ -109,6 +112,16 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
     window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { scrolling.current = false; measure(); }, 400);
   };
   const current = entries.find(entry => entry.id === preview);
+  const returnToBottom = () => {
+    const view = viewport.current; if (!view) return;
+    window.clearTimeout(timer.current);
+    scrolling.current = false;
+    changeFollow(true);
+    setPreview(null);
+    view.scrollTo({ top: view.scrollHeight, behavior: "instant" });
+    measure();
+    view.focus({ preventScroll: true });
+  };
   const railEntries = entries;
   const hoveredIndex = railEntries.findIndex(entry => entry.id === preview);
   const showPreview = (entry: Entry, button: HTMLButtonElement) => {
@@ -125,6 +138,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
       onKeyDown={event => { if (["ArrowUp", "Home", "PageUp"].includes(event.key)) changeFollow(false); viewportProps?.onKeyDown?.(event); }}>
       <div ref={content} className={cx("mu-message-scroller-content", contentClassName)} role="log" aria-live={busy ? "off" : "polite"} aria-busy={busy}>{children}</div>
     </div>
+    {awayFromBottom && <button type="button" className="mu-message-scroller-bottom" onClick={returnToBottom}><ChevronDown size={16} aria-hidden="true" />{zh ? "回到底部" : "Back to bottom"}</button>}
     {navigation === "rail" && entries.length > 5 && <nav className="mu-message-scroller-rail" aria-label={zh ? "消息导航" : "Message navigation"} onMouseLeave={() => setPreview(null)}>
       <div ref={rail} className="mu-message-scroller-ticks" style={{ "--mu-rail-count": Math.min(railEntries.length, MESSAGE_SCROLLER_RAIL_LIMIT) } as CSSProperties}
         onWheel={event => { event.stopPropagation(); setPreview(null); }}
