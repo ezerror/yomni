@@ -28,6 +28,7 @@ import {
   Palette,
   Plug,
   SlidersHorizontal,
+  Users,
   Compass,
   Brain,
   TerminalSquare,
@@ -44,6 +45,7 @@ import type { ModelProfile } from "@modera/contracts";
 import { ModelSettingsPage } from "./models/ModelSettingsPage";
 
 import { GeneralSettings } from "./GeneralSettings";
+import { AccountSettings } from "../accounts/AccountSettings";
 import { ThemeSettings } from "./ThemeSettings";
 import { NotificationSettings } from "../notifications/NotificationSettings";
 import { Bell } from "@modera/ui/icons";
@@ -51,7 +53,12 @@ import { Bell } from "@modera/ui/icons";
 import "./settings.css";
 
 export type SettingsSection =
-  "general" | "theme" | "models" | "notifications" | `plugin:${string}`;
+  | "general"
+  | "theme"
+  | "models"
+  | "notifications"
+  | "accounts"
+  | `plugin:${string}`;
 
 interface Props {
   readonly initialPage?: string;
@@ -226,6 +233,13 @@ export function SettingsPage({
           {t("settings.api")}
         </AnimatedSidebarItem>
         {pages.map(pluginItem)}
+        <AnimatedSidebarItem
+          icon={<Users size={18} />}
+          active={section === "accounts"}
+          onClick={() => onSectionChange("accounts")}
+        >
+          {zh ? "用户账户" : "User accounts"}
+        </AnimatedSidebarItem>
       </AnimatedSidebarContent>
     </AnimatedSidebar>
   );
@@ -250,7 +264,8 @@ export function SettingsPage({
               ? `settings-content plugin-settings-content${selected?.width === "wide" ? " plugin-settings-wide" : ""}`
               : section === "general" ||
                   section === "theme" ||
-                  section === "models"
+                  section === "models" ||
+                  section === "accounts"
                 ? "settings-content settings-content-ui"
                 : "settings-content"
           }
@@ -304,6 +319,8 @@ export function SettingsPage({
             error ? (
               <p role="alert">{error}</p>
             ) : null
+          ) : section === "accounts" ? (
+            <AccountSettings />
           ) : section === "notifications" ? (
             <NotificationSettings />
           ) : section === "theme" ? (

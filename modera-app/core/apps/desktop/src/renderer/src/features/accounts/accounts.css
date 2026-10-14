@@ -1,0 +1,111 @@
+.account-workspace {
+  display: contents;
+}
+.account-login {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - 44px);
+  padding: 32px;
+  overflow: auto;
+}
+.account-login-card {
+  width: min(100%, 400px);
+}
+.account-wordmark {
+  font-size: 18px;
+  font-weight: 650;
+  margin-bottom: 32px;
+}
+.account-login-card h1 {
+  font-size: 24px;
+  margin: 0 0 12px;
+}
+.account-login-card p {
+  line-height: 1.6;
+}
+.account-login-card form {
+  margin-top: 24px;
+}
+.account-login-card fieldset,
+.account-form fieldset {
+  display: grid;
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.account-field {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.account-field input,
+.account-field select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--mu-input-bg, var(--surface));
+  border: 1px solid var(--border, #808080);
+  border-radius: 6px;
+}
+.account-field input:focus-visible,
+.account-field select:focus-visible {
+  outline: 2px solid var(--mu-accent, var(--accent));
+  outline-offset: 2px;
+}
+.account-field input:disabled {
+  opacity: 0.6;
+}
+.account-scope-note {
+  margin-top: 24px;
+  font-size: 12px;
+}
+.account-error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.account-form {
+  max-width: 420px;
+  margin-top: 20px;
+}
+.account-list {
+  display: grid;
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border, #808080);
+}
+.account-row:last-child {
+  border-bottom: 0;
+}
+.account-row small {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.account-actions {
+  display: flex;
+  gap: 8px;
+}
+.account-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.mu-scope.mu-settings-codex .account-settings .mu-settings-panel-body {
+  padding: 16px 20px;
+}
+.account-login-card > p,
+.account-scope-note,
+.account-row small {
+  color: var(--text-secondary);
+}

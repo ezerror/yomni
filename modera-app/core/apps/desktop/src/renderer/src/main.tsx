@@ -8,13 +8,11 @@ import { WindowTitlebar } from "./app/WindowTitlebar";
 import { initializeTheme } from "./app/theme";
 import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
 import { NotificationOverlay } from "./features/notifications/NotificationOverlay";
+import { AccountGate } from "./features/accounts/AccountGate";
 
 const notificationOverlay = location.hash === "#notification-overlay";
 if (!notificationOverlay) {
   initializeTheme();
-  window.requestIdleCallback(() => {
-    void window.modera.panelMenu.prepare().catch(console.error);
-  });
 }
 
 const root = document.getElementById("root");
@@ -27,10 +25,12 @@ createRoot(root).render(
     ) : (
       <>
         <WindowTitlebar />
-        <DesktopAppearanceProvider>
-          <App />
-          <CloseApplicationDialog />
-        </DesktopAppearanceProvider>
+        <AccountGate>
+          <DesktopAppearanceProvider>
+            <App />
+          </DesktopAppearanceProvider>
+        </AccountGate>
+        <CloseApplicationDialog />
       </>
     )}
   </StrictMode>,

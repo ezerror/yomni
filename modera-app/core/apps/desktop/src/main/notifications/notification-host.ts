@@ -13,6 +13,12 @@ import { notificationDelivery } from "./notification-policy";
 
 /** Native overlays stay above sandboxed plugin views, with only their actual card bounds capturing input. */
 export class NotificationHost {
+  suspend(): void {
+    for (const window of this.overlays.keys()) this.hide(window);
+    for (const delivery of this.desktop.values()) delivery.notification.close();
+    this.desktop.clear();
+    this.queue.clear();
+  }
   private overlays = new Map<
     BrowserWindow,
     {
@@ -61,8 +67,10 @@ export class NotificationHost {
       record: NotificationRecord,
     ) => Promise<void>,
     private readonly rendererUrl?: string,
+    private readonly authenticated: () => boolean = () => true,
   ) {
     service.subscribe((snapshot, item) => {
+      if (!this.authenticated()) return;
       for (const window of BrowserWindow.getAllWindows()) {
         if (window.isDestroyed()) continue;
         window.webContents.send("notifications:changed", snapshot);
@@ -241,6 +249,7 @@ export class NotificationHost {
     mode: "center" | "preview" | "banner",
     item?: NotificationRecord,
   ) {
+    if (!this.authenticated()) return;
     this.cancelPreviewTimer(window);
     let overlay = this.overlays.get(window);
     if (!overlay) {

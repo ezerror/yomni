@@ -22,6 +22,7 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly userAccounts: import("./user-accounts").UserAccountsApi;
   readonly updates: import("./app-update").AppUpdateApi;
   readonly desktopShell: {
     setUnreadCount(count: number): Promise<void>;

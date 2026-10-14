@@ -1,4 +1,9 @@
 import { DesktopShell } from "./window/desktop-shell";
+import { UserAccountService } from "./users/user-account-service";
+import {
+  installAccountIpcGuard,
+  registerUserAccounts,
+} from "./users/register-user-accounts";
 import { SshService } from "./ssh/ssh-service";
 import { AppUpdateService } from "./updates/app-update-service";
 import { registerAppUpdates } from "./updates/register-app-updates";
@@ -166,7 +171,8 @@ const mainWindows = new Set<BrowserWindow>();
 let desktopWindows: DesktopWindowService | undefined;
 let desktopShell: DesktopShell | undefined;
 let pendingShellArgs: string[] | undefined;
-const primaryInstance = !!process.env.MODERA_TEST_DATA || app.requestSingleInstanceLock();
+const primaryInstance =
+  !!process.env.MODERA_TEST_DATA || app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
 app.on("second-instance", (_event, args) => {
   if (desktopShell) void desktopShell.command(args).catch(console.warn);
@@ -217,6 +223,32 @@ app.whenReady().then(async () => {
   if (!primaryInstance) return;
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
+  let accountNotificationHost: NotificationHost | undefined;
+  const userAccounts = new UserAccountService(
+    join(dataPath, "user-accounts.json"),
+    (state) => {
+      for (const window of mainWindows) {
+        if (!window.isDestroyed())
+          window.webContents.send("user-accounts:changed", state);
+      }
+      if (!state.user) {
+        accountNotificationHost?.suspend();
+        desktopWindows?.closeAll();
+        for (const window of mainWindows) {
+          for (const view of window.contentView.children)
+            view.setVisible(false);
+        }
+        for (const window of BrowserWindow.getAllWindows()) {
+          if (!mainWindows.has(window)) window.hide();
+        }
+      }
+    },
+  );
+  await userAccounts.initialize();
+  installAccountIpcGuard(userAccounts);
+  registerUserAccounts(userAccounts, (contents) =>
+    [...mainWindows].some((window) => window.webContents === contents),
+  );
   const bundledConfig = app.isPackaged
     ? join(process.resourcesPath, "config/default.yml")
     : resolve(__dirname, "../../core/config/default.yml");
@@ -740,7 +772,7 @@ app.whenReady().then(async () => {
     new ComposerStartJournal(join(dataPath, "composer-start-journal.json")),
     () => models.list(),
   );
-  const notificationHost = new NotificationHost(
+  const notificationHost = (accountNotificationHost = new NotificationHost(
     notifications,
     async (window, notice) => {
       let target = notice.target!;
@@ -786,7 +818,8 @@ app.whenReady().then(async () => {
       });
     },
     is.dev ? process.env.ELECTRON_RENDERER_URL : undefined,
-  );
+    () => !!userAccounts.session().user,
+  ));
   notificationHost.register();
   notifications.isViewed = (input, projectId) =>
     !!projectId &&
@@ -1319,15 +1352,21 @@ app.whenReady().then(async () => {
   if (process.platform !== "darwin" && !process.env.MODERA_TEST_DATA) {
     desktopShell = new DesktopShell({
       dataPath,
-      window: () => [...mainWindows].find(window => !window.isDestroyed()) ?? createWindow(),
-      tasks: () => new JsonConversationRepository(join(dataPath, "sessions")).list(),
+      window: () =>
+        [...mainWindows].find((window) => !window.isDestroyed()) ??
+        createWindow(),
+      tasks: () =>
+        new JsonConversationRepository(join(dataPath, "sessions")).list(),
     });
     await desktopShell.initialize();
   }
   createWindow();
   updates.start();
   app.once("before-quit", () => updates.stop());
-  if (desktopShell) void desktopShell.command(pendingShellArgs ?? process.argv).catch(console.warn);
+  if (desktopShell)
+    void desktopShell
+      .command(pendingShellArgs ?? process.argv)
+      .catch(console.warn);
   if (!app.isPackaged && process.env.MODERA_DEV_BRIDGE_DIR) {
     const closeBridge = await startDevelopmentBridge({
       directory: process.env.MODERA_DEV_BRIDGE_DIR,

@@ -20,6 +20,29 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
+  userAccounts: {
+    session: () => ipcRenderer.invoke("user-accounts:session"),
+    setup: (input) => ipcRenderer.invoke("user-accounts:setup", input),
+    login: (username, password) =>
+      ipcRenderer.invoke("user-accounts:login", username, password),
+    logout: () => ipcRenderer.invoke("user-accounts:logout"),
+    list: () => ipcRenderer.invoke("user-accounts:list"),
+    create: (input) => ipcRenderer.invoke("user-accounts:create", input),
+    update: (id, patch) =>
+      ipcRenderer.invoke("user-accounts:update", id, patch),
+    resetPassword: (id, password) =>
+      ipcRenderer.invoke("user-accounts:reset-password", id, password),
+    changePassword: (current, next) =>
+      ipcRenderer.invoke("user-accounts:change-password", current, next),
+    onChanged: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        state: import("@modera/contracts").AccountSession,
+      ) => listener(state);
+      ipcRenderer.on("user-accounts:changed", handler);
+      return () => ipcRenderer.removeListener("user-accounts:changed", handler);
+    },
+  },
   updates: {
     snapshot: () => ipcRenderer.invoke("app-updates:snapshot"),
     check: () => ipcRenderer.invoke("app-updates:check"),
