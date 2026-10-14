@@ -20,6 +20,7 @@ import {
 import { usePluginSettings } from "./usePluginSettings";
 import { pluginApi, pluginMarketApi } from "../../../app/plugin-api";
 import { PluginInstallDialog } from "./PluginInstallDialog";
+import { newlyInstalledPlugins } from "./plugin-install-result";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import {
@@ -47,7 +48,7 @@ export function PluginMarketPage({
 }: {
   projectId: string;
   updates: boolean;
-  onInstalled: (id?: string) => void;
+  onInstalled: (id?: string, prompt?: boolean) => void;
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -242,11 +243,11 @@ export function PluginMarketPage({
         );
         return;
       }
-      setNotice(
-        zh
-          ? "安装完成，权限已统一确认。请到“已安装”启用。"
-          : "Installed and permissions approved. Enable in Installed.",
-      );
+      if (!find(entry.manifest.id)) {
+        onInstalled(entry.manifest.id, true);
+      } else {
+        setNotice(zh ? "插件已更新。" : "Plugin updated.");
+      }
     }).finally(() => {
       setInstallingId(undefined);
       setInstallPlan(undefined);
@@ -464,9 +465,13 @@ export function PluginMarketPage({
             disabled={busy}
             onClick={() =>
               void perform(async () => {
-                await pluginMarketApi.importPackage();
+                const ids = await newlyInstalledPlugins(
+                  () => pluginMarketApi.importPackage(),
+                  () => window.modera.plugins.list(null),
+                );
                 setAddingRepository(false);
                 await refresh(false);
+                if (ids[0]) onInstalled(ids[0], true);
               })
             }
           >

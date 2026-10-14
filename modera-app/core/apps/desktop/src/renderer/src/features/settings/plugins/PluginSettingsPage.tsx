@@ -23,6 +23,7 @@ import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { SettingsPage } from "@modera/ui/settings";
+import { newlyInstalledPlugins } from "./plugin-install-result";
 import {
   pluginApi,
   pluginMarketApi,
@@ -44,6 +45,7 @@ export function PluginSettingsPage({
   );
   const { i18n } = useTranslation();
   const [manageId, setManageId] = useState<string | undefined>(initialPluginId);
+  const [installedIds, setInstalledIds] = useState<string[]>([]);
   const zh = i18n.language.startsWith("zh");
   return (
     <div className="plugin-settings-view">
@@ -77,13 +79,16 @@ export function PluginSettingsPage({
           projectId={projectId}
           sessionId={sessionId}
           initialId={manageId}
+          installedIds={installedIds}
+          onInstallPromptDone={() => setInstalledIds([])}
         />
       ) : (
         <PluginMarketPage
           key={page}
           projectId={projectId}
           updates={page === "updates"}
-          onInstalled={(id) => {
+          onInstalled={(id, prompt = false) => {
+            setInstalledIds(prompt && id ? [id] : []);
             setManageId(id);
             setPage("installed");
           }}
@@ -96,10 +101,14 @@ function InstalledPluginsPage({
   projectId,
   sessionId,
   initialId,
+  installedIds,
+  onInstallPromptDone,
 }: {
   projectId: string;
   sessionId?: string | undefined;
   initialId?: string | undefined;
+  installedIds: string[];
+  onInstallPromptDone(): void;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const [scope, setScope] = useState<"global" | "project">(
@@ -118,6 +127,7 @@ function InstalledPluginsPage({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
+  const [importedIds, setImportedIds] = useState<string[]>([]);
   const [globalChange, setGlobalChange] = useState<{
     id: string;
     enabled: boolean;
@@ -181,6 +191,21 @@ function InstalledPluginsPage({
   const globalChangeItem = snapshot.plugins.find(
     (item) => item.manifest.id === globalChange?.id,
   );
+  const installPromptItem = snapshot.plugins.find((item) =>
+    [...installedIds, ...importedIds].includes(item.manifest.id),
+  );
+  const dismissInstallPrompt = () => {
+    setImportedIds([]);
+    onInstallPromptDone();
+  };
+  const importPlugin = (action: () => Promise<void>) =>
+    void perform(async () => {
+      setImportedIds(
+        await newlyInstalledPlugins(action, () =>
+          window.modera.plugins.list(null),
+        ),
+      );
+    });
   const remove = (id: string) => {
     if (snapshot.plugins.some((item) => item.manifest.id === id)) {
       setUninstallId(id);
@@ -244,7 +269,7 @@ function InstalledPluginsPage({
                   variant="quiet"
                   onClick={() => {
                     setAdding(false);
-                    void perform(() => pluginMarketApi.importPackage());
+                    importPlugin(() => pluginMarketApi.importPackage());
                   }}
                 >
                   {t("plugins.installPackage", { defaultValue: "安装插件包…" })}
@@ -253,7 +278,7 @@ function InstalledPluginsPage({
                   variant="quiet"
                   onClick={() => {
                     setAdding(false);
-                    void perform(() => pluginApi.importDirectory());
+                    importPlugin(() => pluginApi.importDirectory());
                   }}
                 >
                   {t("plugins.import")}
@@ -284,6 +309,51 @@ function InstalledPluginsPage({
         ) : undefined
       }
     >
+      {installPromptItem && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) dismissInstallPrompt();
+          }}
+          title={
+            i18n.language.startsWith("zh") ? "插件安装完成" : "Plugin installed"
+          }
+          description={
+            i18n.language.startsWith("zh")
+              ? `是否立即开启“${installPromptItem.manifest.name}”？${scope === "global" || installPromptItem.manifest.activationScope === "global" ? "将在所有工作区开启。" : sessionId && projectId === "independent" ? "将在当前对话开启。" : "将在当前项目开启。"}`
+              : `Enable “${installPromptItem.manifest.name}” now? ${scope === "global" || installPromptItem.manifest.activationScope === "global" ? "This applies to all workspaces." : sessionId && projectId === "independent" ? "This applies to the current conversation." : "This applies to the current project."}`
+          }
+          footer={
+            <>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={dismissInstallPrompt}
+              >
+                {i18n.language.startsWith("zh") ? "暂不开启" : "Not now"}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => {
+                  dismissInstallPrompt();
+                  change(
+                    installPromptItem,
+                    scope === "global" ||
+                      installPromptItem.manifest.activationScope === "global"
+                      ? null
+                      : projectId,
+                    true,
+                  );
+                }}
+              >
+                {i18n.language.startsWith("zh") ? "立即开启" : "Enable now"}
+              </Button>
+            </>
+          }
+          children={null}
+        />
+      )}
       {globalChange && globalChangeItem && (
         <Dialog
           open
