@@ -1,6 +1,6 @@
 {
   "name": "@modera-plugin/file-manager",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "module",
   "description": "Project file tree, editor and previews for the Modera side panel.",
   "files": [
@@ -12,13 +12,17 @@
     "build": "modera-plugin-build .",
     "pack": "modera-plugin pack .",
     "release": "modera-plugin release . --publish",
-    "dev": "node tools/modera-dev.mjs"
+    "dev": "node tools/modera-dev.mjs",
+    "pretest": "npm run build",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@modera/contracts": "file:vendor/modera-contracts-0.1.0.tgz",
     "@modera/plugin-build": "file:vendor/modera-plugin-build-0.1.0.tgz",
     "@modera/plugin-sdk": "file:vendor/modera-plugin-sdk-0.1.0.tgz",
-    "@types/react-dom": "^19.1.9"
+    "@types/react-dom": "^19.1.9",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@codemirror/lang-cpp": "^6.0.3",

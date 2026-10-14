@@ -585,7 +585,8 @@ nav {
   box-shadow: 0 4px 18px #0003;
   font-size: 12px;
 }
-.tree-error, .file-open-error {
+.tree-error,
+.file-open-error {
   padding: 12px;
   color: var(--danger, #c53b48);
   font-size: 12px;
@@ -593,8 +594,18 @@ nav {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.tree-error p { margin: 0 0 8px; }
-.tree-error button { min-height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); cursor: pointer; }
+.tree-error p {
+  margin: 0 0 8px;
+}
+.tree-error button {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
 .dialog-layer {
   position: fixed;
   inset: 0;
@@ -663,24 +674,6 @@ nav {
 .external-only .tree-resize {
   display: none;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1b1d22;
-    --surface: #202329;
-    --surface2: #292d35;
-    --text: #e5e8ed;
-    --muted: #969da9;
-    --border: #343943;
-    --hover: #2b3038;
-    --selected: color-mix(in srgb, var(--accent, #5b8ff4) 22%, transparent);
-  }
-  .segmented button.selected {
-    background: #383d46;
-  }
-  .cm-editor {
-    background: var(--bg);
-  }
-}
 @media (max-width: 520px) {
   .segmented button {
     font-size: 0;
@@ -693,6 +686,30 @@ nav {
   }
 }
 
-.file-image-preview { box-sizing: border-box; margin: 0; padding: 24px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; overflow: auto; }
-.file-image-preview img { display: block; max-width: 100%; max-height: calc(100% - 40px); object-fit: contain; }
-.file-image-preview figcaption { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.file-image-preview {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 24px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  overflow: auto;
+}
+.file-image-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100% - 40px);
+  object-fit: contain;
+}
+.file-image-preview figcaption {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.file-plugin-actions {
+  max-height: 180px;
+  overflow-y: auto;
+}

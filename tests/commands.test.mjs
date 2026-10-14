@@ -1,0 +1,138 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile, readFile, mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
+
+const { activate } = createRequire(import.meta.url)("../dist/index.cjs");
+
+async function fixture(operation) {
+  const directory = await mkdtemp(join(tmpdir(), "modera-file-commands-"));
+  const a = join(directory, "a"),
+    b = join(directory, "b");
+  await mkdir(a);
+  await mkdir(b);
+  const lifetime = new AbortController();
+  const contributions = await activate({
+    pluginId: "modera.file-manager",
+    signal: lifetime.signal,
+  });
+  const commands = new Map(
+    contributions.commands.map((command) => [command.id, command]),
+  );
+  const run = (name, input, root = a, signal = lifetime.signal, resource) =>
+    commands.get(`modera.file-manager.${name}`).run(input, {
+      context: {
+        projectId: root === a ? "a" : "b",
+        sessionId: "session",
+        workspacePath: root,
+        runId: "ui",
+        signal,
+      },
+      request: {
+        id: "modera.file-manager.panel",
+        sessionId: "session",
+        locale: "en",
+        ...(resource ? { resource } : {}),
+      },
+      commands: {
+        execute() {
+          throw new Error("No nested command expected");
+        },
+      },
+    });
+  try {
+    await operation({ a, b, run, contributions, lifetime });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test("registers eight owner-bound commands and one following panel without legacy act", () =>
+  fixture(async ({ contributions }) => {
+    assert.equal(contributions.commands.length, 8);
+    assert.ok(
+      contributions.commands.every(
+        (command) =>
+          command.id.startsWith("modera.file-manager.") && command.surfaceOnly,
+      ),
+    );
+    const panel = contributions.ui[0];
+    assert.equal(panel.slot, "panel");
+    assert.equal(panel.scope, "project");
+    assert.equal(panel.act, undefined);
+    assert.equal(panel.commands.length, 8);
+  }));
+
+test("creates, reads, saves with version checking, renames and deletes", () =>
+  fixture(async ({ a, run }) => {
+    await run("create", { path: "file.txt", kind: "file" });
+    const opened = (await run("read", { path: "file.txt" })).result;
+    await run("save", {
+      path: "file.txt",
+      content: "hello",
+      version: opened.version,
+    });
+    assert.equal(await readFile(join(a, "file.txt"), "utf8"), "hello");
+    await assert.rejects(
+      run("save", {
+        path: "file.txt",
+        content: "stale",
+        version: opened.version,
+      }),
+      /其他程序修改/,
+    );
+    await run("rename", { path: "file.txt", target: "renamed.txt" });
+    assert.equal(
+      (await run("list", { path: "" })).result.entries[0].path,
+      "renamed.txt",
+    );
+    await run("delete", { path: "renamed.txt" });
+    assert.deepEqual((await run("list", { path: "" })).result.entries, []);
+  }));
+
+test("keeps concurrent workspace data separate and rejects path escape", () =>
+  fixture(async ({ a, b, run }) => {
+    await writeFile(join(a, "same.txt"), "A");
+    await writeFile(join(b, "same.txt"), "B");
+    const [one, two] = await Promise.all([
+      run("read", { path: "same.txt" }, a),
+      run("read", { path: "same.txt" }, b),
+    ]);
+    assert.equal(one.result.content, "A");
+    assert.equal(two.result.content, "B");
+    await assert.rejects(run("read", { path: "../b/same.txt" }), /项目范围/);
+    await assert.rejects(run("read", { path: ".git/config" }), /不允许访问/);
+  }));
+
+test("revoked requests cannot mutate files or return search results", () =>
+  fixture(async ({ a, run }) => {
+    const old = new AbortController();
+    old.abort(new Error("Old directory revoked"));
+    await assert.rejects(
+      run("create", { path: "old.txt", kind: "file" }, a, old.signal),
+      /revoked/,
+    );
+    await assert.rejects(
+      run("search", { query: "txt" }, a, old.signal),
+      /revoked/,
+    );
+    assert.deepEqual((await run("list", { path: "" })).result.entries, []);
+  }));
+
+test("external resource panels cannot write into the current workspace", () =>
+  fixture(async ({ a, b, run }) => {
+    await writeFile(join(b, "outside.txt"), "outside");
+    await assert.rejects(
+      run(
+        "create",
+        { path: "new.txt", kind: "file" },
+        a,
+        undefined,
+        JSON.stringify({ path: join(b, "outside.txt") }),
+      ),
+      /只读预览/,
+    );
+    assert.equal(await readFile(join(b, "outside.txt"), "utf8"), "outside");
+  }));

@@ -25,7 +25,11 @@ import {
   relative,
   resolve,
 } from "@modera/plugin-sdk/workspace-path";
-import type { PluginModule, PluginUiRequest, ToolContext } from "@modera/plugin-sdk";
+import {
+  definePlugin,
+  type PluginCommandExecution,
+  type ToolContext,
+} from "@modera/plugin-sdk";
 import createIgnore, { type Ignore } from "ignore";
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
@@ -271,7 +275,11 @@ async function list(root: string, value: unknown): Promise<Entry[]> {
         : 1,
   );
 }
-async function search(root: string, value: unknown): Promise<Result> {
+async function search(
+  root: string,
+  value: unknown,
+  signal: AbortSignal,
+): Promise<Result> {
   const query = text(value, "query").trim();
   if (query.length > 200) throw new Error("搜索词过长");
   const needle = query.toLocaleLowerCase();
@@ -284,11 +292,13 @@ async function search(root: string, value: unknown): Promise<Result> {
     scanned < MAX_SEARCHED &&
     entries.length < MAX_RESULTS
   ) {
+    signal.throwIfAborted();
     const current = queue.shift()!;
     const items = await readdir(current.target, { withFileTypes: true }).catch(
       () => [],
     );
     for (const item of items) {
+      signal.throwIfAborted();
       if (++scanned > MAX_SEARCHED) break;
       const path = current.path ? `${current.path}/${item.name}` : item.name;
       if (
@@ -436,192 +446,232 @@ async function changed(
   };
 }
 
-export const activate: PluginModule["activate"] = async () => {
-  // The request survives act/render; runtime enrichment copies their contexts.
-  // Weak keys isolate concurrent panel requests and do not retain abandoned results.
-  const outputs = new WeakMap<PluginUiRequest, ActionOutput>();
-  return {
-    ui: [
-      {
-        id: "modera.file-manager.panel",
-        slot: "panel",
-        accepts: "file",
-        frontend: "manager",
-        launcher: {
-          title: "File Manager",
-          icon: "file",
-          locales: { "zh-CN": { title: "文件管理器" } },
+async function executeFileCommand(
+  id: string,
+  input: Record<string, unknown>,
+  execution: PluginCommandExecution,
+): Promise<{ root: string; result?: Result }> {
+  const { context, request } = execution;
+  context.signal.throwIfAborted();
+  const root = await rootOf(context);
+  const opened = await resourceTarget(root, request.resource).catch((error) => {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return undefined;
+    throw error;
+  });
+  if (opened?.external && !["read", "open"].includes(id))
+    throw new Error("项目外文件仅支持只读预览");
+  let result: Result;
+  if (id === "open") {
+    const target = opened?.external
+      ? opened.path
+      : (await existing(root, input.path)).target;
+    context.signal.throwIfAborted();
+    await launchFile(target, input.opener);
+    return { root };
+  } else if (id === "list") {
+    const path = cleanRelative(input.path);
+    result = { type: "listing", path, entries: await list(root, path) };
+  } else if (id === "search")
+    result = await search(root, input.query, context.signal);
+  else if (id === "read") result = await read(root, input.path);
+  else if (id === "save") {
+    const { rel, target } = await existing(root, input.path);
+    if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(rel))
+      throw new Error("图片仅支持预览");
+    const content = text(input.content, "content", true);
+    if (Buffer.byteLength(content) > MAX_TEXT_BYTES)
+      throw new Error("文件超过 2 MiB");
+    if (isRemotePath(target)) {
+      const expectedVersion = JSON.parse(text(input.version, "version"));
+      if (
+        expectedVersion?.exists !== true ||
+        typeof expectedVersion.sha256 !== "string"
+      )
+        throw new Error("请重新打开文件以获取远程内容版本");
+      const saved = (await remoteTransport().file("writeVersion", [
+        target,
+        {
+          content,
+          expectedVersion,
+          signal: context.signal,
+          workspaceRoot: root,
         },
-        requiredPermissions: [
-          "workspace.read",
-          "workspace.write",
-          "process.spawn",
-        ],
-        actions: [
-          "list",
-          "search",
-          "read",
-          "save",
-          "create",
-          "rename",
-          "delete",
-          "open",
-        ],
-        readOnlyActions: ["list", "search", "read"],
-        async act(action, context, request) {
-          const root = await rootOf(context);
-          const input = parse(action.value);
-          const opened = await resourceTarget(root, request.resource).catch((error) => {
-            if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return undefined;
-            throw error;
-          });
-          if (opened?.external && !["read", "open"].includes(action.id))
-            throw new Error("项目外文件仅支持只读预览");
-          let result: Result;
-          if (action.id === "open") {
-            const target = opened?.external
-              ? opened.path
-              : (await existing(root, input.path)).target;
-            await launchFile(target, input.opener);
-            return;
-          } else if (action.id === "list") {
-            const path = cleanRelative(input.path);
-            result = { type: "listing", path, entries: await list(root, path) };
-          } else if (action.id === "search")
-            result = await search(root, input.query);
-          else if (action.id === "read") result = await read(root, input.path);
-          else if (action.id === "save") {
-            const { rel, target } = await existing(root, input.path);
-            if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(rel))
-              throw new Error("图片仅支持预览");
-            const content = text(input.content, "content", true);
-            if (Buffer.byteLength(content) > MAX_TEXT_BYTES)
-              throw new Error("文件超过 2 MiB");
-            if (isRemotePath(target)) {
-              const expectedVersion = JSON.parse(
-                text(input.version, "version"),
-              );
-              if (
-                expectedVersion?.exists !== true ||
-                typeof expectedVersion.sha256 !== "string"
-              )
-                throw new Error("请重新打开文件以获取远程内容版本");
-              const saved = (await remoteTransport().file("writeVersion", [
-                target,
-                {
-                  content,
-                  expectedVersion,
-                  signal: context.signal,
-                  workspaceRoot: root,
-                },
-              ])) as { version: unknown };
-              result = await changed(root, rel, JSON.stringify(saved.version));
-            } else {
-              const info = await stat(target);
-              if (
-                `${info.mtimeMs}:${info.size}` !==
-                text(input.version, "version")
-              )
-                throw new Error("文件已被其他程序修改，请重新打开后再保存");
-              const temporary = join(
-                dirname(target),
-                `.${basename(target)}.${randomUUID()}.tmp`,
-              );
-              try {
-                await writeFile(temporary, content, { mode: info.mode });
-                await rename(temporary, target);
-              } catch (error) {
-                await unlink(temporary).catch(() => {});
-                throw error;
-              }
-              const next = await stat(target);
-              result = await changed(root, rel, `${next.mtimeMs}:${next.size}`);
-            }
-          } else if (action.id === "create") {
-            const { rel, target } = await destination(root, input.path);
-            if (input.kind === "directory") await mkdir(target);
-            else await writeFile(target, "", { flag: "wx" });
-            result = await changed(root, rel);
-          } else if (action.id === "rename") {
-            const source = await existing(root, input.path);
-            const target = await destination(root, input.target);
-            if (isRemotePath(source.target))
-              await remoteTransport().file("renameExclusive", [
-                source.target,
-                target.target,
-              ]);
-            else await rename(source.target, target.target);
-            result = await changed(root, target.rel, undefined, source.rel);
-          } else if (action.id === "delete") {
-            const source = await existing(root, input.path);
-            const info = await lstat(source.target);
-            await rm(source.target, {
-              recursive: info.isDirectory(),
-              force: false,
-            });
-            const parent = dirname(source.rel)
-              .replace(/\\/g, "/")
-              .replace(/^\.$/, "");
-            result = {
-              type: "changed",
-              parent,
-              entries: await list(root, parent),
-              removed: source.rel,
-            };
-          } else throw new Error("未知文件操作");
-          // act is immediately followed by render. Return its result without
-          // rereading the project root or the resource file on every tree click.
-          if (request) outputs.set(request, { root, result });
-        },
-        async render(request, context) {
-          const output = outputs.get(request);
-          outputs.delete(request);
-          let root = output?.root ?? context.workspacePath ?? "";
-          const result = output?.result;
-          let opened: Awaited<ReturnType<typeof resourceFile>>;
-          let rootEntries: Entry[] | undefined;
-          let rootError: string | undefined;
-          let resourceError: string | undefined;
-          try {
-            root = output?.root ?? (await rootOf(context));
-            rootEntries = result ? result.type === "listing" && !result.path
-              ? result.entries
-              : result.type === "changed" && !result.parent
-                ? result.entries
-                : undefined
-              : await list(root, "");
-          } catch (error) {
-            rootError = operationErrorDetail(error);
-            rootEntries = [];
-          }
-          if (!output && !rootError) {
-            try { opened = await resourceFile(root, request.resource); }
-            catch (error) { resourceError = operationErrorDetail(error); }
-            if (opened?.external) rootEntries = [];
-          }
-          return {
-            title: request.locale.startsWith("zh")
-              ? "文件管理器"
-              : "File Manager",
-            data: {
-              rootName: basename(root),
-              canOpenExternally: !isRemotePath(opened?.external ? opened.path : root),
-              ...(rootEntries ? { rootEntries } : {}),
-              ...(rootError ? { rootError } : {}),
-              ...(resourceError ? { resourceError } : {}),
-              result,
-              ...(opened ? { resourceFile: opened } : {}),
-              openers: (isRemotePath(root) || rootError ? [] : await availableOpeners()).map(
-                ({ id, label }) => ({
-                  id,
-                  label,
-                }),
-              ),
-            },
-            children: [],
-          };
-        },
+      ])) as { version: unknown };
+      result = await changed(root, rel, JSON.stringify(saved.version));
+    } else {
+      const info = await stat(target);
+      if (`${info.mtimeMs}:${info.size}` !== text(input.version, "version"))
+        throw new Error("文件已被其他程序修改，请重新打开后再保存");
+      const temporary = join(
+        dirname(target),
+        `.${basename(target)}.${randomUUID()}.tmp`,
+      );
+      try {
+        context.signal.throwIfAborted();
+        await writeFile(temporary, content, { mode: info.mode });
+        context.signal.throwIfAborted();
+        await rename(temporary, target);
+      } catch (error) {
+        await unlink(temporary).catch(() => {});
+        throw error;
+      }
+      const next = await stat(target);
+      result = await changed(root, rel, `${next.mtimeMs}:${next.size}`);
+    }
+  } else if (id === "create") {
+    const { rel, target } = await destination(root, input.path);
+    context.signal.throwIfAborted();
+    if (input.kind === "directory") await mkdir(target);
+    else await writeFile(target, "", { flag: "wx" });
+    result = await changed(root, rel);
+  } else if (id === "rename") {
+    const source = await existing(root, input.path);
+    const target = await destination(root, input.target);
+    context.signal.throwIfAborted();
+    if (isRemotePath(source.target))
+      await remoteTransport().file("renameExclusive", [
+        source.target,
+        target.target,
+      ]);
+    else await rename(source.target, target.target);
+    result = await changed(root, target.rel, undefined, source.rel);
+  } else if (id === "delete") {
+    const source = await existing(root, input.path);
+    const info = await lstat(source.target);
+    context.signal.throwIfAborted();
+    await rm(source.target, {
+      recursive: info.isDirectory(),
+      force: false,
+    });
+    const parent = dirname(source.rel).replace(/\\/g, "/").replace(/^\.$/, "");
+    result = {
+      type: "changed",
+      parent,
+      entries: await list(root, parent),
+      removed: source.rel,
+    };
+  } else throw new Error("未知文件操作");
+  context.signal.throwIfAborted();
+  return { root, result };
+}
+
+const commandInputs = {
+  list: { path: { type: "string", maxLength: 4096 } },
+  search: { query: { type: "string", minLength: 1, maxLength: 200 } },
+  read: { path: { type: "string", maxLength: 4096 } },
+  save: {
+    path: { type: "string", maxLength: 4096 },
+    content: { type: "string", maxLength: MAX_TEXT_BYTES },
+    version: { type: "string", maxLength: 4096 },
+  },
+  create: {
+    path: { type: "string", maxLength: 4096 },
+    kind: { enum: ["file", "directory"] },
+  },
+  rename: {
+    path: { type: "string", maxLength: 4096 },
+    target: { type: "string", maxLength: 4096 },
+  },
+  delete: { path: { type: "string", maxLength: 4096 } },
+  open: {
+    path: { type: "string", maxLength: 4096 },
+    opener: { type: "string", minLength: 1, maxLength: 80 },
+  },
+} as const;
+
+const plugin = definePlugin((modera) => {
+  modera.ui.slots.register({
+    id: "modera.file-manager.ui.file.menu",
+    title: "File Manager file actions",
+    kind: "commandMenu",
+    version: 1,
+    contextSchema: {
+      type: "object",
+      properties: { relativePath: { type: "string", maxLength: 4096 } },
+      required: ["relativePath"],
+      additionalProperties: false,
+    },
+  });
+  const ids = Object.keys(commandInputs) as (keyof typeof commandInputs)[];
+  for (const name of ids) {
+    const readOnly = ["list", "search", "read"].includes(name);
+    modera.commands.register({
+      id: `modera.file-manager.${name}`,
+      title: name,
+      readOnly,
+      requiredPermissions:
+        name === "open"
+          ? ["workspace.read", "process.spawn"]
+          : readOnly
+            ? ["workspace.read"]
+            : ["workspace.read", "workspace.write"],
+      inputSchema: {
+        type: "object",
+        properties: commandInputs[name],
+        required: Object.keys(commandInputs[name]),
+        additionalProperties: false,
       },
-    ],
-  };
-};
+      run: (input, execution) =>
+        executeFileCommand(name, input as Record<string, unknown>, execution),
+    });
+  }
+  modera.ui.register({
+    id: "modera.file-manager.panel",
+    slot: "ui.panel",
+    scope: "project",
+    commands: ids.map((name) => `modera.file-manager.${name}`),
+    actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
+    accepts: "file",
+    frontend: "manager",
+    launcher: {
+      title: "File Manager",
+      icon: "file",
+      locales: { "zh-CN": { title: "文件管理器" } },
+    },
+    requiredPermissions: ["workspace.read", "workspace.write", "process.spawn"],
+    async render(request, context) {
+      let root = context.workspacePath ?? "";
+      let opened: Awaited<ReturnType<typeof resourceFile>>;
+      let rootEntries: Entry[] | undefined;
+      let rootError: string | undefined;
+      let resourceError: string | undefined;
+      try {
+        root = await rootOf(context);
+        rootEntries = await list(root, "");
+      } catch (error) {
+        rootError = operationErrorDetail(error);
+        rootEntries = [];
+      }
+      if (!rootError) {
+        try {
+          opened = await resourceFile(root, request.resource);
+        } catch (error) {
+          resourceError = operationErrorDetail(error);
+        }
+        if (opened?.external) rootEntries = [];
+      }
+      return {
+        title: request.locale.startsWith("zh") ? "文件管理器" : "File Manager",
+        data: {
+          rootName: basename(root),
+          canOpenExternally: !isRemotePath(
+            opened?.external ? opened.path : root,
+          ),
+          ...(rootEntries ? { rootEntries } : {}),
+          ...(rootError ? { rootError } : {}),
+          ...(resourceError ? { resourceError } : {}),
+          ...(opened ? { resourceFile: opened } : {}),
+          openers: (isRemotePath(root) || rootError
+            ? []
+            : await availableOpeners()
+          ).map(({ id, label }) => ({
+            id,
+            label,
+          })),
+        },
+        children: [],
+      };
+    },
+  });
+});
+export const activate = plugin.activate;

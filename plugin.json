@@ -1,26 +1,17 @@
 {
   "apiVersion": 1,
-  "workspaceTargets": [
-    "local",
-    "ssh"
-  ],
+  "workspaceTargets": ["local", "ssh"],
   "activationScope": "scoped",
   "id": "modera.file-manager",
   "name": "File Manager",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Browse and edit project files in a hierarchical side panel.",
   "author": "Modera",
   "category": "files",
   "icon": "folder",
   "main": "dist/index.cjs",
-  "permissions": [
-    "workspace.read",
-    "workspace.write",
-    "process.spawn"
-  ],
-  "extensions": [
-    "panel"
-  ],
+  "permissions": ["workspace.read", "workspace.write", "process.spawn"],
+  "extensions": ["ui.panel"],
   "frontends": {
     "manager": {
       "root": "dist/ui",
@@ -32,5 +23,13 @@
       "name": "文件管理器",
       "description": "在层级侧边栏中浏览、预览和编辑项目文件。"
     }
+  },
+  "contributions": ["commands", "uiSlots"],
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "frontend.commands.execute": 1,
+    "frontend.context": 1,
+    "extension.ui.panel": 1,
+    "plugin.ui.menuSlots": 1
   }
 }

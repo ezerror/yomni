@@ -1,11 +1,12 @@
 import "@modera/ui/styles.css";
 import { operationErrorDetail } from "@modera/contracts";
 import { FileActionsMenu } from "./FileActionsMenu";
-import { Menu, Tooltip, UiProvider, type MenuItem } from "@modera/ui";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { Menu, Tooltip, UiProvider } from "@modera/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { basicSetup } from "codemirror";
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { StreamLanguage } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { oneDark } from "@codemirror/theme-one-dark";
@@ -178,15 +179,18 @@ function Editor({
   file,
   value,
   onChange,
+  dark,
 }: {
   file: FileData;
   value: string;
   onChange(value: string): void;
+  dark: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<EditorView | undefined>(undefined);
+  const theme = useRef(new Compartment());
   useEffect(() => {
     if (!host.current) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
     const view = new EditorView({
       parent: host.current,
       state: EditorState.create({
@@ -194,7 +198,7 @@ function Editor({
         extensions: [
           basicSetup,
           language(file.path),
-          ...(dark ? [oneDark] : []),
+          theme.current.of(dark ? [oneDark] : []),
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
             if (update.docChanged) onChange(update.state.doc.toString());
@@ -202,8 +206,17 @@ function Editor({
         ],
       }),
     });
-    return () => view.destroy();
+    editor.current = view;
+    return () => {
+      view.destroy();
+      editor.current = undefined;
+    };
   }, [file.path, file.version]);
+  useEffect(() => {
+    editor.current?.dispatch({
+      effects: theme.current.reconfigure(dark ? [oneDark] : []),
+    });
+  }, [dark]);
   return <div ref={host} className="editor-host" />;
 }
 
@@ -224,6 +237,27 @@ function App() {
   const [searchResult, setSearchResult] =
     useState<Extract<Result, { type: "search" }>>();
   const [contextMenu, setContextMenu] = useState<ContextMenu>();
+  const [pluginMenu, setPluginMenu] = useState<
+    readonly { ticket: string; title: string; owner: string }[]
+  >([]);
+  useEffect(() => {
+    let alive = true;
+    setPluginMenu([]);
+    if (contextMenu)
+      void frontend()
+        .ui.slots.items("modera.file-manager.ui.file.menu", {
+          relativePath: contextMenu.entry?.path ?? "",
+        })
+        .then((items) => {
+          if (alive) setPluginMenu(items);
+        })
+        .catch((error) => {
+          if (alive) setMessage(operationErrorDetail(error));
+        });
+    return () => {
+      alive = false;
+    };
+  }, [contextMenu]);
   const [modal, setModal] = useState<Modal>();
   const pendingAction = useRef<(() => void) | undefined>(undefined);
   const closeModal = () => {
@@ -239,6 +273,21 @@ function App() {
   const [openMenu, setOpenMenu] = useState(false);
   const shellRef = useRef<HTMLElement>(null);
   const dirty = !!file && content !== saved;
+  const activeBinding = useRef(true);
+  const bindingRevision = useRef(0);
+  useEffect(
+    () =>
+      frontend().context.subscribe((context) => {
+        activeBinding.current = context.active;
+        bindingRevision.current = context.revision;
+      }),
+    [],
+  );
+  useEffect(() => {
+    void frontend()
+      .context.retain(dirty)
+      .catch(() => {});
+  }, [dirty]);
   const beginTreeDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (
       event.button !== 0 ||
@@ -314,11 +363,18 @@ function App() {
     setPreview(isMarkdown(data.resourceFile.path));
   }, [data?.resourceFile?.path, data?.resourceFile?.version]);
   const run = async (id: string, value: Record<string, unknown>) => {
+    const revision = bindingRevision.current;
+    if (!activeBinding.current) return;
     setBusy(true);
     setMessage("");
     try {
-      const next = await frontend().action(id, JSON.stringify(value));
-      const result = (next.view.data as Data).result;
+      const next = await frontend().commands.execute<{
+        root: string;
+        result?: Data["result"];
+      }>(`modera.file-manager.${id}`, value);
+      if (!activeBinding.current || revision !== bindingRevision.current)
+        return;
+      const result = next.result;
       if (!result) return;
       if (result.type === "listing")
         setTree((old) => ({ ...old, [result.path]: result.entries }));
@@ -349,7 +405,8 @@ function App() {
         }
       }
     } catch (e) {
-      setMessage(operationErrorDetail(e));
+      if (activeBinding.current && revision === bindingRevision.current)
+        setMessage(operationErrorDetail(e));
     } finally {
       setBusy(false);
     }
@@ -458,41 +515,6 @@ function App() {
     addEventListener("keydown", close);
     return () => removeEventListener("keydown", close);
   }, [openMenu]);
-  const fileMenuItems = (entry: Entry): MenuItem[] => {
-    const base = entry.kind === "directory" ? entry.path : parentOf(entry.path);
-    return [
-      {
-        label: zh ? "新建文件" : "New file",
-        icon: Plus,
-        onSelect: () => create(base, "file"),
-      },
-      {
-        label: zh ? "新建文件夹" : "New folder",
-        icon: Folder,
-        onSelect: () => create(base, "directory"),
-      },
-      {
-        label: zh ? "重命名" : "Rename",
-        icon: Pencil,
-        separatorBefore: true,
-        onSelect: () => renameEntry(entry),
-      },
-      {
-        label: zh ? "删除" : "Delete",
-        icon: Trash2,
-        danger: true,
-        onSelect: () => deleteEntry(entry),
-      },
-      {
-        label: zh ? "刷新" : "Refresh",
-        icon: RefreshCw,
-        separatorBefore: true,
-        onSelect: () => {
-          void run("list", { path: base });
-        },
-      },
-    ];
-  };
   const nodes = (path = "", depth = 0): React.ReactNode =>
     (tree[path] || []).map((entry) => {
       const open = expanded.has(entry.path),
@@ -502,12 +524,9 @@ function App() {
           key={entry.path}
           onContextMenu={(event) => event.stopPropagation()}
         >
-          <Menu
+          <div
             className={`tree-row${active ? " active" : ""}`}
-            label={
-              zh ? `${entry.name} 的文件操作` : `Actions for ${entry.name}`
-            }
-            items={fileMenuItems(entry)}
+            onContextMenu={(event) => showMenu(event, entry)}
           >
             <div
               className="tree-row-content"
@@ -539,7 +558,18 @@ function App() {
                 <span>{entry.name}</span>
               </button>
             </div>
-          </Menu>
+            <button
+              className="mu-menu-trigger"
+              aria-label={
+                zh ? `${entry.name} 的文件操作` : `Actions for ${entry.name}`
+              }
+              aria-haspopup="menu"
+              aria-expanded={contextMenu?.entry?.path === entry.path}
+              onClick={(event) => showMenu(event, entry)}
+            >
+              <DotsThreeIcon size={17} />
+            </button>
+          </div>
           {entry.kind === "directory" && open && nodes(entry.path, depth + 1)}
         </div>
       );
@@ -618,7 +648,17 @@ function App() {
           )}
         </form>
         <div className="tree" onContextMenu={(event) => showMenu(event)}>
-          {(data?.rootError || snapshotError) && <div className="tree-error" role="alert"><p>{data?.rootError || operationErrorDetail(snapshotError)}</p><button disabled={busy} onClick={() => void run("list", { path: "" })}>{zh ? "重试" : "Retry"}</button></div>}
+          {(data?.rootError || snapshotError) && (
+            <div className="tree-error" role="alert">
+              <p>{data?.rootError || operationErrorDetail(snapshotError)}</p>
+              <button
+                disabled={busy}
+                onClick={() => void run("list", { path: "" })}
+              >
+                {zh ? "重试" : "Retry"}
+              </button>
+            </div>
+          )}
           {searchResult ? (
             <div className="search-results">
               <small>
@@ -733,48 +773,53 @@ function App() {
                     onClick={() => setOpenMenu(false)}
                   />
                   <div className="open-menu" role="menu">
-                    {data?.canOpenExternally !== false && <>
-                    {(data?.openers || []).map((opener) => (
-                      <button
-                        key={opener.id}
-                        role="menuitem"
-                        onClick={() => {
-                          void run("open", {
-                            path: file.path,
-                            opener: opener.id,
-                          });
-                          setOpenMenu(false);
-                        }}
-                      >
-                        <FileCode2 />
-                        {opener.label}
-                      </button>
-                    ))}
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        void run("open", {
-                          path: file.path,
-                          opener: "default",
-                        });
-                        setOpenMenu(false);
-                      }}
-                    >
-                      <File />
-                      {zh ? "默认应用" : "Default app"}
-                    </button>
-                    <hr />
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        void run("open", { path: file.path, opener: "folder" });
-                        setOpenMenu(false);
-                      }}
-                    >
-                      <FolderOpen />
-                      {zh ? "打开所在文件夹" : "Show in folder"}
-                    </button>
-                    </>}
+                    {data?.canOpenExternally !== false && (
+                      <>
+                        {(data?.openers || []).map((opener) => (
+                          <button
+                            key={opener.id}
+                            role="menuitem"
+                            onClick={() => {
+                              void run("open", {
+                                path: file.path,
+                                opener: opener.id,
+                              });
+                              setOpenMenu(false);
+                            }}
+                          >
+                            <FileCode2 />
+                            {opener.label}
+                          </button>
+                        ))}
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            void run("open", {
+                              path: file.path,
+                              opener: "default",
+                            });
+                            setOpenMenu(false);
+                          }}
+                        >
+                          <File />
+                          {zh ? "默认应用" : "Default app"}
+                        </button>
+                        <hr />
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            void run("open", {
+                              path: file.path,
+                              opener: "folder",
+                            });
+                            setOpenMenu(false);
+                          }}
+                        >
+                          <FolderOpen />
+                          {zh ? "打开所在文件夹" : "Show in folder"}
+                        </button>
+                      </>
+                    )}
                     <button
                       role="menuitem"
                       onClick={() => {
@@ -853,10 +898,19 @@ function App() {
               </ReactMarkdown>
             </article>
           ) : (
-            <Editor file={file} value={content} onChange={setContent} />
+            <Editor
+              file={file}
+              value={content}
+              onChange={setContent}
+              dark={snapshot?.theme?.mode === "dark"}
+            />
           )}
         </div>
-        {data?.resourceError && <div className="file-open-error" role="alert">{data.resourceError}</div>}
+        {data?.resourceError && (
+          <div className="file-open-error" role="alert">
+            {data.resourceError}
+          </div>
+        )}
         {message && (
           <div className="notice" role="status">
             {message}
@@ -865,6 +919,16 @@ function App() {
       </section>
       {contextMenu && (
         <FileActionsMenu
+          extensions={pluginMenu.map((item) => ({
+            ...item,
+            id: item.ticket,
+            execute: () => {
+              void frontend()
+                .ui.slots.execute(item.ticket)
+                .then(() => run("list", { path: "" }))
+                .catch((error) => setMessage(operationErrorDetail(error)));
+            },
+          }))}
           anchor={contextMenu.anchor ?? { x: contextMenu.x, y: contextMenu.y }}
           zh={zh}
           hasEntry={!!contextMenu.entry}
@@ -974,4 +1038,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<UiProvider style={{ height: "100%" }}><App /></UiProvider>);
+createRoot(document.getElementById("root")!).render(
+  <UiProvider style={{ height: "100%" }}>
+    <App />
+  </UiProvider>,
+);
