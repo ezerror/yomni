@@ -271,6 +271,7 @@ export interface DesktopApi {
     revoke(id: string): Promise<void>;
   };
   readonly app: {
+    setZoom(factor: number): Promise<void>;
     getVersion(): Promise<string>;
     setTheme(theme: "system" | "light" | "dark"): Promise<void>;
     onPluginThemeRequest(

@@ -41,6 +41,15 @@ export function registerIpc(
   composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
 ): void {
   registerTaskbarBadge();
+  ipcMain.handle("app:set-zoom", (event, raw: unknown) => {
+    const factor = z.number().min(0.8).max(1.5).parse(raw);
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host window required");
+    event.sender.setZoomFactor(factor);
+  });
   ipcMain.handle("app:get-version", () => app.getVersion());
   ipcMain.handle("app:set-theme", (event, input: unknown) => {
     const theme = z.enum(["system", "light", "dark"]).parse(input);

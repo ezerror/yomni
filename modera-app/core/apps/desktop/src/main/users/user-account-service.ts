@@ -1,4 +1,10 @@
-import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
 import { z } from "zod";
 import type {
   AccountSession,
@@ -28,13 +34,22 @@ const storedUser = z
     role,
     disabled: z.boolean(),
     createdAt: z.string().datetime(),
+    avatar: z
+      .string()
+      .max(350000)
+      .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/)
+      .optional(),
     passwordHash: z.string().regex(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/),
     failedAttempts: z.number().int().nonnegative(),
     lockedUntil: z.number().nonnegative(),
   })
   .strict();
 const storeSchema = z
-  .object({ version: z.literal(1), users: z.array(storedUser) })
+  .object({
+    version: z.literal(1),
+    users: z.array(storedUser),
+    rememberedSession: z.string().optional(),
+  })
   .strict();
 type StoredUser = z.infer<typeof storedUser>;
 
@@ -59,7 +74,15 @@ async function verify(value: string, encoded: string): Promise<boolean> {
 }
 function publicUser(user: StoredUser): UserAccount {
   const { id, username, displayName, role, disabled, createdAt } = user;
-  return { id, username, displayName, role, disabled, createdAt };
+  return {
+    id,
+    username,
+    displayName,
+    role,
+    disabled,
+    createdAt,
+    ...(user.avatar ? { avatar: user.avatar } : {}),
+  };
 }
 
 /** A single local desktop session; project and conversation data remain shared. */
@@ -71,11 +94,16 @@ export class UserAccountService {
   private dummyHash = "";
   private loginFailures = 0;
   private loginLockedUntil = 0;
+  private rememberedSession: string | undefined;
 
   constructor(
     private readonly path: string,
     private readonly changed: (session: AccountSession) => void = () => {},
     private readonly now: () => number = Date.now,
+    private readonly sessionCodec?: {
+      encrypt(value: string): string;
+      decrypt(value: string): string;
+    },
   ) {}
 
   async initialize(): Promise<void> {
@@ -95,6 +123,25 @@ export class UserAccountService {
     )
       throw new Error("账户数据缺少可用管理员，无法加载");
     this.users = snapshot.users;
+    if (snapshot.rememberedSession && this.sessionCodec) {
+      try {
+        const receipt = z
+          .object({ userId: z.string().uuid(), credential: z.string() })
+          .strict()
+          .parse(
+            JSON.parse(this.sessionCodec.decrypt(snapshot.rememberedSession)),
+          );
+        const user = this.users.find(
+          (user) => user.id === receipt.userId && !user.disabled,
+        );
+        if (user && receipt.credential === this.credential(user)) {
+          this.currentId = user.id;
+          this.rememberedSession = snapshot.rememberedSession;
+        }
+      } catch {
+        /* Invalid or unavailable OS credentials require a fresh sign-in. */
+      }
+    }
     this.dummyHash = await hash(randomBytes(32).toString("hex"));
   }
 
@@ -113,6 +160,19 @@ export class UserAccountService {
     if (!user) throw new Error("请先登录 Modera 账户");
     return user;
   }
+  setAvatar(avatar: string | null): Promise<UserAccount> {
+    return this.serialized(async () => {
+      const actor = this.requireUser();
+      const value =
+        avatar === null ? undefined : storedUser.shape.avatar.parse(avatar);
+      const users = this.users.map((user) =>
+        user.id === actor.id ? { ...user, avatar: value } : user,
+      );
+      await this.save(users);
+      this.notify();
+      return publicUser(users.find((user) => user.id === actor.id)!);
+    });
+  }
   private requireAdmin(): void {
     if (this.requireUser().role !== "admin")
       throw new Error("只有管理员可以管理账户");
@@ -122,9 +182,30 @@ export class UserAccountService {
     this.queue = result.catch(() => {});
     return result;
   }
-  private async save(users: StoredUser[]): Promise<void> {
-    await writeJson(this.path, { version: 1, users });
+  private async save(
+    users: StoredUser[],
+    rememberedSession = this.rememberedSession,
+  ): Promise<void> {
+    await writeJson(this.path, {
+      version: 1,
+      users,
+      ...(rememberedSession ? { rememberedSession } : {}),
+    });
     this.users = users;
+    this.rememberedSession = rememberedSession;
+  }
+  private credential(user: StoredUser): string {
+    return createHash("sha256").update(user.passwordHash).digest("hex");
+  }
+  private remember(user: StoredUser): string | undefined {
+    if (!this.sessionCodec) return undefined;
+    try {
+      return this.sessionCodec.encrypt(
+        JSON.stringify({ userId: user.id, credential: this.credential(user) }),
+      );
+    } catch {
+      return undefined;
+    }
   }
   private async newUser(input: CreateUserAccount): Promise<StoredUser> {
     const value = createSchema.parse(input);
@@ -146,7 +227,7 @@ export class UserAccountService {
     return this.serialized(async () => {
       if (this.users.length) throw new Error("管理员已设置，请登录");
       const user = await this.newUser({ ...input, role: "admin" });
-      await this.save([user]);
+      await this.save([user], this.remember(user));
       this.currentId = user.id;
       this.notify();
       return this.session();
@@ -189,6 +270,7 @@ export class UserAccountService {
             ? { ...item, failedAttempts: 0, lockedUntil: 0 }
             : item,
         ),
+        this.remember(user),
       );
       this.loginFailures = 0;
       this.loginLockedUntil = 0;
@@ -199,6 +281,7 @@ export class UserAccountService {
   }
   logout(): Promise<void> {
     return this.serialized(async () => {
+      await this.save(this.users, "");
       this.currentId = null;
       this.notify();
     });
@@ -265,6 +348,7 @@ export class UserAccountService {
           ? { ...user, passwordHash, failedAttempts: 0, lockedUntil: 0 }
           : user,
       ),
+      id === this.currentId ? "" : this.rememberedSession,
     );
     if (id === this.currentId) {
       this.currentId = null;

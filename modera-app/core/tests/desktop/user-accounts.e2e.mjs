@@ -15,11 +15,12 @@ const login = async (page, username, password) => {
   await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "设置", exact: true }),
+    page.getByRole("button", { name: "账户菜单", exact: true }),
   ).toBeVisible();
 };
 const settings = async (page) => {
-  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByRole("button", { name: "账户菜单", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^设置/ }).click();
   await page
     .locator(".settings-nav")
     .getByRole("button", { name: "用户账户", exact: true })
@@ -107,6 +108,18 @@ try {
   app = await launch();
   page = await app.firstWindow();
   await expect(
+    page.getByRole("button", { name: "账户菜单", exact: true }),
+  ).toBeVisible();
+  expect(
+    (await page.evaluate(() => window.modera.userAccounts.session())).user
+      .username,
+  ).toBe("member");
+  await settings(page);
+  await page.getByRole("button", { name: "退出登录", exact: true }).click();
+  await app.close();
+  app = await launch();
+  page = await app.firstWindow();
+  await expect(
     page.getByRole("heading", { name: "登录 Modera" }),
   ).toBeVisible();
   await page.screenshot({ path: join(screenshots, "login-light.png") });
@@ -136,7 +149,7 @@ try {
   await page.screenshot({ path: join(screenshots, "login-dark.png") });
   await login(page, "member", "reset-password-123");
   console.log(
-    "Account setup, admin CRUD, member permissions, sign-out guard, password change/reset and restart login passed.",
+    "Account management, restart session restoration, persistent sign-out and password revocation passed.",
   );
 } finally {
   await app?.close();

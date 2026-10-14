@@ -501,3 +501,7 @@ export const Calendar = createIcon(CalendarGlyph, "calendar");
 
 import { TextAlignJustifyIcon as AlignJustifyGlyph } from "@phosphor-icons/react/dist/csr/TextAlignJustify";
 export const AlignJustify = createIcon(AlignJustifyGlyph, "align-justify");
+import { SignOutIcon as SignOutGlyph } from "@phosphor-icons/react/dist/csr/SignOut";
+export const LogOut = createIcon(SignOutGlyph, "log-out");
+import { PawPrintIcon as PawPrintGlyph } from "@phosphor-icons/react/dist/csr/PawPrint";
+export const PawPrint = createIcon(PawPrintGlyph, "paw-print");

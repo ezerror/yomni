@@ -1,6 +1,12 @@
 "use client";
 import { useUiMotion } from "./provider.js";
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 
@@ -12,27 +18,154 @@ export interface PopoverMorphProps {
   className?: string;
   /** Align the popup's start edge with the trigger instead of opening beside it. */
   align?: "start" | "end";
+  /** Position above the trigger using the measured popup height. */
+  placement?: "above-start";
 }
 
 /** A portal that grows from its trigger or a pointer position. */
-export function PopoverMorph({ open, onOpenChange, anchor, children, className, align = "end" }: PopoverMorphProps) {
+export function PopoverMorph({
+  open,
+  onOpenChange,
+  anchor,
+  children,
+  className,
+  align = "end",
+  placement,
+}: PopoverMorphProps) {
   const panel = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    if (
+      !open ||
+      placement !== "above-start" ||
+      !(anchor instanceof HTMLElement) ||
+      !panel.current
+    )
+      return;
+    const popup = panel.current;
+    const position = () => {
+      const bounds = anchor.getBoundingClientRect();
+      const left = Math.max(
+        8,
+        Math.min(bounds.left, window.innerWidth - popup.offsetWidth - 8),
+      );
+      const preferred = bounds.top - popup.offsetHeight - 6;
+      const top = Math.max(
+        8,
+        Math.min(
+          preferred >= 8 ? preferred : bounds.bottom + 6,
+          window.innerHeight - popup.offsetHeight - 8,
+        ),
+      );
+      setMeasured((previous) =>
+        previous?.left === left && previous.top === top
+          ? previous
+          : { left, top },
+      );
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(popup);
+    observer.observe(anchor);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [open, anchor, placement]);
   const { reduced, duration, offset, intensity } = useUiMotion();
   useEffect(() => {
     if (!open) return;
-    const close = (event: PointerEvent) => { if (!panel.current?.contains(event.target as Node) && !(anchor instanceof HTMLElement && anchor.contains(event.target as Node))) onOpenChange(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") onOpenChange(false); };
+    const close = (event: PointerEvent) => {
+      if (
+        !panel.current?.contains(event.target as Node) &&
+        !(
+          anchor instanceof HTMLElement && anchor.contains(event.target as Node)
+        )
+      )
+        onOpenChange(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onOpenChange(false);
+    };
     window.addEventListener("pointerdown", close);
     window.addEventListener("keydown", escape);
-    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", escape); };
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", escape);
+    };
   }, [anchor, onOpenChange, open]);
   if (typeof document === "undefined") return null;
-  const bounds = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;
+  const bounds =
+    anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;
   const pointer = anchor && !(anchor instanceof HTMLElement) ? anchor : null;
-  const x = (align === "start" ? bounds?.left : bounds?.right) ?? pointer?.x ?? 0;
-  const y = bounds ? bounds.bottom + 6 : pointer?.y ?? 0;
-  const left = Math.max(8, Math.min(x, window.innerWidth - 260));
-  const top = Math.max(8, Math.min(y, window.innerHeight - 320));
-  const portalHost = anchor instanceof HTMLElement ? anchor.closest(".mu-scope") ?? document.body : document.querySelector(".mu-scope") ?? document.body;
-  return createPortal(<AnimatePresence>{open && <motion.div ref={panel} className={`mu-popover-morph ${className ?? ""}`} style={{ left, top, transformOrigin: align === "start" ? "top left" : "top right" }} initial={reduced || intensity === 0 ? { opacity: 0 } : { opacity: 0, scale: 1 - offset(.06), clipPath: align === "start" ? "inset(0 92% 92% 0 round 12px)" : "inset(0 0 92% 92% round 12px)" }} animate={{ opacity: 1, scale: 1, clipPath: "inset(0 0 0 0 round 12px)", transitionEnd: { clipPath: "none" } }} exit={reduced || intensity === 0 ? { opacity: 0 } : { opacity: 0, scale: 1 - offset(.04), clipPath: align === "start" ? "inset(0 92% 92% 0 round 12px)" : "inset(0 0 92% 92% round 12px)" }} transition={{ duration: duration(.22), ease: [0.2, 0.8, 0.2, 1] }}>{children}</motion.div>}</AnimatePresence>, portalHost);
+  const x =
+    (align === "start" ? bounds?.left : bounds?.right) ?? pointer?.x ?? 0;
+  const y = bounds ? bounds.bottom + 6 : (pointer?.y ?? 0);
+  const left =
+    placement === "above-start"
+      ? (measured?.left ?? bounds?.left ?? 8)
+      : Math.max(8, Math.min(x, window.innerWidth - 260));
+  const top =
+    placement === "above-start"
+      ? (measured?.top ?? bounds?.top ?? 8)
+      : Math.max(8, Math.min(y, window.innerHeight - 320));
+  const portalHost =
+    anchor instanceof HTMLElement
+      ? (anchor.closest(".mu-scope") ?? document.body)
+      : (document.querySelector(".mu-scope") ?? document.body);
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          ref={panel}
+          className={`mu-popover-morph ${className ?? ""}`}
+          style={{
+            left,
+            top,
+            transformOrigin: align === "start" ? "top left" : "top right",
+          }}
+          initial={
+            reduced || intensity === 0
+              ? { opacity: 0 }
+              : {
+                  opacity: 0,
+                  scale: 1 - offset(0.06),
+                  clipPath:
+                    align === "start"
+                      ? "inset(0 92% 92% 0 round 12px)"
+                      : "inset(0 0 92% 92% round 12px)",
+                }
+          }
+          animate={{
+            opacity: 1,
+            scale: 1,
+            clipPath: "inset(0 0 0 0 round 12px)",
+            transitionEnd: { clipPath: "none" },
+          }}
+          exit={
+            reduced || intensity === 0
+              ? { opacity: 0 }
+              : {
+                  opacity: 0,
+                  scale: 1 - offset(0.04),
+                  clipPath:
+                    align === "start"
+                      ? "inset(0 92% 92% 0 round 12px)"
+                      : "inset(0 0 92% 92% round 12px)",
+                }
+          }
+          transition={{ duration: duration(0.22), ease: [0.2, 0.8, 0.2, 1] }}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    portalHost,
+  );
 }

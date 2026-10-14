@@ -243,6 +243,21 @@ app.whenReady().then(async () => {
         }
       }
     },
+    Date.now,
+    {
+      encrypt(value) {
+        if (
+          !safeStorage.isEncryptionAvailable() ||
+          (process.platform === "linux" &&
+            safeStorage.getSelectedStorageBackend() === "basic_text")
+        )
+          throw new Error("系统安全存储不可用");
+        return safeStorage.encryptString(value).toString("base64");
+      },
+      decrypt(value) {
+        return safeStorage.decryptString(Buffer.from(value, "base64"));
+      },
+    },
   );
   await userAccounts.initialize();
   installAccountIpcGuard(userAccounts);

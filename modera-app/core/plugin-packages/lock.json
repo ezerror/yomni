@@ -125,11 +125,11 @@
       "id": "modera.pets",
       "version": "0.1.1",
       "directory": "pets",
-      "package": "modera.pets-0.1.1-922ad3584f5a.moderax",
-      "sha256": "922ad3584f5ac0e47b32514de493ac731cb58b2673d99dbef6b7117a7bbc3aa6",
+      "package": "modera.pets-0.1.1-54e47ca65501.moderax",
+      "sha256": "54e47ca655019d5a8cb1c06b27b148e6fa6048dd2d3ead29eb315434aeb349a0",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-pets.git",
-        "commit": "c045ba917f1a94df23cf74e35cec540c0faa5077",
+        "commit": "e8d006750300289ad49b3726f8f53b8b2bf52890",
         "dirty": false
       }
     },

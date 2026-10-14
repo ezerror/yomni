@@ -376,6 +376,11 @@ export interface PluginContributions extends AgentPluginContributions {
 }
 
 export interface PluginCommandContribution {
+  /** Opt-in placement in the account menu; disposed with plugin activation. */
+  readonly accountMenu?: {
+    readonly title: string;
+    readonly locales?: import("./localization").MetadataLocales;
+  };
   /** Must be prefixed by the owning plugin id and a dot. */
   readonly id: string;
   readonly title: string;
@@ -388,6 +393,7 @@ export interface PluginCommandContribution {
 }
 
 export interface PluginCommandDescriptor {
+  readonly accountMenu?: PluginCommandContribution["accountMenu"];
   readonly id: string;
   readonly owner: string;
   readonly title: string;

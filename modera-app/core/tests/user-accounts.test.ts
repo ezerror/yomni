@@ -214,3 +214,147 @@ it("fails closed on corrupt account files instead of offering admin setup", asyn
   );
   await expect(new UserAccountService(path).initialize()).rejects.toThrow();
 });
+
+const receiptCodec = {
+  encrypt: (value: string) => `sealed:${Buffer.from(value).toString("base64")}`,
+  decrypt: (value: string) => {
+    if (!value.startsWith("sealed:")) throw new Error("Invalid receipt");
+    return Buffer.from(value.slice(7), "base64").toString();
+  },
+};
+it("persists avatars per account and restores the default", async () => {
+  const { service, path } = await fixture();
+  await service.setup(admin);
+  const memberAccount = await service.create(member);
+  const avatar = "data:image/png;base64,aGVsbG8=";
+  expect((await service.setAvatar(avatar)).avatar).toBe(avatar);
+  expect(
+    service.list().find((user) => user.id === memberAccount.id)?.avatar,
+  ).toBeUndefined();
+  const restart = new UserAccountService(path);
+  await restart.initialize();
+  await restart.login(admin.username, admin.password);
+  expect(restart.requireUser().avatar).toBe(avatar);
+  await expect(
+    restart.setAvatar("data:image/svg+xml;base64,evil"),
+  ).rejects.toThrow();
+  expect((await restart.setAvatar(null)).avatar).toBeUndefined();
+  await restart.logout();
+  await expect(restart.setAvatar(avatar)).rejects.toThrow("登录");
+});
+it("restores a protected desktop session and persists explicit logout", async () => {
+  const { path } = await fixture();
+  const first = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await first.initialize();
+  await first.setup(admin);
+  const restart = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await restart.initialize();
+  expect(restart.requireUser().username).toBe("owner");
+  await restart.logout();
+  const signedOut = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await signedOut.initialize();
+  expect(signedOut.session().user).toBeNull();
+  await signedOut.login(admin.username, admin.password);
+  const signedIn = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await signedIn.initialize();
+  expect(signedIn.requireUser().username).toBe("owner");
+});
+it("revokes remembered sessions on password changes and rejects stale receipts", async () => {
+  const { path } = await fixture();
+  const first = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await first.initialize();
+  await first.setup(admin);
+  const old = JSON.parse(await readFile(path, "utf8"));
+  await first.changePassword(admin.password, "changed-password-123");
+  const changed = JSON.parse(await readFile(path, "utf8"));
+  expect(changed.rememberedSession).toBeUndefined();
+  await writeFile(
+    path,
+    JSON.stringify({ ...changed, rememberedSession: old.rememberedSession }),
+  );
+  const restart = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await restart.initialize();
+  expect(restart.session().user).toBeNull();
+});
+it("ignores corrupted or unavailable protected storage without losing accounts", async () => {
+  const { path } = await fixture();
+  const first = new UserAccountService(path, undefined, undefined, {
+    encrypt: () => {
+      throw Error("unavailable");
+    },
+    decrypt: receiptCodec.decrypt,
+  });
+  await first.initialize();
+  await first.setup(admin);
+  expect(first.session().user).not.toBeNull();
+  const snapshot = JSON.parse(await readFile(path, "utf8"));
+  expect(snapshot.rememberedSession).toBeUndefined();
+  await writeFile(
+    path,
+    JSON.stringify({ ...snapshot, rememberedSession: "corrupted" }),
+  );
+  const restart = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await restart.initialize();
+  expect(restart.session().user).toBeNull();
+  await restart.login(admin.username, admin.password);
+});
+it("does not restore a remembered account after it is disabled", async () => {
+  const { path } = await fixture();
+  const first = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await first.initialize();
+  await first.setup(admin);
+  await first.create({ ...member, role: "admin" });
+  const snapshot = JSON.parse(await readFile(path, "utf8"));
+  snapshot.users = snapshot.users.map((user: { username: string }) =>
+    user.username === "owner" ? { ...user, disabled: true } : user,
+  );
+  await writeFile(path, JSON.stringify(snapshot));
+  const restart = new UserAccountService(
+    path,
+    undefined,
+    undefined,
+    receiptCodec,
+  );
+  await restart.initialize();
+  expect(restart.session().user).toBeNull();
+});

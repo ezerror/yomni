@@ -105,7 +105,15 @@ export function MenuAction({
     </div>
   );
 }
-function Submenu({ label, children }: { label: string; children: ReactNode }) {
+function Submenu({
+  label,
+  children,
+  scrollable = true,
+}: {
+  label: string;
+  children: ReactNode;
+  scrollable?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: 0, top: -5 });
   useLayoutEffect(() => {
@@ -150,25 +158,127 @@ function Submenu({ label, children }: { label: string; children: ReactNode }) {
       className="mu-menu-submenu"
       role="menu"
       aria-label={label}
-      style={position}
+      style={{ ...position, overflow: scrollable ? "auto" : "visible" }}
     >
       {children}
     </div>
   );
 }
 
+export function MenuItems({
+  items,
+  close,
+  onBack,
+  autoFocus = false,
+}: {
+  items: readonly MenuItem[];
+  close: () => void;
+  onBack?: () => void;
+  autoFocus?: boolean;
+}) {
+  const [submenu, setSubmenu] = useState<string | null>(null);
+  const entries = useRef(new Map<string, HTMLDivElement>());
+  const [keyboardOpen, setKeyboardOpen] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (autoFocus)
+      entries.current
+        .values()
+        .next()
+        .value?.querySelector<HTMLButtonElement>("button")
+        ?.focus({ preventScroll: true });
+  }, [autoFocus]);
+  return (
+    <>
+      {items.map((item, index) => (
+        <div
+          className="mu-menu-entry"
+          ref={(node) => {
+            if (node) entries.current.set(item.label, node);
+            else entries.current.delete(item.label);
+          }}
+          key={`${item.label}-${index}`}
+          onMouseEnter={() => setSubmenu(item.children ? item.label : null)}
+        >
+          {item.separatorBefore && (
+            <div className="mu-menu-separator" role="separator" />
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            aria-haspopup={item.children ? "menu" : undefined}
+            aria-expanded={item.children ? submenu === item.label : undefined}
+            disabled={item.disabled}
+            className={cx("mu-menu-item", item.danger && "mu-menu-item-danger")}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight" && item.children) {
+                event.preventDefault();
+                setSubmenu(item.label);
+                setKeyboardOpen(item.label);
+              }
+              if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                setSubmenu(null);
+                onBack?.();
+              }
+            }}
+            onClick={() => {
+              if (item.children)
+                setSubmenu(submenu === item.label ? null : item.label);
+              else {
+                close();
+                item.onSelect?.();
+              }
+            }}
+          >
+            {item.icon != null && <MenuIcon icon={item.icon} />}
+            <span>{item.label}</span>
+            {item.shortcut && <kbd>{item.shortcut}</kbd>}
+            {item.checked && <Check size={15} />}
+            {item.children && <ChevronRight size={14} />}
+          </button>
+          {item.children && submenu === item.label && (
+            <Submenu
+              label={item.label}
+              scrollable={!item.children.some((child) => child.children)}
+            >
+              <MenuItems
+                items={item.children}
+                close={close}
+                autoFocus={keyboardOpen === item.label}
+                onBack={() => {
+                  setSubmenu(null);
+                  entries.current
+                    .get(item.label)
+                    ?.querySelector<HTMLButtonElement>("button")
+                    ?.focus();
+                }}
+              />
+            </Submenu>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function Menu({
   children,
+  triggerContent,
+  header,
   items,
   label = "More actions",
   className,
   onOpenChange,
+  popupPlacement,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
+  triggerContent?: ReactNode;
+  header?: ReactNode | ((close: () => void) => ReactNode);
   items: readonly MenuItem[];
   label?: string;
   className?: string;
   onOpenChange?: (open: boolean) => void;
+  popupPlacement?: "above-start";
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -176,7 +286,6 @@ export function Menu({
   const [anchor, setAnchor] = useState<
     HTMLElement | { x: number; y: number } | null
   >(null);
-  const [submenu, setSubmenu] = useState<string | null>(null);
   const changeOpen = (next: boolean) => {
     setOpen(next);
     onOpenChange?.(next);
@@ -206,80 +315,20 @@ export function Menu({
           changeOpen(!open);
         }}
       >
-        <MoreHorizontal size={17} />
+        {triggerContent ?? <MoreHorizontal size={17} />}
       </button>
       <PopoverMorph
         className={"mu-menu-popover mu-menu-" + origin}
         open={open}
         onOpenChange={changeOpen}
         anchor={anchor}
+        placement={popupPlacement}
       >
         <MenuPanel label={label}>
-          {items.map((item, index) => (
-            <div
-              className="mu-menu-entry"
-              key={`${item.label}-${index}`}
-              onMouseEnter={() => setSubmenu(item.children ? item.label : null)}
-            >
-              {item.separatorBefore && (
-                <div className="mu-menu-separator" role="separator" />
-              )}
-              <button
-                type="button"
-                role="menuitem"
-                aria-haspopup={item.children ? "menu" : undefined}
-                aria-expanded={
-                  item.children ? submenu === item.label : undefined
-                }
-                disabled={item.disabled}
-                className={cx(
-                  "mu-menu-item",
-                  item.danger && "mu-menu-item-danger",
-                )}
-                onClick={() => {
-                  if (item.children)
-                    setSubmenu(submenu === item.label ? null : item.label);
-                  else {
-                    changeOpen(false);
-                    item.onSelect?.();
-                  }
-                }}
-              >
-                {item.icon != null ? <MenuIcon icon={item.icon} /> : null}
-                <span>{item.label}</span>
-                {item.shortcut && <kbd>{item.shortcut}</kbd>}
-                {item.checked && <Check size={15} />}
-                {item.children && <ChevronRight size={14} />}
-              </button>
-              {item.children && submenu === item.label && (
-                <Submenu label={item.label}>
-                  {item.children.map((child) => (
-                    <button
-                      key={child.label}
-                      type="button"
-                      role="menuitem"
-                      disabled={child.disabled}
-                      className={cx(
-                        "mu-menu-item",
-                        child.danger && "mu-menu-item-danger",
-                      )}
-                      onClick={() => {
-                        changeOpen(false);
-                        setSubmenu(null);
-                        child.onSelect?.();
-                      }}
-                    >
-                      {child.icon != null ? (
-                        <MenuIcon icon={child.icon} />
-                      ) : null}
-                      <span>{child.label}</span>
-                      {child.checked && <Check size={15} />}
-                    </button>
-                  ))}
-                </Submenu>
-              )}
-            </div>
-          ))}
+          {typeof header === "function"
+            ? header(() => changeOpen(false))
+            : header}
+          <MenuItems items={items} close={() => changeOpen(false)} />
         </MenuPanel>
       </PopoverMorph>
     </div>

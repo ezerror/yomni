@@ -2,6 +2,7 @@ import type {
   PluginCommandContribution,
   PluginCommandDescriptor,
 } from "@modera/contracts";
+import { z } from "zod";
 
 /** Activation-owned commands; disabling a plugin disposes its entries. */
 export class CommandRegistry {
@@ -22,6 +23,17 @@ export class CommandRegistry {
     if (commands.length > 30) throw new Error("Too many plugin commands");
     const ids = new Set<string>();
     for (const command of commands) {
+      if (command.accountMenu)
+        z.object({
+          title: z.string().min(1).max(120),
+          locales: z
+            .record(
+              z.object({ title: z.string().max(120).optional() }).strict(),
+            )
+            .optional(),
+        })
+          .strict()
+          .parse(command.accountMenu);
       if (
         !command ||
         typeof command.id !== "string" ||
@@ -64,6 +76,9 @@ export class CommandRegistry {
         id: command.id,
         owner,
         title: command.title,
+        ...(command.accountMenu
+          ? { accountMenu: structuredClone(command.accountMenu) }
+          : {}),
         keywords: command.keywords ?? [],
         ...(command.category ? { category: command.category } : {}),
         ...(command.kind ? { kind: command.kind } : {}),

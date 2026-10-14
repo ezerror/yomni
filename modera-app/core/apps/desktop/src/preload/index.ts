@@ -21,6 +21,8 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
 });
 const api: DesktopApi = {
   userAccounts: {
+    chooseAvatar: () => ipcRenderer.invoke("user-accounts:choose-avatar"),
+    removeAvatar: () => ipcRenderer.invoke("user-accounts:remove-avatar"),
     session: () => ipcRenderer.invoke("user-accounts:session"),
     setup: (input) => ipcRenderer.invoke("user-accounts:setup", input),
     login: (username, password) =>
@@ -470,6 +472,7 @@ const api: DesktopApi = {
     revoke: (id) => ipcRenderer.invoke("approvals:revoke", id),
   },
   app: {
+    setZoom: (factor) => ipcRenderer.invoke("app:set-zoom", factor),
     getVersion: () => ipcRenderer.invoke("app:get-version") as Promise<string>,
     setTheme: (theme) => ipcRenderer.invoke("app:set-theme", theme),
     onPluginThemeRequest: (listener) => {

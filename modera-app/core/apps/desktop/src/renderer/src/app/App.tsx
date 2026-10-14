@@ -8,7 +8,7 @@ import type { SidebarDropEdge } from "./sidebar-drag";
 import { useWorkbenchPlacement } from "./workbench-placement";
 import { WorkbenchEntry, WorkbenchDropZone } from "./WorkbenchNavigation";
 import { AppUpdateEntry } from "../features/app-updates/AppUpdateEntry";
-import { Settings as SettingsIcon } from "@modera/ui/icons";
+import { AccountMenu } from "../features/accounts/AccountMenu";
 import { PluginWorkbench } from "../features/plugin-ui/PluginWorkbench";
 import { PluginSettingsPage } from "../features/settings/plugins/PluginSettingsPage";
 import type { PluginUiDescriptor } from "@modera/contracts";
@@ -608,6 +608,13 @@ function ProjectApp({
     >
       {showActivityBar && (
         <ActivityBar
+          accountMenu={
+            <AccountMenu
+              projectId={projectId}
+              sessionId={uiSessionId}
+              onSettings={setSettings}
+            />
+          }
           hasUnread={unreadCount > 0}
           showNotifications={!sidebarVisible}
           items={railWorkbenches}
@@ -664,14 +671,12 @@ function ProjectApp({
             footer={
               mergedNavigation ? (
                 <div className="app-sidebar-navigation-footer">
-                  <button
-                    type="button"
-                    className="app-sidebar-new"
-                    onClick={() => setSettings("general")}
-                  >
-                    <SettingsIcon size={15} />
-                    {t("navigation.settings")}
-                  </button>
+                  <AccountMenu
+                    expanded
+                    projectId={projectId}
+                    sessionId={uiSessionId}
+                    onSettings={setSettings}
+                  />
                   <AppUpdateEntry />
                 </div>
               ) : undefined

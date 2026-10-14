@@ -1,6 +1,83 @@
 .account-workspace {
   display: contents;
 }
+.user-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.account-avatar-editor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-menu {
+  width: 36px;
+  height: 36px;
+}
+.account-menu .mu-menu-trigger {
+  position: relative;
+  right: auto;
+  top: auto;
+  transform: none;
+  opacity: 1;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.account-menu .user-avatar {
+  width: 24px;
+  height: 24px;
+  flex-basis: 24px;
+}
+.account-menu .user-avatar svg {
+  width: 18px;
+  height: 18px;
+}
+.app-sidebar-navigation-footer > .account-menu-expanded {
+  flex: 1;
+  min-width: 0;
+}
+.account-menu-expanded .account-menu {
+  width: 100%;
+}
+.account-menu-expanded .mu-menu-trigger {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px;
+}
+.account-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-menu-entry {
+  position: relative;
+}
+.account-menu-error {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 240px;
+  padding: 12px;
+  color: var(--danger);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  z-index: 50;
+}
 .account-login {
   display: grid;
   place-items: center;

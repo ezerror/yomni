@@ -1,6 +1,14 @@
-import { ipcMain, type IpcMainInvokeEvent, type WebContents } from "electron";
+import {
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  type IpcMainInvokeEvent,
+  type WebContents,
+} from "electron";
+import { readFile, stat } from "node:fs/promises";
 import { z } from "zod";
 import { UserAccountService } from "./user-account-service";
+import { normalizeAvatarImage } from "./avatar-image";
 
 const publicChannels = new Set([
   "user-accounts:session",
@@ -82,6 +90,31 @@ export function registerUserAccounts(
     })
     .strict();
   register("session", () => service.session());
+  register("remove-avatar", () => service.setAvatar(null));
+  ipcMain.handle("user-accounts:choose-avatar", async (event) => {
+    if (!isHost(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("账户操作必须来自 Modera 主窗口");
+    const actor = service.requireUser();
+    const epoch = service.authenticationEpoch;
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window) throw new Error("主窗口不可用");
+    const result = await dialog.showOpenDialog(window, {
+      title: "选择头像",
+      properties: ["openFile"],
+      filters: [{ name: "图片", extensions: ["png", "jpg", "jpeg", "webp"] }],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    const file = result.filePaths[0];
+    if ((await stat(file)).size > 5 * 1024 * 1024)
+      throw new Error("头像图片不能超过 5 MB");
+    const avatar = await normalizeAvatarImage(await readFile(file));
+    if (
+      service.authenticationEpoch !== epoch ||
+      service.requireUser().id !== actor.id
+    )
+      throw new Error("账户已切换，请重新选择头像");
+    return service.setAvatar(avatar);
+  });
   register("setup", (raw) => service.setup(input.parse(raw)));
   register("login", (name, password) =>
     service.login(z.string().parse(name), z.string().parse(password)),

@@ -18,8 +18,10 @@ export function ActivityBar({
   showNotifications = true,
   showPlugins = true,
   onMove,
+  accountMenu,
 }: {
   hasUnread?: boolean;
+  accountMenu?: React.ReactNode;
   showPlugins?: boolean;
   onMove(id: string, sidebar: boolean): void;
   showNotifications?: boolean;
@@ -78,16 +80,18 @@ export function ActivityBar({
       <div className="activity-bar-footer">
         <AppUpdateEntry />
         {showNotifications && <NotificationEntry />}
-        <Tooltip content={t("navigation.settings")} side="right">
-          <button
-            type="button"
-            aria-label={t("navigation.settings")}
-            aria-current={active === "settings" ? "page" : undefined}
-            onClick={onSettings}
-          >
-            <Settings size={18} selected={active === "settings"} />
-          </button>
-        </Tooltip>
+        {accountMenu ?? (
+          <Tooltip content={t("navigation.settings")} side="right">
+            <button
+              type="button"
+              aria-label={t("navigation.settings")}
+              aria-current={active === "settings" ? "page" : undefined}
+              onClick={onSettings}
+            >
+              <Settings size={18} selected={active === "settings"} />
+            </button>
+          </Tooltip>
+        )}
       </div>
     </nav>
   );

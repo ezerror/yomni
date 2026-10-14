@@ -7,6 +7,7 @@ export interface UserAccount {
   readonly role: UserRole;
   readonly disabled: boolean;
   readonly createdAt: string;
+  readonly avatar?: string;
 }
 
 export interface AccountSession {
@@ -22,6 +23,8 @@ export interface CreateUserAccount {
 }
 
 export interface UserAccountsApi {
+  chooseAvatar(): Promise<UserAccount | null>;
+  removeAvatar(): Promise<UserAccount>;
   session(): Promise<AccountSession>;
   setup(input: Omit<CreateUserAccount, "role">): Promise<AccountSession>;
   login(username: string, password: string): Promise<AccountSession>;

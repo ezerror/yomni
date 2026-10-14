@@ -4,6 +4,7 @@ import { SettingsPage, SettingsPanel } from "@modera/ui/settings";
 import type { UserAccount, UserRole } from "@modera/contracts";
 import { AccountField, accountError, useAccountLabel } from "./account-ui";
 import "./accounts.css";
+import { UserAvatar } from "./UserAvatar";
 
 export function AccountSettings() {
   const label = useAccountLabel();
@@ -89,6 +90,29 @@ export function AccountSettings() {
           </Button>
         }
       >
+        <div className="account-avatar-editor">
+          <UserAvatar user={current} />
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void run(() => window.modera.userAccounts.chooseAvatar())
+            }
+          >
+            {label("编辑头像", "Edit avatar")}
+          </Button>
+          {current?.avatar && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void run(() => window.modera.userAccounts.removeAvatar())
+              }
+            >
+              {label("恢复默认头像", "Use default avatar")}
+            </Button>
+          )}
+        </div>
         <p>
           {current?.displayName} · {current?.username} ·{" "}
           {current?.role === "admin"
