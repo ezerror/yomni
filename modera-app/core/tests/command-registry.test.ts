@@ -2,6 +2,223 @@ import { describe, expect, it, vi } from "vitest";
 import { CommandRegistry } from "../packages/plugin-host/src/command-registry";
 
 describe("plugin command registry", () => {
+  it("composes private same-owner commands in the same scope without expanding permissions", async () => {
+    const registry = new CommandRegistry(() => true);
+    const base = {
+      surfaceOnly: true,
+      inputSchema: { type: "object" },
+      execute() {},
+    };
+    registry.register(
+      "demo",
+      [
+        {
+          ...base,
+          id: "demo.read",
+          title: "Read",
+          requiredPermissions: ["workspace.read"],
+          run: (_input, execution) => execution.context.workspacePath,
+        },
+        {
+          ...base,
+          id: "demo.write",
+          title: "Write",
+          requiredPermissions: ["workspace.write"],
+          run: () => "write",
+        },
+        {
+          ...base,
+          id: "demo.aggregate",
+          title: "Aggregate",
+          requiredPermissions: ["workspace.read"],
+          run: (input, execution) =>
+            execution.commands.execute(
+              (input as { write?: boolean }).write ? "demo.write" : "demo.read",
+              {},
+            ),
+        },
+      ],
+      new AbortController().signal,
+    );
+    const context = {
+      projectId: "a",
+      sessionId: "s",
+      workspacePath: "/a",
+      runId: "ui",
+      signal: new AbortController().signal,
+    };
+    const request = { id: "demo.panel", sessionId: "s", locale: "en" };
+    expect(
+      await registry.executeBound(
+        "demo",
+        "demo.aggregate",
+        {},
+        context,
+        request,
+        ["demo.aggregate"],
+      ),
+    ).toBe("/a");
+    await expect(
+      registry.executeBound(
+        "demo",
+        "demo.aggregate",
+        { write: true },
+        context,
+        request,
+        ["demo.aggregate"],
+      ),
+    ).rejects.toThrow("exceeds caller permissions");
+  });
+  it("runs schema-checked commands in a frozen bound scope and prevents cross-owner or unadmitted calls", async () => {
+    const registry = new CommandRegistry(() => true);
+    const run = vi.fn(async (input, execution) => ({
+      input,
+      path: execution.context.workspacePath,
+      resource: execution.request.resource,
+    }));
+    const command = {
+      id: "demo.read",
+      title: "Read",
+      surfaceOnly: true,
+      requiredPermissions: [],
+      inputSchema: {
+        type: "object",
+        properties: { path: { type: "string" } },
+        required: ["path"],
+        additionalProperties: false,
+      },
+      execute() {},
+      run,
+    };
+    const activation = new AbortController();
+    const dispose = registry.register("demo", [command], activation.signal);
+    const context = {
+      projectId: "a",
+      sessionId: "s",
+      runId: "ui",
+      workspacePath: "/a",
+      signal: new AbortController().signal,
+    };
+    const request = {
+      id: "demo.panel",
+      sessionId: "s",
+      locale: "en",
+      resource: "file-reference",
+    };
+    expect(registry.list("a")).toEqual([]);
+    await expect(registry.execute("demo.read", "a", "s")).rejects.toThrow();
+    expect(
+      await registry.executeBound(
+        "demo",
+        command.id,
+        { path: "x" },
+        context,
+        request,
+        [command.id],
+      ),
+    ).toEqual({ input: { path: "x" }, path: "/a", resource: "file-reference" });
+    await expect(
+      registry.executeBound("demo", command.id, { path: 1 }, context, request, [
+        command.id,
+      ]),
+    ).rejects.toThrow("Invalid command input");
+    await expect(
+      registry.executeBound(
+        "other",
+        command.id,
+        { path: "x" },
+        context,
+        request,
+        [command.id],
+      ),
+    ).rejects.toThrow("Command unavailable");
+    await expect(
+      registry.executeBound(
+        "demo",
+        command.id,
+        { path: "x" },
+        context,
+        request,
+        [],
+      ),
+    ).rejects.toThrow("Command unavailable");
+    expect(() =>
+      registry.register("demo", [command], activation.signal),
+    ).toThrow();
+    dispose();
+    await expect(
+      registry.executeBound(
+        "demo",
+        command.id,
+        { path: "x" },
+        context,
+        request,
+        [command.id],
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("cancels a pending callable command and discards a result after the binding is revoked", async () => {
+    const registry = new CommandRegistry(() => true);
+    let finish!: (result: string) => void;
+    let signal!: AbortSignal;
+    registry.register(
+      "demo",
+      [
+        {
+          id: "demo.slow",
+          title: "Slow",
+          surfaceOnly: true,
+          requiredPermissions: [],
+          inputSchema: { type: "object" },
+          execute() {},
+          run: (_input, execution) => {
+            signal = execution.context.signal;
+            return new Promise((resolve) => {
+              finish = resolve;
+            });
+          },
+        },
+      ],
+      new AbortController().signal,
+    );
+    const binding = new AbortController();
+    const promise = registry.executeBound(
+      "demo",
+      "demo.slow",
+      {},
+      {
+        sessionId: "s",
+        projectId: "a",
+        workspacePath: "/a",
+        runId: "ui",
+        signal: binding.signal,
+      },
+      { id: "demo.panel", sessionId: "s", locale: "en" },
+      ["demo.slow"],
+    );
+    binding.abort(new Error("Old workspace revoked"));
+    await expect(promise).rejects.toThrow("Old workspace revoked");
+    expect(signal.aborted).toBe(true);
+    finish("old result");
+  });
+
+  it("does not let an old disposer delete a replacement entry", () => {
+    const registry = new CommandRegistry(() => true);
+    const old = registry.register(
+      "demo",
+      [{ id: "demo.open", title: "Old", execute() {} }],
+      new AbortController().signal,
+    );
+    old();
+    registry.register(
+      "demo",
+      [{ id: "demo.open", title: "New", execute() {} }],
+      new AbortController().signal,
+    );
+    old();
+    expect(registry.list("a")[0]?.title).toBe("New");
+  });
   it("validates account menu metadata and revokes the entry with its plugin", async () => {
     let enabled = true;
     const registry = new CommandRegistry(() => enabled);

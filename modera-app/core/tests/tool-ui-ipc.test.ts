@@ -18,6 +18,7 @@ it("allows project panels without a conversation and rejects cross-project sessi
         { id: "small.panel", slot: "panel", scope: "project", owner: "small" },
       ],
       uiRequest: render,
+      configurationDirectory: async () => "D:/project",
       onUiChanged() {},
     } as unknown as PluginService,
     {

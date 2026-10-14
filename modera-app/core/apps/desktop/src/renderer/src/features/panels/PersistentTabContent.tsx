@@ -26,13 +26,9 @@ function PluginPanelContent({ tab }: { tab: PanelTab }) {
   const { i18n } = useTranslation();
   const { projectId, sessionId: currentSessionId } = usePluginUi();
   const followsWorkspace = tab.scope === "project";
-  // A project panel must not rebind whenever the selected conversation changes.
-  // Independent conversations are the exception: each owns its own directory.
-  const sessionId = followsWorkspace
-    ? projectId === "independent"
-      ? currentSessionId
-      : ""
-    : tab.sessionId;
+  // The host resolves the effective workspace (including task worktrees), and
+  // reuses the page when ordinary conversations share the same directory.
+  const sessionId = followsWorkspace ? currentSessionId : tab.sessionId;
   const { view, error, busy, act, retry } = usePluginView(
     tab.id,
     undefined,

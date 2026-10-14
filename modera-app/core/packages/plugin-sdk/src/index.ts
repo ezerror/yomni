@@ -1,4 +1,10 @@
 export { AGENT_RUNTIME_CONTRACT } from "@modera/contracts";
+export { definePlugin } from "./registration";
+export type { PluginRegistration, RegisteredCommand } from "./registration";
+export type {
+  PluginCommandExecution,
+  PluginFrontendContext,
+} from "@modera/contracts";
 export type {
   ToolHookContribution,
   ToolHookRequest,

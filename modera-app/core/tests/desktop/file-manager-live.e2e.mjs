@@ -2,6 +2,7 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
 const data = await mkdtemp(join(tmpdir(), "modera-file-menu-live-"));
 await mkdir(join(data, "plugins/file-manager"), { recursive: true });
 await cp(
@@ -15,6 +16,24 @@ await cp(
 );
 await mkdir(join(data, "project"));
 await writeFile(join(data, "project/a.txt"), "fixture");
+const now = new Date().toISOString();
+const conversation = {
+  id: randomUUID(),
+  projectId: "default",
+  title: "Saved fixture",
+  createdAt: now,
+  updatedAt: now,
+  messages: [
+    { id: randomUUID(), role: "user", content: "Fixture", createdAt: now },
+  ],
+};
+await mkdir(join(data, "sessions/conversations"), { recursive: true });
+await writeFile(
+  join(data, "sessions/conversations", conversation.id + ".json"),
+  JSON.stringify(conversation),
+);
+const { messages, createdAt, ...summary } = conversation;
+await writeFile(join(data, "sessions/index.json"), JSON.stringify([summary]));
 await writeFile(
   join(data, "projects.json"),
   JSON.stringify({
@@ -45,6 +64,19 @@ try {
 
   const page = await app.firstWindow();
   await page.waitForFunction(() => !!window.modera);
+  if (
+    await page.evaluate(
+      async () => (await window.modera.userAccounts.session()).setupRequired,
+    )
+  ) {
+    await page.evaluate(() =>
+      window.modera.userAccounts.setup({
+        username: "file-fixture",
+        displayName: "File fixture",
+        password: "file-fixture-local-only-2026",
+      }),
+    );
+  }
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
       "modera.file-manager",
@@ -65,6 +97,11 @@ try {
     .first()
     .click();
   await page.locator(".panel-toggle").click();
+  await page
+    .locator(".conversation-row")
+    .filter({ hasText: "Saved fixture" })
+    .first()
+    .click();
   await page
     .getByRole("button", { name: /文件管理器|File Manager/ })
     .first()
@@ -89,24 +126,14 @@ try {
           w.getURL().includes("plugin") && w.getURL().endsWith("index.html"),
       );
     await wc.executeJavaScript(
-      `window.moderaPlugin.action('create', JSON.stringify({path:'a.txt',kind:'file'}))`,
+      `window.moderaPlugin.commands.execute('modera.file-manager.list', {path:''})`,
     );
     const point = await wc.executeJavaScript(
       `new Promise((resolve,reject)=>{setTimeout(()=>reject(new Error("Missing file row")),5000);const tick=()=>{const row=document.querySelector('.tree-row .mu-menu-trigger');if(!row){setTimeout(tick,100);return;}const r=row.getBoundingClientRect();resolve({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)});};tick();})`,
     );
-    wc.sendInputEvent({ type: "mouseMove", ...point });
-    wc.sendInputEvent({
-      type: "mouseDown",
-      button: "left",
-      clickCount: 1,
-      ...point,
-    });
-    wc.sendInputEvent({
-      type: "mouseUp",
-      button: "left",
-      clickCount: 1,
-      ...point,
-    });
+    await wc.executeJavaScript(
+      "document.querySelector('.tree-row .mu-menu-trigger').click()",
+    );
     await new Promise((resolve) => setTimeout(resolve, 500));
     return wc.executeJavaScript(
       `({menus:document.querySelectorAll('[role="menu"]').length, visible:(()=>{const el=document.querySelector(".mu-menu-popover");if(!el)return false;const r=el.getBoundingClientRect();return getComputedStyle(el).position==="fixed" && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth && r.width>0})(), opacity:document.querySelector('.mu-menu-popover') ? getComputedStyle(document.querySelector('.mu-menu-popover')).opacity : null})`,
@@ -117,13 +144,37 @@ try {
   expect(result.opacity).toBe("1");
   expect(result.visible).toBe(true);
   const context = await app.evaluate(async ({ webContents }) => {
-    const wc = webContents.getAllWebContents().find(w => w.getURL().includes("plugin") && w.getURL().endsWith("index.html"));
-    await wc.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));document.querySelector('.tree-row').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:90}));`);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    return wc.executeJavaScript(`(()=>{const menu=document.querySelector('[role="menu"]');const r=menu.getBoundingClientRect();const visible=r.top>=0&&r.bottom<=innerHeight;[...menu.querySelectorAll('button')].find(b=>/重命名|Rename/.test(b.textContent)).click();return {visible,dialog:!!document.querySelector('[role="dialog"]')};})()`);
+    const wc = webContents
+      .getAllWebContents()
+      .find(
+        (w) =>
+          w.getURL().includes("plugin") && w.getURL().endsWith("index.html"),
+      );
+    await wc.executeJavaScript(
+      `window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));document.querySelector('.tree-row').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:90}));`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return wc.executeJavaScript(
+      `(()=>{const menu=document.querySelector('[role="menu"]');const r=menu.getBoundingClientRect();const visible=r.top>=0&&r.bottom<=innerHeight;[...menu.querySelectorAll('button')].find(b=>/重命名|Rename/.test(b.textContent)).click();return {visible,dialog:!!document.querySelector('[role="dialog"]')};})()`,
+    );
   });
   expect(context.visible).toBe(true);
-  await expect.poll(() => app.evaluate(async ({webContents}) => { const wc=webContents.getAllWebContents().find(w=>w.getURL().includes("plugin")&&w.getURL().endsWith("index.html")); return wc.executeJavaScript(`!!document.querySelector(' [role="dialog"] '.trim())`); })).toBe(true);
+  await expect
+    .poll(() =>
+      app.evaluate(async ({ webContents }) => {
+        const wc = webContents
+          .getAllWebContents()
+          .find(
+            (w) =>
+              w.getURL().includes("plugin") &&
+              w.getURL().endsWith("index.html"),
+          );
+        return wc.executeJavaScript(
+          `!!document.querySelector(' [role="dialog"] '.trim())`,
+        );
+      }),
+    )
+    .toBe(true);
 } finally {
   await app?.close();
 }

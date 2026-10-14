@@ -115,13 +115,32 @@ try {
   });
   await actual.addInitScript(() => {
     window.moderaPlugin = {
+      context: {
+        get: async () => ({
+          active: true,
+          revision: 0,
+          project: { id: "fixture" },
+          session: null,
+          workspace: { path: "fixture" },
+        }),
+        subscribe: () => () => {},
+        retain: async () => {},
+      },
+      commands: { execute: async () => ({ root: "fixture" }) },
+      ui: { slots: { items: async () => [], execute: async () => null } },
       snapshot: async () => ({
         locale: "zh-CN",
         view: {
           data: {
             rootName: "fixture",
             canOpenExternally: false,
-            resourceFile: {type:"file",path:"a.txt",content:"fixture",version:"1",size:7},
+            resourceFile: {
+              type: "file",
+              path: "a.txt",
+              content: "fixture",
+              version: "1",
+              size: 7,
+            },
             rootEntries: [{ name: "a.txt", path: "a.txt", kind: "file" }],
           },
         },
@@ -137,10 +156,18 @@ try {
   await expect(actual.getByRole("menu", { name: /文件操作/ })).toBeVisible();
   await actual.keyboard.press("Escape");
   await actual.locator(".open-trigger").click();
-  await expect(actual.getByRole("menuitem", {name:"默认应用",exact:true})).toHaveCount(0);
-  await expect(actual.getByRole("menuitem", {name:"打开所在文件夹",exact:true})).toHaveCount(0);
-  await expect(actual.getByRole("menuitem", {name:"复制路径",exact:true})).toBeVisible();
-  console.log("PASS: actual file menu opens; remote unsupported actions hidden");
+  await expect(
+    actual.getByRole("menuitem", { name: "默认应用", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    actual.getByRole("menuitem", { name: "打开所在文件夹", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    actual.getByRole("menuitem", { name: "复制路径", exact: true }),
+  ).toBeVisible();
+  console.log(
+    "PASS: actual file menu opens; remote unsupported actions hidden",
+  );
 } finally {
   await browser.close();
 }

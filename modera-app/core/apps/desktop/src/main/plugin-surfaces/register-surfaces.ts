@@ -23,6 +23,69 @@ export function registerSurfaces(service: SurfaceService): void {
     });
   };
   registerPanelMenu();
+  handle("frontend:menu-slot-items", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    if (JSON.stringify(raw).length > 8192)
+      throw new Error("Menu context too large");
+    const input = z
+      .object({
+        slot: z.string().min(1).max(120),
+        context: z.record(z.unknown()),
+        epoch: z.number().int().nonnegative(),
+      })
+      .strict()
+      .parse(raw);
+    return service.menuSlotItems(
+      event.sender,
+      input.slot,
+      input.context,
+      input.epoch,
+    );
+  });
+  handle("frontend:menu-slot-execute", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const input = z
+      .object({
+        ticket: z.string().uuid(),
+        epoch: z.number().int().nonnegative(),
+      })
+      .strict()
+      .parse(raw);
+    return service.executeMenuSlot(event.sender, input.ticket, input.epoch);
+  });
+  handle("frontend:command", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const input = z
+      .object({
+        id: z.string().min(1).max(120),
+        input: z.unknown(),
+        epoch: z.number().int().nonnegative(),
+      })
+      .strict()
+      .parse(raw);
+    return service.executeCommand(
+      event.sender,
+      input.id,
+      input.input,
+      input.epoch,
+    );
+  });
+  handle("frontend:context", (event, epoch: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    return service.currentContext(
+      event.sender,
+      z.number().int().nonnegative().parse(epoch),
+    );
+  });
+  handle("frontend:context-retain", (event, retained: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    service.retainContext(event.sender, z.boolean().parse(retained));
+  });
   handle("frontend:workspace-current", (event, epoch: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

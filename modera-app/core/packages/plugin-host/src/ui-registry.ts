@@ -830,10 +830,12 @@ export class UiRegistry {
             workbench,
             conversationView,
             actionLimits,
+            commands,
             viewLimits,
           },
         }) => ({
           owner,
+          ...(commands ? { commands: [...commands] } : {}),
           ...(slot === "panel"
             ? {
                 scope: scope ?? ("conversation" as const),

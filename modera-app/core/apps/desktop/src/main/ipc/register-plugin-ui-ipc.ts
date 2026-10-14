@@ -416,7 +416,7 @@ export function registerPluginUiIpc(
     );
   });
   const requestUi = async (input: unknown, signal?: AbortSignal) => {
-    if (JSON.stringify(input).length > 150_000)
+    if (JSON.stringify(input).length > 2_100_000)
       throw new Error("UI request too large");
     const request = requestSchema.parse(input);
     if (request.projectId !== undefined) {
@@ -469,14 +469,15 @@ export function registerPluginUiIpc(
         )
           throw new Error("Conversation unavailable in this project");
       }
+      const workspacePath = projectPanel
+        ? await plugins.configurationDirectory(project.id, request.sessionId)
+        : projects.workspacePath(project.id);
       return plugins.uiRequest(
         request as import("@modera/contracts").PluginUiRequest,
         {
           sessionId: request.sessionId,
           projectId: project.id,
-          ...(projects.workspacePath(project.id)
-            ? { workspacePath: projects.workspacePath(project.id)! }
-            : {}),
+          ...(workspacePath ? { workspacePath } : {}),
           runId: "user-interface",
           signal: AbortSignal.any([
             AbortSignal.timeout(5000),

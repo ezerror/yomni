@@ -566,6 +566,26 @@ export class PluginService {
       }
     });
   }
+  menuSlotItems(
+    owner: string,
+    slot: string,
+    input: unknown,
+    projectId: string,
+  ) {
+    return this.runtime.menuSlots.list(owner, slot, input, projectId);
+  }
+  executeMenuSlot(
+    owner: string,
+    slot: string,
+    id: string,
+    input: unknown,
+    context: import("@modera/contracts").ToolContext,
+    request: import("@modera/contracts").PluginUiRequest,
+  ) {
+    return this.toolRegistry.withContext(context, () =>
+      this.runtime.menuSlots.execute(owner, slot, id, input, context, request),
+    );
+  }
   roleTaskCatalog(
     request: import("@modera/contracts").PluginUiRequest,
     context: import("@modera/contracts").ToolContext,
@@ -1448,8 +1468,10 @@ export class PluginService {
     projectId: string,
     sessionId?: string,
   ): Promise<string | undefined> {
-    if (projectId !== "independent") return this.projectPath(projectId);
-    if (!sessionId) return undefined;
+    if (!sessionId)
+      return projectId !== "independent"
+        ? this.projectPath(projectId)
+        : undefined;
     if (this.options.configurationWorkspace) {
       const path = await this.options.configurationWorkspace(
         projectId,
@@ -1463,6 +1485,7 @@ export class PluginService {
         });
       return path;
     }
+    if (projectId !== "independent") return this.projectPath(projectId);
     const workspaces = await this.options.skillWorkspaces?.();
     if (workspaces)
       return workspaces.find(

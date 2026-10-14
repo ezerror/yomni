@@ -70,6 +70,10 @@ function fixture() {
       slot: "panel",
       panelGroup: id,
       panelBinding: new PanelBinding(),
+      workspacePath: await service.plugins.configurationDirectory(
+        request.projectId,
+        request.sessionId,
+      ),
       calls: 0,
       ready: true,
       themeReady: true,
@@ -170,6 +174,7 @@ it("retains revoked source pixels through cold loading and commits only a ready 
   expect(() => service.assertGuestActive(entryA.view.webContents)).toThrow(
     "revoked",
   );
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   finish({ title: "Panel", children: [] });
   const b = await switching;
   const entryB = service.entries.get(b);
@@ -194,7 +199,9 @@ it("retains revoked source pixels through cold loading and commits only a ready 
   expect(await service.switchPanel(parent, b, request("b"))).toBe(b);
   expect(old.signal.aborted).toBe(false);
   expect(service.requestUi).not.toHaveBeenCalled();
+  const previousFinish = finish;
   const returning = service.switchPanel(parent, b, request("a"));
+  await vi.waitFor(() => expect(finish).not.toBe(previousFinish));
   finish({ title: "Panel", children: [] });
   expect(await returning).toBe(a);
   expect(entryA.view.getVisible()).toBe(true);
@@ -342,6 +349,65 @@ it("bounds inactive project pages and closes the entire cache when the tab close
   expect(service.entries.get(id).panelBinding.active).toBe(true);
   service.close(parent, id);
   expect(service.entries.size).toBe(0);
+});
+
+it("keeps unsaved pages out of idle eviction", async () => {
+  const { service, parent } = fixture();
+  service.validateProject = () => {};
+  const request = (projectId: string) => ({
+    id: "example.panel",
+    projectId,
+    sessionId: "",
+    locale: "en",
+  });
+  let id = await service.mount(parent, request("p0"));
+  const original = service.entries.get(id);
+  service.retainContext(original.view.webContents, true);
+  for (let i = 1; i <= 12; i++)
+    id = await service.switchPanel(parent, id, request(`p${i}`));
+  expect(original.view.webContents.close).not.toHaveBeenCalled();
+  expect(await service.switchPanel(parent, id, request("p0"))).toBe(
+    original.id,
+  );
+  service.close(parent, original.id);
+});
+
+it("separates task workspaces in the same project and restores each original page", async () => {
+  const { service, parent } = fixture();
+  service.conversations.get = async (id: string) => ({ projectId: "a", id });
+  service.plugins.configurationDirectory.mockImplementation(
+    async (_project: string, session: string) =>
+      session === "task" ? "/worktree" : "/project",
+  );
+  const request = (sessionId: string) => ({
+    id: "example.panel",
+    projectId: "a",
+    sessionId,
+    locale: "en",
+  });
+  const a = await service.mount(parent, request("normal"));
+  const task = await service.switchPanel(parent, a, request("task"));
+  expect(task).not.toBe(a);
+  expect(await service.switchPanel(parent, task, request("other-normal"))).toBe(
+    a,
+  );
+  expect(service.create).toHaveBeenCalledTimes(2);
+  service.close(parent, a);
+});
+
+it("refuses data access when the physical directory changes under an existing page", async () => {
+  const { service, parent } = fixture();
+  const id = await service.mount(parent, {
+    id: "example.panel",
+    projectId: "a",
+    sessionId: "",
+    locale: "en",
+  });
+  service.plugins.configurationDirectory.mockResolvedValue("new-directory");
+  await expect(
+    service.currentWorkspace(service.entries.get(id).view.webContents),
+  ).rejects.toThrow("directory changed");
+  service.close(parent, id);
 });
 
 it("propagates cancellation to old snapshot/actions and never returns their stale result", async () => {

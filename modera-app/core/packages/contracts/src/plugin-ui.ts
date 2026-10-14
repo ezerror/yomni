@@ -176,6 +176,8 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
+  /** Same-owner callable commands available through the isolated frontend bridge. */
+  commands?: readonly string[];
   /** Opt-in project binding. Omitted scope preserves the opening conversation. */
   scope?: "project" | "conversation";
   /** Opt-in bounds for frontend or trusted renderer actions; legacy controls retain 4000 chars/5s. */
@@ -316,6 +318,8 @@ export interface PluginUiContribution extends Omit<
   PluginUiDescriptor,
   "owner"
 > {
+  /** Same-owner callable commands admitted by this surface. */
+  commands?: readonly string[];
   requiredPermissions: readonly PluginPermission[];
   actions?: readonly string[];
   /** Actions that return a view without changing shared plugin state. Skip broadcast invalidation. */

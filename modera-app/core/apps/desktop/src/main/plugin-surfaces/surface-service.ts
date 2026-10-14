@@ -43,6 +43,18 @@ const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
+  menuTickets?: Map<
+    string,
+    {
+      slot: string;
+      id: string;
+      input: unknown;
+      epoch: number;
+      expiresAt: number;
+    }
+  >;
+  retained?: boolean;
+  workspacePath?: string | undefined;
   panelBinding?: PanelBinding;
   panelGroup?: string;
   cachedAt?: number;
@@ -1220,7 +1232,14 @@ export class SurfaceService {
       projectId,
       slot: descriptor.slot,
       ...(descriptor.slot === "panel"
-        ? { panelBinding: new PanelBinding(), panelGroup: id }
+        ? {
+            panelBinding: new PanelBinding(),
+            panelGroup: id,
+            workspacePath: await this.plugins.configurationDirectory(
+              projectId,
+              request.sessionId,
+            ),
+          }
         : {}),
       ...(!settings &&
       "conversationView" in descriptor &&
@@ -1674,11 +1693,16 @@ export class SurfaceService {
       if (!descriptor?.frontend)
         throw new Error("Panel unavailable in this project");
       const group = previous.panelGroup ?? previous.id;
+      const workspacePath = await this.plugins.configurationDirectory(
+        projectId,
+        request.sessionId,
+      );
       const cached = [...this.entries.values()].find(
         (item) =>
           item.parent === parent &&
           item.panelGroup === group &&
           item.projectId === projectId &&
+          item.workspacePath === workspacePath &&
           (descriptor.scope === "project" ||
             item.request.sessionId === request.sessionId) &&
           !item.view.webContents.isDestroyed(),
@@ -1692,6 +1716,7 @@ export class SurfaceService {
         throw new Error("Panel closed during workspace switch");
       }
       next.panelGroup = group;
+      next.workspacePath = workspacePath;
       next.request = { ...request };
       next.panelBinding?.resume();
       delete next.presenting;
@@ -1731,6 +1756,7 @@ export class SurfaceService {
         (item) =>
           item.parent === parent &&
           item.panelBinding?.active === false &&
+          !item.retained &&
           !item.presenting,
       )
       .sort((a, b) => (a.cachedAt ?? 0) - (b.cachedAt ?? 0));
@@ -1810,6 +1836,114 @@ export class SurfaceService {
     } finally {
       release();
     }
+  }
+  async executeCommand(
+    sender: WebContents,
+    id: string,
+    input: unknown,
+    epoch: number,
+  ): Promise<unknown> {
+    const entry = this.workspaceGuest(sender);
+    const descriptor = this.plugins
+      .uiList(entry.projectId, entry.request.sessionId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
+    if (!descriptor?.commands?.includes(id))
+      throw new Error("Command not admitted by this surface");
+    await this.currentWorkspace(sender, epoch);
+    const value = JSON.stringify(input);
+    if (value === undefined) throw new Error("Command input must be JSON data");
+    const snapshot = await this.invoke(sender, { id, value }, epoch);
+    return (snapshot.view.data as { commandResult: unknown }).commandResult;
+  }
+  menuSlotItems(
+    sender: WebContents,
+    slot: string,
+    input: unknown,
+    epoch: number,
+  ) {
+    const entry = this.workspaceGuest(sender);
+    entry.panelBinding?.capture(epoch);
+    const items = this.plugins.menuSlotItems(
+      entry.owner,
+      slot,
+      input,
+      entry.projectId,
+    );
+    if (items.length > 2000) throw new Error("Too many menu contributions");
+    const tickets = (entry.menuTickets = new Map());
+    return items.map((item) => {
+      const ticket = randomUUID();
+      tickets.set(ticket, {
+        slot,
+        id: item.id,
+        input: structuredClone(input),
+        epoch,
+        expiresAt: Date.now() + 60_000,
+      });
+      return { ticket, title: item.title, owner: item.owner };
+    });
+  }
+  async executeMenuSlot(sender: WebContents, ticket: string, epoch: number) {
+    const entry = this.workspaceGuest(sender);
+    const selected = entry.menuTickets?.get(ticket);
+    entry.menuTickets?.delete(ticket);
+    if (
+      !selected ||
+      selected.epoch !== epoch ||
+      selected.expiresAt < Date.now()
+    )
+      throw new Error("Menu target expired");
+    const lease = entry.panelBinding?.capture(epoch);
+    const request = { ...entry.request };
+    if ("kind" in request) throw new Error("Menu unavailable");
+    const release = await this.beginRequest(entry);
+    try {
+      const workspace = await this.currentWorkspace(sender, epoch);
+      lease?.signal.throwIfAborted();
+      if (!workspace) throw new Error("Workspace unavailable");
+      const signal = AbortSignal.any([
+        ...(lease ? [lease.signal] : []),
+        AbortSignal.timeout(5000),
+      ]);
+      const result = await cancellable(
+        this.plugins.executeMenuSlot(
+          entry.owner,
+          selected.slot,
+          selected.id,
+          selected.input,
+          {
+            projectId: entry.projectId,
+            sessionId: request.sessionId,
+            workspacePath: workspace.path,
+            runId: "user-interface",
+            signal,
+          },
+          request,
+        ),
+        signal,
+      );
+      if (lease) entry.panelBinding!.assert(lease.epoch);
+      return result;
+    } finally {
+      release();
+    }
+  }
+  async currentContext(sender: WebContents, epoch = 0) {
+    const entry = this.workspaceGuest(sender);
+    const workspace = await this.currentWorkspace(sender, epoch);
+    return {
+      active: true,
+      revision: entry.panelBinding?.epoch ?? 0,
+      project: { id: entry.projectId },
+      session: entry.request.sessionId ? { id: entry.request.sessionId } : null,
+      workspace: workspace ? { path: workspace.path } : null,
+    };
+  }
+  retainContext(sender: WebContents, retained: boolean): void {
+    const entry = this.workspaceGuest(sender);
+    entry.retained = retained;
   }
   pong(sender: WebContents): void {
     const entry = [...this.entries.values()].find(
@@ -2216,6 +2350,8 @@ export class SurfaceService {
       : operation);
     this.workspaceGuest(sender);
     if (lease) entry.panelBinding!.assert(lease.epoch);
+    if (entry.workspacePath !== undefined && path !== entry.workspacePath)
+      throw new Error("Workspace directory changed; reopen this panel");
     return path ? { projectId: entry.projectId, path } : null;
   }
   async readWorkspaceDirectory(

@@ -10,6 +10,70 @@ ipcRenderer.on("frontend:workspace-changed", (_event, binding) => {
   for (const listener of workspaceListeners) listener(binding);
 });
 const api: PluginFrontendApi = {
+  ui: {
+    slots: {
+      items: (slot, context) =>
+        ipcRenderer.invoke("frontend:menu-slot-items", {
+          slot,
+          context,
+          epoch: bindingEpoch,
+        }),
+      execute: (ticket) =>
+        ipcRenderer.invoke("frontend:menu-slot-execute", {
+          ticket,
+          epoch: bindingEpoch,
+        }),
+    },
+  },
+  commands: {
+    execute: (id, input) =>
+      ipcRenderer.invoke("frontend:command", {
+        id,
+        input,
+        epoch: bindingEpoch,
+      }),
+  },
+  context: {
+    get: () => ipcRenderer.invoke("frontend:context", bindingEpoch),
+    retain: (retained) =>
+      ipcRenderer.invoke("frontend:context-retain", retained),
+    subscribe(listener) {
+      let alive = true,
+        sequence = 0;
+      const read = async () => {
+        const selected = ++sequence;
+        try {
+          const value = await api.context.get();
+          if (alive && sequence === selected) listener(value);
+        } catch {
+          /* Revoked bindings resume through the next host event. */
+        }
+      };
+      const changed: Parameters<
+        PluginFrontendApi["workspace"]["onChanged"]
+      >[0] = (binding) => {
+        if (binding.active) void read();
+        else {
+          ++sequence;
+          if (alive)
+            listener({
+              active: false,
+              revision: bindingEpoch,
+              project: { id: binding.projectId },
+              session: binding.sessionId ? { id: binding.sessionId } : null,
+              workspace: null,
+            });
+        }
+      };
+      workspaceListeners.add(changed);
+      void read();
+      return () => {
+        alive = false;
+        ++sequence;
+        workspaceListeners.delete(changed);
+      };
+    },
+  },
   workspace: {
     onChanged: (listener) => {
       workspaceListeners.add(listener);

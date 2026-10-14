@@ -431,16 +431,21 @@ try {
   await expect
     .poll(() => guest("document.getElementById('count')?.textContent"))
     .toBe("2");
-  // Exercise the same lifecycle with the shipped file manager, not only the new example.
+  // A file reference remains bound to its opening conversation even though
+  // the new ordinary file-manager launcher follows the current workspace.
   await page.evaluate(async (sessionId) => {
     const descriptor = (
       await window.modera.plugins.uiList("default", sessionId)
     ).find((item) => item.accepts === "file");
-    if (!descriptor || descriptor.scope !== "conversation")
-      throw new Error("Legacy file panel binding changed without opt-in");
+    if (!descriptor || descriptor.scope !== "project")
+      throw new Error("New file manager must opt into workspace following");
     window.dispatchEvent(
       new CustomEvent("modera:notification-panel", {
-        detail: { id: descriptor.id, sessionId },
+        detail: {
+          id: descriptor.id,
+          sessionId,
+          resource: JSON.stringify({ path: "full.txt" }),
+        },
       }),
     );
   }, records[0].id);
@@ -500,7 +505,7 @@ try {
   assert.equal(
     fileId,
     fileA,
-    "Legacy panel must keep its opening conversation, including on first visits to another project",
+    "File reference panel must keep its opening conversation, including on first visits to another project",
   );
   assert.equal(
     await fileGuest("localStorage.getItem('file-project-test')"),
@@ -517,7 +522,7 @@ try {
   assert.deepEqual(
     await fileGuest("globalThis.__bindingEvents"),
     [],
-    "Catalog and current project changes must not suspend a legacy panel",
+    "Catalog and current project changes must not suspend a file reference panel",
   );
   fileId = fileA;
   assert.equal(await fileGuest("globalThis.__fileMarker"), "retained-file-A");
@@ -544,7 +549,7 @@ try {
     )
     .toBe(false);
   console.log(
-    "Panel lifecycle: cold and cached presentation, isolated storage, legacy conversation binding, catalog recovery, theme and disable passed.",
+    "Panel lifecycle: cold and cached presentation, isolated storage, fixed file reference binding, catalog recovery, theme and disable passed.",
   );
 } finally {
   await app?.close();

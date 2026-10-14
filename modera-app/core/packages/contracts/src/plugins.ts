@@ -51,6 +51,7 @@ export interface PluginManifest {
   readonly agentGuidance?: string;
   /** UI slots allowed during activation; undeclared slots reject the plugin. */
   readonly extensions?: readonly (
+    | "ui.panel"
     | "workbench"
     | "panel"
     | "conversation.before-composer"
@@ -359,6 +360,8 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  readonly uiSlots?: readonly import("./plugin-menu-slots").PluginMenuSlot[];
+  readonly uiMenus?: readonly import("./plugin-menu-slots").PluginMenuContribution[];
   readonly toolHooks?: readonly import("./tool-hooks").ToolHookContribution[];
   /** User-invoked actions shown in the host command palette. */
   readonly commands?: readonly PluginCommandContribution[];
@@ -376,6 +379,15 @@ export interface PluginContributions extends AgentPluginContributions {
 }
 
 export interface PluginCommandContribution {
+  /** Callable commands require a bound plugin surface; they are not palette entries. */
+  readonly surfaceOnly?: boolean;
+  readonly readOnly?: boolean;
+  readonly requiredPermissions?: readonly PluginPermission[];
+  readonly inputSchema?: Readonly<Record<string, unknown>>;
+  run?(
+    input: unknown,
+    execution: PluginCommandExecution,
+  ): Promise<unknown> | unknown;
   /** Opt-in placement in the account menu; disposed with plugin activation. */
   readonly accountMenu?: {
     readonly title: string;
@@ -390,6 +402,15 @@ export interface PluginCommandContribution {
   execute(
     context: Pick<ToolContext, "projectId" | "sessionId" | "signal">,
   ): Promise<void> | void;
+}
+
+/** Created by the host from a validated surface, never from command arguments. */
+export interface PluginCommandExecution {
+  readonly context: ToolContext;
+  readonly request: import("./plugin-ui").PluginUiRequest;
+  readonly commands: {
+    execute(id: string, input: unknown): Promise<unknown>;
+  };
 }
 
 export interface PluginCommandDescriptor {

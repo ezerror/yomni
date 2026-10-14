@@ -8,6 +8,7 @@ import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
 import { ComposerRegistry } from "./composer-registry";
 import { CommandRegistry } from "./command-registry";
+import { MenuSlotRegistry } from "./menu-slot-registry";
 import { OpenerRegistry } from "./opener-registry";
 import { ServiceRegistry, serviceOwner } from "./service-registry";
 import { validateContributionDeclarations } from "./contribution-declarations";
@@ -74,6 +75,8 @@ const hostContextKeys = new Set([
   "runBackground",
 ]);
 const hostContributionKeys = new Set([
+  "uiSlots",
+  "uiMenus",
   "services",
   "settings",
   "openers",
@@ -185,6 +188,10 @@ export class PluginRuntime {
   );
   readonly commands = new CommandRegistry((id, projectId) =>
     this.available(id, projectId),
+  );
+  readonly menuSlots = new MenuSlotRegistry(
+    (owner, projectId) => this.available(owner, projectId),
+    this.commands,
   );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
@@ -785,11 +792,52 @@ export class PluginRuntime {
             controller.signal,
           ),
         );
+      for (const command of contributions?.commands ?? [])
+        if (
+          !(command.requiredPermissions ?? []).every((permission) =>
+            entry.source.manifest.permissions.includes(permission),
+          )
+        )
+          throw new Error("Undeclared command permission");
       if (contributions?.commands)
         entry.disposers.push(
           this.commands.register(id, contributions.commands, controller.signal),
         );
+      if (contributions?.uiSlots?.length || contributions?.uiMenus?.length)
+        entry.disposers.push(
+          this.menuSlots.register(
+            id,
+            contributions.uiSlots ?? [],
+            contributions.uiMenus ?? [],
+          ),
+        );
       for (const ui of contributions?.ui ?? []) {
+        const outputs = new WeakMap<
+          import("@modera/contracts").PluginUiRequest,
+          unknown
+        >();
+        const callable = ui.commands ?? [];
+        if (callable.length) {
+          if (
+            !ui.frontend ||
+            !["panel", "workbench"].includes(ui.slot) ||
+            ui.act ||
+            ui.actions?.length ||
+            new Set(callable).size !== callable.length
+          )
+            throw new Error(
+              "Callable UI requires an isolated surface without legacy actions",
+            );
+          for (const name of callable) {
+            const command = this.commands.bound(id, name);
+            if (
+              !(command.requiredPermissions ?? []).every((permission) =>
+                ui.requiredPermissions.includes(permission),
+              )
+            )
+              throw new Error("Surface lacks command permission");
+          }
+        }
         if (
           ui.hostRenderer &&
           (!Object.hasOwn(
@@ -825,11 +873,46 @@ export class PluginRuntime {
             id,
             {
               ...ui,
+              ...(callable.length
+                ? {
+                    actions: callable,
+                    readOnlyActions: callable.filter(
+                      (name) => this.commands.bound(id, name).readOnly,
+                    ),
+                    act: async (
+                      action: { id: string; value?: string },
+                      context: import("@modera/contracts").ToolContext,
+                      request: import("@modera/contracts").PluginUiRequest,
+                    ) => {
+                      const input: unknown = JSON.parse(action.value ?? "null");
+                      outputs.set(
+                        request,
+                        await this.commands.executeBound(
+                          id,
+                          action.id,
+                          input,
+                          {
+                            ...context,
+                            ...this.uiContextData(context),
+                          },
+                          request,
+                          callable,
+                        ),
+                      );
+                    },
+                  }
+                : {}),
               render: (request, context) =>
-                ui.render(request, {
-                  ...context,
-                  ...this.uiContextData(context),
-                }),
+                outputs.has(request)
+                  ? Promise.resolve({
+                      title: ui.launcher?.title ?? ui.id,
+                      data: { commandResult: outputs.get(request) },
+                      children: [],
+                    })
+                  : ui.render(request, {
+                      ...context,
+                      ...this.uiContextData(context),
+                    }),
               ...(ui.act
                 ? {
                     act: (action, context, request) =>

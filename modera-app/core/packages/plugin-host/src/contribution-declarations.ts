@@ -30,7 +30,10 @@ export function validateContributionDeclarations(
     if (Array.isArray(value) && value.length === 0) continue;
     if (key === "ui") {
       for (const ui of contributions?.ui ?? []) {
-        if (!manifest.extensions?.includes(ui.slot))
+        if (
+          !manifest.extensions?.includes(ui.slot) &&
+          !(ui.slot === "panel" && manifest.extensions?.includes("ui.panel"))
+        )
           throw new Error(
             `Undeclared UI extension: ${ui.slot}; add manifest.extensions`,
           );

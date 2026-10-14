@@ -224,7 +224,14 @@ export function PanelProvider({
                 title,
                 sessionId,
                 frontend: Boolean(descriptor.frontend),
-                ...(descriptor.scope ? { scope: descriptor.scope } : {}),
+                ...(descriptor.scope
+                  ? {
+                      scope:
+                        descriptor.accepts === "file" && resource
+                          ? ("conversation" as const)
+                          : descriptor.scope,
+                    }
+                  : {}),
                 ...(descriptor.stageId ? { stageId: descriptor.stageId } : {}),
                 ...(resource ? { resource } : {}),
               },

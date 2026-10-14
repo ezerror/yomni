@@ -50,7 +50,8 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
       <div>
         {points.length ? (
           points.map((point) => {
-            const [Icon, cn, en] = labels[point];
+            const [Icon, cn, en] =
+              labels[point === "ui.panel" ? "panel" : point];
             return (
               <span key={point}>
                 <Icon size={15} />

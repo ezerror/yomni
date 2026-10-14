@@ -2,6 +2,22 @@ import { describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@modera/plugin-host";
 
 describe("plugin manifest", () => {
+  it("supports the new panel name and refuses duplicate aliases", () => {
+    const base = {
+      apiVersion: 1,
+      id: "example.panel",
+      name: "Panel",
+      version: "1.0.0",
+      main: "index.cjs",
+      permissions: [],
+    };
+    expect(
+      parsePluginManifest({ ...base, extensions: ["ui.panel"] }).extensions,
+    ).toEqual(["ui.panel"]);
+    expect(() =>
+      parsePluginManifest({ ...base, extensions: ["panel", "ui.panel"] }),
+    ).toThrow("extensions");
+  });
   it("accepts a portable settings group and rejects unknown groups", () => {
     const base = {
       apiVersion: 1,

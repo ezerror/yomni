@@ -123,6 +123,27 @@ export interface PluginSurfaceTheme {
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
+  ui: {
+    slots: {
+      /** Mount a menu using bounded business data; tickets freeze the selected target. */
+      items(
+        slot: string,
+        context: Readonly<Record<string, unknown>>,
+      ): Promise<readonly import("./plugin-menu-slots").PluginMenuItem[]>;
+      execute(ticket: string): Promise<unknown>;
+    };
+  };
+  commands: {
+    /** Input and result are data; the host binds owner, workspace and request. */
+    execute<T = unknown>(id: string, input: unknown): Promise<T>;
+  };
+  context: {
+    get(): Promise<PluginFrontendContext>;
+    /** Receives an initial snapshot and later changes; returns cleanup. */
+    subscribe(listener: (context: PluginFrontendContext) => void): () => void;
+    /** Protect this page's unsaved state from idle cache eviction. */
+    retain(retained: boolean): Promise<void>;
+  };
   /** Read-only, host-bound workspace access. Paths are relative; links are not followed. */
   workspace: {
     onChanged(
@@ -224,6 +245,14 @@ export interface PluginFrontendApi {
   setTheme(mode: "system" | "light" | "dark"): Promise<void>;
   snapshot(): Promise<PluginSurfaceSnapshot>;
   action(id: string, value?: string): Promise<PluginSurfaceSnapshot>;
+}
+
+export interface PluginFrontendContext {
+  readonly active: boolean;
+  readonly revision: number;
+  readonly project: { readonly id: string };
+  readonly session: { readonly id: string } | null;
+  readonly workspace: { readonly path: string } | null;
 }
 export interface PluginSurfaceBounds {
   themePluginId?: string | undefined;

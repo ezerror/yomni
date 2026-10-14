@@ -113,6 +113,7 @@ const manifestSchema = z.object({
   extensions: z
     .array(
       z.enum([
+        "ui.panel",
         "panel",
         "workbench",
         "conversation.before-composer",
@@ -128,7 +129,9 @@ const manifestSchema = z.object({
     )
     .max(11)
     .refine(
-      (values) => new Set(values).size === values.length,
+      (values) =>
+        new Set(values.map((value) => (value === "ui.panel" ? "panel" : value)))
+          .size === values.length,
       "Duplicate extension declaration",
     )
     .optional(),
@@ -136,6 +139,8 @@ const manifestSchema = z.object({
     .array(
       z.enum([
         "commands",
+        "uiSlots",
+        "uiMenus",
         "composer",
         "services",
         "openers",
@@ -433,7 +438,7 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       parsed.consumes ||
       parsed.settings ||
       parsed.theme ||
-      parsed.extensions?.some((slot) => slot !== "panel")
+      parsed.extensions?.some((slot) => slot !== "panel" && slot !== "ui.panel")
     )
       throw new Error(
         "Lightweight panels cannot declare backend contributions",
