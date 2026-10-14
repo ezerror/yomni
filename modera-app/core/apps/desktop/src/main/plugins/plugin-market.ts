@@ -44,6 +44,12 @@ const semver = z
   .max(40);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const retiredRepositories = new Set([
+  "modera-ai/plugin-database",
+  "modera-ai/plugin-evolution",
+  "modera-ai/plugin-instructions",
+  "modera-ai/plugin-glass-theme",
+  "modera-ai/plugin-lsp",
+  "modera-ai/plugin-openers",
   "modera-ai/plugin-genshin-theme",
   "modera-ai/plugin-starlight-theme",
 ]);
@@ -809,6 +815,13 @@ export class PluginMarket {
             try {
               entries.push(...(await githubReleaseEntries(repo, this.request)));
             } catch (cause) {
+              // Official repositories can be retired or have no published release.
+              // Keep explicit third-party source failures and transient failures visible.
+              if (
+                repo.startsWith("modera-ai/plugin-") &&
+                /HTTP [()]?(404|410)\b/.test(String(cause))
+              )
+                continue;
               errors.push(`${repo}: ${String(cause)}`);
             }
           }

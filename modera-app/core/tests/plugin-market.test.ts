@@ -204,6 +204,12 @@ it("removes retired experiments from saved sources and authenticated discovery",
   const folder = join(root, "retired-market");
   await mkdir(folder);
   const retired = [
+    "modera-ai/plugin-database",
+    "modera-ai/plugin-evolution",
+    "modera-ai/plugin-instructions",
+    "modera-ai/plugin-glass-theme",
+    "modera-ai/plugin-lsp",
+    "modera-ai/plugin-openers",
     "modera-ai/plugin-genshin-theme",
     "modera-ai/plugin-starlight-theme",
   ];
@@ -245,6 +251,37 @@ it("removes retired experiments from saved sources and authenticated discovery",
       false,
     );
 });
+it.each([
+  ["modera-ai/plugin-missing", 404, false],
+  ["modera-ai/plugin-missing", 410, false],
+  ["modera-ai/plugin-missing", 403, true],
+  ["modera-ai/plugin-missing", 500, true],
+  ["example/plugin-missing", 404, true],
+])(
+  "handles unavailable catalog source %s with HTTP %s",
+  async (repository, status, reportsError) => {
+    const { root, service } = await setup();
+    const request = (async (input: string | URL | Request) =>
+      String(input).includes("search/repositories")
+        ? Response.json({ items: [] })
+        : new Response("unavailable", { status })) as typeof fetch;
+    const market = new PluginMarket(
+      join(root, `missing-${status}-${repository.split("/")[0]}`),
+      service,
+      "0.1.0",
+      false,
+      undefined,
+      request,
+      0,
+    );
+    await market.initialize();
+    await market.configure({ mode: "github", repositories: [repository] });
+    const snapshot = await market.snapshot(true);
+    expect(snapshot.entries).toEqual([]);
+    if (reportsError) expect(snapshot.error).toContain(repository);
+    else expect(snapshot.error).toBeUndefined();
+  },
+);
 it("downloads GitHub binary packages, never executes on install, and detects asset tampering before activation", async () => {
   const { root, market, service, install, update } = await setup();
   update(
