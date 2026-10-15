@@ -827,6 +827,36 @@ it("uninstalls optional development plugins persistently without deleting source
 });
 
 describe("development plugin overrides", () => {
+  it("respects global and project switches across development reloads", async () => {
+    const { service, directory, manifest, registry } = await setup(
+      "scoped",
+      true,
+    );
+    const source = await localPluginSource(directory);
+    const effective = (project: string) =>
+      service
+        .list(project)
+        .plugins.find((item) => item.manifest.id === manifest.id)
+        ?.effectiveEnabled;
+    try {
+      await service.deployDevelopment("client", [source]);
+      expect(effective("one")).toBe(true);
+      await service.setEnabled(manifest.id, "one", false);
+      expect(effective("one")).toBe(false);
+      expect(effective("two")).toBe(true);
+      await service.setEnabled(manifest.id, null, false);
+      expect(effective("two")).toBe(false);
+      expect(registry.entries()).toEqual([]);
+      await service.deployDevelopment("client", [source]);
+      expect(effective("one")).toBe(false);
+      expect(effective("two")).toBe(false);
+      await service.setEnabled(manifest.id, null, true);
+      expect(effective("two")).toBe(true);
+      expect(effective("one")).toBe(false);
+    } finally {
+      await service.close();
+    }
+  });
   it("rejects development injection by default", async () => {
     const { service, directory } = await setup();
     try {

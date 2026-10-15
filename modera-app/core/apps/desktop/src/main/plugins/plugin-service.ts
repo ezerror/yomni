@@ -1638,8 +1638,8 @@ export class PluginService {
       };
     });
     if (this.development.size)
-      withConfig.push({
-        level: "overlay",
+      withConfig.unshift({
+        level: "default",
         path: "development bridge",
         document: {
           version: 1,
@@ -1972,7 +1972,10 @@ export class PluginService {
           const state = this.list(
             this.options.projects?.()[0]?.id ?? "",
           ).plugins.find((item) => item.manifest.id === source.manifest.id);
-          if (state?.state !== "active")
+          const requested = [...this.snapshot.values()].some((scope) =>
+            requestedPlugins(scope).has(source.manifest.id),
+          );
+          if (requested && state?.state !== "active")
             throw new Error(
               `Development activation failed: ${source.manifest.id}: ${state?.error ?? state?.issues?.join("; ") ?? state?.state}`,
             );
