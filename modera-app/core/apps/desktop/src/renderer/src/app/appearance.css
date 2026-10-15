@@ -139,7 +139,12 @@
     visibility 0s 160ms;
 }
 .desktop-appearance .shell > .mu-chat-app-sidebar {
+  display: block;
   transition: width 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.desktop-appearance .shell .mu-chat-navigation-toggle,
+.desktop-appearance .shell .mu-chat-navigation-close {
+  display: none;
 }
 .desktop-appearance:not(.theme-plugin-active) {
   --navigation-sidebar-surface: color-mix(

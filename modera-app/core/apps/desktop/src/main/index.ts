@@ -188,7 +188,7 @@ function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: Math.min(1400, width),
     height: Math.min(900, height),
-    minWidth: 880,
+    minWidth: 560,
     minHeight: 600,
     show: false,
     backgroundColor: "#edf1f6",

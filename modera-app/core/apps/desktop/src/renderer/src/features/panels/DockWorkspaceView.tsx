@@ -38,8 +38,13 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const [requestedExpanded, setExpanded] = useState<DockRegion | null>(null);
   const expanded = visibleExpandedRegion(panels.layout, requestedExpanded);
   useEffect(() => {
-    if (requestedExpanded && !expanded) setExpanded(null);
-  }, [requestedExpanded, expanded]);
+    if (
+      requestedExpanded &&
+      !expanded &&
+      !(requestedExpanded === "right" && panels.rightAutoHidden)
+    )
+      setExpanded(null);
+  }, [requestedExpanded, expanded, panels.rightAutoHidden]);
   const [resizing, setResizing] = useState<DockRegion | null>(null);
   const [rightDragWidth, setRightDragWidth] = useState<number | null>(null);
   useEffect(() => {

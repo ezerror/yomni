@@ -19,6 +19,11 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { projectLabel } from "../features/projects/project-label";
 import { useTranslation } from "react-i18next";
 import { PanelProvider } from "../features/panels/PanelProvider";
+import { useStableEvent } from "../features/chat/useStableEvent";
+import {
+  SIDEBAR_COLLAPSE_WIDTH,
+  useResponsivePanelVisibility,
+} from "../features/panels/useResponsivePanelVisibility";
 import { PanelDock } from "../features/panels/PanelDock";
 import {
   LEFT_SIDEBAR_MIN_WIDTH,
@@ -491,7 +496,8 @@ function ProjectApp({
     sessionId: string;
     key: number;
   }>();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarManuallyCollapsed, setSidebarManuallyCollapsed] =
+    useState(false);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     leftSidebarWidth(
@@ -511,6 +517,19 @@ function ProjectApp({
     return () => observer.disconnect();
   }, []);
   const visibleSidebarWidth = leftSidebarWidth(sidebarWidth, shellWidth);
+  const sidebarVisibility = useResponsivePanelVisibility(
+    !sidebarManuallyCollapsed,
+    shellWidth <= SIDEBAR_COLLAPSE_WIDTH,
+  );
+  const sidebarCollapsed = !sidebarVisibility.visible;
+  const setSidebarCollapsed = useStableEvent(
+    (value: boolean | ((current: boolean) => boolean)) => {
+      const collapsed =
+        typeof value === "function" ? value(sidebarCollapsed) : value;
+      setSidebarManuallyCollapsed(collapsed);
+      if (!collapsed) sidebarVisibility.reveal();
+    },
+  );
   useEffect(() => {
     localStorage.setItem("modera.sidebar.width", String(sidebarWidth));
   }, [sidebarWidth]);
@@ -903,7 +922,11 @@ function ProjectApp({
               return true;
             }}
           >
-            <PanelProvider ensureSession={conversations.ensureSession}>
+            <PanelProvider
+              ensureSession={conversations.ensureSession}
+              shellWidth={shellWidth}
+              sidebarVisible={sidebarVisible}
+            >
               <CommandPalette
                 projectIds={[
                   ...projectItems.map((item) => item.id),

@@ -10,6 +10,11 @@ import {
   type ContextType,
 } from "react";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import {
+  RIGHT_PANEL_COLLAPSE_WIDTH,
+  SIDEBAR_COLLAPSE_WIDTH,
+  useResponsivePanelVisibility,
+} from "./useResponsivePanelVisibility";
 import { keysToClose } from "./panel-tab-operations";
 import {
   closeTabs,
@@ -18,6 +23,7 @@ import {
   moveTabToRegion,
   openTab,
   paneForTab,
+  regionForPane,
   resizeSplit,
   selectTab,
   showRegion,
@@ -45,6 +51,7 @@ const Context = createContext({
   layout: initialDockLayout(),
   active: "",
   visible: false,
+  rightAutoHidden: false,
   toggle: () => {},
   showLauncher: () => {},
   select: (_key: string) => {},
@@ -65,9 +72,13 @@ export const usePanels = () => useContext(Context);
 export function PanelProvider({
   children,
   ensureSession,
+  shellWidth = Infinity,
+  sidebarVisible = true,
 }: {
   ensureSession: () => Promise<void>;
   children: React.ReactNode;
+  shellWidth?: number;
+  sidebarVisible?: boolean;
 }): React.JSX.Element {
   const { descriptors, sessionId } = usePluginUi();
   const pending = useRef<
@@ -76,7 +87,25 @@ export function PanelProvider({
   >(undefined);
   const [launchError, setLaunchError] = useState("");
   const [tabs, setTabs] = useState<PanelTab[]>([]);
-  const [layout, setLayout] = useState(initialDockLayout);
+  const [preferredLayout, setLayout] = useState(initialDockLayout);
+  const { visible: rightVisible, reveal: revealRight } =
+    useResponsivePanelVisibility(
+      preferredLayout.visible.right,
+      shellWidth <= SIDEBAR_COLLAPSE_WIDTH ||
+        (sidebarVisible && shellWidth <= RIGHT_PANEL_COLLAPSE_WIDTH),
+    );
+  const layout = useMemo(
+    () => ({
+      ...preferredLayout,
+      visible: { ...preferredLayout.visible, right: rightVisible },
+    }),
+    [preferredLayout, rightVisible],
+  );
+  const revealTab = useStableEvent((key: string) => {
+    const pane = paneForTab(preferredLayout, key);
+    if (!pane || regionForPane(preferredLayout, pane) === "right")
+      revealRight();
+  });
   useEffect(() => {
     let alive = true;
     const handler = (event: Event) => {
@@ -112,6 +141,7 @@ export function PanelProvider({
                   },
                 ],
           );
+          revealRight();
           setLayout((current) =>
             moveTabToRegion(openTab(current, key), key, "right"),
           );
@@ -147,6 +177,7 @@ export function PanelProvider({
               },
             ],
       );
+      revealRight();
       setLayout((current) =>
         moveTabToRegion(openTab(current, key), key, "right"),
       );
@@ -237,6 +268,7 @@ export function PanelProvider({
               },
             ],
       );
+      revealTab(key);
       setLayout((current) => openTab(current, key));
     },
   );
@@ -333,22 +365,38 @@ export function PanelProvider({
       tabs: available,
       layout,
       visible: layout.visible.right || layout.visible.bottom,
-      toggle: () =>
+      rightAutoHidden: preferredLayout.visible.right && !rightVisible,
+      toggle: () => {
+        revealRight();
         setLayout((current) => ({
           ...current,
-          visible: { ...current.visible, right: !current.visible.right },
-        })),
-      toggleRegion: (region) =>
+          visible: { ...current.visible, right: !rightVisible },
+        }));
+      },
+      toggleRegion: (region) => {
+        if (region === "right") revealRight();
         setLayout((current) => ({
           ...current,
-          visible: { ...current.visible, [region]: !current.visible[region] },
-        })),
-      showRegion: (region) =>
-        setLayout((current) => showRegion(current, region)),
-      focusPane: (pane) => setLayout((current) => focusPane(current, pane)),
-      showLauncher: () => setLayout((current) => showRegion(current, "right")),
+          visible: { ...current.visible, [region]: !layout.visible[region] },
+        }));
+      },
+      showRegion: (region) => {
+        if (region === "right") revealRight();
+        setLayout((current) => showRegion(current, region));
+      },
+      focusPane: (pane) => {
+        if (regionForPane(layout, pane) === "right") revealRight();
+        setLayout((current) => focusPane(current, pane));
+      },
+      showLauncher: () => {
+        revealRight();
+        setLayout((current) => showRegion(current, "right"));
+      },
       active: layout.activeTabs[layout.focusedPane] ?? "",
-      select: (key) => setLayout((current) => selectTab(current, key)),
+      select: (key) => {
+        revealTab(key);
+        setLayout((current) => selectTab(current, key));
+      },
       open,
       openPlan: (messageId, title, content) => {
         if (!sessionId) return;
@@ -372,6 +420,7 @@ export function PanelProvider({
                 },
               ],
         );
+        revealRight();
         setLayout((current) =>
           moveTabToRegion(openTab(current, key), key, "right"),
         );
@@ -382,8 +431,10 @@ export function PanelProvider({
         if (pane)
           closeKeys(keysToClose(layout.paneTabs[pane] ?? [], key, side));
       },
-      moveToRegion: (key, region) =>
-        setLayout((current) => moveTabToRegion(current, key, region)),
+      moveToRegion: (key, region) => {
+        if (region === "right") revealRight();
+        setLayout((current) => moveTabToRegion(current, key, region));
+      },
       split: (key, axis) =>
         setLayout((current) =>
           splitTab(current, key, axis, crypto.randomUUID()),
@@ -412,6 +463,10 @@ export function PanelProvider({
       setStageTarget,
       available,
       layout,
+      rightVisible,
+      preferredLayout.visible.right,
+      revealRight,
+      revealTab,
       open,
       closeKeys,
       descriptors,

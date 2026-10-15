@@ -60,7 +60,7 @@
 }
 body {
   margin: 0;
-  min-width: 880px;
+  min-width: 0;
   height: 100vh;
   overflow: hidden;
   font-weight: 400;
