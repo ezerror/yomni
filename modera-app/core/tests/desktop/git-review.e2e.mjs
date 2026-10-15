@@ -83,7 +83,7 @@ try {
   for (const id of [
     "modera.default-agent",
     "modera.git",
-    "modera.file-manager",
+    "pal.file-manager",
   ]) {
     await page.evaluate(
       async ({ id, projectId }) => {

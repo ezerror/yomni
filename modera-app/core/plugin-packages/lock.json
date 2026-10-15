@@ -38,18 +38,6 @@
       }
     },
     {
-      "id": "modera.file-manager",
-      "version": "0.3.3",
-      "directory": "file-manager",
-      "package": "modera.file-manager-0.3.3-e38fc2e9e209.moderax",
-      "sha256": "e38fc2e9e2099a9d9ecca2f3fb1e4357eb4e5e0e3f1ee051d8a84c5c73501ede",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "ef20d63a8e1e6d34ba31fcbfe2a7ccaf96554a42",
-        "dirty": false
-      }
-    },
-    {
       "id": "modera.filesystem",
       "version": "0.4.2",
       "directory": "filesystem",
@@ -226,6 +214,18 @@
       "source": {
         "repository": "https://github.com/modera-ai/plugin-websearch.git",
         "commit": "0f6d46a5a9505eb8717b72fd85298e106a8fb1e5",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.file-manager",
+      "version": "0.3.3",
+      "directory": "file-manager",
+      "package": "pal.file-manager-0.3.3-b1662b348c28.moderax",
+      "sha256": "b1662b348c28b619fe8205e9ac7c082ab77477c720453947e25251e0f1ea8e03",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-file-manager.git",
+        "commit": "c46d62041f240ed1bba0f3799ba6bb08f1d95aa2",
         "dirty": false
       }
     }

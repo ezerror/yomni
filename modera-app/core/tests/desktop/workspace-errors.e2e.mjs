@@ -60,7 +60,7 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const id of ["modera.file-manager", "modera.terminal"]) {
+    for (const id of ["pal.file-manager", "modera.terminal"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const result = await window.modera.plugins.setEnabled(

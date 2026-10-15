@@ -81,7 +81,7 @@ for (const id of projects) {
   await writeFile(join(data, id, "same.txt"), id === "default" ? "A" : "B");
 }
 const bundled = await prepareBundledPlugins(
-  ["modera.file-manager", "modera.filesystem"],
+  ["pal.file-manager", "modera.filesystem"],
   join(data, "bundled-cache"),
 );
 for (const name of ["file-manager", "filesystem"]) {
@@ -111,10 +111,10 @@ await writeFile(
 await writeFile(
   join(data, "plugins/review/index.cjs"),
   `exports.activate = async () => ({
-  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["workspace.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.commands.execute("modera.file-manager.read", {path: input.relativePath})).result.content }) }],
+  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["workspace.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.commands.execute("pal.file-manager.read", {path: input.relativePath})).result.content }) }],
   slotContributions: [
     {id:"example.review-fixture.isolated-item",target:{slot:"example.slot-demo.menu",version:1},commands:["example.review-fixture.inspect"],content:{title:"检查隔离页面文件",command:"example.review-fixture.inspect",input:{relativePath:{from:"context",path:"file.relativePath"}}}},
-    ...Array.from({ length: 55 }, (_, i) => ({ id: "example.review-fixture.item" + String(i).padStart(2,"0"), target: {slot: "modera.file-manager.ui.file.menu", version: 1}, commands: ["example.review-fixture.inspect"], content: {title: "检查文件 " + i, command: "example.review-fixture.inspect", input: {relativePath: {from: "context", path: "file.relativePath"}}} })),
+    ...Array.from({ length: 55 }, (_, i) => ({ id: "example.review-fixture.item" + String(i).padStart(2,"0"), target: {slot: "pal.file-manager.ui.file.menu", version: 1}, commands: ["example.review-fixture.inspect"], content: {title: "检查文件 " + i, command: "example.review-fixture.inspect", input: {relativePath: {from: "context", path: "file.relativePath"}}} })),
     {id: "example.review-fixture.ball", target: {slot: "example.slot-demo.widgets", version: 1}, commands: ["example.review-fixture.inspect"], content: {component: {module: "floating", export: "default"}, props: {api: "cannot override host api"}}},
     {id: "example.review-fixture.bad", target: {slot: "example.slot-demo.widgets", version: 1}, content: {component: {module: "bad", export: "default"}, props: {}}},
   ]
@@ -190,7 +190,7 @@ await writeFile(
 );
 await writeFile(
   join(data, "plugins/fs-preview/ui/panel.js"),
-  'window.readFs=(input)=>window.moderaPlugin.commands.execute("fs.read",input);window.writeFs=(input)=>window.moderaPlugin.commands.execute("fs.write",input);window.moderaPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
+  'window.readFs=(input)=>window.palPlugin.commands.execute("fs.read",input);window.writeFs=(input)=>window.palPlugin.commands.execute("fs.write",input);window.palPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
 );
 const reactExports = Object.keys(require("react")).filter(
   (key) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) && key !== "default",
@@ -294,7 +294,7 @@ try {
   console.log("Account ready");
   await page.evaluate(async () => {
     for (const id of [
-      "modera.file-manager",
+      "pal.file-manager",
       "modera.filesystem",
       "example.review-fixture",
       "example.slot-demo",
@@ -402,7 +402,7 @@ try {
   const result = await page.evaluate(
     async ({ sessionId, directory }) => {
       const request = {
-        id: "modera.file-manager.panel",
+        id: "pal.file-manager.panel",
         sessionId,
         locale: "en",
         resource: JSON.stringify({ path: directory }),
@@ -411,14 +411,14 @@ try {
       const listing = await window.modera.plugins.hostPanelCall(
         opened.token,
         "command",
-        { id: "modera.file-manager.list", input: { path: "" } },
+        { id: "pal.file-manager.list", input: { path: "" } },
       );
       const mounted = await window.modera.plugins.hostPanelCall(
         opened.token,
         "slots",
         {
           operation: "mount",
-          slot: "modera.file-manager.ui.file.menu",
+          slot: "pal.file-manager.ui.file.menu",
           context: { file: { relativePath: "same.txt" } },
         },
       );
@@ -437,7 +437,7 @@ try {
       let rejected = false;
       try {
         await window.modera.plugins.hostPanelCall(opened.token, "command", {
-          id: "modera.file-manager.read",
+          id: "pal.file-manager.read",
           input: { path: "same.txt" },
         });
       } catch {
@@ -490,17 +490,17 @@ try {
     path: "artifacts/desktop/file-manager-host/host.png",
   });
   await page.evaluate(() =>
-    window.modera.plugins.setEnabled("modera.file-manager", null, false),
+    window.modera.plugins.setEnabled("pal.file-manager", null, false),
   );
   await expect(page.locator("[data-host-plugin-panel]")).toHaveCount(0);
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.file-manager",
+      "pal.file-manager",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.file-manager",
+      "pal.file-manager",
       null,
       true,
       ticket.value.token,

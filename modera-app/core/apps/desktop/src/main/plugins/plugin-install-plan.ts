@@ -78,7 +78,7 @@ export function resolveInstallPlan(
         (current.bundled &&
           current.granted &&
           entry.repository ===
-            `modera-ai/plugin-${id.replace(/^modera\./, "")}`));
+            `modera-ai/plugin-${id.replace(/^(?:modera|pal)\./, "")}`));
     const item: PluginInstallPlanItem = {
       manifest,
       action: reuse ? "reuse" : current ? "update" : "install",

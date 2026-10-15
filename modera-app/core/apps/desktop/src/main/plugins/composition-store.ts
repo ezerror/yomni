@@ -34,6 +34,25 @@ export function editCompositionLayer(
         );
       if (!document.has("version")) document.set("version", 1);
       const before = document.toJS();
+      // Persist the alias on the next edit, so clearing a new override cannot
+      // accidentally uncover an old override again.
+      for (const [name, profile] of Object.entries(
+        parseCompositionDocument(before).profiles ?? {},
+      )) {
+        const entries = profile.plugins;
+        if (!entries?.["modera.file-manager"]) continue;
+        const old = entries["modera.file-manager"];
+        const current = entries["pal.file-manager"];
+        document.setIn(
+          ["profiles", name, "plugins", "pal.file-manager"],
+          document.createNode({
+            ...old,
+            ...current,
+            config: { ...old.config, ...current?.config },
+          }),
+        );
+        document.deleteIn(["profiles", name, "plugins", "modera.file-manager"]);
+      }
       await edit(document);
       parseCompositionDocument(document.toJS());
       if (isDeepStrictEqual(before, document.toJS())) return;
@@ -87,7 +106,24 @@ async function readLayer(
     return { level, path, error: describe(cause) };
   }
   try {
-    return { level, path, document: parseCompositionDocument(parse(raw)) };
+    const document = parseCompositionDocument(parse(raw));
+    // Compatibility only: preserve old enablement/configuration, never permission grants.
+    // Remove after user composition files have migrated to the PAL identity.
+    for (const profile of Object.values(document.profiles ?? {})) {
+      const plugins = profile.plugins;
+      if (plugins?.["modera.file-manager"]) {
+        plugins["pal.file-manager"] = {
+          ...plugins["modera.file-manager"],
+          ...plugins["pal.file-manager"],
+          config: {
+            ...plugins["modera.file-manager"].config,
+            ...plugins["pal.file-manager"]?.config,
+          },
+        };
+        delete plugins["modera.file-manager"];
+      }
+    }
+    return { level, path, document };
   } catch (cause) {
     return { level, path, error: describe(cause) };
   }

@@ -19,7 +19,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
     packages,
     join(packages, "../../artifacts/bundled-plugins"),
     "0.1.2",
-    ["modera.file-manager"],
+    ["pal.file-manager"],
   );
   const plugin = createRequire(import.meta.url)(
     join(unpacked, "file-manager/dist/index.cjs"),
@@ -31,7 +31,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
     await writeFile(join(root, "nested", "a.txt"), "intended file");
     await writeFile(join(root, "nested", "nested", "a.txt"), "different file");
     const contributions = await plugin.activate({
-      pluginId: "modera.file-manager",
+      pluginId: "pal.file-manager",
       signal: lifetime.signal,
     } as Parameters<PluginModule["activate"]>[0]);
     if (!contributions?.commands) throw new Error("Missing file commands");
@@ -46,7 +46,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
       permissions: new PermissionRegistry(),
     } as PluginRuntime);
     registry.register(
-      "modera.file-manager",
+      "pal.file-manager",
       contributions.commands,
       lifetime.signal,
     );
@@ -60,7 +60,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
           requiredPermissions: ["workspace.read"],
           inputSchema: { type: "object" },
           run: (input, execution) =>
-            execution.commands.execute("modera.file-manager.read", input),
+            execution.commands.execute("pal.file-manager.read", input),
         },
       ],
       lifetime.signal,
@@ -73,7 +73,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
       signal: lifetime.signal,
     };
     const request = {
-      id: "modera.file-manager.panel",
+      id: "pal.file-manager.panel",
       sessionId: "s",
       locale: "en",
       resource: JSON.stringify({ path: "nested" }),
@@ -81,12 +81,12 @@ it("preserves file-manager resource previews but never reapplies them to a cross
     // A local panel still reads relative to its directory reference.
     expect(
       await registry.executeBound(
-        "modera.file-manager",
-        "modera.file-manager.read",
+        "pal.file-manager",
+        "pal.file-manager.read",
         { path: "a.txt" },
         context,
         request,
-        ["modera.file-manager.read"],
+        ["pal.file-manager.read"],
       ),
     ).toMatchObject({
       root: join(root, "nested"),
@@ -128,7 +128,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
           commands: {
             execute: (id, input) =>
               registry.executeBound(
-                "modera.file-manager",
+                "pal.file-manager",
                 id,
                 input,
                 { ...context, workspacePath: join(root, "nested") },

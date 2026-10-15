@@ -25,7 +25,7 @@ const official = JSON.parse(
 );
 for (const id of Object.keys(config.profiles.default.plugins)) {
   if (id === "modera.find-skills") continue;
-  const directory = id.replace(/^modera\./, "");
+  const directory = id.replace(/^(?:modera|pal)\./, "");
   const metadata = JSON.parse(
     await readFile(
       join(

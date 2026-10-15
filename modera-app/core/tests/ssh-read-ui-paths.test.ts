@@ -99,7 +99,7 @@ it("built file browser passes IPC, service and registry without project probes o
       {} as never,
     );
     const request = {
-      id: "modera.file-manager.panel",
+      id: "pal.file-manager.panel",
       sessionId: "11111111-1111-4111-8111-111111111111",
       locale: "en",
     };
@@ -108,7 +108,7 @@ it("built file browser passes IPC, service and registry without project probes o
     const expanded = await requestUi({
       ...request,
       action: {
-        id: "modera.file-manager.list",
+        id: "pal.file-manager.list",
         value: JSON.stringify({ path: "folder" }),
       },
     });
@@ -124,7 +124,7 @@ it("built file browser passes IPC, service and registry without project probes o
     const nested = await requestUi({
       ...request,
       action: {
-        id: "modera.file-manager.list",
+        id: "pal.file-manager.list",
         value: '{"path":"folder/nested"}',
       },
     });
@@ -139,19 +139,19 @@ it("built file browser passes IPC, service and registry without project probes o
     expect(notify).not.toHaveBeenCalled();
     await requestUi({
       ...request,
-      action: { id: "modera.file-manager.list", value: '{"path":""}' },
+      action: { id: "pal.file-manager.list", value: '{"path":""}' },
     });
     expect(notify).not.toHaveBeenCalled();
     await requestUi({
       ...request,
       action: {
-        id: "modera.file-manager.create",
+        id: "pal.file-manager.create",
         value: '{"path":"new.txt","kind":"file"}',
       },
     });
     expect(notify).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith({
-      owner: "modera.file-manager",
+      owner: "pal.file-manager",
       sessionId: request.sessionId,
     });
   } finally {

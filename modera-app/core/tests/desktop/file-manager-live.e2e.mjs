@@ -79,12 +79,12 @@ try {
   }
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.file-manager",
+      "pal.file-manager",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.file-manager",
+      "pal.file-manager",
       null,
       true,
       ticket.value.token,
@@ -126,7 +126,7 @@ try {
           w.getURL().includes("plugin") && w.getURL().endsWith("index.html"),
       );
     await wc.executeJavaScript(
-      `window.moderaPlugin.commands.execute('modera.file-manager.list', {path:''})`,
+      `window.palPlugin.commands.execute('pal.file-manager.list', {path:''})`,
     );
     const point = await wc.executeJavaScript(
       `new Promise((resolve,reject)=>{setTimeout(()=>reject(new Error("Missing file row")),5000);const tick=()=>{const row=document.querySelector('.tree-row .mu-menu-trigger');if(!row){setTimeout(tick,100);return;}const r=row.getBoundingClientRect();resolve({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)});};tick();})`,

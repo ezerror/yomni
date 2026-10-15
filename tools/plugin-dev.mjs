@@ -16,7 +16,7 @@ import {
 } from "./dev-user-directory.mjs";
 
 export function resolvePlugin(plugin, host) {
-  const name = plugin.replace(/^modera\./, "").replace(/^plugin-/, "");
+  const name = plugin.replace(/^(?:modera|pal)\./, "").replace(/^plugin-/, "");
   const candidates = [
     resolve(plugin),
     join(dirname(host), "plugins", `plugin-${name}`),

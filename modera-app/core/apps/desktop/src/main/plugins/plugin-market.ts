@@ -913,7 +913,7 @@ export class PluginMarket {
       const expected =
         current.repository ??
         (current.bundled
-          ? `modera-ai/plugin-${current.manifest.id.replace(/^modera\./, "")}`
+          ? `modera-ai/plugin-${current.manifest.id.replace(/^(?:modera|pal)\./, "")}`
           : undefined);
       if (!entry.repository || entry.repository !== expected) continue;
       if (
@@ -1052,7 +1052,7 @@ export class PluginMarket {
         const expected =
           current.repository ??
           (current.bundled
-            ? `modera-ai/plugin-${current.manifest.id.replace(/^modera\./, "")}`
+            ? `modera-ai/plugin-${current.manifest.id.replace(/^(?:modera|pal)\./, "")}`
             : undefined);
         if (
           !expected ||

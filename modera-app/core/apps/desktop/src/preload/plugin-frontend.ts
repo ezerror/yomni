@@ -214,6 +214,7 @@ const api: PluginFrontendApi = {
     }),
 };
 contextBridge.exposeInMainWorld("moderaPlugin", api);
+contextBridge.exposeInMainWorld("palPlugin", api);
 ipcRenderer.on("frontend:ping", () => ipcRenderer.send("frontend:pong"));
 window.addEventListener(
   "pointerdown",

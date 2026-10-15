@@ -208,3 +208,26 @@ test("plugin screenshots and generated caches do not restart development", () =>
   for (const name of ["plugin.json", "src/index.ts", "ui/host.css"])
     assert.equal(isPluginSourceChange(name), true, name);
 });
+
+test("PAL file-manager identity resolves to its independent repository", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-dev-test-"));
+  try {
+    const host = join(root, "modera");
+    const plugin = join(root, "plugins/plugin-file-manager");
+    await mkdir(plugin, { recursive: true });
+    await writeFile(
+      join(plugin, "plugin.json"),
+      JSON.stringify({ id: "pal.file-manager" }),
+    );
+    assert.deepEqual(
+      await startPluginDev("pal.file-manager", host, { dryRun: true }),
+      {
+        host,
+        directory: plugin,
+        id: "pal.file-manager",
+      },
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

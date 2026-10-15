@@ -2,10 +2,13 @@ import { cp, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve, dirname, join } from "node:path";
+import { stagePalDevkit } from "./stage-pal-devkit.mjs";
 const target = process.argv[2];
 if (!target)
   throw new Error("Usage: npm run sync:devkit -- <plugin-repository>");
 const vendor = resolve(target, "vendor");
+const pal = process.argv.includes("--pal");
+const brand = pal ? "pal" : "modera";
 const npmCandidate = process.env.npm_execpath;
 const npm =
   npmCandidate && existsSync(npmCandidate)
@@ -19,20 +22,33 @@ const run = (args) =>
   });
 run(["run", "build:devkit"]);
 await mkdir("release/devkit", { recursive: true });
-run([
-  "pack",
-  "./core/packages/contracts",
-  "./core/packages/plugin-sdk",
-  "./core/packages/plugin-build",
-  "--pack-destination",
-  "release/devkit",
-  "--silent",
-]);
+const packages = pal
+  ? await stagePalDevkit(
+      [
+        resolve("core/packages/contracts"),
+        resolve("core/packages/plugin-sdk"),
+        resolve("core/packages/plugin-build"),
+        resolve("../modera-ui"),
+      ],
+      resolve("release/brand-packages"),
+    )
+  : [
+      "./core/packages/contracts",
+      "./core/packages/plugin-sdk",
+      "./core/packages/plugin-build",
+    ];
+run(["pack", ...packages, "--pack-destination", "release/devkit", "--silent"]);
 await mkdir(vendor, { recursive: true });
-for (const name of ["contracts", "plugin-sdk", "plugin-build"])
+const names = [
+  "contracts",
+  "plugin-sdk",
+  "plugin-build",
+  ...(pal ? ["ui"] : []),
+];
+for (const name of names)
   await cp(
-    `release/devkit/modera-${name}-0.1.0.tgz`,
-    join(vendor, `modera-${name}-0.1.0.tgz`),
+    `release/devkit/${brand}-${name}-0.1.0.tgz`,
+    join(vendor, `${brand}-${name}-0.1.0.tgz`),
   );
 // Explicit tarball arguments refresh integrity even when an unpublished SDK keeps its version.
 execFileSync(
@@ -41,9 +57,7 @@ execFileSync(
     npm,
     "install",
     "--save-dev",
-    ...["contracts", "plugin-sdk", "plugin-build"].map(
-      (name) => `./vendor/modera-${name}-0.1.0.tgz`,
-    ),
+    ...names.map((name) => `./vendor/${brand}-${name}-0.1.0.tgz`),
     "--ignore-scripts",
     "--no-audit",
     "--no-fund",

@@ -2377,7 +2377,7 @@ export class PluginService {
           previous.package.repository === record.repository
         : previousOrigin === "bundled" &&
           record.repository ===
-            `modera-ai/plugin-${id.replace(/^modera\./, "")}`);
+            `modera-ai/plugin-${id.replace(/^(?:modera|pal)\./, "")}`);
     if (
       previous?.package?.repository &&
       record.source !== "local" &&

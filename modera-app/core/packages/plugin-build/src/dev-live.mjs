@@ -174,7 +174,7 @@ export async function startPluginDev(directory, host) {
           const sibling = resolve(
             directory,
             "..",
-            `plugin-${dep.id.replace(/^modera\./, "")}`,
+            `plugin-${dep.id.replace(/^(?:modera|pal)\./, "")}`,
           );
           const declared = JSON.parse(
             await readFile(join(sibling, "plugin.json"), "utf8"),

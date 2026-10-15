@@ -22,7 +22,7 @@
       "repository": "modera-ai/plugin-evolution"
     },
     {
-      "id": "modera.file-manager",
+      "id": "pal.file-manager",
       "directory": "file-manager",
       "repository": "modera-ai/plugin-file-manager"
     },

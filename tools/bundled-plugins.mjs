@@ -56,8 +56,8 @@ export async function syncBundledPlugin(directory, source) {
   const manifest = JSON.parse(
     await readFile(join(directory, "plugin.json"), "utf8"),
   );
-  const name = manifest.id.replace(/^modera\./, "");
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || !/^modera\./.test(manifest.id))
+  const name = manifest.id.replace(/^(?:modera|pal)\./, "");
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || !/^(?:modera|pal)\./.test(manifest.id))
     throw new Error("Invalid bundled plugin identity");
   const roots = new Set([
     "plugin.json",
@@ -127,7 +127,9 @@ export async function syncBundledPlugin(directory, source) {
       if (error.code !== "ENOENT") throw error;
       return { format: 1, plugins: [] };
     });
-  const old = lock.plugins.find((item) => item.id === manifest.id);
+  const replaces = (item) => item.id === manifest.id ||
+    (manifest.id === "pal.file-manager" && item.id === "modera.file-manager");
+  const old = lock.plugins.find(replaces);
   const entry = {
     id: manifest.id,
     version: manifest.version,
@@ -139,7 +141,7 @@ export async function syncBundledPlugin(directory, source) {
   const next = {
     format: 1,
     plugins: [
-      ...lock.plugins.filter((item) => item.id !== manifest.id),
+      ...lock.plugins.filter((item) => !replaces(item)),
       entry,
     ].sort((a, b) => a.id.localeCompare(b.id)),
   };

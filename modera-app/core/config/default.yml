@@ -14,7 +14,7 @@ profiles:
     plugins:
       modera.default-agent: { enabled: true }
       modera.interaction: { enabled: true }
-      modera.file-manager: { enabled: true }
+      pal.file-manager: { enabled: true }
       modera.filesystem: { enabled: true }
       modera.terminal: { enabled: true }
       modera.search: { enabled: true }
