@@ -1,0 +1,46 @@
+.pal-public-tasks {
+  position: fixed;
+  right: 16px;
+  bottom: 12px;
+  z-index: 500;
+}
+.pal-public-tasks > button,
+.pal-public-tasks > dialog {
+  background: var(--surface, var(--mu-card, #fff));
+  color: var(--text, var(--mu-ink, #333));
+  border: 1px solid var(--border, #8886);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.pal-public-tasks > dialog {
+  position: absolute;
+  top: auto;
+  left: auto;
+  margin: 0;
+  bottom: 40px;
+  right: 0;
+  width: min(440px, calc(100vw - 48px));
+  max-height: 65vh;
+  overflow: auto;
+  box-shadow: 0 8px 32px #0002;
+}
+.pal-public-tasks header {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 8px;
+}
+.pal-public-tasks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px;
+  font-size: 12px;
+}
+.pal-public-tasks select {
+  max-width: 150px;
+  color: inherit;
+  background: inherit;
+}
+.pal-public-tasks > button {
+  cursor: pointer;
+}

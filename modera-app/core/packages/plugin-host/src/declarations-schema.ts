@@ -73,6 +73,23 @@ export const declarationsSchema = z
       .optional(),
     consumes: z
       .object({
+        host: z
+          .array(
+            z
+              .object({
+                id: z.enum([
+                  "pal.toast",
+                  "pal.message",
+                  "pal.dialog",
+                  "pal.picker",
+                  "pal.tasks",
+                ]),
+                reason: z.string().min(1).max(1000),
+              })
+              .strict(),
+          )
+          .max(5)
+          .optional(),
         commands: z
           .array(
             z

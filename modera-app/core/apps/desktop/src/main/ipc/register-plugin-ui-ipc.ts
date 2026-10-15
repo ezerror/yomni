@@ -701,7 +701,14 @@ export function registerPluginUiIpc(
     const { token, operation, input } = z
       .object({
         token: z.string().uuid(),
-        operation: z.enum(["command", "slots", "suspend", "resume", "close"]),
+        operation: z.enum([
+          "command",
+          "slots",
+          "public",
+          "suspend",
+          "resume",
+          "close",
+        ]),
         input: z.unknown().optional(),
       })
       .strict()
@@ -742,6 +749,24 @@ export function registerPluginUiIpc(
       runId: "user-interface",
       signal,
     };
+    if (operation === "public") {
+      const value = z
+        .object({ operation: z.string().max(60), input: z.unknown() })
+        .strict()
+        .parse(input);
+      return plugins.publicCall(
+        plugins.publicSource(
+          panel.owner,
+          { ...context, signal: panel.controller.signal },
+          panel.request,
+          BrowserWindow.fromWebContents(event.sender)!,
+          `host:${token}`,
+          descriptor.commands ?? [],
+        ),
+        value.operation,
+        value.input,
+      );
+    }
     if (operation === "command") {
       const call = z
         .object({ id: z.string().max(120), input: z.unknown() })
@@ -771,6 +796,55 @@ export function registerPluginUiIpc(
       { ...context, signal: panel.controller.signal },
       panel.request,
     );
+  });
+  ipcMain.handle("public:list", (event) => {
+    hostOnly(event);
+    return plugins.publicCapabilities.list(
+      BrowserWindow.fromWebContents(event.sender)!,
+    );
+  });
+  ipcMain.handle("public:respond", (event, raw: unknown) => {
+    hostOnly(event);
+    const v = z
+      .object({
+        id: z.string().max(200),
+        value: z.union([z.boolean(), z.string().max(4000), z.null()]),
+      })
+      .strict()
+      .parse(raw);
+    plugins.publicCapabilities.respond(
+      BrowserWindow.fromWebContents(event.sender)!,
+      v.id,
+      v.value,
+    );
+  });
+  ipcMain.handle("public:action", (event, raw: unknown) => {
+    hostOnly(event);
+    const v = z
+      .object({ id: z.string().max(200), action: z.string().max(100) })
+      .strict()
+      .parse(raw);
+    return plugins.publicCapabilities.action(
+      BrowserWindow.fromWebContents(event.sender)!,
+      v.id,
+      v.action,
+    );
+  });
+  ipcMain.handle("public:tasks", (event) => {
+    hostOnly(event);
+    return plugins.taskSnapshots();
+  });
+  ipcMain.handle("public:task-result", (event, id: unknown) => {
+    hostOnly(event);
+    return plugins.taskResult(z.string().min(1).max(200).parse(id));
+  });
+  ipcMain.handle("public:task-cancel", (event, id: unknown) => {
+    hostOnly(event);
+    plugins.cancelTask(z.string().max(200).parse(id));
+  });
+  ipcMain.handle("public:task-dismiss", (event, id: unknown) => {
+    hostOnly(event);
+    plugins.dismissTask(z.string().max(200).parse(id));
   });
   ipcMain.handle("plugins:ui-request", (_event, input: unknown) =>
     requestUi(input),

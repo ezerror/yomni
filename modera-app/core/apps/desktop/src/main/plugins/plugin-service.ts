@@ -1,3 +1,9 @@
+import {
+  PublicCapabilityService,
+  type PublicSource,
+} from "../public-capabilities/public-capability-service";
+import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
+import { BrowserWindow } from "electron";
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
@@ -184,13 +190,30 @@ export class PluginService {
     this.cleanupProcessor = processor;
   }
   sessionCleanupOwners() {
-    return this.runtime.sessionCleanupOwners();
+    return [
+      ...new Set([
+        ...this.runtime.sessionCleanupOwners(),
+        ...this.runtime.tasks
+          .list()
+          .filter((t) => t.scope === "session")
+          .map((t) => t.owner),
+      ]),
+    ];
   }
   cleanupSession(
     owner: string,
     event: import("@modera/contracts").SessionDeletedEvent,
     signal: AbortSignal,
   ) {
+    for (const task of this.runtime.tasks.list())
+      if (
+        task.owner === owner &&
+        task.scope === "session" &&
+        task.binding.sessionId === event.sessionId
+      )
+        this.runtime.tasks.invalidate(task.id);
+    if (!this.runtime.sessionCleanupOwners().includes(owner))
+      return Promise.resolve(true);
     return this.runtime.cleanupSession(owner, event, signal);
   }
   observeRun(
@@ -667,6 +690,94 @@ export class PluginService {
   }
   private prefs: Preferences = { installed: [] };
   private readonly runtime: PluginRuntime;
+  readonly publicCapabilities: PublicCapabilityService;
+  publicSource(
+    owner: string,
+    context: import("@modera/contracts").ToolContext,
+    request: import("@modera/contracts").PluginUiRequest,
+    window: BrowserWindow | undefined,
+    viewId?: string,
+    allowed?: readonly string[],
+  ): PublicSource {
+    const commandAuthority = this.runtime.commands.authority(context);
+    request = commandAuthority?.request ?? request;
+    context = Object.freeze({ ...context });
+    request = structuredClone(request);
+    const status = this.list(context.projectId ?? "").plugins.find(
+      (p) => p.manifest.id === owner,
+    );
+    const taskSignal = this.toolRegistry.withContext(context, () =>
+      this.runtime.scopeSignal(owner, context.projectId),
+    );
+    return {
+      id: viewId ?? `${owner}:${context.projectId ?? ""}:${context.sessionId}`,
+      owner,
+      label: status?.manifest.name ?? owner,
+      projectId: context.projectId,
+      viewId,
+      context,
+      request,
+      window,
+      commandAuthority,
+      taskSignal: AbortSignal.any([
+        taskSignal,
+        this.publicCapabilities.accountSignal,
+      ]),
+      signal: AbortSignal.any([
+        context.signal,
+        taskSignal,
+        this.publicCapabilities.accountSignal,
+        ...(window ? [this.publicCapabilities.windowSignal(window)] : []),
+      ]),
+      allowed,
+      visible: () => !!window && !window.isDestroyed() && window.isFocused(),
+      admits: (id) =>
+        !!status?.manifest.declarations?.consumes?.host?.some(
+          (c) => c.id === id,
+        ) ||
+        id === "pal.interaction" ||
+        (id === "pal.notification" &&
+          !!status?.manifest.permissions.includes("notifications.show")),
+    };
+  }
+  publicCall(source: PublicSource, operation: string, input: unknown) {
+    return this.toolRegistry.withContext(source.context, () =>
+      this.publicCapabilities.call(source, operation, input),
+    );
+  }
+  taskSnapshots() {
+    const managed = this.runtime.tasks.list();
+    return managed.concat(
+      this.runtime
+        .backgroundTasks()
+        .filter((t) => !managed.some((m) => m.id === t.id))
+        .map((t) => ({
+          id: t.id,
+          owner: t.owner,
+          title: t.label,
+          revision: 0,
+          binding: { projectId: t.projectId, sessionId: t.sessionId },
+          scope: "session" as const,
+          status: t.stopping ? ("cancelling" as const) : ("running" as const),
+          startedAt: t.startedAt,
+          resultAvailable: false,
+          cancellable: false,
+        })),
+    );
+  }
+  async taskResult(id: string) {
+    const signal = this.publicCapabilities.accountSignal;
+    if (this.runtime.tasks.revoked(id)) throw new Error("Task unavailable");
+    const result = await this.runtime.tasks.result(id);
+    signal.throwIfAborted();
+    return result;
+  }
+  cancelTask(id: string) {
+    return this.runtime.tasks.cancel(id);
+  }
+  dismissTask(id: string) {
+    this.runtime.tasks.dismiss(id);
+  }
   private readonly discoveryErrors = new Map<string, string>();
   private readonly discoveredSkills = new Map<
     string,
@@ -860,6 +971,30 @@ export class PluginService {
         },
       }),
       [
+        {
+          context: (entry) => ({
+            public: (context) => {
+              const window = BrowserWindow.getFocusedWindow() ?? undefined;
+              const source = this.publicSource(
+                entry.source.manifest.id,
+                context,
+                {
+                  id: entry.source.manifest.id,
+                  sessionId: context.sessionId,
+                  locale: "zh-CN",
+                  ...(context.projectId
+                    ? { projectId: context.projectId }
+                    : {}),
+                },
+                window,
+              );
+              return createPublicCapabilities(
+                (operation, input) => this.publicCall(source, operation, input),
+                (listener) => this.onUiChanged(() => listener()),
+              );
+            },
+          }),
+        },
         delegationExtension(() => this.delegation),
         desktopWindowsExtension(
           (id) => this.runtime.available(id),
@@ -874,6 +1009,20 @@ export class PluginService {
           () => this.scheduling,
         ),
       ],
+    );
+    this.publicCapabilities = new PublicCapabilityService(
+      this.runtime,
+      async (owner, label, input, projectId) => {
+        if (
+          !this.runtime.available(owner, projectId) ||
+          !this.list(projectId ?? "")
+            .plugins.find((p) => p.manifest.id === owner)
+            ?.manifest.permissions.includes("notifications.show")
+        )
+          return;
+        return this.notifications?.publish(owner, label, input, projectId);
+      },
+      () => this.notifications,
     );
     this.runtime.agent.promptDocuments.preview = async (request) => {
       const binding = this.resolved(request.projectId)?.serviceBindings?.host
@@ -1574,6 +1723,37 @@ export class PluginService {
    * happens here and is only ever read from the snapshot.
    */
   async refresh(): Promise<void> {
+    if (this.options.projects) {
+      const projects = this.options.projects();
+      const workspaces = new Map<string, Promise<string | undefined>>();
+      for (const task of this.runtime.tasks.list()) {
+        const project = projects.find((p) => p.id === task.binding.projectId);
+        if (task.binding.projectId && !project) {
+          this.runtime.tasks.invalidate(task.id);
+          continue;
+        }
+        if (!task.binding.workspacePath || !project) continue;
+        let path = project.path;
+        if (task.binding.sessionId && this.options.configurationWorkspace) {
+          const key = `${project.id}:${task.binding.sessionId}`;
+          if (!workspaces.has(key))
+            workspaces.set(
+              key,
+              this.options
+                .configurationWorkspace(project.id, task.binding.sessionId)
+                .catch(() => undefined),
+            );
+          const resolved = await workspaces.get(key);
+          if (!resolved) {
+            this.runtime.tasks.invalidate(task.id);
+            continue;
+          }
+          path = resolved;
+        }
+        if (path !== task.binding.workspacePath)
+          this.runtime.tasks.invalidate(task.id);
+      }
+    }
     const next = new Map<string | null, ResolvedComposition>();
     next.set(null, await this.resolveScope(null));
     for (const project of this.options.projects?.() ?? [])

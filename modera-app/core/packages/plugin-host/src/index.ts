@@ -9,3 +9,12 @@ export { ServiceRegistry, ServiceError } from "./service-registry";
 export { cancellable } from "./lifecycle";
 
 export { slotRequestSchema } from "./slots/request-schema";
+
+export { TaskService } from "./tasks/task-service";
+
+export {
+  InteractionService,
+  type InteractionSource,
+} from "./interactions/interaction-service";
+
+export type { CommandAuthority } from "./command-dispatcher";

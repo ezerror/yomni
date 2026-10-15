@@ -415,6 +415,7 @@ export interface PluginCommandContribution {
 
 /** Created by the host from a validated surface, never from command arguments. */
 export interface PluginCommandExecution {
+  readonly task?: import("./public-tasks").TaskContext;
   /** Host-derived, never obtained from command input. */
   readonly callers?: readonly string[];
   readonly originRequest?: import("./plugin-ui").PluginUiRequest;
@@ -540,6 +541,11 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Bind public capabilities to one operation; the host derives owner and lifetime. */
+  public?(
+    context: ToolContext,
+  ): import("./public-interactions").PublicCapabilitiesApi;
+  readonly notification?: import("./plugin-notifications").PluginNotificationsApi;
   readonly desktopWindows?: import("./plugin-desktop-windows").PluginDesktopWindowsApi;
   /** Long-lived resources in a project must use this revocable signal. Call after activation. */
   scopeSignal?(projectId?: string): AbortSignal;

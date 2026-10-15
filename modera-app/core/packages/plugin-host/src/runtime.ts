@@ -1,3 +1,4 @@
+import { TaskService } from "./tasks/task-service";
 import type {
   PluginManifest,
   PluginModule,
@@ -152,38 +153,91 @@ export class PluginRuntime {
       },
     );
   }
-  private taskSequence = 0;
-  private readonly failures = new Map<
-    string,
-    import("@modera/contracts").BackgroundTaskFailure
-  >();
-  private readonly background = new Map<
-    string,
-    {
-      task: import("@modera/contracts").BackgroundTask;
-      signal: AbortSignal;
+  readonly tasks = new TaskService((task) =>
+    this.changed(
+      task
+        ? {
+            owner: task.owner,
+            ...(task.binding.sessionId
+              ? { sessionId: task.binding.sessionId }
+              : {}),
+          }
+        : {},
+    ),
+  );
+  startTask(options: Parameters<TaskService["start"]>[0]): string {
+    const entry = this.entries.get(options.owner);
+    const context = {
+      ...(options.binding.projectId
+        ? { projectId: options.binding.projectId }
+        : {}),
+      ...(options.binding.workspacePath
+        ? { workspacePath: options.binding.workspacePath }
+        : {}),
+      sessionId: options.binding.sessionId ?? "",
+      runId: "background",
+      signal: options.signal,
+    };
+    if (
+      !entry?.controller ||
+      !this.withToolContext(context, () =>
+        this.available(options.owner, context.projectId),
+      )
+    )
+      throw new Error("PLUGIN_DISABLED");
+    if (entry.calls.size >= 32)
+      throw new Error("Background task limit reached");
+    const cancellation = new AbortController();
+    const call = { context, controller: cancellation };
+    entry.calls.add(call);
+    try {
+      return this.tasks.start({
+        ...options,
+        signal: AbortSignal.any([
+          entry.controller.signal,
+          options.signal,
+          cancellation.signal,
+        ]),
+        settled: () => {
+          entry.calls.delete(call);
+          options.settled?.();
+        },
+      });
+    } catch (error) {
+      entry.calls.delete(call);
+      throw error;
     }
-  >();
+  }
   backgroundTasks(): readonly import("@modera/contracts").BackgroundTask[] {
-    return [...this.background.values()]
-      .map(({ task, signal }) => ({
-        ...task,
-        stopping: signal.aborted,
+    return this.tasks
+      .list()
+      .filter((t) => ["queued", "running", "cancelling"].includes(t.status))
+      .map((t) => ({
+        id: t.id,
+        owner: t.owner,
+        sessionId: t.binding.sessionId ?? "",
+        ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
+        label: t.title,
+        startedAt: t.startedAt ?? Date.now(),
+        stopping: t.status === "cancelling",
       }))
-      .concat(
-        this.extensions.flatMap(
-          (extension) => extension.backgroundTasks?.() ?? [],
-        ),
-      );
+      .concat(this.extensions.flatMap((e) => e.backgroundTasks?.() ?? []));
   }
   backgroundFailures(): readonly import("@modera/contracts").BackgroundTaskFailure[] {
-    return [...this.failures.values()];
+    return this.tasks
+      .list()
+      .filter((t) => t.status === "failed")
+      .map((t) => ({
+        id: t.id,
+        owner: t.owner,
+        sessionId: t.binding.sessionId ?? "",
+        ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
+        label: t.title,
+        failedAt: t.endedAt!,
+      }));
   }
   dismissBackgroundFailure(id: string): void {
-    const failure = this.failures.get(id);
-    if (!failure) return;
-    this.failures.delete(id);
-    this.changed({ owner: failure.owner, sessionId: failure.sessionId });
+    this.tasks.dismiss(id);
   }
   private readonly entries = new Map<string, PluginRuntimeEntry>();
   readonly translations = new TranslationRegistry();
@@ -378,7 +432,7 @@ export class PluginRuntime {
       )
     );
   }
-  private scopeSignal(id: string, projectId?: string): AbortSignal {
+  scopeSignal(id: string, projectId?: string): AbortSignal {
     if (!this.available(id, projectId)) throw new Error("PLUGIN_DISABLED");
     let scopes = this.scopeControllers.get(id);
     if (!scopes) {
@@ -452,6 +506,23 @@ export class PluginRuntime {
         )
           call.controller.abort(new Error("PLUGIN_DISABLED"));
     }
+    for (const task of this.tasks.list()) {
+      if (task.status !== "succeeded") continue;
+      const context = {
+        ...(task.binding.projectId
+          ? { projectId: task.binding.projectId }
+          : {}),
+        sessionId: task.binding.sessionId ?? "",
+        runId: "reconcile",
+        signal: new AbortController().signal,
+      };
+      if (
+        !this.withToolContext(context, () =>
+          this.available(task.owner, context.projectId),
+        )
+      )
+        this.tasks.invalidate(task.id);
+    }
     this.ui.reconcile();
   }
   protected withToolContext<T>(_context: ToolContext, operation: () => T): T {
@@ -479,13 +550,14 @@ export class PluginRuntime {
       }
       this.pendingRemoval.delete(id);
       this.entries.delete(id);
-      for (const [taskId, failure] of this.failures)
-        if (failure.owner === id) this.failures.delete(taskId);
+      for (const task of this.tasks.list())
+        if (task.owner === id) this.tasks.dismiss(task.id);
     }
   }
   async close(): Promise<void> {
     for (const entry of [...this.entries.values()].reverse())
       await this.stop(entry);
+    await this.tasks.drain();
   }
   async settingsAction(
     id: string,
@@ -658,71 +730,20 @@ export class PluginRuntime {
               this.changed({ owner: id, ...(sessionId ? { sessionId } : {}) });
           },
           runBackground: (context, task) => {
-            if (!this.available(id, context.projectId))
-              throw new Error("PLUGIN_DISABLED");
-            if (entry.calls.size >= 32)
-              throw new Error("Background task limit reached");
-            const cancellation = new AbortController();
-            const signal = AbortSignal.any([
-              controller.signal,
-              cancellation.signal,
-            ]);
-            const call = {
-              context: { ...context, signal },
-              controller: cancellation,
-            };
-            entry.calls.add(call);
-            const taskId = `${id}:${++this.taskSequence}`;
-            this.background.set(taskId, {
-              signal,
-              task: {
-                id: taskId,
-                owner: id,
+            this.startTask({
+              owner: id,
+              title: context.label || entry.source.manifest.name,
+              binding: {
+                projectId: context.projectId,
                 sessionId: context.sessionId,
-                ...(context.projectId ? { projectId: context.projectId } : {}),
-                label: (context.label || entry.source.manifest.name).slice(
-                  0,
-                  160,
-                ),
-                startedAt: Date.now(),
-                stopping: false,
+                workspacePath: context.workspacePath,
+              },
+              scope: context.sessionId ? "session" : "project",
+              signal: controller.signal,
+              run: async ({ signal }) => {
+                await task(signal);
               },
             });
-            this.changed({ owner: id, sessionId: context.sessionId });
-            void Promise.resolve()
-              .then(() => task(signal))
-              .catch((cause) => {
-                if (!signal.aborted) {
-                  console.error(
-                    "[PluginRuntime] background task failed",
-                    {
-                      pluginId: id,
-                      taskId,
-                    },
-                    cause,
-                  );
-                  this.failures.set(taskId, {
-                    id: taskId,
-                    owner: id,
-                    sessionId: context.sessionId,
-                    ...(context.projectId
-                      ? { projectId: context.projectId }
-                      : {}),
-                    label: (context.label || entry.source.manifest.name).slice(
-                      0,
-                      160,
-                    ),
-                    failedAt: Date.now(),
-                  });
-                  while (this.failures.size > 32)
-                    this.failures.delete(this.failures.keys().next().value!);
-                }
-              })
-              .finally(() => {
-                this.background.delete(taskId);
-                entry.calls.delete(call);
-                this.changed({ owner: id, sessionId: context.sessionId });
-              });
           },
         }),
       );

@@ -1,3 +1,5 @@
+import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
+import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
 import { createSlotsApi } from "@modera/plugin-sdk/slots";
 import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
@@ -16,7 +18,10 @@ import {
 } from "../../app/theme";
 
 type PanelProps = {
-  api: Pick<PluginFrontendApi, "commands" | "slots">;
+  api: Pick<
+    PluginFrontendApi,
+    "commands" | "slots" | "toast" | "message" | "dialog" | "picker" | "tasks"
+  >;
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 };
@@ -144,6 +149,14 @@ export function HostPanelRenderer({
           view: opened.view,
           renderer,
           api: {
+            ...createPublicCapabilities(
+              (operation, input) =>
+                window.modera.plugins.hostPanelCall(opened.token, "public", {
+                  operation,
+                  input,
+                }),
+              (listener) => window.modera.publicHost.onChanged(listener),
+            ),
             commands: {
               execute: async <T,>(id: string, input: unknown) =>
                 (await call("command", { id, input })) as T,
@@ -206,6 +219,29 @@ function HostPanelInstance({
   snapshot: PluginSurfaceSnapshot;
 }) {
   const [root, setRoot] = React.useState<ShadowRoot>();
+  React.useEffect(() => {
+    if (!root) return;
+    const call = (operation: string, input: unknown) =>
+      window.modera.plugins.hostPanelCall(entry.token, "public", {
+        operation,
+        input,
+      });
+    return mountPublicInteractions(
+      {
+        list: async () =>
+          (await call(
+            "interaction.list",
+            {},
+          )) as import("@modera/contracts").InteractionRecord[],
+        respond: (id, value) =>
+          call("interaction.respond", { id, value }) as Promise<void>,
+        action: (id, action) =>
+          call("interaction.action", { id, action }) as Promise<void>,
+        onChanged: (listener) => window.modera.publicHost.onChanged(listener),
+      },
+      root,
+    );
+  }, [root, entry.token]);
   const attach = React.useCallback((element: HTMLDivElement | null) => {
     if (element)
       setRoot(element.shadowRoot ?? element.attachShadow({ mode: "open" }));
@@ -214,7 +250,11 @@ function HostPanelInstance({
     <div
       ref={attach}
       data-host-plugin-panel={entry.key}
-      style={{ height: "100%", display: visible ? "block" : "none" }}
+      style={{
+        height: "100%",
+        position: "relative",
+        display: visible ? "block" : "none",
+      }}
     >
       {root &&
         createPortal(

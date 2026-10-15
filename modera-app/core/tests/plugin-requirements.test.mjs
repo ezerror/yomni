@@ -24,7 +24,7 @@ it("infers specific host API members through aliases without requiring hand-writ
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { PluginContext } from "@modera/contracts"; export function activate(context: PluginContext) { const api = context.localData?.imagegen; void api?.status(); const history = context.history; void history?.execute({action: "conversations"}, {} as never); }`,
+      `import type { PluginContext } from "@modera/contracts"; export function activate(context: PluginContext) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData?.imagegen; void api?.status(); const history = context.history; void history?.execute({action: "conversations"}, {} as never); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -37,6 +37,9 @@ it("infers specific host API members through aliases without requiring hand-writ
     });
     expect(result).toMatchObject({
       "extension.panel": 1,
+      "context.public": 1,
+      "pal.toast.show": 1,
+      "pal.tasks.list": 1,
       "permission.network.fetch": 1,
       "context.localData.imagegen.status": 1,
       "context.history.execute": 1,

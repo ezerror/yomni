@@ -20,6 +20,24 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
   else pendingShellNavigation = value;
 });
 const api: DesktopApi = {
+  publicHost: {
+    list: () => ipcRenderer.invoke("public:list"),
+    respond: (id, value) => ipcRenderer.invoke("public:respond", { id, value }),
+    action: (id, action) => ipcRenderer.invoke("public:action", { id, action }),
+    tasks: () => ipcRenderer.invoke("public:tasks"),
+    taskResult: (id) => ipcRenderer.invoke("public:task-result", id),
+    cancelTask: (id) => ipcRenderer.invoke("public:task-cancel", id),
+    dismissTask: (id) => ipcRenderer.invoke("public:task-dismiss", id),
+    onChanged(listener) {
+      const changed = () => listener();
+      ipcRenderer.on("public:changed", changed);
+      ipcRenderer.on("plugins:ui-changed", changed);
+      return () => {
+        ipcRenderer.removeListener("public:changed", changed);
+        ipcRenderer.removeListener("plugins:ui-changed", changed);
+      };
+    },
+  },
   userAccounts: {
     closeLogin: () => ipcRenderer.invoke("user-accounts:close-login"),
     chooseAvatar: () => ipcRenderer.invoke("user-accounts:choose-avatar"),

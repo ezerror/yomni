@@ -57,6 +57,16 @@
       "types": "./dist/types/slots.d.ts",
       "import": "./dist/slots.js",
       "require": "./dist/slots.cjs"
+    },
+    "./public-capabilities": {
+      "types": "./dist/types/public-capabilities.d.ts",
+      "import": "./dist/public-capabilities.js",
+      "require": "./dist/public-capabilities.cjs"
+    },
+    "./public-interaction-view": {
+      "types": "./dist/types/public-interaction-view.d.ts",
+      "import": "./dist/public-interaction-view.js",
+      "require": "./dist/public-interaction-view.cjs"
     }
   },
   "dependencies": {

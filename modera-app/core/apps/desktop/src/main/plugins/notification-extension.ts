@@ -24,8 +24,8 @@ export function notificationExtension(
         if (!service) throw new Error("System notifications unavailable");
         return service;
       };
-      return {
-        notifications: {
+      const notifications: import("@modera/contracts").PluginNotificationsApi =
+        {
           onAction(id, handler, scope) {
             const service = authorize(scope);
             const release = service.onAction(
@@ -84,8 +84,8 @@ export function notificationExtension(
             );
             return { supported: true };
           },
-        },
-      };
+        };
+      return { notifications, notification: notifications };
     },
   };
 }

@@ -28,6 +28,11 @@ export interface PluginDeclarations {
     }[];
   };
   readonly consumes?: {
+    readonly host?: readonly {
+      readonly id:
+        "pal.toast" | "pal.message" | "pal.dialog" | "pal.picker" | "pal.tasks";
+      readonly reason: string;
+    }[];
     readonly commands?: readonly {
       readonly id: string;
       readonly reason: string;

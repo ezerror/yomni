@@ -1,61 +1,37 @@
-import { useEffect, useState } from "react";
+import { usePublicTasks } from "../public-capabilities/task-store";
+import { useState } from "react";
 import { Terminal, Radio, AlertCircle, X } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 import "./background-tasks.css";
 export function useBackgroundTasks() {
-  const [tasks, setTasks] = useState<readonly BackgroundTask[]>([]);
-  const [failures, setFailures] = useState<readonly BackgroundTaskFailure[]>(
-    [],
-  );
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let generation = 0;
-    const refresh = () => {
-      timer = undefined;
-      const current = ++generation;
-      void Promise.all([
-        window.modera.plugins.backgroundTasks(),
-        window.modera.plugins.backgroundFailures(),
-      ])
-        .then(([value, failed]) => {
-          if (alive && current === generation) {
-            setTasks((previous) =>
-              JSON.stringify(previous) === JSON.stringify(value)
-                ? previous
-                : value,
-            );
-            setFailures((previous) =>
-              JSON.stringify(previous) === JSON.stringify(failed)
-                ? previous
-                : failed,
-            );
-          }
-        })
-        .catch(() => {});
-    };
-    refresh();
-    const off = window.modera.plugins.onUiChanged(() => {
-      timer ??= setTimeout(refresh, 150);
-    });
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-      off();
-    };
-  }, []);
-  const dismiss = async (id: string) => {
-    try {
-      await window.modera.plugins.dismissBackgroundFailure(id);
-      setFailures((previous) =>
-        previous.filter((failure) => failure.id !== id),
-      );
-    } catch (error) {
-      console.warn("[Background task failure dismissal]", error);
-    }
+  const snapshots = usePublicTasks();
+  const tasks: BackgroundTask[] = snapshots
+    .filter((t) => ["queued", "running", "cancelling"].includes(t.status))
+    .map((t) => ({
+      id: t.id,
+      owner: t.owner,
+      sessionId: t.binding.sessionId ?? "",
+      ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
+      label: t.title,
+      startedAt: t.startedAt ?? 0,
+      stopping: t.status === "cancelling",
+    }));
+  const failures: BackgroundTaskFailure[] = snapshots
+    .filter((t) => t.status === "failed")
+    .map((t) => ({
+      id: t.id,
+      owner: t.owner,
+      sessionId: t.binding.sessionId ?? "",
+      ...(t.binding.projectId ? { projectId: t.binding.projectId } : {}),
+      label: t.title,
+      failedAt: t.endedAt ?? 0,
+    }));
+  return {
+    tasks,
+    failures,
+    dismiss: (id: string) => window.modera.publicHost.dismissTask(id),
   };
-  return { tasks, failures, dismiss };
 }
 export function BackgroundTasks({
   tasks,

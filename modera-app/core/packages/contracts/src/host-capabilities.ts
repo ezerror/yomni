@@ -1,6 +1,28 @@
 import type { PluginManifest } from "./plugins";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "context.notification": 1,
+  "pal.toast.show": 1,
+  "pal.message.show": 1,
+  "pal.dialog.alert": 1,
+  "pal.dialog.confirm": 1,
+  "pal.dialog.prompt": 1,
+  "pal.picker.directory": 1,
+  "pal.picker.files": 1,
+  "pal.notification.publish": 1,
+  "pal.notification.update": 1,
+  "pal.tasks.submit": 1,
+  "pal.tasks.list": 1,
+  "pal.tasks.get": 1,
+  "pal.interactions": 1,
+  "pal.tasks": 1,
+  "context.public": 1,
+  "frontend.toast": 1,
+  "frontend.message": 1,
+  "frontend.dialog": 1,
+  "frontend.picker": 1,
+  "frontend.tasks": 1,
+  "frontend.notification": 1,
   "extension.ui.panel": 1,
   "plugin.hostPanel": 1,
   "frontend.commands.execute": 1,
@@ -115,6 +137,10 @@ export function requiredHostCapabilities(
   manifest: PluginManifest,
 ): Record<string, number> {
   const result: Record<string, number> = { "plugin.api": manifest.apiVersion };
+  for (const capability of manifest.declarations?.consumes?.host ?? []) {
+    result[capability.id === "pal.tasks" ? "pal.tasks" : "pal.interactions"] =
+      1;
+  }
   if (manifest.lightweight) result["plugin.lightweight"] = 1;
   for (const name of manifest.extensions ?? []) result[`extension.${name}`] = 1;
   const ownPermissions = new Set(
@@ -187,6 +213,12 @@ export const HOST_CAPABILITY_TYPES: Readonly<
   PluginContext: ["context"],
   PluginDesktopWindowsApi: ["context.desktopWindows"],
   PluginNotificationsApi: ["context.notifications"],
+  "PublicInteractionsApi.toast": ["pal.toast"],
+  "PublicInteractionsApi.message": ["pal.message"],
+  "PublicInteractionsApi.dialog": ["pal.dialog"],
+  "PublicInteractionsApi.picker": ["pal.picker"],
+  "PublicCapabilitiesApi.notification": ["pal.notification"],
+  PublicTasksApi: ["pal.tasks"],
   PluginSchedulingApi: ["context.scheduling"],
   PluginRevisionsApi: ["context.revisions"],
   PluginLocalDataApi: ["context.localData"],

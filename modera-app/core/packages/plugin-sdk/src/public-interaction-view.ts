@@ -1,0 +1,165 @@
+import type { InteractionRecord } from "@modera/contracts";
+interface PresenterApi {
+  list(): Promise<InteractionRecord[]>;
+  respond(id: string, value: boolean | string | null): Promise<void>;
+  action(id: string, action: string): Promise<void>;
+  onChanged(listener: () => void): () => void;
+}
+/** Small DOM presenter shared by host and HTML pages; no React or plugin code is required. */
+export function mountPublicInteractions(
+  api: PresenterApi,
+  container: HTMLElement | ShadowRoot = document.body,
+): () => void {
+  const root = document.createElement("div");
+  root.setAttribute("data-pal-interactions", "");
+  container.append(root);
+  if (container !== document.body) root.style.position = "absolute";
+  const style = document.createElement("style");
+  style.textContent = `[data-pal-interactions]{position:fixed;inset:0;pointer-events:none;z-index:2147483600;color:var(--text,var(--mu-ink,#333));font:13px system-ui}[data-pal-interactions] .pal-notices{position:absolute;right:16px;bottom:16px;display:grid;gap:8px;max-width:min(420px,calc(100vw - 32px));max-height:45vh;overflow:auto}[data-pal-interactions] .pal-notices.messages{top:16px;bottom:auto}[data-pal-interactions] section,[data-pal-interactions] details{pointer-events:auto;border:1px solid var(--border,var(--mu-line,#8886));background:var(--surface,var(--mu-card,#fff));border-radius:8px;padding:12px;box-shadow:0 3px 14px #0002;overflow-wrap:anywhere}[data-pal-interactions] button,[data-pal-interactions] input{font:inherit;color:inherit;background:transparent;border:1px solid var(--border,var(--mu-line,#8886));border-radius:5px;padding:5px 10px}[data-pal-interactions] section[data-level="error"],[data-pal-interactions] button[data-tone="danger"]{border-color:var(--danger,var(--mu-danger,#b42318))}[data-pal-interactions] section[data-level="warning"]{border-color:var(--warning,#b7791f)}[data-pal-interactions] section[data-level="success"]{border-color:var(--success,var(--mu-success,#19834a))}[data-pal-interactions] button{cursor:pointer;margin-inline-end:6px}[data-pal-interactions] p{margin:6px 0 10px;white-space:pre-wrap}[data-pal-interactions] small{opacity:.65}[data-pal-interactions] dialog{pointer-events:auto;color:inherit;background:var(--surface,var(--mu-card,#fff));border:1px solid var(--border,var(--mu-line,#8886));border-radius:12px;padding:24px;width:min(420px,calc(100vw - 80px))}[data-pal-interactions] dialog::backdrop{background:#0006}[data-pal-interactions] h2{font-size:18px}[data-pal-interactions] footer{display:flex;justify-content:end;margin-top:20px}[data-pal-interactions] label{display:grid;gap:6px}`;
+  root.append(style);
+  const notices = document.createElement("div");
+  notices.className = "pal-notices";
+  notices.setAttribute("aria-live", "polite");
+  root.append(notices);
+  const messages = document.createElement("div");
+  messages.className = "pal-notices messages";
+  root.append(messages);
+  let alive = true,
+    sequence = 0,
+    selected = "",
+    modal: HTMLDialogElement | undefined;
+  const safe = (operation: Promise<unknown>) =>
+    void operation.catch(() => {
+      const error = document.createElement("p");
+      error.setAttribute("role", "alert");
+      error.textContent = "操作失败，请重试";
+      (modal ?? messages).append(error);
+    });
+  const button = (label: string, run: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = run;
+    return b;
+  };
+  const card = (item: InteractionRecord) => {
+    const section = document.createElement("section");
+    section.dataset.level = item.level ?? "info";
+    section.setAttribute("role", item.level === "error" ? "alert" : "status");
+    const source = document.createElement("small");
+    const prefix: Record<string, string> = {
+      success: "✓ ",
+      warning: "⚠ ",
+      error: "错误 · ",
+      loading: "正在处理 · ",
+    };
+    source.textContent =
+      (prefix[item.level ?? "info"] ?? "") +
+      item.source +
+      (item.projectId ? ` · ${item.projectId}` : "");
+    const text = document.createElement("p");
+    text.textContent = item.text;
+    section.append(source, text);
+    for (const a of item.actions ?? [])
+      section.append(button(a.title, () => safe(api.action(item.id, a.id))));
+    section.append(button("关闭", () => safe(api.respond(item.id, null))));
+    return section;
+  };
+  const refresh = async () => {
+    const version = ++sequence;
+    try {
+      const items = await api.list();
+      if (!alive || version !== sequence) return;
+      notices.replaceChildren(
+        ...items.filter((i) => i.kind === "toast").map(card),
+      );
+      const ms = items.filter((i) => i.kind === "message");
+      messages.replaceChildren(...ms.slice(0, 5).map(card));
+      if (ms.length > 5) {
+        const more = document.createElement("details"),
+          summary = document.createElement("summary");
+        summary.textContent = `更多信息（${ms.length - 5}）`;
+        more.append(summary, ...ms.slice(5).map(card));
+        messages.append(more);
+      }
+      const next = items.find((i) =>
+        ["alert", "confirm", "prompt"].includes(i.kind),
+      );
+      if (next?.id === selected) return;
+      modal?.close();
+      modal?.remove();
+      modal = undefined;
+      selected = next?.id ?? "";
+      if (!next) return;
+      const item = next,
+        d = document.createElement("dialog"),
+        form = document.createElement("form"),
+        title = document.createElement("h2"),
+        body = document.createElement("p"),
+        source = document.createElement("small");
+      title.textContent = item.title ?? "";
+      title.id = "pal-public-title";
+      d.setAttribute("aria-labelledby", title.id);
+      body.textContent = item.text;
+      source.textContent =
+        item.source + (item.projectId ? ` · ${item.projectId}` : "");
+      form.append(source, title, body);
+      let input: HTMLInputElement | undefined;
+      if (item.kind === "prompt") {
+        const label = document.createElement("label");
+        label.textContent = item.label ?? "";
+        input = document.createElement("input");
+        input.value = item.initialValue ?? "";
+        input.maxLength = 4000;
+        label.append(input);
+        form.append(label);
+      }
+      const footer = document.createElement("footer");
+      if (item.kind !== "alert")
+        footer.append(button("取消", () => safe(api.respond(item.id, null))));
+      const ok = document.createElement("button");
+      ok.type = "submit";
+      if (item.tone) ok.dataset.tone = item.tone;
+      ok.textContent = item.confirmText ?? "确定";
+      footer.append(ok);
+      form.append(footer);
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        safe(
+          api.respond(item.id, item.kind === "prompt" ? input!.value : true),
+        );
+      };
+      d.oncancel = (e) => {
+        e.preventDefault();
+        safe(api.respond(item.id, null));
+      };
+      d.append(form);
+      root.append(d);
+      modal = d;
+      d.showModal();
+      (input ?? ok).focus();
+    } catch {
+      /* Source revocation removes authority; do not display stale data. */ if (
+        alive
+      ) {
+        notices.replaceChildren();
+        messages.replaceChildren();
+        modal?.close();
+        modal?.remove();
+        modal = undefined;
+        selected = "";
+      }
+    }
+  };
+  const off = api.onChanged(() => void refresh());
+  window.addEventListener("focus", refresh);
+  void refresh();
+  return () => {
+    alive = false;
+    ++sequence;
+    off();
+    window.removeEventListener("focus", refresh);
+    modal?.close();
+    root.remove();
+  };
+}

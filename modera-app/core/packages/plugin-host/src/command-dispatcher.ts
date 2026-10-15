@@ -16,7 +16,9 @@ export interface CommandEntry {
   readonly validate: ValidateFunction | undefined;
 }
 
-interface CommandCall {
+export interface CommandCall {
+  readonly task?: import("@modera/contracts").TaskContext | undefined;
+  readonly awaitSettlement?: boolean | undefined;
   readonly caller: string;
   readonly id: string;
   readonly input: unknown;
@@ -30,8 +32,16 @@ interface CommandCall {
   readonly originRequest?: PluginUiRequest;
 }
 
+export type CommandAuthority = Pick<
+  CommandCall,
+  "permissionBudget" | "readOnly" | "callers" | "originRequest"
+> & { readonly request?: PluginUiRequest };
 /** One execution policy for surface roots and same/cross-plugin composition. */
 export class CommandDispatcher {
+  private readonly policies = new WeakMap<ToolContext, CommandAuthority>();
+  authority(context: ToolContext): CommandAuthority | undefined {
+    return this.policies.get(context);
+  }
   constructor(
     private readonly lookup: (id: string) => CommandEntry | undefined,
     private readonly available: (owner: string, projectId: string) => boolean,
@@ -46,7 +56,7 @@ export class CommandDispatcher {
       true,
   ) {}
 
-  async execute(call: CommandCall): Promise<unknown> {
+  admit(call: CommandCall): CommandEntry {
     const { caller, id, input, context, request, allowed, depth } = call;
     const entry = this.lookup(id);
     const projectId = context.projectId ?? "";
@@ -89,6 +99,16 @@ export class CommandDispatcher {
     if (call.readOnly && !entry.command.readOnly) {
       throw new Error("Read-only command cannot call a write command");
     }
+    const selected = structuredClone(input);
+    if (!entry.validate?.(selected)) throw new Error("Invalid command input");
+    return entry;
+  }
+  async execute(call: CommandCall): Promise<unknown> {
+    const { caller, id, input, context, request, depth } = call;
+    const entry = this.admit(call);
+    const projectId = context.projectId ?? "";
+    const budget =
+      call.permissionBudget ?? entry.command.requiredPermissions ?? [];
     const signal = AbortSignal.any([
       context.signal,
       entry.signal,
@@ -105,42 +125,61 @@ export class CommandDispatcher {
     const targetRequest = entry.owner === caller ? request : sourceRequest;
     signal.throwIfAborted();
     const selected = structuredClone(input);
-    if (!entry.validate?.(selected)) throw new Error("Invalid command input");
     const frozen = Object.freeze({ ...context, signal });
-    const result = await cancellable(
-      Promise.resolve(
-        entry.command.run(selected, {
-          context: frozen,
-          ...(entry.host
-            ? {
-                callers: [...(call.callers ?? []), caller],
-                originRequest: structuredClone(call.originRequest ?? request),
-              }
-            : {}),
-          request: structuredClone(targetRequest),
-          commands: {
-            execute: (nextId, nextInput) =>
-              this.execute({
-                caller: entry.owner,
-                callers: [...(call.callers ?? []), caller],
-                originRequest:
-                  entry.owner !== caller && !entry.host
-                    ? sourceRequest
-                    : (call.originRequest ?? request),
-                id: nextId,
-                input: nextInput,
-                context: frozen,
-                request: targetRequest,
-                allowed: [nextId],
-                depth: depth + 1,
-                permissionBudget: budget,
-                readOnly: Boolean(call.readOnly || entry.command.readOnly),
-              }),
-          },
-        }),
-      ),
-      signal,
+    this.policies.set(frozen, {
+      permissionBudget: budget,
+      readOnly: Boolean(call.readOnly || entry.command.readOnly),
+      callers: [...(call.callers ?? []), caller],
+      originRequest: call.originRequest ?? request,
+      request: targetRequest,
+    });
+    const operation = Promise.resolve(
+      entry.command.run!(selected, {
+        context: frozen,
+        ...(call.task
+          ? {
+              task: {
+                signal,
+                update: (progress) => {
+                  signal.throwIfAborted();
+                  call.task!.update(progress);
+                },
+              },
+            }
+          : {}),
+        ...(entry.host
+          ? {
+              callers: [...(call.callers ?? []), caller],
+              originRequest: structuredClone(call.originRequest ?? request),
+            }
+          : {}),
+        request: structuredClone(targetRequest),
+        commands: {
+          execute: (nextId, nextInput) =>
+            this.execute({
+              caller: entry.owner,
+              task: call.task,
+              awaitSettlement: call.awaitSettlement,
+              callers: [...(call.callers ?? []), caller],
+              originRequest:
+                entry.owner !== caller && !entry.host
+                  ? sourceRequest
+                  : (call.originRequest ?? request),
+              id: nextId,
+              input: nextInput,
+              context: frozen,
+              request: targetRequest,
+              allowed: [nextId],
+              depth: depth + 1,
+              permissionBudget: budget,
+              readOnly: Boolean(call.readOnly || entry.command.readOnly),
+            }),
+        },
+      }),
     );
+    const result = await (call.awaitSettlement
+      ? operation
+      : cancellable(operation, signal));
     signal.throwIfAborted();
     if (
       this.lookup(id) !== entry ||

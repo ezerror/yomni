@@ -6,7 +6,11 @@ import type {
   PluginPermission,
 } from "@modera/contracts";
 import Ajv, { type ValidateFunction } from "ajv";
-import { CommandDispatcher, type CommandEntry } from "./command-dispatcher";
+import {
+  CommandDispatcher,
+  type CommandEntry,
+  type CommandAuthority,
+} from "./command-dispatcher";
 import { z } from "zod";
 
 /** Copy declaration data without cloning or freezing plugin handler functions. */
@@ -41,7 +45,10 @@ export class CommandRegistry {
   constructor(
     private readonly available: (owner: string, projectId: string) => boolean,
     grantedPermissions?: (owner: string) => readonly PluginPermission[],
-    scopeSignal?: (owner: string, projectId: string) => AbortSignal,
+    private readonly scopeSignal?: (
+      owner: string,
+      projectId: string,
+    ) => AbortSignal,
     private readonly mayCall: (owner: string, id: string) => boolean = () =>
       true,
   ) {
@@ -206,6 +213,56 @@ export class CommandRegistry {
     });
   }
 
+  authority(context: ToolContext): CommandAuthority | undefined {
+    return this.dispatcher.authority(context);
+  }
+  admitTask(
+    owner: string,
+    id: string,
+    input: unknown,
+    context: ToolContext,
+    request: PluginUiRequest,
+    authority?: CommandAuthority,
+  ): AbortSignal {
+    const entry = this.dispatcher.admit({
+      ...authority,
+      caller: owner,
+      id,
+      input,
+      context,
+      request,
+      allowed: [id],
+      depth: 0,
+    });
+    return AbortSignal.any([
+      entry.signal,
+      ...(!entry.host && this.scopeSignal
+        ? [this.scopeSignal(entry.owner, context.projectId ?? "")]
+        : []),
+    ]);
+  }
+  executeTask(
+    owner: string,
+    id: string,
+    input: unknown,
+    context: ToolContext,
+    request: PluginUiRequest,
+    task: import("@modera/contracts").TaskContext,
+    authority?: CommandAuthority,
+  ): Promise<unknown> {
+    return this.dispatcher.execute({
+      ...authority,
+      caller: owner,
+      id,
+      input,
+      context: { ...context, signal: task.signal },
+      request,
+      allowed: [id],
+      depth: 0,
+      task,
+      awaitSettlement: true,
+    });
+  }
   bound(owner: string, id: string): PluginCommandContribution {
     const entry = this.entries.get(id);
     if (

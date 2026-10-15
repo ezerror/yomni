@@ -67,6 +67,8 @@ for (const name of names) {
           index: "src/index.ts",
           react: "src/react.tsx",
           slots: "src/slots.ts",
+          "public-capabilities": "src/public-capabilities.ts",
+          "public-interaction-view": "src/public-interaction-view.ts",
           browser: "src/browser/index.ts",
           presentation: "src/presentation.ts",
           paths: "src/paths.ts",

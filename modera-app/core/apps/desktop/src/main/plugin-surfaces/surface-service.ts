@@ -44,6 +44,7 @@ const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
+  publicController?: AbortController;
   retained?: boolean;
   workspacePath?: string | undefined;
   panelBinding?: PanelBinding;
@@ -1305,6 +1306,15 @@ export class SurfaceService {
         delete entry.unresponsiveSince;
         entry.lastPong = Date.now();
       });
+      view.webContents.on(
+        "did-start-navigation",
+        (_event, _url, inPlace, mainFrame) => {
+          if (mainFrame && !inPlace) {
+            entry.publicController?.abort(new Error("Frontend reloaded"));
+            entry.publicController = new AbortController();
+          }
+        },
+      );
       view.webContents.on("did-finish-load", () => {
         delete entry.themeSignature;
         delete entry.themeReady;
@@ -1873,6 +1883,54 @@ export class SurfaceService {
     } finally {
       release();
     }
+  }
+  async publicCall(
+    sender: WebContents,
+    operation: string,
+    input: unknown,
+    epoch: number,
+  ) {
+    const entry = [...this.entries.values()].find(
+      (item) => item.view.webContents === sender,
+    );
+    if (!entry || entry.parent.isDestroyed())
+      throw new Error("Frontend unavailable");
+    const workspace = entry.panelBinding
+      ? await this.currentWorkspace(sender, epoch, false)
+      : null;
+    const lease = entry.panelBinding?.capture(epoch);
+    entry.publicController ??= new AbortController();
+    const descriptor =
+      "kind" in entry.request
+        ? undefined
+        : this.plugins
+            .uiList(entry.projectId, entry.request.sessionId)
+            .find((d) => d.id === entry.request.id && d.owner === entry.owner);
+    const source = this.plugins.publicSource(
+      entry.owner,
+      {
+        projectId: entry.projectId,
+        sessionId: entry.request.sessionId ?? "",
+        runId: "user-interface",
+        ...(workspace ? { workspacePath: workspace.path } : {}),
+        signal: AbortSignal.any([
+          ...(lease ? [lease.signal] : []),
+          entry.publicController.signal,
+        ]),
+      },
+      "kind" in entry.request
+        ? {
+            id: entry.request.id,
+            sessionId: entry.request.sessionId ?? "",
+            locale: entry.request.locale,
+            ...(entry.projectId ? { projectId: entry.projectId } : {}),
+          }
+        : { ...entry.request },
+      entry.parent,
+      `surface:${entry.id}:${epoch}`,
+      descriptor?.commands ?? [],
+    );
+    return this.plugins.publicCall(source, operation, input);
   }
   async executeCommand(
     sender: WebContents,
@@ -2541,6 +2599,7 @@ export class SurfaceService {
     }
   }
   private dispose(entry: Surface): void {
+    entry.publicController?.abort(new Error("Frontend closed"));
     if (entry.panelBinding?.active) {
       for (const other of this.entries.values()) {
         if (

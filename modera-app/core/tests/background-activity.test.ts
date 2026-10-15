@@ -113,8 +113,8 @@ it("reports unexpected background task failures without retaining completed task
       },
     ]);
     expect(error).toHaveBeenCalledWith(
-      "[PluginRuntime] background task failed",
-      expect.objectContaining({ pluginId: "example.failed-background" }),
+      "[TaskService]",
+      expect.stringContaining("example.failed-background:"),
       expect.objectContaining({ message: "worker failed" }),
     );
     const failureId = runtime.backgroundFailures()[0]!.id;

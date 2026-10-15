@@ -1,3 +1,5 @@
+import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
+import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
 import { createSlotsApi } from "@modera/plugin-sdk/slots";
 import { contextBridge, ipcRenderer } from "electron";
 import type { PluginFrontendApi } from "@modera/contracts";
@@ -11,6 +13,23 @@ ipcRenderer.on("frontend:workspace-changed", (_event, binding) => {
   for (const listener of workspaceListeners) listener(binding);
 });
 const api: PluginFrontendApi = {
+  ...createPublicCapabilities(
+    (operation, input) =>
+      ipcRenderer.invoke("frontend:public", {
+        operation,
+        input,
+        epoch: bindingEpoch,
+      }),
+    (listener) => {
+      const handler = () => listener();
+      ipcRenderer.on("frontend:changed", handler);
+      workspaceListeners.add(handler);
+      return () => {
+        ipcRenderer.removeListener("frontend:changed", handler);
+        workspaceListeners.delete(handler);
+      };
+    },
+  ),
   slots: createSlotsApi(
     (request) =>
       ipcRenderer.invoke("frontend:slots", { request, epoch: bindingEpoch }),
@@ -221,3 +240,26 @@ window.addEventListener(
   () => ipcRenderer.send("notifications:outside"),
   true,
 );
+
+window.addEventListener("DOMContentLoaded", () => {
+  const call = (operation: string, input: unknown) =>
+    ipcRenderer.invoke("frontend:public", {
+      operation,
+      input,
+      epoch: bindingEpoch,
+    });
+  mountPublicInteractions({
+    list: () => call("interaction.list", {}),
+    respond: (id, value) => call("interaction.respond", { id, value }),
+    action: (id, action) => call("interaction.action", { id, action }),
+    onChanged(listener) {
+      const off = api.onChanged(listener);
+      const changed = () => listener();
+      workspaceListeners.add(changed);
+      return () => {
+        off();
+        workspaceListeners.delete(changed);
+      };
+    },
+  });
+});

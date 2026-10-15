@@ -22,6 +22,7 @@ import type {
 } from "./mcp";
 
 export interface DesktopApi {
+  readonly publicHost: import("./public-interactions").PublicHostViewApi;
   readonly userAccounts: import("./user-accounts").UserAccountsApi;
   readonly updates: import("./app-update").AppUpdateApi;
   readonly desktopShell: {
@@ -177,7 +178,8 @@ export interface DesktopApi {
     }>;
     hostPanelCall(
       token: string,
-      operation: "command" | "slots" | "suspend" | "resume" | "close",
+      operation:
+        "command" | "slots" | "public" | "suspend" | "resume" | "close",
       input?: unknown,
     ): Promise<unknown>;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;

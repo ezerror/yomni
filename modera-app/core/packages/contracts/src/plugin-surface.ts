@@ -122,7 +122,8 @@ export interface PluginSurfaceTheme {
   components?: import("./plugins").PluginThemeDefinition["components"];
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
-export interface PluginFrontendApi {
+import type { PublicCapabilitiesApi } from "./public-interactions";
+export interface PluginFrontendApi extends PublicCapabilitiesApi {
   slots: import("./plugin-slots").PluginSlotsApi;
   commands: {
     /** Input and result are data; the host binds owner, workspace and request. */

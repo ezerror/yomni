@@ -1,0 +1,58 @@
+.pal-progress {
+  display: grid;
+  gap: 4px;
+  margin-block: 8px;
+}
+.pal-progress progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--accent, var(--mu-accent, #3978f6));
+}
+.pal-task-card {
+  padding: 12px;
+  border-bottom: 1px solid var(--border, var(--mu-line, #8884));
+  display: grid;
+  gap: 7px;
+}
+.pal-task-card header,
+.pal-task-list nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pal-task-card header button {
+  font-weight: 600;
+  text-align: left;
+}
+.pal-task-card button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--border, var(--mu-line, #8884));
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.pal-task-card button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pal-task-card small {
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+.pal-task-card > button {
+  justify-self: end;
+}
+.pal-task-list nav {
+  padding: 8px;
+}
+
+.pal-task-result {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}

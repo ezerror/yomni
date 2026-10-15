@@ -226,10 +226,13 @@ app.whenReady().then(async () => {
   if (!primaryInstance) return;
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");
+  let resetPublicCapabilities: (() => void) | undefined;
   let accountNotificationHost: NotificationHost | undefined;
   const userAccounts = new UserAccountService(
     join(dataPath, "user-accounts.json"),
     (state) => {
+      if (accountSession?.user?.id !== state.user?.id)
+        resetPublicCapabilities?.();
       accountSession = state;
       for (const window of mainWindows) {
         if (!window.isDestroyed()) {
@@ -541,6 +544,7 @@ app.whenReady().then(async () => {
   );
   toolSettings.useConfiguration(plugins.config);
   await toolSettings.initialize();
+  resetPublicCapabilities = () => plugins.publicCapabilities.reset();
   plugins.notifications = notifications;
   desktopWindows = new DesktopWindowService();
   plugins.desktopWindows = desktopWindows;

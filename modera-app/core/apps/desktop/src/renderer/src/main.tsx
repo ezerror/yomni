@@ -1,3 +1,5 @@
+import { PublicTasks } from "./features/public-capabilities/PublicTasks";
+import { PublicInteractions } from "./features/public-capabilities/PublicInteractions";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
@@ -33,6 +35,8 @@ createRoot(root).render(
             <WindowTitlebar />
             <DesktopAppearanceProvider>
               <App />
+              <PublicInteractions />
+              <PublicTasks />
             </DesktopAppearanceProvider>
           </AccountGate>
         )}

@@ -181,3 +181,13 @@ export type {
   PluginDesktopWindow,
   PluginDesktopWindowsApi,
 } from "@modera/contracts";
+
+export { createPublicCapabilities } from "./public-capabilities";
+export type {
+  PublicCapabilitiesApi,
+  PublicInteractionsApi,
+  PublicTasksApi,
+  TaskContext,
+  TaskSnapshot,
+  TaskHandle,
+} from "@modera/contracts";

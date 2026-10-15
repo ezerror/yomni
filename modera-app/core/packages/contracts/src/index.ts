@@ -54,3 +54,6 @@ export type {
 } from "./plugin-desktop-windows";
 export * from "./plugin-slots";
 export * from "./plugin-declarations";
+
+export * from "./public-tasks";
+export * from "./public-interactions";

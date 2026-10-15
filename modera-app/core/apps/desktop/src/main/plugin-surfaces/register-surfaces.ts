@@ -24,6 +24,19 @@ export function registerSurfaces(service: SurfaceService): void {
     });
   };
   registerPanelMenu();
+  handle("frontend:public", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const v = z
+      .object({
+        operation: z.string().max(60),
+        input: z.unknown(),
+        epoch: z.number().int().nonnegative(),
+      })
+      .strict()
+      .parse(raw);
+    return service.publicCall(event.sender, v.operation, v.input, v.epoch);
+  });
   handle("frontend:slots", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
