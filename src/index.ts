@@ -391,12 +391,19 @@ async function resourceFile(
   resource?: string,
 ): Promise<Extract<Result, { type: "file" }> | undefined> {
   const resolved = await resourceTarget(root, resource);
+  if (resolved && (await stat(resolved.target)).isDirectory()) return undefined;
   return resolved
     ? ((await readTarget(
         resolved.target,
         resolved.path,
         resolved.external,
       )) as Extract<Result, { type: "file" }>)
+    : undefined;
+}
+async function resourceDirectory(root: string, resource?: string) {
+  const resolved = await resourceTarget(root, resource);
+  return resolved && (await stat(resolved.target)).isDirectory()
+    ? resolved
     : undefined;
 }
 async function resourceTarget(root: string, resource?: string) {
@@ -453,18 +460,29 @@ async function executeFileCommand(
 ): Promise<{ root: string; result?: Result }> {
   const { context, request } = execution;
   context.signal.throwIfAborted();
-  const root = await rootOf(context);
-  const opened = await resourceTarget(root, request.resource).catch((error) => {
-    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return undefined;
-    throw error;
-  });
-  if (opened?.external && !["read", "open"].includes(id))
+  const workspaceRoot = await rootOf(context);
+  const directory = await resourceDirectory(workspaceRoot, request.resource);
+  const root = directory?.target ?? workspaceRoot;
+  const opened = await resourceTarget(workspaceRoot, request.resource).catch(
+    (error) => {
+      if (error?.code === "ENOENT" || error?.code === "ENOTDIR")
+        return undefined;
+      throw error;
+    },
+  );
+  if (
+    opened?.external &&
+    !(
+      directory ? ["list", "search", "read", "open"] : ["read", "open"]
+    ).includes(id)
+  )
     throw new Error("项目外文件仅支持只读预览");
   let result: Result;
   if (id === "open") {
-    const target = opened?.external
-      ? opened.path
-      : (await existing(root, input.path)).target;
+    const target =
+      opened?.external && !directory
+        ? opened.path
+        : (await existing(root, input.path)).target;
     context.signal.throwIfAborted();
     await launchFile(target, input.opener);
     return { root };
@@ -622,7 +640,7 @@ const plugin = definePlugin((modera) => {
     commands: ids.map((name) => `modera.file-manager.${name}`),
     actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
     accepts: "file",
-    frontend: "manager",
+    hostRenderer: "manager",
     launcher: {
       title: "File Manager",
       icon: "file",
@@ -632,11 +650,14 @@ const plugin = definePlugin((modera) => {
     async render(request, context) {
       let root = context.workspacePath ?? "";
       let opened: Awaited<ReturnType<typeof resourceFile>>;
+      let directory: Awaited<ReturnType<typeof resourceDirectory>>;
       let rootEntries: Entry[] | undefined;
       let rootError: string | undefined;
       let resourceError: string | undefined;
       try {
         root = await rootOf(context);
+        directory = await resourceDirectory(root, request.resource);
+        root = directory?.target ?? root;
         rootEntries = await list(root, "");
       } catch (error) {
         rootError = operationErrorDetail(error);
@@ -644,7 +665,7 @@ const plugin = definePlugin((modera) => {
       }
       if (!rootError) {
         try {
-          opened = await resourceFile(root, request.resource);
+          if (!directory) opened = await resourceFile(root, request.resource);
         } catch (error) {
           resourceError = operationErrorDetail(error);
         }
@@ -654,6 +675,8 @@ const plugin = definePlugin((modera) => {
         title: request.locale.startsWith("zh") ? "文件管理器" : "File Manager",
         data: {
           rootName: basename(root),
+          allowPluginMenu: !directory?.external,
+          menuBasePath: directory && !directory.external ? directory.path : "",
           canOpenExternally: !isRemotePath(
             opened?.external ? opened.path : root,
           ),

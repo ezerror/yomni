@@ -1,10 +1,14 @@
-import "@modera/ui/styles.css";
+import React from "react";
+import type {
+  PluginFrontendApi,
+  PluginSurfaceSnapshot,
+} from "@modera/contracts";
 import { operationErrorDetail } from "@modera/contracts";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { Menu, Tooltip, UiProvider } from "@modera/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+
 import { basicSetup } from "codemirror";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { StreamLanguage } from "@codemirror/language";
@@ -54,7 +58,6 @@ import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/Ma
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
 
-import { frontend, usePluginSnapshot } from "@modera/plugin-sdk/react";
 import { FileTypeIcon } from "@modera/ui/files";
 
 type Entry = {
@@ -92,6 +95,8 @@ type Result =
     };
 type Data = {
   rootName: string;
+  allowPluginMenu?: boolean;
+  menuBasePath?: string;
   rootError?: string;
   resourceError?: string;
   canOpenExternally?: boolean;
@@ -220,8 +225,16 @@ function Editor({
   return <div ref={host} className="editor-host" />;
 }
 
-function App() {
-  const { snapshot, error: snapshotError } = usePluginSnapshot();
+export default function App({
+  api,
+  snapshot,
+  active,
+}: {
+  api: Pick<PluginFrontendApi, "commands" | "ui">;
+  snapshot: PluginSurfaceSnapshot;
+  active: boolean;
+}) {
+  const snapshotError = "";
   const data = snapshot?.view.data as Data | undefined;
   const zh = snapshot?.locale.startsWith("zh") ?? true;
   const [tree, setTree] = useState<Record<string, Entry[]>>({});
@@ -243,10 +256,12 @@ function App() {
   useEffect(() => {
     let alive = true;
     setPluginMenu([]);
-    if (contextMenu)
-      void frontend()
-        .ui.slots.items("modera.file-manager.ui.file.menu", {
-          relativePath: contextMenu.entry?.path ?? "",
+    if (contextMenu && data?.allowPluginMenu !== false)
+      void api.ui.slots
+        .items("modera.file-manager.ui.file.menu", {
+          relativePath: [data?.menuBasePath, contextMenu.entry?.path]
+            .filter(Boolean)
+            .join("/"),
         })
         .then((items) => {
           if (alive) setPluginMenu(items);
@@ -257,7 +272,7 @@ function App() {
     return () => {
       alive = false;
     };
-  }, [contextMenu]);
+  }, [contextMenu, data?.allowPluginMenu, data?.menuBasePath]);
   const [modal, setModal] = useState<Modal>();
   const pendingAction = useRef<(() => void) | undefined>(undefined);
   const closeModal = () => {
@@ -275,19 +290,10 @@ function App() {
   const dirty = !!file && content !== saved;
   const activeBinding = useRef(true);
   const bindingRevision = useRef(0);
-  useEffect(
-    () =>
-      frontend().context.subscribe((context) => {
-        activeBinding.current = context.active;
-        bindingRevision.current = context.revision;
-      }),
-    [],
-  );
   useEffect(() => {
-    void frontend()
-      .context.retain(dirty)
-      .catch(() => {});
-  }, [dirty]);
+    activeBinding.current = active;
+    ++bindingRevision.current;
+  }, [active]);
   const beginTreeDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (
       event.button !== 0 ||
@@ -368,7 +374,7 @@ function App() {
     setBusy(true);
     setMessage("");
     try {
-      const next = await frontend().commands.execute<{
+      const next = await api.commands.execute<{
         root: string;
         result?: Data["result"];
       }>(`modera.file-manager.${id}`, value);
@@ -923,8 +929,8 @@ function App() {
             ...item,
             id: item.ticket,
             execute: () => {
-              void frontend()
-                .ui.slots.execute(item.ticket)
+              void api.ui.slots
+                .execute(item.ticket)
                 .then(() => run("list", { path: "" }))
                 .catch((error) => setMessage(operationErrorDetail(error)));
             },
@@ -1037,9 +1043,3 @@ function App() {
     </main>
   );
 }
-
-createRoot(document.getElementById("root")!).render(
-  <UiProvider style={{ height: "100%" }}>
-    <App />
-  </UiProvider>,
-);

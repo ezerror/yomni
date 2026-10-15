@@ -4,7 +4,7 @@ import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
-import { useState } from "react";
+import React, { useState } from "react";
 
 export function FileActionsMenu({
   anchor,

@@ -12,12 +12,6 @@
   "main": "dist/index.cjs",
   "permissions": ["workspace.read", "workspace.write", "process.spawn"],
   "extensions": ["ui.panel"],
-  "frontends": {
-    "manager": {
-      "root": "dist/ui",
-      "entry": "index.html"
-    }
-  },
   "locales": {
     "zh-CN": {
       "name": "文件管理器",
@@ -28,8 +22,14 @@
   "requiresHost": {
     "plugin.commands.callable": 1,
     "frontend.commands.execute": 1,
-    "frontend.context": 1,
     "extension.ui.panel": 1,
-    "plugin.ui.menuSlots": 1
+    "plugin.ui.menuSlots": 1,
+    "plugin.hostPanel": 1
+  },
+  "hostRenderers": {
+    "manager": {
+      "root": "dist/ui",
+      "entry": "host.js"
+    }
   }
 }

@@ -7,6 +7,54 @@ import { createRequire } from "node:module";
 
 const { activate } = createRequire(import.meta.url)("../dist/index.cjs");
 
+test("directory references display and read the referenced directory instead of the project root", () =>
+  fixture(async ({ a, b, run, contributions, lifetime }) => {
+    await writeFile(join(a, "project.txt"), "project");
+    await writeFile(join(b, "referenced.txt"), "reference");
+    const resource = JSON.stringify({ path: b });
+    const context = { workspacePath: a, signal: lifetime.signal };
+    const view = await contributions.ui[0].render(
+      { resource, locale: "en" },
+      context,
+    );
+    assert.equal(view.data.rootName, "b");
+    assert.equal(view.data.allowPluginMenu, false);
+    assert.deepEqual(
+      view.data.rootEntries.map((entry) => entry.name),
+      ["referenced.txt"],
+    );
+    assert.equal(view.data.resourceError, undefined);
+    const listing = await run(
+      "list",
+      { path: "" },
+      a,
+      lifetime.signal,
+      resource,
+    );
+    assert.equal(listing.root, b);
+    assert.deepEqual(
+      listing.result.entries.map((entry) => entry.name),
+      ["referenced.txt"],
+    );
+    const file = await run(
+      "read",
+      { path: "referenced.txt" },
+      a,
+      lifetime.signal,
+      resource,
+    );
+    assert.equal(file.result.content, "reference");
+    await assert.rejects(
+      run(
+        "create",
+        { path: "new.txt", kind: "file" },
+        a,
+        lifetime.signal,
+        resource,
+      ),
+    );
+  }));
+
 async function fixture(operation) {
   const directory = await mkdtemp(join(tmpdir(), "modera-file-commands-"));
   const a = join(directory, "a"),
@@ -135,4 +183,27 @@ test("external resource panels cannot write into the current workspace", () =>
       /只读预览/,
     );
     assert.equal(await readFile(join(b, "outside.txt"), "utf8"), "outside");
+  }));
+
+test("relative directory references are resolved once and stay within their own subtree", () =>
+  fixture(async ({ a, run, contributions, lifetime }) => {
+    await mkdir(join(a, "nested"));
+    await writeFile(join(a, "nested", "inside.txt"), "inside");
+    const resource = JSON.stringify({ path: "nested" });
+    const view = await contributions.ui[0].render(
+      { resource, locale: "en" },
+      { workspacePath: a, signal: lifetime.signal },
+    );
+    assert.equal(view.data.rootName, "nested");
+    assert.equal(view.data.menuBasePath, "nested");
+    assert.equal(view.data.resourceError, undefined);
+    assert.deepEqual(
+      view.data.rootEntries.map((entry) => entry.name),
+      ["inside.txt"],
+    );
+    assert.equal(
+      (await run("read", { path: "inside.txt" }, a, lifetime.signal, resource))
+        .result.content,
+      "inside",
+    );
   }));
