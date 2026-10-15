@@ -1,39 +1,16 @@
-import { useId, useState, type InputHTMLAttributes } from "react";
+import { useId, useState } from "react";
 import { ModeraLogo } from "@modera/ui";
-import { ArrowLeft, Eye, EyeOff, X } from "@modera/ui/icons";
+import { X } from "@modera/ui/icons";
 import type { AccountSession } from "@modera/contracts";
-import { AccountField, accountError, useAccountLabel } from "./account-ui";
-import illustration from "./assets/login-celestial-archive.webp";
-
-function PasswordField({
-  label,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
-  const id = useId();
-  const [visible, setVisible] = useState(false);
-  const text = useAccountLabel();
-  return (
-    <div className="account-field">
-      <label htmlFor={id}>{label}</label>
-      <div className="account-password-input">
-        <input {...props} id={id} type={visible ? "text" : "password"} />
-        <button
-          type="button"
-          className="account-password-toggle"
-          aria-label={
-            visible
-              ? text(`隐藏${label}`, `Hide ${label.toLowerCase()}`)
-              : text(`显示${label}`, `Show ${label.toLowerCase()}`)
-          }
-          aria-pressed={visible}
-          onClick={() => setVisible(!visible)}
-        >
-          {visible ? <EyeOff size={15} /> : <Eye size={15} />}
-        </button>
-      </div>
-    </div>
-  );
-}
+import { accountError, useAccountLabel } from "./account-ui";
+import { LoginField } from "./LoginField";
+import {
+  validateLogin,
+  type LoginFieldName,
+  type LoginIssue,
+  type LoginValues,
+} from "./login-validation";
+import illustration from "./assets/login-quiet-forest.webp";
 
 export function LoginCard({
   session,
@@ -45,54 +22,102 @@ export function LoginCard({
   onAuthenticated: (session: AccountSession) => void;
 }) {
   const text = useAccountLabel();
-  const [step, setStep] = useState(1);
-  const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
+  const id = useId();
+  const [values, setValues] = useState<LoginValues>({
+    username: "",
+    displayName: "",
+    password: "",
+    confirmation: "",
+  });
+  const [touched, setTouched] = useState<
+    Partial<Record<LoginFieldName, boolean>>
+  >({});
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const setup = !!session?.setupRequired;
-  const credentials = !setup || step === 2;
   const waiting = busy || !!session?.user;
-  const title = setup
-    ? step === 1
-      ? text("创建你的账户", "Create your account")
-      : text("设置密码", "Set a password")
-    : text("欢迎回来", "Welcome back");
+  const issues = validateLogin(values, setup);
+  const messages: Record<LoginIssue, string> = {
+    usernameRequired: text("请输入用户名", "Enter a username"),
+    usernameLength: text("用户名需要 3 到 64 个字符", "Use 3 to 64 characters"),
+    usernameFormat: text(
+      "仅支持字母、数字和 . _ -",
+      "Use letters, digits or . _ -",
+    ),
+    displayNameLength: text(
+      "显示名称不能超过 80 个字符",
+      "Use no more than 80 characters",
+    ),
+    passwordRequired: text("请输入密码", "Enter a password"),
+    passwordLength: text(
+      "密码至少需要 10 个字符",
+      "Use at least 10 characters",
+    ),
+    passwordTooLong: text(
+      "密码不能超过 200 个字符",
+      "Use no more than 200 characters",
+    ),
+    confirmationRequired: text("请再次输入密码", "Enter your password again"),
+    passwordMismatch: text(
+      "两次输入的密码不一致",
+      "The passwords do not match",
+    ),
+  };
+  const field = (name: LoginFieldName) => ({
+    id: `${id}-${name}`,
+    name,
+    value: values[name],
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = event.target.value;
+      setValues((previous) => ({ ...previous, [name]: value }));
+      setError("");
+    },
+    onBlur: () => setTouched((previous) => ({ ...previous, [name]: true })),
+    error:
+      (submitted || touched[name]) && issues[name]
+        ? messages[issues[name]!]
+        : undefined,
+  });
   const submit = async () => {
     if (!session || waiting) return;
+    setSubmitted(true);
     setError("");
-    if (setup && step === 1) {
-      setStep(2);
-      return;
-    }
-    if (setup && password !== confirmation) {
-      setError(text("两次密码不一致", "Passwords do not match"));
+    const firstInvalid = (Object.keys(issues) as LoginFieldName[])[0];
+    if (firstInvalid) {
+      requestAnimationFrame(() =>
+        document.getElementById(`${id}-${firstInvalid}`)?.focus(),
+      );
       return;
     }
     setBusy(true);
     try {
       const next = setup
         ? await window.modera.userAccounts.setup({
-            username,
-            displayName: displayName.trim() || username,
-            password,
+            username: values.username.trim(),
+            displayName: values.displayName.trim() || values.username.trim(),
+            password: values.password,
           })
-        : await window.modera.userAccounts.login(username, password);
+        : await window.modera.userAccounts.login(
+            values.username.trim(),
+            values.password,
+          );
+      setValues((previous) => ({
+        ...previous,
+        password: "",
+        confirmation: "",
+      }));
       onAuthenticated(next);
     } catch (cause) {
       setError(accountError(cause));
     } finally {
       setBusy(false);
-      setPassword("");
-      setConfirmation("");
     }
   };
   return (
     <main className="account-login">
       <section
-        className="account-login-card"
+        className={`account-login-card${setup ? " account-login-card-setup" : ""}`}
         aria-labelledby="account-login-title"
       >
         <div className="account-login-drag-region" aria-hidden="true" />
@@ -106,33 +131,24 @@ export function LoginCard({
               .catch((cause) => setError(accountError(cause)))
           }
         >
-          <X size={17} />
+          <X size={15} />
         </button>
         <div className="account-login-content">
           <div className="account-login-brand">
             <ModeraLogo />
-            {setup && (
-              <span
-                className="account-login-progress"
-                aria-label={text(`第 ${step} 步，共 2 步`, `Step ${step} of 2`)}
-              >
-                {step} / 2
-              </span>
-            )}
           </div>
           <div className="account-login-heading">
-            <h1 id="account-login-title">{title}</h1>
+            <h1 id="account-login-title">
+              {setup
+                ? text("创建管理员", "Create administrator")
+                : text("欢迎回来", "Welcome back")}
+            </h1>
             <p>
               {setup
-                ? step === 1
-                  ? text(
-                      "这是这台 Modera 的第一个管理员账户。",
-                      "The first administrator for this Modera.",
-                    )
-                  : text(
-                      "为你的账户设置一个安全密码。",
-                      "Choose a secure password for your account.",
-                    )
+                ? text(
+                    "设置这台 Modera 的第一个账户。",
+                    "Set up the first account for this Modera.",
+                  )
                 : text(
                     "登录，继续你的工作。",
                     "Sign in and pick up where you left off.",
@@ -148,8 +164,8 @@ export function LoginCard({
             </p>
           ) : (
             <form
-              key={step}
               className="account-login-form"
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
                 void submit();
@@ -157,33 +173,33 @@ export function LoginCard({
             >
               <fieldset disabled={waiting}>
                 <div className="account-login-fields">
-                  {(!setup || step === 1) && (
-                    <AccountField
-                      label={text("用户名", "Username")}
-                      value={username}
-                      onChange={(event) => setUsername(event.target.value)}
-                      autoComplete="username"
-                      autoFocus
-                      required
-                      minLength={3}
-                      maxLength={64}
-                      pattern="[a-zA-Z0-9_.-]+"
-                      spellCheck={false}
-                      autoCapitalize="none"
-                      title={text(
-                        "3–64 个字符，支持字母、数字、点、下划线和短横线",
-                        "3–64 letters, digits, dots, underscores or hyphens",
-                      )}
-                    />
-                  )}
-                  {setup && step === 1 && (
-                    <AccountField
+                  <LoginField
+                    {...field("username")}
+                    label={text("用户名", "Username")}
+                    autoComplete="username"
+                    autoFocus
+                    required
+                    minLength={3}
+                    maxLength={64}
+                    pattern="[a-zA-Z0-9_.-]+"
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    hint={
+                      setup
+                        ? text(
+                            "3–64 位字母、数字或 . _ -",
+                            "3–64 letters, digits or . _ -",
+                          )
+                        : undefined
+                    }
+                  />
+                  {setup && (
+                    <LoginField
+                      {...field("displayName")}
                       label={text(
                         "显示名称（选填）",
                         "Display name (optional)",
                       )}
-                      value={displayName}
-                      onChange={(event) => setDisplayName(event.target.value)}
                       placeholder={text(
                         "默认使用用户名",
                         "Defaults to your username",
@@ -192,69 +208,45 @@ export function LoginCard({
                       maxLength={80}
                     />
                   )}
-                  {credentials && (
-                    <PasswordField
-                      label={text("密码", "Password")}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete={setup ? "new-password" : "current-password"}
-                      autoFocus={setup}
-                      required
-                      minLength={setup ? 10 : undefined}
-                      maxLength={200}
-                      aria-describedby={
-                        setup ? "account-password-hint" : undefined
-                      }
-                    />
-                  )}
-                  {setup && step === 2 && (
-                    <PasswordField
+                  <LoginField
+                    {...field("password")}
+                    label={text("密码", "Password")}
+                    password
+                    required
+                    autoComplete={setup ? "new-password" : "current-password"}
+                    minLength={setup ? 10 : undefined}
+                    maxLength={200}
+                    hint={
+                      setup
+                        ? text("至少 10 个字符", "At least 10 characters")
+                        : undefined
+                    }
+                  />
+                  {setup && (
+                    <LoginField
+                      {...field("confirmation")}
                       label={text("确认密码", "Confirm password")}
-                      value={confirmation}
-                      onChange={(event) => setConfirmation(event.target.value)}
-                      autoComplete="new-password"
+                      password
                       required
-                      minLength={10}
+                      autoComplete="new-password"
                       maxLength={200}
                     />
                   )}
                 </div>
-                <div
-                  className="account-login-feedback"
-                  id="account-password-hint"
-                >
-                  {error ? (
+                <div className="account-login-feedback">
+                  {error && (
                     <p role="alert" className="account-error">
                       {error}
                     </p>
-                  ) : setup && step === 2 ? (
-                    <p>{text("至少 10 个字符", "At least 10 characters")}</p>
-                  ) : null}
-                </div>
-                <div className="account-login-actions">
-                  {setup && step === 2 && (
-                    <button
-                      type="button"
-                      className="account-login-back"
-                      aria-label={text("返回上一步", "Back to previous step")}
-                      onClick={() => {
-                        setStep(1);
-                        setError("");
-                      }}
-                    >
-                      <ArrowLeft size={16} />
-                    </button>
                   )}
-                  <button type="submit" className="account-login-submit">
-                    {waiting
-                      ? text("正在进入…", "Signing in…")
-                      : setup
-                        ? step === 1
-                          ? text("继续", "Continue")
-                          : text("创建并进入", "Create and continue")
-                        : text("登录", "Sign in")}
-                  </button>
                 </div>
+                <button type="submit" className="account-login-submit">
+                  {waiting
+                    ? text("正在进入…", "Signing in…")
+                    : setup
+                      ? text("创建并进入", "Create and continue")
+                      : text("登录", "Sign in")}
+                </button>
               </fieldset>
             </form>
           )}
@@ -268,9 +260,11 @@ export function LoginCard({
             </p>
           </details>
         </div>
-        <div className="account-login-illustration" aria-hidden="true">
-          <img src={illustration} alt="" draggable={false} />
-        </div>
+        {!setup && (
+          <div className="account-login-illustration" aria-hidden="true">
+            <img src={illustration} alt="" draggable={false} />
+          </div>
+        )}
       </section>
     </main>
   );

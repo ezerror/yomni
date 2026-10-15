@@ -3,13 +3,16 @@ import { join } from "node:path";
 import { is } from "@electron-toolkit/utils";
 import { appIcon } from "./app-icon";
 
-export function createLoginWindow(workspace?: BrowserWindow): BrowserWindow {
+export function createLoginWindow(
+  workspace?: BrowserWindow,
+  setupRequired = false,
+): BrowserWindow {
   const display = workspace
     ? screen.getDisplayMatching(workspace.getNormalBounds())
     : screen.getPrimaryDisplay();
   const area = display.workArea;
-  const width = Math.min(700, area.width);
-  const height = Math.min(460, area.height);
+  const width = Math.min(setupRequired ? 420 : 680, area.width);
+  const height = Math.min(setupRequired ? 620 : 440, area.height);
   const window = new BrowserWindow({
     width,
     height,

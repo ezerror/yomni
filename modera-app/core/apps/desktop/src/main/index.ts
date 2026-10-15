@@ -1380,7 +1380,10 @@ app.whenReady().then(async () => {
     workspaces: mainWindows,
     createWorkspace: createWindow,
     createLogin: () => {
-      const window = createLoginWindow([...mainWindows][0]);
+      const window = createLoginWindow(
+        [...mainWindows][0],
+        accountSession.setupRequired,
+      );
       desktopShell?.attach(window);
       if (!desktopShell) window.on("close", () => app.quit());
       return window;

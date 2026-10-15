@@ -35,9 +35,7 @@ const settings = async (page) => {
 try {
   app = await launch();
   let page = await app.firstWindow();
-  await expect(
-    page.getByRole("heading", { name: "创建你的账户" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "创建管理员" })).toBeVisible();
   const locked = await page.evaluate(() =>
     window.modera.projects.list().then(
       () => false,

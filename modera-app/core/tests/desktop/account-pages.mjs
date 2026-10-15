@@ -32,7 +32,6 @@ export async function setupAdministrator(
     await page
       .getByLabel("显示名称（选填）", { exact: true })
       .fill(displayName);
-  await page.getByRole("button", { name: "继续", exact: true }).click();
   await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByLabel("确认密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "创建并进入", exact: true }).click();

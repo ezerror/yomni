@@ -25,7 +25,7 @@ try {
       fullscreenable: win.isFullScreenable(),
     })),
   ).toMatchObject({
-    bounds: { width: 700, height: 460 },
+    bounds: { width: 420, height: 620 },
     resizable: false,
     maximizable: false,
     fullscreenable: false,
@@ -37,9 +37,8 @@ try {
     }, value);
     await page.reload();
     await expect(page.locator(".account-login-card")).toBeVisible();
-    await page
-      .locator(".account-login-illustration img")
-      .evaluate((img) => img.decode());
+    const image = page.locator(".account-login-illustration img");
+    if (await image.count()) await image.evaluate((img) => img.decode());
   };
   const fits = async () => {
     await page.locator(".account-login-fields").evaluate(async (el) => {
@@ -71,28 +70,45 @@ try {
     await page.getByRole("button", { name: "登录", exact: true }).click();
   };
   await mode("light");
-  await expect(
-    page.getByRole("heading", { name: "创建你的账户" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "创建管理员" })).toBeVisible();
   await expect(page.locator(".window-titlebar")).toHaveCount(0);
   await expect(page.locator(".account-login-brand")).not.toContainText(
     "Modera",
   );
+  await expect(page.locator(".account-login-illustration")).toHaveCount(0);
+  await expect(page.locator("form input")).toHaveCount(4);
+  expect(await page.locator("form").evaluate((form) => form.noValidate)).toBe(
+    true,
+  );
   await fits();
-  await page.screenshot({ path: join(artifacts, "setup-account-light.png") });
+  await page.screenshot({ path: join(artifacts, "setup-single-light.png") });
+  await mode("dark");
+  await fits();
+  await page.screenshot({ path: join(artifacts, "setup-single-dark.png") });
+  await mode("light");
+  await page.evaluate(() => {
+    window.nativeInvalidCount = 0;
+    document
+      .querySelector("form")
+      .addEventListener("invalid", () => window.nativeInvalidCount++, true);
+  });
+  await page.getByRole("button", { name: "创建并进入", exact: true }).click();
+  await expect(page.getByText("请输入用户名", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("用户名", { exact: true })).toBeFocused();
   await page.getByLabel("用户名", { exact: true }).fill("card-test");
-  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await page.getByLabel("密码", { exact: true }).fill("short");
+  await page.getByLabel("确认密码", { exact: true }).fill("short");
+  await page.getByRole("button", { name: "创建并进入", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "设置密码", exact: true }),
+    page.getByText("密码至少需要 10 个字符", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByLabel("密码", { exact: true })).toBeFocused();
   expect(
     await page.evaluate(() => window.modera.userAccounts.session()),
   ).toEqual({ setupRequired: true, user: null });
   expect(
     app.windows().filter((p) => p.url().endsWith("/renderer/index.html")),
   ).toHaveLength(0);
-  await fits();
-  await page.screenshot({ path: join(artifacts, "setup-password-light.png") });
   await page.getByLabel("密码", { exact: true }).fill("Login-card-1234");
   await page.getByRole("button", { name: "显示密码", exact: true }).click();
   await expect(page.getByLabel("密码", { exact: true })).toHaveAttribute(
@@ -100,18 +116,31 @@ try {
     "text",
   );
   await page.getByRole("button", { name: "隐藏密码", exact: true }).click();
-  await page.getByLabel("确认密码", { exact: true }).fill("different-password");
+  await page.getByLabel("确认密码", { exact: true }).fill("1");
+  const buttonBefore = await page
+    .getByRole("button", { name: "创建并进入", exact: true })
+    .boundingBox();
   await page.getByRole("button", { name: "创建并进入", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("两次密码不一致");
-  await page.getByRole("button", { name: "返回上一步" }).click();
-  await expect(page.getByLabel("用户名", { exact: true })).toHaveValue(
-    "card-test",
-  );
-  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await expect(
+    page.getByText("两次输入的密码不一致", { exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => window.nativeInvalidCount)).toBe(0);
   await expect(page.getByLabel("密码", { exact: true })).toHaveValue(
     "Login-card-1234",
   );
+  expect(
+    (
+      await page
+        .getByRole("button", { name: "创建并进入", exact: true })
+        .boundingBox()
+    ).y,
+  ).toBe(buttonBefore.y);
+  await fits();
+  await page.screenshot({ path: join(artifacts, "setup-single-error.png") });
   await page.getByLabel("确认密码", { exact: true }).fill("Login-card-1234");
+  await expect(
+    page.getByText("两次输入的密码不一致", { exact: true }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "创建并进入", exact: true }).click();
   page = await workspacePage(app);
   await expect.poll(() => firstLogin.isClosed()).toBe(true);
@@ -130,10 +159,17 @@ try {
   expect(await workspace.evaluate((win) => win.isVisible())).toBe(false);
   expect(await workspace.evaluate((win) => win.getBounds())).toEqual(geometry);
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
+  const loginWindow = await app.browserWindow(page);
+  expect(await loginWindow.evaluate((win) => win.getSize())).toEqual([
+    680, 440,
+  ]);
   await fits();
   await page.screenshot({ path: join(artifacts, "login-light.png") });
   await login("wrong-password");
   await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("密码", { exact: true })).toHaveValue(
+    "wrong-password",
+  );
   await fits();
   await page.screenshot({ path: join(artifacts, "login-error.png") });
   await mode("dark");
@@ -184,7 +220,7 @@ try {
   await page.getByRole("button", { name: "关闭登录窗口" }).click();
   await closed;
   console.log(
-    "Single frameless card, two-step setup, optional display name, back navigation, password visibility, themes, native window handoff, workspace geometry/maximization/fullscreen, restart and close passed.",
+    "Single-page administrator setup, inline validation without browser bubbles, preserved failed input, password visibility, themes, native window handoff, workspace geometry/maximization/fullscreen, restart and close passed.",
   );
 } finally {
   await app.close();
