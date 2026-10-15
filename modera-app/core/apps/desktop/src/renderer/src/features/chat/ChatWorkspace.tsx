@@ -1124,6 +1124,7 @@ export function ChatWorkspace({
   const detailRunning = running && (!scopedDetail || scopedDetail.latest);
   useEffect(() => {
     setError("");
+    if (!conversation) setComposerCollapsed(false);
     stickToBottom.current = true;
     readingHistory.current = false;
   }, [conversation?.id, draftGeneration]);
@@ -3312,6 +3313,7 @@ export function ChatWorkspace({
               )}
             {!activeComposerDraft && <PluginBeforeComposerSlot />}
             <ChatComposer
+              autoFocus={!conversation || !!activeComposerDraft}
               skill={skill}
               onSkill={setSkill}
               references={references}
