@@ -158,8 +158,7 @@ export interface DesktopApi {
     }>;
     hostPanelCall(
       token: string,
-      operation:
-        "command" | "items" | "execute" | "suspend" | "resume" | "close",
+      operation: "command" | "slots" | "suspend" | "resume" | "close",
       input?: unknown,
     ): Promise<unknown>;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;

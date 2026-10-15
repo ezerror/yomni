@@ -119,3 +119,5 @@ export function Button(props: ButtonHTMLAttributes<HTMLButtonElement>) {
 
 export { settingsTokens, hostSettingsStyle } from "./settings-design";
 export { useSettings, settingsAction } from "./settings";
+
+export { useSlots } from "./slot-react";

@@ -566,24 +566,20 @@ export class PluginService {
       }
     });
   }
-  menuSlotItems(
+  slotCall(
+    sourceKey: string,
     owner: string,
-    slot: string,
-    input: unknown,
-    projectId: string,
-  ) {
-    return this.runtime.menuSlots.list(owner, slot, input, projectId);
-  }
-  executeMenuSlot(
-    owner: string,
-    slot: string,
-    id: string,
-    input: unknown,
+    input: import("@modera/contracts").PluginSlotRequest,
     context: import("@modera/contracts").ToolContext,
     request: import("@modera/contracts").PluginUiRequest,
   ) {
     return this.toolRegistry.withContext(context, () =>
-      this.runtime.menuSlots.execute(owner, slot, id, input, context, request),
+      this.runtime.slotInstances.call(
+        { key: sourceKey, owner, context, request },
+        input,
+        (contributor, module) =>
+          this.hostRenderer(contributor, context.projectId ?? "", module),
+      ),
     );
   }
   roleTaskCatalog(

@@ -1,3 +1,5 @@
+import { createSlotsApi } from "@modera/plugin-sdk/slots";
+import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -14,7 +16,7 @@ import {
 } from "../../app/theme";
 
 type PanelProps = {
-  api: Pick<PluginFrontendApi, "commands" | "ui">;
+  api: Pick<PluginFrontendApi, "commands" | "slots">;
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 };
@@ -133,10 +135,7 @@ export function HostPanelRenderer({
           await window.modera.plugins.hostPanelCall(opened.token, "close");
           return;
         }
-        const call = (
-          operation: "command" | "items" | "execute",
-          input: unknown,
-        ) =>
+        const call = (operation: "command" | "slots", input: unknown) =>
           window.modera.plugins.hostPanelCall(opened.token, operation, input);
         const entry: Entry = {
           key,
@@ -149,15 +148,11 @@ export function HostPanelRenderer({
               execute: async <T,>(id: string, input: unknown) =>
                 (await call("command", { id, input })) as T,
             },
-            ui: {
-              slots: {
-                items: async (slot, context) =>
-                  (await call("items", { slot, context })) as Awaited<
-                    ReturnType<PluginFrontendApi["ui"]["slots"]["items"]>
-                  >,
-                execute: (ticket) => call("execute", ticket),
-              },
-            },
+            slots: createSlotsApi(
+              (input) => call("slots", input),
+              (listener) => window.modera.plugins.onUiChanged(() => listener()),
+              loadTrustedComponent,
+            ),
           },
         };
         records.current = [...records.current, entry];

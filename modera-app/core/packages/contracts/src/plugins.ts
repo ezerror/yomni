@@ -360,8 +360,9 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
-  readonly uiSlots?: readonly import("./plugin-menu-slots").PluginMenuSlot[];
-  readonly uiMenus?: readonly import("./plugin-menu-slots").PluginMenuContribution[];
+  readonly kinds?: readonly import("./plugin-slots").PluginKindDefinition[];
+  readonly slots?: readonly import("./plugin-slots").PluginSlotDefinition[];
+  readonly slotContributions?: readonly import("./plugin-slots").PluginSlotContribution[];
   readonly toolHooks?: readonly import("./tool-hooks").ToolHookContribution[];
   /** User-invoked actions shown in the host command palette. */
   readonly commands?: readonly PluginCommandContribution[];

@@ -4,8 +4,9 @@ import type {
   PluginContributions,
   PluginModule,
   PluginUiContribution,
-  PluginMenuSlot,
-  PluginMenuContribution,
+  PluginKindDefinition,
+  PluginSlotDefinition,
+  PluginSlotContribution,
 } from "@modera/contracts";
 
 /** A callable command uses the same contract in registration and host dispatch. */
@@ -23,9 +24,12 @@ export type RegisteredCommand = Pick<
 export interface PluginRegistration {
   readonly context: PluginContext;
   readonly commands: { register(command: RegisteredCommand): void };
+  readonly kinds: { define(kind: PluginKindDefinition): void };
+  readonly slots: {
+    define(slot: PluginSlotDefinition): void;
+    contribute(contribution: PluginSlotContribution): void;
+  };
   readonly ui: {
-    readonly slots: { register(slot: PluginMenuSlot): void };
-    register(contribution: PluginMenuContribution): void;
     register(
       contribution: Omit<PluginUiContribution, "slot"> & {
         slot: "ui.panel" | PluginUiContribution["slot"];
@@ -42,8 +46,9 @@ export function definePlugin(
     async activate(context) {
       const commands: PluginCommandContribution[] = [];
       const ui: PluginUiContribution[] = [];
-      const uiSlots: PluginMenuSlot[] = [];
-      const uiMenus: PluginMenuContribution[] = [];
+      const kinds: PluginKindDefinition[] = [];
+      const slots: PluginSlotDefinition[] = [];
+      const slotContributions: PluginSlotContribution[] = [];
       let collecting = true;
       const check = () => {
         if (!collecting)
@@ -58,19 +63,25 @@ export function definePlugin(
               commands.push({ ...command });
             },
           },
-          ui: {
-            slots: {
-              register(slot) {
-                check();
-                uiSlots.push(slot);
-              },
+          kinds: {
+            define(kind) {
+              check();
+              kinds.push(kind);
             },
+          },
+          slots: {
+            define(slot) {
+              check();
+              slots.push(slot);
+            },
+            contribute(contribution) {
+              check();
+              slotContributions.push(contribution);
+            },
+          },
+          ui: {
             register(contribution) {
               check();
-              if ("command" in contribution) {
-                uiMenus.push(contribution);
-                return;
-              }
               ui.push({
                 ...contribution,
                 slot:
@@ -84,7 +95,13 @@ export function definePlugin(
       } finally {
         collecting = false;
       }
-      return { commands, ui, uiSlots, uiMenus } satisfies PluginContributions;
+      return {
+        commands,
+        ui,
+        kinds,
+        slots,
+        slotContributions,
+      } satisfies PluginContributions;
     },
   };
 }

@@ -275,7 +275,7 @@ it("handles streamed/persisting/failed results without trusting renderer data or
   await expect(request(input)).rejects.toThrow("does not own");
 });
 
-it("host panels bind commands and menu tickets to their instance and revoke pending work", async () => {
+it("host panels bind commands and slot requests to their instance and revoke pending work", async () => {
   let lastSignal: AbortSignal | undefined;
   const uiRequest = vi.fn(async (request, context) => {
     lastSignal = context.signal;
@@ -285,7 +285,7 @@ it("host panels bind commands and menu tickets to their instance and revoke pend
       data: { commandResult: request.action ? "done" : null },
     };
   });
-  const executeMenuSlot = vi.fn(async () => "checked");
+  const slotCall = vi.fn(async () => "checked");
   registerPluginUiIpc(
     {
       uiList: () => [
@@ -301,10 +301,7 @@ it("host panels bind commands and menu tickets to their instance and revoke pend
       hostRenderer: async () => "module",
       configurationDirectory: async () => "D:/a",
       uiRequest,
-      menuSlotItems: () => [
-        { id: "review.item", title: "Inspect", owner: "review" },
-      ],
-      executeMenuSlot,
+      slotCall,
       onUiChanged() {},
     } as unknown as PluginService,
     { get: (id: string) => ({ id }) } as unknown as ProjectService,
@@ -344,13 +341,25 @@ it("host panels bind commands and menu tickets to their instance and revoke pend
   await expect(
     call("command", { id: "review.inspect", input: {} }),
   ).rejects.toThrow("not admitted");
-  const items = await call("items", {
-    slot: "files.menu",
-    context: { relativePath: "test.txt" },
-  });
-  await expect(call("execute", items[0].ticket)).resolves.toBe("checked");
-  await expect(call("execute", items[0].ticket)).rejects.toThrow("expired");
-  expect(executeMenuSlot.mock.calls[0]).toBeDefined();
+  await expect(
+    call("slots", {
+      operation: "mount",
+      slot: "files.menu",
+      context: { file: { relativePath: "test.txt" } },
+    }),
+  ).resolves.toBe("checked");
+  expect(slotCall.mock.calls[0]?.slice(0, 2)).toEqual([
+    `host:${opened.token}`,
+    "files",
+  ]);
+  await expect(
+    call("slots", {
+      operation: "mount",
+      slot: "files.menu",
+      context: {},
+      owner: "forged",
+    }),
+  ).rejects.toThrow();
   const signal = lastSignal!;
   await call("suspend");
   expect(signal.aborted).toBe(true);

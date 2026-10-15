@@ -1,3 +1,4 @@
+import { loadTrustedComponent } from "./trusted-renderer-module";
 import * as React from "react";
 import { AgentResultProvider } from "@modera/ui";
 import { PreviewLink } from "../panels/PreviewLink";
@@ -38,56 +39,11 @@ export function loadRenderer(
         id,
         projectId,
       });
-      const fetched = performance.now();
-      // The plugin bundle names the UI entry it imports. Keep the full public
-      // package available for other renderers without loading it for this one.
-      const fullUi = source.includes("__moderaTrustedRenderer.uiFull")
-        ? await import("@modera/ui")
-        : undefined;
-      const toolUi = source.includes("__moderaTrustedRenderer.uiToolExecution")
-        ? await import("@modera/ui/tool-execution")
-        : undefined;
-      // Host and plugin share the same React dispatcher and UI component instances.
-      const bridge = globalThis as typeof globalThis & {
-        __moderaTrustedRenderer?: {
-          react: typeof React;
-          uiFull?: typeof import("@modera/ui");
-          uiToolExecution?: typeof import("@modera/ui/tool-execution");
-        };
-      };
-      bridge.__moderaTrustedRenderer ??= { react: React };
-      if (fullUi) bridge.__moderaTrustedRenderer.uiFull = fullUi;
-      if (toolUi) bridge.__moderaTrustedRenderer.uiToolExecution = toolUi;
-      const uiReady = performance.now();
-      const url = URL.createObjectURL(
-        new Blob([source], { type: "text/javascript" }),
-      );
-      try {
-        const loaded: unknown = await import(/* @vite-ignore */ url);
-        if (
-          !loaded ||
-          typeof loaded !== "object" ||
-          !("default" in loaded) ||
-          typeof loaded.default !== "function"
-        )
-          throw new Error("Invalid plugin tool renderer");
-        const loadedAt = performance.now();
-        performance.measure("modera:trusted-renderer:fetch", {
-          start: started,
-          end: fetched,
-        });
-        performance.measure("modera:trusted-renderer:ui", {
-          start: fetched,
-          end: uiReady,
-        });
-        performance.measure("modera:trusted-renderer:module", {
-          start: uiReady,
-          end: loadedAt,
-        });
-        return loaded.default as Renderer;
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      performance.measure("modera:trusted-renderer:fetch", {
+        start: started,
+        end: performance.now(),
+      });
+      return (await loadTrustedComponent(source)) as Renderer;
     })();
     modules.set(key, pending);
     void pending.catch(() => modules.delete(key));

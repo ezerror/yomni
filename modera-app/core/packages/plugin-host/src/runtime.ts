@@ -8,7 +8,8 @@ import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
 import { ComposerRegistry } from "./composer-registry";
 import { CommandRegistry } from "./command-registry";
-import { MenuSlotRegistry } from "./menu-slot-registry";
+import { SlotRegistry } from "./slots/slot-registry";
+import { SlotInstanceService } from "./slots/slot-instance-service";
 import { OpenerRegistry } from "./opener-registry";
 import { ServiceRegistry, serviceOwner } from "./service-registry";
 import { validateContributionDeclarations } from "./contribution-declarations";
@@ -75,8 +76,9 @@ const hostContextKeys = new Set([
   "runBackground",
 ]);
 const hostContributionKeys = new Set([
-  "uiSlots",
-  "uiMenus",
+  "kinds",
+  "slots",
+  "slotContributions",
   "services",
   "settings",
   "openers",
@@ -191,9 +193,13 @@ export class PluginRuntime {
     (id) => this.entries.get(id)?.source.manifest.permissions ?? [],
     (id, projectId) => this.scopeSignal(id, projectId || undefined),
   );
-  readonly menuSlots = new MenuSlotRegistry(
-    (owner, projectId) => this.available(owner, projectId),
+  readonly slots = new SlotRegistry((owner, projectId) =>
+    this.available(owner, projectId),
+  );
+  readonly slotInstances = new SlotInstanceService(
+    this.slots,
     this.commands,
+    (owner, projectId) => this.scopeSignal(owner, projectId || undefined),
   );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
@@ -806,12 +812,17 @@ export class PluginRuntime {
         entry.disposers.push(
           this.commands.register(id, contributions.commands, controller.signal),
         );
-      if (contributions?.uiSlots?.length || contributions?.uiMenus?.length)
+      if (
+        contributions?.kinds?.length ||
+        contributions?.slots?.length ||
+        contributions?.slotContributions?.length
+      )
         entry.disposers.push(
-          this.menuSlots.register(
+          this.slots.register(
             id,
-            contributions.uiSlots ?? [],
-            contributions.uiMenus ?? [],
+            contributions.kinds ?? [],
+            contributions.slots ?? [],
+            contributions.slotContributions ?? [],
           ),
         );
       for (const ui of contributions?.ui ?? []) {

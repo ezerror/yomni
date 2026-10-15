@@ -1,3 +1,5 @@
+import { build } from "esbuild";
+import { createRequire } from "node:module";
 import { _electron as electron, expect } from "@playwright/test";
 import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -98,16 +100,99 @@ await writeFile(
     version: "1.0.0",
     main: "index.cjs",
     permissions: ["workspace.read"],
-    contributions: ["commands", "uiMenus"],
+    contributions: ["commands", "slotContributions"],
+    requiresHost: { "plugin.slots": 1 },
+    hostRenderers: {
+      floating: { root: "ui", entry: "floating.js" },
+      bad: { root: "ui", entry: "bad.js" },
+    },
   }),
 );
 await writeFile(
   join(data, "plugins/review/index.cjs"),
   `exports.activate = async () => ({
-  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", surfaceOnly: true, readOnly: true, requiredPermissions: ["workspace.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, execute() {}, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId }) }],
-  uiMenus: Array.from({ length: 5 }, (_, i) => ({ id: "example.review-fixture.item" + i, slot: "modera.file-manager.ui.file.menu", slotVersion: 1, title: "检查文件 " + i, command: "example.review-fixture.inspect" }))
+  commands: [{ id: "example.review-fixture.inspect", title: "Inspect", readOnly: true, requiredPermissions: ["workspace.read"], inputSchema: { type: "object", properties: { relativePath: { type: "string" } }, required: ["relativePath"], additionalProperties: false }, run: async (input, execution) => ({ selected: input.relativePath, root: execution.context.workspacePath, project: execution.context.projectId, content: (await execution.commands.execute("modera.file-manager.read", {path: input.relativePath})).result.content }) }],
+  slotContributions: [
+    {id:"example.review-fixture.isolated-item",target:{slot:"example.slot-demo.menu",version:1},commands:["example.review-fixture.inspect"],content:{title:"检查隔离页面文件",command:"example.review-fixture.inspect",input:{relativePath:{from:"context",path:"file.relativePath"}}}},
+    ...Array.from({ length: 55 }, (_, i) => ({ id: "example.review-fixture.item" + String(i).padStart(2,"0"), target: {slot: "modera.file-manager.ui.file.menu", version: 1}, commands: ["example.review-fixture.inspect"], content: {title: "检查文件 " + i, command: "example.review-fixture.inspect", input: {relativePath: {from: "context", path: "file.relativePath"}}} })),
+    {id: "example.review-fixture.ball", target: {slot: "example.slot-demo.widgets", version: 1}, commands: ["example.review-fixture.inspect"], content: {component: {module: "floating", export: "default"}, props: {api: "cannot override host api"}}},
+    {id: "example.review-fixture.bad", target: {slot: "example.slot-demo.widgets", version: 1}, content: {component: {module: "bad", export: "default"}, props: {}}},
+  ]
 });`,
 );
+await mkdir(join(data, "plugins/review/ui"), { recursive: true });
+await writeFile(
+  join(data, "plugins/review/ui/floating.js"),
+  `const React=globalThis.__moderaTrustedRenderer.react; export default function Ball({api}) {const [text,setText]=React.useState("检查当前项目文件");return React.createElement("button",{onClick:async()=>{const result=await api.commands.execute("example.review-fixture.inspect",{relativePath:"same.txt"});setText("检查完成："+result.content);}},text);}`,
+);
+await writeFile(
+  join(data, "plugins/review/ui/bad.js"),
+  `export default function Bad(){throw new Error("Intentional test widget failure");}`,
+);
+await mkdir(join(data, "plugins/slot-demo/ui"), { recursive: true });
+await writeFile(
+  join(data, "plugins/slot-demo/plugin.json"),
+  JSON.stringify({
+    apiVersion: 1,
+    id: "example.slot-demo",
+    name: "Slot demo",
+    version: "1.0.0",
+    main: "index.cjs",
+    permissions: ["workspace.read"],
+    contributions: ["slots"],
+    extensions: ["ui.panel"],
+    requiresHost: { "plugin.slots": 1, "plugin.hostPanel": 1 },
+    frontends: { isolated: { root: "isolated", entry: "index.html" } },
+    hostRenderers: { main: { root: "ui", entry: "main.js" } },
+  }),
+);
+await writeFile(
+  join(data, "plugins/slot-demo/index.cjs"),
+  `exports.activate=async()=>({slots:[{id:"example.slot-demo.widgets",version:1,kind:{id:"ui.floating-widget",version:1}},{id:"example.slot-demo.menu",version:1,kind:{id:"ui.file.menu",version:1}}],ui:[{id:"example.slot-demo.isolated",slot:"panel",scope:"project",frontend:"isolated",requiredPermissions:["workspace.read"],launcher:{title:"隔离插槽演示",icon:"box"},render:async()=>({title:"隔离插槽演示",children:[]})},{id:"example.slot-demo.panel",slot:"panel",scope:"project",hostRenderer:"main",requiredPermissions:["workspace.read"],launcher:{title:"插槽演示",icon:"box"},render:async()=>({title:"插槽演示",children:[]})}]});`,
+);
+await mkdir(join(data, "plugins/slot-demo/isolated"), { recursive: true });
+await writeFile(
+  join(data, "plugins/slot-demo/isolated/index.html"),
+  `<!doctype html><html><body><output id="status">loading</output><button id="inspect">inspect</button><script src="./main.js"></script></body></html>`,
+);
+await writeFile(
+  join(data, "plugins/slot-demo/isolated/main.js"),
+  `
+(async()=>{try{const api=window.moderaPlugin;await api.ready();const mount=await api.slots.mount({slot:"example.slot-demo.menu",context:{file:{relativePath:"same.txt"}}});let item;mount.subscribe(snapshot=>{item=snapshot.contributions[0];document.querySelector('#status').textContent=item?'ready':'empty';},error=>document.querySelector('#status').textContent=String(error));document.querySelector('#inspect').onclick=async()=>{try{const result=await mount.invoke(item,{command:'example.review-fixture.inspect',input:{relativePath:'same.txt'}});document.querySelector('#status').textContent='isolated:'+result.content;}catch(error){document.querySelector('#status').textContent=String(error);}};}catch(error){document.querySelector('#status').textContent=String(error);}})();
+`,
+);
+const require = createRequire(import.meta.url);
+const reactExports = Object.keys(require("react")).filter(
+  (key) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) && key !== "default",
+);
+await build({
+  stdin: {
+    contents: `import React from "react"; import {useSlots} from ${JSON.stringify(resolve("core/packages/plugin-sdk/src/slot-react.tsx"))}; export default function Demo({api,active}){const slot=useSlots({api,slot:"example.slot-demo.widgets",context:{},active});return React.createElement("section",null,React.createElement("h2",null,"UI 插槽演示"),slot.error,slot.render());}`,
+    resolveDir: process.cwd(),
+    loader: "tsx",
+  },
+  outfile: join(data, "plugins/slot-demo/ui/main.js"),
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  jsx: "transform",
+  tsconfigRaw: { compilerOptions: { jsx: "react" } },
+  plugins: [
+    {
+      name: "shared-react",
+      setup(build) {
+        build.onResolve({ filter: /^react$/ }, () => ({
+          path: "react",
+          namespace: "shared",
+        }));
+        build.onLoad({ filter: /.*/, namespace: "shared" }, () => ({
+          contents: `const R=globalThis.__moderaTrustedRenderer.react;export default R;${reactExports.map((key) => `export const ${key}=R.${key};`).join("")}`,
+          loader: "js",
+        }));
+      },
+    },
+  ],
+});
 await writeFile(
   join(data, "projects.json"),
   JSON.stringify({
@@ -139,7 +224,7 @@ try {
     hostLogs += bytes.toString();
   });
   console.log("Launched");
-  const page = await app.firstWindow();
+  let page = await app.firstWindow();
   page.setDefaultTimeout(15000);
   console.log("Window ready");
   page.on("pageerror", (error) => console.error("RENDERER:", error.message));
@@ -149,7 +234,6 @@ try {
       async () => (await window.modera.userAccounts.session()).setupRequired,
     )
   ) {
-    await page.locator(".account-login").waitFor();
     await page.evaluate(
       (password) =>
         window.modera.userAccounts.setup({
@@ -160,12 +244,30 @@ try {
       randomUUID(),
     );
   }
+  await expect
+    .poll(
+      () =>
+        app
+          .windows()
+          .filter((window) => window.url().endsWith("/renderer/index.html"))
+          .length,
+    )
+    .toBeGreaterThan(0);
+  page = app
+    .windows()
+    .find((window) => window.url().endsWith("/renderer/index.html"));
+  page.on("console", (message) => {
+    if (message.type() === "error")
+      console.error("PAGE CONSOLE:", message.text());
+  });
+  await expect(page.locator(".window-titlebar")).toBeVisible();
   console.log("Account ready");
   await page.evaluate(async () => {
     for (const id of [
       "modera.file-manager",
       "modera.filesystem",
       "example.review-fixture",
+      "example.slot-demo",
     ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
@@ -250,6 +352,21 @@ try {
   await expect(
     page.getByRole("menuitem", { name: /^检查文件 0 / }),
   ).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^检查文件 / })).toHaveCount(
+    3,
+  );
+  await page.getByRole("menuitem", { name: /更多插件操作/ }).click();
+  await expect(page.getByRole("menuitem", { name: /^检查文件 / })).toHaveCount(
+    50,
+  );
+  await page.getByRole("menuitem", { name: "下一页", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: /^检查文件 / })).toHaveCount(
+    5,
+  );
+  await page.getByRole("textbox", { name: "搜索插件操作" }).fill("检查文件 0");
+  await expect(page.getByRole("menuitem", { name: /^检查文件 / })).toHaveCount(
+    1,
+  );
   await page.getByRole("menuitem", { name: /^检查文件 0 / }).click();
   const result = await page.evaluate(
     async ({ sessionId, directory }) => {
@@ -265,18 +382,25 @@ try {
         "command",
         { id: "modera.file-manager.list", input: { path: "" } },
       );
-      const items = await window.modera.plugins.hostPanelCall(
+      const mounted = await window.modera.plugins.hostPanelCall(
         opened.token,
-        "items",
+        "slots",
         {
+          operation: "mount",
           slot: "modera.file-manager.ui.file.menu",
-          context: { relativePath: "same.txt" },
+          context: { file: { relativePath: "same.txt" } },
         },
       );
       const inspected = await window.modera.plugins.hostPanelCall(
         opened.token,
-        "execute",
-        items[0].ticket,
+        "slots",
+        {
+          operation: "invoke",
+          mount: mounted.id,
+          handle: mounted.snapshot.contributions[0].handle,
+          command: "example.review-fixture.inspect",
+          input: { relativePath: "same.txt" },
+        },
       );
       await window.modera.plugins.hostPanelCall(opened.token, "suspend");
       let rejected = false;
@@ -352,11 +476,103 @@ try {
     );
   });
   await expect(panel().getByText("second", { exact: true })).toBeVisible();
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    const workspace = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().endsWith("/renderer/index.html"),
+    );
+    workspace.webContents.send("surfaces:open-panel", {
+      id: "example.slot-demo.panel",
+      sessionId,
+      title: "插槽演示",
+    });
+  }, records[0].id);
+  await expect(
+    page.getByRole("heading", { name: "UI 插槽演示" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "插件组件加载失败" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "检查当前项目文件", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "检查完成：A", exact: true }),
+  ).toBeVisible();
+  await page.evaluate(() =>
+    window.modera.plugins.setEnabled("example.review-fixture", null, false),
+  );
+  await expect(
+    page.getByRole("button", { name: "检查完成：A", exact: true }),
+  ).toHaveCount(0);
+  await page.evaluate(async () => {
+    const ticket = await window.modera.plugins.prepareEnable(
+      "example.review-fixture",
+      null,
+      true,
+    );
+    await window.modera.plugins.setEnabled(
+      "example.review-fixture",
+      null,
+      true,
+      ticket.value.token,
+    );
+  });
+  await expect(
+    page.getByRole("button", { name: "检查当前项目文件", exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: "artifacts/desktop/file-manager-host/slots.png",
+  });
+  await app.evaluate(({ BrowserWindow }, sessionId) => {
+    BrowserWindow.getAllWindows()
+      .find((window) =>
+        window.webContents.getURL().endsWith("/renderer/index.html"),
+      )
+      .webContents.send("surfaces:open-panel", {
+        id: "example.slot-demo.isolated",
+        sessionId,
+        title: "隔离插槽演示",
+      });
+  }, records[0].id);
+  const guestStatus = () =>
+    app.evaluate(async ({ webContents }) => {
+      for (const guest of webContents
+        .getAllWebContents()
+        .filter((w) => w.getURL().startsWith("df-plugin-ui://"))) {
+        try {
+          const value = await guest.executeJavaScript(
+            "document.querySelector('#status')?.textContent",
+          );
+          if (value) return value;
+        } catch {}
+      }
+      return "missing";
+    });
+  await expect.poll(guestStatus).toBe("ready");
+  await app.evaluate(async ({ webContents }) => {
+    for (const guest of webContents
+      .getAllWebContents()
+      .filter((w) => w.getURL().startsWith("df-plugin-ui://"))) {
+      await guest
+        .executeJavaScript("document.querySelector('#inspect')?.click()")
+        .catch(() => {});
+    }
+  });
+  await expect.poll(guestStatus).toBe("isolated:A");
   console.log(
-    "Host file manager: directory references, editing state, cross-plugin menu, suspension and no guest WebContents passed.",
+    "Unified slots: file menu pagination, cross-plugin commands, directory references, editing state, UI component isolation and legacy-page data slots passed.",
   );
 } catch (error) {
   console.error(hostLogs);
+  const failedPage =
+    app &&
+    app
+      .windows()
+      .find((window) => window.url().endsWith("/renderer/index.html"));
+  if (failedPage)
+    await failedPage
+      .screenshot({ path: "artifacts/desktop/file-manager-host/failed.png" })
+      .catch(() => {});
   if (app)
     console.error(await (await app.firstWindow()).locator("body").innerText());
   throw error;

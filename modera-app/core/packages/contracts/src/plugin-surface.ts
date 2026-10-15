@@ -123,16 +123,7 @@ export interface PluginSurfaceTheme {
 }
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 export interface PluginFrontendApi {
-  ui: {
-    slots: {
-      /** Mount a menu using bounded business data; tickets freeze the selected target. */
-      items(
-        slot: string,
-        context: Readonly<Record<string, unknown>>,
-      ): Promise<readonly import("./plugin-menu-slots").PluginMenuItem[]>;
-      execute(ticket: string): Promise<unknown>;
-    };
-  };
+  slots: import("./plugin-slots").PluginSlotsApi;
   commands: {
     /** Input and result are data; the host binds owner, workspace and request. */
     execute<T = unknown>(id: string, input: unknown): Promise<T>;

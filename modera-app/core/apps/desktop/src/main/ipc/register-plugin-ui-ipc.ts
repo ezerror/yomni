@@ -1,3 +1,4 @@
+import { slotRequestSchema } from "@modera/plugin-host";
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
@@ -621,10 +622,6 @@ export function registerPluginUiIpc(
       workspacePath?: string;
       controller: AbortController;
       active: boolean;
-      tickets: Map<
-        string,
-        { slot: string; id: string; input: unknown; expires: number }
-      >;
     }
   >();
   const hostOnly = (event: Electron.IpcMainInvokeEvent) => {
@@ -699,7 +696,6 @@ export function registerPluginUiIpc(
       ...(workspacePath ? { workspacePath } : {}),
       controller,
       active: true,
-      tickets: new Map(),
     });
     event.sender.once("destroyed", () => {
       hostPanels.get(token)?.controller.abort();
@@ -712,14 +708,7 @@ export function registerPluginUiIpc(
     const { token, operation, input } = z
       .object({
         token: z.string().uuid(),
-        operation: z.enum([
-          "command",
-          "items",
-          "execute",
-          "suspend",
-          "resume",
-          "close",
-        ]),
+        operation: z.enum(["command", "slots", "suspend", "resume", "close"]),
         input: z.unknown().optional(),
       })
       .strict()
@@ -735,7 +724,6 @@ export function registerPluginUiIpc(
     if (operation === "suspend") {
       panel.active = false;
       panel.controller.abort();
-      panel.tickets.clear();
       return;
     }
     if (operation === "resume") {
@@ -781,47 +769,15 @@ export function registerPluginUiIpc(
       signal.throwIfAborted();
       return (view.data as { commandResult: unknown }).commandResult;
     }
-    if (operation === "items") {
-      if (JSON.stringify(input).length > 8192)
-        throw new Error("Menu context too large");
-      const query = z
-        .object({ slot: z.string().max(120), context: z.record(z.unknown()) })
-        .strict()
-        .parse(input);
-      const items = plugins.menuSlotItems(
-        panel.owner,
-        query.slot,
-        query.context,
-        panel.projectId,
-      );
-      if (items.length > 2000) throw new Error("Too many menu contributions");
-      panel.tickets.clear();
-      return items.map((item) => {
-        const ticket = randomUUID();
-        panel.tickets.set(ticket, {
-          slot: query.slot,
-          id: item.id,
-          input: structuredClone(query.context),
-          expires: Date.now() + 60000,
-        });
-        return { ticket, title: item.title, owner: item.owner };
-      });
-    }
-    const ticket = z.string().uuid().parse(input);
-    const target = panel.tickets.get(ticket);
-    panel.tickets.delete(ticket);
-    if (!target || target.expires < Date.now())
-      throw new Error("Menu target expired");
-    const result = await plugins.executeMenuSlot(
+    if (JSON.stringify(input).length > 2_100_000)
+      throw new Error("Slot request too large");
+    return plugins.slotCall(
+      `host:${token}`,
       panel.owner,
-      target.slot,
-      target.id,
-      target.input,
-      context,
+      slotRequestSchema.parse(input),
+      { ...context, signal: panel.controller.signal },
       panel.request,
     );
-    signal.throwIfAborted();
-    return result;
   });
   ipcMain.handle("plugins:ui-request", (_event, input: unknown) =>
     requestUi(input),

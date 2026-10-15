@@ -1,3 +1,4 @@
+import { createSlotsApi } from "@modera/plugin-sdk/slots";
 import { contextBridge, ipcRenderer } from "electron";
 import type { PluginFrontendApi } from "@modera/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
@@ -10,21 +11,19 @@ ipcRenderer.on("frontend:workspace-changed", (_event, binding) => {
   for (const listener of workspaceListeners) listener(binding);
 });
 const api: PluginFrontendApi = {
-  ui: {
-    slots: {
-      items: (slot, context) =>
-        ipcRenderer.invoke("frontend:menu-slot-items", {
-          slot,
-          context,
-          epoch: bindingEpoch,
-        }),
-      execute: (ticket) =>
-        ipcRenderer.invoke("frontend:menu-slot-execute", {
-          ticket,
-          epoch: bindingEpoch,
-        }),
+  slots: createSlotsApi(
+    (request) =>
+      ipcRenderer.invoke("frontend:slots", { request, epoch: bindingEpoch }),
+    (listener) => {
+      const changed = () => listener();
+      ipcRenderer.on("frontend:changed", changed);
+      workspaceListeners.add(changed);
+      return () => {
+        ipcRenderer.removeListener("frontend:changed", changed);
+        workspaceListeners.delete(changed);
+      };
     },
-  },
+  ),
   commands: {
     execute: (id, input) =>
       ipcRenderer.invoke("frontend:command", {

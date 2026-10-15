@@ -52,4 +52,4 @@ export type {
   PluginDesktopWindow,
   PluginDesktopWindowsApi,
 } from "./plugin-desktop-windows";
-export * from "./plugin-menu-slots";
+export * from "./plugin-slots";

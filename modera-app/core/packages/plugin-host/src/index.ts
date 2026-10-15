@@ -7,3 +7,5 @@ export * from "./runtime";
 export { ServiceRegistry, ServiceError } from "./service-registry";
 
 export { cancellable } from "./lifecycle";
+
+export { slotRequestSchema } from "./slots/request-schema";

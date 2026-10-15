@@ -52,6 +52,11 @@
       "types": "./dist/types/workspace-transport.d.ts",
       "import": "./dist/workspace-transport.js",
       "require": "./dist/workspace-transport.cjs"
+    },
+    "./slots": {
+      "types": "./dist/types/slots.d.ts",
+      "import": "./dist/slots.js",
+      "require": "./dist/slots.cjs"
     }
   },
   "dependencies": {

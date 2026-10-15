@@ -139,8 +139,9 @@ const manifestSchema = z.object({
     .array(
       z.enum([
         "commands",
-        "uiSlots",
-        "uiMenus",
+        "kinds",
+        "slots",
+        "slotContributions",
         "composer",
         "services",
         "openers",

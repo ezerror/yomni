@@ -43,16 +43,6 @@ const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
-  menuTickets?: Map<
-    string,
-    {
-      slot: string;
-      id: string;
-      input: unknown;
-      epoch: number;
-      expiresAt: number;
-    }
-  >;
   retained?: boolean;
   workspacePath?: string | undefined;
   panelBinding?: PanelBinding;
@@ -1857,78 +1847,32 @@ export class SurfaceService {
     const snapshot = await this.invoke(sender, { id, value }, epoch);
     return (snapshot.view.data as { commandResult: unknown }).commandResult;
   }
-  menuSlotItems(
+  async slotCall(
     sender: WebContents,
-    slot: string,
-    input: unknown,
+    input: import("@modera/contracts").PluginSlotRequest,
     epoch: number,
-  ) {
+  ): Promise<unknown> {
     const entry = this.workspaceGuest(sender);
-    entry.panelBinding?.capture(epoch);
-    const items = this.plugins.menuSlotItems(
-      entry.owner,
-      slot,
-      input,
-      entry.projectId,
-    );
-    if (items.length > 2000) throw new Error("Too many menu contributions");
-    const tickets = (entry.menuTickets = new Map());
-    return items.map((item) => {
-      const ticket = randomUUID();
-      tickets.set(ticket, {
-        slot,
-        id: item.id,
-        input: structuredClone(input),
-        epoch,
-        expiresAt: Date.now() + 60_000,
-      });
-      return { ticket, title: item.title, owner: item.owner };
-    });
-  }
-  async executeMenuSlot(sender: WebContents, ticket: string, epoch: number) {
-    const entry = this.workspaceGuest(sender);
-    const selected = entry.menuTickets?.get(ticket);
-    entry.menuTickets?.delete(ticket);
-    if (
-      !selected ||
-      selected.epoch !== epoch ||
-      selected.expiresAt < Date.now()
-    )
-      throw new Error("Menu target expired");
     const lease = entry.panelBinding?.capture(epoch);
     const request = { ...entry.request };
-    if ("kind" in request) throw new Error("Menu unavailable");
-    const release = await this.beginRequest(entry);
-    try {
-      const workspace = await this.currentWorkspace(sender, epoch);
-      lease?.signal.throwIfAborted();
-      if (!workspace) throw new Error("Workspace unavailable");
-      const signal = AbortSignal.any([
-        ...(lease ? [lease.signal] : []),
-        AbortSignal.timeout(5000),
-      ]);
-      const result = await cancellable(
-        this.plugins.executeMenuSlot(
-          entry.owner,
-          selected.slot,
-          selected.id,
-          selected.input,
-          {
-            projectId: entry.projectId,
-            sessionId: request.sessionId,
-            workspacePath: workspace.path,
-            runId: "user-interface",
-            signal,
-          },
-          request,
-        ),
-        signal,
-      );
-      if (lease) entry.panelBinding!.assert(lease.epoch);
-      return result;
-    } finally {
-      release();
-    }
+    if ("kind" in request) throw new Error("Slot unavailable");
+    const workspace = await this.currentWorkspace(sender, epoch);
+    if (!workspace || !lease) throw new Error("Workspace unavailable");
+    const result = await this.plugins.slotCall(
+      `surface:${entry.id}:${epoch}`,
+      entry.owner,
+      input,
+      {
+        projectId: entry.projectId,
+        sessionId: request.sessionId,
+        workspacePath: workspace.path,
+        runId: "user-interface",
+        signal: lease.signal,
+      },
+      request,
+    );
+    entry.panelBinding!.assert(lease.epoch);
+    return result;
   }
   async currentContext(sender: WebContents, epoch = 0) {
     const entry = this.workspaceGuest(sender);
