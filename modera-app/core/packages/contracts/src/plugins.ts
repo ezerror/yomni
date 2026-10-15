@@ -379,7 +379,9 @@ export interface PluginContributions extends AgentPluginContributions {
 }
 
 export interface PluginCommandContribution {
-  /** Callable commands require a bound plugin surface; they are not palette entries. */
+  /** Cross-plugin calls require public; omitted means private. */
+  readonly visibility?: "private" | "public";
+  /** @deprecated Legacy callable marker; run now identifies a callable command. */
   readonly surfaceOnly?: boolean;
   readonly readOnly?: boolean;
   readonly requiredPermissions?: readonly PluginPermission[];
@@ -399,7 +401,8 @@ export interface PluginCommandContribution {
   readonly keywords?: readonly string[];
   readonly category?: string;
   readonly kind?: "action" | "navigation" | "help";
-  execute(
+  /** @deprecated Execute-only legacy UI commands; new registrations use run. */
+  execute?(
     context: Pick<ToolContext, "projectId" | "sessionId" | "signal">,
   ): Promise<void> | void;
 }

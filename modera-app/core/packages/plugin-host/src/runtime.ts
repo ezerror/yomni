@@ -186,8 +186,9 @@ export class PluginRuntime {
   readonly composer = new ComposerRegistry((id, projectId) =>
     this.available(id, projectId),
   );
-  readonly commands = new CommandRegistry((id, projectId) =>
-    this.available(id, projectId),
+  readonly commands = new CommandRegistry(
+    (id, projectId) => this.available(id, projectId),
+    (id) => this.entries.get(id)?.source.manifest.permissions ?? [],
   );
   readonly menuSlots = new MenuSlotRegistry(
     (owner, projectId) => this.available(owner, projectId),

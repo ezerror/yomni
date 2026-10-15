@@ -6,24 +6,25 @@ import type {
   PluginPermission,
 } from "@modera/contracts";
 import Ajv, { type ValidateFunction } from "ajv";
-import { cancellable } from "./lifecycle";
+import { CommandDispatcher, type CommandEntry } from "./command-dispatcher";
 import { z } from "zod";
 
 /** Activation-owned commands; disabling a plugin disposes its entries. */
 export class CommandRegistry {
   private readonly validator = new Ajv({ strict: false, allErrors: true });
-  private readonly schemas = new WeakMap<
-    PluginCommandContribution,
-    ValidateFunction
-  >();
-  private readonly entries = new Map<
-    string,
-    { owner: string; command: PluginCommandContribution; signal: AbortSignal }
-  >();
+  private readonly entries = new Map<string, CommandEntry>();
+  private readonly dispatcher: CommandDispatcher;
 
   constructor(
     private readonly available: (owner: string, projectId: string) => boolean,
-  ) {}
+    grantedPermissions?: (owner: string) => readonly PluginPermission[],
+  ) {
+    this.dispatcher = new CommandDispatcher(
+      (id) => this.entries.get(id),
+      available,
+      grantedPermissions,
+    );
+  }
 
   register(
     owner: string,
@@ -34,8 +35,9 @@ export class CommandRegistry {
       throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
     const ids = new Set<string>();
+    const schemas = new Map<PluginCommandContribution, ValidateFunction>();
     for (const command of commands) {
-      if (command.accountMenu)
+      if (command?.accountMenu)
         z.object({
           title: z.string().min(1).max(120),
           locales: z
@@ -66,11 +68,14 @@ export class CommandRegistry {
         (command.keywords ?? []).some(
           (word) => typeof word !== "string" || word.length > 60,
         ) ||
-        typeof command.execute !== "function"
+        (command.visibility !== undefined &&
+          !["private", "public"].includes(command.visibility)) ||
+        (typeof command.run !== "function" &&
+          typeof command.execute !== "function")
       )
         throw new Error("Invalid plugin command");
       ids.add(command.id);
-      if (command.surfaceOnly) {
+      if (command.run || command.surfaceOnly) {
         if (
           typeof command.run !== "function" ||
           !command.inputSchema ||
@@ -79,23 +84,32 @@ export class CommandRegistry {
           throw new Error(
             "Callable commands require run, schema and permissions",
           );
-        this.schemas.set(command, this.validator.compile(command.inputSchema));
-      } else if (command.run)
-        throw new Error("Callable command requires surfaceOnly");
+        schemas.set(command, this.validator.compile(command.inputSchema));
+      }
     }
+    const lifetime = new AbortController();
+    const registrationSignal = AbortSignal.any([signal, lifetime.signal]);
     for (const command of commands)
-      this.entries.set(command.id, { owner, command, signal });
+      this.entries.set(command.id, {
+        owner,
+        command,
+        signal: registrationSignal,
+        validate: schemas.get(command),
+      });
     return () => {
+      lifetime.abort(new Error("Command registration disposed"));
       for (const command of commands)
-        if (this.entries.get(command.id)?.command === command)
+        if (this.entries.get(command.id)?.signal === registrationSignal)
           this.entries.delete(command.id);
     };
   }
 
+  /** Legacy palette/account-menu adapter; run commands never become UI entries. */
   list(projectId: string): PluginCommandDescriptor[] {
     return [...this.entries.values()]
       .filter(
         (entry) =>
+          !entry.command.run &&
           !entry.command.surfaceOnly &&
           !entry.signal.aborted &&
           this.available(entry.owner, projectId),
@@ -113,6 +127,7 @@ export class CommandRegistry {
       }));
   }
 
+  /** Legacy execute-only entry point, retained until existing consumers migrate. */
   async execute(
     id: string,
     projectId: string,
@@ -121,12 +136,17 @@ export class CommandRegistry {
     const entry = this.entries.get(id);
     if (
       !entry ||
+      entry.command.run ||
       entry.command.surfaceOnly ||
       entry.signal.aborted ||
       !this.available(entry.owner, projectId)
     )
       throw new Error("Command unavailable");
-    await entry.command.execute({ projectId, sessionId, signal: entry.signal });
+    await entry.command.execute!({
+      projectId,
+      sessionId,
+      signal: entry.signal,
+    });
   }
 
   /** Only the host may supply scope/owner, after surface admission and permission checks. */
@@ -140,65 +160,21 @@ export class CommandRegistry {
     depth = 0,
     permissionBudget?: readonly PluginPermission[],
   ): Promise<unknown> {
-    const entry = this.entries.get(id);
-    if (
-      !allowed.includes(id) ||
-      !entry ||
-      entry.owner !== owner ||
-      !entry.command.surfaceOnly ||
-      !entry.command.run ||
-      entry.signal.aborted ||
-      !this.available(owner, context.projectId ?? "")
-    )
-      throw new Error("Command unavailable");
-    if (depth >= 16) throw new Error("Command nesting limit exceeded");
-    const budget = permissionBudget ?? entry.command.requiredPermissions ?? [];
-    if (
-      !(entry.command.requiredPermissions ?? []).every((permission) =>
-        budget.includes(permission),
-      )
-    )
-      throw new Error("Nested command exceeds caller permissions");
-    const signal = AbortSignal.any([context.signal, entry.signal]);
-    signal.throwIfAborted();
-    const selected = structuredClone(input);
-    if (!this.schemas.get(entry.command)?.(selected))
-      throw new Error("Invalid command input");
-    const frozen = Object.freeze({ ...context, signal });
-    const result = await cancellable(
-      Promise.resolve(
-        entry.command.run(selected, {
-          context: frozen,
-          request: structuredClone(request),
-          commands: {
-            execute: (nextId, nextInput) =>
-              this.executeBound(
-                owner,
-                nextId,
-                nextInput,
-                frozen,
-                request,
-                [nextId],
-                depth + 1,
-                budget,
-              ),
-          },
-        }),
-      ),
-      signal,
-    );
-    signal.throwIfAborted();
-    if (
-      this.entries.get(id) !== entry ||
-      !this.available(owner, context.projectId ?? "")
-    )
-      throw new Error("Command disabled");
-    return structuredClone(result ?? null);
+    return this.dispatcher.execute({
+      caller: owner,
+      id,
+      input,
+      context,
+      request,
+      allowed,
+      depth,
+      permissionBudget,
+    });
   }
 
   bound(owner: string, id: string): PluginCommandContribution {
     const entry = this.entries.get(id);
-    if (!entry || entry.owner !== owner || !entry.command.surfaceOnly)
+    if (!entry || entry.owner !== owner || !entry.command.run)
       throw new Error("Unknown surface command: " + id);
     return entry.command;
   }

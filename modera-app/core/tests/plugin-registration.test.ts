@@ -65,6 +65,12 @@ describe("registration SDK and bound command host routing", () => {
       await runtime.reconcile(new Set([manifest.id]));
       expect(runtime.available(manifest.id, "a")).toBe(true);
       expect(runtime.commands.list("a")).toEqual([]);
+      const registered = runtime.commands.bound(
+        manifest.id,
+        "example.files.read",
+      );
+      expect(registered.surfaceOnly).toBeUndefined();
+      expect(registered.execute).toBeUndefined();
       expect(runtime.ui.list("a")[0]?.commands).toEqual(["example.files.read"]);
       const context = {
         sessionId: "s",
@@ -103,6 +109,81 @@ describe("registration SDK and bound command host routing", () => {
       ).rejects.toThrow("Invalid command input");
       await runtime.close();
       await expect(runtime.ui.request(request, context)).rejects.toThrow();
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("dispatches a registered caller to another plugin through runtime scope and permission checks", async () => {
+    const runtime = new PluginRuntime(
+      [],
+      () => true,
+      async () => "storage",
+    );
+    const files = source();
+    runtime.add({
+      ...files,
+      load: async () => {
+        const module = await files.load();
+        return {
+          ...module,
+          activate: async (context) => {
+            const contributions = await module.activate(context);
+            if (!contributions)
+              throw new Error("Missing fixture contributions");
+            return {
+              ...contributions,
+              commands: contributions.commands!.map((command) => ({
+                ...command,
+                visibility: "public" as const,
+              })),
+            };
+          },
+        };
+      },
+    });
+    runtime.add({
+      manifest: {
+        ...manifest,
+        id: "example.review",
+        name: "Review",
+        extensions: [],
+        frontends: {},
+      },
+      load: async () =>
+        definePlugin((modera) => {
+          modera.commands.register({
+            id: "example.review.inspect",
+            title: "Inspect",
+            readOnly: true,
+            requiredPermissions: ["workspace.read"],
+            inputSchema: { type: "object" },
+            run: (input, execution) =>
+              execution.commands.execute("example.files.read", input),
+          });
+        }),
+    });
+    try {
+      await runtime.reconcile(new Set([manifest.id, "example.review"]));
+      const result = await runtime.commands.executeBound(
+        "example.review",
+        "example.review.inspect",
+        { path: "docs/a.ts" },
+        {
+          sessionId: "s",
+          projectId: "a",
+          workspacePath: "/a",
+          runId: "ui",
+          signal: new AbortController().signal,
+        },
+        { id: "example.review.panel", sessionId: "s", locale: "en" },
+        ["example.review.inspect"],
+      );
+      expect(result).toEqual({
+        input: { path: "docs/a.ts" },
+        workspace: "/a",
+        project: "a",
+      });
     } finally {
       await runtime.close();
     }

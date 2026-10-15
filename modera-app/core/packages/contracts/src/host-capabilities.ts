@@ -6,6 +6,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "frontend.commands.execute": 1,
   "frontend.context": 1,
   "plugin.commands.callable": 1,
+  "plugin.commands.dispatch": 1,
   "plugin.ui.menuSlots": 1,
   "permission.desktop.windows": 1,
   "context.desktopWindows": 1,

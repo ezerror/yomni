@@ -219,6 +219,20 @@ describe("plugin command registry", () => {
     old();
     expect(registry.list("a")[0]?.title).toBe("New");
   });
+  it("does not let an old disposer delete a re-registered command object", () => {
+    const registry = new CommandRegistry(() => true);
+    const command = { id: "demo.open", title: "Open", execute() {} };
+    const old = registry.register(
+      "demo",
+      [command],
+      new AbortController().signal,
+    );
+    old();
+    registry.register("demo", [command], new AbortController().signal);
+    old();
+    expect(registry.list("a")).toHaveLength(1);
+  });
+
   it("validates account menu metadata and revokes the entry with its plugin", async () => {
     let enabled = true;
     const registry = new CommandRegistry(() => enabled);

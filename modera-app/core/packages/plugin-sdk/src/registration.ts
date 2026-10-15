@@ -1,26 +1,24 @@
 import type {
   PluginCommandContribution,
-  PluginCommandExecution,
   PluginContext,
   PluginContributions,
   PluginModule,
-  PluginPermission,
   PluginUiContribution,
   PluginMenuSlot,
   PluginMenuContribution,
 } from "@modera/contracts";
 
-export interface RegisteredCommand {
-  readonly id: string;
-  readonly title: string;
-  readonly readOnly?: boolean;
-  readonly requiredPermissions: readonly PluginPermission[];
-  readonly inputSchema: Readonly<Record<string, unknown>>;
-  run(
-    input: unknown,
-    execution: PluginCommandExecution,
-  ): Promise<unknown> | unknown;
-}
+/** A callable command uses the same contract in registration and host dispatch. */
+export type RegisteredCommand = Pick<
+  PluginCommandContribution,
+  "id" | "title" | "visibility" | "readOnly"
+> &
+  Required<
+    Pick<
+      PluginCommandContribution,
+      "requiredPermissions" | "inputSchema" | "run"
+    >
+  >;
 
 export interface PluginRegistration {
   readonly context: PluginContext;
@@ -57,13 +55,7 @@ export function definePlugin(
           commands: {
             register(command) {
               check();
-              commands.push({
-                ...command,
-                surfaceOnly: true,
-                execute() {
-                  throw new Error("Command requires a bound surface");
-                },
-              });
+              commands.push({ ...command });
             },
           },
           ui: {
