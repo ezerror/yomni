@@ -25,6 +25,8 @@ export const pluginApi = {
     unwrap(window.modera.plugins.setEnabled(...args)),
   remove: (...args: Parameters<Plugins["remove"]>) =>
     unwrap(window.modera.plugins.remove(...args)),
+  reimportChangedId: (...args: Parameters<Plugins["reimportChangedId"]>) =>
+    unwrap(window.modera.plugins.reimportChangedId(...args)),
 };
 
 /** Market mutations use the same typed error transport as plugin lifecycle. */

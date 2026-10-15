@@ -430,6 +430,8 @@ const api: DesktopApi = {
         ...(sessionId ? { sessionId } : {}),
       }),
     remove: (id) => ipcRenderer.invoke("plugins:remove", id),
+    reimportChangedId: (id) =>
+      ipcRenderer.invoke("plugins:reimport-changed-id", id),
     translations: (projectId) =>
       ipcRenderer.invoke("plugins:translations", projectId),
   },

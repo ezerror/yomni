@@ -229,6 +229,7 @@ export interface DesktopApi {
       sessionId?: string,
     ): Promise<HostResult<void>>;
     remove(id: string): Promise<HostResult<void>>;
+    reimportChangedId(id: string): Promise<HostResult<string>>;
     translations(
       projectId: string,
     ): Promise<readonly import("./plugins").TranslationContribution[]>;

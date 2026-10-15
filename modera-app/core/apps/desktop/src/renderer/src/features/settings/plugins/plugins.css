@@ -527,6 +527,12 @@
   flex: 1;
   min-width: 0;
 }
+.extension-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .extension-error-content strong {
   font-size: 13px;
   font-weight: 600;

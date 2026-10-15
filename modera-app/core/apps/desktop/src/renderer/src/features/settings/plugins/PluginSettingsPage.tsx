@@ -128,6 +128,8 @@ function InstalledPluginsPage({
   const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
   const [uninstallError, setUninstallError] = useState("");
+  const [reimportId, setReimportId] = useState<string>();
+  const [reimportError, setReimportError] = useState("");
   const [importedIds, setImportedIds] = useState<string[]>([]);
   const [globalChange, setGlobalChange] = useState<{
     id: string;
@@ -424,8 +426,28 @@ function InstalledPluginsPage({
                 setUninstallError("");
               }
             }}
-            title={t("plugins.remove") + ` ${uninstallId}？`}
-            description={t("plugins.removeConfirm")}
+            title={
+              snapshot.errors.some(
+                (item) =>
+                  item.id === uninstallId &&
+                  item.message.includes("Plugin ID changed"),
+              )
+                ? i18n.language.startsWith("zh")
+                  ? `移除“${uninstallId}”的旧安装记录？`
+                  : `Remove the old installation record for “${uninstallId}”?`
+                : t("plugins.remove") + ` ${uninstallId}？`
+            }
+            description={
+              snapshot.errors.some(
+                (item) =>
+                  item.id === uninstallId &&
+                  item.message.includes("Plugin ID changed"),
+              )
+                ? i18n.language.startsWith("zh")
+                  ? "移除旧 ID 的注册和配置。原目录中的插件文件与存储数据会保留。"
+                  : "Remove the old ID and its settings. Files in the original directory and stored data are kept."
+                : t("plugins.removeConfirm")
+            }
             footer={
               <>
                 <Button
@@ -473,6 +495,74 @@ function InstalledPluginsPage({
             )}
           </Dialog>
         )}
+      {reimportId && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) {
+              setReimportId(undefined);
+              setReimportError("");
+            }
+          }}
+          title={
+            i18n.language.startsWith("zh")
+              ? "按新 ID 重新导入插件？"
+              : "Import plugin under its new ID?"
+          }
+          description={
+            i18n.language.startsWith("zh")
+              ? `将从原目录读取当前清单，替换“${reimportId}”的安装记录。旧 ID 的配置和权限不会转给新 ID。`
+              : `Read the current manifest from the original directory and replace the installation record for “${reimportId}”. Settings and permissions for the old ID will not transfer.`
+          }
+          footer={
+            <>
+              <Button
+                variant="quiet"
+                disabled={busy}
+                onClick={() => {
+                  setReimportId(undefined);
+                  setReimportError("");
+                }}
+              >
+                {i18n.language.startsWith("zh") ? "取消" : "Cancel"}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() =>
+                  void perform(
+                    async () => {
+                      await pluginApi.reimportChangedId(reimportId);
+                      setReimportId(undefined);
+                    },
+                    (cause) => setReimportError(String(cause)),
+                  )
+                }
+              >
+                {busy
+                  ? i18n.language.startsWith("zh")
+                    ? "正在导入…"
+                    : "Importing…"
+                  : i18n.language.startsWith("zh")
+                    ? "重新导入"
+                    : "Import"}
+              </Button>
+            </>
+          }
+        >
+          {reimportError && (
+            <DialogNotice tone="error">
+              {i18n.language.startsWith("zh")
+                ? "重新导入失败，请检查插件目录。"
+                : "Import failed. Check the plugin directory."}
+              <details>
+                <summary>{t("plugins.errorDetails")}</summary>
+                <code>{reimportError}</code>
+              </details>
+            </DialogNotice>
+          )}
+        </Dialog>
+      )}
       {trust && (
         <PluginTrustDialog
           manifest={trust.manifest}
@@ -648,14 +738,35 @@ function InstalledPluginsPage({
                 </details>
               </div>
               {!item.id.startsWith("composition:") && (
-                <Button
-                  variant="outline"
-                  size="small"
-                  disabled={busy}
-                  onClick={() => remove(item.id)}
-                >
-                  {t("plugins.remove")}
-                </Button>
+                <div className="extension-error-actions">
+                  {item.message.includes("Plugin ID changed") && (
+                    <Button
+                      variant="primary"
+                      size="small"
+                      disabled={busy}
+                      onClick={() => {
+                        setReimportError("");
+                        setReimportId(item.id);
+                      }}
+                    >
+                      {i18n.language.startsWith("zh")
+                        ? "按新 ID 重新导入"
+                        : "Import with new ID"}
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="small"
+                    disabled={busy}
+                    onClick={() => remove(item.id)}
+                  >
+                    {item.message.includes("Plugin ID changed")
+                      ? i18n.language.startsWith("zh")
+                        ? "移除旧安装记录"
+                        : "Remove old record"
+                      : t("plugins.remove")}
+                  </Button>
+                </div>
               )}
             </div>
           ))}

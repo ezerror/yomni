@@ -449,4 +449,7 @@ export function registerPluginIpc(
   ipcMain.handle("plugins:remove", (_event, input: unknown) =>
     hostIpcResult(() => plugins.uninstall(idSchema.parse(input))),
   );
+  ipcMain.handle("plugins:reimport-changed-id", (_event, input: unknown) =>
+    hostIpcResult(() => plugins.reimportChangedId(idSchema.parse(input))),
+  );
 }

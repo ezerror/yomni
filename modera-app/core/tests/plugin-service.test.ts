@@ -97,6 +97,47 @@ describe("local plugin service", () => {
       await reopened.close();
     }
   });
+  it("re-imports a changed local plugin ID from its recorded directory", async () => {
+    const { root, directory, manifest, service, projects } = await setup();
+    await service.importDirectory(directory);
+    await service.setEnabled("example.local", null, true);
+    await service.close();
+    await writeFile(
+      join(directory, "plugin.json"),
+      JSON.stringify({ ...manifest, id: "example.renamed" }),
+    );
+    const reopened = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      new ToolRegistry(),
+      [],
+      { projects: () => projects },
+    );
+    try {
+      await reopened.initialize();
+      expect(await reopened.reimportChangedId("example.local")).toBe(
+        "example.renamed",
+      );
+      const snapshot = reopened.list("one");
+      expect(snapshot.errors).toEqual([]);
+      expect(snapshot.plugins.map((item) => item.manifest.id)).toEqual([
+        "example.renamed",
+      ]);
+      expect(snapshot.plugins[0]?.globalEnabled).toBe(false);
+      expect(
+        (reopened.dump() as { plugins: Record<string, { enabled?: boolean }> })
+          .plugins["example.local"]?.enabled,
+      ).toBe(false);
+      const prefs = JSON.parse(
+        await readFile(join(root, "prefs.json"), "utf8"),
+      );
+      expect(prefs.installed.map((item: { id: string }) => item.id)).toEqual([
+        "example.renamed",
+      ]);
+    } finally {
+      await reopened.close();
+    }
+  });
   it("still reports genuine plugin discovery failures", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-plugin-test-"));
     roots.push(root);

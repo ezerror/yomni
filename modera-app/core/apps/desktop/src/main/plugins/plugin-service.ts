@@ -2756,6 +2756,72 @@ export class PluginService {
       await this.finishUninstallWithFeedback(id);
     });
   }
+  /** Re-register a local directory whose manifest now declares a different ID. */
+  reimportChangedId(oldId: string): Promise<string> {
+    return this.serialize(async () => {
+      const record = this.prefs.installed.find((item) => item.id === oldId);
+      if (
+        !record ||
+        record.kind === "skill" ||
+        record.package ||
+        this.sources.has(oldId)
+      )
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-catalog",
+          "This plugin cannot be re-imported from its existing directory",
+          false,
+        );
+      const source = await localPluginSource(record.directory);
+      const newId = source.manifest.id;
+      if (newId === oldId)
+        throw new HostError(
+          "INVALID_STATE",
+          "plugin-catalog",
+          "Plugin ID has not changed",
+          false,
+        );
+      if (
+        this.sources.has(newId) ||
+        this.prefs.installed.some((item) => item.id === newId)
+      )
+        throw new HostError(
+          "CONFLICT",
+          "plugin-catalog",
+          `Plugin already installed: ${newId}`,
+          false,
+        );
+      await this.settleCompositionDisable(newId);
+      await this.settleGrantRevocation(newId);
+      await this.settleConfigCleanup(newId);
+      const next: Preferences = {
+        ...this.prefs,
+        installed: this.prefs.installed.map((item) =>
+          item.id === oldId
+            ? { ...item, id: newId, manifest: JSON.stringify(source.manifest) }
+            : item,
+        ),
+        pendingCompositionDisable: [
+          ...new Set([...(this.prefs.pendingCompositionDisable ?? []), oldId]),
+        ],
+        pendingGrantRevocation: [
+          ...new Set([...(this.prefs.pendingGrantRevocation ?? []), oldId]),
+        ],
+        pendingConfigCleanup: [
+          ...new Set([...(this.prefs.pendingConfigCleanup ?? []), oldId]),
+        ],
+      };
+      await this.savePreferences(next);
+      this.discoveryErrors.delete(oldId);
+      this.register(source, "installed");
+      await this.settleCompositionDisable(oldId);
+      await this.settleGrantRevocation(oldId);
+      await this.settleConfigCleanup(oldId);
+      await this.refresh();
+      await this.reconcile();
+      return newId;
+    });
+  }
   private async finishUninstallWithFeedback(id: string): Promise<void> {
     try {
       await this.finishUninstall(id);
@@ -2982,9 +3048,12 @@ export class PluginService {
     await this.cleanupProcessor?.();
     if (notify) this.notify();
   }
-  private serialize(action: () => Promise<void>): Promise<void> {
+  private serialize<T>(action: () => Promise<T>): Promise<T> {
     const result = this.queue.then(action);
-    this.queue = result.catch(() => {});
+    this.queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
   }
 }
