@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
 import { activate } from "../src/index";
 it("uses SFTP listing metadata for file sizes without per-file stat requests", async () => {
   const operations: string[] = [];

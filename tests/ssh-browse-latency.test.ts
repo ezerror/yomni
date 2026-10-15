@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
 import { activate } from "../src/index";
 
 afterEach(() => vi.useRealTimers());

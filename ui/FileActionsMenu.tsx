@@ -1,4 +1,4 @@
-import { MenuAction, MenuPanel, PopoverMorph } from "@modera/ui";
+import { MenuAction, MenuPanel, PopoverMorph } from "@pal/ui";
 import { FolderIcon as Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";

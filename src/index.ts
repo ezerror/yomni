@@ -1,8 +1,8 @@
 import manifest from "../plugin.json";
-import { operationErrorDetail } from "@modera/contracts";
-import { spawn } from "@modera/plugin-sdk/workspace-process";
+import { operationErrorDetail } from "@pal/contracts";
+import { spawn } from "@pal/plugin-sdk/workspace-process";
 import { remoteTransport, withFileCommands, fileCommand } from "./files";
-import { access } from "@modera/plugin-sdk/workspace-fs";
+import { access } from "@pal/plugin-sdk/workspace-fs";
 import {
   lstat,
   mkdir,
@@ -23,12 +23,12 @@ import {
   join,
   relative,
   resolve,
-} from "@modera/plugin-sdk/workspace-path";
+} from "@pal/plugin-sdk/workspace-path";
 import {
   definePlugin,
   type PluginCommandExecution,
   type ToolContext,
-} from "@modera/plugin-sdk";
+} from "@pal/plugin-sdk";
 import createIgnore, { type Ignore } from "ignore";
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
@@ -81,7 +81,7 @@ async function availableOpeners() {
   return found;
 }
 async function launchFile(target: string, opener: unknown) {
-  if (isRemotePath(target)) throw new Error("远程文件请在 Modera 中查看或编辑");
+  if (isRemotePath(target)) throw new Error("远程文件请在宿主中查看或编辑");
   const id = text(opener, "opener");
   let executable: string;
   let args: string[];
@@ -568,25 +568,25 @@ async function executeFileCommand(
   });
 }
 
-const plugin = definePlugin((modera) => {
+const plugin = definePlugin((pal) => {
   for (const slot of manifest.declarations.provides.slots)
-    modera.slots.define(slot);
+    pal.slots.define(slot);
   const definitions = manifest.declarations.provides.commands;
-  const ids = definitions.map((d) => d.id.slice("modera.file-manager.".length));
+  const ids = definitions.map((d) => d.id.slice("pal.file-manager.".length));
   for (const declaration of definitions) {
-    const name = declaration.id.slice("modera.file-manager.".length);
-    modera.commands.register({
+    const name = declaration.id.slice("pal.file-manager.".length);
+    pal.commands.register({
       ...declaration,
       visibility: declaration.visibility as "public" | "private",
       run: (input, execution) =>
         executeFileCommand(name, input as Record<string, unknown>, execution),
     });
   }
-  modera.ui.register({
-    id: "modera.file-manager.panel",
+  pal.ui.register({
+    id: "pal.file-manager.panel",
     slot: "ui.panel",
     scope: "project",
-    commands: ids.map((name) => `modera.file-manager.${name}`),
+    commands: ids.map((name) => `pal.file-manager.${name}`),
     actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
     accepts: "file",
     hostRenderer: "manager",

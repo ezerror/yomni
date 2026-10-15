@@ -75,14 +75,14 @@ test("directory references display and read the referenced directory instead of 
   }));
 
 async function fixture(operation) {
-  const directory = await mkdtemp(join(tmpdir(), "modera-file-commands-"));
+  const directory = await mkdtemp(join(tmpdir(), "pal-file-commands-"));
   const a = join(directory, "a"),
     b = join(directory, "b");
   await mkdir(a);
   await mkdir(b);
   const lifetime = new AbortController();
   const contributions = await activate({
-    pluginId: "modera.file-manager",
+    pluginId: "pal.file-manager",
     signal: lifetime.signal,
   });
   const commands = new Map(
@@ -146,7 +146,7 @@ async function fixture(operation) {
       });
   }
   const run = (name, input, root = a, signal = lifetime.signal, resource) =>
-    commands.get(`modera.file-manager.${name}`).run(input, {
+    commands.get(`pal.file-manager.${name}`).run(input, {
       context: {
         projectId: root === a ? "a" : "b",
         sessionId: "session",
@@ -155,7 +155,7 @@ async function fixture(operation) {
         signal,
       },
       request: {
-        id: "modera.file-manager.panel",
+        id: "pal.file-manager.panel",
         sessionId: "session",
         locale: "en",
         ...(resource ? { resource } : {}),
@@ -174,7 +174,7 @@ test("registers eight owner-bound commands and one following panel without legac
     assert.equal(contributions.commands.length, 8);
     assert.deepEqual(contributions.slots, [
       {
-        id: "modera.file-manager.ui.file.menu",
+        id: "pal.file-manager.ui.file.menu",
         version: 1,
         kind: { id: "ui.file.menu", version: 1 },
       },
@@ -182,7 +182,7 @@ test("registers eight owner-bound commands and one following panel without legac
     assert.ok(
       contributions.commands.every(
         (command) =>
-          command.id.startsWith("modera.file-manager.") &&
+          command.id.startsWith("pal.file-manager.") &&
           typeof command.run === "function",
       ),
     );

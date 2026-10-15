@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
 import { activate } from "../src/index";
 
 it("passes content versions and workspace boundaries to remote saves and uses exclusive rename", async () => {

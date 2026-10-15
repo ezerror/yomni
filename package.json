@@ -1,26 +1,27 @@
 {
-  "name": "@modera-plugin/file-manager",
+  "name": "@pal-plugin/file-manager",
   "version": "0.3.3",
   "type": "module",
-  "description": "Project file tree, editor and previews for the Modera side panel.",
+  "description": "Project file tree, editor and previews for the host side panel.",
   "files": [
     "plugin.json",
     "dist",
     "LICENSE"
   ],
   "scripts": {
-    "build": "modera-plugin-build .",
-    "pack": "modera-plugin pack .",
-    "release": "modera-plugin release . --publish",
-    "dev": "node tools/modera-dev.mjs",
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "release": "pal-plugin release . --publish",
+    "dev": "node tools/pal-dev.mjs",
     "pretest": "npm run build",
     "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@modera/contracts": "file:vendor/modera-contracts-0.1.0.tgz",
-    "@modera/plugin-build": "file:vendor/modera-plugin-build-0.1.0.tgz",
-    "@modera/plugin-sdk": "file:vendor/modera-plugin-sdk-0.1.0.tgz",
+    "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",
+    "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
+    "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
+    "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz",
     "@types/react-dom": "^19.1.9",
     "typescript": "^5.9.3"
   },
@@ -43,7 +44,6 @@
     "@codemirror/state": "^6.5.2",
     "@codemirror/theme-one-dark": "^6.1.3",
     "@codemirror/view": "^6.36.4",
-    "@modera/ui": "file:vendor/modera-ui-0.1.0.tgz",
     "@phosphor-icons/react": "^2.1.10",
     "codemirror": "^6.0.1",
     "ignore": "^7.0.5",

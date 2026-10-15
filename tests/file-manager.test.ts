@@ -29,7 +29,7 @@ async function panel(workspacePath: string) {
 
 describe("file manager panel", () => {
   it("lists folders first, reads text and saves with a version check", async () => {
-    const root = await mkdtemp(join(tmpdir(), "modera-files-"));
+    const root = await mkdtemp(join(tmpdir(), "pal-files-"));
     await writeFile(join(root, "z.txt"), "before");
     await mkdir(join(root, "folder"));
     const { ui, ctx, request } = await panel(root);
@@ -63,8 +63,8 @@ describe("file manager panel", () => {
   });
 
   it("rejects traversal, project root deletion and symlink escapes", async () => {
-    const root = await mkdtemp(join(tmpdir(), "modera-files-"));
-    const outside = await mkdtemp(join(tmpdir(), "modera-outside-"));
+    const root = await mkdtemp(join(tmpdir(), "pal-files-"));
+    const outside = await mkdtemp(join(tmpdir(), "pal-outside-"));
     await writeFile(join(outside, "secret.txt"), "secret");
     await symlink(outside, join(root, "escape"), "junction");
     const { ui, ctx, request } = await panel(root);
@@ -93,7 +93,7 @@ describe("file manager panel", () => {
   });
 
   it("applies gitignore rules to directory listings and filename search", async () => {
-    const root = await mkdtemp(join(tmpdir(), "modera-files-"));
+    const root = await mkdtemp(join(tmpdir(), "pal-files-"));
     await writeFile(join(root, ".gitignore"), "ignored.txt\nbuild/\n");
     await writeFile(join(root, "visible-result.ts"), "export {};");
     await writeFile(join(root, "ignored.txt"), "hidden");
@@ -120,8 +120,8 @@ describe("file manager panel", () => {
   });
 
   it("opens project resources normally and external resources as preview-only", async () => {
-    const root = await mkdtemp(join(tmpdir(), "modera-files-"));
-    const outside = await mkdtemp(join(tmpdir(), "modera-outside-"));
+    const root = await mkdtemp(join(tmpdir(), "pal-files-"));
+    const outside = await mkdtemp(join(tmpdir(), "pal-outside-"));
     await writeFile(join(root, "inside.md"), "# Inside");
     const external = join(outside, "outside.md");
     await writeFile(external, "# Outside");
@@ -162,7 +162,7 @@ describe("file manager panel", () => {
 });
 
 it("previews image bytes in the file panel and prevents text overwrites", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-file-image-"));
+  const root = await mkdtemp(join(tmpdir(), "pal-file-image-"));
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZkAAAAASUVORK5CYII=", "base64");
   await writeFile(join(root, "picture.png"), png);
   const { ui, ctx, request } = await panel(root);

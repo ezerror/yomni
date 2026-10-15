@@ -1,14 +1,14 @@
-import { useSlots } from "@modera/plugin-sdk/react";
-import { resolveMenuInput } from "@modera/plugin-sdk/slots";
+import { useSlots } from "@pal/plugin-sdk/react";
+import { resolveMenuInput } from "@pal/plugin-sdk/slots";
 import React from "react";
 import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
-} from "@modera/contracts";
-import { operationErrorDetail } from "@modera/contracts";
+} from "@pal/contracts";
+import { operationErrorDetail } from "@pal/contracts";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { Menu, Tooltip, UiProvider } from "@modera/ui";
+import { Menu, Tooltip, UiProvider } from "@pal/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { basicSetup } from "codemirror";
@@ -60,7 +60,7 @@ import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/Ma
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
 
-import { FileTypeIcon } from "@modera/ui/files";
+import { FileTypeIcon } from "@pal/ui/files";
 
 type Entry = {
   name: string;
@@ -254,7 +254,7 @@ export default function App({
   const [contextMenu, setContextMenu] = useState<ContextMenu>();
   const fileSlot = useSlots({
     api,
-    slot: "modera.file-manager.ui.file.menu",
+    slot: "pal.file-manager.ui.file.menu",
     context: {
       file: {
         relativePath: [data?.menuBasePath, contextMenu?.entry?.path]
@@ -372,7 +372,7 @@ export default function App({
       const next = await api.commands.execute<{
         root: string;
         result?: Data["result"];
-      }>(`modera.file-manager.${id}`, value);
+      }>(`pal.file-manager.${id}`, value);
       if (!activeBinding.current || revision !== bindingRevision.current)
         return;
       const result = next.result;

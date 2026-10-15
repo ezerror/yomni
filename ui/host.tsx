@@ -3,7 +3,7 @@ import App from "./index";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
-import uiCss from "@modera/ui/styles.css";
+import uiCss from "@pal/ui/styles.css";
 export default function FileManagerPanel(
   props: React.ComponentProps<typeof App>,
 ) {

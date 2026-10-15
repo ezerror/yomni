@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { PluginCommandExecution } from "@modera/plugin-sdk";
+import type { PluginCommandExecution } from "@pal/plugin-sdk";
 
 const scope = new AsyncLocalStorage<PluginCommandExecution>();
 /** Per-call binding: concurrent projects never share a mutable current context. */
@@ -8,7 +8,7 @@ export function withFileCommands<T>(
   task: () => Promise<T>,
 ): Promise<T> {
   if (!execution)
-    throw new Error("Host file commands unavailable; upgrade Modera");
+    throw new Error("Host file commands unavailable; upgrade the host");
   return scope.run(execution, task);
 }
 export function fileCommand(

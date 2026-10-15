@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
 import { activate } from "../src/index";
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
@@ -13,7 +13,7 @@ async function panel(root: string) {
   return { ui, context, request };
 }
 it("keeps the file manager view when the root is renamed and recovers on refresh", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-panel-error-")); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), "pal-panel-error-")); roots.push(root);
   const original = join(root, "project"); await mkdir(original);
   const { ui, context, request } = await panel(original);
   await rename(original, join(root, "moved"));
@@ -27,7 +27,7 @@ it("keeps the file manager view when the root is renamed and recovers on refresh
   expect((next.data as any).rootEntries).toHaveLength(1);
 });
 it("keeps a working tree when the requested file is missing", async () => {
-  const root = await mkdtemp(join(tmpdir(), "modera-file-error-")); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), "pal-file-error-")); roots.push(root);
   await writeFile(join(root, "existing.txt"), "hello");
   const { ui, context, request } = await panel(root);
   const view = await ui.render({ ...request, resource: JSON.stringify({ path: "missing.txt" }) }, context);
