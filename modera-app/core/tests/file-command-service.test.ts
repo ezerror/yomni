@@ -246,3 +246,48 @@ it("checks real targets and real parents instead of granting a link's displayed 
     }),
   ).rejects.toThrow("PermissionDenied");
 });
+
+it("pages directory metadata through fs.read, checks grants and rejects old scope results", async () => {
+  const f = await fixture();
+  await mkdir(join(f.a, ".git"));
+  await Promise.all(
+    Array.from({ length: 201 }, (_, index) =>
+      writeFile(join(f.a, `empty-${index}`), ""),
+    ),
+  );
+  const first = (await f.call("example.a", "fs.read", {
+    operation: "directory",
+    path: ".",
+    offset: 0,
+  })) as any;
+  expect(first.entries).toHaveLength(200);
+  expect(first.nextOffset).toBe(200);
+  const second = (await f.call("example.a", "fs.read", {
+    operation: "directory",
+    path: ".",
+    offset: first.nextOffset,
+  })) as any;
+  expect([...first.entries, ...second.entries]).toHaveLength(202);
+  expect(
+    [...first.entries, ...second.entries].filter(
+      (e) => e.size === 0 && e.kind === "file",
+    ),
+  ).toHaveLength(201);
+  expect(first.entries.some((e: any) => e.name === ".git")).toBe(false);
+  await expect(
+    f.call("example.a", "fs.read", { operation: "directory", path: f.b }),
+  ).rejects.toThrow("PermissionDenied");
+  await expect(
+    f.call("example.a", "fs.read", {
+      operation: "directory",
+      path: ".",
+      offset: -1,
+    }),
+  ).rejects.toThrow();
+  const pending = f.call("example.a", "fs.read", {
+    operation: "directory",
+    path: ".",
+  });
+  f.scope.abort(new Error("Project switched"));
+  await expect(pending).rejects.toThrow();
+});

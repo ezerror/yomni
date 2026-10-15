@@ -70,10 +70,19 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
         type: "string",
         enum:
           operation === "read"
-            ? ["read", "stat", "lstat", "realpath", "list", "readVersion"]
+            ? [
+                "read",
+                "stat",
+                "lstat",
+                "realpath",
+                "list",
+                "directory",
+                "readVersion",
+              ]
             : ["save", "create", "mkdir", "rename", "remove", "writeVersion"],
       },
       path: { type: "string", minLength: 1, maxLength: 4096 },
+      offset: { type: "integer", minimum: 0, maximum: 200000 },
       target: { type: "string", minLength: 1, maxLength: 4096 },
       content: { type: "string", maxLength: 2000000 },
       encoding: { type: "string", enum: ["utf8", "base64"] },

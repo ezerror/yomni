@@ -1,11 +1,43 @@
 {
   "apiVersion": 1,
-  "id": "example.empty-files",
+  "id": "pal.empty-files",
   "name": "空文件统计",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "读取当前工作区目录项，统计零字节文件。",
-  "permissions": ["workspace.read"],
   "workspaceTargets": ["local"],
-  "lightweight": { "frontend": "main" },
-  "frontends": { "main": { "root": "ui", "entry": "index.html" } }
+  "lightweight": {
+    "frontend": "main"
+  },
+  "frontends": {
+    "main": {
+      "root": "ui",
+      "entry": "index.html"
+    }
+  },
+  "requiresHost": {
+    "plugin.lightweight": 1,
+    "plugin.declarations": 1,
+    "plugin.files.commands": 2,
+    "frontend.context": 1,
+    "frontend.commands.execute": 1
+  },
+  "declarations": {
+    "provides": {
+      "ui": [
+        {
+          "id": "pal.empty-files.panel",
+          "slot": "ui.panel",
+          "description": "在右侧面板显示当前项目的空文件统计。"
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "fs.read",
+          "reason": "分页读取当前项目目录项和文件大小，统计零字节文件；不读取正文。"
+        }
+      ]
+    }
+  }
 }

@@ -9,7 +9,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "plugin.commands.dispatch": 1,
   "plugin.slots": 1,
   "plugin.declarations": 1,
-  "plugin.files.commands": 1,
+  "plugin.files.commands": 2,
   "permission.fs.read": 1,
   "permission.fs.write": 1,
   "permission.desktop.windows": 1,

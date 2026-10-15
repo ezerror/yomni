@@ -16,6 +16,7 @@ import {
   relative,
   resolve,
 } from "@modera/plugin-sdk/workspace-path";
+import { readDirectoryMetadata } from "./directory-metadata";
 import { FileGrantStore } from "./file-grant-store";
 import { FileAccessPolicy } from "./file-access-policy";
 
@@ -79,7 +80,14 @@ export class FileCommandService {
     const operation = String(input.operation ?? (write ? "save" : "read"));
     let result: unknown;
     if (!write) {
-      if (operation === "realpath") result = path;
+      if (operation === "directory")
+        result = await readDirectoryMetadata(
+          path,
+          "",
+          Number(input.offset ?? 0),
+          check,
+        );
+      else if (operation === "realpath") result = path;
       else if (operation === "stat" || operation === "lstat") {
         const info = await fs[operation](path);
         result = {

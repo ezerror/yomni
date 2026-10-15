@@ -1,4 +1,4 @@
-const api = window.moderaPlugin;
+const pal = window.palPlugin;
 const element = (id) => document.getElementById(id);
 const ignored = new Set([
   "node_modules",
@@ -12,6 +12,7 @@ const ignored = new Set([
 let generation = 0;
 let paths = [];
 let workspaceKey;
+let active = false;
 
 function cancel() {
   generation++;
@@ -21,7 +22,8 @@ function cancel() {
   element("status").textContent = "已取消扫描，保留当前结果。";
 }
 
-async function scan() {
+async function scan(context) {
+  if (!active) return;
   const run = ++generation;
   const found = [];
   element("status").textContent = "正在刷新当前工作区…";
@@ -35,16 +37,19 @@ async function scan() {
     errors = 0,
     limited = false;
   try {
-    const workspace = await api.workspace.current();
+    const binding = context?.workspace ? context : await pal.context.get();
+    const workspace = binding.workspace;
     if (run !== generation) return;
-    if (!workspace) throw new Error("当前没有可读取的工作区。");
-    if (workspaceKey !== workspace.path) {
+    if (!binding.active || !workspace)
+      throw new Error("当前没有可读取的工作区。");
+    const key = JSON.stringify([binding.project.id, workspace.path]);
+    if (workspaceKey !== key) {
       paths = [];
       element("files").replaceChildren();
       element("count").textContent = "0";
       element("details").textContent = "";
     }
-    workspaceKey = workspace.path;
+    workspaceKey = key;
     element("workspace").textContent = workspace.path;
     const queue = [{ path: "", depth: 0 }];
     while (queue.length && files < 200000 && directories < 20000) {
@@ -53,10 +58,11 @@ async function scan() {
       let offset = 0;
       try {
         do {
-          const page = await api.workspace.readDirectory(
-            directory.path,
+          const page = await pal.commands.execute("fs.read", {
+            operation: "directory",
+            path: directory.path || ".",
             offset,
-          );
+          });
           if (run !== generation) return;
           for (const entry of page.entries) {
             if (entry.kind === "directory") {
@@ -68,10 +74,20 @@ async function scan() {
                 limited = true;
                 continue;
               }
-              queue.push({ path: entry.path, depth: directory.depth + 1 });
+              queue.push({
+                path: directory.path
+                  ? `${directory.path}/${entry.name}`
+                  : entry.name,
+                depth: directory.depth + 1,
+              });
             } else if (entry.kind === "file") {
               files++;
-              if (entry.size === 0) found.push(entry.path);
+              if (entry.size === 0)
+                found.push(
+                  directory.path
+                    ? `${directory.path}/${entry.name}`
+                    : entry.name,
+                );
               if (files >= 200000) {
                 limited = true;
                 break;
@@ -85,7 +101,14 @@ async function scan() {
       } catch (error) {
         if (run !== generation) return;
         // Recheck access: revocation must stop the entire scan, not count as a missing directory.
-        await api.workspace.current();
+        const current = await pal.context.get();
+        if (run !== generation) return;
+        if (
+          !current.active ||
+          current.revision !== binding.revision ||
+          /PermissionDenied|revoked|aborted/i.test(String(error))
+        )
+          throw error;
         errors++;
       }
     }
@@ -117,42 +140,54 @@ async function scan() {
   }
 }
 
-element("scan").addEventListener("click", scan);
+element("scan").addEventListener("click", () => scan());
 element("cancel").addEventListener("click", cancel);
 element("copy").addEventListener("click", async () => {
+  const run = generation;
   try {
-    await api.copyText(paths.join("\n"));
-    element("status").textContent = "已复制相对路径列表。";
+    await pal.copyText(paths.join("\n"));
+    if (run === generation)
+      element("status").textContent = "已复制相对路径列表。";
   } catch (error) {
-    element("status").textContent = `复制失败：${error.message}`;
+    if (run === generation)
+      element("status").textContent = `复制失败：${error.message}`;
   }
 });
-const unsubscribe = api.onChanged(async () => {
-  try {
-    const current = await api.workspace.current();
-    if (current?.path !== workspaceKey) scan();
-  } catch {
+// The host supplies the initial context and suspends this page before rebinding.
+// No theme subscription is needed: host CSS variables update independently.
+element("scan").disabled = true;
+await pal.ready();
+const unsubscribe = pal.context.subscribe((binding) => {
+  const wasActive = active;
+  active = binding.active;
+  if (!active) {
     cancel();
-    element("status").textContent = "工作区读取权限已撤销。";
-  }
-});
-const unsubscribeWorkspace = api.workspace.onChanged((binding) => {
-  if (binding.active) {
-    scan();
+    element("scan").disabled = true;
+    element("copy").disabled = true;
+    element("status").textContent = "等待工作区重新激活。";
     return;
   }
-  cancel();
-  element("copy").disabled = true;
-  element("status").textContent = "等待工作区重新激活。";
+  if (!binding.workspace) {
+    cancel();
+    paths = [];
+    workspaceKey = undefined;
+    element("files").replaceChildren();
+    element("count").textContent = "0";
+    element("details").textContent = "";
+    element("workspace").textContent = "选择一个项目后开始扫描。";
+    element("copy").disabled = true;
+    element("status").textContent = "当前没有可读取的工作区。";
+    return;
+  }
+  const key = JSON.stringify([binding.project.id, binding.workspace.path]);
+  if (!wasActive || key !== workspaceKey) void scan(binding);
 });
 window.addEventListener(
   "pagehide",
   () => {
+    active = false;
     generation++;
     unsubscribe();
-    unsubscribeWorkspace();
   },
   { once: true },
 );
-await api.ready();
-scan();

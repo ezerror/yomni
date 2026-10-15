@@ -227,12 +227,12 @@ try {
   await page.evaluate(async () => {
     await window.modera.plugins.importDirectory();
     const ticket = await window.modera.plugins.prepareEnable(
-      "example.empty-files",
+      "pal.empty-files",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "example.empty-files",
+      "pal.empty-files",
       null,
       true,
       ticket.value.token,
@@ -538,7 +538,7 @@ try {
   ])
     assert.equal(hostLogs.includes(error), false, hostLogs);
   await page.evaluate(() =>
-    window.modera.plugins.setEnabled("example.empty-files", null, false),
+    window.modera.plugins.setEnabled("pal.empty-files", null, false),
   );
   await expect
     .poll(() =>
