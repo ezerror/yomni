@@ -5,6 +5,7 @@ import {
 import { committedDraft } from "./process-render-identity";
 import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
+import { useProcessElapsed } from "./use-process-elapsed";
 import { memo, useMemo, useRef } from "react";
 import { LoaderCircle, CheckCheck, Lightbulb } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
@@ -303,14 +304,11 @@ const ProcessTurn = memo(function ProcessTurn({
   );
   const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
   const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
-  const seconds = Math.max(0, Math.floor((metrics?.durationMs ?? 0) / 1000));
-  const elapsed = zh
-    ? seconds < 60
-      ? `用时 ${seconds}秒`
-      : `用时 ${Math.floor(seconds / 60)}分钟${seconds % 60}秒`
-    : seconds < 60
-      ? `Worked for ${seconds}s`
-      : `Worked for ${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  const elapsed = useProcessElapsed({
+    durationMs: metrics?.durationMs ?? 0,
+    running,
+    zh,
+  });
   const activityItems = (segment: readonly ProcessItem[]) =>
     segment.map((item, index) => ({
       id:
