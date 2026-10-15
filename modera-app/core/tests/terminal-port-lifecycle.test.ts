@@ -1,5 +1,9 @@
 import { expect, it, vi } from "vitest";
-vi.mock("node-pty", () => ({}));
+const native = vi.hoisted(() => ({ spawn: vi.fn(), remote: vi.fn() }));
+vi.mock("node-pty", () => ({ spawn: native.spawn }));
+vi.mock("@modera/plugin-sdk/workspace-transport", () => ({
+  remoteTransport: () => ({ pty: native.remote }),
+}));
 import { TerminalService } from "../apps/desktop/src/main/terminal/terminal-service";
 
 function fixture() {
@@ -48,4 +52,113 @@ it("closing before frontend attach still releases the plugin's allocated PTY", (
     sessionId: "session-a",
     workspacePath: "root-a",
   });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+function legacyFixture(path: () => Promise<string>) {
+  let close!: (surface: any) => void;
+  let destroyed = false;
+  const sender = { isDestroyed: () => destroyed, send: vi.fn() };
+  const surface = {
+    slot: "panel",
+    owner: "legacy.terminal",
+    projectId: "a",
+    workspacePath: "ssh://test/a",
+    request: { id: "legacy.panel", sessionId: "session-a" },
+    view: { webContents: sender },
+  };
+  const process = {
+    pid: 123,
+    kill: vi.fn(),
+    onData: vi.fn(),
+    onExit: vi.fn(),
+  };
+  native.spawn.mockReturnValue(process);
+  native.remote.mockResolvedValue(process);
+  const service = new TerminalService(
+    {
+      attach(observer: any) {
+        close = observer.close;
+      },
+      nativeGuest() {
+        if (destroyed) throw new Error("Surface closed");
+        return surface;
+      },
+    } as never,
+    {
+      config: { read: () => ({ values: { integratedShell: "sh" } }) },
+      bindTerminal() {
+        throw new Error("Legacy panel without plugin port");
+      },
+    } as never,
+    path,
+  );
+  return {
+    service,
+    sender,
+    process,
+    close() {
+      destroyed = true;
+      close(surface);
+    },
+  };
+}
+it("legacy create stops before spawn if the surface closed during directory lookup", async () => {
+  const gate = deferred<string>();
+  const f = legacyFixture(() => gate.promise);
+  native.spawn.mockClear();
+  native.remote.mockClear();
+  const creating = f.service.create(f.sender as never, 80, 24);
+  const rejected = expect(creating).rejects.toThrow(/closed/);
+  f.close();
+  gate.resolve("ssh://test/a");
+  await rejected;
+  expect(native.spawn).not.toHaveBeenCalled();
+  expect(native.remote).not.toHaveBeenCalled();
+  f.service.dispose();
+});
+it.each(["close", "dispose"])(
+  "late legacy remote PTY is killed on %s and never registered",
+  async (action) => {
+    const gate = deferred<any>(),
+      entered = deferred<void>();
+    const f = legacyFixture(async () => "ssh://test/a");
+    native.remote.mockImplementationOnce(() => {
+      entered.resolve();
+      return gate.promise;
+    });
+    const creating = f.service.create(f.sender as never, 80, 24);
+    const rejected = expect(creating).rejects.toThrow(/closed/);
+    await entered.promise;
+    if (action === "close") f.close();
+    else f.service.dispose();
+    gate.resolve(f.process);
+    await rejected;
+    expect(f.process.kill).toHaveBeenCalledOnce();
+    expect(f.process.onData).not.toHaveBeenCalled();
+    f.service.dispose();
+    expect(f.process.kill).toHaveBeenCalledOnce();
+  },
+);
+it("legacy creation reserves a surface until startup completes", async () => {
+  const gate = deferred<string>();
+  const f = legacyFixture(() => gate.promise);
+  const first = f.service.create(f.sender as never, 80, 24);
+  await expect(f.service.create(f.sender as never, 80, 24)).rejects.toThrow(
+    /starting/,
+  );
+  gate.resolve("ssh://test/a");
+  await first;
+  await expect(f.service.create(f.sender as never, 80, 24)).rejects.toThrow(
+    /running/,
+  );
+  f.close();
+  expect(f.process.kill).toHaveBeenCalledOnce();
+  f.service.dispose();
 });

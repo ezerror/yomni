@@ -16,6 +16,7 @@ import type {
   PluginUiView,
   PluginSurfaceBounds,
   PluginSurfaceSnapshot,
+  PluginTerminalPort,
 } from "@modera/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type { ConversationService } from "../services/conversation-service";
@@ -38,7 +39,7 @@ import { PanelBinding } from "./panel-binding";
 import { cancellable } from "@modera/plugin-host";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
-// Real-time terminal input/output uses the ownership-checked terminal port instead.
+// Terminal output uses a stream; terminal input uses registered commands.
 const UI_REQUESTS_PER_SECOND = 20;
 const UI_MAX_QUEUED_REQUESTS = 64;
 
@@ -1182,113 +1183,159 @@ export class SurfaceService {
       !("toolCallId" in request && request.toolCallId)
     )
       throw new Error("Stored tool binding required");
-    // Reuse the authoritative path: approvals/results are hydrated from host state, never from guest input.
-    if (settings)
-      await this.plugins.config.fresh(
-        request.id,
-        request.projectId,
-        request.sessionId,
+    // Capture the terminal allocated by render until the surface takes ownership.
+    // Failed asset/view/window setup must release resources even before attach.
+    const workspacePath =
+      descriptor.slot === "panel"
+        ? await this.plugins.configurationDirectory(
+            projectId,
+            request.sessionId,
+          )
+        : undefined;
+    let terminal: PluginTerminalPort | undefined;
+    let createdView: WebContentsView | undefined;
+    let createdEntry: Surface | undefined;
+    try {
+      // Reuse the authoritative path: approvals/results are hydrated from host state, never from guest input.
+      if (settings)
+        await this.plugins.config.fresh(
+          request.id,
+          request.projectId,
+          request.sessionId,
+        );
+      else await this.requestUi(request);
+      if (
+        !settings &&
+        descriptor.slot === "panel" &&
+        workspacePath &&
+        "nativeCapabilities" in descriptor &&
+        descriptor.nativeCapabilities?.includes("terminal")
+      ) {
+        try {
+          terminal = this.plugins.bindTerminal(request, {
+            projectId,
+            sessionId: request.sessionId,
+            workspacePath,
+            runId: "terminal-surface-create",
+            signal: new AbortController().signal,
+          });
+        } catch {
+          // Legacy native-created terminals have no plugin port to release.
+        }
+      }
+      const assets = this.plugins.frontend(
+        descriptor.owner,
+        projectId,
+        descriptor.frontend,
+        settings,
       );
-    else await this.requestUi(request);
-    const assets = this.plugins.frontend(
-      descriptor.owner,
-      projectId,
-      descriptor.frontend,
-      settings,
-    );
-    const id = randomUUID();
-    const { view, url } = await createFrontendView(
-      descriptor.owner,
-      projectId,
-      assets,
-    );
-    if (
-      parent.isDestroyed() ||
-      !(
-        settings
-          ? this.plugins.settingsList(projectId || null, request.sessionId)
-          : this.plugins.uiList(projectId, request.sessionId)
-      ).some((item) => item.id === request.id)
-    ) {
-      view.webContents.close();
-      throw new Error("Window closed or frontend disabled");
-    }
-    const entry: Surface = {
-      id,
-      parent,
-      view,
-      request,
-      owner: descriptor.owner,
-      projectId,
-      slot: descriptor.slot,
-      ...(descriptor.slot === "panel"
-        ? {
-            panelBinding: new PanelBinding(),
-            panelGroup: id,
-            workspacePath: await this.plugins.configurationDirectory(
-              projectId,
-              request.sessionId,
-            ),
-          }
-        : {}),
-      ...(!settings &&
-      "conversationView" in descriptor &&
-      descriptor.conversationView?.nativeComposer
-        ? { composerFrame: true }
-        : {}),
-      persistentSession:
-        "persistentSession" in descriptor &&
-        descriptor.persistentSession === true,
-      ready: !("waitForReady" in descriptor && descriptor.waitForReady),
-      lastCall: 0,
-      calls: 0,
-      lastPong: Date.now(),
-    };
-    this.entries.set(id, entry);
-    view.setVisible(false);
-    if (entry.slot === "conversation.stage") {
-      const changed = () => this.notifyVisibility(entry);
-      parent.on("show", changed);
-      parent.on("hide", changed);
-      parent.on("minimize", changed);
-      parent.on("restore", changed);
-      entry.disposeVisibility = () => {
-        parent.off("show", changed);
-        parent.off("hide", changed);
-        parent.off("minimize", changed);
-        parent.off("restore", changed);
+      const id = randomUUID();
+      const { view, url } = await createFrontendView(
+        descriptor.owner,
+        projectId,
+        assets,
+      );
+      createdView = view;
+      if (
+        parent.isDestroyed() ||
+        !(
+          settings
+            ? this.plugins.settingsList(projectId || null, request.sessionId)
+            : this.plugins.uiList(projectId, request.sessionId)
+        ).some((item) => item.id === request.id)
+      ) {
+        throw new Error("Window closed or frontend disabled");
+      }
+      // Re-enablement does not revive the terminal captured before view creation.
+      terminal?.snapshot();
+      const entry: Surface = {
+        id,
+        parent,
+        view,
+        request,
+        owner: descriptor.owner,
+        projectId,
+        slot: descriptor.slot,
+        ...(descriptor.slot === "panel"
+          ? {
+              panelBinding: new PanelBinding(),
+              panelGroup: id,
+              workspacePath,
+            }
+          : {}),
+        ...(!settings &&
+        "conversationView" in descriptor &&
+        descriptor.conversationView?.nativeComposer
+          ? { composerFrame: true }
+          : {}),
+        persistentSession:
+          "persistentSession" in descriptor &&
+          descriptor.persistentSession === true,
+        ready: !("waitForReady" in descriptor && descriptor.waitForReady),
+        lastCall: 0,
+        calls: 0,
+        lastPong: Date.now(),
       };
-      this.notifyVisibility(entry);
+      createdEntry = entry;
+      this.entries.set(id, entry);
+      view.setVisible(false);
+      if (entry.slot === "conversation.stage") {
+        const changed = () => this.notifyVisibility(entry);
+        parent.on("show", changed);
+        parent.on("hide", changed);
+        parent.on("minimize", changed);
+        parent.on("restore", changed);
+        entry.disposeVisibility = () => {
+          parent.off("show", changed);
+          parent.off("hide", changed);
+          parent.off("minimize", changed);
+          parent.off("restore", changed);
+        };
+        this.notifyVisibility(entry);
+      }
+      if (!entry.composerFrame) parent.contentView.addChildView(view);
+      this.onMounted?.(parent);
+      const closed = () => this.dispose(entry);
+      bindSurfaceParent(parent, view.webContents, closed);
+      view.webContents.on("render-process-gone", closed);
+      view.webContents.on("unresponsive", () => {
+        entry.unresponsiveSince ??= Date.now();
+      });
+      view.webContents.on("responsive", () => {
+        delete entry.unresponsiveSince;
+        entry.lastPong = Date.now();
+      });
+      view.webContents.on("did-finish-load", () => {
+        delete entry.themeSignature;
+        delete entry.themeReady;
+        delete entry.themePendingSignature;
+        entry.themeRevision = (entry.themeRevision ?? 0) + 1;
+        entry.view.setVisible(false);
+        if (entry.pendingBounds && this.entries.get(entry.id) === entry)
+          this.layout(entry.parent, entry.id, entry.pendingBounds);
+      });
+      // Loading errors stay local. No failed plugin promise may tear down the application window.
+      if (!entry.composerFrame)
+        void view.webContents
+          .loadURL(
+            url + ("kind" in request && request.page ? "#" + request.page : ""),
+          )
+          .catch(closed);
+      return id;
+    } catch (error) {
+      if (createdEntry && this.entries.has(createdEntry.id)) {
+        this.dispose(createdEntry);
+      } else {
+        try {
+          terminal?.close?.();
+        } catch {
+          /* Cleanup must preserve the creation error. */
+        }
+        if (createdView && !createdView.webContents.isDestroyed())
+          createdView.webContents.close();
+      }
+      throw error;
     }
-    if (!entry.composerFrame) parent.contentView.addChildView(view);
-    this.onMounted?.(parent);
-    const closed = () => this.dispose(entry);
-    bindSurfaceParent(parent, view.webContents, closed);
-    view.webContents.on("render-process-gone", closed);
-    view.webContents.on("unresponsive", () => {
-      entry.unresponsiveSince ??= Date.now();
-    });
-    view.webContents.on("responsive", () => {
-      delete entry.unresponsiveSince;
-      entry.lastPong = Date.now();
-    });
-    view.webContents.on("did-finish-load", () => {
-      delete entry.themeSignature;
-      delete entry.themeReady;
-      delete entry.themePendingSignature;
-      entry.themeRevision = (entry.themeRevision ?? 0) + 1;
-      entry.view.setVisible(false);
-      if (entry.pendingBounds && this.entries.get(entry.id) === entry)
-        this.layout(entry.parent, entry.id, entry.pendingBounds);
-    });
-    // Loading errors stay local. No failed plugin promise may tear down the application window.
-    if (!entry.composerFrame)
-      void view.webContents
-        .loadURL(
-          url + ("kind" in request && request.page ? "#" + request.page : ""),
-        )
-        .catch(closed);
-    return id;
   }
   ready(sender: WebContents): void {
     const entry = [...this.entries.values()].find(

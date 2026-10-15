@@ -37,6 +37,9 @@ interface Session {
 
 export class TerminalService {
   private sessions = new Map<string, Session>();
+  private closed = new WeakSet<Surface>();
+  private creating = new WeakSet<Surface>();
+  private disposed = false;
   private bindings = new Map<
     Surface,
     { id: string; port: PluginTerminalPort; dispose: () => void }
@@ -52,6 +55,7 @@ export class TerminalService {
     surfaces.attach({
       layout() {},
       close: (surface) => {
+        this.closed.add(surface);
         const binding = this.bindings.get(surface);
         this.detach(surface);
         if (binding) binding.port.close?.();
@@ -146,81 +150,110 @@ export class TerminalService {
   }
   async create(sender: WebContents, cols: number, rows: number) {
     const { surface } = this.owned(sender);
-    if (
-      [...this.sessions.values()].filter((item) => item.owner === surface)
-        .length >= 1
-    )
-      throw new Error("Terminal already running");
-    if ("kind" in surface.request)
-      throw new Error("Terminal conversation required");
-    const cwd = await this.projectPath(
-      surface.projectId,
-      surface.request.sessionId,
-    );
-    const config = this.plugins.config.read(surface.owner, null).values;
-    let shell =
-      typeof config.integratedShell === "string"
-        ? config.integratedShell.trim()
-        : "auto";
-    if (isRemotePath(cwd)) shell = "/bin/sh";
-    if (!shell || shell === "auto")
-      shell = (await detectTerminalOptions())[0]?.path ?? "";
-    if (!shell) throw new Error("No terminal shell was detected");
-    if (!isRemotePath(cwd) && (shell.includes("/") || shell.includes("\\")))
-      await access(shell, constants.X_OK);
-    const name = basename(shell).toLowerCase();
-    const isWsl = name === "wsl.exe" || name === "wsl";
-    const args = isWsl
-      ? [
-          ...(typeof config.wslDistribution === "string" &&
-          config.wslDistribution.trim()
-            ? ["--distribution", config.wslDistribution.trim()]
-            : []),
-          "--cd",
-          cwd,
-        ]
-      : process.platform === "win32"
-        ? name.includes("bash")
-          ? ["--login"]
-          : []
-        : ["-l"];
-    const inherited = childEnvironment();
-    const env = Object.fromEntries(
-      Object.entries(inherited).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string",
-      ),
-    );
-    const processHandle = isRemotePath(cwd)
-      ? await remoteTransport().pty(cwd, cols, rows)
-      : pty.spawn(shell, args, {
-          name: "xterm-256color",
-          cols,
-          rows,
-          ...(!isWsl ? { cwd } : {}),
-          env: { ...env, TERM: "xterm-256color" },
-          useConpty: process.platform === "win32",
-        });
-    const id = randomUUID();
-    const session: Session = { id, owner: surface, process: processHandle };
-    // The surface clears its view while node-pty can still deliver a final
-    // data/exit event. Keep the WebContents reference so those callbacks never
-    // dereference the already-disposed surface view.
-    const webContents = surface.view.webContents;
-    this.sessions.set(id, session);
-    processHandle.onData((data) => {
-      if (!webContents.isDestroyed())
-        webContents.send("frontend:terminal-output", { id, data });
-    });
-    processHandle.onExit(({ exitCode, signal }) => {
-      this.sessions.delete(id);
-      if (!webContents.isDestroyed())
-        webContents.send("frontend:terminal-exit", {
-          id,
-          exitCode,
-          signal,
-        });
-    });
-    return { id, shell, cwd };
+    const check = () => {
+      if (
+        this.disposed ||
+        this.closed.has(surface) ||
+        sender.isDestroyed() ||
+        this.surfaces.nativeGuest(sender, "terminal") !== surface
+      )
+        throw new Error("Terminal surface closed or changed");
+    };
+    check();
+    if (this.creating.has(surface))
+      throw new Error("Terminal already starting");
+    this.creating.add(surface);
+    try {
+      if (
+        [...this.sessions.values()].filter((item) => item.owner === surface)
+          .length >= 1
+      )
+        throw new Error("Terminal already running");
+      if ("kind" in surface.request)
+        throw new Error("Terminal conversation required");
+      const cwd = await this.projectPath(
+        surface.projectId,
+        surface.request.sessionId,
+      );
+      check();
+      const config = this.plugins.config.read(surface.owner, null).values;
+      let shell =
+        typeof config.integratedShell === "string"
+          ? config.integratedShell.trim()
+          : "auto";
+      if (isRemotePath(cwd)) shell = "/bin/sh";
+      if (!shell || shell === "auto")
+        shell = (await detectTerminalOptions())[0]?.path ?? "";
+      if (!shell) throw new Error("No terminal shell was detected");
+      if (!isRemotePath(cwd) && (shell.includes("/") || shell.includes("\\")))
+        await access(shell, constants.X_OK);
+      const name = basename(shell).toLowerCase();
+      const isWsl = name === "wsl.exe" || name === "wsl";
+      const args = isWsl
+        ? [
+            ...(typeof config.wslDistribution === "string" &&
+            config.wslDistribution.trim()
+              ? ["--distribution", config.wslDistribution.trim()]
+              : []),
+            "--cd",
+            cwd,
+          ]
+        : process.platform === "win32"
+          ? name.includes("bash")
+            ? ["--login"]
+            : []
+          : ["-l"];
+      const inherited = childEnvironment();
+      const env = Object.fromEntries(
+        Object.entries(inherited).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      );
+      check();
+      const processHandle = isRemotePath(cwd)
+        ? await remoteTransport().pty(cwd, cols, rows)
+        : pty.spawn(shell, args, {
+            name: "xterm-256color",
+            cols,
+            rows,
+            ...(!isWsl ? { cwd } : {}),
+            env: { ...env, TERM: "xterm-256color" },
+            useConpty: process.platform === "win32",
+          });
+      try {
+        check();
+      } catch (error) {
+        try {
+          processHandle.kill();
+        } catch {
+          /* already exited */
+        }
+        throw error;
+      }
+      const id = randomUUID();
+      const session: Session = { id, owner: surface, process: processHandle };
+      // The surface clears its view while node-pty can still deliver a final
+      // data/exit event. Keep the WebContents reference so those callbacks never
+      // dereference the already-disposed surface view.
+      const webContents = surface.view.webContents;
+      this.sessions.set(id, session);
+      processHandle.onData((data) => {
+        if (!webContents.isDestroyed())
+          webContents.send("frontend:terminal-output", { id, data });
+      });
+      processHandle.onExit(({ exitCode, signal }) => {
+        this.sessions.delete(id);
+        if (!webContents.isDestroyed())
+          webContents.send("frontend:terminal-exit", {
+            id,
+            exitCode,
+            signal,
+          });
+      });
+      return { id, shell, cwd };
+    } finally {
+      this.creating.delete(surface);
+    }
   }
   write(sender: WebContents, id: string, data: string): void {
     const binding = this.bound(sender, id);
@@ -258,6 +291,7 @@ export class TerminalService {
     }
   }
   dispose(): void {
+    this.disposed = true;
     for (const [surface, binding] of [...this.bindings]) {
       this.detach(surface);
       binding.port.close?.();
