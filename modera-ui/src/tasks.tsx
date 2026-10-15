@@ -1,5 +1,4 @@
 import { useState } from "react";
-import "./tasks.css";
 export interface ProgressProps {
   completed: number;
   total?: number;

@@ -153,7 +153,7 @@ export function requiredHostCapabilities(
     )
   )
     result["plugin.files.commands"] = 1;
-  for (const name of manifest.permissions)
+  for (const name of manifest.permissions ?? [])
     if (!ownPermissions.has(name)) result[`permission.${name}`] = 1;
   for (const [name, version] of Object.entries(manifest.requiresHost ?? {}))
     result[name] = Math.max(result[name] ?? 0, version);
@@ -200,7 +200,8 @@ export function samePluginApproval(
   ] as const;
   return (
     a.id === b.id &&
-    stable([...a.permissions].sort()) === stable([...b.permissions].sort()) &&
+    stable([...(a.permissions ?? [])].sort()) ===
+      stable([...(b.permissions ?? [])].sort()) &&
     fields.every((key) => stable(a[key]) === stable(b[key]))
   );
 }
@@ -236,6 +237,13 @@ export const HOST_CAPABILITY_RELEASES: Readonly<
   Record<string, Readonly<Record<number, string | null>>>
 > = {
   "plugin.declarations": { "1": null },
+  "plugin.files.commands": { "1": null, "2": null },
+  "plugin.commands.callable": { "1": null },
+  "plugin.commands.dispatch": { "1": null },
+  "frontend.commands.execute": { "1": null },
+  "extension.ui.panel": { "1": null },
+  "plugin.slots": { "1": null },
+  "plugin.hostPanel": { "1": null },
   "context.notification": { "1": null },
   "pal.toast.show": { "1": null },
   "pal.message.show": { "1": null },

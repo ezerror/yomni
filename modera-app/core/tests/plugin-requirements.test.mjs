@@ -11,8 +11,33 @@ import {
   HOST_CAPABILITY_RELEASES,
   minimumHostVersion,
   hostCompatibilityIssues,
+  requiredHostCapabilities,
+  samePluginApproval,
 } from "@modera/contracts";
 const exec = promisify(execFile);
+it("infers declared file and interaction capabilities without a legacy permissions array", () => {
+  const manifest = {
+    apiVersion: 1,
+    id: "pal.file-manager",
+    version: "0.3.3",
+    name: "File Manager",
+    main: "dist/index.cjs",
+    declarations: {
+      consumes: {
+        host: [{ id: "pal.dialog", reason: "confirm" }],
+        commands: [{ id: "fs.read", reason: "read" }],
+      },
+    },
+  };
+  const required = requiredHostCapabilities(manifest);
+  expect(required).toMatchObject({
+    "pal.interactions": 1,
+    "plugin.declarations": 1,
+    "plugin.files.commands": 1,
+  });
+  expect(minimumHostVersion(required)).toBe("0.1.0");
+  expect(samePluginApproval(manifest, { ...manifest })).toBe(true);
+});
 it("infers specific host API members through aliases without requiring hand-written release metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-requirements-"));
   try {
