@@ -18,13 +18,13 @@
       "description": "在层级侧边栏中浏览、预览和编辑项目文件。"
     }
   },
-  "contributions": ["commands", "uiSlots"],
+  "contributions": ["commands", "slots"],
   "requiresHost": {
     "plugin.commands.callable": 1,
     "plugin.commands.dispatch": 1,
     "frontend.commands.execute": 1,
     "extension.ui.panel": 1,
-    "plugin.ui.menuSlots": 1,
+    "plugin.slots": 1,
     "plugin.hostPanel": 1
   },
   "hostRenderers": {

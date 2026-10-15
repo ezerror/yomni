@@ -1,3 +1,5 @@
+import { useSlots } from "@modera/plugin-sdk/react";
+import { resolveMenuInput } from "@modera/plugin-sdk/slots";
 import React from "react";
 import type {
   PluginFrontendApi,
@@ -230,7 +232,7 @@ export default function App({
   snapshot,
   active,
 }: {
-  api: Pick<PluginFrontendApi, "commands" | "ui">;
+  api: Pick<PluginFrontendApi, "commands" | "slots">;
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 }) {
@@ -250,29 +252,22 @@ export default function App({
   const [searchResult, setSearchResult] =
     useState<Extract<Result, { type: "search" }>>();
   const [contextMenu, setContextMenu] = useState<ContextMenu>();
-  const [pluginMenu, setPluginMenu] = useState<
-    readonly { ticket: string; title: string; owner: string }[]
-  >([]);
-  useEffect(() => {
-    let alive = true;
-    setPluginMenu([]);
-    if (contextMenu && data?.allowPluginMenu !== false)
-      void api.ui.slots
-        .items("modera.file-manager.ui.file.menu", {
-          relativePath: [data?.menuBasePath, contextMenu.entry?.path]
-            .filter(Boolean)
-            .join("/"),
-        })
-        .then((items) => {
-          if (alive) setPluginMenu(items);
-        })
-        .catch((error) => {
-          if (alive) setMessage(operationErrorDetail(error));
-        });
-    return () => {
-      alive = false;
-    };
-  }, [contextMenu, data?.allowPluginMenu, data?.menuBasePath]);
+  const fileSlot = useSlots({
+    api,
+    slot: "modera.file-manager.ui.file.menu",
+    context: {
+      file: {
+        relativePath: [data?.menuBasePath, contextMenu?.entry?.path]
+          .filter(Boolean)
+          .join("/"),
+      },
+    },
+    active:
+      active &&
+      !!contextMenu &&
+      contextMenu.entry?.kind === "file" &&
+      data?.allowPluginMenu !== false,
+  });
   const [modal, setModal] = useState<Modal>();
   const pendingAction = useRef<(() => void) | undefined>(undefined);
   const closeModal = () => {
@@ -917,22 +912,33 @@ export default function App({
             {data.resourceError}
           </div>
         )}
-        {message && (
+        {(message || fileSlot.error) && (
           <div className="notice" role="status">
-            {message}
+            {message || fileSlot.error}
           </div>
         )}
       </section>
       {contextMenu && (
         <FileActionsMenu
-          extensions={pluginMenu.map((item) => ({
-            ...item,
-            id: item.ticket,
-            execute: () => {
-              void api.ui.slots
-                .execute(item.ticket)
-                .then(() => run("list", { path: "" }))
-                .catch((error) => setMessage(operationErrorDetail(error)));
+          extensions={fileSlot.contributions.map((item) => ({
+            id: item.id,
+            title: String(item.content.title),
+            owner: item.owner,
+            execute: async () => {
+              try {
+                const input = resolveMenuInput(
+                  item.content.input as Record<string, unknown>,
+                  fileSlot.context,
+                );
+                await fileSlot.invoke(item, {
+                  command: String(item.content.command),
+                  input,
+                });
+                setContextMenu(undefined);
+                await run("list", { path: "" });
+              } catch (error) {
+                setMessage(operationErrorDetail(error));
+              }
             },
           }))}
           anchor={contextMenu.anchor ?? { x: contextMenu.x, y: contextMenu.y }}

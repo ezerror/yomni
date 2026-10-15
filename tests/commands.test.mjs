@@ -100,6 +100,13 @@ async function fixture(operation) {
 test("registers eight owner-bound commands and one following panel without legacy act", () =>
   fixture(async ({ contributions }) => {
     assert.equal(contributions.commands.length, 8);
+    assert.deepEqual(contributions.slots, [
+      {
+        id: "modera.file-manager.ui.file.menu",
+        version: 1,
+        kind: { id: "ui.file.menu", version: 1 },
+      },
+    ]);
     assert.ok(
       contributions.commands.every(
         (command) =>

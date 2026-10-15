@@ -598,17 +598,10 @@ const commandInputs = {
 } as const;
 
 const plugin = definePlugin((modera) => {
-  modera.ui.slots.register({
+  modera.slots.define({
     id: "modera.file-manager.ui.file.menu",
-    title: "File Manager file actions",
-    kind: "commandMenu",
     version: 1,
-    contextSchema: {
-      type: "object",
-      properties: { relativePath: { type: "string", maxLength: 4096 } },
-      required: ["relativePath"],
-      additionalProperties: false,
-    },
+    kind: { id: "ui.file.menu", version: 1 },
   });
   const ids = Object.keys(commandInputs) as (keyof typeof commandInputs)[];
   for (const name of ids) {
