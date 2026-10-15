@@ -110,9 +110,12 @@ export class PublicCapabilityService {
       source.owner,
       selected.action.command,
       selected.action.input,
-      source.context,
+      { ...source.context, signal: source.signal },
       source.request,
       source.allowed ?? [selected.action.command],
+      0,
+      undefined,
+      source.commandAuthority,
     );
   }
   async call(

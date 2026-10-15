@@ -33,6 +33,7 @@ import {
   type PluginStatus,
 } from "@modera/contracts";
 import {
+  cancellable,
   requestedPlugins,
   resolveComposition,
   dumpComposition,
@@ -768,8 +769,9 @@ export class PluginService {
   async taskResult(id: string) {
     const signal = this.publicCapabilities.accountSignal;
     if (this.runtime.tasks.revoked(id)) throw new Error("Task unavailable");
-    const result = await this.runtime.tasks.result(id);
+    const result = await cancellable(this.runtime.tasks.result(id), signal);
     signal.throwIfAborted();
+    if (this.runtime.tasks.revoked(id)) throw new Error("Task unavailable");
     return result;
   }
   cancelTask(id: string) {

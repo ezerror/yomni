@@ -160,7 +160,8 @@ export class TaskService {
   async result(id: string): Promise<unknown> {
     const e = this.entry(id);
     await e.done;
-    if (e.revoked) throw new Error("RESULT_EXPIRED");
+    if (e.revoked || this.entries.get(id) !== e)
+      throw new Error("RESULT_EXPIRED");
     if (e.snapshot.status !== "succeeded")
       throw Object.assign(
         new Error(
@@ -173,6 +174,7 @@ export class TaskService {
               : "TASK_FAILED",
         },
       );
+    if (e.authority.aborted) throw new Error("RESULT_EXPIRED");
     return structuredClone(e.result);
   }
   invalidate(id: string) {

@@ -1,8 +1,18 @@
 import { it, expect } from "vitest";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { inferHostRequirements } from "../packages/plugin-build/dist/requirements.mjs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { gunzipSync } from "node:zlib";
+import {
+  HOST_CAPABILITIES,
+  HOST_CAPABILITY_RELEASES,
+  minimumHostVersion,
+  hostCompatibilityIssues,
+} from "@modera/contracts";
+const exec = promisify(execFile);
 it("infers specific host API members through aliases without requiring hand-written release metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-requirements-"));
   try {
@@ -49,3 +59,136 @@ it("infers specific host API members through aliases without requiring hand-writ
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("registers public capability revisions without claiming an unpublished host release", () => {
+  const publicCapabilities = Object.keys(HOST_CAPABILITIES).filter(
+    (key) =>
+      key.startsWith("pal.") ||
+      key === "plugin.declarations" ||
+      key === "context.public" ||
+      key === "context.notification" ||
+      /^frontend\.(toast|message|dialog|picker|tasks|notification)$/.test(key),
+  );
+  for (const key of publicCapabilities) {
+    expect(HOST_CAPABILITY_RELEASES[key]?.[1], key).toBeNull();
+    expect(minimumHostVersion({ [key]: 1 })).toBe("0.1.0");
+    expect(() => minimumHostVersion({ [key]: 2 })).toThrow(
+      "Unregistered host capability revision",
+    );
+  }
+  expect(() => minimumHostVersion({ "unknown.capability": 1 })).toThrow(
+    "Unregistered host capability revision",
+  );
+});
+
+it("packs inferred public APIs and retains capability gates in the actual package", async () => {
+  const root = await mkdtemp(join(tmpdir(), "modera-public-pack-"));
+  try {
+    await mkdir(join(root, "src"));
+    const manifest = {
+      apiVersion: 1,
+      id: "example.public-fixture",
+      name: "Public fixture",
+      version: "1.0.0",
+      main: "dist/index.cjs",
+      permissions: ["notifications.show"],
+      declarations: {
+        consumes: {
+          host: [
+            { id: "pal.toast", reason: "Show feedback" },
+            { id: "pal.message", reason: "Show persistent feedback" },
+            { id: "pal.dialog", reason: "Ask for confirmation" },
+            { id: "pal.picker", reason: "Choose paths" },
+            { id: "pal.tasks", reason: "Submit work" },
+          ],
+        },
+      },
+    };
+    await writeFile(join(root, "plugin.json"), JSON.stringify(manifest));
+    await writeFile(
+      join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          paths: {
+            "@modera/contracts": [
+              resolve("core/packages/contracts/src/index.ts"),
+            ],
+          },
+        },
+      }),
+    );
+    // Only a disposable fixture; no installed plugin or locked artifact is changed.
+    await writeFile(
+      join(root, "src/index.ts"),
+      `
+      import type { PluginContext, PublicCapabilitiesApi } from "@modera/contracts";
+      export function activate(context: PluginContext) { void context.public; return {}; }
+      export async function exercise(pal: PublicCapabilitiesApi) {
+        await pal.toast.show({ text: "Done" });
+        await pal.message.show({ text: "Working" });
+        await pal.dialog.alert({ title: "Alert" });
+        await pal.dialog.confirm({ title: "Confirm" });
+        await pal.dialog.prompt({ title: "Name" });
+        await pal.picker.directory(); await pal.picker.files();
+        await pal.notification.publish({ title: "Done", body: "Work finished" });
+        await pal.notification.update("id", { pending: false });
+        await pal.tasks.submit({ title: "Work", command: "example.worker.run", input: {} });
+        await pal.tasks.list(); await pal.tasks.get("id");
+      }
+    `,
+    );
+    const output = join(root, "output");
+    await exec(process.execPath, [
+      resolve("core/packages/plugin-build/dist/package.mjs"),
+      "pack",
+      root,
+      "--out",
+      output,
+    ]);
+    const metadata = JSON.parse(
+      await readFile(join(output, "plugin-release.json"), "utf8"),
+    );
+    const entry = metadata.entries[0];
+    const bytes = await readFile(join(output, entry.url));
+    const archive = JSON.parse(gunzipSync(bytes).toString("utf8"));
+    const packed = JSON.parse(
+      Buffer.from(archive.files["plugin.json"], "base64").toString("utf8"),
+    );
+    expect(archive.files["dist/index.cjs"]).toBeTruthy();
+    expect(packed.requiresHost).toMatchObject({
+      "context.public": 1,
+      "pal.interactions": 1,
+      "pal.tasks": 1,
+      "pal.toast.show": 1,
+      "pal.message.show": 1,
+      "pal.dialog.alert": 1,
+      "pal.dialog.confirm": 1,
+      "pal.dialog.prompt": 1,
+      "pal.picker.directory": 1,
+      "pal.picker.files": 1,
+      "pal.notification.publish": 1,
+      "pal.notification.update": 1,
+      "pal.tasks.submit": 1,
+      "pal.tasks.list": 1,
+      "pal.tasks.get": 1,
+    });
+    expect(entry.manifest.requiresHost).toEqual(packed.requiresHost);
+    expect(archive.compatibility.minHostVersion).toBe(
+      minimumHostVersion(packed.requiresHost),
+    );
+    expect(hostCompatibilityIssues(packed)).toEqual([]);
+    const oldHost = Object.fromEntries(
+      Object.entries(HOST_CAPABILITIES).filter(
+        ([key]) => !key.startsWith("pal.") && key !== "context.public",
+      ),
+    );
+    expect(hostCompatibilityIssues(packed, oldHost)).toContain(
+      "Unsupported host capability: pal.tasks@1",
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);

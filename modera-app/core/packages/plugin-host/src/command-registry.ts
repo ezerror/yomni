@@ -200,8 +200,10 @@ export class CommandRegistry {
     allowed: readonly string[],
     depth = 0,
     permissionBudget?: readonly PluginPermission[],
+    authority?: CommandAuthority,
   ): Promise<unknown> {
     return this.dispatcher.execute({
+      ...authority,
       caller: owner,
       id,
       input,
@@ -209,7 +211,7 @@ export class CommandRegistry {
       request,
       allowed,
       depth,
-      permissionBudget,
+      permissionBudget: permissionBudget ?? authority?.permissionBudget,
     });
   }
 

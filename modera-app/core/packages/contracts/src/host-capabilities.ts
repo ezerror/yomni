@@ -231,10 +231,33 @@ export const HOST_CAPABILITY_TYPES: Readonly<
   PluginHistoryApi: ["context.history"],
 };
 
-/** Append each capability revision's first supported host release; never rewrite older entries. */
+/** First supported release; null marks unreleased revisions gated by requiresHost. */
 export const HOST_CAPABILITY_RELEASES: Readonly<
-  Record<string, Readonly<Record<number, string>>>
+  Record<string, Readonly<Record<number, string | null>>>
 > = {
+  "plugin.declarations": { "1": null },
+  "context.notification": { "1": null },
+  "pal.toast.show": { "1": null },
+  "pal.message.show": { "1": null },
+  "pal.dialog.alert": { "1": null },
+  "pal.dialog.confirm": { "1": null },
+  "pal.dialog.prompt": { "1": null },
+  "pal.picker.directory": { "1": null },
+  "pal.picker.files": { "1": null },
+  "pal.notification.publish": { "1": null },
+  "pal.notification.update": { "1": null },
+  "pal.tasks.submit": { "1": null },
+  "pal.tasks.list": { "1": null },
+  "pal.tasks.get": { "1": null },
+  "pal.interactions": { "1": null },
+  "pal.tasks": { "1": null },
+  "context.public": { "1": null },
+  "frontend.toast": { "1": null },
+  "frontend.message": { "1": null },
+  "frontend.dialog": { "1": null },
+  "frontend.picker": { "1": null },
+  "frontend.tasks": { "1": null },
+  "frontend.notification": { "1": null },
   "permission.desktop.windows": { "1": "0.1.0" },
   "context.desktopWindows": { "1": "0.1.0" },
   "context.desktopWindows.open": { "1": "0.1.0" },
@@ -525,11 +548,11 @@ export function minimumHostVersion(
   };
   for (const [name, version] of Object.entries(requirements)) {
     const since = HOST_CAPABILITY_RELEASES[name]?.[version];
-    if (!since)
+    if (since === undefined)
       throw new Error(
         `Unregistered host capability revision: ${name}@${version}`,
       );
-    if (compare(since, minimum) > 0) minimum = since;
+    if (since !== null && compare(since, minimum) > 0) minimum = since;
   }
   return minimum;
 }

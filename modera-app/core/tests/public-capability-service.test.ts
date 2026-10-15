@@ -75,7 +75,7 @@ function fixture() {
     notify,
     () => undefined,
   );
-  return { service, source, tasks, notify, authority };
+  return { service, source, tasks, notify, authority, commands };
 }
 it("admits through the command registry before creating tasks and freezes task input", async () => {
   const { service, source, tasks } = fixture();
@@ -227,3 +227,206 @@ it("does not deduplicate different inputs into an unrelated active result", asyn
   expect(results[0]!.status).toBe("fulfilled");
   expect(results[1]!.status).toBe("rejected");
 });
+
+it("inherits a message creator's read-only policy when a button is clicked", async () => {
+  const { service, source } = fixture();
+  const id = await service.call(
+    { ...source, commandAuthority: { readOnly: true } },
+    "message.show",
+    {
+      text: "Review",
+      actions: [
+        {
+          id: "write",
+          title: "Write",
+          command: "test.worker.echo",
+          input: { value: "no" },
+        },
+      ],
+    },
+  );
+  await expect(
+    service.action(source.window!, id as string, "write"),
+  ).rejects.toThrow("Read-only command");
+});
+
+it("inherits the permission budget across a cross-plugin message action", async () => {
+  const { service, source, commands, authority } = fixture();
+  const write = vi.fn();
+  commands.register(
+    "test.provider",
+    [
+      {
+        id: "test.provider.write",
+        title: "Write",
+        visibility: "public",
+        inputSchema: { type: "object" },
+        requiredPermissions: ["fs.write"],
+        run: write,
+      },
+    ],
+    authority.signal,
+  );
+  const id = await service.call(
+    { ...source, commandAuthority: { permissionBudget: ["fs.read"] } },
+    "message.show",
+    {
+      text: "Review",
+      actions: [
+        {
+          id: "write",
+          title: "Write",
+          command: "test.provider.write",
+          input: {},
+        },
+      ],
+    },
+  );
+  await expect(
+    service.action(source.window!, id as string, "write"),
+  ).rejects.toThrow("Nested command exceeds caller permissions");
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("preserves the original caller chain and resource for an admitted host action", async () => {
+  const { service, source, commands, authority } = fixture();
+  const run = vi.fn(
+    async (
+      _input: unknown,
+      _execution: import("@modera/contracts").PluginCommandExecution,
+    ) => undefined,
+  );
+  commands.register(
+    "fs",
+    [
+      {
+        id: "fs.write",
+        title: "Write",
+        visibility: "public",
+        inputSchema: { type: "object" },
+        requiredPermissions: ["fs.write"],
+        run,
+      },
+    ],
+    authority.signal,
+    true,
+  );
+  const originRequest = { ...source.request, resource: "original.txt" };
+  const id = await service.call(
+    {
+      ...source,
+      commandAuthority: {
+        permissionBudget: ["fs.write"],
+        callers: ["test.origin"],
+        originRequest,
+      },
+    },
+    "message.show",
+    {
+      text: "Review",
+      actions: [
+        { id: "write", title: "Write", command: "fs.write", input: {} },
+      ],
+    },
+  );
+  await service.action(source.window!, id as string, "write");
+  expect(run).toHaveBeenCalledOnce();
+  expect(run.mock.calls[0]?.[1]).toMatchObject({
+    callers: ["test.origin", source.owner],
+    originRequest,
+  });
+});
+
+it("cancels an in-flight message action when its source closes", async () => {
+  const { service, source, commands, authority } = fixture();
+  let finish!: () => void;
+  commands.register(
+    "test.worker",
+    [
+      {
+        id: "test.worker.slow",
+        title: "Slow",
+        inputSchema: { type: "object" },
+        requiredPermissions: [],
+        run: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    ],
+    authority.signal,
+  );
+  const view = new AbortController();
+  const id = await service.call(
+    { ...source, signal: view.signal },
+    "message.show",
+    {
+      text: "Work",
+      actions: [
+        { id: "go", title: "Go", command: "test.worker.slow", input: {} },
+      ],
+    },
+  );
+  const result = service.action(source.window!, id as string, "go");
+  const rejected = expect(result).rejects.toThrow("View closed");
+  view.abort(new Error("View closed"));
+  try {
+    await rejected;
+  } finally {
+    finish();
+  }
+});
+
+it.each(["session", "project"] as const)(
+  "closes the source wait without cancelling its %s task",
+  async (scope) => {
+    const { service, source, commands, authority, tasks } = fixture();
+    let finish!: (value: string) => void;
+    commands.register(
+      "test.worker",
+      [
+        {
+          id: "test.worker.slow",
+          title: "Slow",
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+          run: () =>
+            new Promise<string>((resolve) => {
+              finish = resolve;
+            }),
+        },
+      ],
+      authority.signal,
+    );
+    const view = new AbortController();
+    const old = { ...source, signal: view.signal };
+    const id = (await service.call(old, "tasks.submit", {
+      title: "Slow",
+      command: "test.worker.slow",
+      input: {},
+      scope,
+      notify: "never",
+    })) as string;
+    let error: unknown;
+    const waiting = service
+      .call(old, "tasks.result", { id })
+      .catch((reason) => {
+        error = reason;
+      });
+    view.abort(new Error("View closed"));
+    try {
+      await vi.waitFor(() => expect(error).toEqual(new Error("View closed")));
+      expect(tasks.snapshot(id).status).toBe("running");
+    } finally {
+      finish("kept result");
+      await waiting;
+    }
+    expect(
+      await service.call(
+        { ...source, id: "new-view", viewId: "new-view" },
+        "tasks.result",
+        { id },
+      ),
+    ).toBe("kept result");
+  },
+);

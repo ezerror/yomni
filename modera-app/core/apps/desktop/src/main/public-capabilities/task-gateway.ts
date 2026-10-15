@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PluginRuntime } from "@modera/plugin-host";
+import { cancellable, type PluginRuntime } from "@modera/plugin-host";
 import type { TaskSnapshot, TaskSubmit } from "@modera/contracts";
 import type { PublicSource } from "./source";
 const submit = z
@@ -224,7 +224,10 @@ export class TaskGateway {
         return this.runtime.tasks.snapshot(id);
       if (operation === "tasks.cancel") return this.runtime.tasks.cancel(id);
       if (operation === "tasks.result") {
-        const result = await this.runtime.tasks.result(id);
+        const result = await cancellable(
+          this.runtime.tasks.result(id),
+          source.signal,
+        );
         source.signal.throwIfAborted();
         this.assertTask(source, id);
         return result;

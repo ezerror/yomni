@@ -180,3 +180,30 @@ it("registers command tasks in existing scope bookkeeping and rejects old result
   await expect(runtime.tasks.result(old)).rejects.toThrow("TASK_CANCELLED");
   await runtime.close();
 });
+
+it("rejects a completed result if its authority is revoked before returning", async () => {
+  const tasks = new TaskService();
+  const authority = new AbortController();
+  const id = tasks.start({
+    ...options(),
+    signal: authority.signal,
+    run: async () => "old",
+  });
+  await tasks.result(id);
+  const result = tasks.result(id);
+  authority.abort();
+  await expect(result).rejects.toThrow("RESULT_EXPIRED");
+});
+
+it.each(["dismiss", "reset"] as const)(
+  "rejects a result removed by %s during the read",
+  async (operation) => {
+    const tasks = new TaskService();
+    const id = tasks.start({ ...options(), run: async () => "old" });
+    await tasks.result(id);
+    const result = tasks.result(id);
+    if (operation === "dismiss") tasks.dismiss(id);
+    else tasks.reset();
+    await expect(result).rejects.toThrow("RESULT_EXPIRED");
+  },
+);
