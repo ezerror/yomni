@@ -1060,8 +1060,25 @@
   cursor: col-resize;
   touch-action: none;
 }
-.sidebar-resize-handle:focus-visible {
-  background: color-mix(in srgb, var(--mu-accent) 25%, transparent);
+.sidebar-resize-handle::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--mu-ink) 25%, transparent),
+    transparent
+  );
+  opacity: 0;
+}
+.sidebar-resize-handle:hover::before,
+.sidebar-resize-handle:active::before,
+.sidebar-resize-handle:focus-visible::before {
+  opacity: 1;
 }
 .shell {
   position: relative;

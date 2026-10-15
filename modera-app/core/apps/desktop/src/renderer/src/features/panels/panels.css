@@ -100,6 +100,26 @@
 .panel-region-resize {
   flex: 0 0 8px;
 }
+.panel-region-resize:not(.panel-region-resize-bottom)::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--mu-ink) 25%, transparent),
+    transparent
+  );
+  box-shadow: none;
+  opacity: 0;
+}
+.panel-region-resize:not(.panel-region-resize-bottom):hover::before,
+.panel-region-resize:not(.panel-region-resize-bottom):focus-visible::before,
+.panel-workspace-layout[data-resize-region="right"]
+  .panel-region-resize:not(.panel-region-resize-bottom)::before {
+  opacity: 1;
+}
 .panel-region-resize-bottom {
   width: 100%;
   height: 8px;
