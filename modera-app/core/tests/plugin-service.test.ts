@@ -66,6 +66,37 @@ async function setup(
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("removes a registered plugin after its source ID changes", async () => {
+    const { root, directory, manifest, service, projects } = await setup();
+    await service.importDirectory(directory);
+    await service.close();
+    await writeFile(
+      join(directory, "plugin.json"),
+      JSON.stringify({ ...manifest, id: "example.renamed" }),
+    );
+    const reopened = new PluginService(
+      join(root, "prefs.json"),
+      join(root, "storage"),
+      new ToolRegistry(),
+      [],
+      { projects: () => projects },
+    );
+    try {
+      await reopened.initialize();
+      expect(reopened.list("one").errors).toEqual([
+        expect.objectContaining({ id: "example.local" }),
+      ]);
+      await reopened.uninstall("example.local");
+      expect(reopened.list("one").errors).toEqual([]);
+      const prefs = JSON.parse(
+        await readFile(join(root, "prefs.json"), "utf8"),
+      );
+      expect(prefs.installed).toEqual([]);
+      expect(await stat(join(directory, "plugin.json"))).toBeDefined();
+    } finally {
+      await reopened.close();
+    }
+  });
   it("still reports genuine plugin discovery failures", async () => {
     const root = await mkdtemp(join(tmpdir(), "modera-plugin-test-"));
     roots.push(root);

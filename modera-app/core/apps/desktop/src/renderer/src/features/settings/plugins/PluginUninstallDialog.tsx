@@ -83,7 +83,17 @@ export function PluginUninstallDialog({
           </ul>
         </DialogNotice>
       )}
-      {error && <DialogNotice tone="error">{error}</DialogNotice>}
+      {error && (
+        <DialogNotice tone="error">
+          {zh
+            ? "卸载失败，请重试。若仍失败，请重启应用。"
+            : "Uninstall failed. Try again; restart the app if it keeps failing."}
+          <details>
+            <summary>{zh ? "技术详情" : "Technical details"}</summary>
+            <code>{error}</code>
+          </details>
+        </DialogNotice>
+      )}
     </Dialog>
   );
 }

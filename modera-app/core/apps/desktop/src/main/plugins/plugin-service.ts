@@ -2688,7 +2688,10 @@ export class PluginService {
         await this.finishUninstallWithFeedback(id);
         return;
       }
-      if (!this.sources.has(id))
+      if (
+        !this.sources.has(id) &&
+        !this.prefs.installed.some((item) => item.id === id)
+      )
         throw new HostError(
           "NOT_FOUND",
           "plugin-catalog",
@@ -2769,7 +2772,7 @@ export class PluginService {
   }
   private async finishUninstall(id: string): Promise<void> {
     try {
-      await this.runtime.remove(id);
+      if (this.sources.has(id)) await this.runtime.remove(id);
     } catch (cause) {
       // The durable intent already denies the grant. Stop any still-active
       // instance in this process before exposing the retryable failure.

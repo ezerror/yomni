@@ -66,14 +66,18 @@ export function usePluginSettings(
           i18n.removeResourceBundle(locale, entry.namespace);
     };
   }, [translations]);
-  async function perform(action: () => Promise<void>): Promise<void> {
+  async function perform(
+    action: () => Promise<void>,
+    onError?: (cause: unknown) => void,
+  ): Promise<void> {
     setBusy(true);
     setError("");
     try {
       await action();
       await refresh();
     } catch (cause) {
-      setError(String(cause));
+      if (onError) onError(cause);
+      else setError(String(cause));
     } finally {
       setBusy(false);
     }

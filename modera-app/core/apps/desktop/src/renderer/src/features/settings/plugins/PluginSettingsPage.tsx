@@ -127,6 +127,7 @@ function InstalledPluginsPage({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [uninstallId, setUninstallId] = useState<string>();
+  const [uninstallError, setUninstallError] = useState("");
   const [importedIds, setImportedIds] = useState<string[]>([]);
   const [globalChange, setGlobalChange] = useState<{
     id: string;
@@ -207,15 +208,8 @@ function InstalledPluginsPage({
       );
     });
   const remove = (id: string) => {
-    if (snapshot.plugins.some((item) => item.manifest.id === id)) {
-      setUninstallId(id);
-      return;
-    }
-    if (window.confirm(t("plugins.removeConfirm")))
-      void perform(async () => {
-        await pluginApi.remove(id);
-        setSelected(null);
-      });
+    setUninstallError("");
+    setUninstallId(id);
   };
   const detail =
     selected?.kind === "plugin"
@@ -403,17 +397,82 @@ function InstalledPluginsPage({
             key={item.manifest.id}
             item={item}
             busy={busy}
-            error={error}
-            onCancel={() => setUninstallId(undefined)}
+            error={uninstallError}
+            onCancel={() => {
+              setUninstallId(undefined);
+              setUninstallError("");
+            }}
             onConfirm={() =>
-              void perform(async () => {
-                await pluginApi.remove(item.manifest.id);
-                setUninstallId(undefined);
-                setSelected(null);
-              })
+              void perform(
+                async () => {
+                  await pluginApi.remove(item.manifest.id);
+                  setUninstallId(undefined);
+                  setSelected(null);
+                },
+                (cause) => setUninstallError(String(cause)),
+              )
             }
           />
         ))}
+      {uninstallId &&
+        !snapshot.plugins.some((item) => item.manifest.id === uninstallId) && (
+          <Dialog
+            open
+            onOpenChange={(open) => {
+              if (!open && !busy) {
+                setUninstallId(undefined);
+                setUninstallError("");
+              }
+            }}
+            title={t("plugins.remove") + ` ${uninstallId}？`}
+            description={t("plugins.removeConfirm")}
+            footer={
+              <>
+                <Button
+                  variant="quiet"
+                  disabled={busy}
+                  onClick={() => {
+                    setUninstallId(undefined);
+                    setUninstallError("");
+                  }}
+                >
+                  {i18n.language.startsWith("zh") ? "取消" : "Cancel"}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void perform(
+                      async () => {
+                        await pluginApi.remove(uninstallId);
+                        setUninstallId(undefined);
+                      },
+                      (cause) => setUninstallError(String(cause)),
+                    )
+                  }
+                >
+                  {busy
+                    ? i18n.language.startsWith("zh")
+                      ? "正在移除…"
+                      : "Removing…"
+                    : t("plugins.remove")}
+                </Button>
+              </>
+            }
+          >
+            {uninstallError && (
+              <DialogNotice tone="error">
+                {i18n.language.startsWith("zh")
+                  ? "移除失败，请重试。若仍失败，请重启应用。"
+                  : "Removal failed. Try again; restart the app if it keeps failing."}
+                <details>
+                  <summary>{t("plugins.errorDetails")}</summary>
+                  <code>{uninstallError}</code>
+                </details>
+              </DialogNotice>
+            )}
+          </Dialog>
+        )}
       {trust && (
         <PluginTrustDialog
           manifest={trust.manifest}
@@ -435,7 +494,7 @@ function InstalledPluginsPage({
           }
         />
       )}
-      {error && (
+      {error && !uninstallId && (
         <p role="alert" className="extension-error">
           {error}
         </p>
@@ -563,19 +622,23 @@ function InstalledPluginsPage({
                   {t("plugins.loadFailed", { defaultValue: "加载失败" })}
                 </span>
                 <p>
-                  {item.message.includes("Plugin manifest changed")
-                    ? t("plugins.manifestChanged", {
-                        defaultValue:
-                          "插件配置已更新，请移除后重新导入，再确认新的权限。",
-                      })
-                    : item.message.includes("configured but not installed")
-                      ? i18n.language.startsWith("zh")
-                        ? "配置引用的插件尚未安装，请从插件市场安装；原有配置会保留。"
-                        : "A configured plugin is not installed. Install it from the market; existing settings are retained."
-                      : t("plugins.loadErrorHint", {
+                  {item.message.includes("Plugin ID changed")
+                    ? i18n.language.startsWith("zh")
+                      ? "插件源文件中的 ID 已改变，旧注册无法加载。可以移除旧注册后重新导入该插件。"
+                      : "The plugin source now has a different ID. Remove the old registration, then import the plugin again."
+                    : item.message.includes("Plugin manifest changed")
+                      ? t("plugins.manifestChanged", {
                           defaultValue:
-                            "插件暂时无法加载，请查看详情或重新导入。",
-                        })}
+                            "插件配置已更新，请移除后重新导入，再确认新的权限。",
+                        })
+                      : item.message.includes("configured but not installed")
+                        ? i18n.language.startsWith("zh")
+                          ? "配置引用的插件尚未安装，请从插件市场安装；原有配置会保留。"
+                          : "A configured plugin is not installed. Install it from the market; existing settings are retained."
+                        : t("plugins.loadErrorHint", {
+                            defaultValue:
+                              "插件暂时无法加载，请查看详情或重新导入。",
+                          })}
                 </p>
                 <details>
                   <summary>
