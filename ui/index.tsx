@@ -245,6 +245,11 @@ export default function App({
   const [searchResult, setSearchResult] =
     useState<Extract<Result, { type: "search" }>>();
   const [contextMenu, setContextMenu] = useState<ContextMenu>();
+  const fileMenuActive =
+    active &&
+    !!contextMenu &&
+    contextMenu.entry?.kind === "file" &&
+    data?.allowPluginMenu !== false;
   const fileSlot = useSlots({
     api,
     slot: "pal.file-manager.ui.file.menu",
@@ -255,11 +260,7 @@ export default function App({
           .join("/"),
       },
     },
-    active:
-      active &&
-      !!contextMenu &&
-      contextMenu.entry?.kind === "file" &&
-      data?.allowPluginMenu !== false,
+    active: fileMenuActive,
   });
   const [treeSide, setTreeSide] = useState<"left" | "right">("left");
   const [treeWidth, setTreeWidth] = useState(260);
@@ -926,7 +927,7 @@ export default function App({
             {data.resourceError}
           </div>
         )}
-        {(message || fileSlot.error) && (
+        {(message || (fileMenuActive && fileSlot.error)) && (
           <div className="notice" role="status">
             {message || fileSlot.error}
           </div>
