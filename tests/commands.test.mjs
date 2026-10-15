@@ -2,10 +2,29 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import * as nodeFs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 
 const { activate } = createRequire(import.meta.url)("../dist/index.cjs");
+test("provides and consumes are the single source of command metadata", () =>
+  fixture(async ({ contributions }) => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../plugin.json", import.meta.url), "utf8"),
+    );
+    assert.equal(manifest.permissions, undefined);
+    assert.equal(manifest.contributions, undefined);
+    assert.equal(manifest.extensions, undefined);
+    assert.deepEqual(
+      manifest.declarations.consumes.commands.map((c) => c.id),
+      ["fs.read", "fs.write"],
+    );
+    assert.deepEqual(
+      contributions.commands.map(({ run, ...metadata }) => metadata),
+      manifest.declarations.provides.commands,
+    );
+  }));
 
 test("directory references display and read the referenced directory instead of the project root", () =>
   fixture(async ({ a, b, run, contributions, lifetime }) => {
@@ -69,6 +88,63 @@ async function fixture(operation) {
   const commands = new Map(
     contributions.commands.map((command) => [command.id, command]),
   );
+  const hostFile = async (id, input) => {
+    if (id !== "fs.read" && id !== "fs.write")
+      throw new Error("Unexpected command: " + id);
+    const { path, operation } = input;
+    if (id === "fs.read") {
+      if (operation === "realpath") return nodeFs.realpath(path);
+      if (operation === "stat" || operation === "lstat") {
+        const i = await nodeFs[operation](path);
+        return {
+          size: i.size,
+          mtimeMs: i.mtimeMs,
+          mode: i.mode,
+          file: i.isFile(),
+          directory: i.isDirectory(),
+          symlink: i.isSymbolicLink(),
+        };
+      }
+      if (operation === "list")
+        return (await nodeFs.readdir(path, { withFileTypes: true })).map(
+          (i) => ({
+            name: i.name,
+            file: i.isFile(),
+            directory: i.isDirectory(),
+            symlink: i.isSymbolicLink(),
+          }),
+        );
+      const bytes = await nodeFs.readFile(path);
+      return {
+        content: bytes.toString(
+          input.encoding === "base64" ? "base64" : "utf8",
+        ),
+      };
+    }
+    if (operation === "mkdir") return nodeFs.mkdir(path);
+    if (operation === "create")
+      return nodeFs.writeFile(path, "", { flag: "wx" });
+    if (operation === "rename") return nodeFs.rename(path, input.target);
+    if (operation === "remove")
+      return nodeFs.rm(path, {
+        recursive: (await nodeFs.stat(path)).isDirectory(),
+      });
+    const info = await nodeFs.stat(path);
+    if (input.expectedVersion !== `${info.mtimeMs}:${info.size}`)
+      throw new Error("文件已被其他程序修改");
+    await nodeFs.writeFile(path, input.content);
+    const next = await nodeFs.stat(path);
+    return { version: `${next.mtimeMs}:${next.size}` };
+  };
+  for (const panel of contributions.ui) {
+    const render = panel.render;
+    panel.render = (request, context) =>
+      render(request, context, {
+        request,
+        context,
+        commands: { execute: hostFile },
+      });
+  }
   const run = (name, input, root = a, signal = lifetime.signal, resource) =>
     commands.get(`modera.file-manager.${name}`).run(input, {
       context: {
@@ -84,11 +160,7 @@ async function fixture(operation) {
         locale: "en",
         ...(resource ? { resource } : {}),
       },
-      commands: {
-        execute() {
-          throw new Error("No nested command expected");
-        },
-      },
+      commands: { execute: hostFile },
     });
   try {
     await operation({ a, b, run, contributions, lifetime });
