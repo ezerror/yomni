@@ -158,6 +158,17 @@ export interface DesktopApi {
         readonly scopeProjectId: string;
       })[]
     >;
+    toolSlotOpen(input: {
+      sessionId: string;
+      locale: string;
+      phase: "approval" | "result";
+      callId: string;
+    }): Promise<{ token: string }>;
+    toolSlotCall(
+      token: string,
+      input:
+        import("./plugin-slots").PluginSlotRequest | { operation: "close" },
+    ): Promise<unknown>;
     hostPanelOpen(request: import("./plugin-ui").PluginUiRequest): Promise<{
       token: string;
       projectId: string;

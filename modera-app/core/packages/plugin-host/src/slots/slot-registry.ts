@@ -38,6 +38,17 @@ export class SlotRegistry {
     private readonly available: (owner: string, projectId: string) => boolean,
   ) {
     registerBuiltinKinds(this.kinds);
+    for (const phase of ["approval", "result"]) {
+      const id = `host.ui.tool.${phase}`;
+      this.definitions.set(id, {
+        owner: "host",
+        definition: {
+          id,
+          version: 1,
+          kind: { id: "ui.tool.presentation", version: 1 },
+        },
+      });
+    }
   }
   register(
     owner: string,
@@ -137,7 +148,11 @@ export class SlotRegistry {
   }
   resolve(owner: string, slot: string, context: unknown, projectId: string) {
     const entry = this.definitions.get(slot);
-    if (!entry || entry.owner !== owner || !this.available(owner, projectId))
+    if (
+      !entry ||
+      entry.owner !== owner ||
+      (owner !== "host" && !this.available(owner, projectId))
+    )
       throw new Error("Slot unavailable");
     const kind = this.kinds.resolve(entry.definition.kind);
     if (

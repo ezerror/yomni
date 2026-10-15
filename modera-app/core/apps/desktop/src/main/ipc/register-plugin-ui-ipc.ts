@@ -1,3 +1,4 @@
+import { ToolSlotService } from "../plugin-surfaces/tool-slot-service";
 import { slotRequestSchema } from "@modera/plugin-host";
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain } from "electron";
@@ -9,7 +10,6 @@ import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
 import type { ApprovalService } from "../tools/approval-service";
 import type { ToolExecutor } from "@modera/agent-host";
-import { toolUiState } from "./tool-ui-state";
 
 const requestSchema = z
   .object({
@@ -521,69 +521,13 @@ export function registerPluginUiIpc(
         throw new Error("Invalid task conversation workbench request");
       request.resource = source.taskId;
     }
-    if (contribution?.slot === "tool.result") {
-      if (!request.toolCallId)
-        throw new Error("Tool renderer requires a tool call ID");
-      const active = executor.activeCall(conversation.id, request.toolCallId);
-      const completed = executor.completedCall(
-        conversation.id,
-        request.toolCallId,
-      );
-      const call =
-        active ??
-        completed?.call ??
-        conversation.messages
-          .flatMap((message) => message.toolCalls ?? [])
-          .find((item) => item.id === request.toolCallId);
-      const result =
-        conversation.messages.find(
-          (message) =>
-            message.role === "tool" &&
-            message.toolCallId === request.toolCallId,
-        ) ?? completed;
-      if (!call) {
-        if (request.action)
-          throw new Error("Tool action unavailable before execution");
-        return toolUiState(undefined, request.locale)!;
-      }
-      if (!contribution.toolNames?.includes(call.name))
-        throw new Error("Tool renderer does not own this call");
-      if (!active && !result && request.action)
-        throw new Error("Tool action unavailable before execution");
-      if (!active && result) {
-        const state = toolUiState(result.content, request.locale);
-        if (state) {
-          if (request.action)
-            throw new Error("Tool action unavailable after failure");
-          return state;
-        }
-      }
-      request.tool = {
-        name: call.name,
-        input: call.input,
-        ...(!active && result ? { result: result.content } : {}),
-      };
-    }
-    if (contribution?.slot === "tool.approval" || request.approvalId) {
-      if (contribution?.slot !== "tool.approval" || request.action)
-        throw new Error("Invalid approval renderer request");
-      const pending = approvals
-        .list()
-        .find(
-          (item) =>
-            item.id === request.approvalId &&
-            item.sessionId === conversation.id,
-        );
-      if (!pending) throw new Error("Approval no longer pending");
-      // Approval content always uses the pending host call, never renderer-supplied arguments.
-      request.tool = {
-        name: pending.call.name,
-        input: pending.call.input,
-        ...(pending.call.approvalPreview !== undefined
-          ? { result: JSON.stringify(pending.call.approvalPreview) }
-          : {}),
-      };
-    }
+    if (
+      request.toolCallId ||
+      request.approvalId ||
+      contribution?.slot === "tool.result" ||
+      contribution?.slot === "tool.approval"
+    )
+      throw new Error("Tool presentation requires unified slots");
     return plugins.uiRequest(
       request as import("@modera/contracts").PluginUiRequest,
       {
@@ -631,6 +575,55 @@ export function registerPluginUiIpc(
     )
       throw new Error("Host renderer required");
   };
+  const toolSlots = new ToolSlotService(
+    plugins,
+    projects,
+    conversations,
+    approvals,
+    executor,
+  );
+  const toolSlotWindows = new WeakSet<Electron.WebContents>();
+  ipcMain.handle("plugins:tool-slot-open", async (event, raw: unknown) => {
+    hostOnly(event);
+    const binding = z
+      .object({
+        sessionId: z.string().uuid(),
+        locale: z.string().max(30),
+        phase: z.enum(["approval", "result"]),
+        callId: z.string().min(1).max(200),
+      })
+      .strict()
+      .parse(raw);
+    if (!toolSlotWindows.has(event.sender)) {
+      toolSlotWindows.add(event.sender);
+      const senderId = event.sender.id;
+      event.sender.once("destroyed", () => toolSlots.closeOwner(senderId));
+      event.sender.on(
+        "did-start-navigation",
+        (_event, _url, _inPlace, mainFrame) => {
+          if (mainFrame) toolSlots.closeOwner(senderId);
+        },
+      );
+    }
+    return toolSlots.open(event.sender.id, binding);
+  });
+  ipcMain.handle(
+    "plugins:tool-slot-call",
+    (event, token: unknown, raw: unknown) => {
+      hostOnly(event);
+      const input = z
+        .union([
+          slotRequestSchema,
+          z.object({ operation: z.literal("close") }).strict(),
+        ])
+        .parse(raw);
+      return toolSlots.call(
+        event.sender.id,
+        z.string().uuid().parse(token),
+        input,
+      );
+    },
+  );
   ipcMain.handle("plugins:host-panel-open", async (event, raw: unknown) => {
     hostOnly(event);
     const request = requestSchema.parse(raw);

@@ -7,11 +7,10 @@ import type { ChatMessage, ToolCall, ToolDefinition } from "@modera/contracts";
 import { toolResult } from "./toolPresentation";
 import "./tools.css";
 import "./tool-cards.css";
-import { PluginToolResult } from "../plugin-ui/PluginToolResult";
+import { ToolPresentationSlot } from "../plugin-ui/ToolPresentationSlot";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { localizeMetadata } from "@modera/contracts";
 import { ToolCard } from "./ToolCard";
-import { HostToolRenderer } from "../plugin-ui/HostToolRenderer";
 import { cliToolPresentation } from "./cliToolPresentation";
 import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
@@ -39,7 +38,7 @@ export function ToolTimeline({
   standalone?: boolean;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
-  const { tools, descriptors } = usePluginUi();
+  const { tools } = usePluginUi();
   const awaitingInteraction = (call: ToolCall) =>
     running &&
     !results?.has(call.id) &&
@@ -125,27 +124,7 @@ export function ToolTimeline({
             open={expanded.has(call.id)}
             onToggle={(value) => toggle(call.id, value)}
             renderResult={(fallback) =>
-              renderResult ? (
-                renderResult(call, fallback)
-              ) : (
-                <PluginToolResult
-                  failed={result.failed}
-                  call={call}
-                  onLive={() => {
-                    if (
-                      autoFollow &&
-                      !manual.current.has(call.id) &&
-                      call.id === pendingId &&
-                      !expanded.has(call.id)
-                    )
-                      setExpanded((current) => new Set([...current, call.id]));
-                  }}
-                  {...(message && !result.failed
-                    ? { result: message.content }
-                    : {})}
-                  fallback={fallback}
-                />
-              )
+              renderResult ? renderResult(call, fallback) : fallback
             }
           />
         );
@@ -181,32 +160,17 @@ export function ToolTimeline({
               />
             </VirtualTurn>
           );
-        const renderer =
-          !renderResult &&
-          descriptors.find(
-            (item) =>
-              item.slot === "tool.result" &&
-              item.hostRenderer &&
-              item.toolNames?.includes(call.name),
-          );
-        const card = renderer ? (
-          <HostToolRenderer
-            descriptor={renderer}
-            props={{
-              call: { id: call.id, name: call.name, input: call.input },
-              ...(message ? { result: message.content } : {}),
-              state,
-              title: definition
-                ? localizeMetadata(definition, i18n.language).title
-                : (cli?.label ?? call.title ?? call.name),
-              locale: i18n.language.startsWith("zh") ? "zh" : "en",
-              open: awaitingInput || expanded.has(call.id),
-              onOpenChange: (value) => toggle(call.id, value),
-            }}
+        const card = renderResult ? (
+          fallback
+        ) : (
+          <ToolPresentationSlot
+            phase="result"
+            callId={call.id}
+            state={state}
+            open={awaitingInput || expanded.has(call.id)}
+            onOpenChange={(value) => toggle(call.id, value)}
             fallback={fallback}
           />
-        ) : (
-          fallback
         );
         return (
           <VirtualTurn

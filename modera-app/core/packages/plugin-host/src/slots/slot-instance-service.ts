@@ -13,6 +13,9 @@ interface Source {
   owner: string;
   context: ToolContext;
   request: PluginUiRequest;
+  /** Server-only consumer policy; never accepted from serialized slot input. */
+  accept?: (match: SlotMatch) => boolean;
+  readOnly?: boolean;
 }
 interface Instance {
   source: Source;
@@ -45,6 +48,10 @@ export class SlotInstanceService {
     )
       throw new Error("Slot instance unavailable");
     entry.source.context.signal.throwIfAborted();
+    // A trusted transport may rehydrate a running call's authoritative result.
+    entry.source.request = source.request;
+    if (source.accept) entry.source.accept = source.accept;
+    entry.source.readOnly = source.readOnly === true;
     return entry;
   }
   private read(entry: Instance): PluginSlotSnapshot {
@@ -53,6 +60,9 @@ export class SlotInstanceService {
       entry.slot,
       entry.context,
       entry.source.context.projectId ?? "",
+    );
+    resolved.matches = resolved.matches.filter(
+      (match) => entry.source.accept?.(match) ?? true,
     );
     const fingerprint = JSON.stringify([
       resolved.mode,
@@ -107,7 +117,7 @@ export class SlotInstanceService {
           ...source.context,
           signal: AbortSignal.any([
             source.context.signal,
-            ...(this.scopeSignal
+            ...(this.scopeSignal && source.owner !== "host"
               ? [this.scopeSignal(source.owner, source.context.projectId ?? "")]
               : []),
           ]),
@@ -186,6 +196,11 @@ export class SlotInstanceService {
     }
     if (!(match.contribution.commands ?? []).includes(input.command))
       throw new Error("Command not admitted by contribution");
+    if (
+      entry.source.readOnly &&
+      !this.commands.bound(match.owner, input.command).readOnly
+    )
+      throw new Error("Read-only slot cannot execute a writing command");
     const { resource: _resource, ...request } = entry.source.request;
     const result = await this.commands.executeBound(
       match.owner,

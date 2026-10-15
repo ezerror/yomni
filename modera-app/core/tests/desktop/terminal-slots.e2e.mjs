@@ -1,0 +1,263 @@
+import { _electron as electron, expect } from "@playwright/test";
+import { enableDefaultAgent } from "./agent-runtime.mjs";
+import { createServer } from "node:http";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve, join } from "node:path";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+const data = await mkdtemp(join(tmpdir(), "pal-tool-slots-"));
+const artifacts = resolve(
+  "artifacts/desktop/terminal-slots",
+  String(Date.now()),
+);
+await mkdir(artifacts, { recursive: true });
+let count = 0,
+  app,
+  logs = "";
+const requests = [];
+const server = createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  if (req.url.endsWith("/models")) {
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ data: [{ id: "test" }] }));
+    return;
+  }
+  requests.push(JSON.parse(body));
+  const index = count++;
+  const args =
+    index === 0
+      ? {
+          command:
+            process.platform === "win32"
+              ? '$a=Read-Host "VALUE";Write-Output "SLOT_HELLO_$a"'
+              : "read a; echo SLOT_HELLO_$a",
+          description: "插槽交互验证",
+          interactive: true,
+        }
+      : {
+          command:
+            process.platform === "win32"
+              ? 'Write-Output "SLOT_BACKGROUND";Start-Sleep -Seconds 120'
+              : "echo SLOT_BACKGROUND;sleep 120",
+          description: "插槽后台验证",
+          background: true,
+        };
+  const delta =
+    index % 2 === 0
+      ? {
+          tool_calls: [
+            {
+              index: 0,
+              id: `slot-call-${index}`,
+              type: "function",
+              function: {
+                name: index === 4 ? "terminal_session" : "terminal_execute",
+                arguments: JSON.stringify(
+                  index === 4 ? { action: "list" } : args,
+                ),
+              },
+            },
+          ],
+        }
+      : { content: "任务已处理。" };
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  res.end(
+    `data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`,
+  );
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+try {
+  app = await electron.launch({
+    args: [resolve("core/tests/desktop/bootstrap.mjs")],
+    env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+  });
+  app.process().stdout.on("data", (b) => {
+    logs += b;
+  });
+  app.process().stderr.on("data", (b) => {
+    logs += b;
+  });
+  let page = await app.firstWindow();
+  await page.waitForFunction(() => !!window.modera);
+  if (
+    await page.evaluate(
+      async () => (await window.modera.userAccounts.session()).setupRequired,
+    )
+  ) {
+    await page.evaluate(
+      (password) =>
+        window.modera.userAccounts.setup({
+          username: "slots",
+          displayName: "Slots",
+          password,
+        }),
+      randomUUID(),
+    );
+  }
+  await expect
+    .poll(
+      () =>
+        app.windows().filter((w) => w.url().endsWith("/renderer/index.html"))
+          .length,
+    )
+    .toBeGreaterThan(0);
+  page = app.windows().find((w) => w.url().endsWith("/renderer/index.html"));
+  page.setDefaultTimeout(20000);
+  await page.locator(".workspace").waitFor();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await enableDefaultAgent(app, page);
+  await page.evaluate(async (baseUrl) => {
+    const ticket = await window.modera.plugins.prepareEnable(
+      "pal.terminal",
+      null,
+      true,
+    );
+    await window.modera.plugins.setEnabled(
+      "pal.terminal",
+      null,
+      true,
+      ticket.value.token,
+    );
+    await window.modera.models.saveProfile({
+      name: "Fixture",
+      protocol: "openai-chat",
+      baseUrl,
+      defaultModel: "test",
+      models: ["test"],
+      apiKey: "test-only",
+    });
+  }, `http://127.0.0.1:${server.address().port}/v1`);
+  await page.reload();
+  const send = async (text) => {
+    await page.getByRole("textbox", { name: "消息", exact: true }).fill(text);
+    await page.getByRole("button", { name: "发送", exact: true }).click();
+  };
+  const revealLast = async (title) => {
+    for (const toggle of await page
+      .locator(".mu-agent-activity-toggle")
+      .all()) {
+      if ((await toggle.getAttribute("aria-expanded")) === "false")
+        await toggle.click();
+    }
+    // Expanding the activity mounts its virtualized tool asynchronously.
+    const summary = page
+      .locator(".terminal-tool-presentation .mu-tool-execution-summary")
+      .last();
+    if (title) await expect(summary).toContainText(title);
+    await expect(summary).toBeVisible();
+    if ((await summary.getAttribute("aria-expanded")) === "false")
+      await summary.click();
+    await expect(summary).toHaveAttribute("aria-expanded", "true");
+  };
+  await send("测试插槽交互");
+  const approval = page.locator(".mu-agent-tool-approval");
+  await expect(approval).toContainText("插槽交互验证");
+  await expect(approval.locator(".mu-agent-terminal")).toHaveCount(1);
+  await page.screenshot({ path: join(artifacts, "approval.png") });
+  assert.equal(count, 1);
+  // Old renderer requests must fail rather than silently adapting.
+  assert.equal(
+    await page.evaluate(async () => {
+      const pending = await window.modera.approvals.list();
+      try {
+        await window.modera.plugins.uiRequest({
+          id: "pal.terminal.approval",
+          sessionId: pending[0].sessionId,
+          locale: "zh-CN",
+          approvalId: pending[0].id,
+        });
+        return false;
+      } catch {
+        return true;
+      }
+    }),
+    true,
+  );
+  await approval
+    .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
+    .click();
+  const input = page.locator(".mu-agent-terminal").getByRole("textbox");
+  await expect(input).toBeVisible();
+  await input.fill("Chinese_甲");
+  await page
+    .locator(".mu-agent-terminal")
+    .getByRole("button", { name: /^(发送|Send)$/ })
+    .click();
+  await expect.poll(() => count).toBe(2);
+  await expect(
+    page.locator(".message-content").filter({ hasText: "任务已处理。" }),
+  ).toHaveCount(1);
+  await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
+  // Expand the activity and terminal result if the host collapsed them on completion.
+  await revealLast("插槽交互验证");
+  await expect(page.locator(".mu-agent-terminal")).toContainText(
+    "SLOT_HELLO_Chinese_甲",
+  );
+  await page.screenshot({ path: join(artifacts, "result.png") });
+  await send("测试后台插槽");
+  await expect(approval).toContainText("插槽后台验证");
+  await approval
+    .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
+    .click();
+  await expect.poll(() => count).toBe(4);
+  await expect(
+    page.locator(".message-content").filter({ hasText: "任务已处理。" }),
+  ).toHaveCount(2);
+  await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
+  const background = page.locator(".mu-agent-terminal").last();
+  await expect(async () => {
+    await revealLast("插槽后台验证");
+    await expect(background).toContainText("SLOT_BACKGROUND");
+  }).toPass({ timeout: 15000 });
+  await page
+    .locator(".mu-tool-execution")
+    .last()
+    .getByRole("button", { name: /终止|Stop/ })
+    .click();
+  await expect(background).toContainText(
+    /已取消|用户已手动终止|cancelled|Stopped by user/i,
+  );
+  await page.screenshot({ path: join(artifacts, "stopped.png") });
+  await send("列出终端任务");
+  // terminal_session also requires process.spawn; it has no custom approval
+  // contribution and therefore uses the host's raw-arguments fallback.
+  await expect(approval).toBeVisible();
+  await approval
+    .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
+    .click();
+  await expect.poll(() => count).toBe(6);
+  await expect(
+    page.locator(".message-content").filter({ hasText: "任务已处理。" }),
+  ).toHaveCount(3);
+  await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
+  await expect(async () => {
+    await revealLast("Terminal");
+    await expect(page.locator(".mu-agent-terminal").last()).toContainText(
+      "SLOT_BACKGROUND",
+    );
+  }).toPass({ timeout: 15000 });
+  assert.deepEqual(errors, []);
+  console.log(
+    "Unified terminal slots: authoritative approval, React module loading, interactive input, live/completed output, background stop and legacy rejection passed.",
+  );
+} catch (error) {
+  await writeFile(join(artifacts, "failure.log"), logs + "\n" + error.stack);
+  const page = app
+    ?.windows()
+    .find((w) => w.url().endsWith("/renderer/index.html"));
+  await page
+    ?.screenshot({ path: join(artifacts, "failure.png") })
+    .catch(() => {});
+  await writeFile(
+    join(artifacts, "failure.html"),
+    (await page?.content()) ?? "",
+  );
+  throw error;
+} finally {
+  await app?.close();
+  await new Promise((done) => server.close(done));
+  await rm(data, { recursive: true, force: true });
+}

@@ -590,6 +590,37 @@ export class PluginService {
       }
     });
   }
+  toolSlotCall(
+    sourceKey: string,
+    input: import("@modera/contracts").PluginSlotRequest,
+    context: import("@modera/contracts").ToolContext,
+    request: import("@modera/contracts").PluginUiRequest,
+    readOnly: boolean,
+  ) {
+    const tool = this.toolRegistry
+      .entries()
+      .find((item) => item.contribution.definition.id === request.tool?.name);
+    if (!tool || !this.runtime.available(tool.ownerPluginId, context.projectId))
+      throw new Error("Tool provider unavailable");
+    return this.toolRegistry.withContext(context, () =>
+      this.runtime.slotInstances.call(
+        {
+          key: sourceKey,
+          owner: "host",
+          context,
+          request,
+          readOnly,
+          accept: (match) =>
+            match.owner === tool.ownerPluginId &&
+            Array.isArray(match.contribution.content.toolNames) &&
+            match.contribution.content.toolNames.includes(request.tool!.name),
+        },
+        input,
+        (owner, module) =>
+          this.hostRenderer(owner, context.projectId ?? "", module),
+      ),
+    );
+  }
   slotCall(
     sourceKey: string,
     owner: string,

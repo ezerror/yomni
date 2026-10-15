@@ -8,7 +8,6 @@ import type {
   PluginUiDescriptor,
 } from "@modera/contracts";
 import { usePluginUi } from "./PluginUiProvider";
-import { usePluginView } from "./usePluginView";
 
 type Renderer = React.ComponentType<PluginToolRendererProps>;
 const modules = new Map<string, Promise<Renderer>>();
@@ -71,26 +70,12 @@ export function HostToolRenderer({
         fallback={fallback}
       >
         <React.Suspense fallback={fallback}>
-          {descriptor.slot === "tool.approval" ||
-          descriptor.slot === "conversation.before-composer" ? (
-            <StaticRenderer
-              id={descriptor.id}
-              projectId={projectId}
-              revision={revision}
-              props={{
-                ...props,
-                data: snapshot,
-                ...(descriptor.slot === "tool.approval" ? { busy: true } : {}),
-              }}
-            />
-          ) : (
-            <LoadedRenderer
-              id={descriptor.id}
-              projectId={projectId}
-              revision={revision}
-              props={props}
-            />
-          )}
+          <StaticRenderer
+            id={descriptor.id}
+            projectId={projectId}
+            revision={revision}
+            props={{ ...props, data: snapshot }}
+          />
         </React.Suspense>
       </RendererBoundary>
     </AgentResultProvider>
@@ -110,36 +95,4 @@ function StaticRenderer({
 }) {
   const renderer = React.use(loadRenderer(id, projectId, revision));
   return React.createElement(renderer, props);
-}
-
-function LoadedRenderer({
-  id,
-  projectId,
-  revision,
-  props,
-}: {
-  id: string;
-  projectId: string;
-  revision: number;
-  props: PluginToolRendererProps;
-}) {
-  const { open } = usePluginUi();
-  const { view, busy, error, act } = usePluginView(
-    id,
-    {
-      name: props.call.name,
-      input: props.call.input,
-      ...(props.result === undefined ? {} : { result: props.result }),
-    },
-    props.call.id,
-  );
-  const renderer = React.use(loadRenderer(id, projectId, revision));
-  return React.createElement(renderer, {
-    ...props,
-    data: view?.data,
-    busy,
-    error,
-    act,
-    openSlot: open,
-  });
 }

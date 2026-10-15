@@ -369,6 +369,10 @@ const api: DesktopApi = {
         "plugins:workbenches",
         sessionId ? { projectId, sessionId } : projectId,
       ),
+    toolSlotOpen: (input) =>
+      ipcRenderer.invoke("plugins:tool-slot-open", input),
+    toolSlotCall: (token, input) =>
+      ipcRenderer.invoke("plugins:tool-slot-call", token, input),
     hostPanelOpen: (request) =>
       ipcRenderer.invoke("plugins:host-panel-open", request),
     hostPanelCall: (token, operation, input) =>

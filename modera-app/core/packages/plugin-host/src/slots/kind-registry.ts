@@ -238,6 +238,34 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ],
       },
       {
+        id: "ui.tool.presentation",
+        version: 1,
+        mode: "ui",
+        contextSchema: schema(
+          { tool: { type: "object" }, locale: { type: "string" } },
+          ["tool", "locale"],
+        ),
+        contentSchema: schema(
+          {
+            toolNames: {
+              type: "array",
+              minItems: 1,
+              items: { type: "string" },
+              uniqueItems: true,
+            },
+            component: schema(
+              {
+                module: { type: "string", minLength: 1 },
+                export: { type: "string", minLength: 1 },
+              },
+              ["module", "export"],
+            ),
+            props: { type: "object" },
+          },
+          ["toolNames", "component", "props"],
+        ),
+      },
+      {
         id: "ui.floating-widget",
         version: 1,
         mode: "ui",
