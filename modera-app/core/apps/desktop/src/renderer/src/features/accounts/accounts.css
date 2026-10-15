@@ -126,20 +126,28 @@ html.account-window,
   background: transparent;
   color: var(--text);
   cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease;
   -webkit-app-region: no-drag;
 }
 .account-login-close::before {
   position: absolute;
   inset: 6px;
   border-radius: 7px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
   content: "";
 }
 .account-login-close svg {
   z-index: 1;
 }
-.account-login-close:hover::before {
-  background: var(--surface-hover);
+.account-login-close:hover,
+.account-login-close:focus-visible {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-login-close {
+    transition: none;
+  }
 }
 .account-login-content {
   display: flex;
@@ -268,14 +276,14 @@ html.account-window,
   padding: 8px 14px;
   border: 0;
   border-radius: 7px;
-  background: var(--account-action);
-  color: var(--surface);
+  background: var(--mu-accent, #ef6624);
+  color: #171717;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
 .account-login-submit:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--account-action) 88%, var(--surface));
+  background: color-mix(in srgb, var(--mu-accent, #ef6624) 90%, #171717);
 }
 .account-login-card button:disabled {
   opacity: 0.6;
