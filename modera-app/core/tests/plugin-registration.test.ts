@@ -189,6 +189,84 @@ describe("registration SDK and bound command host routing", () => {
     }
   });
 
+  it.each(["a", "b"])(
+    "permanently revokes in-flight composition when %s is disabled only in the current project",
+    async (owner) => {
+      const enabled = new Set(["a", "b"]);
+      const runtime = new PluginRuntime(
+        [],
+        (id, project) => project !== "p" || enabled.has(id),
+        async () => "storage",
+      );
+      const finishes: Array<(value: string) => void> = [];
+      const signals: AbortSignal[] = [];
+      for (const id of ["a", "b"])
+        runtime.add({
+          manifest: {
+            ...manifest,
+            id,
+            name: id,
+            activationScope: "scoped",
+            frontends: {},
+            extensions: [],
+          },
+          load: async () =>
+            definePlugin((modera) => {
+              modera.commands.register({
+                id: `${id}.read`,
+                title: "Read",
+                visibility: "public",
+                readOnly: true,
+                requiredPermissions: ["workspace.read"],
+                inputSchema: { type: "object" },
+                run: (_, execution) => {
+                  if (id === "a")
+                    return execution.commands.execute("b.read", {});
+                  signals.push(execution.context.signal);
+                  return new Promise<string>((resolve) =>
+                    finishes.push(resolve),
+                  );
+                },
+              });
+            }),
+        });
+      const run = () =>
+        runtime.commands.executeBound(
+          "a",
+          "a.read",
+          {},
+          {
+            projectId: "p",
+            sessionId: "s",
+            runId: "ui",
+            signal: new AbortController().signal,
+          },
+          { id: "a.panel", sessionId: "s", locale: "en" },
+          ["a.read"],
+        );
+      try {
+        await runtime.reconcile(new Set(["a", "b"]));
+        const old = run();
+        const rejected = expect(old).rejects.toThrow("PLUGIN_SCOPE_DISABLED");
+        enabled.delete(owner);
+        await runtime.reconcile(new Set(["a", "b"]));
+        await rejected;
+        expect(signals[0]?.aborted).toBe(true);
+        expect(runtime.available(owner, "elsewhere")).toBe(true);
+        enabled.add(owner);
+        await runtime.reconcile(new Set(["a", "b"]));
+        finishes[0]!("old result");
+        await expect(old).rejects.toThrow("PLUGIN_SCOPE_DISABLED");
+        const fresh = run();
+        expect(signals[1]?.aborted).toBe(false);
+        finishes[1]!("fresh result");
+        expect(await fresh).toBe("fresh result");
+      } finally {
+        await runtime.close();
+      }
+    },
+  );
+
   it("rejects a surface admitting a command outside its owner", async () => {
     const runtime = new PluginRuntime(
       [],

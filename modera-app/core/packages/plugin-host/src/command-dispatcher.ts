@@ -35,6 +35,10 @@ export class CommandDispatcher {
     private readonly grantedPermissions?: (
       owner: string,
     ) => readonly PluginPermission[],
+    private readonly scopeSignal?: (
+      owner: string,
+      projectId: string,
+    ) => AbortSignal,
   ) {}
 
   async execute(call: CommandCall): Promise<unknown> {
@@ -70,7 +74,20 @@ export class CommandDispatcher {
     if (call.readOnly && !entry.command.readOnly) {
       throw new Error("Read-only command cannot call a write command");
     }
-    const signal = AbortSignal.any([context.signal, entry.signal]);
+    const signal = AbortSignal.any([
+      context.signal,
+      entry.signal,
+      ...(this.scopeSignal
+        ? [
+            this.scopeSignal(caller, projectId),
+            this.scopeSignal(entry.owner, projectId),
+          ]
+        : []),
+    ]);
+    // A UI resource belongs to its owner. Cross-plugin business commands use
+    // the bound workspace and explicit input, never another plugin's UI target.
+    const { resource: _resource, ...sourceRequest } = request;
+    const targetRequest = entry.owner === caller ? request : sourceRequest;
     signal.throwIfAborted();
     const selected = structuredClone(input);
     if (!entry.validate?.(selected)) throw new Error("Invalid command input");
@@ -79,7 +96,7 @@ export class CommandDispatcher {
       Promise.resolve(
         entry.command.run(selected, {
           context: frozen,
-          request: structuredClone(request),
+          request: structuredClone(targetRequest),
           commands: {
             execute: (nextId, nextInput) =>
               this.execute({
@@ -87,7 +104,7 @@ export class CommandDispatcher {
                 id: nextId,
                 input: nextInput,
                 context: frozen,
-                request,
+                request: targetRequest,
                 allowed: [nextId],
                 depth: depth + 1,
                 permissionBudget: budget,

@@ -9,6 +9,29 @@ import Ajv, { type ValidateFunction } from "ajv";
 import { CommandDispatcher, type CommandEntry } from "./command-dispatcher";
 import { z } from "zod";
 
+/** Copy declaration data without cloning or freezing plugin handler functions. */
+function snapshotCommand(
+  command: PluginCommandContribution,
+): PluginCommandContribution {
+  if (!command || typeof command !== "object")
+    throw new Error("Invalid plugin command");
+  const { run, execute, ...metadata } = command;
+  const copy = structuredClone(metadata);
+  const visited = new WeakSet<object>();
+  const freeze = (value: unknown): void => {
+    if (!value || typeof value !== "object" || visited.has(value)) return;
+    visited.add(value);
+    for (const child of Object.values(value)) freeze(child);
+    Object.freeze(value);
+  };
+  freeze(copy);
+  return Object.freeze({
+    ...copy,
+    ...(run ? { run } : {}),
+    ...(execute ? { execute } : {}),
+  });
+}
+
 /** Activation-owned commands; disabling a plugin disposes its entries. */
 export class CommandRegistry {
   private readonly validator = new Ajv({ strict: false, allErrors: true });
@@ -18,11 +41,13 @@ export class CommandRegistry {
   constructor(
     private readonly available: (owner: string, projectId: string) => boolean,
     grantedPermissions?: (owner: string) => readonly PluginPermission[],
+    scopeSignal?: (owner: string, projectId: string) => AbortSignal,
   ) {
     this.dispatcher = new CommandDispatcher(
       (id) => this.entries.get(id),
       available,
       grantedPermissions,
+      scopeSignal,
     );
   }
 
@@ -34,9 +59,10 @@ export class CommandRegistry {
     if (owner === "host" || owner.startsWith("host."))
       throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
+    const definitions = commands.map(snapshotCommand);
     const ids = new Set<string>();
     const schemas = new Map<PluginCommandContribution, ValidateFunction>();
-    for (const command of commands) {
+    for (const command of definitions) {
       if (command?.accountMenu)
         z.object({
           title: z.string().min(1).max(120),
@@ -89,7 +115,7 @@ export class CommandRegistry {
     }
     const lifetime = new AbortController();
     const registrationSignal = AbortSignal.any([signal, lifetime.signal]);
-    for (const command of commands)
+    for (const command of definitions)
       this.entries.set(command.id, {
         owner,
         command,
@@ -98,7 +124,7 @@ export class CommandRegistry {
       });
     return () => {
       lifetime.abort(new Error("Command registration disposed"));
-      for (const command of commands)
+      for (const command of definitions)
         if (this.entries.get(command.id)?.signal === registrationSignal)
           this.entries.delete(command.id);
     };

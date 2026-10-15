@@ -189,6 +189,7 @@ export class PluginRuntime {
   readonly commands = new CommandRegistry(
     (id, projectId) => this.available(id, projectId),
     (id) => this.entries.get(id)?.source.manifest.permissions ?? [],
+    (id, projectId) => this.scopeSignal(id, projectId || undefined),
   );
   readonly menuSlots = new MenuSlotRegistry(
     (owner, projectId) => this.available(owner, projectId),
@@ -344,6 +345,23 @@ export class PluginRuntime {
       )
     );
   }
+  private scopeSignal(id: string, projectId?: string): AbortSignal {
+    if (!this.available(id, projectId)) throw new Error("PLUGIN_DISABLED");
+    let scopes = this.scopeControllers.get(id);
+    if (!scopes) {
+      scopes = new Map();
+      this.scopeControllers.set(id, scopes);
+    }
+    let scope = scopes.get(projectId);
+    if (!scope) {
+      if (scopes.size >= 128)
+        throw new Error("Plugin scope resource limit reached");
+      scope = new AbortController();
+      scopes.set(projectId, scope);
+    }
+    return scope.signal;
+  }
+
   async reconcile(
     wanted: ReadonlySet<string>,
     bindings: import("@modera/contracts").ServiceBindings = this.bindings,
@@ -560,23 +578,7 @@ export class PluginRuntime {
       const contributions = await lifecycle(
         module.activate({
           pluginId: id,
-          scopeSignal: (projectId) => {
-            if (!this.available(id, projectId))
-              throw new Error("PLUGIN_DISABLED");
-            let scopes = this.scopeControllers.get(id);
-            if (!scopes) {
-              scopes = new Map();
-              this.scopeControllers.set(id, scopes);
-            }
-            let scope = scopes.get(projectId);
-            if (!scope) {
-              if (scopes.size >= 128)
-                throw new Error("Plugin scope resource limit reached");
-              scope = new AbortController();
-              scopes.set(projectId, scope);
-            }
-            return scope.signal;
-          },
+          scopeSignal: (projectId) => this.scopeSignal(id, projectId),
           ...(this.revisions &&
           entry.source.manifest.permissions.includes("plugins.manage")
             ? {

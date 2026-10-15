@@ -233,6 +233,79 @@ describe("plugin command registry", () => {
     expect(registry.list("a")).toHaveLength(1);
   });
 
+  it("keeps independent immutable declarations and stable cleanup IDs", async () => {
+    const registry = new CommandRegistry(() => true);
+    const command = {
+      id: "demo.read",
+      title: "Read",
+      visibility: "private" as "private" | "public",
+      readOnly: true,
+      requiredPermissions: [] as import("@modera/contracts").PluginPermission[],
+      inputSchema: {
+        type: "object",
+        properties: { value: { type: "string" } },
+        required: ["value"],
+      },
+      run: () => "original",
+    };
+    const dispose = registry.register(
+      "demo",
+      [command],
+      new AbortController().signal,
+    );
+    command.id = "demo.mutated";
+    command.visibility = "public";
+    command.readOnly = false;
+    command.requiredPermissions.push("workspace.write");
+    command.inputSchema.properties.value.type = "number";
+    command.run = () => "replacement";
+    const published = registry.bound("demo", "demo.read");
+    expect(Object.isFrozen(published)).toBe(true);
+    expect(Object.isFrozen(published.inputSchema)).toBe(true);
+    expect(Object.isFrozen(published.requiredPermissions)).toBe(true);
+    expect(published.readOnly).toBe(true);
+    expect(() => Object.assign(published, { visibility: "public" })).toThrow();
+    const context = {
+      projectId: "p",
+      sessionId: "s",
+      runId: "ui",
+      signal: new AbortController().signal,
+    };
+    const request = { id: "demo.panel", sessionId: "s", locale: "en" };
+    await expect(
+      registry.executeBound(
+        "other",
+        "demo.read",
+        { value: "ok" },
+        context,
+        request,
+        ["demo.read"],
+      ),
+    ).rejects.toThrow("unavailable");
+    expect(
+      await registry.executeBound(
+        "demo",
+        "demo.read",
+        { value: "ok" },
+        context,
+        request,
+        ["demo.read"],
+      ),
+    ).toBe("original");
+    await expect(
+      registry.executeBound(
+        "demo",
+        "demo.read",
+        { value: 1 },
+        context,
+        request,
+        ["demo.read"],
+      ),
+    ).rejects.toThrow("Invalid command input");
+    dispose();
+    expect(() => registry.bound("demo", "demo.read")).toThrow();
+  });
+
   it("validates account menu metadata and revokes the entry with its plugin", async () => {
     let enabled = true;
     const registry = new CommandRegistry(() => enabled);
