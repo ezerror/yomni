@@ -1060,7 +1060,6 @@
   cursor: col-resize;
   touch-action: none;
 }
-.sidebar-resize-handle:hover,
 .sidebar-resize-handle:focus-visible {
   background: color-mix(in srgb, var(--mu-accent) 25%, transparent);
 }
