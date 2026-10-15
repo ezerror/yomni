@@ -20,8 +20,6 @@ import {
   Brain,
   Gauge,
   Plus,
-  Check,
-  CornerDownLeft,
   Lightbulb,
   Target,
 } from "@modera/ui/icons";
@@ -551,15 +549,6 @@ export function ChatComposer({
     import("@modera/contracts").Attachment | null
   >(null);
   const [pasteNotice, setPasteNotice] = useState("");
-  const [sendKey, setSendKey] = useState(() => {
-    try {
-      return localStorage.getItem("modera.composer.sendKey") === "modified"
-        ? "modified"
-        : "enter";
-    } catch {
-      return "enter";
-    }
-  });
   const historyIndex = useRef(-1);
   const historyDraft = useRef("");
   const textarea = useRef<HTMLElement | null>(null);
@@ -921,10 +910,27 @@ export function ChatComposer({
                 event.key === "Enter" &&
                 !event.shiftKey &&
                 !event.altKey &&
-                (sendKey === "enter" || event.ctrlKey || event.metaKey)
+                !event.ctrlKey &&
+                !event.metaKey
               ) {
                 event.preventDefault();
                 if (!voice) onSend();
+              } else if (
+                event.key === "Enter" &&
+                (event.ctrlKey || event.metaKey)
+              ) {
+                event.preventDefault();
+                const { selectionStart, selectionEnd } = event.currentTarget;
+                onInput(
+                  input.slice(0, selectionStart) +
+                    "\n" +
+                    input.slice(selectionEnd),
+                );
+                setCaret(selectionStart + 1);
+                requestAnimationFrame(() => {
+                  if (textarea.current)
+                    placeComposerCaret(textarea.current, selectionStart + 1);
+                });
               }
             }}
           />
@@ -1150,7 +1156,8 @@ export function ChatComposer({
                 event.key === "Enter" &&
                 !event.shiftKey &&
                 !event.altKey &&
-                (sendKey === "enter" || event.ctrlKey || event.metaKey) &&
+                !event.ctrlKey &&
+                !event.metaKey &&
                 !event.nativeEvent.isComposing
               ) {
                 event.preventDefault();
@@ -1350,32 +1357,6 @@ export function ChatComposer({
                 <Paperclip size={15} />
                 <span>{t("attachments.add")}</span>
               </button>
-              <div className="composer-utility-divider" />
-              <span className="composer-utility-heading">
-                {t("conversation.sendKey")}
-              </span>
-              {(["enter", "modified"] as const).map((value) => (
-                <button
-                  type="button"
-                  key={value}
-                  aria-pressed={sendKey === value}
-                  onClick={(event) => {
-                    setSendKey(value);
-                    try {
-                      localStorage.setItem("modera.composer.sendKey", value);
-                    } catch {
-                      /* Session preference still applies. */
-                    }
-                    event.currentTarget.closest("details")!.open = false;
-                  }}
-                >
-                  <CornerDownLeft size={15} />
-                  <span>{value === "enter" ? "Enter" : "Ctrl/⌘+Enter"}</span>
-                  {sendKey === value && (
-                    <Check size={14} className="composer-utility-check" />
-                  )}
-                </button>
-              ))}
             </div>
           </details>
           <ApprovalModeMenu />

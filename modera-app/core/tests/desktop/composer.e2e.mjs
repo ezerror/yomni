@@ -130,14 +130,13 @@ try {
   await input.fill("restart draft");
   await page.getByRole("button", { name: "添加与输入选项" }).click();
   await page.screenshot({ path: join(data, "composer-utility-menu.png") });
-  await page.getByRole("button", { name: "Ctrl/⌘+Enter" }).click();
-  await page.locator(".composer-utility-menu > summary").click();
+  await expect(page.locator(".composer-utility-popover button")).toHaveCount(1);
   await input.click();
   await expect(page.locator(".composer-utility-menu")).not.toHaveAttribute(
     "open",
   );
   await input.press("End");
-  await input.press("Enter");
+  await input.press("Control+Enter");
   await expect(input).toHaveValue("restart draft\n");
   await input.evaluate((element) => {
     const canvas = document.createElement("canvas");
@@ -207,9 +206,7 @@ try {
     "restart draft\n",
   );
   await page.locator(".composer-utility-menu > summary").click();
-  await expect(
-    page.getByRole("button", { name: "Ctrl/⌘+Enter" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".composer-utility-popover button")).toHaveCount(1);
   await page.locator(".composer-utility-menu > summary").click();
   await expect(page.locator(".attachment-chip img")).toBeVisible();
   await page.locator(".composer textarea").evaluate((element) => {

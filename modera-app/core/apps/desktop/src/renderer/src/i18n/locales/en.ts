@@ -185,14 +185,11 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.commandResultUnsupported":
     "Context references from this command are not yet supported",
   "attachments.uploading": "Importing attachments…",
-  "conversation.sendKey": "Send shortcut",
   "conversation.composerOptions": "Add and input options",
   "conversation.menuCopy": "Copy and export",
   "conversation.menuOrganize": "Save and quote",
   "conversation.menuContinue": "Continue conversation",
   "conversation.menuManage": "Manage",
-  "conversation.sendEnter": "Enter to send",
-  "conversation.sendModified": "Ctrl/⌘+Enter to send",
   "conversation.inputHistoryHint":
     "Alt+Up/Down: previous inputs; Shift+Enter: new line",
   "attachments.pastedText": "Pasted text",

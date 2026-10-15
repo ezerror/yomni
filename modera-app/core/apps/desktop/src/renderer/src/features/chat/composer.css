@@ -1010,20 +1010,6 @@
   flex: none;
   color: var(--mu-muted);
 }
-.composer-utility-divider {
-  height: 1px;
-  margin: 5px 3px;
-  background: var(--mu-line);
-}
-.composer-utility-heading {
-  padding: 4px 8px 3px;
-  color: var(--mu-muted);
-  font-size: 11px;
-}
-.composer-utility-check {
-  margin-left: auto;
-  color: var(--mu-accent);
-}
 .queued-inputs {
   max-height: min(220px, 30vh);
   overflow: auto;
