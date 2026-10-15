@@ -770,6 +770,7 @@ function ProjectApp({
             }
             onSelect={(id) => {
               setSourceTarget(undefined);
+              setAttentionTarget(undefined);
               const item = conversations.items.find((item) => item.id === id);
               if (item && item.projectId !== projectId)
                 onOpenConversation(item);
@@ -1094,6 +1095,7 @@ function ProjectApp({
                           : null
                       }
                       draftGeneration={conversations.draftGeneration}
+                      selectionGeneration={conversations.selectionGeneration}
                       profiles={api.enabledProfiles}
                       selection={selection}
                       onSelection={setSelection}

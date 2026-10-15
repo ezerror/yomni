@@ -138,6 +138,7 @@ interface Props {
   readonly selection: ModelSelection;
   readonly onSelection: (value: ModelSelection) => void;
   readonly draftGeneration: number;
+  readonly selectionGeneration?: number;
   readonly onSend: (
     content: string,
     selection: ModelSelection,
@@ -175,6 +176,7 @@ export function ChatWorkspace({
   selection: selectedModel,
   onSelection,
   draftGeneration,
+  selectionGeneration = 0,
   onSend,
   conversation,
   profiles,
@@ -1124,10 +1126,10 @@ export function ChatWorkspace({
   const detailRunning = running && (!scopedDetail || scopedDetail.latest);
   useEffect(() => {
     setError("");
-    if (!conversation) setComposerCollapsed(false);
+    setComposerCollapsed(false);
     stickToBottom.current = true;
     readingHistory.current = false;
-  }, [conversation?.id, draftGeneration]);
+  }, [conversation?.id, draftGeneration, selectionGeneration]);
   useEffect(() => {
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
@@ -3313,7 +3315,12 @@ export function ChatWorkspace({
               )}
             {!activeComposerDraft && <PluginBeforeComposerSlot />}
             <ChatComposer
-              autoFocus={!conversation || !!activeComposerDraft}
+              autoFocus={
+                !conversation ||
+                (sourceTarget?.sessionId !== conversation.id &&
+                  attentionTarget?.sessionId !== conversation.id)
+              }
+              focusRequest={selectionGeneration}
               skill={skill}
               onSkill={setSkill}
               references={references}

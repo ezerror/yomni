@@ -1,11 +1,40 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdtemp, mkdir } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const data = await mkdtemp(join(tmpdir(), "modera-new-chat-focus-"));
 const artifacts = resolve("artifacts/desktop/new-conversation-focus");
 await mkdir(artifacts, { recursive: true });
+const fixtures = ["Focus conversation A", "Focus conversation B"].map(
+  (title) => ({
+    id: randomUUID(),
+    projectId: "independent",
+    title,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    messages: [
+      {
+        id: randomUUID(),
+        role: "user",
+        content: "Saved conversation fixture",
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  }),
+);
+await mkdir(join(data, "sessions", "conversations"), { recursive: true });
+for (const fixture of fixtures) {
+  await writeFile(
+    join(data, "sessions", "conversations", `${fixture.id}.json`),
+    JSON.stringify(fixture),
+  );
+}
+await writeFile(
+  join(data, "sessions", "index.json"),
+  JSON.stringify(fixtures.map((fixture) => ({ ...fixture, messageCount: 1 }))),
+);
 const app = await electron.launch({
   args: [resolve("core/tests/desktop/bootstrap.mjs")],
   env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
@@ -67,8 +96,32 @@ try {
   await page.screenshot({
     path: join(artifacts, "model-menu-retains-focus.png"),
   });
+  await page.keyboard.press("Escape");
+  const first = page
+    .locator(".conversation")
+    .filter({ hasText: fixtures[0].title });
+  const second = page
+    .locator(".conversation")
+    .filter({ hasText: fixtures[1].title });
+  await first.click();
+  await typeWithoutClick("conversation A draft");
+  await second.click();
+  await typeWithoutClick("conversation B draft");
+  await first.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("conversation A draft");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" restored");
+  await expect(input).toHaveValue("conversation A draft restored");
+  await first.click();
+  await expect(input).toBeFocused();
+  await page.screenshot({
+    path: join(artifacts, "selected-conversation-focused.png"),
+  });
+  await page.locator(".model-menu-trigger").click();
+  await expect(input).not.toBeFocused();
   console.log(
-    `PASS: sidebar, repeated, independent, shortcut, menu and cross-project drafts accept typing without a click; model menu retains focus. Screenshots: ${artifacts}`,
+    `PASS: new drafts and selected conversations accept typing without a click; cached drafts survive switching; clicking the active conversation focuses again; model menu retains focus. Screenshots: ${artifacts}`,
   );
 } finally {
   await app.close();

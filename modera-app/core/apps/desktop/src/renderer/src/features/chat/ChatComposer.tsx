@@ -166,6 +166,7 @@ interface Props {
   readonly projectId: string;
   readonly sessionId?: string | undefined;
   readonly autoFocus?: boolean;
+  readonly focusRequest?: number;
   readonly inputHistory?: readonly string[];
   readonly attachments?: readonly import("@modera/contracts").Attachment[];
   readonly onAttachments?: (
@@ -210,6 +211,7 @@ export function ChatComposer({
   projectId,
   sessionId,
   autoFocus = false,
+  focusRequest = 0,
   inputHistory = [],
   attachments = [],
   onAttachments,
@@ -567,7 +569,7 @@ export function ChatComposer({
       textarea.current?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [autoFocus]);
+  }, [autoFocus, focusRequest]);
   useEffect(() => {
     if (textarea.current instanceof HTMLDivElement)
       renderRichInput(textarea.current, input, skill);

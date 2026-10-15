@@ -24,6 +24,7 @@ export function useConversations(
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [draftGeneration, setDraftGeneration] = useState(0);
+  const [selectionGeneration, setSelectionGeneration] = useState(0);
   const [error, setError] = useState("");
   const [archived, setArchived] = useState(false);
   const cache = useRef(new Map<string, Conversation>());
@@ -136,7 +137,10 @@ export function useConversations(
     await refresh();
   }
   async function select(id: SessionId): Promise<void> {
-    if (activeRef.current?.id === id) return;
+    if (activeRef.current?.id === id) {
+      setSelectionGeneration((value) => value + 1);
+      return;
+    }
     const version = ++selectionVersion.current;
     const cached = cache.current.get(id);
     if (cached) {
@@ -168,6 +172,7 @@ export function useConversations(
           : conversation,
       );
       setError("");
+      setSelectionGeneration((value) => value + 1);
     } catch (cause) {
       setError(String(cause));
     }
@@ -327,6 +332,7 @@ export function useConversations(
     remove,
     active,
     draftGeneration,
+    selectionGeneration,
     error,
     refresh,
     newDraft,
