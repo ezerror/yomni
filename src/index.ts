@@ -616,6 +616,7 @@ const plugin = definePlugin((modera) => {
     modera.commands.register({
       id: `modera.file-manager.${name}`,
       title: name,
+      visibility: readOnly ? "public" : "private",
       readOnly,
       requiredPermissions:
         name === "open"

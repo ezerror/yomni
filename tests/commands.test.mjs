@@ -103,7 +103,8 @@ test("registers eight owner-bound commands and one following panel without legac
     assert.ok(
       contributions.commands.every(
         (command) =>
-          command.id.startsWith("modera.file-manager.") && command.surfaceOnly,
+          command.id.startsWith("modera.file-manager.") &&
+          typeof command.run === "function",
       ),
     );
     const panel = contributions.ui[0];
@@ -206,4 +207,17 @@ test("relative directory references are resolved once and stay within their own 
         .result.content,
       "inside",
     );
+  }));
+
+test("publishes read-only commands for composition without legacy command stubs", () =>
+  fixture(async ({ contributions }) => {
+    for (const command of contributions.commands) {
+      const name = command.id.split(".").at(-1);
+      assert.equal(
+        command.visibility,
+        ["list", "search", "read"].includes(name) ? "public" : "private",
+      );
+      assert.equal(command.surfaceOnly, undefined);
+      assert.equal(command.execute, undefined);
+    }
   }));

@@ -21,6 +21,7 @@
   "contributions": ["commands", "uiSlots"],
   "requiresHost": {
     "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
     "frontend.commands.execute": 1,
     "extension.ui.panel": 1,
     "plugin.ui.menuSlots": 1,
