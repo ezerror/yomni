@@ -68,9 +68,7 @@ try {
   await mkdir(screenshots, { recursive: true });
   await page.screenshot({ path: join(screenshots, "accounts-light.png") });
   await page.getByRole("button", { name: "退出登录", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "登录 Modera" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   expect(
     await page.evaluate(() =>
       window.modera.projects.list().then(
@@ -100,9 +98,7 @@ try {
     .getByLabel("确认新密码", { exact: true })
     .fill("changed-password-123");
   await page.getByRole("button", { name: "修改密码并重新登录" }).click();
-  await expect(
-    page.getByRole("heading", { name: "登录 Modera" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await login(page, "member", "changed-password-123");
   await app.close();
   app = await launch();
@@ -119,9 +115,7 @@ try {
   await app.close();
   app = await launch();
   page = await app.firstWindow();
-  await expect(
-    page.getByRole("heading", { name: "登录 Modera" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await page.screenshot({ path: join(screenshots, "login-light.png") });
   await login(page, "owner", "owner-password-123");
   await settings(page);
@@ -143,9 +137,7 @@ try {
   await page.getByRole("button", { name: "保存新密码并解除登录锁定" }).click();
   await expect(page.getByRole("status")).toHaveText("已保存");
   await page.getByRole("button", { name: "退出登录", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "登录 Modera" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await page.screenshot({ path: join(screenshots, "login-dark.png") });
   await login(page, "member", "reset-password-123");
   console.log(

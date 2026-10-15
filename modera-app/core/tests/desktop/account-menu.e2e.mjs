@@ -249,9 +249,7 @@ try {
     page.getByRole("menuitem", { name: "显示宠物", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("menuitem", { name: "退出登录", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "登录 Modera" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   console.log(
     "Default/uploaded avatar, persistence, activity rail/merged sidebar modes, nested appearance menu, plugin disposal and sign-out passed.",
   );

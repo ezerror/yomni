@@ -24,8 +24,8 @@ createRoot(root).render(
       <NotificationOverlay />
     ) : (
       <>
-        <WindowTitlebar />
         <AccountGate>
+          <WindowTitlebar />
           <DesktopAppearanceProvider>
             <App />
           </DesktopAppearanceProvider>

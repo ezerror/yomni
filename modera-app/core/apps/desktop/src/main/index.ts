@@ -1,4 +1,5 @@
 import { DesktopShell } from "./window/desktop-shell";
+import { AccountWindowLayout } from "./window/account-window-layout";
 import { UserAccountService } from "./users/user-account-service";
 import {
   installAccountIpcGuard,
@@ -168,6 +169,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const mainWindows = new Set<BrowserWindow>();
+const accountWindowLayout = new AccountWindowLayout();
+let accountSession: ReturnType<UserAccountService["session"]>;
 let desktopWindows: DesktopWindowService | undefined;
 let desktopShell: DesktopShell | undefined;
 let pendingShellArgs: string[] | undefined;
@@ -200,6 +203,7 @@ function createWindow(): BrowserWindow {
   });
 
   mainWindows.add(window);
+  accountWindowLayout.apply(window, accountSession);
   desktopShell?.attach(window);
   window.once("closed", () => {
     mainWindows.delete(window);
@@ -227,9 +231,12 @@ app.whenReady().then(async () => {
   const userAccounts = new UserAccountService(
     join(dataPath, "user-accounts.json"),
     (state) => {
+      accountSession = state;
       for (const window of mainWindows) {
-        if (!window.isDestroyed())
+        if (!window.isDestroyed()) {
+          accountWindowLayout.apply(window, state);
           window.webContents.send("user-accounts:changed", state);
+        }
       }
       if (!state.user) {
         accountNotificationHost?.suspend();
@@ -260,6 +267,7 @@ app.whenReady().then(async () => {
     },
   );
   await userAccounts.initialize();
+  accountSession = userAccounts.session();
   installAccountIpcGuard(userAccounts);
   registerUserAccounts(userAccounts, (contents) =>
     [...mainWindows].some((window) => window.webContents === contents),
