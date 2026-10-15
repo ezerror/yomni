@@ -22,6 +22,8 @@ import { PanelProvider } from "../features/panels/PanelProvider";
 import { PanelDock } from "../features/panels/PanelDock";
 import {
   LEFT_SIDEBAR_MIN_WIDTH,
+  LEFT_SIDEBAR_DEFAULT_WIDTH,
+  leftSidebarWidth,
   leftSidebarDragWidth,
 } from "../features/panels/dock-region-resize";
 import { PluginUiProvider } from "../features/plugin-ui/PluginUiProvider";
@@ -492,14 +494,23 @@ function ProjectApp({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
-    Math.max(
-      LEFT_SIDEBAR_MIN_WIDTH,
-      Math.min(
-        420,
-        Number(localStorage.getItem("modera.sidebar.width")) || 256,
-      ),
+    leftSidebarWidth(
+      Number(localStorage.getItem("modera.sidebar.width")) ||
+        LEFT_SIDEBAR_DEFAULT_WIDTH,
     ),
   );
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [shellWidth, setShellWidth] = useState(Infinity);
+  useEffect(() => {
+    const element = shellRef.current?.querySelector<HTMLElement>(".shell");
+    if (!element) return;
+    const observer = new ResizeObserver(() =>
+      setShellWidth(element.getBoundingClientRect().width),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const visibleSidebarWidth = leftSidebarWidth(sidebarWidth, shellWidth);
   useEffect(() => {
     localStorage.setItem("modera.sidebar.width", String(sidebarWidth));
   }, [sidebarWidth]);
@@ -604,6 +615,7 @@ function ProjectApp({
   const showActivityBar = !mergedNavigation || !sidebarVisible;
   return (
     <div
+      ref={shellRef}
       className={`application-layout${mergedNavigation && sidebarVisible ? " navigation-merged" : ""}${hasSidebarNavigation ? " navigation-docked" : ""}`}
     >
       {showActivityBar && (
@@ -639,7 +651,7 @@ function ProjectApp({
         />
       )}
       <ChatApp
-        sidebarWidth={sidebarDragWidth ?? sidebarWidth}
+        sidebarWidth={sidebarDragWidth ?? visibleSidebarWidth}
         className={`shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || pluginsPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`}
         sidebar={
           <Sidebar
@@ -798,12 +810,10 @@ function ProjectApp({
                 if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
                   event.preventDefault();
                   setSidebarWidth((value) => {
-                    const next = Math.max(
-                      LEFT_SIDEBAR_MIN_WIDTH,
-                      Math.min(
-                        420,
-                        value + (event.key === "ArrowLeft" ? -16 : 16),
-                      ),
+                    const next = leftSidebarWidth(
+                      leftSidebarWidth(value, shellWidth) +
+                        (event.key === "ArrowLeft" ? -16 : 16),
+                      shellWidth,
                     );
                     localStorage.setItem("modera.sidebar.width", String(next));
                     return next;
@@ -815,13 +825,15 @@ function ProjectApp({
                 event.preventDefault();
                 event.currentTarget.setPointerCapture(event.pointerId);
                 const start = event.clientX;
-                const width = sidebarWidth;
+                const width = visibleSidebarWidth;
                 const pointerId = event.pointerId;
                 let requested = width;
                 const move = (next: PointerEvent) => {
                   if (next.pointerId !== pointerId) return;
                   requested = width + next.clientX - start;
-                  setSidebarDragWidth(leftSidebarDragWidth(requested));
+                  setSidebarDragWidth(
+                    leftSidebarDragWidth(requested, shellWidth),
+                  );
                 };
                 const end = (next: Event) => {
                   if (
@@ -834,12 +846,7 @@ function ProjectApp({
                       requested <= LEFT_SIDEBAR_MIN_WIDTH / 2,
                     );
                     if (requested > LEFT_SIDEBAR_MIN_WIDTH / 2)
-                      setSidebarWidth(
-                        Math.max(
-                          LEFT_SIDEBAR_MIN_WIDTH,
-                          Math.min(420, requested),
-                        ),
-                      );
+                      setSidebarWidth(leftSidebarWidth(requested, shellWidth));
                   }
                   setSidebarDragWidth(null);
                   window.removeEventListener("pointermove", move);

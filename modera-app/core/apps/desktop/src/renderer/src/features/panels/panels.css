@@ -245,7 +245,7 @@
   color: var(--text-secondary);
 }
 @media (max-width: 1150px) {
-  .panel-dock {
+  .panel-dock:not([data-hidden]) {
     position: absolute;
     inset: 0 0 0 auto;
     width: min(85%, 620px) !important;
@@ -255,7 +255,7 @@
   .mu-panel-resize-handle {
     display: none;
   }
-  .panel-workspace-layout .panel-region-right {
+  .panel-workspace-layout .panel-region-right:not([data-hidden]) {
     position: absolute;
     inset: 0 0 0 auto;
     width: min(85%, 620px) !important;

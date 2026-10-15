@@ -206,7 +206,7 @@ export function AccountMenu({
     {
       label: label("界面缩放", "Zoom"),
       children: [0.8, 0.9, 1, 1.1, 1.25, 1.5].map((factor) => ({
-        label: `${factor * 100}%`,
+        label: `${Math.round(factor * 100)}%`,
         checked: zoom === factor,
         onSelect: () => {
           void window.modera.app

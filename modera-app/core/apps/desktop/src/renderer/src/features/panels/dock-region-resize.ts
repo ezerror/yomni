@@ -1,13 +1,26 @@
 // Reference screenshot measurements converted from 150% display scaling.
 export const LEFT_SIDEBAR_MIN_WIDTH = 240;
+export const LEFT_SIDEBAR_DEFAULT_WIDTH = 340;
+export const LEFT_SIDEBAR_MAX_WIDTH = 520;
 export const RIGHT_PANEL_MIN_WIDTH = 325;
 export const MAIN_CONTENT_MIN_WIDTH = 250;
 export const PANEL_RESIZER_WIDTH = 8;
 
-export function leftSidebarDragWidth(requested: number) {
+export function leftSidebarWidth(requested: number, available = Infinity) {
+  return Math.max(
+    LEFT_SIDEBAR_MIN_WIDTH,
+    Math.min(
+      Number.isFinite(requested) ? requested : LEFT_SIDEBAR_DEFAULT_WIDTH,
+      LEFT_SIDEBAR_MAX_WIDTH,
+      available - LEFT_SIDEBAR_MIN_WIDTH,
+    ),
+  );
+}
+
+export function leftSidebarDragWidth(requested: number, available = Infinity) {
   return requested <= LEFT_SIDEBAR_MIN_WIDTH / 2
     ? 0
-    : Math.max(LEFT_SIDEBAR_MIN_WIDTH, Math.min(420, requested));
+    : leftSidebarWidth(requested, available);
 }
 
 export function rightRegionBounds(width: number) {

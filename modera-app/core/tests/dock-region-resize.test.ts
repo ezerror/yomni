@@ -5,6 +5,7 @@ import {
   rightRegionDragWidth,
   visibleExpandedRegion,
   leftSidebarDragWidth,
+  leftSidebarWidth,
 } from "../apps/desktop/src/renderer/src/features/panels/dock-region-resize";
 import {
   closeTabs,
@@ -51,6 +52,14 @@ describe("expanded region visibility", () => {
 });
 
 describe("right region drag", () => {
+  it("clamps the sidebar without overwriting its preferred width", () => {
+    expect(leftSidebarWidth(NaN)).toBe(340);
+    expect(leftSidebarWidth(700)).toBe(520);
+    expect(leftSidebarWidth(400, 540)).toBe(300);
+    expect(leftSidebarWidth(400, 1000)).toBe(400);
+    expect(leftSidebarWidth(400, 400)).toBe(240);
+    expect(leftSidebarDragWidth(120, 540)).toBe(0);
+  });
   it("previews collapse and expansion before pointer release", () => {
     expect(rightRegionDragWidth(100, 1200)).toBe(0);
     expect(rightRegionDragWidth(240, 1200)).toBe(325);
