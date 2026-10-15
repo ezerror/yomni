@@ -1,25 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ApprovalMode } from "@modera/contracts";
+import { approvalModeState } from "./approval-mode-state";
 
 const eventName = "modera:approval-mode-changed";
 
 export function useApprovalMode() {
-  const [mode, setMode] = useState<ApprovalMode>("ask");
+  const mode = useSyncExternalStore(
+    approvalModeState.subscribe,
+    approvalModeState.getSnapshot,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmFull, setConfirmFull] = useState(false);
   useEffect(() => {
     let active = true;
-    void window.modera.approvals
-      .mode()
-      .then((value) => {
-        if (active) setMode(value);
-      })
+    void approvalModeState
+      .refresh(() => window.modera.approvals.mode())
       .catch((e) => {
         if (active) setError(String(e));
       });
     const changed = (event: Event) =>
-      setMode((event as CustomEvent<ApprovalMode>).detail);
+      approvalModeState.set((event as CustomEvent<ApprovalMode>).detail);
     window.addEventListener(eventName, changed);
     return () => {
       active = false;
@@ -38,7 +39,7 @@ export function useApprovalMode() {
     setError("");
     try {
       await window.modera.approvals.setMode(value);
-      setMode(value);
+      approvalModeState.set(value);
       setConfirmFull(false);
       window.dispatchEvent(new CustomEvent(eventName, { detail: value }));
     } catch (e) {

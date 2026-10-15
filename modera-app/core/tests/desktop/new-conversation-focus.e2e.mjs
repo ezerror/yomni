@@ -120,8 +120,61 @@ try {
   });
   await page.locator(".model-menu-trigger").click();
   await expect(input).not.toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "批准模式", exact: true }).click();
+  await page.locator('.approval-mode-popover button[data-mode="full"]').click();
+  const confirmation = page.getByRole("dialog", {
+    name: "要开启完全访问权限吗？",
+  });
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(page.locator(".approval-mode-menu")).toHaveAttribute(
+    "data-mode",
+    "ask",
+  );
+  await page.getByRole("button", { name: "批准模式", exact: true }).click();
+  await page.locator('.approval-mode-popover button[data-mode="full"]').click();
+  await confirmation.getByRole("button", { name: "确认", exact: true }).click();
+  await expect(page.locator(".approval-mode-menu")).toHaveAttribute(
+    "data-mode",
+    "full",
+  );
+  await page.evaluate(() => {
+    window.observedApprovalModes = [];
+    const sample = () => {
+      const menu = document.querySelector(".approval-mode-menu");
+      if (menu)
+        window.observedApprovalModes.push(menu.getAttribute("data-mode"));
+    };
+    window.approvalObserver = new MutationObserver(sample);
+    window.approvalObserver.observe(document.querySelector(".workspace"), {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-mode"],
+    });
+    sample();
+  });
+  await second.click();
+  await expect(input).toBeFocused();
+  await first.click();
+  await expect(input).toBeFocused();
+  await page.locator(".app-sidebar-new").click();
+  await expect(input).toBeFocused();
+  await second.click();
+  await expect(input).toBeFocused();
+  await expect(page.locator(".approval-mode-menu")).toHaveAttribute(
+    "data-mode",
+    "full",
+  );
+  const observedModes = await page.evaluate(() => {
+    window.approvalObserver.disconnect();
+    return [...new Set(window.observedApprovalModes)];
+  });
+  expect(observedModes).toEqual(["full"]);
+  await page.screenshot({ path: join(artifacts, "full-access-stable.png") });
   console.log(
-    `PASS: new drafts and selected conversations accept typing without a click; cached drafts survive switching; clicking the active conversation focuses again; model menu retains focus. Screenshots: ${artifacts}`,
+    `PASS: new drafts and selected conversations accept typing without a click; cached drafts survive switching; active clicks focus again; menus retain focus; full access remains stable across switches and still requires confirmation. Screenshots: ${artifacts}`,
   );
 } finally {
   await app.close();
