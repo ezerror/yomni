@@ -145,7 +145,8 @@ export function useSlots({
     };
   }, [api, slot, active]);
   React.useEffect(() => {
-    if (!mount || JSON.stringify(snapshot?.context) === contextKey) return;
+    if (!active || !mount || JSON.stringify(snapshot?.context) === contextKey)
+      return;
     let alive = true;
     setSnapshot(undefined);
     void mount
@@ -159,7 +160,7 @@ export function useSlots({
     return () => {
       alive = false;
     };
-  }, [mount, contextKey]);
+  }, [mount, contextKey, active]);
   return {
     context: snapshot?.context ?? context,
     contributions: snapshot?.contributions ?? [],

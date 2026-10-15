@@ -399,6 +399,8 @@ try {
     1,
   );
   await page.getByRole("menuitem", { name: /^检查文件 0 / }).click();
+  await page.waitForTimeout(150);
+  await expect(panel().getByText("Error: Slot disposed")).toHaveCount(0);
   const result = await page.evaluate(
     async ({ sessionId, directory }) => {
       const request = {
@@ -476,6 +478,7 @@ try {
   }
   await directoryLink.evaluate((element) => element.click());
   await expect(panel().getByText("second", { exact: true })).toBeVisible();
+  await expect(panel().getByText("Error: Slot disposed")).toHaveCount(0);
   await panel().getByRole("button", { name: "same.txt", exact: true }).click();
   await expect(panel().locator(".cm-content")).toHaveText("B");
   const isolated = await app.evaluate(
