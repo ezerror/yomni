@@ -1,8 +1,9 @@
 import { it, expect, vi } from "vitest";
 vi.mock("electron", () => ({
   ipcMain: { handle: vi.fn() },
-  BrowserWindow: { getAllWindows: () => [] },
+  BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
 }));
+import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../apps/desktop/src/main/ipc/register-plugin-ui-ipc";
 import type { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
 import type { ProjectService } from "../apps/desktop/src/main/projects/project-service";
@@ -272,4 +273,94 @@ it("handles streamed/persisting/failed results without trusting renderer data or
   );
   active = { ...call, name: "another_tool" };
   await expect(request(input)).rejects.toThrow("does not own");
+});
+
+it("host panels bind commands and menu tickets to their instance and revoke pending work", async () => {
+  let lastSignal: AbortSignal | undefined;
+  const uiRequest = vi.fn(async (request, context) => {
+    lastSignal = context.signal;
+    return {
+      title: "Files",
+      children: [],
+      data: { commandResult: request.action ? "done" : null },
+    };
+  });
+  const executeMenuSlot = vi.fn(async () => "checked");
+  registerPluginUiIpc(
+    {
+      uiList: () => [
+        {
+          id: "files.panel",
+          owner: "files",
+          slot: "panel",
+          hostRenderer: "main",
+          commands: ["files.read"],
+          actionLimits: { maxValueChars: 5000 },
+        },
+      ],
+      hostRenderer: async () => "module",
+      configurationDirectory: async () => "D:/a",
+      uiRequest,
+      menuSlotItems: () => [
+        { id: "review.item", title: "Inspect", owner: "review" },
+      ],
+      executeMenuSlot,
+      onUiChanged() {},
+    } as unknown as PluginService,
+    { get: (id: string) => ({ id }) } as unknown as ProjectService,
+    { get: async () => ({ projectId: "a" }) } as unknown as ConversationService,
+    { list: () => [] } as unknown as ApprovalService,
+    {} as ToolExecutor,
+  );
+  const handler = (name: string) =>
+    vi
+      .mocked(ipcMain.handle)
+      .mock.calls.filter((call) => call[0] === name)
+      .at(-1)![1];
+  const sender = { id: 10, mainFrame: {}, once: vi.fn() };
+  const event = {
+    sender,
+    senderFrame: sender.mainFrame,
+  } as unknown as Electron.IpcMainInvokeEvent;
+  const opened = await handler("plugins:host-panel-open")(event, {
+    id: "files.panel",
+    projectId: "a",
+    sessionId: "",
+    locale: "en",
+    resource: JSON.stringify({ path: "D:/b" }),
+  });
+  const call = (operation: string, input?: unknown) =>
+    handler("plugins:host-panel-call")(event, {
+      token: opened.token,
+      operation,
+      input,
+    });
+  await expect(
+    call("command", { id: "files.read", input: { path: "test.txt" } }),
+  ).resolves.toBe("done");
+  expect(uiRequest.mock.calls.at(-1)![0].resource).toBe(
+    JSON.stringify({ path: "D:/b" }),
+  );
+  await expect(
+    call("command", { id: "review.inspect", input: {} }),
+  ).rejects.toThrow("not admitted");
+  const items = await call("items", {
+    slot: "files.menu",
+    context: { relativePath: "test.txt" },
+  });
+  await expect(call("execute", items[0].ticket)).resolves.toBe("checked");
+  await expect(call("execute", items[0].ticket)).rejects.toThrow("expired");
+  expect(executeMenuSlot.mock.calls[0]).toBeDefined();
+  const signal = lastSignal!;
+  await call("suspend");
+  expect(signal.aborted).toBe(true);
+  await expect(
+    call("command", { id: "files.read", input: {} }),
+  ).rejects.toThrow("inactive");
+  await call("resume");
+  await expect(call("command", { id: "files.read", input: {} })).resolves.toBe(
+    "done",
+  );
+  await call("close");
+  await expect(call("resume")).rejects.toThrow("closed");
 });

@@ -1426,6 +1426,7 @@ export class PluginService {
       !(
         (this.trustedBundled.has(owner) &&
           this.origins.get(owner) === "bundled") ||
+        (!!source?.manifest.hostRenderers && this.isGranted(owner, source)) ||
         (owner.startsWith("modera.") &&
           this.prefs.installed.find((item) => item.id === owner)?.package
             ?.repository === `modera-ai/plugin-${owner.slice(7)}` &&
@@ -1438,7 +1439,7 @@ export class PluginService {
     )
       throw new Error("Trusted host renderer unavailable");
     const asset = await source.readFrontend(name, definition.entry);
-    if (asset.mime !== "text/javascript" || asset.body.byteLength > 512_000)
+    if (asset.mime !== "text/javascript" || asset.body.byteLength > 5_000_000)
       throw new Error("Invalid host renderer module");
     return new TextDecoder().decode(asset.body);
   }

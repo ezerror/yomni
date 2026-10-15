@@ -150,6 +150,18 @@ export interface DesktopApi {
         readonly scopeProjectId: string;
       })[]
     >;
+    hostPanelOpen(request: import("./plugin-ui").PluginUiRequest): Promise<{
+      token: string;
+      projectId: string;
+      workspacePath?: string;
+      view: import("./plugin-ui").PluginUiView;
+    }>;
+    hostPanelCall(
+      token: string,
+      operation:
+        "command" | "items" | "execute" | "suspend" | "resume" | "close",
+      input?: unknown,
+    ): Promise<unknown>;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,

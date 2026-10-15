@@ -24,7 +24,7 @@ class RendererBoundary extends React.Component<
   }
 }
 
-function loadRenderer(
+export function loadRenderer(
   id: string,
   projectId: string,
   revision = 0,

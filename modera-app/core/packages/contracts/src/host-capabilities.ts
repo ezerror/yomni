@@ -2,6 +2,7 @@ import type { PluginManifest } from "./plugins";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "extension.ui.panel": 1,
+  "plugin.hostPanel": 1,
   "frontend.commands.execute": 1,
   "frontend.context": 1,
   "plugin.commands.callable": 1,

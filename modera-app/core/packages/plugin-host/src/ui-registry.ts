@@ -383,7 +383,7 @@ export class UiRegistry {
         ) &&
         !(
           contribution.hostRenderer &&
-          ["tool.result", "conversation.before-composer"].includes(
+          ["tool.result", "conversation.before-composer", "panel"].includes(
             contribution.slot,
           )
         )
@@ -417,7 +417,7 @@ export class UiRegistry {
         ) &&
         !(
           contribution.hostRenderer &&
-          ["tool.result", "conversation.before-composer"].includes(
+          ["tool.result", "conversation.before-composer", "panel"].includes(
             contribution.slot,
           )
         )
@@ -1193,7 +1193,9 @@ export class UiRegistry {
       if (
         ++count >
           (entry.contribution.viewLimits?.maxValues ??
-            (entry.contribution.frontend ? 30000 : 12000)) ||
+            (entry.contribution.frontend || entry.contribution.hostRenderer
+              ? 30000
+              : 12000)) ||
         depth > 16
       )
         throw new Error("UI view too complex");
@@ -1205,7 +1207,9 @@ export class UiRegistry {
     if (
       JSON.stringify(view).length >
       (entry.contribution.viewLimits?.maxChars ??
-        (entry.contribution.frontend ? 5_000_000 : 300_000))
+        (entry.contribution.frontend || entry.contribution.hostRenderer
+          ? 5_000_000
+          : 300_000))
     )
       throw new Error("UI view too large");
     const parsed = viewSchema.parse(view) as PluginUiView;

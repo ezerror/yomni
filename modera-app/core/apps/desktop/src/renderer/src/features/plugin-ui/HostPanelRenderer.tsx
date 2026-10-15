@@ -1,0 +1,235 @@
+import * as React from "react";
+import { createPortal } from "react-dom";
+import type {
+  PluginFrontendApi,
+  PluginSurfaceSnapshot,
+  PluginUiRequest,
+} from "@modera/contracts";
+import { loadRenderer } from "./HostToolRenderer";
+import { usePluginUi } from "./PluginUiProvider";
+import {
+  pluginThemeSnapshot,
+  THEME_CHANGE_EVENT,
+  THEME_PACK_CHANGE_EVENT,
+} from "../../app/theme";
+
+type PanelProps = {
+  api: Pick<PluginFrontendApi, "commands" | "ui">;
+  snapshot: PluginSurfaceSnapshot;
+  active: boolean;
+};
+type Entry = {
+  key: string;
+  token: string;
+  projectId: string;
+  view: PluginSurfaceSnapshot["view"];
+  renderer: React.ComponentType<PanelProps>;
+  api: PanelProps["api"];
+};
+
+/** Shared host JavaScript realm; ShadowRoot scopes styles, it is not a security boundary. */
+export function HostPanelRenderer({
+  request,
+  owner,
+}: {
+  request: PluginUiRequest;
+  owner: string;
+}) {
+  const { codeRevisions } = usePluginUi();
+  const [entries, setEntries] = React.useState<Entry[]>([]);
+  const records = React.useRef<Entry[]>([]);
+  const [selected, setSelected] = React.useState("");
+  const [reload, setReload] = React.useState(0);
+  const lastProject = React.useRef("");
+  const [error, setError] = React.useState("");
+  const [theme, setTheme] = React.useState(pluginThemeSnapshot);
+  const requestKey = JSON.stringify(request);
+  const revision = codeRevisions[owner] ?? 0;
+  React.useEffect(() => {
+    const update = () => setTheme(pluginThemeSnapshot());
+    window.addEventListener(THEME_CHANGE_EVENT, update);
+    window.addEventListener(THEME_PACK_CHANGE_EVENT, update);
+    return () => {
+      window.removeEventListener(THEME_CHANGE_EVENT, update);
+      window.removeEventListener(THEME_PACK_CHANGE_EVENT, update);
+    };
+  }, []);
+  React.useEffect(
+    () =>
+      window.modera.plugins.onUiChanged((event) => {
+        if (event.owner && event.owner !== owner) return;
+        void (async () => {
+          if (!records.current.length && lastProject.current) {
+            const items = await window.modera.plugins.uiList(
+              lastProject.current,
+            );
+            if (
+              items.some(
+                (item) => item.id === request.id && item.owner === owner,
+              )
+            )
+              setReload((value) => value + 1);
+            return;
+          }
+          const removed: Entry[] = [];
+          for (const entry of records.current) {
+            const items = await window.modera.plugins.uiList(entry.projectId);
+            if (
+              !items.some(
+                (item) => item.id === request.id && item.owner === owner,
+              )
+            )
+              removed.push(entry);
+          }
+          if (removed.length) {
+            for (const entry of removed)
+              await window.modera.plugins
+                .hostPanelCall(entry.token, "close")
+                .catch(() => {});
+            records.current = records.current.filter(
+              (entry) => !removed.includes(entry),
+            );
+            setEntries(records.current);
+          }
+        })().catch(() => {});
+      }),
+    [owner, request.id],
+  );
+  React.useEffect(
+    () => () => {
+      for (const entry of records.current)
+        void window.modera.plugins
+          .hostPanelCall(entry.token, "close")
+          .catch(() => {});
+      records.current = [];
+    },
+    [revision],
+  );
+  React.useEffect(() => {
+    let alive = true;
+    const key = `${revision}:${requestKey}`;
+    for (const entry of records.current)
+      void window.modera.plugins
+        .hostPanelCall(entry.token, "suspend")
+        .catch(() => {});
+    setSelected("");
+    setError("");
+    void (async () => {
+      const cached = records.current.find((item) => item.key === key);
+      if (cached) {
+        await window.modera.plugins.hostPanelCall(cached.token, "resume");
+        if (alive) setSelected(key);
+        return;
+      }
+      const opened = await window.modera.plugins.hostPanelOpen(request);
+      lastProject.current = opened.projectId;
+      try {
+        const renderer = (await loadRenderer(
+          request.id,
+          opened.projectId,
+          revision,
+        )) as unknown as Entry["renderer"];
+        if (!alive) {
+          await window.modera.plugins.hostPanelCall(opened.token, "close");
+          return;
+        }
+        const call = (
+          operation: "command" | "items" | "execute",
+          input: unknown,
+        ) =>
+          window.modera.plugins.hostPanelCall(opened.token, operation, input);
+        const entry: Entry = {
+          key,
+          token: opened.token,
+          projectId: opened.projectId,
+          view: opened.view,
+          renderer,
+          api: {
+            commands: {
+              execute: async <T,>(id: string, input: unknown) =>
+                (await call("command", { id, input })) as T,
+            },
+            ui: {
+              slots: {
+                items: async (slot, context) =>
+                  (await call("items", { slot, context })) as Awaited<
+                    ReturnType<PluginFrontendApi["ui"]["slots"]["items"]>
+                  >,
+                execute: (ticket) => call("execute", ticket),
+              },
+            },
+          },
+        };
+        records.current = [...records.current, entry];
+        setEntries(records.current);
+        setSelected(key);
+      } catch (error) {
+        await window.modera.plugins
+          .hostPanelCall(opened.token, "close")
+          .catch(() => {});
+        throw error;
+      }
+    })().catch((error) => {
+      if (alive) setError(String(error));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [requestKey, revision, reload]);
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {entries.map((entry) => (
+        <HostPanelInstance
+          key={entry.key}
+          entry={entry}
+          active={entry.key === selected}
+          visible={
+            entry.key === selected || (!selected && entry === entries.at(-1))
+          }
+          snapshot={{
+            locale: request.locale,
+            slot: "panel",
+            view: entry.view,
+            theme,
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+function HostPanelInstance({
+  entry,
+  active,
+  visible,
+  snapshot,
+}: {
+  entry: Entry;
+  active: boolean;
+  visible: boolean;
+  snapshot: PluginSurfaceSnapshot;
+}) {
+  const [root, setRoot] = React.useState<ShadowRoot>();
+  const attach = React.useCallback((element: HTMLDivElement | null) => {
+    if (element)
+      setRoot(element.shadowRoot ?? element.attachShadow({ mode: "open" }));
+  }, []);
+  return (
+    <div
+      ref={attach}
+      data-host-plugin-panel={entry.key}
+      style={{ height: "100%", display: visible ? "block" : "none" }}
+    >
+      {root &&
+        createPortal(
+          React.createElement(entry.renderer, {
+            api: entry.api,
+            snapshot,
+            active,
+          }),
+          root,
+        )}
+    </div>
+  );
+}

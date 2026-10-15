@@ -58,7 +58,8 @@ export function PluginTrustDialog({
         </ul>
       </DialogSection>
       <DialogNotice tone="warning">{t("trust.warning")}</DialogNotice>
-      {manifest.hostInjection && (
+      {(manifest.hostInjection ||
+        Object.keys(manifest.hostRenderers ?? {}).length > 0) && (
         <DialogNotice tone="warning">
           {i18n.language.startsWith("zh")
             ? "高权限宿主注入：此插件的 JavaScript/CSS 将在 Modera 主界面运行，可读取和修改整个界面并调用宿主已暴露的接口。它不受普通插件页面隔离保护，可能因版本更新失效。仅在信任插件作者及代码时确认。"

@@ -352,6 +352,7 @@ async function buildFrontend(root, manifest, dependencyCheck) {
         // Preserve package-local fonts in frontend CSS without requiring data:
         // fonts or widening the isolated surface's self-only CSP.
         loader: {
+          ...(hostModule ? { ".css": "text" } : {}),
           ".ttf": "file",
           ".woff": "file",
           ".woff2": "file",

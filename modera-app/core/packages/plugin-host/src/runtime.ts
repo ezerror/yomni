@@ -819,14 +819,14 @@ export class PluginRuntime {
         const callable = ui.commands ?? [];
         if (callable.length) {
           if (
-            !ui.frontend ||
+            (!ui.frontend && !(ui.hostRenderer && ui.slot === "panel")) ||
             !["panel", "workbench"].includes(ui.slot) ||
             ui.act ||
             ui.actions?.length ||
             new Set(callable).size !== callable.length
           )
             throw new Error(
-              "Callable UI requires an isolated surface without legacy actions",
+              "Callable UI requires a frontend or host panel without legacy actions",
             );
           for (const name of callable) {
             const command = this.commands.bound(id, name);
@@ -846,6 +846,7 @@ export class PluginRuntime {
           ) ||
             !entry.source.readFrontend ||
             ![
+              "panel",
               "tool.result",
               "tool.approval",
               "conversation.before-composer",

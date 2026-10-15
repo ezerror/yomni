@@ -1,10 +1,17 @@
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { usePanels, type PanelTab } from "./PanelProvider";
 import { PanelBoundary } from "./PanelBoundary";
 import { usePluginView } from "../plugin-ui/usePluginView";
 import { PluginView } from "../plugin-ui/PluginView";
+import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
@@ -24,7 +31,11 @@ function StagePanelTarget({ id }: { id: string }) {
 
 function PluginPanelContent({ tab }: { tab: PanelTab }) {
   const { i18n } = useTranslation();
-  const { projectId, sessionId: currentSessionId } = usePluginUi();
+  const { projectId, sessionId: currentSessionId, descriptors } = usePluginUi();
+  const currentDescriptor = descriptors.find((item) => item.id === tab.id);
+  const remembered = useRef(currentDescriptor);
+  if (currentDescriptor) remembered.current = currentDescriptor;
+  const descriptor = currentDescriptor ?? remembered.current;
   const followsWorkspace = tab.scope === "project";
   // The host resolves the effective workspace (including task worktrees), and
   // reuses the page when ordinary conversations share the same directory.
@@ -36,7 +47,7 @@ function PluginPanelContent({ tab }: { tab: PanelTab }) {
     tab.resource,
     sessionId,
     followsWorkspace,
-    !tab.frontend,
+    !tab.frontend && !descriptor?.hostRenderer,
   );
   return (
     <>
@@ -47,7 +58,18 @@ function PluginPanelContent({ tab }: { tab: PanelTab }) {
           onRetry={retry}
         />
       )}
-      {tab.frontend ? (
+      {descriptor?.hostRenderer ? (
+        <HostPanelRenderer
+          owner={descriptor.owner}
+          request={{
+            id: tab.id,
+            sessionId,
+            ...(followsWorkspace ? { projectId } : {}),
+            locale: i18n.language,
+            ...(tab.resource ? { resource: tab.resource } : {}),
+          }}
+        />
+      ) : tab.frontend ? (
         <PluginFrontend
           panel
           request={{

@@ -356,6 +356,14 @@ const api: DesktopApi = {
         "plugins:workbenches",
         sessionId ? { projectId, sessionId } : projectId,
       ),
+    hostPanelOpen: (request) =>
+      ipcRenderer.invoke("plugins:host-panel-open", request),
+    hostPanelCall: (token, operation, input) =>
+      ipcRenderer.invoke("plugins:host-panel-call", {
+        token,
+        operation,
+        input,
+      }),
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     roleTaskCatalog: (request) =>

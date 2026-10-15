@@ -84,13 +84,15 @@ export function PluginInstallDialog({
                 </li>
               )}
             </ul>
-            {manifest.hostInjection && item.reviewRequired && (
-              <DialogNotice tone="warning">
-                {zh
-                  ? "宿主注入可在主界面运行代码并读取和修改界面，请确认信任此插件。"
-                  : "Host injection runs code in the main interface and can read or modify it. Approve only trusted plugins."}
-              </DialogNotice>
-            )}
+            {(manifest.hostInjection ||
+              Object.keys(manifest.hostRenderers ?? {}).length > 0) &&
+              item.reviewRequired && (
+                <DialogNotice tone="warning">
+                  {zh
+                    ? "宿主注入可在主界面运行代码并读取和修改界面，请确认信任此插件。"
+                    : "Host injection runs code in the main interface and can read or modify it. Approve only trusted plugins."}
+                </DialogNotice>
+              )}
           </DialogSection>
         );
       })}

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
 import { startRunSchema } from "./schemas";
@@ -402,6 +403,7 @@ export function registerPluginUiIpc(
     if (
       !descriptor ||
       ![
+        "panel",
         "tool.result",
         "tool.approval",
         "conversation.before-composer",
@@ -609,6 +611,218 @@ export function registerPluginUiIpc(
       },
     );
   };
+  const hostPanels = new Map<
+    string,
+    {
+      sender: number;
+      request: import("@modera/contracts").PluginUiRequest;
+      owner: string;
+      projectId: string;
+      workspacePath?: string;
+      controller: AbortController;
+      active: boolean;
+      tickets: Map<
+        string,
+        { slot: string; id: string; input: unknown; expires: number }
+      >;
+    }
+  >();
+  const hostOnly = (event: Electron.IpcMainInvokeEvent) => {
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      throw new Error("Host renderer required");
+  };
+  ipcMain.handle("plugins:host-panel-open", async (event, raw: unknown) => {
+    hostOnly(event);
+    const request = requestSchema.parse(raw);
+    if (
+      request.action ||
+      request.tool ||
+      request.toolCallId ||
+      request.approvalId
+    )
+      throw new Error("Invalid host panel request");
+    const conversation = request.sessionId
+      ? await conversations.get(request.sessionId as SessionId)
+      : null;
+    const projectId = request.projectId ?? conversation?.projectId;
+    if (
+      !projectId ||
+      (request.sessionId &&
+        (!conversation ||
+          conversation.deletedAt ||
+          conversation.projectId !== projectId))
+    )
+      throw new Error("Conversation unavailable");
+    projects.get(projectId);
+    const descriptor = plugins
+      .uiList(projectId, request.sessionId)
+      .find((item) => item.id === request.id);
+    if (descriptor?.slot !== "panel" || !descriptor.hostRenderer)
+      throw new Error("Host panel unavailable");
+    await plugins.hostRenderer(
+      descriptor.owner,
+      projectId,
+      descriptor.hostRenderer,
+    );
+    const controller = new AbortController();
+    const workspacePath = await plugins.configurationDirectory(
+      projectId,
+      request.sessionId,
+    );
+    const bound: import("@modera/contracts").PluginUiRequest = {
+      id: request.id,
+      sessionId: request.sessionId,
+      locale: request.locale,
+      projectId,
+      ...(request.resource ? { resource: request.resource } : {}),
+    };
+    const context = {
+      projectId,
+      sessionId: request.sessionId,
+      ...(workspacePath ? { workspacePath } : {}),
+      runId: "user-interface",
+      signal: controller.signal,
+    };
+    const view = await plugins.uiRequest(bound, {
+      ...context,
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+    });
+    const token = randomUUID();
+    hostPanels.set(token, {
+      sender: event.sender.id,
+      request: bound,
+      owner: descriptor.owner,
+      projectId,
+      ...(workspacePath ? { workspacePath } : {}),
+      controller,
+      active: true,
+      tickets: new Map(),
+    });
+    event.sender.once("destroyed", () => {
+      hostPanels.get(token)?.controller.abort();
+      hostPanels.delete(token);
+    });
+    return { token, projectId, workspacePath, view };
+  });
+  ipcMain.handle("plugins:host-panel-call", async (event, raw: unknown) => {
+    hostOnly(event);
+    const { token, operation, input } = z
+      .object({
+        token: z.string().uuid(),
+        operation: z.enum([
+          "command",
+          "items",
+          "execute",
+          "suspend",
+          "resume",
+          "close",
+        ]),
+        input: z.unknown().optional(),
+      })
+      .strict()
+      .parse(raw);
+    const panel = hostPanels.get(token);
+    if (!panel || panel.sender !== event.sender.id)
+      throw new Error("Host panel closed");
+    if (operation === "close") {
+      panel.controller.abort();
+      hostPanels.delete(token);
+      return;
+    }
+    if (operation === "suspend") {
+      panel.active = false;
+      panel.controller.abort();
+      panel.tickets.clear();
+      return;
+    }
+    if (operation === "resume") {
+      panel.controller = new AbortController();
+      panel.active = true;
+      return;
+    }
+    if (!panel.active) throw new Error("Host panel inactive");
+    const descriptor = plugins
+      .uiList(panel.projectId, panel.request.sessionId)
+      .find(
+        (item) => item.id === panel.request.id && item.owner === panel.owner,
+      );
+    if (!descriptor?.hostRenderer) throw new Error("Host panel unavailable");
+    const signal = AbortSignal.any([
+      panel.controller.signal,
+      AbortSignal.timeout(5000),
+    ]);
+    const context = {
+      projectId: panel.projectId,
+      sessionId: panel.request.sessionId,
+      ...(panel.workspacePath ? { workspacePath: panel.workspacePath } : {}),
+      runId: "user-interface",
+      signal,
+    };
+    if (operation === "command") {
+      const call = z
+        .object({ id: z.string().max(120), input: z.unknown() })
+        .strict()
+        .parse(input);
+      if (!descriptor.commands?.includes(call.id))
+        throw new Error("Command not admitted by this panel");
+      const value = JSON.stringify(call.input);
+      if (
+        value === undefined ||
+        value.length > (descriptor.actionLimits?.maxValueChars ?? 4000)
+      )
+        throw new Error("Command input too large");
+      const view = await plugins.uiRequest(
+        { ...panel.request, action: { id: call.id, value } },
+        context,
+      );
+      signal.throwIfAborted();
+      return (view.data as { commandResult: unknown }).commandResult;
+    }
+    if (operation === "items") {
+      if (JSON.stringify(input).length > 8192)
+        throw new Error("Menu context too large");
+      const query = z
+        .object({ slot: z.string().max(120), context: z.record(z.unknown()) })
+        .strict()
+        .parse(input);
+      const items = plugins.menuSlotItems(
+        panel.owner,
+        query.slot,
+        query.context,
+        panel.projectId,
+      );
+      if (items.length > 2000) throw new Error("Too many menu contributions");
+      panel.tickets.clear();
+      return items.map((item) => {
+        const ticket = randomUUID();
+        panel.tickets.set(ticket, {
+          slot: query.slot,
+          id: item.id,
+          input: structuredClone(query.context),
+          expires: Date.now() + 60000,
+        });
+        return { ticket, title: item.title, owner: item.owner };
+      });
+    }
+    const ticket = z.string().uuid().parse(input);
+    const target = panel.tickets.get(ticket);
+    panel.tickets.delete(ticket);
+    if (!target || target.expires < Date.now())
+      throw new Error("Menu target expired");
+    const result = await plugins.executeMenuSlot(
+      panel.owner,
+      target.slot,
+      target.id,
+      target.input,
+      context,
+      panel.request,
+    );
+    signal.throwIfAborted();
+    return result;
+  });
   ipcMain.handle("plugins:ui-request", (_event, input: unknown) =>
     requestUi(input),
   );

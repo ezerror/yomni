@@ -93,9 +93,14 @@ it("built file browser passes IPC, service and registry without project probes o
     requests.length = 0;
     const expanded = await requestUi({
       ...request,
-      action: { id: "list", value: JSON.stringify({ path: "folder" }) },
+      action: {
+        id: "modera.file-manager.list",
+        value: JSON.stringify({ path: "folder" }),
+      },
     });
-    expect(expanded.data).toMatchObject({ result: { path: "folder" } });
+    expect(expanded.data).toMatchObject({
+      commandResult: { result: { path: "folder" } },
+    });
     expect(requests).toHaveLength(5);
     expect(requests.filter((item) => item.operation === "readdir")).toEqual([
       { operation: "readdir", path: "ssh://test/project/folder" },
@@ -103,23 +108,31 @@ it("built file browser passes IPC, service and registry without project probes o
     expect(notify).not.toHaveBeenCalled();
     const nested = await requestUi({
       ...request,
-      action: { id: "list", value: '{"path":"folder/nested"}' },
+      action: {
+        id: "modera.file-manager.list",
+        value: '{"path":"folder/nested"}',
+      },
     });
     expect(nested.data).toMatchObject({
-      result: {
-        path: "folder/nested",
-        entries: [{ path: "folder/nested/a.txt" }],
+      commandResult: {
+        result: {
+          path: "folder/nested",
+          entries: [{ path: "folder/nested/a.txt" }],
+        },
       },
     });
     expect(notify).not.toHaveBeenCalled();
     await requestUi({
       ...request,
-      action: { id: "list", value: '{"path":""}' },
+      action: { id: "modera.file-manager.list", value: '{"path":""}' },
     });
     expect(notify).not.toHaveBeenCalled();
     await requestUi({
       ...request,
-      action: { id: "create", value: '{"path":"new.txt","kind":"file"}' },
+      action: {
+        id: "modera.file-manager.create",
+        value: '{"path":"new.txt","kind":"file"}',
+      },
     });
     expect(notify).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith({
