@@ -63,11 +63,7 @@
   overflow: hidden;
 }
 .panel-region-right {
-  border-left: 1px solid var(--mu-line);
-  transition: width 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.panel-region-right[data-hidden] {
-  border-left-width: 0;
+  transition: width 500ms cubic-bezier(0.22, 1.12, 0.28, 1);
 }
 .panel-workspace-layout[data-resize-region="right"] .panel-region-right {
   transition-duration: 80ms;
@@ -112,7 +108,7 @@
     transparent
   );
   box-shadow: none;
-  opacity: 0;
+  opacity: 0.45;
 }
 .panel-region-resize:not(.panel-region-resize-bottom):hover::before,
 .panel-region-resize:not(.panel-region-resize-bottom):focus-visible::before,

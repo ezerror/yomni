@@ -77,6 +77,13 @@ try {
     await page.mouse.down();
   };
   await expect.poll(width).toBeGreaterThan(400);
+  expect(
+    await panel.evaluate((el) => getComputedStyle(el).borderLeftWidth),
+  ).toBe("0px");
+  await handle.hover();
+  expect(
+    await handle.evaluate((el) => getComputedStyle(el, "::before").opacity),
+  ).toBe("1");
   await start();
   await page.mouse.move(960, 200);
   await expect.poll(width).toBeGreaterThanOrEqual(325);
@@ -143,7 +150,7 @@ try {
   await expect.poll(sidebarWidth).toBeGreaterThan(250);
   expect(
     await sidebar.evaluate((el) => getComputedStyle(el).transitionDuration),
-  ).toBe("0.16s");
+  ).toBe("0.5s");
   await sidebar.evaluate((el) =>
     el.parentElement.classList.add("sidebar-collapsed"),
   );
