@@ -52,7 +52,29 @@ export class TerminalService {
     surfaces.attach({
       layout() {},
       close: (surface) => {
+        const binding = this.bindings.get(surface);
         this.detach(surface);
+        if (binding) binding.port.close?.();
+        else if (
+          surface.slot === "panel" &&
+          !("kind" in surface.request) &&
+          surface.workspacePath
+        ) {
+          // Closing before the renderer attaches must also release the allocated PTY.
+          try {
+            this.plugins
+              .bindTerminal(surface.request, {
+                sessionId: surface.request.sessionId,
+                projectId: surface.projectId,
+                workspacePath: surface.workspacePath,
+                runId: "terminal-close",
+                signal: new AbortController().signal,
+              })
+              .close?.();
+          } catch {
+            /* Not a terminal panel, or already revoked and cleaned by its scope. */
+          }
+        }
         for (const session of [...this.sessions.values()])
           if (session.owner === surface) this.closeSession(session);
       },
@@ -236,7 +258,10 @@ export class TerminalService {
     }
   }
   dispose(): void {
-    for (const surface of [...this.bindings.keys()]) this.detach(surface);
+    for (const [surface, binding] of [...this.bindings]) {
+      this.detach(surface);
+      binding.port.close?.();
+    }
     for (const session of [...this.sessions.values()])
       this.closeSession(session);
   }

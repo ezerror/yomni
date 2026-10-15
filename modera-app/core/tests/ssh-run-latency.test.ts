@@ -53,7 +53,7 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
       "process.spawn",
     ],
     [
-      "modera.terminal",
+      "pal.terminal",
       [
         "terminal_execute",
         "terminal_read",
@@ -74,7 +74,7 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
           description: id,
           inputSchema: {},
           requiredPermissions: [permission],
-          ...(owner !== "modera.terminal"
+          ...(owner !== "pal.terminal"
             ? { concurrency: "independent-read" as const }
             : {}),
         },

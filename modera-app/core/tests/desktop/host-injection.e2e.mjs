@@ -119,13 +119,13 @@ try {
     .toBe("#101a2a");
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.terminal",
+      "pal.terminal",
       null,
       true,
     );
     if (!ticket.ok) throw new Error("Failed to prepare preview plugin");
     const enabled = await window.modera.plugins.setEnabled(
-      "modera.terminal",
+      "pal.terminal",
       null,
       true,
       ticket.value.token,

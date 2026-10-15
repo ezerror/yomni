@@ -900,6 +900,7 @@ export class UiRegistry {
       signal: AbortSignal.any([context.signal, entry!.signal]),
     });
     return {
+      close: () => port.close?.(),
       snapshot: () => {
         check();
         return port.snapshot();

@@ -28,13 +28,13 @@ try {
   });
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.terminal",
+      "pal.terminal",
       null,
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
     const result = await window.modera.plugins.setEnabled(
-      "modera.terminal",
+      "pal.terminal",
       null,
       true,
       ticket.value.token,

@@ -63,7 +63,7 @@ try {
     for (const id of [
       "modera.browser",
       "modera.notifications",
-      "modera.terminal",
+      "pal.terminal",
     ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(

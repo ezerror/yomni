@@ -16,7 +16,7 @@ profiles:
       modera.interaction: { enabled: true }
       pal.file-manager: { enabled: true }
       modera.filesystem: { enabled: true }
-      modera.terminal: { enabled: true }
+      pal.terminal: { enabled: true }
       modera.search: { enabled: true }
       modera.todo: { enabled: true }
       modera.usage: { enabled: true }

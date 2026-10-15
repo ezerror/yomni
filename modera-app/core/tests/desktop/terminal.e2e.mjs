@@ -12,7 +12,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.terminal": true },
+    global: { "pal.terminal": true },
     projects: {},
   }),
 );

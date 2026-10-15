@@ -12,6 +12,11 @@ import {
 /** Name of a composition file inside each scope. */
 export const COMPOSITION_FILE = "config.yml";
 const edits = new Map<string, Promise<void>>();
+// Temporary ID migration; never applied to the authorization ledger.
+const renamedPlugins = [
+  ["modera.file-manager", "pal.file-manager"],
+  ["modera.terminal", "pal.terminal"],
+] as const;
 
 /** All settings editors share the same queue and preserve unrelated fields and comments. */
 export function editCompositionLayer(
@@ -40,18 +45,20 @@ export function editCompositionLayer(
         parseCompositionDocument(before).profiles ?? {},
       )) {
         const entries = profile.plugins;
-        if (!entries?.["modera.file-manager"]) continue;
-        const old = entries["modera.file-manager"];
-        const current = entries["pal.file-manager"];
-        document.setIn(
-          ["profiles", name, "plugins", "pal.file-manager"],
-          document.createNode({
-            ...old,
-            ...current,
-            config: { ...old.config, ...current?.config },
-          }),
-        );
-        document.deleteIn(["profiles", name, "plugins", "modera.file-manager"]);
+        for (const [legacyId, currentId] of renamedPlugins) {
+          if (!entries?.[legacyId]) continue;
+          const old = entries[legacyId];
+          const current = entries[currentId];
+          document.setIn(
+            ["profiles", name, "plugins", currentId],
+            document.createNode({
+              ...old,
+              ...current,
+              config: { ...old.config, ...current?.config },
+            }),
+          );
+          document.deleteIn(["profiles", name, "plugins", legacyId]);
+        }
       }
       await edit(document);
       parseCompositionDocument(document.toJS());
@@ -111,16 +118,18 @@ async function readLayer(
     // Remove after user composition files have migrated to the PAL identity.
     for (const profile of Object.values(document.profiles ?? {})) {
       const plugins = profile.plugins;
-      if (plugins?.["modera.file-manager"]) {
-        plugins["pal.file-manager"] = {
-          ...plugins["modera.file-manager"],
-          ...plugins["pal.file-manager"],
-          config: {
-            ...plugins["modera.file-manager"].config,
-            ...plugins["pal.file-manager"]?.config,
-          },
-        };
-        delete plugins["modera.file-manager"];
+      for (const [legacyId, currentId] of renamedPlugins) {
+        if (plugins?.[legacyId]) {
+          plugins[currentId] = {
+            ...plugins[legacyId],
+            ...plugins[currentId],
+            config: {
+              ...plugins[legacyId].config,
+              ...plugins[currentId]?.config,
+            },
+          };
+          delete plugins[legacyId];
+        }
       }
     }
     return { level, path, document };

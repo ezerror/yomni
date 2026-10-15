@@ -128,7 +128,8 @@ export async function syncBundledPlugin(directory, source) {
       return { format: 1, plugins: [] };
     });
   const replaces = (item) => item.id === manifest.id ||
-    (manifest.id === "pal.file-manager" && item.id === "modera.file-manager");
+    (manifest.id === "pal.file-manager" && item.id === "modera.file-manager") ||
+    (manifest.id === "pal.terminal" && item.id === "modera.terminal");
   const old = lock.plugins.find(replaces);
   const entry = {
     id: manifest.id,

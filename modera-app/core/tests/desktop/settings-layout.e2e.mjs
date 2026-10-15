@@ -84,7 +84,7 @@ try {
       "modera.browser",
       "modera.websearch",
       "modera.memory",
-      "modera.terminal",
+      "pal.terminal",
     ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, p, true);
       await window.modera.plugins.setEnabled(id, p, true, ticket.value.token);

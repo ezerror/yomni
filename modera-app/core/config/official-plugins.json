@@ -102,7 +102,7 @@
       "repository": "modera-ai/plugin-subagents"
     },
     {
-      "id": "modera.terminal",
+      "id": "pal.terminal",
       "directory": "terminal",
       "repository": "modera-ai/plugin-terminal"
     },

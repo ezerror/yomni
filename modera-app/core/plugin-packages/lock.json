@@ -158,18 +158,6 @@
       }
     },
     {
-      "id": "modera.terminal",
-      "version": "0.8.3",
-      "directory": "terminal",
-      "package": "modera.terminal-0.8.3-b9f70764037c.moderax",
-      "sha256": "b9f70764037cead10adfc76c63c93b4d62ee004e569f110e3ab2d5d721cb805b",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-terminal.git",
-        "commit": "d2ffd9adc59e7b59c4423288a6f1fd17770a973c",
-        "dirty": false
-      }
-    },
-    {
       "id": "modera.thoughtdag",
       "version": "0.1.0",
       "directory": "thoughtdag",
@@ -226,6 +214,18 @@
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
         "commit": "c46d62041f240ed1bba0f3799ba6bb08f1d95aa2",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.terminal",
+      "version": "0.8.3",
+      "directory": "terminal",
+      "package": "pal.terminal-0.8.3-965758f7cebe.moderax",
+      "sha256": "965758f7cebe4c0c98fccffa2d958e67a06c41f5cfce3514dc41c158df82404a",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-terminal.git",
+        "commit": "c7a2e54b64a6a1fb6009987bea51ef9d57e36509",
         "dirty": false
       }
     }

@@ -12,7 +12,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.terminal": true },
+    global: { "pal.terminal": true },
     projects: {},
   }),
 );
@@ -116,7 +116,7 @@ try {
       .then((result) => result.value);
     try {
       await window.modera.plugins.uiRequest({
-        id: "modera.terminal.result",
+        id: "pal.terminal.result",
         sessionId: conversation.id,
         locale: "zh-CN",
         toolCallId: "nonexistent",

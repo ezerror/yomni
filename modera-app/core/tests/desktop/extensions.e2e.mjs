@@ -27,7 +27,7 @@ try {
     await page.evaluate(async () => {
       const project = (await window.modera.projects.list()).activeId;
       const result = await window.modera.plugins.setEnabled(
-        "modera.terminal",
+        "pal.terminal",
         project,
         true,
       );

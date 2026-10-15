@@ -52,7 +52,7 @@ try {
   await page.evaluate(async () => {
     for (const id of [
       "modera.browser",
-      "modera.terminal",
+      "pal.terminal",
       "modera.websearch",
     ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
@@ -116,18 +116,18 @@ try {
   await navigate("终端设置");
   await selectOption("运行位置", "Windows Subsystem for Linux");
   await expect
-    .poll(async () => (await config("modera.terminal")).agentEnvironment)
+    .poll(async () => (await config("pal.terminal")).agentEnvironment)
     .toBe("wsl");
   await expect
     .poll(() => guest("document.body.innerText.includes('WSL 发行版')"))
     .toBe(true);
   await selectOption("运行位置", "Windows 原生");
   await expect
-    .poll(async () => (await config("modera.terminal")).agentEnvironment)
+    .poll(async () => (await config("pal.terminal")).agentEnvironment)
     .toBe("windows-native");
   await editInput("字号", "15");
   await expect
-    .poll(async () => (await config("modera.terminal")).fontSize)
+    .poll(async () => (await config("pal.terminal")).fontSize)
     .toBe(15);
   await capture("terminal-light");
   await navigate("代理和搜索引擎");

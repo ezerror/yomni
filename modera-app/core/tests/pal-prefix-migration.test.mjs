@@ -131,3 +131,32 @@ it("shares and cleans one SSH transport across both SDK prefixes", () => {
     globalThis[Symbol.for("modera.workspace-transport.v1")],
   ).toBeUndefined();
 });
+
+it("migrates terminal settings and disabled state without transferring authorization", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-terminal-config-"));
+  try {
+    const path = join(root, "config.yml");
+    await writeFile(
+      path,
+      JSON.stringify({
+        version: 1,
+        profiles: {
+          default: {
+            plugins: {
+              "modera.terminal": { enabled: false, config: { fontSize: 15 } },
+              "pal.terminal": { config: { fontSize: 16 } },
+            },
+          },
+        },
+      }),
+    );
+    const [layer] = await loadCompositionLayers({ global: path });
+    expect(layer.document.profiles.default.plugins).toEqual({
+      "pal.terminal": { enabled: false, config: { fontSize: 16 } },
+    });
+    await setLayerEnabled(path, "default", "pal.terminal", null);
+    expect(await readFile(path, "utf8")).not.toContain("modera.terminal");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

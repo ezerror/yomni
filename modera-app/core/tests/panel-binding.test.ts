@@ -439,3 +439,40 @@ it("propagates cancellation to old snapshot/actions and never returns their stal
   await expect(request).rejects.toThrow("revoked");
   finish({ title: "Old data", children: [] });
 });
+
+it("command/context resolve a bound directory without file permission; legacy workspace reads still require it", async () => {
+  const service = Object.create(SurfaceService.prototype);
+  const sender = {};
+  const entry = {
+    projectId: "a",
+    workspacePath: "root-a",
+    owner: "pal.terminal",
+    request: { id: "pal.terminal.panel", sessionId: "session-a" },
+  };
+  service.workspaceGuest = (_sender: unknown, requireFileRead = true) => {
+    if (requireFileRead) throw new Error("File permission required");
+    return entry;
+  };
+  service.plugins = {
+    configurationDirectory: async () => "root-a",
+    uiList: () => [
+      {
+        id: "pal.terminal.panel",
+        owner: "pal.terminal",
+        commands: ["pal.terminal.list"],
+      },
+    ],
+  };
+  service.invoke = vi.fn(async () => ({
+    view: { data: { commandResult: { terminals: [] } } },
+  }));
+  await expect(service.currentContext(sender, 0)).resolves.toMatchObject({
+    workspace: { path: "root-a" },
+  });
+  await expect(
+    service.executeCommand(sender, "pal.terminal.list", {}, 0),
+  ).resolves.toEqual({ terminals: [] });
+  await expect(service.currentWorkspace(sender, 0)).rejects.toThrow(
+    "File permission required",
+  );
+});

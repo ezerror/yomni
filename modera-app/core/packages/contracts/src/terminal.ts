@@ -38,6 +38,8 @@ export interface TerminalAttachment extends TerminalSessionInfo {
 }
 /** Backend-only port. The host validates ownership before exposing it over IPC. */
 export interface PluginTerminalPort {
+  /** Host calls only on actual surface disposal, not navigation or stream detach. */
+  close?(): void;
   snapshot(): TerminalAttachment;
   write(data: string): void;
   resize(cols: number, rows: number): void;

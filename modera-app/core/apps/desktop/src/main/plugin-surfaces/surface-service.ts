@@ -1841,7 +1841,7 @@ export class SurfaceService {
       );
     if (!descriptor?.commands?.includes(id))
       throw new Error("Command not admitted by this surface");
-    await this.currentWorkspace(sender, epoch);
+    await this.currentWorkspace(sender, epoch, false);
     const value = JSON.stringify(input);
     if (value === undefined) throw new Error("Command input must be JSON data");
     const snapshot = await this.invoke(sender, { id, value }, epoch);
@@ -1876,7 +1876,7 @@ export class SurfaceService {
   }
   async currentContext(sender: WebContents, epoch = 0) {
     const entry = this.workspaceGuest(sender, false);
-    const workspace = await this.currentWorkspace(sender, epoch);
+    const workspace = await this.currentWorkspace(sender, epoch, false);
     return {
       active: true,
       revision: entry.panelBinding?.epoch ?? 0,
@@ -2283,7 +2283,11 @@ export class SurfaceService {
       throw new Error("Workspace access unavailable");
     return entry;
   }
-  async currentWorkspace(sender: WebContents, epoch = 0) {
+  async currentWorkspace(
+    sender: WebContents,
+    epoch = 0,
+    requireFileRead = true,
+  ) {
     const entry = this.workspaceGuest(sender, false);
     const lease = entry.panelBinding?.capture(epoch);
     const operation = this.plugins.configurationDirectory(
@@ -2293,7 +2297,7 @@ export class SurfaceService {
     const path = await (lease
       ? cancellable(operation, lease.signal)
       : operation);
-    this.workspaceGuest(sender);
+    this.workspaceGuest(sender, requireFileRead);
     if (lease) entry.panelBinding!.assert(lease.epoch);
     if (entry.workspacePath !== undefined && path !== entry.workspacePath)
       throw new Error("Workspace directory changed; reopen this panel");

@@ -5,6 +5,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "plugin.hostPanel": 1,
   "frontend.commands.execute": 1,
   "frontend.context": 1,
+  "frontend.terminal.lifecycle": 1,
   "plugin.commands.callable": 1,
   "plugin.commands.dispatch": 1,
   "plugin.slots": 1,
