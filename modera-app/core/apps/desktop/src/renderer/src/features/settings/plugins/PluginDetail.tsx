@@ -7,6 +7,7 @@ import { ToolOverrides } from "./ToolOverrides";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
 import { Button, DialogNotice } from "@modera/ui";
+import { PluginFileAccess } from "./PluginFileAccess";
 
 interface Props {
   projectId: string;
@@ -117,6 +118,14 @@ export function PluginDetail({
         skills={item.skills}
         source={t(`plugins.${item.origin}`)}
       />
+      {scope === "project" && item.manifest.permissions.includes("fs.read") && (
+        <PluginFileAccess
+          key={`${item.manifest.id}:${projectId}`}
+          owner={item.manifest.id}
+          projectId={projectId}
+          canWrite={item.manifest.permissions.includes("fs.write")}
+        />
+      )}
       {!skill && (
         <ToolOverrides
           owner={item.manifest.id}

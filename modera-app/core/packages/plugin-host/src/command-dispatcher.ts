@@ -10,6 +10,7 @@ import { cancellable } from "./lifecycle";
 /** Validated, activation-owned entry; lookup is supplied by the registry. */
 export interface CommandEntry {
   readonly owner: string;
+  readonly host?: boolean;
   readonly command: PluginCommandContribution;
   readonly signal: AbortSignal;
   readonly validate: ValidateFunction | undefined;
@@ -25,6 +26,8 @@ interface CommandCall {
   readonly depth: number;
   readonly permissionBudget?: readonly PluginPermission[] | undefined;
   readonly readOnly?: boolean;
+  readonly callers?: readonly string[];
+  readonly originRequest?: PluginUiRequest;
 }
 
 /** One execution policy for surface roots and same/cross-plugin composition. */
@@ -39,6 +42,8 @@ export class CommandDispatcher {
       owner: string,
       projectId: string,
     ) => AbortSignal,
+    private readonly mayCall: (owner: string, id: string) => boolean = () =>
+      true,
   ) {}
 
   async execute(call: CommandCall): Promise<unknown> {
@@ -47,26 +52,36 @@ export class CommandDispatcher {
     const projectId = context.projectId ?? "";
     if (
       !allowed.includes(id) ||
+      !this.mayCall(caller, id) ||
       !entry?.command.run ||
       entry.signal.aborted ||
       !this.available(caller, projectId) ||
-      !this.available(entry.owner, projectId) ||
+      (!entry.host && !this.available(entry.owner, projectId)) ||
       (entry.owner !== caller && entry.command.visibility !== "public")
     ) {
       throw new Error("Command unavailable");
     }
     if (depth >= 16) throw new Error("Command nesting limit exceeded");
     const permissions = entry.command.requiredPermissions ?? [];
+    // Legacy callers keep the old resource scope; aliases do not create grants.
+    const has = (
+      granted: readonly PluginPermission[],
+      permission: PluginPermission,
+    ) =>
+      granted.includes(permission) ||
+      (permission === "fs.read" && granted.includes("workspace.read")) ||
+      (permission === "fs.write" && granted.includes("workspace.write"));
     const budget = call.permissionBudget ?? permissions;
-    if (!permissions.every((permission) => budget.includes(permission))) {
+    if (!permissions.every((permission) => has(budget, permission))) {
       throw new Error("Nested command exceeds caller permissions");
     }
     if (
       this.grantedPermissions &&
       !permissions.every(
         (permission) =>
-          this.grantedPermissions!(caller).includes(permission) &&
-          this.grantedPermissions!(entry.owner).includes(permission),
+          has(this.grantedPermissions!(caller), permission) &&
+          (entry.host ||
+            has(this.grantedPermissions!(entry.owner), permission)),
       )
     ) {
       throw new Error("Command permission unavailable");
@@ -80,7 +95,7 @@ export class CommandDispatcher {
       ...(this.scopeSignal
         ? [
             this.scopeSignal(caller, projectId),
-            this.scopeSignal(entry.owner, projectId),
+            ...(entry.host ? [] : [this.scopeSignal(entry.owner, projectId)]),
           ]
         : []),
     ]);
@@ -96,11 +111,22 @@ export class CommandDispatcher {
       Promise.resolve(
         entry.command.run(selected, {
           context: frozen,
+          ...(entry.host
+            ? {
+                callers: [...(call.callers ?? []), caller],
+                originRequest: structuredClone(call.originRequest ?? request),
+              }
+            : {}),
           request: structuredClone(targetRequest),
           commands: {
             execute: (nextId, nextInput) =>
               this.execute({
                 caller: entry.owner,
+                callers: [...(call.callers ?? []), caller],
+                originRequest:
+                  entry.owner !== caller && !entry.host
+                    ? sourceRequest
+                    : (call.originRequest ?? request),
                 id: nextId,
                 input: nextInput,
                 context: frozen,
@@ -119,7 +145,7 @@ export class CommandDispatcher {
     if (
       this.lookup(id) !== entry ||
       !this.available(caller, projectId) ||
-      !this.available(entry.owner, projectId)
+      (!entry.host && !this.available(entry.owner, projectId))
     )
       throw new Error("Command disabled");
     return structuredClone(result ?? null);

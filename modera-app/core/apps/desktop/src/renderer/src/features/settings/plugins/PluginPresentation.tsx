@@ -110,6 +110,36 @@ export function PluginInformation({
       </section>
       <section>
         <h2>{t("extensions.information")}</h2>
+        {manifest.declarations && (
+          <>
+            <h3>提供的能力</h3>
+            <ul>
+              {manifest.declarations.provides?.commands?.map((command) => (
+                <li key={command.id}>
+                  {command.title} · <code>{command.id}</code>
+                </li>
+              ))}
+              {manifest.declarations.provides?.ui?.map((ui) => (
+                <li key={ui.id}>
+                  {ui.description ?? ui.id} · {ui.slot}
+                </li>
+              ))}
+              {manifest.declarations.provides?.slots?.map((slot) => (
+                <li key={slot.id}>
+                  插槽 <code>{slot.id}</code> · {slot.kind.id}
+                </li>
+              ))}
+            </ul>
+            <h3>使用的能力</h3>
+            <ul>
+              {manifest.declarations.consumes?.commands?.map((command) => (
+                <li key={command.id}>
+                  <code>{command.id}</code> · {command.reason}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <dl className="extension-metadata">
           <dt>ID</dt>
           <dd>{manifest.id}</dd>

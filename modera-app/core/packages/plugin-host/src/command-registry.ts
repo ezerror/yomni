@@ -42,12 +42,15 @@ export class CommandRegistry {
     private readonly available: (owner: string, projectId: string) => boolean,
     grantedPermissions?: (owner: string) => readonly PluginPermission[],
     scopeSignal?: (owner: string, projectId: string) => AbortSignal,
+    private readonly mayCall: (owner: string, id: string) => boolean = () =>
+      true,
   ) {
     this.dispatcher = new CommandDispatcher(
       (id) => this.entries.get(id),
       available,
       grantedPermissions,
       scopeSignal,
+      mayCall,
     );
   }
 
@@ -55,7 +58,11 @@ export class CommandRegistry {
     owner: string,
     commands: readonly PluginCommandContribution[],
     signal: AbortSignal,
+    host = false,
   ): () => void {
+    if (host && owner !== "fs") throw new Error("Unknown host command owner");
+    if (owner === "fs" && !host)
+      throw new Error("File command namespace is reserved");
     if (owner === "host" || owner.startsWith("host."))
       throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
@@ -118,6 +125,7 @@ export class CommandRegistry {
     for (const command of definitions)
       this.entries.set(command.id, {
         owner,
+        host,
         command,
         signal: registrationSignal,
         validate: schemas.get(command),
@@ -200,7 +208,12 @@ export class CommandRegistry {
 
   bound(owner: string, id: string): PluginCommandContribution {
     const entry = this.entries.get(id);
-    if (!entry || entry.owner !== owner || !entry.command.run)
+    if (
+      !entry ||
+      (entry.owner !== owner &&
+        (!this.mayCall(owner, id) || entry.command.visibility !== "public")) ||
+      !entry.command.run
+    )
       throw new Error("Unknown surface command: " + id);
     return entry.command;
   }

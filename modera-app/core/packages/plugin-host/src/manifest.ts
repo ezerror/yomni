@@ -1,9 +1,13 @@
 import { z } from "zod";
+import { declarationsSchema } from "./declarations-schema";
+import { FILE_COMMAND_DEFINITIONS } from "@modera/contracts";
 import { configSchema } from "./config";
 import { serviceOwner } from "./service-registry";
 import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
 
 const permissionSchema = z.enum([
+  "fs.read",
+  "fs.write",
   "desktop.windows",
   "host.inject",
   "prompts.read",
@@ -57,6 +61,7 @@ const themePalette = z
   })
   .strict();
 const manifestSchema = z.object({
+  declarations: declarationsSchema.optional(),
   workspaceTargets: z
     .array(z.enum(["local", "ssh"]))
     .min(1)
@@ -139,6 +144,7 @@ const manifestSchema = z.object({
     .array(
       z.enum([
         "commands",
+        "permissions",
         "kinds",
         "slots",
         "slotContributions",
@@ -360,7 +366,7 @@ const manifestSchema = z.object({
     .object({ frontend: z.string().min(1).max(100) })
     .strict()
     .optional(),
-  permissions: z.array(permissionSchema),
+  permissions: z.array(z.string().min(1).max(120)).default([]),
   dependencies: z
     .array(
       z.object({
@@ -427,7 +433,60 @@ export function parsePluginManifest(input: unknown): PluginManifest {
         .join("、")}。`,
     );
   }
-  const parsed = result.data as PluginManifest;
+  let parsed = result.data as PluginManifest;
+  const ownPermissionIds = new Set(
+    (parsed.declarations?.provides?.permissions ?? []).map((p) => p.id),
+  );
+  for (const permission of parsed.permissions)
+    if (
+      !permissionSchema.safeParse(permission).success &&
+      !ownPermissionIds.has(permission)
+    )
+      throw new Error("插件与当前 Modera 不兼容：不支持权限 " + permission);
+  if (parsed.declarations) {
+    const own = parsed.declarations.provides;
+    const ids = new Set((own?.permissions ?? []).map((p) => p.id));
+    if (ids.size !== (own?.permissions?.length ?? 0))
+      throw new Error("Duplicate permission declaration");
+    for (const id of ids)
+      if (!id.startsWith(parsed.id + "."))
+        throw new Error("Permission namespace is not owned by plugin");
+    const requested = (own?.commands ?? []).flatMap(
+      (c) => c.requiredPermissions ?? [],
+    );
+    for (const permission of requested)
+      if (
+        !permissionSchema.safeParse(permission).success &&
+        !ids.has(permission)
+      )
+        throw new Error("Unknown declared permission: " + permission);
+    const external = (parsed.declarations.consumes?.commands ?? []).flatMap(
+      (c) =>
+        FILE_COMMAND_DEFINITIONS.find((d) => d.id === c.id)
+          ?.requiredPermissions ?? [],
+    );
+    const categories: NonNullable<PluginManifest["contributions"]>[number][] =
+      [];
+    if (own?.commands?.length) categories.push("commands");
+    if (own?.permissions?.length) categories.push("permissions");
+    if (own?.slots?.length) categories.push("slots");
+    if (own?.kinds?.length) categories.push("kinds");
+    if (parsed.declarations.consumes?.slots?.length)
+      categories.push("slotContributions");
+    const uiSlots = (own?.ui ?? []).map(
+      (ui) => manifestSchema.shape.extensions.parse([ui.slot])![0]!,
+    );
+    parsed = {
+      ...parsed,
+      permissions: [
+        ...new Set([...parsed.permissions, ...requested, ...external]),
+      ],
+      contributions: [
+        ...new Set([...(parsed.contributions ?? []), ...categories]),
+      ],
+      extensions: [...new Set([...(parsed.extensions ?? []), ...uiSlots])],
+    };
+  }
   if (parsed.lightweight) {
     if (!Object.hasOwn(parsed.frontends ?? {}, parsed.lightweight.frontend))
       throw new Error("Lightweight panel frontend must be declared");

@@ -288,6 +288,18 @@ const api: DesktopApi = {
     close: (id) => ipcRenderer.invoke("surfaces:close", id),
   },
   plugins: {
+    fileAccess: {
+      list: (owner, projectId) =>
+        ipcRenderer.invoke("plugins:file-access:list", { owner, projectId }),
+      choose: (owner, projectId, write) =>
+        ipcRenderer.invoke("plugins:file-access:choose", {
+          owner,
+          projectId,
+          write,
+        }),
+      remove: (owner, id) =>
+        ipcRenderer.invoke("plugins:file-access:remove", { owner, id }),
+    },
     market: {
       installationProgress: () =>
         ipcRenderer.invoke("plugins:market:installation-progress"),

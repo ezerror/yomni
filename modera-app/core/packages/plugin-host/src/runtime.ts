@@ -8,6 +8,8 @@ import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
 import { ComposerRegistry } from "./composer-registry";
 import { CommandRegistry } from "./command-registry";
+import { PermissionRegistry } from "./permission-registry";
+import { validateDeclarations } from "./declarations";
 import { SlotRegistry } from "./slots/slot-registry";
 import { SlotInstanceService } from "./slots/slot-instance-service";
 import { OpenerRegistry } from "./opener-registry";
@@ -76,6 +78,7 @@ const hostContextKeys = new Set([
   "runBackground",
 ]);
 const hostContributionKeys = new Set([
+  "permissions",
   "kinds",
   "slots",
   "slotContributions",
@@ -184,6 +187,7 @@ export class PluginRuntime {
   }
   private readonly entries = new Map<string, PluginRuntimeEntry>();
   readonly translations = new TranslationRegistry();
+  readonly permissions = new PermissionRegistry();
   readonly ui: UiRegistry;
   readonly composer = new ComposerRegistry((id, projectId) =>
     this.available(id, projectId),
@@ -192,6 +196,14 @@ export class PluginRuntime {
     (id, projectId) => this.available(id, projectId),
     (id) => this.entries.get(id)?.source.manifest.permissions ?? [],
     (id, projectId) => this.scopeSignal(id, projectId || undefined),
+    (owner, id) => {
+      const manifest = this.entries.get(owner)?.source.manifest;
+      return (
+        !manifest?.declarations ||
+        id.startsWith(owner + ".") ||
+        !!manifest.declarations.consumes?.commands?.some((c) => c.id === id)
+      );
+    },
   );
   readonly slots = new SlotRegistry((owner, projectId) =>
     this.available(owner, projectId),
@@ -256,7 +268,11 @@ export class PluginRuntime {
         owned.add(key);
       }
     }
-    this.ui = new UiRegistry((id, project) => this.available(id, project));
+    this.ui = new UiRegistry(
+      (id, project) => this.available(id, project),
+      (owner, id, input, context, request) =>
+        this.commands.executeBound(owner, id, input, context, request, [id]),
+    );
     this.openers = new OpenerRegistry((id, project) =>
       this.available(id, project),
     );
@@ -277,6 +293,17 @@ export class PluginRuntime {
   }
 
   add(source: PluginSource): void {
+    if (source.manifest.id === "fs" || source.manifest.id === "host")
+      throw new Error("Reserved host owner");
+    const original = source;
+    source = {
+      ...source,
+      manifest: structuredClone(source.manifest),
+      load: () => original.load(),
+      ...(original.readFrontend
+        ? { readFrontend: original.readFrontend.bind(original) }
+        : {}),
+    };
     if (this.entries.has(source.manifest.id))
       throw new Error("Duplicate plugin: " + source.manifest.id);
     const entry: PluginRuntimeEntry = {
@@ -711,6 +738,7 @@ export class PluginRuntime {
             "Unsupported contribution; host extension required: " + key,
           );
       validateContributionDeclarations(entry.source.manifest, contributions);
+      validateDeclarations(entry.source.manifest, contributions);
       for (const extension of this.extensions)
         extension.activate?.(entry, contributions);
       if (contributions?.settings) {
@@ -800,6 +828,10 @@ export class PluginRuntime {
             entry.source.manifest.permissions,
             controller.signal,
           ),
+        );
+      if (contributions?.permissions?.length)
+        entry.disposers.push(
+          this.permissions.define(id, contributions.permissions),
         );
       for (const command of contributions?.commands ?? [])
         if (
@@ -917,17 +949,21 @@ export class PluginRuntime {
                     },
                   }
                 : {}),
-              render: (request, context) =>
+              render: (request, context, execution) =>
                 outputs.has(request)
                   ? Promise.resolve({
                       title: ui.launcher?.title ?? ui.id,
                       data: { commandResult: outputs.get(request) },
                       children: [],
                     })
-                  : ui.render(request, {
-                      ...context,
-                      ...this.uiContextData(context),
-                    }),
+                  : ui.render(
+                      request,
+                      {
+                        ...context,
+                        ...this.uiContextData(context),
+                      },
+                      execution,
+                    ),
               ...(ui.act
                 ? {
                     act: (action, context, request) =>

@@ -1833,7 +1833,7 @@ export class SurfaceService {
     input: unknown,
     epoch: number,
   ): Promise<unknown> {
-    const entry = this.workspaceGuest(sender);
+    const entry = this.workspaceGuest(sender, false);
     const descriptor = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
       .find(
@@ -1852,7 +1852,7 @@ export class SurfaceService {
     input: import("@modera/contracts").PluginSlotRequest,
     epoch: number,
   ): Promise<unknown> {
-    const entry = this.workspaceGuest(sender);
+    const entry = this.workspaceGuest(sender, false);
     const lease = entry.panelBinding?.capture(epoch);
     const request = { ...entry.request };
     if ("kind" in request) throw new Error("Slot unavailable");
@@ -1875,7 +1875,7 @@ export class SurfaceService {
     return result;
   }
   async currentContext(sender: WebContents, epoch = 0) {
-    const entry = this.workspaceGuest(sender);
+    const entry = this.workspaceGuest(sender, false);
     const workspace = await this.currentWorkspace(sender, epoch);
     return {
       active: true,
@@ -1886,7 +1886,7 @@ export class SurfaceService {
     };
   }
   retainContext(sender: WebContents, retained: boolean): void {
-    const entry = this.workspaceGuest(sender);
+    const entry = this.workspaceGuest(sender, false);
     entry.retained = retained;
   }
   pong(sender: WebContents): void {
@@ -2262,7 +2262,7 @@ export class SurfaceService {
       release();
     }
   }
-  private workspaceGuest(sender: WebContents): Surface {
+  private workspaceGuest(sender: WebContents, requireFileRead = true): Surface {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
@@ -2272,7 +2272,8 @@ export class SurfaceService {
       "kind" in entry.request ||
       entry.parent.isDestroyed() ||
       sender.isDestroyed() ||
-      !this.plugins.canReadWorkspace(entry.owner, entry.projectId) ||
+      (requireFileRead &&
+        !this.plugins.canReadWorkspace(entry.owner, entry.projectId)) ||
       !this.plugins
         .uiList(entry.projectId, entry.request.sessionId)
         .some(
@@ -2283,7 +2284,7 @@ export class SurfaceService {
     return entry;
   }
   async currentWorkspace(sender: WebContents, epoch = 0) {
-    const entry = this.workspaceGuest(sender);
+    const entry = this.workspaceGuest(sender, false);
     const lease = entry.panelBinding?.capture(epoch);
     const operation = this.plugins.configurationDirectory(
       entry.projectId,

@@ -1,0 +1,97 @@
+import type { PluginCommandExecution } from "@modera/contracts";
+import * as fs from "@modera/plugin-sdk/workspace-fs";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  isRemotePath,
+  join,
+  relative,
+  resolve,
+} from "@modera/plugin-sdk/workspace-path";
+import type { FileGrantStore } from "./file-grant-store";
+const within = (root: string, path: string) => {
+  if (isRemotePath(root) !== isRemotePath(path)) return false;
+  try {
+    const rel = relative(root, path);
+    return (
+      !rel ||
+      (!isAbsolute(rel) &&
+        rel !== ".." &&
+        !rel.startsWith("../") &&
+        !rel.startsWith("..\\"))
+    );
+  } catch {
+    return false;
+  }
+};
+
+/** Resolve actual targets and intersect the authorities of a file call chain. */
+export class FileAccessPolicy {
+  constructor(private readonly grants: FileGrantStore) {}
+  async authorize(
+    path: string,
+    write: boolean,
+    execution: PluginCommandExecution,
+  ): Promise<string> {
+    const context = execution.context;
+    let target =
+      isAbsolute(path) || isRemotePath(path)
+        ? path
+        : context.workspacePath
+          ? resolve(context.workspacePath, path)
+          : undefined;
+    if (!target)
+      throw new Error("Relative file path requires a bound directory");
+    // New files are checked against their real parent. Existing symlinks are resolved.
+    try {
+      target = await fs.realpath(target);
+    } catch (error) {
+      if (!write || (error as NodeJS.ErrnoException).code !== "ENOENT")
+        throw error;
+      target = join(await fs.realpath(dirname(target)), basename(target));
+    }
+    const defaultRoot = context.workspacePath
+      ? await fs.realpath(context.workspacePath)
+      : undefined;
+    let reference: string | undefined;
+    if (!write && execution.originRequest?.resource) {
+      try {
+        const raw = JSON.parse(execution.originRequest.resource).path;
+        if (typeof raw === "string") {
+          let path = raw;
+          if (path.startsWith("file://"))
+            path = decodeURIComponent(new URL(path).pathname).replace(
+              /^\/([a-zA-Z]:\/)/,
+              "$1",
+            );
+          reference = await fs.realpath(
+            isAbsolute(path) || isRemotePath(path)
+              ? path
+              : defaultRoot
+                ? resolve(defaultRoot, path)
+                : path,
+          );
+        }
+      } catch {
+        /* A malformed resource never grants access. */
+      }
+    }
+    for (const owner of [...new Set(execution.callers ?? [])]) {
+      const granted =
+        !!(defaultRoot && within(defaultRoot, target)) ||
+        this.grants
+          .list(owner, context.projectId ?? "")
+          .some((g) => (!write || g.write) && within(g.path, target)) ||
+        (!write && !!reference && within(reference, target));
+      if (!granted)
+        throw new Error(
+          `PermissionDenied: ${write ? "fs.write" : "fs.read"}: ${target}`,
+        );
+    }
+    if (!execution.callers?.length)
+      throw new Error("File command requires a host-bound caller");
+    context.signal.throwIfAborted();
+    return target;
+  }
+}

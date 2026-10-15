@@ -368,6 +368,13 @@ export class UiRegistry {
   >();
   constructor(
     private available: (owner: string, project?: string) => boolean,
+    private readonly executeCommand?: (
+      owner: string,
+      id: string,
+      input: unknown,
+      context: ToolContext,
+      request: PluginUiRequest,
+    ) => Promise<unknown>,
   ) {}
   register(
     owner: string,
@@ -1179,7 +1186,26 @@ export class UiRegistry {
       );
     }
     const view = await cancellable(
-      entry.contribution.render(request, current),
+      entry.contribution.render(
+        request,
+        current,
+        this.executeCommand
+          ? {
+              context: current,
+              request,
+              commands: {
+                execute: (id, input) =>
+                  this.executeCommand!(
+                    entry.owner,
+                    id,
+                    input,
+                    current,
+                    request,
+                  ),
+              },
+            }
+          : undefined,
+      ),
       signal,
     );
     if (

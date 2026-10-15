@@ -92,6 +92,14 @@ export interface DesktopApi {
   };
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
   readonly plugins: {
+    readonly fileAccess: {
+      list(
+        owner: string,
+        projectId: string,
+      ): Promise<readonly { id: string; path: string; write: boolean }[]>;
+      choose(owner: string, projectId: string, write: boolean): Promise<void>;
+      remove(owner: string, id: string): Promise<void>;
+    };
     readonly market: import("./plugin-market").PluginMarketApi;
     readonly revisions: {
       prepare(input: {

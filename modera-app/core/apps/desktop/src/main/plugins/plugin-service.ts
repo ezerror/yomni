@@ -47,6 +47,7 @@ import {
   configurationScopeKey,
 } from "./plugin-config-store";
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
+import { FileCommandService } from "./files/file-command-service";
 import { COMPOSITION_FILE, setLayerEnabled } from "./composition-store";
 import {
   isWorkspaceDisconnected,
@@ -119,6 +120,28 @@ export interface PluginServiceOptions {
 }
 
 export class PluginService {
+  private fileCommands?: FileCommandService;
+  fileAccessList(owner: string, projectId: string) {
+    return this.fileCommands?.list(owner, projectId) ?? [];
+  }
+  async fileAccessAdd(
+    owner: string,
+    projectId: string,
+    path: string,
+    write: boolean,
+  ) {
+    const source = this.sources.get(owner);
+    if (
+      !source ||
+      !this.isGranted(owner, source) ||
+      !source.manifest.permissions.includes(write ? "fs.write" : "fs.read")
+    )
+      throw new Error("Plugin file permission unavailable");
+    await this.fileCommands!.add(owner, projectId, path, write);
+  }
+  async fileAccessRemove(owner: string, id: string) {
+    await this.fileCommands!.remove(owner, id);
+  }
   configurationReady?: () => Promise<void>;
   desktopWindows?: import("../desktop-windows/desktop-window-service").DesktopWindowService;
   notifications?: import("../notifications/notification-service").NotificationService;
@@ -512,8 +535,9 @@ export class PluginService {
     return (
       !!this.sources
         .get(owner)
-        ?.manifest.permissions.includes("workspace.read") &&
-      this.runtime.available(owner, projectId)
+        ?.manifest.permissions.some(
+          (p) => p === "workspace.read" || p === "fs.read",
+        ) && this.runtime.available(owner, projectId)
     );
   }
   canDelegate(owner: string, projectId: string): boolean {
@@ -890,6 +914,15 @@ export class PluginService {
     };
   }
   async initialize(beforeActivate?: () => Promise<void>): Promise<void> {
+    this.fileCommands = new FileCommandService(
+      join(dirname(this.file), "plugin-file-grants.json"),
+      (owner) => {
+        const source = this.sources.get(owner);
+        return source && manifestFingerprint(source.manifest);
+      },
+    );
+    await this.fileCommands.initialize();
+    this.fileCommands.register(this.runtime);
     await this.config.initialize();
     await this.grants.initialize();
     this.prefs = await readJson(this.file, { installed: [] });

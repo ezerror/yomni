@@ -12,7 +12,11 @@ export function lightweightModule(manifest: PluginManifest): PluginModule {
           scope: "project",
           frontend: manifest.lightweight!.frontend,
           launcher: { title: manifest.name, icon: "box" },
-          requiredPermissions: [],
+          requiredPermissions: manifest.declarations?.consumes?.commands?.length
+            ? manifest.permissions
+            : [],
+          commands:
+            manifest.declarations?.consumes?.commands?.map((c) => c.id) ?? [],
           render: async () => ({ title: manifest.name, children: [] }),
         },
       ],

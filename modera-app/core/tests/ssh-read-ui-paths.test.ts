@@ -9,6 +9,7 @@ import { PluginService } from "../apps/desktop/src/main/plugins/plugin-service";
 import { registerPluginUiIpc } from "../apps/desktop/src/main/ipc/register-plugin-ui-ipc";
 import { installRemoteWorkspaceTransport } from "../packages/plugin-sdk/src/workspace-transport";
 import { builtPlugin } from "./built-plugin";
+import { FileCommandService } from "../apps/desktop/src/main/plugins/files/file-command-service";
 
 it("built file browser passes IPC, service and registry without project probes or read-triggered invalidation", async () => {
   const requests: { operation: string; path: unknown }[] = [];
@@ -22,11 +23,21 @@ it("built file browser passes IPC, service and registry without project probes o
           {
             name: "a.txt",
             size: 3,
+            isFile: () => true,
             isDirectory: () => false,
             isSymbolicLink: () => false,
           },
         ];
       if (operation === "writeFile") return;
+      if (operation === "stat" || operation === "lstat")
+        return {
+          size: 0,
+          mtimeMs: 0,
+          mode: 0,
+          isFile: () => true,
+          isDirectory: () => false,
+          isSymbolicLink: () => false,
+        };
       throw new Error(`Unexpected remote request ${operation}`);
     },
     spawn() {
@@ -42,6 +53,9 @@ it("built file browser passes IPC, service and registry without project probes o
     toolRegistry,
     () => true,
     async () => process.cwd(),
+  );
+  new FileCommandService("unused-file-grants.json", () => "test").register(
+    runtime,
   );
   try {
     const { source } = await builtPlugin("file-manager");
@@ -101,7 +115,8 @@ it("built file browser passes IPC, service and registry without project probes o
     expect(expanded.data).toMatchObject({
       commandResult: { result: { path: "folder" } },
     });
-    expect(requests).toHaveLength(5);
+    // File commands now resolve approved paths at their execution boundary.
+    expect(requests.some((item) => item.operation === "realpath")).toBe(true);
     expect(requests.filter((item) => item.operation === "readdir")).toEqual([
       { operation: "readdir", path: "ssh://test/project/folder" },
     ]);

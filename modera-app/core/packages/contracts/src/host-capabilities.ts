@@ -8,6 +8,10 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "plugin.commands.callable": 1,
   "plugin.commands.dispatch": 1,
   "plugin.slots": 1,
+  "plugin.declarations": 1,
+  "plugin.files.commands": 1,
+  "permission.fs.read": 1,
+  "permission.fs.write": 1,
   "permission.desktop.windows": 1,
   "context.desktopWindows": 1,
   "context.desktopWindows.open": 1,
@@ -112,7 +116,18 @@ export function requiredHostCapabilities(
   const result: Record<string, number> = { "plugin.api": manifest.apiVersion };
   if (manifest.lightweight) result["plugin.lightweight"] = 1;
   for (const name of manifest.extensions ?? []) result[`extension.${name}`] = 1;
-  for (const name of manifest.permissions) result[`permission.${name}`] = 1;
+  const ownPermissions = new Set(
+    manifest.declarations?.provides?.permissions?.map((p) => p.id) ?? [],
+  );
+  if (manifest.declarations) result["plugin.declarations"] = 1;
+  if (
+    manifest.declarations?.consumes?.commands?.some(
+      (c) => c.id === "fs.read" || c.id === "fs.write",
+    )
+  )
+    result["plugin.files.commands"] = 1;
+  for (const name of manifest.permissions)
+    if (!ownPermissions.has(name)) result[`permission.${name}`] = 1;
   for (const [name, version] of Object.entries(manifest.requiresHost ?? {}))
     result[name] = Math.max(result[name] ?? 0, version);
   return result;

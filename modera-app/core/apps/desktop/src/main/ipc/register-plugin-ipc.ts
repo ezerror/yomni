@@ -345,6 +345,38 @@ export function registerPluginIpc(
   );
   const project = (input: unknown) =>
     projects.get(z.string().min(1).max(80).parse(input)).id;
+  const fileScopeSchema = z
+    .object({ owner: idSchema, projectId: z.string().min(1).max(80) })
+    .strict();
+  ipcMain.handle("plugins:file-access:list", (_event, input: unknown) => {
+    const scope = fileScopeSchema.parse(input);
+    return plugins.fileAccessList(scope.owner, project(scope.projectId));
+  });
+  ipcMain.handle(
+    "plugins:file-access:choose",
+    async (_event, input: unknown) => {
+      const scope = fileScopeSchema.extend({ write: z.boolean() }).parse(input);
+      const projectId = project(scope.projectId);
+      const selected = await dialog.showOpenDialog({
+        title: `${scope.owner}：授权${scope.write ? "读取和修改" : "只读"}此目录及子目录（当前项目）`,
+        properties: ["openDirectory"],
+      });
+      if (!selected.canceled && selected.filePaths[0])
+        await plugins.fileAccessAdd(
+          scope.owner,
+          projectId,
+          selected.filePaths[0],
+          scope.write,
+        );
+    },
+  );
+  ipcMain.handle("plugins:file-access:remove", (_event, input: unknown) => {
+    const scope = z
+      .object({ owner: idSchema, id: z.string().uuid() })
+      .strict()
+      .parse(input);
+    return plugins.fileAccessRemove(scope.owner, scope.id);
+  });
   ipcMain.handle("plugins:list", (_event, input: unknown) => {
     if (input === null) return plugins.listFresh("");
     if (typeof input === "string") return plugins.listFresh(project(input));

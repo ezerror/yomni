@@ -349,7 +349,11 @@ export interface PluginUiContribution extends Omit<
     request: PluginUiRequest,
     context: ToolContext,
   ): import("./terminal").PluginTerminalPort;
-  render(request: PluginUiRequest, context: ToolContext): Promise<PluginUiView>;
+  render(
+    request: PluginUiRequest,
+    context: ToolContext,
+    execution?: import("./plugins").PluginCommandExecution,
+  ): Promise<PluginUiView>;
   act?(
     action: { id: string; value?: string },
     context: ToolContext,

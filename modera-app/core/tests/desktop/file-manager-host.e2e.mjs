@@ -162,6 +162,36 @@ await writeFile(
 `,
 );
 const require = createRequire(import.meta.url);
+await mkdir(join(data, "plugins/fs-preview/ui"), { recursive: true });
+await writeFile(
+  join(data, "plugins/fs-preview/plugin.json"),
+  JSON.stringify({
+    apiVersion: 1,
+    id: "example.fs-preview",
+    name: "文件授权预览",
+    version: "1.0.0",
+    lightweight: { frontend: "main" },
+    frontends: { main: { root: "ui", entry: "index.html" } },
+    extensions: ["ui.panel"],
+    declarations: {
+      provides: { ui: [{ id: "example.fs-preview.panel", slot: "ui.panel" }] },
+      consumes: {
+        commands: [
+          { id: "fs.read", reason: "预览授权文件" },
+          { id: "fs.write", reason: "保存授权文件" },
+        ],
+      },
+    },
+  }),
+);
+await writeFile(
+  join(data, "plugins/fs-preview/ui/index.html"),
+  '<!doctype html><html><body><output id="fs-status">loading</output><script src="./panel.js"></script></body></html>',
+);
+await writeFile(
+  join(data, "plugins/fs-preview/ui/panel.js"),
+  'window.readFs=(input)=>window.moderaPlugin.commands.execute("fs.read",input);window.writeFs=(input)=>window.moderaPlugin.commands.execute("fs.write",input);window.moderaPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
+);
 const reactExports = Object.keys(require("react")).filter(
   (key) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) && key !== "default",
 );
@@ -268,6 +298,7 @@ try {
       "modera.filesystem",
       "example.review-fixture",
       "example.slot-demo",
+      "example.fs-preview",
     ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       await window.modera.plugins.setEnabled(
@@ -559,8 +590,92 @@ try {
     }
   });
   await expect.poll(guestStatus).toBe("isolated:A");
+  await app.evaluate(
+    ({ BrowserWindow }, sessionId) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().endsWith("/renderer/index.html"))
+        .webContents.send("surfaces:open-panel", {
+          id: "example.fs-preview.panel",
+          sessionId,
+          title: "文件授权预览",
+        }),
+    records[0].id,
+  );
+  const fsGuest = (expression) =>
+    app.evaluate(async ({ webContents }, expression) => {
+      for (const guest of webContents
+        .getAllWebContents()
+        .filter((w) => w.getURL().startsWith("df-plugin-ui://"))) {
+        if (
+          await guest
+            .executeJavaScript('!!document.querySelector("#fs-status")')
+            .catch(() => false)
+        )
+          return guest.executeJavaScript(expression);
+      }
+      return "missing";
+    }, expression);
+  await expect
+    .poll(() => fsGuest('document.querySelector("#fs-status")?.textContent'))
+    .toBe("ready");
+  expect((await fsGuest('window.readFs({path:"same.txt"})')).content).toBe("A");
+  const outside = join(data, "second", "same.txt");
+  expect(
+    await fsGuest(
+      `window.readFs({path:${JSON.stringify(outside)}}).then(()=>"unexpected",e=>String(e))`,
+    ),
+  ).toContain("PermissionDenied");
+  await app.evaluate(
+    ({ dialog }, directory) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [directory],
+      });
+    },
+    join(data, "second"),
+  );
+  await page.evaluate(() =>
+    window.modera.plugins.fileAccess.choose(
+      "example.fs-preview",
+      "default",
+      false,
+    ),
+  );
+  expect(
+    (await fsGuest(`window.readFs({path:${JSON.stringify(outside)}})`)).content,
+  ).toBe("B");
+  expect(
+    await fsGuest(
+      `window.writeFs({operation:"create",path:${JSON.stringify(join(data, "second", "granted.txt"))}}).then(()=>"unexpected",e=>String(e))`,
+    ),
+  ).toContain("PermissionDenied");
+  await page.evaluate(() =>
+    window.modera.plugins.fileAccess.choose(
+      "example.fs-preview",
+      "default",
+      true,
+    ),
+  );
+  await fsGuest(
+    `window.writeFs({operation:"create",path:${JSON.stringify(join(data, "second", "granted.txt"))}})`,
+  );
+  await page.evaluate(async () => {
+    for (const grant of await window.modera.plugins.fileAccess.list(
+      "example.fs-preview",
+      "default",
+    ))
+      await window.modera.plugins.fileAccess.remove(
+        "example.fs-preview",
+        grant.id,
+      );
+  });
+  expect(
+    await fsGuest(
+      `window.readFs({path:${JSON.stringify(outside)}}).then(()=>"unexpected",e=>String(e))`,
+    ),
+  ).toContain("PermissionDenied");
   console.log(
-    "Unified slots: file menu pagination, cross-plugin commands, directory references, editing state, UI component isolation and legacy-page data slots passed.",
+    "File commands: file manager editing, references, themes, cross-plugin menus, lightweight reads, external read/write grants and revocation passed.",
   );
 } catch (error) {
   console.error(hostLogs);
@@ -573,8 +688,14 @@ try {
     await failedPage
       .screenshot({ path: "artifacts/desktop/file-manager-host/failed.png" })
       .catch(() => {});
+  if (failedPage) console.error(await failedPage.locator("body").innerText());
   if (app)
-    console.error(await (await app.firstWindow()).locator("body").innerText());
+    console.error(
+      "GUEST URLS",
+      await app.evaluate(({ webContents }) =>
+        webContents.getAllWebContents().map((w) => w.getURL()),
+      ),
+    );
   throw error;
 } finally {
   await app?.close();

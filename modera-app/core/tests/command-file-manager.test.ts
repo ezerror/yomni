@@ -1,3 +1,6 @@
+import { FileCommandService } from "../apps/desktop/src/main/plugins/files/file-command-service";
+import { PermissionRegistry } from "../packages/plugin-host/src/permission-registry";
+import type { PluginRuntime } from "../packages/plugin-host/src/runtime";
 import { expect, it } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,6 +36,15 @@ it("preserves file-manager resource previews but never reapplies them to a cross
     } as Parameters<PluginModule["activate"]>[0]);
     if (!contributions?.commands) throw new Error("Missing file commands");
     const registry = new CommandRegistry(() => true);
+    const files = new FileCommandService(
+      join(root, "grants.json"),
+      () => "test",
+    );
+    await files.initialize();
+    files.register({
+      commands: registry,
+      permissions: new PermissionRegistry(),
+    } as PluginRuntime);
     registry.register(
       "modera.file-manager",
       contributions.commands,
@@ -110,6 +122,21 @@ it("preserves file-manager resource previews but never reapplies them to a cross
       await panel.render(
         { ...request, resource: JSON.stringify({ path: outside }) },
         { ...context, workspacePath: join(root, "nested") },
+        {
+          context: { ...context, workspacePath: join(root, "nested") },
+          request: { ...request, resource: JSON.stringify({ path: outside }) },
+          commands: {
+            execute: (id, input) =>
+              registry.executeBound(
+                "modera.file-manager",
+                id,
+                input,
+                { ...context, workspacePath: join(root, "nested") },
+                { ...request, resource: JSON.stringify({ path: outside }) },
+                [id],
+              ),
+          },
+        },
       ),
     ).toMatchObject({
       data: { resourceFile: { content: "outside preview", external: true } },

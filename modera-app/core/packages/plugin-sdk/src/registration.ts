@@ -7,6 +7,7 @@ import type {
   PluginKindDefinition,
   PluginSlotDefinition,
   PluginSlotContribution,
+  PluginPermissionDefinition,
 } from "@modera/contracts";
 
 /** A callable command uses the same contract in registration and host dispatch. */
@@ -23,6 +24,9 @@ export type RegisteredCommand = Pick<
 
 export interface PluginRegistration {
   readonly context: PluginContext;
+  readonly permissions: {
+    define(permission: PluginPermissionDefinition): void;
+  };
   readonly commands: { register(command: RegisteredCommand): void };
   readonly kinds: { define(kind: PluginKindDefinition): void };
   readonly slots: {
@@ -45,6 +49,7 @@ export function definePlugin(
   return {
     async activate(context) {
       const commands: PluginCommandContribution[] = [];
+      const permissions: PluginPermissionDefinition[] = [];
       const ui: PluginUiContribution[] = [];
       const kinds: PluginKindDefinition[] = [];
       const slots: PluginSlotDefinition[] = [];
@@ -57,6 +62,12 @@ export function definePlugin(
       try {
         await setup({
           context,
+          permissions: {
+            define(permission) {
+              check();
+              permissions.push(permission);
+            },
+          },
           commands: {
             register(command) {
               check();
@@ -96,6 +107,7 @@ export function definePlugin(
         collecting = false;
       }
       return {
+        permissions,
         commands,
         ui,
         kinds,

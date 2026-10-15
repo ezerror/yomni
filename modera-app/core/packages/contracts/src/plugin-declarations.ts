@@ -1,0 +1,84 @@
+import type { PluginCommandContribution, PluginPermission } from "./plugins";
+import type {
+  PluginKindDefinition,
+  PluginSlotContribution,
+  PluginSlotDefinition,
+} from "./plugin-slots";
+
+export interface PluginPermissionDefinition {
+  readonly id: PluginPermission;
+  readonly title: string;
+  readonly description: string;
+  readonly scope: "filesystem" | "project" | "global";
+}
+export type PluginCommandDeclaration = Omit<
+  PluginCommandContribution,
+  "run" | "execute"
+>;
+export interface PluginDeclarations {
+  readonly provides?: {
+    readonly permissions?: readonly PluginPermissionDefinition[];
+    readonly commands?: readonly PluginCommandDeclaration[];
+    readonly slots?: readonly PluginSlotDefinition[];
+    readonly kinds?: readonly PluginKindDefinition[];
+    readonly ui?: readonly {
+      readonly id: string;
+      readonly slot: string;
+      readonly description?: string;
+    }[];
+  };
+  readonly consumes?: {
+    readonly commands?: readonly {
+      readonly id: string;
+      readonly reason: string;
+      readonly optional?: boolean;
+    }[];
+    readonly slots?: readonly PluginSlotContribution[];
+  };
+}
+
+/** Shared by installation summaries and host registration, never by plugin handlers. */
+export const FILE_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
+  [
+    {
+      id: "fs.read",
+      title: "读取文件",
+      description: "读取批准的文件或目录",
+      scope: "filesystem",
+    },
+    {
+      id: "fs.write",
+      title: "修改文件",
+      description: "在批准范围创建、保存、重命名和删除",
+      scope: "filesystem",
+    },
+  ];
+export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
+  "read",
+  "write",
+].map((operation) => ({
+  id: `fs.${operation}`,
+  title: operation === "read" ? "读取文件" : "修改文件",
+  visibility: "public" as const,
+  readOnly: operation === "read",
+  requiredPermissions: [`fs.${operation}` as PluginPermission],
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      operation: {
+        type: "string",
+        enum:
+          operation === "read"
+            ? ["read", "stat", "lstat", "realpath", "list", "readVersion"]
+            : ["save", "create", "mkdir", "rename", "remove", "writeVersion"],
+      },
+      path: { type: "string", minLength: 1, maxLength: 4096 },
+      target: { type: "string", minLength: 1, maxLength: 4096 },
+      content: { type: "string", maxLength: 2000000 },
+      encoding: { type: "string", enum: ["utf8", "base64"] },
+      expectedVersion: {},
+    },
+    required: ["path"],
+  },
+}));

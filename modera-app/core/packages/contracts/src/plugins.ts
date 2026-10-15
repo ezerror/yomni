@@ -5,6 +5,9 @@ import type {
 export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
+  | "fs.read"
+  | "fs.write"
+  | (string & {})
   | "desktop.windows"
   | "host.inject"
   | "prompts.read"
@@ -33,6 +36,7 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  readonly declarations?: import("./plugin-declarations").PluginDeclarations;
   /** Declarative isolated panel; no backend entry or build is needed. */
   readonly lightweight?: { readonly frontend: string };
   /** Required for project file/process plugins to operate in an SSH workspace. */
@@ -360,6 +364,7 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  readonly permissions?: readonly import("./plugin-declarations").PluginPermissionDefinition[];
   readonly kinds?: readonly import("./plugin-slots").PluginKindDefinition[];
   readonly slots?: readonly import("./plugin-slots").PluginSlotDefinition[];
   readonly slotContributions?: readonly import("./plugin-slots").PluginSlotContribution[];
@@ -410,6 +415,9 @@ export interface PluginCommandContribution {
 
 /** Created by the host from a validated surface, never from command arguments. */
 export interface PluginCommandExecution {
+  /** Host-derived, never obtained from command input. */
+  readonly callers?: readonly string[];
+  readonly originRequest?: import("./plugin-ui").PluginUiRequest;
   readonly context: ToolContext;
   readonly request: import("./plugin-ui").PluginUiRequest;
   readonly commands: {
