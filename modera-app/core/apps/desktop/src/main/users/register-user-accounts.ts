@@ -14,6 +14,7 @@ const publicChannels = new Set([
   "user-accounts:session",
   "user-accounts:setup",
   "user-accounts:login",
+  "user-accounts:close-login",
   "app:get-version",
   "app:set-theme",
   "desktop-shell:close-state",
@@ -65,7 +66,15 @@ export function installAccountIpcGuard(service: UserAccountService): void {
 export function registerUserAccounts(
   service: UserAccountService,
   isHost: (contents: WebContents) => boolean,
+  closeLogin: (contents: WebContents) => void = () => {
+    throw new Error("登录窗口不可用");
+  },
 ): void {
+  ipcMain.handle("user-accounts:close-login", (event) => {
+    if (!isHost(event.sender) || event.senderFrame !== event.sender.mainFrame)
+      throw new Error("账户操作必须来自 Modera 主窗口");
+    closeLogin(event.sender);
+  });
   const register = (
     name: string,
     listener: (...args: unknown[]) => unknown,

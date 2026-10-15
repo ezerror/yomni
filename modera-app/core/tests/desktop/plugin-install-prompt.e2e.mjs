@@ -1,3 +1,4 @@
+import { setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -34,12 +35,12 @@ const app = await electron.launch({
   env,
 });
 try {
-  const page = await app.firstWindow();
-  await page.getByLabel("用户名", { exact: true }).fill("owner");
-  await page.getByLabel("显示名称", { exact: true }).fill("测试用户");
-  await page.getByLabel("密码", { exact: true }).fill("owner-password-123");
-  await page.getByLabel("确认密码", { exact: true }).fill("owner-password-123");
-  await page.getByRole("button", { name: "创建管理员并进入" }).click();
+  let page = await app.firstWindow();
+  page = await setupAdministrator(app, page, {
+    username: "owner",
+    displayName: "测试用户",
+    password: "owner-password-123",
+  });
   await page
     .locator(".activity-bar")
     .getByRole("button", { name: "插件", exact: true })

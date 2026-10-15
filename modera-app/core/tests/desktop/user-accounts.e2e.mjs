@@ -1,3 +1,8 @@
+import {
+  accountPage,
+  workspacePage,
+  setupAdministrator,
+} from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,9 +19,7 @@ const login = async (page, username, password) => {
   await page.getByLabel("用户名", { exact: true }).fill(username);
   await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "账户菜单", exact: true }),
-  ).toBeVisible();
+  return workspacePage(app);
 };
 const settings = async (page) => {
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
@@ -33,7 +36,7 @@ try {
   app = await launch();
   let page = await app.firstWindow();
   await expect(
-    page.getByRole("heading", { name: "设置管理员账户" }),
+    page.getByRole("heading", { name: "创建你的账户" }),
   ).toBeVisible();
   const locked = await page.evaluate(() =>
     window.modera.projects.list().then(
@@ -42,11 +45,11 @@ try {
     ),
   );
   expect(locked).toBe(true);
-  await page.getByLabel("用户名", { exact: true }).fill("owner");
-  await page.getByLabel("显示名称", { exact: true }).fill("管理员");
-  await page.getByLabel("密码", { exact: true }).fill("owner-password-123");
-  await page.getByLabel("确认密码", { exact: true }).fill("owner-password-123");
-  await page.getByRole("button", { name: "创建管理员并进入" }).click();
+  page = await setupAdministrator(app, page, {
+    username: "owner",
+    displayName: "管理员",
+    password: "owner-password-123",
+  });
   await settings(page);
   await page.getByRole("button", { name: "创建账户", exact: true }).click();
   await page.getByLabel("用户名", { exact: true }).fill("member");
@@ -68,6 +71,7 @@ try {
   await mkdir(screenshots, { recursive: true });
   await page.screenshot({ path: join(screenshots, "accounts-light.png") });
   await page.getByRole("button", { name: "退出登录", exact: true }).click();
+  page = await accountPage(app);
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   expect(
     await page.evaluate(() =>
@@ -77,7 +81,7 @@ try {
       ),
     ),
   ).toBe(true);
-  await login(page, "member", "member-password-123");
+  page = await login(page, "member", "member-password-123");
   await settings(page);
   await expect(
     page.getByRole("button", { name: "创建账户", exact: true }),
@@ -98,8 +102,9 @@ try {
     .getByLabel("确认新密码", { exact: true })
     .fill("changed-password-123");
   await page.getByRole("button", { name: "修改密码并重新登录" }).click();
+  page = await accountPage(app);
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
-  await login(page, "member", "changed-password-123");
+  page = await login(page, "member", "changed-password-123");
   await app.close();
   app = await launch();
   page = await app.firstWindow();
@@ -112,12 +117,13 @@ try {
   ).toBe("member");
   await settings(page);
   await page.getByRole("button", { name: "退出登录", exact: true }).click();
+  page = await accountPage(app);
   await app.close();
   app = await launch();
   page = await app.firstWindow();
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await page.screenshot({ path: join(screenshots, "login-light.png") });
-  await login(page, "owner", "owner-password-123");
+  page = await login(page, "owner", "owner-password-123");
   await settings(page);
   await page.getByRole("button", { name: "管理 member" }).click();
   await page.evaluate(() => {
@@ -137,9 +143,10 @@ try {
   await page.getByRole("button", { name: "保存新密码并解除登录锁定" }).click();
   await expect(page.getByRole("status")).toHaveText("已保存");
   await page.getByRole("button", { name: "退出登录", exact: true }).click();
+  page = await accountPage(app);
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await page.screenshot({ path: join(screenshots, "login-dark.png") });
-  await login(page, "member", "reset-password-123");
+  page = await login(page, "member", "reset-password-123");
   console.log(
     "Account management, restart session restoration, persistent sign-out and password revocation passed.",
   );

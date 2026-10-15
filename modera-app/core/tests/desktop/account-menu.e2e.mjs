@@ -1,3 +1,4 @@
+import { accountPage, setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,11 +13,11 @@ const launch = () =>
 try {
   app = await launch();
   let page = await app.firstWindow();
-  await page.getByLabel("用户名", { exact: true }).fill("owner");
-  await page.getByLabel("显示名称", { exact: true }).fill("测试用户");
-  await page.getByLabel("密码", { exact: true }).fill("owner-password-123");
-  await page.getByLabel("确认密码", { exact: true }).fill("owner-password-123");
-  await page.getByRole("button", { name: "创建管理员并进入" }).click();
+  page = await setupAdministrator(app, page, {
+    username: "owner",
+    displayName: "测试用户",
+    password: "owner-password-123",
+  });
   const menu = page.getByRole("button", { name: "账户菜单", exact: true });
   await expect(menu).toBeVisible();
   await expect(menu.locator(".user-avatar svg")).toBeVisible();
@@ -249,6 +250,7 @@ try {
     page.getByRole("menuitem", { name: "显示宠物", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("menuitem", { name: "退出登录", exact: true }).click();
+  page = await accountPage(app);
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   console.log(
     "Default/uploaded avatar, persistence, activity rail/merged sidebar modes, nested appearance menu, plugin disposal and sign-out passed.",

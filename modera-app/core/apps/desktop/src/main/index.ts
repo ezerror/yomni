@@ -1,5 +1,6 @@
 import { DesktopShell } from "./window/desktop-shell";
-import { AccountWindowLayout } from "./window/account-window-layout";
+import { AccountWindows } from "./window/account-windows";
+import { createLoginWindow } from "./window/login-window";
 import { UserAccountService } from "./users/user-account-service";
 import {
   installAccountIpcGuard,
@@ -169,7 +170,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const mainWindows = new Set<BrowserWindow>();
-const accountWindowLayout = new AccountWindowLayout();
+let accountWindows: AccountWindows | undefined;
 let accountSession: ReturnType<UserAccountService["session"]>;
 let desktopWindows: DesktopWindowService | undefined;
 let desktopShell: DesktopShell | undefined;
@@ -203,13 +204,11 @@ function createWindow(): BrowserWindow {
   });
 
   mainWindows.add(window);
-  accountWindowLayout.apply(window, accountSession);
   desktopShell?.attach(window);
   window.once("closed", () => {
     mainWindows.delete(window);
     if (mainWindows.size === 0) desktopWindows?.closeAll();
   });
-  window.once("ready-to-show", () => window.show());
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     return { action: "deny" };
@@ -234,7 +233,6 @@ app.whenReady().then(async () => {
       accountSession = state;
       for (const window of mainWindows) {
         if (!window.isDestroyed()) {
-          accountWindowLayout.apply(window, state);
           window.webContents.send("user-accounts:changed", state);
         }
       }
@@ -249,6 +247,7 @@ app.whenReady().then(async () => {
           if (!mainWindows.has(window)) window.hide();
         }
       }
+      accountWindows?.notify(state);
     },
     Date.now,
     {
@@ -269,8 +268,12 @@ app.whenReady().then(async () => {
   await userAccounts.initialize();
   accountSession = userAccounts.session();
   installAccountIpcGuard(userAccounts);
-  registerUserAccounts(userAccounts, (contents) =>
-    [...mainWindows].some((window) => window.webContents === contents),
+  registerUserAccounts(
+    userAccounts,
+    (contents) =>
+      !!accountWindows?.ownsLogin(contents) ||
+      [...mainWindows].some((window) => window.webContents === contents),
+    (contents) => accountWindows?.closeLogin(contents),
   );
   const bundledConfig = app.isPackaged
     ? join(process.resourcesPath, "config/default.yml")
@@ -1372,18 +1375,28 @@ app.whenReady().then(async () => {
   });
   registerAppUpdates(updates);
   await updates.initialize();
+  accountWindows = new AccountWindows({
+    signedIn: !!accountSession.user,
+    workspaces: mainWindows,
+    createWorkspace: createWindow,
+    createLogin: () => {
+      const window = createLoginWindow([...mainWindows][0]);
+      desktopShell?.attach(window);
+      if (!desktopShell) window.on("close", () => app.quit());
+      return window;
+    },
+  });
   if (process.platform !== "darwin" && !process.env.MODERA_TEST_DATA) {
     desktopShell = new DesktopShell({
       dataPath,
-      window: () =>
-        [...mainWindows].find((window) => !window.isDestroyed()) ??
-        createWindow(),
+      window: () => accountWindows!.show(),
+      route: (channel, value) => accountWindows!.route(channel, value),
       tasks: () =>
         new JsonConversationRepository(join(dataPath, "sessions")).list(),
     });
     await desktopShell.initialize();
   }
-  createWindow();
+  accountWindows.show();
   updates.start();
   app.once("before-quit", () => updates.stop());
   if (desktopShell)
@@ -1418,7 +1431,7 @@ app.whenReady().then(async () => {
   app.once("before-quit", () => market.stop());
 
   app.on("activate", () => {
-    if (mainWindows.size === 0) createWindow();
+    accountWindows?.show();
   });
 });
 

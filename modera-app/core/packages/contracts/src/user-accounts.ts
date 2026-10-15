@@ -23,6 +23,7 @@ export interface CreateUserAccount {
 }
 
 export interface UserAccountsApi {
+  closeLogin(): Promise<void>;
   chooseAvatar(): Promise<UserAccount | null>;
   removeAvatar(): Promise<UserAccount>;
   session(): Promise<AccountSession>;

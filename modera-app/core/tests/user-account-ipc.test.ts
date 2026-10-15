@@ -31,10 +31,20 @@ it("gates existing host handlers, rejects plugin account access, and preserves l
     installAccountIpcGuard(service);
     const sender = { mainFrame: {} };
     const event = { sender, senderFrame: sender.mainFrame };
+    const closeLogin = vi.fn();
     registerUserAccounts(
       service,
       (contents) => contents === (sender as unknown),
+      closeLogin,
     );
+    mock.handlers.get("user-accounts:close-login")!(event);
+    expect(closeLogin).toHaveBeenCalledWith(sender);
+    expect(() =>
+      mock.handlers.get("user-accounts:close-login")!({
+        sender,
+        senderFrame: {},
+      }),
+    ).toThrow("主窗口");
     const protectedHandler = vi.fn(() => "private");
     ipcMain.handle("projects:list", protectedHandler);
     expect(() => mock.handlers.get("projects:list")!(event)).toThrow("登录");

@@ -1,20 +1,35 @@
 import { _electron as electron, expect } from "@playwright/test";
+import { accountPage, workspacePage } from "./account-pages.mjs";
 import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "modera-login-layout-"));
-const artifacts = resolve("artifacts/desktop/login-layout");
+const data = await mkdtemp(join(tmpdir(), "modera-login-card-"));
+const artifacts = resolve("artifacts/desktop/login-card");
 await mkdir(artifacts, { recursive: true });
-const app = await electron.launch({
-  args: [resolve("core/tests/desktop/bootstrap.mjs")],
-  env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
-});
+const launch = () =>
+  electron.launch({
+    args: [resolve("core/tests/desktop/bootstrap.mjs")],
+    env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+  });
+let app = await launch();
 try {
-  const page = await app.firstWindow();
-  page.setDefaultTimeout(10000);
-  const window = await app.browserWindow(page);
-  const bounds = () => window.evaluate((win) => win.getBounds());
+  let page = await accountPage(app);
+  const firstLogin = page;
+  const nativeLogin = await app.browserWindow(page);
+  expect(
+    await nativeLogin.evaluate((win) => ({
+      bounds: win.getBounds(),
+      resizable: win.isResizable(),
+      maximizable: win.isMaximizable(),
+      fullscreenable: win.isFullScreenable(),
+    })),
+  ).toMatchObject({
+    bounds: { width: 700, height: 460 },
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+  });
   const mode = async (value) => {
     await page.evaluate((mode) => {
       const stored = JSON.parse(localStorage.getItem("modera.theme") ?? "{}");
@@ -26,117 +41,150 @@ try {
       .locator(".account-login-illustration img")
       .evaluate((img) => img.decode());
   };
-  const noOverflow = async () => {
-    await expect
-      .poll(async () => page.evaluate(() => innerWidth))
-      .toBe((await bounds()).width);
+  const fits = async () => {
+    await page.locator(".account-login-fields").evaluate(async (el) => {
+      await Promise.all(
+        el.getAnimations().map((animation) => animation.finished),
+      );
+    });
     expect(
-      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
-    ).toBe(true);
-    const content = page.locator(".account-login-content");
-    expect(
-      await content.evaluate((el) => el.scrollWidth <= el.clientWidth),
-    ).toBe(true);
+      await page.evaluate(() => {
+        const card = document
+          .querySelector(".account-login-card")
+          .getBoundingClientRect();
+        const content = document.querySelector(".account-login-content");
+        return {
+          fills:
+            card.x === 0 &&
+            card.y === 0 &&
+            card.width === innerWidth &&
+            card.height === innerHeight,
+          horizontal: document.body.scrollWidth <= innerWidth,
+          vertical: content.scrollHeight <= content.clientHeight,
+        };
+      }),
+    ).toEqual({ fills: true, horizontal: true, vertical: true });
   };
-  const login = async (password = "Login-layout-1234") => {
-    await page.getByLabel("用户名", { exact: true }).fill("layout-test");
+  const login = async (password = "Login-card-1234") => {
+    await page.getByLabel("用户名", { exact: true }).fill("card-test");
     await page.getByLabel("密码", { exact: true }).fill(password);
     await page.getByRole("button", { name: "登录", exact: true }).click();
   };
+  await mode("light");
   await expect(
-    page.getByRole("heading", { name: "设置管理员账户" }),
+    page.getByRole("heading", { name: "创建你的账户" }),
   ).toBeVisible();
   await expect(page.locator(".window-titlebar")).toHaveCount(0);
-  await expect.poll(async () => (await bounds()).width).toBe(800);
-  await expect.poll(async () => (await bounds()).height).toBe(640);
-  await mode("light");
-  await noOverflow();
+  await expect(page.locator(".account-login-brand")).not.toContainText(
+    "Modera",
+  );
+  await fits();
+  await page.screenshot({ path: join(artifacts, "setup-account-light.png") });
+  await page.getByLabel("用户名", { exact: true }).fill("card-test");
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "设置密码", exact: true }),
+  ).toBeVisible();
   expect(
-    await page
-      .locator(".account-login-content")
-      .evaluate((el) => el.scrollHeight <= el.clientHeight),
-  ).toBe(true);
-  await page.screenshot({ path: join(artifacts, "setup-light.png") });
-  await page.getByLabel("用户名", { exact: true }).fill("layout-test");
-  await page.getByLabel("显示名称", { exact: true }).fill("Modera");
-  await page.getByLabel("密码", { exact: true }).fill("Login-layout-1234");
+    await page.evaluate(() => window.modera.userAccounts.session()),
+  ).toEqual({ setupRequired: true, user: null });
+  expect(
+    app.windows().filter((p) => p.url().endsWith("/renderer/index.html")),
+  ).toHaveLength(0);
+  await fits();
+  await page.screenshot({ path: join(artifacts, "setup-password-light.png") });
+  await page.getByLabel("密码", { exact: true }).fill("Login-card-1234");
+  await page.getByRole("button", { name: "显示密码", exact: true }).click();
+  await expect(page.getByLabel("密码", { exact: true })).toHaveAttribute(
+    "type",
+    "text",
+  );
+  await page.getByRole("button", { name: "隐藏密码", exact: true }).click();
   await page.getByLabel("确认密码", { exact: true }).fill("different-password");
-  await page.getByRole("button", { name: "创建管理员并进入" }).click();
+  await page.getByRole("button", { name: "创建并进入", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("两次密码不一致");
-  await page.getByLabel("确认密码", { exact: true }).fill("Login-layout-1234");
-  await page.getByRole("button", { name: "创建管理员并进入" }).click();
-  await expect(page.locator(".window-titlebar")).toBeVisible();
-  await expect.poll(async () => (await bounds()).width).toBeGreaterThan(800);
-  await window.evaluate((win) =>
+  await page.getByRole("button", { name: "返回上一步" }).click();
+  await expect(page.getByLabel("用户名", { exact: true })).toHaveValue(
+    "card-test",
+  );
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await expect(page.getByLabel("密码", { exact: true })).toHaveValue(
+    "Login-card-1234",
+  );
+  await page.getByLabel("确认密码", { exact: true }).fill("Login-card-1234");
+  await page.getByRole("button", { name: "创建并进入", exact: true }).click();
+  page = await workspacePage(app);
+  await expect.poll(() => firstLogin.isClosed()).toBe(true);
+  const workspacePageBefore = page;
+  expect(
+    (await page.evaluate(() => window.modera.userAccounts.session())).user
+      .displayName,
+  ).toBe("card-test");
+  const workspace = await app.browserWindow(page);
+  await workspace.evaluate((win) =>
     win.setBounds({ x: 90, y: 80, width: 1100, height: 760 }),
   );
-  const workspace = await bounds();
+  const geometry = await workspace.evaluate((win) => win.getBounds());
   await page.evaluate(() => window.modera.userAccounts.logout());
+  page = await accountPage(app);
+  expect(await workspace.evaluate((win) => win.isVisible())).toBe(false);
+  expect(await workspace.evaluate((win) => win.getBounds())).toEqual(geometry);
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
-  await expect(page.locator(".window-titlebar")).toHaveCount(0);
-  await expect.poll(async () => (await bounds()).height).toBe(560);
-  await noOverflow();
+  await fits();
   await page.screenshot({ path: join(artifacts, "login-light.png") });
   await login("wrong-password");
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "登录", exact: true }),
-  ).toBeEnabled();
+  await fits();
   await page.screenshot({ path: join(artifacts, "login-error.png") });
   await mode("dark");
+  await fits();
   await page.screenshot({ path: join(artifacts, "login-dark.png") });
-  await window.evaluate((win) => win.maximize());
-  await expect
-    .poll(() => window.evaluate((win) => win.isMaximized()))
-    .toBe(true);
   await login();
-  await expect(page.locator(".window-titlebar")).toBeVisible();
-  await expect
-    .poll(() => window.evaluate((win) => win.isMaximized()))
-    .toBe(false);
-  await expect.poll(bounds).toEqual(workspace);
+  page = await workspacePage(app);
+  expect(page).toBe(workspacePageBefore);
+  expect(await workspace.evaluate((win) => win.getBounds())).toEqual(geometry);
   await page.reload();
   await expect(page.locator(".window-titlebar")).toBeVisible();
-  await expect.poll(bounds).toEqual(workspace);
-  await window.evaluate((win) => win.maximize());
+  await workspace.evaluate((win) => win.maximize());
   await expect
-    .poll(() => window.evaluate((win) => win.isMaximized()))
+    .poll(() => workspace.evaluate((win) => win.isMaximized()))
     .toBe(true);
   await page.evaluate(() => window.modera.userAccounts.logout());
-  await expect(page.locator(".account-login")).toBeVisible();
-  await expect
-    .poll(() => window.evaluate((win) => win.isMaximized()))
-    .toBe(false);
-  await expect.poll(async () => (await bounds()).width).toBe(800);
-  await window.evaluate((win) => win.setSize(640, 480));
-  await noOverflow();
-  await expect(page.locator(".account-login-illustration")).toBeHidden();
-  await page.screenshot({ path: join(artifacts, "login-small.png") });
+  page = await accountPage(app);
   await login();
-  await expect(page.locator(".window-titlebar")).toBeVisible();
+  page = await workspacePage(app);
   await expect
-    .poll(() => window.evaluate((win) => win.isMaximized()))
+    .poll(() => workspace.evaluate((win) => win.isMaximized()))
     .toBe(true);
-  await window.evaluate((win) => win.unmaximize());
-  await expect.poll(bounds).toEqual(workspace);
-  await window.evaluate((win) => win.setFullScreen(true));
+  await workspace.evaluate((win) => win.unmaximize());
   await expect
-    .poll(() => window.evaluate((win) => win.isFullScreen()))
+    .poll(() => workspace.evaluate((win) => win.getBounds()))
+    .toEqual(geometry);
+  await workspace.evaluate((win) => win.setFullScreen(true));
+  await expect
+    .poll(() => workspace.evaluate((win) => win.isFullScreen()))
     .toBe(true);
   await page.evaluate(() => window.modera.userAccounts.logout());
-  await expect(page.locator(".account-login")).toBeVisible();
-  await expect
-    .poll(() => window.evaluate((win) => win.isFullScreen()))
-    .toBe(false);
+  page = await accountPage(app);
   await login();
-  await expect(page.locator(".window-titlebar")).toBeVisible();
+  page = await workspacePage(app);
   await expect
-    .poll(() => window.evaluate((win) => win.isFullScreen()))
+    .poll(() => workspace.evaluate((win) => win.isFullScreen()))
     .toBe(true);
-  await window.evaluate((win) => win.setFullScreen(false));
-  await expect.poll(bounds).toEqual(workspace);
+  await workspace.evaluate((win) => win.setFullScreen(false));
+  await expect
+    .poll(() => workspace.evaluate((win) => win.getBounds()))
+    .toEqual(geometry);
+  await app.close();
+  app = await launch();
+  page = await workspacePage(app);
+  await page.evaluate(() => window.modera.userAccounts.logout());
+  page = await accountPage(app);
+  const closed = new Promise((resolve) => app.process().once("exit", resolve));
+  await page.getByRole("button", { name: "关闭登录窗口" }).click();
+  await closed;
   console.log(
-    "Login/setup layout, error handling, themes, compact sizing, workspace restoration and maximization passed.",
+    "Single frameless card, two-step setup, optional display name, back navigation, password visibility, themes, native window handoff, workspace geometry/maximization/fullscreen, restart and close passed.",
   );
 } finally {
   await app.close();

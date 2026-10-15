@@ -1,3 +1,4 @@
+import { setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,12 +13,12 @@ try {
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
     env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
-  const page = await app.firstWindow();
-  await page.getByLabel("用户名", { exact: true }).fill(username);
-  await page.getByLabel("显示名称", { exact: true }).fill("长用户名测试");
-  await page.getByLabel("密码", { exact: true }).fill("owner-password-123");
-  await page.getByLabel("确认密码", { exact: true }).fill("owner-password-123");
-  await page.getByRole("button", { name: "创建管理员并进入" }).click();
+  let page = await app.firstWindow();
+  page = await setupAdministrator(app, page, {
+    username: username,
+    displayName: "长用户名测试",
+    password: "owner-password-123",
+  });
   await page
     .locator(".activity-bar")
     .getByRole("button", { name: "插件", exact: true })

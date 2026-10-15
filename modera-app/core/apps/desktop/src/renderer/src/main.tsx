@@ -11,6 +11,8 @@ import { NotificationOverlay } from "./features/notifications/NotificationOverla
 import { AccountGate } from "./features/accounts/AccountGate";
 
 const notificationOverlay = location.hash === "#notification-overlay";
+const accountWindow = location.hash === "#account";
+document.documentElement.classList.toggle("account-window", accountWindow);
 if (!notificationOverlay) {
   initializeTheme();
 }
@@ -24,12 +26,16 @@ createRoot(root).render(
       <NotificationOverlay />
     ) : (
       <>
-        <AccountGate>
-          <WindowTitlebar />
-          <DesktopAppearanceProvider>
-            <App />
-          </DesktopAppearanceProvider>
-        </AccountGate>
+        {accountWindow ? (
+          <AccountGate />
+        ) : (
+          <AccountGate>
+            <WindowTitlebar />
+            <DesktopAppearanceProvider>
+              <App />
+            </DesktopAppearanceProvider>
+          </AccountGate>
+        )}
         <CloseApplicationDialog />
       </>
     )}

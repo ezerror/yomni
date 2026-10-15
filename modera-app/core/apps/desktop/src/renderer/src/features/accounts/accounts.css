@@ -78,137 +78,285 @@
   border: 1px solid var(--border);
   z-index: 50;
 }
-body:has(.account-login) {
+html.account-window,
+.account-window body {
   min-width: 0;
+  background: transparent;
 }
 .account-login {
   height: 100dvh;
-  padding: 44px 16px 16px;
-  background: var(--mu-soft, var(--app-bg));
-}
-.account-login-drag-region {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 44px;
-  -webkit-app-region: drag;
-  user-select: none;
+  background: transparent;
 }
 .account-login-card {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--mu-page, var(--surface));
   color: var(--text);
+  font-family: var(--font-ui-family);
+}
+.account-login-drag-region {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 44px;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.account-login-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.account-login-close:hover {
+  background: var(--surface-hover);
 }
 .account-login-content {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
-  padding: 28px 28px 24px;
+  padding: 24px 28px 10px;
 }
-.account-wordmark {
+.account-login-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 28px;
-  font-size: 18px;
-  font-weight: 650;
+  justify-content: space-between;
+  min-height: 28px;
+  margin-bottom: 20px;
+  user-select: none;
 }
-.account-wordmark svg {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+.account-login-brand svg {
+  width: 32px;
+  height: 32px;
+}
+.account-login-progress {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.account-login-heading {
+  margin-bottom: 18px;
 }
 .account-login-card h1 {
-  font-size: 24px;
+  font-size: 22px;
+  font-weight: 500;
   line-height: 1.3;
   letter-spacing: -0.02em;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 .account-login-card p {
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--text-secondary);
 }
-.account-login-card form {
+.account-login-form {
   margin-top: auto;
-  padding-top: 24px;
 }
 .account-login-card fieldset,
 .account-form fieldset {
   display: grid;
-  gap: 16px;
   border: 0;
   padding: 0;
   margin: 0;
   min-width: 0;
 }
+.account-form fieldset {
+  gap: 16px;
+}
+.account-login-fields {
+  display: grid;
+  gap: 12px;
+}
+.account-login-card .account-field {
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
 .account-login-card .account-field input {
-  min-height: 44px;
-  border-radius: 8px;
-  border-color: color-mix(in srgb, var(--text-secondary) 70%, var(--surface));
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid
+    color-mix(in srgb, var(--text-secondary) 70%, var(--surface));
+  border-radius: 6px;
+  background: var(--mu-input-bg, var(--surface));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
 }
-.account-login-card button[type="submit"] {
-  min-height: 44px;
-  margin-top: 4px;
-  border-radius: 8px;
-  border-color: transparent;
-  background: color-mix(in srgb, var(--accent) 76%, #171717);
-  color: #fff;
-  box-shadow: none;
-  font-size: 14px;
+.account-login-card .account-field input:focus-visible {
+  border-color: var(--text);
+  outline: none;
 }
-.account-login-card button[type="submit"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 68%, #171717);
-  box-shadow: none;
+.account-login-card input::placeholder {
+  color: var(--text-secondary);
+  font-size: 12px;
 }
-.account-login-card .account-scope-note {
-  margin-top: 16px;
+.account-password-input {
+  position: relative;
+}
+.account-login-card .account-password-input input {
+  padding-right: 42px;
+}
+.account-password-toggle {
+  position: absolute;
+  inset: -2px 0 auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.account-password-toggle:hover {
+  color: var(--text);
+}
+.account-login-feedback {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding-block: 4px;
+}
+.account-login-feedback p {
   font-size: 11px;
 }
-.account-login-card small {
+.account-login-actions {
+  display: flex;
+  gap: 8px;
+}
+.account-login-submit,
+.account-login-back {
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.account-login-submit {
+  flex: 1;
+  padding: 8px 14px;
+  background: var(--text);
+  color: var(--surface);
+}
+.account-login-submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 85%, var(--surface));
+}
+.account-login-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.account-login-card button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.account-login-card button:focus-visible,
+.account-login-help summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.account-login-card button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.account-login-help {
+  position: relative;
+  margin-top: 4px;
+}
+.account-login-help summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  font-size: 11px;
   color: var(--text-secondary);
-  line-height: 1.5;
+  cursor: pointer;
+  list-style: none;
 }
-.account-login-setup fieldset {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.account-login-help summary::-webkit-details-marker {
+  display: none;
 }
-.account-login-setup fieldset > small,
-.account-login-setup fieldset > p,
-.account-login-setup fieldset > button {
-  grid-column: 1 / -1;
+.account-login-help > p {
+  position: absolute;
+  z-index: 4;
+  bottom: 44px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
 }
 .account-login-illustration {
   min-width: 0;
-  margin: 14px 14px 14px 0;
+  min-height: 0;
+  margin: 10px 10px 10px 0;
   overflow: hidden;
-  border-radius: 10px;
-  background: #183d39;
+  border-radius: 8px;
+  background: #25241f;
 }
 .account-login-illustration img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
   user-select: none;
 }
-@media (max-width: 680px) {
+@media (max-width: 600px) {
   .account-login-card {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 440px;
-    margin-inline: auto;
+  }
+  .account-login-content {
+    padding-inline: 32px;
   }
   .account-login-illustration {
     display: none;
   }
-  .account-login-setup fieldset {
-    grid-template-columns: minmax(0, 1fr);
+  .account-login-brand {
+    padding-right: 30px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-login-fields {
+    animation: account-fields-enter 160ms ease-out;
+  }
+  @keyframes account-fields-enter {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 .account-field {

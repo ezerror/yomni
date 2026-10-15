@@ -21,6 +21,7 @@ ipcRenderer.on("desktop-shell:navigate", (_event, value) => {
 });
 const api: DesktopApi = {
   userAccounts: {
+    closeLogin: () => ipcRenderer.invoke("user-accounts:close-login"),
     chooseAvatar: () => ipcRenderer.invoke("user-accounts:choose-avatar"),
     removeAvatar: () => ipcRenderer.invoke("user-accounts:remove-avatar"),
     session: () => ipcRenderer.invoke("user-accounts:session"),
@@ -644,6 +645,9 @@ window.addEventListener(
 
 let shellReady = false;
 let pendingNewChat = false;
+ipcRenderer.on("user-accounts:changed", (_event, state) => {
+  if (!state.user) shellReady = false;
+});
 window.addEventListener("modera:shell-ready", () => {
   shellReady = true;
   if (pendingNewChat) {

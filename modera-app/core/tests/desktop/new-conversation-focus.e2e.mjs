@@ -1,3 +1,4 @@
+import { setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -40,19 +41,13 @@ const app = await electron.launch({
   env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
 });
 try {
-  const page = await app.firstWindow();
+  let page = await app.firstWindow();
   page.setDefaultTimeout(10000);
-  await page
-    .getByRole("textbox", { name: "用户名", exact: true })
-    .fill("focus-test");
-  await page.getByLabel("显示名称", { exact: true }).fill("Focus test");
-  await page
-    .getByRole("textbox", { name: "密码", exact: true })
-    .fill("Focus-test-1234");
-  await page
-    .getByRole("textbox", { name: "确认密码", exact: true })
-    .fill("Focus-test-1234");
-  await page.getByRole("button", { name: "创建管理员并进入" }).click();
+  page = await setupAdministrator(app, page, {
+    username: "focus-test",
+    displayName: "Focus test",
+    password: "Focus-test-1234",
+  });
   const input = page.locator(".composer textarea");
   const typeWithoutClick = async (text) => {
     await expect(input).toBeFocused();

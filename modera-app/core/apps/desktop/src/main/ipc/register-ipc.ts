@@ -58,6 +58,10 @@ export function registerIpc(
     // Chromium propagates this preference to isolated plugin renderers as well.
     nativeTheme.themeSource = theme;
     const dark = nativeTheme.shouldUseDarkColors;
+    if (event.sender.getURL().endsWith("#account")) {
+      window.setBackgroundColor("#00000000");
+      return;
+    }
     window.setBackgroundColor(dark ? "#15171c" : "#edf1f6");
     window.setTitleBarOverlay({
       color: "#00000000",

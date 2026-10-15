@@ -35,6 +35,7 @@ export class DesktopShell {
       dataPath: string;
       window: () => BrowserWindow;
       tasks: () => Promise<readonly ConversationSummary[]>;
+      route?: (channel: string, value?: unknown) => void;
     },
   ) {}
   async initialize() {
@@ -110,11 +111,17 @@ export class DesktopShell {
   show() {
     const window = this.options.window();
     if (window.isMinimized()) window.restore();
-    window.show();
-    window.focus();
+    if (!window.webContents.isLoadingMainFrame()) {
+      window.show();
+      window.focus();
+    }
     return window;
   }
   private send(channel: string, value?: unknown) {
+    if (this.options.route) {
+      this.options.route(channel, value);
+      return;
+    }
     const window = this.show();
     const send = () => window.webContents.send(channel, value);
     if (window.webContents.isLoadingMainFrame())
