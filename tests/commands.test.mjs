@@ -21,6 +21,10 @@ test("provides and consumes are the single source of command metadata", () =>
       ["fs.read", "fs.write"],
     );
     assert.deepEqual(
+      manifest.declarations.consumes.host.map((c) => c.id),
+      ["pal.dialog", "pal.toast"],
+    );
+    assert.deepEqual(
       contributions.commands.map(({ run, ...metadata }) => metadata),
       manifest.declarations.provides.commands,
     );

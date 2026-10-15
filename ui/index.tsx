@@ -120,13 +120,6 @@ type TreeDrag = {
   target: "left" | "right";
   dockSpan: number;
 };
-type Modal = {
-  type: "file" | "directory" | "rename" | "delete" | "discard";
-  base?: string;
-  entry?: Entry;
-  value: string;
-};
-
 const language = (path: string): Extension => {
   const name = path.split("/").at(-1)?.toLowerCase() || "";
   const ext = name.split(".").pop();
@@ -232,7 +225,7 @@ export default function App({
   snapshot,
   active,
 }: {
-  api: Pick<PluginFrontendApi, "commands" | "slots">;
+  api: Pick<PluginFrontendApi, "commands" | "slots" | "dialog" | "toast">;
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 }) {
@@ -268,12 +261,6 @@ export default function App({
       contextMenu.entry?.kind === "file" &&
       data?.allowPluginMenu !== false,
   });
-  const [modal, setModal] = useState<Modal>();
-  const pendingAction = useRef<(() => void) | undefined>(undefined);
-  const closeModal = () => {
-    pendingAction.current = undefined;
-    setModal(undefined);
-  };
   const [treeSide, setTreeSide] = useState<"left" | "right">("left");
   const [treeWidth, setTreeWidth] = useState(260);
   const [treeDrag, setTreeDrag] = useState<TreeDrag>();
@@ -395,7 +382,13 @@ export default function App({
             size: new TextEncoder().encode(content).length,
           });
           setSaved(content);
-          setMessage(zh ? "已保存" : "Saved");
+          void api.toast.show({
+            text: zh ? "已保存" : "Saved",
+            level: "success",
+          }).catch(() => {
+            if (activeBinding.current && revision === bindingRevision.current)
+              setMessage(zh ? "已保存" : "Saved");
+          });
         } else if (file && result.removed === file.path) {
           if (result.path) setFile({ ...file, path: result.path });
           else {
@@ -409,13 +402,29 @@ export default function App({
       if (activeBinding.current && revision === bindingRevision.current)
         setMessage(operationErrorDetail(e));
     } finally {
-      setBusy(false);
+      if (revision === bindingRevision.current) setBusy(false);
     }
   };
-  const guarded = (action: () => void) => {
-    if (!dirty) return action();
-    pendingAction.current = action;
-    setModal({ type: "discard", value: "" });
+  const guarded = async (action: () => void | Promise<void>) => {
+    const revision = bindingRevision.current;
+    try {
+      if (dirty) {
+        const confirmed = await api.dialog.confirm({
+          title: zh ? "放弃修改" : "Discard changes",
+          content: zh
+            ? "当前文件尚未保存，确定放弃修改吗？"
+            : "The current file has unsaved changes. Discard them?",
+          confirmText: zh ? "放弃修改" : "Discard changes",
+          tone: "danger",
+        });
+        if (!confirmed) return;
+      }
+      if (activeBinding.current && revision === bindingRevision.current)
+        await action();
+    } catch (error) {
+      if (activeBinding.current && revision === bindingRevision.current)
+        setMessage(operationErrorDetail(error));
+    }
   };
   useEffect(() => {
     const save = (event: KeyboardEvent) => {
@@ -433,7 +442,7 @@ export default function App({
     return () => removeEventListener("keydown", save);
   }, [file, content, dirty, busy]);
   const openFile = (entry: Entry) => {
-    guarded(() => void run("read", { path: entry.path }));
+    void guarded(() => run("read", { path: entry.path }));
   };
   const toggle = (entry: Entry) => {
     const next = new Set(expanded);
@@ -444,37 +453,53 @@ export default function App({
     }
     setExpanded(next);
   };
-  const create = (base: string, kind: "file" | "directory") =>
-    setModal({ type: kind, base, value: "" });
+  const create = async (base: string, kind: "file" | "directory") => {
+    const revision = bindingRevision.current;
+    try {
+      const value = (await api.dialog.prompt({
+        title: kind === "directory"
+          ? zh ? "新建文件夹" : "New folder"
+          : zh ? "新建文件" : "New file",
+        label: zh ? "名称" : "Name",
+      }))?.trim();
+      if (!value || !activeBinding.current || revision !== bindingRevision.current)
+        return;
+      await run("create", { path: base ? `${base}/${value}` : value, kind });
+    } catch (error) {
+      if (activeBinding.current && revision === bindingRevision.current)
+        setMessage(operationErrorDetail(error));
+    }
+  };
   const renameEntry = (entry: Entry) => {
-    guarded(() => setModal({ type: "rename", entry, value: entry.name }));
+    void guarded(async () => {
+      const revision = bindingRevision.current;
+      const value = (await api.dialog.prompt({
+        title: zh ? "重命名" : "Rename",
+        label: zh ? "名称" : "Name",
+        initialValue: entry.name,
+      }))?.trim();
+      if (!value || !activeBinding.current || revision !== bindingRevision.current)
+        return;
+      await run("rename", {
+        path: entry.path,
+        target: `${parentOf(entry.path)}${parentOf(entry.path) ? "/" : ""}${value}`,
+      });
+    });
   };
   const deleteEntry = (entry: Entry) => {
-    guarded(() => setModal({ type: "delete", entry, value: entry.name }));
-  };
-  const submitModal = () => {
-    if (!modal) return;
-    const value = modal.value.trim();
-    if (modal.type === "discard") {
-      const action = pendingAction.current;
-      pendingAction.current = undefined;
-      setModal(undefined);
-      action?.();
-      return;
-    } else if (modal.type === "delete" && modal.entry)
-      void run("delete", { path: modal.entry.path });
-    else if (modal.type === "rename" && modal.entry && value)
-      void run("rename", {
-        path: modal.entry.path,
-        target: `${parentOf(modal.entry.path)}${parentOf(modal.entry.path) ? "/" : ""}${value}`,
+    void guarded(async () => {
+      const revision = bindingRevision.current;
+      const confirmed = await api.dialog.confirm({
+        title: zh ? "确认删除" : "Confirm deletion",
+        content: zh
+          ? `确定删除“${entry.name}”吗？此操作无法撤销。`
+          : `Delete “${entry.name}”? This cannot be undone.`,
+        confirmText: zh ? "删除" : "Delete",
+        tone: "danger",
       });
-    else if ((modal.type === "file" || modal.type === "directory") && value)
-      void run("create", {
-        path: modal.base ? `${modal.base}/${value}` : value,
-        kind: modal.type,
-      });
-    else return;
-    setModal(undefined);
+      if (confirmed && activeBinding.current && revision === bindingRevision.current)
+        await run("delete", { path: entry.path });
+    });
   };
   const showMenu = (event: React.MouseEvent, entry?: Entry) => {
     event.preventDefault();
@@ -489,17 +514,6 @@ export default function App({
           : (event.currentTarget as HTMLElement),
     });
   };
-  useEffect(() => {
-    if (!modal) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        pendingAction.current = undefined;
-        closeModal();
-      }
-    };
-    addEventListener("keydown", close);
-    return () => removeEventListener("keydown", close);
-  }, [modal]);
   useEffect(() => {
     if (!contextMenu) return;
     const close = (event: KeyboardEvent) => {
@@ -968,83 +982,6 @@ export default function App({
             });
           }}
         />
-      )}
-      {modal && (
-        <div className="dialog-layer" onPointerDown={closeModal}>
-          <form
-            className="dialog"
-            role="dialog"
-            aria-modal="true"
-            onPointerDown={(event) => event.stopPropagation()}
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitModal();
-            }}
-          >
-            <h3>
-              {modal.type === "delete"
-                ? zh
-                  ? "确认删除"
-                  : "Confirm deletion"
-                : modal.type === "discard"
-                  ? zh
-                    ? "放弃修改"
-                    : "Discard changes"
-                  : modal.type === "rename"
-                    ? zh
-                      ? "重命名"
-                      : "Rename"
-                    : modal.type === "directory"
-                      ? zh
-                        ? "新建文件夹"
-                        : "New folder"
-                      : zh
-                        ? "新建文件"
-                        : "New file"}
-            </h3>
-            {modal.type === "delete" || modal.type === "discard" ? (
-              <p>
-                {modal.type === "delete"
-                  ? zh
-                    ? `确定删除“${modal.entry?.name}”吗？此操作无法撤销。`
-                    : `Delete “${modal.entry?.name}”? This cannot be undone.`
-                  : zh
-                    ? "当前文件尚未保存，确定放弃修改吗？"
-                    : "The current file has unsaved changes. Discard them?"}
-              </p>
-            ) : (
-              <input
-                autoFocus
-                value={modal.value}
-                onChange={(event) =>
-                  setModal({ ...modal, value: event.target.value })
-                }
-                placeholder={zh ? "输入名称" : "Enter a name"}
-              />
-            )}
-            <div className="dialog-actions">
-              <button type="button" onClick={closeModal}>
-                {zh ? "取消" : "Cancel"}
-              </button>
-              <button
-                type="submit"
-                className={
-                  modal.type === "delete" || modal.type === "discard"
-                    ? "danger primary"
-                    : "primary"
-                }
-              >
-                {modal.type === "delete" || modal.type === "discard"
-                  ? zh
-                    ? "删除"
-                    : "Delete"
-                  : zh
-                    ? "确定"
-                    : "OK"}
-              </button>
-            </div>
-          </form>
-        </div>
       )}
     </main>
   );

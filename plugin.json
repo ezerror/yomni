@@ -220,6 +220,16 @@
       ]
     },
     "consumes": {
+      "host": [
+        {
+          "id": "pal.dialog",
+          "reason": "新建、重命名、删除和放弃未保存修改时请求用户输入或确认"
+        },
+        {
+          "id": "pal.toast",
+          "reason": "保存文件成功后显示短暂反馈"
+        }
+      ],
       "commands": [
         {
           "id": "fs.read",
