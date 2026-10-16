@@ -83,6 +83,7 @@ export type AgentEvent =
       readonly type: "external-tool";
       readonly id: string;
       readonly name: string;
+      readonly title?: string;
       readonly input?: unknown;
       readonly status: "running" | "completed" | "failed";
       readonly output?: string;

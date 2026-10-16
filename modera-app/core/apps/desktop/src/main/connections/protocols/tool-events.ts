@@ -92,7 +92,8 @@ export function acpTool(update: Record<string, any>): ToolEvent | undefined {
   return {
     type: "external-tool",
     id: update.toolCallId,
-    name: update.title ?? update.kind ?? "tool",
+    name: update.kind ?? "tool",
+    title: update.title,
     input: update.rawInput,
     status:
       update.status === "completed"

@@ -11,6 +11,8 @@ import { imageInput } from "../apps/desktop/src/main/connections/protocols/image
 import { fileInput } from "../apps/desktop/src/main/connections/protocols/file-input";
 import type { ModelRequest, RunEvent, ChatMessage } from "@modera/contracts";
 import { CliToolProjection } from "../apps/desktop/src/main/connections/tool-projection";
+import { acpTool } from "../apps/desktop/src/main/connections/protocols/tool-events";
+import { toolTarget } from "../apps/desktop/src/renderer/src/features/chat/toolPresentation";
 import {
   claudeUsage,
   codexUsage,
@@ -153,6 +155,36 @@ it("persists CLI tool evidence without asking Modera to execute it or clearing t
     type: "run.step.saved",
     preserveDraft: true,
   });
+});
+it("keeps ACP tool kind separate from its per-call title", async () => {
+  const event = acpTool({
+    sessionUpdate: "tool_call",
+    toolCallId: "terminal-1",
+    kind: "terminal",
+    title: "测试 terminal_execute 基础命令执行",
+    status: "completed",
+  });
+  expect(event).toMatchObject({
+    name: "terminal",
+    title: "测试 terminal_execute 基础命令执行",
+  });
+  const messages: ChatMessage[] = [];
+  const projection = new CliToolProjection(
+    "session" as ModelRequest["sessionId"],
+    "run" as ModelRequest["runId"],
+    async (items) => {
+      messages.push(...items);
+    },
+    async () => {},
+  );
+  await projection.accept(event!);
+  expect(messages[0]?.toolCalls?.[0]).toMatchObject({
+    name: "cli.terminal",
+    title: "测试 terminal_execute 基础命令执行",
+  });
+  expect(toolTarget(messages[0]!.toolCalls![0]!)).toBe(
+    "测试 terminal_execute 基础命令执行",
+  );
 });
 it("counts Claude cache tokens once and preserves Codex subset counters", () => {
   expect(

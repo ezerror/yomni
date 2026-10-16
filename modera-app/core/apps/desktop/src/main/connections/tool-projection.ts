@@ -26,7 +26,7 @@ export class CliToolProjection {
       call = {
         id: `${this.runId}:${event.id}`,
         name: `cli.${event.name}`,
-        title: event.name,
+        title: event.title ?? event.name,
         input: event.input ?? {},
       };
       this.pending.set(event.id, call);

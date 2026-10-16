@@ -12,6 +12,8 @@ export function cliToolPresentation(
   | undefined {
   if (!name.startsWith("cli.")) return;
   const tool = name.slice(4);
+  if (tool === "terminal" || tool === "execute")
+    return { label: zh ? "终端" : "Terminal", icon: "terminal" };
   if (
     tool === "commandExecution" ||
     /^(Bash|Terminal|Shell|exec_command)$/.test(tool)
