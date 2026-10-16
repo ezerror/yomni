@@ -1,3 +1,4 @@
+import { pluginSourceDirectory } from "../packages/plugin-build/src/plugin-source-directory.mjs";
 import { resolve, join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -14,16 +15,16 @@ export const pluginSourcesRoot = process.env.MODERA_PLUGIN_SOURCES_DIR
   ? resolve(process.env.MODERA_PLUGIN_SOURCES_DIR)
   : resolve(workspace, "../plugins");
 export function pluginSourcePath(name, ...parts) {
-  return join(pluginSourcesRoot, `plugin-${name}`, ...parts);
+  return join(pluginSourceDirectory(pluginSourcesRoot, name), ...parts);
 }
 export function pluginSourceAliases() {
   return Object.fromEntries(
     readdirSync(pluginSourcesRoot, { withFileTypes: true })
       .filter(
-        (entry) => entry.isDirectory() && entry.name.startsWith("plugin-"),
+        (entry) => entry.isDirectory() && /^(?:plugin|pal)-/.test(entry.name),
       )
       .map((entry) => [
-        `@modera-fixtures/${entry.name.slice(7)}`,
+        `@modera-fixtures/${entry.name.replace(/^(?:plugin|pal)-/, "")}`,
         join(pluginSourcesRoot, entry.name),
       ]),
   );
@@ -36,8 +37,10 @@ export function pluginPath(...parts) {
   const target = resolve(pluginsRoot, ...parts);
   if (existsSync(target)) return target;
   const segments = parts.filter(Boolean).join("/").split(/[\\/]/);
-  if (segments[0] && existsSync(join(pluginsRoot, `plugin-${segments[0]}`)))
-    return resolve(pluginsRoot, `plugin-${segments[0]}`, ...segments.slice(1));
+  if (segments[0]) {
+    const source = pluginSourceDirectory(pluginsRoot, segments[0]);
+    if (existsSync(source)) return resolve(source, ...segments.slice(1));
+  }
   return target;
 }
 export function examplePath(...parts) {

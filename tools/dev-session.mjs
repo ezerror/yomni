@@ -1,3 +1,4 @@
+import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile } from "node:fs/promises";
@@ -81,10 +82,10 @@ const desktop = run(
 for (const name of selected) {
   const directory = existsSync(resolve(name, "plugin.json"))
     ? resolve(name)
-    : resolve(
-        root,
-        "../plugins",
-        name.startsWith("plugin-") ? name : `plugin-${name}`,
+    : pluginSourceDirectory(
+        process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
+          resolve(root, "../plugins"),
+        name,
       );
   // Separate processes own their SDK junctions and can survive host restarts.
   run(

@@ -3,7 +3,7 @@ import { chromium, expect } from "@playwright/test";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const plugin = resolve("../../plugins/plugin-file-manager");
+const plugin = resolve("../../plugins/pal-file-manager");
 const result = await build({
   stdin: {
     resolveDir: process.cwd(),

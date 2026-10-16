@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { pluginSourceDirectory } from "./plugin-source-directory.mjs";
 import {
   cp,
   readdir,
@@ -171,10 +172,9 @@ export async function startPluginDev(directory, host) {
               p.state === "active",
           );
           if (installed && !dependencyWatchers.has(dep.id)) continue;
-          const sibling = resolve(
-            directory,
-            "..",
-            `plugin-${dep.id.replace(/^(?:modera|pal)\./, "")}`,
+          const sibling = pluginSourceDirectory(
+            resolve(directory, ".."),
+            dep.id,
           );
           const declared = JSON.parse(
             await readFile(join(sibling, "plugin.json"), "utf8"),

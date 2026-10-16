@@ -28,14 +28,23 @@ test("independent development entrypoints resolve the host and forward arguments
     );
     const directories = (await readdir(plugins)).filter(
       (name) =>
-        name.startsWith("plugin-") &&
+        /^(?:plugin|pal)-/.test(name) &&
         existsSync(join(plugins, name, "package.json")),
     );
     assert.ok(directories.length > 0);
     const run = (name, args, extra = {}) =>
       spawnSync(
         process.execPath,
-        [join(plugins, name, "tools/modera-dev.mjs"), ...args],
+        [
+          join(
+            plugins,
+            name,
+            existsSync(join(plugins, name, "tools/pal-dev.mjs"))
+              ? "tools/pal-dev.mjs"
+              : "tools/modera-dev.mjs",
+          ),
+          ...args,
+        ],
         {
           cwd: join(plugins, name),
           encoding: "utf8",
@@ -56,7 +65,11 @@ test("independent development entrypoints resolve the host and forward arguments
         await readFile(join(plugins, name, "package.json"), "utf8"),
       );
       if (!pkg.scripts?.dev) continue;
-      assert.equal(pkg.scripts.dev, "node tools/modera-dev.mjs", name);
+      assert.equal(
+        pkg.scripts.dev,
+        `node tools/${existsSync(join(plugins, name, "tools/pal-dev.mjs")) ? "pal-dev" : "modera-dev"}.mjs`,
+        name,
+      );
       const result = run(name, ["--forward"]);
       assert.equal(result.status, 0, `${name}: ${result.stderr}`);
       assert.deepEqual(JSON.parse(result.stdout), {

@@ -1,3 +1,4 @@
+import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { cp, mkdir, readFile, writeFile, access } from "node:fs/promises";
@@ -47,10 +48,10 @@ const previous =
     ? JSON.parse(await readFile(join(output, "results.json"), "utf8"))
     : [];
 const results = refresh ? [] : previous.filter((item) => item.passed);
-for (const { directory: name, repository } of registry.plugins) {
-  const target = join(
+for (const { directory: name, id, repository } of registry.plugins) {
+  const target = pluginSourceDirectory(
     process.env.MODERA_PLUGIN_REPOSITORIES_DIR || resolve(root, "../plugins"),
-    `plugin-${name}`,
+    id,
   );
   if (results.some((item) => item.repository === repository)) continue;
   const log = [];

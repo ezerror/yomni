@@ -2,12 +2,12 @@ import { useState } from "react";
 import type { ComponentType } from "react";
 import type { PluginToolRendererProps } from "../../modera-app/core/packages/contracts/src/plugin-ui";
 import QuestionResult from "../../../plugins/plugin-interaction/ui/question-result";
-import TerminalResult from "../../../plugins/plugin-terminal/ui/terminal-result";
+import TerminalResult from "../../../plugins/pal-terminal/ui/terminal-result";
 import WebResult from "../../../plugins/plugin-websearch/ui/web-result";
 import WriteResult from "../../../plugins/plugin-filesystem/ui/write-result";
 import TodoResult from "../../../plugins/plugin-todo/ui/todo-result";
 import questionSource from "../../../plugins/plugin-interaction/ui/question-result.tsx?raw";
-import terminalSource from "../../../plugins/plugin-terminal/ui/terminal-result.tsx?raw";
+import terminalSource from "../../../plugins/pal-terminal/ui/terminal-result.tsx?raw";
 import webSource from "../../../plugins/plugin-websearch/ui/web-result.tsx?raw";
 import writeSource from "../../../plugins/plugin-filesystem/ui/write-result.tsx?raw";
 import todoSource from "../../../plugins/plugin-todo/ui/todo-result.tsx?raw";
@@ -193,7 +193,9 @@ export function PluginToolPreview({
           ? {}
           : {
               result: JSON.stringify(
-                state === "failed" ? { ...output, error: "模拟执行失败" } : output,
+                state === "failed"
+                  ? { ...output, error: "模拟执行失败" }
+                  : output,
               ),
             })}
       />

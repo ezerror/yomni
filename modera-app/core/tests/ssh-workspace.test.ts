@@ -520,7 +520,7 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
         found.matches.some((match: any) => match.path === "plugin-created.txt"),
       ).toBe(true);
       const terminal = await require(
-        localJoin(pluginRoot, "plugin-terminal/dist/index.cjs"),
+        localJoin(pluginRoot, "pal-terminal/dist/index.cjs"),
       ).activate(host);
       const execute = terminal.tools.find(
         (tool: any) => tool.definition.id === "terminal_execute",
@@ -533,7 +533,7 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
         "remote-command",
       );
       const fileManager = await require(
-        localJoin(pluginRoot, "plugin-file-manager/dist/index.cjs"),
+        localJoin(pluginRoot, "pal-file-manager/dist/index.cjs"),
       ).activate(host);
       const fileView = await fileManager.ui[0].render(
         { locale: "zh-CN" },

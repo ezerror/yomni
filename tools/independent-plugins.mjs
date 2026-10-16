@@ -1,3 +1,4 @@
+import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -17,9 +18,9 @@ if (!npm) throw new Error("Run through npm scripts");
 for (const plugin of registry.plugins.filter(
   (item) => !selected.length || selected.includes(item.directory),
 )) {
-  const directory = join(
+  const directory = pluginSourceDirectory(
     process.env.MODERA_PLUGIN_REPOSITORIES_DIR || resolve(root, "../plugins"),
-    `plugin-${plugin.directory}`,
+    plugin.id,
   );
   console.log(`${plugin.repository}: ${command}`);
   const result = spawnSync(process.execPath, [npm, "run", command], {

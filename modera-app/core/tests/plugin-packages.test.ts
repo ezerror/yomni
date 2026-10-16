@@ -12,7 +12,9 @@ const packageRoot = resolve("core/plugin-packages");
 async function pluginDirectories(): Promise<string[]> {
   const entries = await readdir(pluginsRoot, { withFileTypes: true });
   return entries
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith("plugin-"))
+    .filter(
+      (entry) => entry.isDirectory() && /^(?:plugin|pal)-/.test(entry.name),
+    )
     .map((entry) => entry.name)
     .sort();
 }

@@ -149,7 +149,12 @@ await build({
   logLevel: "silent",
 });
 
-for (const file of ["dev.mjs", "dev-live.mjs", "dev-compile.mjs"])
+for (const file of [
+  "dev.mjs",
+  "dev-live.mjs",
+  "dev-compile.mjs",
+  "plugin-source-directory.mjs",
+])
   await cp(join(tool, "src", file), join(tool, "dist", file));
 await mkdir(join(root, "artifacts"), { recursive: true });
 await writeFile(

@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 const data = await mkdtemp(join(tmpdir(), "modera-file-menu-live-"));
 await mkdir(join(data, "plugins/file-manager"), { recursive: true });
 await cp(
-  resolve("../../plugins/plugin-file-manager/dist"),
+  resolve("../../plugins/pal-file-manager/dist"),
   join(data, "plugins/file-manager/dist"),
   { recursive: true },
 );
 await cp(
-  resolve("../../plugins/plugin-file-manager/plugin.json"),
+  resolve("../../plugins/pal-file-manager/plugin.json"),
   join(data, "plugins/file-manager/plugin.json"),
 );
 await mkdir(join(data, "project"));

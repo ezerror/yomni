@@ -1,3 +1,4 @@
+import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, watch, writeFileSync } from "node:fs";
 import {
@@ -23,16 +24,15 @@ import {
 } from "./dev-user-directory.mjs";
 
 export function resolvePlugin(plugin, host) {
-  const name = plugin.replace(/^(?:modera|pal)\./, "").replace(/^plugin-/, "");
-  const candidates = [
-    resolve(plugin),
-    join(dirname(host), "plugins", `plugin-${name}`),
-  ];
-  const directory = candidates.find((path) =>
-    existsSync(join(path, "plugin.json")),
-  );
-  if (!directory)
-    throw new Error(`Plugin not found: ${plugin}. Expected ${candidates[1]}`);
+  const directory = existsSync(join(resolve(plugin), "plugin.json"))
+    ? resolve(plugin)
+    : pluginSourceDirectory(
+        process.env.MODERA_PLUGIN_REPOSITORIES_DIR ||
+          join(dirname(host), "plugins"),
+        plugin,
+      );
+  if (!existsSync(join(directory, "plugin.json")))
+    throw new Error(`Plugin not found: ${plugin}. Expected ${directory}`);
   return directory;
 }
 
@@ -68,7 +68,7 @@ export async function resolveAllDevelopmentPlugins(host) {
   const plugins = [];
   const ids = new Set();
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!entry.isDirectory() || !entry.name.startsWith("plugin-")) continue;
+    if (!entry.isDirectory() || !/^(?:plugin|pal)-/.test(entry.name)) continue;
     const directory = join(root, entry.name);
     if (!existsSync(join(directory, "plugin.json"))) continue;
     const manifest = JSON.parse(

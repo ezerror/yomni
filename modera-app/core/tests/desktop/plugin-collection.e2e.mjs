@@ -1,3 +1,4 @@
+import { pluginSourceDirectory } from "../../packages/plugin-build/src/plugin-source-directory.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -40,7 +41,10 @@ const entries = await Promise.all(
   ].map(async (name) => ({
     manifest: JSON.parse(
       await readFile(
-        resolve(`../../plugins/plugin-${name}/plugin.json`),
+        join(
+          pluginSourceDirectory(resolve("../../plugins"), name),
+          "plugin.json",
+        ),
         "utf8",
       ),
     ),

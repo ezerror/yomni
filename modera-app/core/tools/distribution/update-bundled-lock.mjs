@@ -1,3 +1,4 @@
+import { pluginSourceDirectory } from "../../packages/plugin-build/src/plugin-source-directory.mjs";
 import { existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -25,12 +26,11 @@ const official = JSON.parse(
 );
 for (const id of Object.keys(config.profiles.default.plugins)) {
   if (id === "modera.find-skills") continue;
-  const directory = id.replace(/^(?:modera|pal)\./, "");
   const metadata = JSON.parse(
     await readFile(
       join(
-        checkouts,
-        `plugin-${directory}/release/plugin-market/plugin-release.json`,
+        pluginSourceDirectory(checkouts, id),
+        "release/plugin-market/plugin-release.json",
       ),
       "utf8",
     ),
