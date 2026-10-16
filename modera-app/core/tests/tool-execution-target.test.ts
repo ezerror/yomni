@@ -40,7 +40,7 @@ it.each([
   }
 });
 
-it("keeps an explicit plugin target and falls back for a blank target", () => {
+it("keeps an explicit tool target and lets the tool deliberately leave it blank", () => {
   const props = {
     name: "plugin_tool",
     title: "Tool",
@@ -57,7 +57,7 @@ it("keeps an explicit plugin target and falls back for a blank target", () => {
     renderToStaticMarkup(
       createElement(ToolExecution, { ...props, target: " " }),
     ),
-  ).toContain("><span>input</span></strong>");
+  ).not.toContain('class="mu-tool-execution-target"');
 });
 
 it("avoids arbitrary input fields, inherited properties and structured values", () => {
@@ -75,4 +75,32 @@ it("avoids arbitrary input fields, inherited properties and structured values", 
   expect(toolInputTarget({ path: "folder/".repeat(50) + "file.ts" })).toBe(
     "folder/".repeat(50) + "file.ts",
   );
+});
+
+it("shared layout honours explicit tool summaries without overriding them with terminal internals", () => {
+  for (const name of [
+    "terminal_execute",
+    "terminal_session",
+    "any_plugin_tool",
+  ]) {
+    const html = renderToStaticMarkup(
+      createElement(ToolExecution, {
+        name,
+        title: "工具名称",
+        kind: "terminal",
+        state: "done",
+        open: false,
+        target: "工具自己提供的摘要",
+        input: {
+          description: "业务数据",
+          action: "list",
+          command: "echo secret",
+        },
+      }),
+    );
+    expect(html).toContain("工具名称");
+    expect(html).toContain("><span>工具自己提供的摘要</span></strong>");
+    expect(html).not.toContain("业务数据");
+    expect(html).not.toContain("echo secret");
+  }
 });

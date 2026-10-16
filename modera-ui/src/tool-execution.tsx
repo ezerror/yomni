@@ -156,14 +156,6 @@ export function ToolExecution({
     )
       state = "failed";
   }
-  const description =
-    name === "terminal_execute" &&
-    input &&
-    typeof input === "object" &&
-    "description" in input &&
-    typeof input.description === "string"
-      ? input.description.trim()
-      : "";
   const terminalArgs =
     input && typeof input === "object"
       ? (input as Record<string, unknown>)
@@ -240,11 +232,13 @@ export function ToolExecution({
       )
     : undefined;
   const displayTarget =
-    extensionTarget ??
-    controlTarget ??
-    (typeof browserTarget === "string"
-      ? browserTarget
-      : description || target?.trim() || toolInputTarget(input));
+    target !== undefined
+      ? target.trim()
+      : (extensionTarget ??
+        controlTarget ??
+        (typeof browserTarget === "string"
+          ? browserTarget
+          : toolInputTarget(input)));
   const Glyph = kind
     ? {
         web: Globe2,
