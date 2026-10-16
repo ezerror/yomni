@@ -66,7 +66,7 @@
   transition: width 500ms cubic-bezier(0.22, 1.12, 0.28, 1);
 }
 .panel-workspace-layout[data-resize-region="right"] .panel-region-right {
-  transition-duration: 80ms;
+  transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .panel-region-right,

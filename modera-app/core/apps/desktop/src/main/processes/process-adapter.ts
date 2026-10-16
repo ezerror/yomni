@@ -96,7 +96,12 @@ export async function startProcess(
     return {
       pid: raw.pid,
       write: (data) => raw.write(data),
-      resize: (cols, rows) => raw.resize(cols, rows),
+      resize: (cols, rows) => {
+        // ConPTY may redraw even for an unchanged size; compare at the handle
+        // so both commands and native port callers share the same protection.
+        if (raw.cols === cols && raw.rows === rows) return;
+        raw.resize(cols, rows);
+      },
       stop: () => raw.kill(),
     };
   }
