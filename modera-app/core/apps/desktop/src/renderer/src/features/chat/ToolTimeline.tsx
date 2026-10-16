@@ -116,7 +116,7 @@ export function ToolTimeline({
             label={
               definition
                 ? localizeMetadata(definition, i18n.language).title
-                : (cli?.label ?? call.title ?? call.name)
+                : (cli?.label ?? call.name)
             }
             state={state}
             awaitingInput={awaitingInput}
