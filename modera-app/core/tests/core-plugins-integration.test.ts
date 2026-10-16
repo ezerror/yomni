@@ -53,8 +53,13 @@ test("built plugins activate via the host and their management panels pass host 
   );
   try {
     const names = ["notifications", "database", "scheduler", "lsp"];
-    for (const name of names) runtime.add((await builtPlugin(name)).source);
-    await runtime.reconcile(new Set(names.map((name) => "modera." + name)));
+    const sources = await Promise.all(
+      names.map(async (name) => (await builtPlugin(name)).source),
+    );
+    for (const source of sources) runtime.add(source);
+    await runtime.reconcile(
+      new Set(sources.map((source) => source.manifest.id)),
+    );
     expect(
       runtime.list().map((item) => ({
         id: item.manifest.id,
@@ -62,8 +67,8 @@ test("built plugins activate via the host and their management panels pass host 
         error: item.error,
       })),
     ).toEqual(
-      names.map((name) => ({
-        id: "modera." + name,
+      sources.map((source) => ({
+        id: source.manifest.id,
         state: "active",
         error: undefined,
       })),

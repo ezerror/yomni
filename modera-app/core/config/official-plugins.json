@@ -72,7 +72,7 @@
       "repository": "modera-ai/plugin-memory"
     },
     {
-      "id": "modera.notifications",
+      "id": "pal.notifications",
       "directory": "notifications",
       "repository": "modera-ai/plugin-notifications"
     },
@@ -92,7 +92,7 @@
       "repository": "modera-ai/plugin-scheduler"
     },
     {
-      "id": "modera.search",
+      "id": "pal.search",
       "directory": "search",
       "repository": "modera-ai/plugin-search"
     },

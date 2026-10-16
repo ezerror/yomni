@@ -62,7 +62,7 @@ try {
   await page.evaluate(async () => {
     for (const id of [
       "modera.browser",
-      "modera.notifications",
+      "pal.notifications",
       "pal.terminal",
     ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);

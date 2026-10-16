@@ -99,7 +99,7 @@ export class RunAgentResolver {
         (permission) =>
           permission === "workspace.write" ||
           (permission === "process.spawn" &&
-            !this.executor?.ownsTool("modera.search", name, context)),
+            !this.executor?.ownsTool("pal.search", name, context)),
       )
     );
   }

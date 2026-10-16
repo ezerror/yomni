@@ -19,7 +19,7 @@ const agent = await require(
 const blocks = [
   { owner: "modera.default-agent", ...agent.promptPolicy, kind: "base" },
   {
-    owner: "modera.search",
+    owner: "pal.search",
     id: "agentGuidance",
     source: "plugin.json",
     kind: "guidance",
@@ -106,7 +106,7 @@ try {
             pluginNames: {
               "modera.default-agent": "默认智能体",
               "modera.instructions": "项目约定",
-              "modera.search": "代码搜索",
+              "pal.search": "代码搜索",
             },
           },
           children: [],

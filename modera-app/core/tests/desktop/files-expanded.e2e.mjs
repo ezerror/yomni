@@ -11,7 +11,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.filesystem": true, "modera.search": true },
+    global: { "modera.filesystem": true, "pal.search": true },
     projects: {},
   }),
 );

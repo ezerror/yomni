@@ -82,6 +82,7 @@ export const declarationsSchema = z
                   "pal.message",
                   "pal.dialog",
                   "pal.picker",
+                  "pal.notification",
                   "pal.tasks",
                 ]),
                 reason: z.string().min(1).max(1000),

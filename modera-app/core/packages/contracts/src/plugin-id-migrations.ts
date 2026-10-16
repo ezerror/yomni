@@ -1,5 +1,11 @@
 /** Temporary upgrade data, never used to transfer permission grants. */
 export const PLUGIN_ID_MIGRATIONS = [
+  { from: "modera.search", to: "pal.search", dataDirectories: [] },
+  {
+    from: "modera.notifications",
+    to: "pal.notifications",
+    dataDirectories: [],
+  },
   { from: "modera.file-manager", to: "pal.file-manager", dataDirectories: [] },
   { from: "modera.terminal", to: "pal.terminal", dataDirectories: [] },
   { from: "modera.git", to: "pal.git", dataDirectories: ["turn-changes"] },

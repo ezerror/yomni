@@ -54,7 +54,7 @@ try {
     for (const id of [
       "pal.git",
       "modera.database",
-      "modera.notifications",
+      "pal.notifications",
       "modera.scheduler",
     ]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);

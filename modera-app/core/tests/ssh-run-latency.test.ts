@@ -48,7 +48,7 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
   for (const [owner, names, permission] of [
     ["modera.filesystem", ["filesystem_read"], "workspace.read"],
     [
-      "modera.search",
+      "pal.search",
       ["grep_search", "glob_files", "research_project"],
       "process.spawn",
     ],

@@ -36,7 +36,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "plugin.commands.callable": 1,
   "plugin.commands.dispatch": 1,
   "plugin.slots": 1,
-  "plugin.declarations": 1,
+  "plugin.declarations": 2,
   "plugin.files.commands": 3,
   "permission.fs.read": 1,
   "permission.fs.write": 1,
@@ -149,8 +149,13 @@ export function requiredHostCapabilities(
   )
     result["plugin.process.commands"] = 1;
   for (const capability of manifest.declarations?.consumes?.host ?? []) {
-    result[capability.id === "pal.tasks" ? "pal.tasks" : "pal.interactions"] =
-      1;
+    result[
+      capability.id === "pal.tasks"
+        ? "pal.tasks"
+        : capability.id === "pal.notification"
+          ? "pal.notification.publish"
+          : "pal.interactions"
+    ] = 1;
   }
   if (manifest.lightweight) result["plugin.lightweight"] = 1;
   for (const name of manifest.extensions ?? []) result[`extension.${name}`] = 1;
@@ -252,7 +257,7 @@ export const HOST_CAPABILITY_RELEASES: Readonly<
   "plugin.runChanges.commands": { "1": null },
   "context.commands": { "1": null },
   "context.processPort": { "1": null },
-  "plugin.declarations": { "1": null },
+  "plugin.declarations": { "1": null, "2": null },
   "plugin.files.commands": { "1": null, "2": null, "3": null },
   "plugin.commands.callable": { "1": null },
   "plugin.commands.dispatch": { "1": null },

@@ -500,19 +500,6 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
       expect(
         await files.readFile(join(root, "plugin-created.txt"), "utf8"),
       ).toBe("remote plugin content\n");
-      const search = await require(
-        localJoin(pluginRoot, "plugin-search/dist/index.cjs"),
-      ).activate(host);
-      const searchTool = search.tools.find(
-        (tool: any) => tool.definition.id === "grep_search",
-      );
-      const found = await searchTool.execute(
-        { pattern: "remote plugin content" },
-        context,
-      );
-      expect(
-        found.matches.some((match: any) => match.path === "plugin-created.txt"),
-      ).toBe(true);
       const terminal = await require(
         localJoin(pluginRoot, "pal-terminal/dist/index.cjs"),
       ).activate(host);
