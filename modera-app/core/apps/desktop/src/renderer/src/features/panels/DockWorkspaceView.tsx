@@ -1,7 +1,5 @@
-import { traceTerminalResize } from "./terminal-resize-diagnostics";
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -49,9 +47,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   }, [requestedExpanded, expanded, panels.rightAutoHidden]);
   const [resizing, setResizing] = useState<DockRegion | null>(null);
   const [rightDragWidth, setRightDragWidth] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    traceTerminalResize("drag.commit", { width: rightDragWidth ?? -1 });
-  }, [rightDragWidth]);
   useEffect(() => {
     if (!resizing)
       localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
@@ -98,10 +93,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
         setRightDragWidth(rightRegionDragWidth(requestedSize, upperRect.width));
       else setBottomRatio(nextSize / layoutRect.height);
     };
-    traceTerminalResize("drag.start", {
-      width: nextSize,
-      right: region === "right" ? 1 : 0,
-    });
     setResizing(region);
     const update = (move: PointerEvent) => {
       if (move.pointerId !== pointerId) return;
@@ -120,12 +111,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                 layoutRect.bottom - move.clientY,
               ),
             );
-      traceTerminalResize("drag.move", {
-        pointerAt: move.timeStamp,
-        eventLag: performance.now() - move.timeStamp,
-        requested: requestedSize,
-        target: nextSize,
-      });
       draw();
     };
     const done = (event?: Event) => {
@@ -143,7 +128,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
           setRightRatio(nextSize / upperRect.width);
         else setRightRatio(rightRatio);
       } else setBottomRatio(nextSize / layoutRect.height);
-      traceTerminalResize("drag.end", { target: nextSize });
       setResizing(null);
       setRightDragWidth(null);
       window.removeEventListener("pointermove", update);

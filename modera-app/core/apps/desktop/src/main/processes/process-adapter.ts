@@ -1,4 +1,3 @@
-import { traceTerminalResize } from "../terminal/resize-diagnostics";
 import {
   spawn,
   isRemoteProcess,
@@ -88,15 +87,7 @@ export async function startProcess(
           env: { ...env, TERM: "xterm-256color", COLORTERM: "truecolor" },
           useConpty: process.platform === "win32",
         });
-    let lastResizeAt = -Infinity;
-    const output = raw.onData((data) => {
-      if (performance.now() - lastResizeAt < 1500)
-        traceTerminalResize("native.output", {
-          pid: raw.pid,
-          chars: data.length,
-        });
-      events.output("pty", data);
-    });
+    const output = raw.onData((data) => events.output("pty", data));
     const exit = raw.onExit(({ exitCode, signal }) => {
       output.dispose();
       exit.dispose();
@@ -108,24 +99,8 @@ export async function startProcess(
       resize: (cols, rows) => {
         // ConPTY may redraw even for an unchanged size; compare at the handle
         // so both commands and native port callers share the same protection.
-        lastResizeAt = performance.now();
-        traceTerminalResize("native.resize", {
-          pid: raw.pid,
-          cols,
-          rows,
-          oldCols: raw.cols,
-          oldRows: raw.rows,
-        });
-        if (raw.cols === cols && raw.rows === rows) {
-          traceTerminalResize("native.skipped", { pid: raw.pid, cols, rows });
-          return;
-        }
+        if (raw.cols === cols && raw.rows === rows) return;
         raw.resize(cols, rows);
-        traceTerminalResize("native.done", {
-          pid: raw.pid,
-          cols: raw.cols,
-          rows: raw.rows,
-        });
       },
       stop: () => raw.kill(),
     };
