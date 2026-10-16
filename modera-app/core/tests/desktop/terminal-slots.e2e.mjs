@@ -207,6 +207,11 @@ try {
   await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
   // Expand the activity and terminal result if the host collapsed them on completion.
   await revealLast("插槽交互验证");
+  await expect(
+    page
+      .locator(".terminal-tool-presentation .mu-tool-execution-badge")
+      .first(),
+  ).toHaveText("执行终端命令");
   await expect(page.locator(".mu-agent-terminal")).toContainText(
     "SLOT_HELLO_Chinese_甲",
   );
@@ -248,7 +253,12 @@ try {
   ).toHaveCount(3);
   await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
   await expect(async () => {
-    await revealLast("Terminal");
+    await revealLast("管理终端任务");
+    await expect(
+      page
+        .locator(".terminal-tool-presentation .mu-tool-execution-badge")
+        .last(),
+    ).toHaveText("管理终端任务");
     await expect(page.locator(".mu-agent-terminal").last()).toContainText(
       "SLOT_BACKGROUND",
     );
