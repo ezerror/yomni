@@ -1,3 +1,4 @@
+import { installTerminalResizeDiagnostics } from "./terminal/resize-diagnostics";
 import { DesktopShell } from "./window/desktop-shell";
 import { AccountWindows } from "./window/account-windows";
 import { createLoginWindow } from "./window/login-window";
@@ -223,6 +224,7 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(async () => {
+  installTerminalResizeDiagnostics();
   if (!primaryInstance) return;
   Menu.setApplicationMenu(null);
   const dataPath = app.getPath("userData");

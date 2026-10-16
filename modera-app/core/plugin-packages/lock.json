@@ -221,11 +221,11 @@
       "id": "pal.terminal",
       "version": "0.8.3",
       "directory": "terminal",
-      "package": "pal.terminal-0.8.3-d73df356dc37.moderax",
-      "sha256": "d73df356dc37561b116fcd09f67a6216e7f20e6f08e1c1739e66110a928669b4",
+      "package": "pal.terminal-0.8.3-d58ba8d2549a.moderax",
+      "sha256": "d58ba8d2549a491132b2e19e076daca6c4cb60a69af1a8c023f57ec2706a3380",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-terminal.git",
-        "commit": "1e53af5f3e1ca89259bf6bf7195c840ecb6c6019",
+        "commit": "12d38a69b3f164d7556e756bf540c6f1a5edbed1",
         "dirty": false
       }
     }
