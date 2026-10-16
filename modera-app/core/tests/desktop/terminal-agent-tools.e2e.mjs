@@ -1,3 +1,4 @@
+import { createTestRenderer } from "./dev-renderer.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 import { createServer } from "node:http";
@@ -69,26 +70,7 @@ const server = createServer(async (req, res) => {
   );
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-let renderer;
-if (process.env.PAL_TEST_DEV_RENDERER !== "0") {
-  const { createServer } = await import("vite");
-  const { default: react } = await import("@vitejs/plugin-react");
-  renderer = await createServer({
-    configFile: false,
-    cacheDir: join(data, "vite-cache"),
-    root: resolve("core/apps/desktop/src/renderer"),
-    plugins: [react()],
-    resolve: {
-      dedupe: ["react", "react-dom"],
-      alias: { "@desktop": resolve("core/apps/desktop/src/renderer") },
-    },
-    server: {
-      port: 0,
-      fs: { allow: [resolve(".."), resolve("node_modules"), data] },
-    },
-  });
-  await renderer.listen();
-}
+const renderer = await createTestRenderer(data);
 try {
   app = await electron.launch({
     args: [resolve("core/tests/desktop/bootstrap.mjs")],

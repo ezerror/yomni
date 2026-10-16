@@ -66,6 +66,83 @@ async function setup(
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("coalesces catalog read bursts without delaying prompt preparation behind every reader", async () => {
+    const { service, directory, manifest } = await setup("scoped");
+    try {
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, null, true);
+      await service.setEnabled(manifest.id, "two", false);
+      const refresh = service.config.refresh.bind(service.config);
+      let release!: () => void;
+      let entered!: () => void;
+      const started = new Promise<void>((resolve) => (entered = resolve));
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let first = true;
+      const spy = vi
+        .spyOn(service.config, "refresh")
+        .mockImplementation(async (...args) => {
+          if (first) {
+            first = false;
+            entered();
+            await gate;
+          }
+          return refresh(...args);
+        });
+      const readers = Array.from({ length: 12 }, (_, index) =>
+        service.listFresh(index % 2 ? "two" : "one"),
+      );
+      await started;
+      const preparation = service.collectPromptSections({
+        projectId: "one",
+        sessionId: "session",
+        runId: "run",
+        signal: new AbortController().signal,
+      });
+      release();
+      const results = await Promise.all(readers);
+      await preparation;
+      // One catalog refresh and one prompt preparation, each resolving the
+      // global scope. Previously all twelve readers queued their own refresh.
+      expect(spy.mock.calls.filter(([scope]) => scope === null)).toHaveLength(
+        2,
+      );
+      for (const [index, result] of results.entries())
+        expect(
+          result.plugins.find((p) => p.manifest.id === manifest.id)
+            ?.effectiveEnabled,
+        ).toBe(index % 2 === 0);
+      spy.mockRestore();
+      // No time-based cache: the next read sees a subsequent permission change.
+      await service.setEnabled(manifest.id, null, false);
+      expect(
+        (await service.listFresh("one")).plugins[0]?.effectiveEnabled,
+      ).toBe(false);
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("releases a failed catalog refresh so subsequent readers can retry", async () => {
+    const { service } = await setup();
+    try {
+      const spy = vi
+        .spyOn(service.config, "refresh")
+        .mockRejectedValueOnce(new Error("read failed"));
+      const results = await Promise.allSettled([
+        service.listFresh("one"),
+        service.listFresh("two"),
+      ]);
+      expect(results.map((result) => result.status)).toEqual([
+        "rejected",
+        "rejected",
+      ]);
+      await expect(service.listFresh("one")).resolves.toBeDefined();
+      spy.mockRestore();
+    } finally {
+      await service.close();
+    }
+  });
+
   it("removes a registered plugin after its source ID changes", async () => {
     const { root, directory, manifest, service, projects } = await setup();
     await service.importDirectory(directory);

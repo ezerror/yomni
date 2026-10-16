@@ -171,12 +171,13 @@ function Component({
   const [component, setComponent] =
     React.useState<React.ComponentType<Record<string, unknown>>>();
   const [error, setError] = React.useState<unknown>();
-  const controller = React.useMemo(
-    () => new AbortController(),
-    [mount, item.handle],
-  );
+  const [controller, setController] = React.useState<AbortController>();
   React.useEffect(() => {
     let alive = true;
+    // Each effect setup owns its cancellation. StrictMode replays setup after
+    // cleanup, so a controller kept in useMemo would already be aborted.
+    const controller = new AbortController();
+    setController(controller);
     const stop = mount.onDispose(() => controller.abort());
     void mount.loadComponent!(item)
       .then((value) => {
@@ -193,10 +194,10 @@ function Component({
       stop();
       controller.abort();
     };
-  }, [mount, item.handle, controller]);
+  }, [mount, item.handle]);
   const api = React.useMemo(
     () => ({
-      signal: controller.signal,
+      signal: controller?.signal,
       commands: {
         execute: (command: string, input: unknown) =>
           mount.invoke(item, { command, input }),
@@ -209,7 +210,7 @@ function Component({
     [mount, item.handle, controller, presentation.state],
   );
   if (error) throw error;
-  return component ? (
+  return component && controller && !controller.signal.aborted ? (
     React.createElement(component, {
       ...(item.content.props as object),
       context,

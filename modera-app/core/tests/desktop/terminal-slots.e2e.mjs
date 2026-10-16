@@ -1,3 +1,4 @@
+import { createTestRenderer } from "./dev-renderer.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 import { createServer } from "node:http";
@@ -68,10 +69,15 @@ const server = createServer(async (req, res) => {
   );
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const renderer = await createTestRenderer(data);
 try {
   app = await electron.launch({
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: {
+      ...process.env,
+      MODERA_TEST_DATA: data,
+      ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
+    },
   });
   app.process().stdout.on("data", (b) => {
     logs += b;
@@ -97,13 +103,21 @@ try {
     );
   }
   await expect
-    .poll(
-      () =>
-        app.windows().filter((w) => w.url().endsWith("/renderer/index.html"))
-          .length,
-    )
-    .toBeGreaterThan(0);
-  page = app.windows().find((w) => w.url().endsWith("/renderer/index.html"));
+    .poll(async () => {
+      for (const candidate of app.windows()) {
+        if (
+          await candidate
+            .locator(".workspace")
+            .isVisible()
+            .catch(() => false)
+        ) {
+          page = candidate;
+          return true;
+        }
+      }
+      return false;
+    })
+    .toBe(true);
   page.setDefaultTimeout(20000);
   await page.locator(".workspace").waitFor();
   const errors = [];
@@ -247,7 +261,11 @@ try {
   await writeFile(join(artifacts, "failure.log"), logs + "\n" + error.stack);
   const page = app
     ?.windows()
-    .find((w) => w.url().endsWith("/renderer/index.html"));
+    .find(
+      (w) =>
+        w.url().endsWith("/renderer/index.html") ||
+        (!!renderer && w.url().startsWith(renderer.resolvedUrls.local[0])),
+    );
   await page
     ?.screenshot({ path: join(artifacts, "failure.png") })
     .catch(() => {});
@@ -258,6 +276,7 @@ try {
   throw error;
 } finally {
   await app?.close();
+  await renderer?.close();
   await new Promise((done) => server.close(done));
   await rm(data, { recursive: true, force: true });
 }

@@ -2119,12 +2119,21 @@ export class PluginService {
       configurationDiagnostics: this.compositionWarnings(projectId),
     };
   }
+  private catalogRefresh: Promise<void> | undefined;
   async listFresh(projectId: string, sessionId?: string) {
-    await this.refreshSkillDirectories();
-    await this.serialize(async () => {
-      await this.refresh();
-      await this.reconcile(false);
+    // UI invalidations fan out to several readers. Share only work already in
+    // flight; a subsequent read still refreshes disk state, not a timed cache.
+    // Scope projection and execution-time authorization remain per caller.
+    this.catalogRefresh ??= (async () => {
+      await this.refreshSkillDirectories();
+      await this.serialize(async () => {
+        await this.refresh();
+        await this.reconcile(false);
+      });
+    })().finally(() => {
+      this.catalogRefresh = undefined;
     });
+    await this.catalogRefresh;
     return this.list(projectId, sessionId);
   }
   resolveSkillId(id: string, projectId?: string, sessionId?: string): string {
