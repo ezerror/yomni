@@ -2119,6 +2119,23 @@ export class PluginService {
       configurationDiagnostics: this.compositionWarnings(projectId),
     };
   }
+  /** Read prepared state. A new scope is admitted once; explicit rescan stays separate. */
+  async readCatalog(projectId: string, sessionId?: string, refresh = false) {
+    const key = configurationScopeKey(projectId || null, sessionId);
+    if (refresh || !this.snapshot.has(key === "global" ? null : key)) {
+      if (projectId === "independent" && sessionId)
+        this.configurationSessions.add(sessionId);
+      await this.listFresh(projectId, sessionId);
+      // A scope can be requested after a concurrent refresh took its roster.
+      // Admit it before projecting, never silently use another scope's config.
+      if (!this.snapshot.has(key === "global" ? null : key))
+        await this.serialize(async () => {
+          await this.refresh();
+          await this.reconcile(false);
+        });
+    }
+    return this.list(projectId, sessionId);
+  }
   private catalogRefresh: Promise<void> | undefined;
   async listFresh(projectId: string, sessionId?: string) {
     // UI invalidations fan out to several readers. Share only work already in

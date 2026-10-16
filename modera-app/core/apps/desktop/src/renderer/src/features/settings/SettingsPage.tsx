@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../app/plugin-catalog";
 import { hostSettingsStyle } from "@modera/plugin-sdk/react";
 import { useEffect, useState } from "react";
 import {
@@ -134,7 +135,7 @@ export function SettingsPage({
     const refresh = () =>
       Promise.all([
         window.modera.plugins.settings(target, sessionId),
-        window.modera.plugins.list(target),
+        readPluginCatalog(target),
       ])
         .then(([items, snapshot]) => {
           if (alive) {

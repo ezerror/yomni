@@ -426,10 +426,16 @@ const api: DesktopApi = {
           ? { ...(defaultPath ? { defaultPath } : {}), scope }
           : defaultPath,
       ),
-    list: (projectId, sessionId) =>
+    list: (projectId, sessionId, options) =>
       ipcRenderer.invoke(
         "plugins:list",
-        sessionId ? { projectId, sessionId } : projectId,
+        sessionId || options?.refresh
+          ? {
+              projectId,
+              ...(sessionId ? { sessionId } : {}),
+              ...(options?.refresh ? { refresh: true } : {}),
+            }
+          : projectId,
       ),
     themeBackground: (id, projectId) =>
       ipcRenderer.invoke("plugins:theme-background", { id, projectId }),

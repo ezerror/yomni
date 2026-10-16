@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useEffect, useState } from "react";
 import { Menu, type MenuItem, type Appearance } from "@modera/ui";
 import { Settings, Palette, LogOut, PawPrint } from "@modera/ui/icons";
@@ -75,7 +76,7 @@ export function AccountMenu({
       try {
         const [items, snapshot] = await Promise.all([
           window.modera.plugins.commandList(projectId),
-          window.modera.plugins.list(projectId),
+          readPluginCatalog(projectId),
         ]);
         if (!alive || version !== generation) return;
         setCommands(items.filter((item) => item.accountMenu));

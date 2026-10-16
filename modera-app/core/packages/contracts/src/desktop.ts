@@ -208,6 +208,7 @@ export interface DesktopApi {
     list(
       projectId: string | null,
       sessionId?: string,
+      options?: { refresh?: boolean },
     ): Promise<{
       plugins: readonly import("./plugins").PluginStatus[];
       errors: readonly { id: string; message: string }[];

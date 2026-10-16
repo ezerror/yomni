@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TypographySettings, Button, ColorPicker, Select } from "@modera/ui";
@@ -70,7 +71,7 @@ export function ThemeSettings(): React.JSX.Element {
     const refresh = () =>
       void window.modera.projects
         .list()
-        .then((project) => window.modera.plugins.list(project.activeId))
+        .then((project) => readPluginCatalog(project.activeId))
         .then(({ plugins: found }) => {
           if (!active) return;
           setPlugins(

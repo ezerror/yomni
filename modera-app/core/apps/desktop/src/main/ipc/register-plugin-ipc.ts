@@ -378,16 +378,21 @@ export function registerPluginIpc(
     return plugins.fileAccessRemove(scope.owner, scope.id);
   });
   ipcMain.handle("plugins:list", (_event, input: unknown) => {
-    if (input === null) return plugins.listFresh("");
-    if (typeof input === "string") return plugins.listFresh(project(input));
+    if (input === null) return plugins.readCatalog("");
+    if (typeof input === "string") return plugins.readCatalog(project(input));
     const scope = z
       .object({
-        projectId: z.string(),
+        projectId: z.string().nullable(),
         sessionId: z.string().uuid().optional(),
+        refresh: z.boolean().optional(),
       })
       .strict()
       .parse(input);
-    return plugins.listFresh(project(scope.projectId), scope.sessionId);
+    return plugins.readCatalog(
+      scope.projectId === null ? "" : project(scope.projectId),
+      scope.sessionId,
+      scope.refresh,
+    );
   });
   ipcMain.handle("plugins:theme-background", (_event, input: unknown) => {
     const request = z

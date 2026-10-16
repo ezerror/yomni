@@ -66,6 +66,70 @@ async function setup(
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
+  it("reads prepared scopes without disk refresh and reflects host enablement changes", async () => {
+    const { service, directory, manifest } = await setup("scoped");
+    try {
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, null, true);
+      await service.setEnabled(manifest.id, "two", false);
+      const fresh = vi.spyOn(service, "listFresh");
+      const disk = vi.spyOn(service.config, "refresh");
+      const values = await Promise.all(
+        Array.from({ length: 12 }, (_, i) =>
+          service.readCatalog(i % 2 ? "two" : "one"),
+        ),
+      );
+      expect(fresh).not.toHaveBeenCalled();
+      expect(disk).not.toHaveBeenCalled();
+      expect(values.map((v) => v.plugins[0]?.effectiveEnabled)).toEqual(
+        Array.from({ length: 12 }, (_, i) => i % 2 === 0),
+      );
+      await service.setEnabled(manifest.id, null, false);
+      expect(
+        (await service.readCatalog("one")).plugins[0]?.effectiveEnabled,
+      ).toBe(false);
+      await service.setEnabled(manifest.id, null, true);
+      expect(
+        (await service.readCatalog("one")).plugins[0]?.effectiveEnabled,
+      ).toBe(true);
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("admits new project and independent scopes once, and preserves explicit disk rescans", async () => {
+    const { service, directory, manifest, root, projects } =
+      await setup("scoped");
+    try {
+      await service.importDirectory(directory);
+      await service.setEnabled(manifest.id, null, true);
+      projects.push({ id: "three", path: join(root, "three") });
+      const fresh = vi.spyOn(service, "listFresh");
+      expect(
+        (await service.readCatalog("three")).plugins[0]?.effectiveEnabled,
+      ).toBe(true);
+      await service.readCatalog("three");
+      await service.readCatalog("independent", "new-session");
+      await service.readCatalog("independent", "new-session");
+      expect(fresh).toHaveBeenCalledTimes(2);
+      await writeFile(
+        join(root, "config.yml"),
+        "version: 1\nprofiles:\n  default:\n    plugins:\n      example.local: { enabled: false }\n",
+      );
+      // Ordinary reads are prepared snapshots; explicitly inspecting settings
+      // and the next model preparation still observe external edits.
+      expect(
+        (await service.readCatalog("one")).plugins[0]?.effectiveEnabled,
+      ).toBe(true);
+      expect(
+        (await service.readCatalog("one", undefined, true)).plugins[0]
+          ?.effectiveEnabled,
+      ).toBe(false);
+    } finally {
+      await service.close();
+    }
+  });
+
   it("coalesces catalog read bursts without delaying prompt preparation behind every reader", async () => {
     const { service, directory, manifest } = await setup("scoped");
     try {

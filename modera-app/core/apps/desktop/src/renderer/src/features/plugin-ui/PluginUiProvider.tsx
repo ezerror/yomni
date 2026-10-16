@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../app/plugin-catalog";
 import { useStableEvent } from "../chat/useStableEvent";
 import {
   createContext,
@@ -63,8 +64,7 @@ export function PluginUiProvider({
     const catalog = createCatalogRefresh({
       loadUi: () =>
         window.modera.plugins.uiList(projectId, sessionId || undefined),
-      loadTools: () =>
-        window.modera.plugins.list(projectId, sessionId || undefined),
+      loadTools: () => readPluginCatalog(projectId, sessionId || undefined),
       ui: (items) => setCatalogSnapshot({ projectId, items }),
       tools: (snapshot) =>
         setTools(snapshot.plugins.flatMap((item) => item.toolDefinitions)),

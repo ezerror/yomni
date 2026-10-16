@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata } from "@modera/contracts";
@@ -24,26 +25,32 @@ export function usePluginSettings(
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const revision = useRef(0);
-  const refresh = useCallback(async () => {
-    const version = ++revision.current;
-    const [value, resources, servers] = await Promise.all([
-      window.modera.plugins.list(
-        scope === "global" ? null : projectId,
-        scope === "global" ? undefined : sessionId,
-      ),
-      window.modera.plugins.translations(projectId),
-      window.modera.mcp.list({
-        projectId: scope === "global" ? null : projectId,
-        ...(sessionId ? { sessionId } : {}),
-      }),
-    ]);
-    if (version !== revision.current) return;
-    setSnapshot(value);
-    setTranslations(resources);
-    setMcp(servers);
-  }, [projectId, sessionId, scope]);
+  const refresh = useCallback(
+    async (rescan = false) => {
+      const version = ++revision.current;
+      const [value, resources, servers] = await Promise.all([
+        readPluginCatalog(
+          scope === "global" ? null : projectId,
+          scope === "global" ? undefined : sessionId,
+          { refresh: rescan },
+        ),
+        window.modera.plugins.translations(projectId),
+        window.modera.mcp.list({
+          projectId: scope === "global" ? null : projectId,
+          ...(sessionId ? { sessionId } : {}),
+        }),
+      ]);
+      if (version !== revision.current) return;
+      setSnapshot(value);
+      setTranslations(resources);
+      setMcp(servers);
+    },
+    [projectId, sessionId, scope],
+  );
   useEffect(() => {
-    void refresh().catch((cause: unknown) => setError(String(cause)));
+    // Entering plugin settings is an explicit catalog inspection. Ordinary UI
+    // invalidations below read the committed snapshot without rescanning disk.
+    void refresh(true).catch((cause: unknown) => setError(String(cause)));
     return () => {
       revision.current++;
     };

@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../app/plugin-catalog";
 import { subscribeRuns } from "../chat/run-subscription";
 import { runApi } from "../../app/run-api";
 import {
@@ -50,7 +51,7 @@ function useActivitySource() {
     };
     async function definitions() {
       const projects = await window.modera.projects.list();
-      const snapshot = await window.modera.plugins.list(projects.activeId);
+      const snapshot = await readPluginCatalog(projects.activeId);
       if (alive)
         interactions.current = new Set(
           snapshot.plugins.flatMap((p) =>

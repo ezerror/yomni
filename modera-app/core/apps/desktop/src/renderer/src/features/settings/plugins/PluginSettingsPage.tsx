@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { useState } from "react";
 import { ChevronDown, Globe2, Search } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
@@ -204,9 +205,7 @@ function InstalledPluginsPage({
   const importPlugin = (action: () => Promise<void>) =>
     void perform(async () => {
       setImportedIds(
-        await newlyInstalledPlugins(action, () =>
-          window.modera.plugins.list(null),
-        ),
+        await newlyInstalledPlugins(action, () => readPluginCatalog(null)),
       );
     });
   const remove = (id: string) => {

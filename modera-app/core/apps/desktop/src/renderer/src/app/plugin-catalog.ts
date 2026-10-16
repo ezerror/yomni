@@ -1,0 +1,64 @@
+import type { DesktopApi } from "@modera/contracts";
+
+type ReadCatalog = DesktopApi["plugins"]["list"];
+
+/** UI snapshots only. Command authorization always belongs to the host. */
+export function createPluginCatalogReader(load: ReadCatalog) {
+  let revision = 0;
+  let accountRevision = 0;
+  const entries = new Map<string, ReturnType<ReadCatalog>>();
+  const invalidate = (accountChanged = false) => {
+    revision++;
+    if (accountChanged) accountRevision++;
+    entries.clear();
+  };
+  const read: ReadCatalog = (projectId, sessionId, options) => {
+    if (options?.refresh) invalidate();
+    const key = JSON.stringify([projectId, sessionId ?? null]);
+    const existing = entries.get(key);
+    if (existing) return existing;
+    const startedRevision = revision;
+    const startedAccount = accountRevision;
+    const pending = load(projectId, sessionId, options).then((value) => {
+      if (startedAccount !== accountRevision)
+        throw new Error("Plugin catalog account changed during read");
+      // A lifecycle notification can arrive while IPC is completing. Drop
+      // the old value and join the new read instead of showing stale UI or
+      // turning an ordinary invalidation into a visible load error.
+      if (startedRevision !== revision) return read(projectId, sessionId);
+      return value;
+    });
+    entries.set(key, pending);
+    // Bound idle UI scopes without extending the lifetime of old sessions.
+    if (entries.size > 64) entries.delete(entries.keys().next().value!);
+    void pending.catch(() => {
+      if (entries.get(key) === pending) entries.delete(key);
+    });
+    return pending;
+  };
+  return { read, invalidate };
+}
+
+let client: ReturnType<typeof createPluginCatalogReader> | undefined;
+const subscriptions: (() => void)[] = [];
+
+/** One reader per main renderer, shared by menus, theme and plugin UI. */
+export const readPluginCatalog: ReadCatalog = (...args) => {
+  if (!client) {
+    client = createPluginCatalogReader((...input) =>
+      window.modera.plugins.list(...input),
+    );
+    subscriptions.push(
+      window.modera.plugins.onUiChanged(() => client!.invalidate()),
+      window.modera.userAccounts.onChanged(() => client!.invalidate(true)),
+    );
+  }
+  return client.read(...args);
+};
+
+if (import.meta.hot)
+  import.meta.hot.dispose(() => {
+    client?.invalidate(true);
+    for (const unsubscribe of subscriptions.splice(0)) unsubscribe();
+    client = undefined;
+  });

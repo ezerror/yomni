@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "./plugin-catalog";
 import { preferenceKey, readPreference } from "./preference-storage";
 import { codexThemeSeed, codexThemeColors } from "./codex-themes";
 import {
@@ -141,7 +142,7 @@ export async function resolveThemePlugin(
 ): Promise<typeof activeThemePlugin> {
   if (!id) return null;
   const project = await window.modera.projects.list();
-  const { plugins } = await window.modera.plugins.list(project.activeId);
+  const { plugins } = await readPluginCatalog(project.activeId);
   const match = plugins.find(
     (item) => item.manifest.id === id && isAvailableThemePlugin(item),
   );

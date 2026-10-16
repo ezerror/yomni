@@ -1,3 +1,4 @@
+import { readPluginCatalog } from "../../../app/plugin-catalog";
 import { PluginPresentation, PluginInformation } from "./PluginPresentation";
 import { useEffect, useState } from "react";
 import {
@@ -467,7 +468,7 @@ export function PluginMarketPage({
               void perform(async () => {
                 const ids = await newlyInstalledPlugins(
                   () => pluginMarketApi.importPackage(),
-                  () => window.modera.plugins.list(null),
+                  () => readPluginCatalog(null),
                 );
                 setAddingRepository(false);
                 await refresh(false);
