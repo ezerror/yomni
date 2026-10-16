@@ -140,6 +140,35 @@ try {
   const snapshot = await guest("window.palPlugin.snapshot()");
   const a = snapshot.view.data.tabId;
   await guest("window.palPlugin.terminal.attach()");
+  if (process.platform === "win32") {
+    try {
+      await expect
+        .poll(async () => (await call("read", { tabId: a })).text, {
+          timeout: 12000,
+        })
+        .toContain("Windows PowerShell");
+      await expect
+        .poll(async () => (await call("read", { tabId: a })).text)
+        .toContain("PS ");
+    } catch (error) {
+      console.log(
+        "Initial PTY snapshot",
+        JSON.stringify(await call("read", { tabId: a })),
+      );
+      throw error;
+    }
+  }
+  const initialImage = await app.evaluate(
+    async ({ webContents }, id) =>
+      (await webContents.fromId(id).capturePage()).toPNG().toString("base64"),
+    id,
+  );
+  const initialImagePath = resolve(
+    "artifacts/desktop/terminal-pal-initial.png",
+  );
+  await mkdir(resolve("artifacts/desktop"), { recursive: true });
+  await writeFile(initialImagePath, Buffer.from(initialImage, "base64"));
+  console.log("Initial terminal screenshot:", initialImagePath);
   const original = await call("read", { tabId: a });
   assert.equal(original.cwd, roots[0]);
   assert.equal(original.alive, true);
