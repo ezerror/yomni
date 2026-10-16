@@ -1,10 +1,24 @@
 import { expect, test, vi } from "vitest";
 import { activate } from "../src/index";
-import type { PluginContext } from "@modera/plugin-sdk";
+import type { PluginContext } from "@pal/plugin-sdk";
 test("optional plugin only publishes to the system; it owns no inbox or completion observer", async () => {
   const publish = vi.fn(async () => ({ id: "notice" }));
   const host = {
-    notifications: { publish },
+    public: () => ({
+      notification: { publish: (input: unknown) => publish(input) },
+    }),
+    commands: (context: any) => ({
+      execute: async (id: string, input: unknown) => {
+        const command = contribution!.commands!.find(
+          (command) => command.id === id,
+        )!;
+        return command.run!(input, {
+          context,
+          request: { id, sessionId: context.sessionId, locale: "en" },
+          commands: host.commands!(context),
+        });
+      },
+    }),
     signal: new AbortController().signal,
   } as unknown as PluginContext;
   const contribution = await activate(host);
@@ -18,14 +32,11 @@ test("optional plugin only publishes to the system; it owns no inbox or completi
     { title: "Ready", body: "Report" },
     context,
   );
-  expect(publish).toHaveBeenCalledWith(
-    {
-      title: "Ready",
-      body: "Report",
-      target: { type: "conversation", sessionId: "session" },
-    },
-    context,
-  );
+  expect(publish).toHaveBeenCalledWith({
+    title: "Ready",
+    body: "Report",
+    target: { type: "conversation", sessionId: "session" },
+  });
   expect(contribution!.ui).toBeUndefined();
   expect(contribution!.runCompleted).toBeUndefined();
 });

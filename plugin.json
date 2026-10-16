@@ -2,7 +2,7 @@
   "apiVersion": 1,
   "activationScope": "global",
   "extensions": [],
-  "id": "modera.notifications",
+  "id": "pal.notifications",
   "name": "Notifications",
   "version": "0.1.1",
   "description": "Publish agent messages to the system notification center.",
@@ -10,11 +10,8 @@
   "category": "productivity",
   "icon": "bell",
   "main": "dist/index.cjs",
-  "permissions": [
-    "notifications.show"
-  ],
   "provides": {
-    "modera.notifications.delivery": {
+    "pal.notifications.delivery": {
       "contract": "modera.notification-delivery",
       "apiVersion": 1
     }
@@ -38,7 +35,10 @@
             "maxLength": 4000
           }
         },
-        "required": ["title", "body"]
+        "required": [
+          "title",
+          "body"
+        ]
       },
       "requiredPermissions": [
         "notifications.show"
@@ -51,5 +51,57 @@
       "description": "向系统消息中心发布重要任务结果。"
     }
   },
-  "contributions": ["services"]
+  "contributions": [
+    "services"
+  ],
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "context.commands": 1,
+    "plugin.declarations": 2,
+    "context.public": 1,
+    "pal.notification.publish": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.notifications.publish",
+          "title": "发布通知",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "notifications.show"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            "required": [
+              "title",
+              "body"
+            ]
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "host": [
+        {
+          "id": "pal.notification",
+          "reason": "将重要任务结果发布到现有消息中心"
+        }
+      ]
+    }
+  }
 }

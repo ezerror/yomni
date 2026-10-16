@@ -1,53 +1,72 @@
 import {
+  definePlugin,
   declaredTools,
   type PluginModule,
   type NotificationInput,
-} from "@modera/plugin-sdk";
+} from "@pal/plugin-sdk";
 import manifest from "../plugin.json";
-
-/** Optional model-facing publisher; the system owns all inboxes and run reminders. */
+import { conversationNotification } from "./publish";
 export const activate: PluginModule["activate"] = async (host) => {
-  const publish = (
-    input: NotificationInput,
-    context: { projectId?: string; sessionId?: string; signal: AbortSignal },
-  ) => {
-    if (!host.notifications) throw Error("System notifications unavailable");
-    return host.notifications.publish(
-      {
-        ...input,
-        ...(context.sessionId
-          ? {
-              target: {
-                type: "conversation" as const,
-                sessionId: context.sessionId,
-              },
-            }
-          : {}),
+  const definition = manifest.declarations.provides.commands[0]!;
+  const plugin = definePlugin((pal) =>
+    pal.commands.register({
+      ...definition,
+      visibility: "public",
+      async run(raw, execution) {
+        if (!host.public)
+          throw new Error("Public notification capability unavailable");
+        return host
+          .public(execution.context)
+          .notification.publish(
+            conversationNotification(
+              raw as { title: string; body: string },
+              execution.context.sessionId,
+            ),
+          );
       },
-      context,
-    );
-  };
+    }),
+  );
   return {
+    ...(await plugin.activate(host)),
+    tools: declaredTools(manifest).map((definition) => ({
+      definition,
+      execute(raw, context) {
+        if (!host.commands)
+          throw new Error("Host command dispatcher unavailable");
+        return host.commands(context).execute("pal.notifications.publish", raw);
+      },
+    })),
+    // Temporary adapter for the unmigrated showcase consumer. Service contexts
+    // have no run identity; do not invent one to enter the command dispatcher.
     services: {
-      "modera.notifications.delivery": {
+      "pal.notifications.delivery": {
         contract: "modera.notification-delivery",
         apiVersion: 1,
         methods: {
           show: {
             requiredPermissions: ["notifications.show"],
             async call(raw, context) {
-              return publish(raw as NotificationInput, context);
+              if (!host.notifications)
+                throw new Error("System notifications unavailable");
+              const input = raw as NotificationInput;
+              return host.notifications.publish(
+                {
+                  ...input,
+                  ...(context.sessionId
+                    ? {
+                        target: {
+                          type: "conversation" as const,
+                          sessionId: context.sessionId,
+                        },
+                      }
+                    : {}),
+                },
+                context,
+              );
             },
           },
         },
       },
     },
-    tools: declaredTools(manifest).map((definition) => ({
-      definition,
-      async execute(raw, context) {
-        const input = raw as { title: string; body: string };
-        return publish({ title: input.title, body: input.body }, context);
-      },
-    })),
   };
 };
