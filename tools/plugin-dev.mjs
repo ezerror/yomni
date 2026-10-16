@@ -97,6 +97,24 @@ export function isPluginSourceChange(file) {
   );
 }
 
+export async function runPluginTasks(items, task, concurrency = 4) {
+  let next = 0;
+  let failure;
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (!failure && next < items.length) {
+        const item = items[next++];
+        try {
+          await task(item);
+        } catch (error) {
+          failure ??= error;
+        }
+      }
+    }),
+  );
+  if (failure) throw failure;
+}
+
 export async function startPluginDev(
   plugin,
   workspace,
@@ -145,32 +163,43 @@ export async function startPluginDev(
   // Refresh development tools in the host; published vendor SDKs remain untouched.
   await run(host, ["run", "ui:prepare"]);
   await run(app, ["run", "build:devkit"]);
-  for (const { directory } of selected) {
-    if (!existsSync(join(directory, "node_modules"))) {
-      const lockfile = join(directory, "package-lock.json");
-      const original = await readFile(lockfile, "utf8");
-      const official = original.replaceAll(
-        "https://registry.npmmirror.com/",
-        "https://registry.npmjs.org/",
-      );
-      const restoreOnSignal = () => {
-        if (official !== original) writeFileSync(lockfile, original);
-        process.exit(130);
-      };
-      process.once("SIGINT", restoreOnSignal);
-      process.once("SIGTERM", restoreOnSignal);
-      try {
-        if (official !== original) await writeFile(lockfile, official);
-        await run(directory, ["ci", "--no-audit", "--no-fund"], {
-          ...process.env,
-          npm_config_registry: "https://registry.npmjs.org/",
-        });
-      } finally {
-        if (official !== original) await writeFile(lockfile, original);
-        process.removeListener("SIGINT", restoreOnSignal);
-        process.removeListener("SIGTERM", restoreOnSignal);
+  const changedLockfiles = new Map();
+  const restoreOnSignal = () => {
+    for (const [lockfile, original] of changedLockfiles)
+      writeFileSync(lockfile, original);
+    process.exit(130);
+  };
+  process.once("SIGINT", restoreOnSignal);
+  process.once("SIGTERM", restoreOnSignal);
+  try {
+    await runPluginTasks(selected, async ({ directory }) => {
+      if (!existsSync(join(directory, "node_modules"))) {
+        const lockfile = join(directory, "package-lock.json");
+        const original = await readFile(lockfile, "utf8");
+        const official = original.replaceAll(
+          "https://registry.npmmirror.com/",
+          "https://registry.npmjs.org/",
+        );
+        try {
+          if (official !== original) {
+            changedLockfiles.set(lockfile, original);
+            await writeFile(lockfile, official);
+          }
+          await run(directory, ["ci", "--no-audit", "--no-fund"], {
+            ...process.env,
+            npm_config_registry: "https://registry.npmjs.org/",
+          });
+        } finally {
+          if (official !== original) {
+            await writeFile(lockfile, original);
+            changedLockfiles.delete(lockfile);
+          }
+        }
       }
-    }
+    });
+  } finally {
+    process.removeListener("SIGINT", restoreOnSignal);
+    process.removeListener("SIGTERM", restoreOnSignal);
   }
   const { parse, stringify } = await import(
     new URL("../modera-app/node_modules/yaml/dist/index.js", import.meta.url)
@@ -270,7 +299,9 @@ export async function startPluginDev(
     busy = true;
     try {
       const changes = [...dirty];
-      for (const [item] of changes) await run(item.directory, ["run", "build"]);
+      await runPluginTasks(changes, async ([item]) =>
+        run(item.directory, ["run", "build"]),
+      );
       await stop();
       if (stopping) return;
       for (const [item, revision] of changes) {

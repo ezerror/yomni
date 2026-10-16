@@ -9,7 +9,30 @@ import {
   startPluginDev,
   resolveAllDevelopmentPlugins,
   isPluginSourceChange,
+  runPluginTasks,
 } from "./plugin-dev.mjs";
+
+test("plugin tasks run concurrently with a fixed limit", async () => {
+  let active = 0;
+  let peak = 0;
+  const releases = [];
+  const work = runPluginTasks(
+    [1, 2, 3],
+    async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise((resolve) => releases.push(resolve));
+      active--;
+    },
+    2,
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(peak, 2);
+  releases.shift()();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(peak, 2);
+  for (const release of releases) release();
+  await work;
+});
 
 test("Pi development selects the runtime without changing the original binding", () => {
   const config = {
