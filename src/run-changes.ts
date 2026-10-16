@@ -1,32 +1,41 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   lstat,
-  mkdir,
-  readFile,
   readlink,
   realpath,
-  rename,
-  writeFile,
-} from "@modera/plugin-sdk/workspace-fs";
-import { dirname, join, isRemotePath } from "@modera/plugin-sdk/workspace-path";
+  readFile as workspaceReadFile,
+} from "./adapters/host";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join, isRemotePath } from "@pal/plugin-sdk/workspace-path";
 import { diffLines } from "diff";
 import type {
   RunChangedFile,
   RunChangesContext,
   RunChangesSummary,
   ToolContext,
-} from "@modera/plugin-sdk";
+} from "@pal/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
 import { workspaceFiles } from "./workspace-snapshot";
 import { reviewOptions, type ReviewScope } from "./review-scopes";
 
 const FILE_LIMIT = 1024 * 1024;
-const contentLimit = (path: string) => /\.(png|jpe?g|webp|gif)$/i.test(path) ? 8 * 1024 * 1024 : FILE_LIMIT;
+const contentLimit = (path: string) =>
+  /\.(png|jpe?g|webp|gif)$/i.test(path) ? 8 * 1024 * 1024 : FILE_LIMIT;
 const TOTAL_LIMIT = 32 * 1024 * 1024;
 const digest = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
-type Content = { hash: string; text?: string; unavailable?: string; image?: string };
-export type ChangedFile = RunChangedFile & { before?: string; after?: string; beforeImage?: string; afterImage?: string };
+type Content = {
+  hash: string;
+  text?: string;
+  unavailable?: string;
+  image?: string;
+};
+export type ChangedFile = RunChangedFile & {
+  before?: string;
+  after?: string;
+  beforeImage?: string;
+  afterImage?: string;
+};
 export interface ChangeReview {
   baseHead?: string;
   targetRef?: string;
@@ -40,11 +49,24 @@ export interface ChangeReview {
 }
 function content(buffer: Buffer): Content {
   const hash = digest(buffer);
-  const mime = buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? "image/png"
-    : buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255 ? "image/jpeg"
-    : buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP" ? "image/webp"
-    : /^GIF8[79]a$/.test(buffer.toString("ascii", 0, 6)) ? "image/gif" : undefined;
-  if (mime) return { hash, unavailable: "binary", image: `data:${mime};base64,${buffer.toString("base64")}` };
+  const mime = buffer
+    .subarray(0, 8)
+    .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    ? "image/png"
+    : buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255
+      ? "image/jpeg"
+      : buffer.toString("ascii", 0, 4) === "RIFF" &&
+          buffer.toString("ascii", 8, 12) === "WEBP"
+        ? "image/webp"
+        : /^GIF8[79]a$/.test(buffer.toString("ascii", 0, 6))
+          ? "image/gif"
+          : undefined;
+  if (mime)
+    return {
+      hash,
+      unavailable: "binary",
+      image: `data:${mime};base64,${buffer.toString("base64")}`,
+    };
   if (buffer.includes(0)) return { hash, unavailable: "binary" };
   try {
     return {
@@ -73,7 +95,7 @@ async function workingFile(
     return { hash: String(stat.mtimeMs), unavailable: "directory" };
   if (stat.size > contentLimit(path))
     return { hash: `${stat.size}:${stat.mtimeMs}`, unavailable: "large" };
-  return content(await readFile(target));
+  return content(await workspaceReadFile(target));
 }
 async function headFile(
   root: string,
@@ -98,9 +120,7 @@ async function headFile(
       contentLimit(path)
     )
       return { hash: id, unavailable: "large" };
-    return content(
-      await gitBytes(root, ["cat-file", "blob", id], signal),
-    );
+    return content(await gitBytes(root, ["cat-file", "blob", id], signal));
   }
   const object = await git(root, ["ls-tree", "-z", head, "--", path], signal);
   if (!object) return null;
@@ -194,15 +214,26 @@ export class WorkspaceChangeReview {
     incomplete = discovered.incomplete;
     const selected = paths.slice(0, 2000);
     const concurrency = isRemotePath(root) ? 8 : 1;
-    capture: for (let offset = 0; offset < selected.length; offset += concurrency) {
+    capture: for (
+      let offset = 0;
+      offset < selected.length;
+      offset += concurrency
+    ) {
       context.signal.throwIfAborted();
       const batch = selected.slice(offset, offset + concurrency);
-      const contents = await Promise.all(batch.map(path => workingFile(root, path)));
+      const contents = await Promise.all(
+        batch.map((path) => workingFile(root, path)),
+      );
       context.signal.throwIfAborted();
       for (let index = 0; index < batch.length; index++) {
         const file = contents[index]!;
-        bytes += Buffer.byteLength(file?.text ?? "") + Buffer.byteLength(file?.image ?? "");
-        if (bytes > TOTAL_LIMIT) { incomplete = true; break capture; }
+        bytes +=
+          Buffer.byteLength(file?.text ?? "") +
+          Buffer.byteLength(file?.image ?? "");
+        if (bytes > TOTAL_LIMIT) {
+          incomplete = true;
+          break capture;
+        }
         baseline.set(batch[index]!, file);
       }
     }
@@ -230,7 +261,9 @@ export class WorkspaceChangeReview {
           if (!file) continue;
           storedBytes +=
             Buffer.byteLength(file.before ?? "") +
-            Buffer.byteLength(file.after ?? "") + Buffer.byteLength(file.beforeImage ?? "") + Buffer.byteLength(file.afterImage ?? "");
+            Buffer.byteLength(file.after ?? "") +
+            Buffer.byteLength(file.beforeImage ?? "") +
+            Buffer.byteLength(file.afterImage ?? "");
           if (storedBytes > TOTAL_LIMIT) {
             delete file.before;
             delete file.after;
@@ -251,11 +284,14 @@ export class WorkspaceChangeReview {
           removed: files.reduce((sum, file) => sum + file.removed, 0),
           ...(incomplete ? { incomplete: true } : {}),
         };
+        signal.throwIfAborted();
         const target = this.path(context.sessionId, context.runId);
         await mkdir(dirname(target), { recursive: true });
         const temporary = `${target}.${randomUUID()}.tmp`;
         await writeFile(temporary, JSON.stringify(review));
+        signal.throwIfAborted();
         await rename(temporary, target);
+        signal.throwIfAborted();
         await writeFile(
           join(dirname(target), "latest.json"),
           JSON.stringify({ runId: context.runId }),
@@ -267,10 +303,16 @@ export class WorkspaceChangeReview {
   }
   summary(review: ChangeReview): Omit<RunChangesSummary, "owner" | "runId"> {
     return {
-      panelId: "modera.git.panel",
+      panelId: "pal.git.panel",
       resource: JSON.stringify({ runId: review.runId }),
       files: review.files.map(
-        ({ before: _before, after: _after, beforeImage: _bi, afterImage: _ai, ...file }) => ({
+        ({
+          before: _before,
+          after: _after,
+          beforeImage: _bi,
+          afterImage: _ai,
+          ...file
+        }) => ({
           ...file,
           resource: JSON.stringify({ runId: review.runId, path: file.path }),
         }),
@@ -418,8 +460,8 @@ export class WorkspaceChangeReview {
         if (file) {
           delete file.before;
           delete file.after;
-            delete file.beforeImage;
-            delete file.afterImage;
+          delete file.beforeImage;
+          delete file.afterImage;
           files.push(file);
         }
       }

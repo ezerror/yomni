@@ -3,7 +3,7 @@
   "workspaceTargets": ["local", "ssh"],
   "activationScope": "scoped",
   "extensions": ["panel"],
-  "id": "modera.git",
+  "id": "pal.git",
   "name": "Change Review",
   "version": "0.1.1",
   "description": "Review workspace file changes and Git diffs.",
@@ -11,8 +11,6 @@
   "category": "development",
   "icon": "git-branch",
   "main": "dist/index.cjs",
-  "frontends": { "review": { "root": "dist/ui", "entry": "index.html" } },
-  "permissions": ["workspace.read", "workspace.write", "process.spawn"],
   "tools": [],
   "locales": {
     "zh-CN": {
@@ -20,5 +18,140 @@
       "description": "普通文件夹也支持每轮变更审查；Git 仓库额外支持版本管理。"
     }
   },
-  "contributions": ["runChanges"]
+  "contributions": ["runChanges"],
+  "hostRenderers": {
+    "review": {
+      "root": "dist/ui",
+      "entry": "host.js"
+    }
+  },
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "frontend.commands.execute": 1,
+    "plugin.hostPanel": 1,
+    "plugin.declarations": 1,
+    "extension.ui.panel": 1,
+    "plugin.files.commands": 3,
+    "plugin.process.commands": 2,
+    "plugin.runChanges.commands": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.git.review.load",
+          "title": "读取变更审查",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["fs.read", "process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "turn",
+                      "uncommitted",
+                      "unstaged",
+                      "staged",
+                      "commit",
+                      "branch"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": ["kind"]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "runId": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.git.review.patch",
+          "title": "生成当前文件补丁",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["fs.read", "process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "turn",
+                      "uncommitted",
+                      "unstaged",
+                      "staged",
+                      "commit",
+                      "branch"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": ["kind"]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "runId": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": ["path"],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.git.panel",
+          "slot": "ui.panel",
+          "description": "变更审查面板，固定打开时的项目、会话和轮次"
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "fs.read",
+          "reason": "读取授权范围内的工作区文件与目录元数据"
+        },
+        {
+          "id": "process.start",
+          "reason": "运行有界的 Git 查询"
+        },
+        {
+          "id": "process.read",
+          "reason": "读取 Git 输出，包括图片原始字节"
+        },
+        {
+          "id": "process.release",
+          "reason": "查询完成或失败后释放 Git 进程与输出缓存"
+        }
+      ]
+    }
+  }
 }

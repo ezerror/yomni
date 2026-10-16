@@ -1,0 +1,26 @@
+import React from "react";
+import App from "./index";
+// @ts-expect-error CSS is bundled as text for the host entry.
+import css from "./style.css";
+// @ts-expect-error CSS is bundled as text for the host entry.
+import tooltipCss from "@pal/ui/tooltip.css";
+export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
+  const colors = props.snapshot.theme?.colors;
+  const variables = colors
+    ? `:host { --mu-page:${colors.page}; --mu-card:${colors.card}; --mu-ink:${colors.ink}; --mu-muted:${colors.muted}; --mu-line:${colors.line}; --mu-accent:${props.snapshot.theme?.accent}; }`
+    : "";
+  return (
+    <>
+      <style>
+        {tooltipCss +
+          css
+            .replaceAll(":root", ":host")
+            .replace(/html,\s*body,\s*#root/g, ":host, .review-root") +
+          variables}
+      </style>
+      <div className="review-root" style={{ height: "100%" }}>
+        <App {...props} />
+      </div>
+    </>
+  );
+}

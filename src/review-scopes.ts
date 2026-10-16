@@ -1,4 +1,4 @@
-import type { ToolContext } from "@modera/plugin-sdk";
+import type { ToolContext } from "@pal/plugin-sdk";
 import { git, repository } from "./git-backend";
 export type ReviewScope = {
   kind: "turn" | "uncommitted" | "unstaged" | "staged" | "commit" | "branch";
@@ -54,16 +54,4 @@ export async function reviewOptions(
     branches: parse(refs).filter((item) => !item.label.endsWith("/HEAD")),
     currentBranch: currentBranch.trim(),
   };
-}
-export function parseScope(value: string | undefined): ReviewScope {
-  const input = JSON.parse(value ?? "{}") as ReviewScope;
-  if (
-    !["turn", "uncommitted", "unstaged", "staged", "commit", "branch"].includes(
-      input.kind,
-    ) ||
-    (input.ref !== undefined &&
-      (typeof input.ref !== "string" || input.ref.length > 500))
-  )
-    throw Error("Invalid review scope");
-  return input;
 }

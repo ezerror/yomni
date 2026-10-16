@@ -1,13 +1,18 @@
+import { vi } from "vitest";
+vi.mock(
+  "../src/adapters/host",
+  async () => (await import("./workspace-fixture")).workspaceFixture,
+);
 import * as fs from "node:fs/promises";
 import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { it, expect } from "vitest";
-import { installRemoteWorkspaceTransport } from "@modera/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@pal/plugin-sdk/workspace-transport";
 import {
   isRemotePath,
   remotePath,
   workspaceUri,
-} from "@modera/plugin-sdk/workspace-path";
+} from "@pal/plugin-sdk/workspace-path";
 import { WorkspaceChangeReview } from "../src/run-changes";
 it("captures remote files with bounded parallel reads and preserves the before/after baseline", async () => {
   const root = await fs.mkdtemp(join(tmpdir(), "modera-remote-baseline-"));

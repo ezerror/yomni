@@ -6,9 +6,8 @@ import {
   useContext,
   type ButtonHTMLAttributes,
 } from "react";
-import { Tooltip } from "@modera/ui/tooltip";
-import "@modera/ui/tooltip.css";
-import { createRoot } from "react-dom/client";
+import { Tooltip } from "@pal/ui/tooltip";
+import "@pal/ui/tooltip.css";
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView, lineNumbers, Decoration } from "@codemirror/view";
 import {
@@ -43,12 +42,17 @@ import { CheckIcon as Check } from "@phosphor-icons/react/dist/csr/Check";
 import { ListIcon as ListCollapse } from "@phosphor-icons/react/dist/csr/List";
 import { GitBranchIcon as GitBranch } from "@phosphor-icons/react/dist/csr/GitBranch";
 
-import { FileNavigationTree, FileTypeIcon } from "@modera/ui/files";
-import { frontend, usePluginSnapshot } from "@modera/plugin-sdk/react";
-import type { RunChangedFile } from "@modera/plugin-sdk";
+import { FileNavigationTree, FileTypeIcon } from "@pal/ui/files";
+import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
+import type { RunChangedFile } from "@pal/plugin-sdk";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 
-type FileChange = RunChangedFile & { before?: string; after?: string; beforeImage?: string; afterImage?: string };
+type FileChange = RunChangedFile & {
+  before?: string;
+  after?: string;
+  beforeImage?: string;
+  afterImage?: string;
+};
 const ReviewTheme = createContext<"light" | "dark">("light");
 function ReviewButton({
   title,
@@ -67,6 +71,7 @@ function ReviewButton({
   );
 }
 type Data = {
+  runId?: string;
   scope?: { kind: string; ref?: string };
   git?: {
     commits: { ref: string; label: string; date?: string }[];
@@ -233,10 +238,25 @@ function Diff({
   ]);
   return <div ref={host} className="review-diff" aria-label="File diff" />;
 }
-function App() {
-  const { snapshot, error } = usePluginSnapshot();
-  const [local, setLocal] = useState<typeof snapshot>();
-  const data = (local ?? snapshot)?.view.data as Data | undefined;
+export default function App({
+  snapshot,
+  api,
+}: {
+  snapshot: PluginSurfaceSnapshot;
+  api: PluginFrontendApi;
+}) {
+  const [local, setLocal] = useState<Data>();
+  const data = local ?? (snapshot.view.data as Data | undefined);
+  const error = undefined;
+  const active = useRef(true);
+  const sequence = useRef(0);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      sequence.current++;
+    };
+  }, []);
   const zh = snapshot?.locale.startsWith("zh") ?? true;
   const t = (cn: string, en: string) => (zh ? cn : en);
   const [busy, setBusy] = useState(false),
@@ -259,7 +279,7 @@ function App() {
   }, [snapshot?.view]);
   useEffect(() => {
     const dismiss = (event: PointerEvent) => {
-      const target = event.target as Node;
+      const target = (event.composedPath()[0] ?? event.target) as Node;
       root.current
         ?.querySelectorAll<HTMLDetailsElement>(".review-menu[open]")
         .forEach((details) => {
@@ -280,7 +300,6 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    void frontend().ready();
     if (!root.current) return;
     const observer = new ResizeObserver(([entry]) =>
       setNarrow((entry?.contentRect.width ?? 0) < 720),
@@ -291,12 +310,21 @@ function App() {
   const act = async (id: string, value?: string) => {
     setBusy(true);
     setNotice("");
+    const request = ++sequence.current;
     try {
-      setLocal(await frontend().action(id, value));
+      const result = (await api.commands.execute("pal.git.review.load", {
+        ...(data?.scope ? { scope: data.scope } : {}),
+        ...(data?.runId ? { runId: data.runId } : {}),
+        ...(data?.selected ? { path: data.selected.path } : {}),
+        ...(id === "scope" ? { scope: JSON.parse(value!) } : {}),
+        ...(id === "file" ? { path: value } : {}),
+      })) as Data;
+      if (active.current && request === sequence.current) setLocal(result);
     } catch (cause) {
-      setNotice(String(cause));
+      if (active.current && request === sequence.current)
+        setNotice(String(cause));
     } finally {
-      setBusy(false);
+      if (active.current && request === sequence.current) setBusy(false);
     }
   };
   const files = data?.files ?? [],
@@ -395,10 +423,10 @@ function App() {
                     </summary>
                     <div className="review-commits">
                       {data.git.commits.map((item) => (
-                        <button key={item.ref}
+                        <button
+                          key={item.ref}
 
                           onClick={() => scope("commit", item.ref)}
-
                         >
                           {item.label}
                           <small>
@@ -496,12 +524,20 @@ function App() {
                     disabled={!file || !!file.unavailable || busy}
                     onClick={async () => {
                       try {
-                        const result = await frontend().action("patch");
-                        const patch = (result.view.data as Data).patch;
+                        const result = (await api.commands.execute(
+                          "pal.git.review.patch",
+                          {
+                            scope: data?.scope,
+                            path: file?.path,
+                            ...(data?.runId ? { runId: data.runId } : {}),
+                          },
+                        )) as { patch: string };
+                        if (!active.current) return;
+                        const patch = result.patch;
                         if (!patch) throw Error("No patch available");
-                        let marker = "MODERA_PATCH";
+                        let marker = "PAL_PATCH";
                         while (patch.includes(marker)) marker += "_";
-                        await frontend().copyText(
+                        await api.copyText(
                           `git apply <<'${marker}'\n${patch}\n${marker}`,
                         );
                         setNotice(
@@ -530,7 +566,11 @@ function App() {
               aria-pressed={split}
               onClick={() => setMode(split ? "unified" : "split")}
             >
-              {split ? <Columns2 weight={split ? "fill" : "regular"} /> : <List />}
+              {split ? (
+                <Columns2 weight={split ? "fill" : "regular"} />
+              ) : (
+                <List />
+              )}
             </ReviewButton>
             {data?.overview && (
               <ReviewButton
@@ -701,7 +741,7 @@ function App() {
                       <ReviewButton
                         title={t("在文件浏览器中打开", "Open in file browser")}
                         onClick={() => {
-                          void frontend()
+                          void api
                             .openFile(file.path)
                             .catch((cause) => setNotice(String(cause)));
                         }}
@@ -729,9 +769,33 @@ function App() {
                         )}
                       </div>
                       {file.beforeImage || file.afterImage ? (
-                        <div className={`review-image-preview${split ? " split" : ""}`}>
-                          {(split || file.status === "deleted") && <div>{file.beforeImage ? <img src={file.beforeImage} alt={t("修改前", "Before")} /> : <span>{t("无图片", "No image")}</span>}</div>}
-                          {(split || file.status !== "deleted") && <div>{file.afterImage ? <img src={file.afterImage} alt={t("修改后", "After")} /> : <span>{t("无图片", "No image")}</span>}</div>}
+                        <div
+                          className={`review-image-preview${split ? " split" : ""}`}
+                        >
+                          {(split || file.status === "deleted") && (
+                            <div>
+                              {file.beforeImage ? (
+                                <img
+                                  src={file.beforeImage}
+                                  alt={t("修改前", "Before")}
+                                />
+                              ) : (
+                                <span>{t("无图片", "No image")}</span>
+                              )}
+                            </div>
+                          )}
+                          {(split || file.status !== "deleted") && (
+                            <div>
+                              {file.afterImage ? (
+                                <img
+                                  src={file.afterImage}
+                                  alt={t("修改后", "After")}
+                                />
+                              ) : (
+                                <span>{t("无图片", "No image")}</span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ) : file.unavailable && file.unavailable !== "complex" ? (
                         <p className="review-empty">
@@ -814,4 +878,3 @@ function App() {
     </ReviewTheme.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);

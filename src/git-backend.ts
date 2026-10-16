@@ -1,46 +1,102 @@
-import { execFile } from "@modera/plugin-sdk/workspace-process";
-import { isAbsolute, relative, resolve } from "@modera/plugin-sdk/workspace-path";
-import { realpath } from "@modera/plugin-sdk/workspace-fs";
-import type { ToolContext } from "@modera/plugin-sdk";
+import { isAbsolute, relative, resolve } from "@pal/plugin-sdk/workspace-path";
+import { realpath, execute } from "./adapters/host";
+import type {
+  ToolContext,
+  ProcessSnapshot,
+  ProcessReadResult,
+} from "@pal/plugin-sdk";
 
-export function git(
+async function runGit(
+  cwd: string,
+  args: string[],
+  signal: AbortSignal,
+  binary: boolean,
+): Promise<Buffer> {
+  signal.throwIfAborted();
+  const resource = (await execute("process.start", {
+    mode: "pipe",
+    lifetime: "request",
+    executable: "git",
+    args: [
+      "--no-pager",
+      "--literal-pathspecs",
+      "-c",
+      "core.hooksPath=",
+      ...args,
+    ],
+    cwd,
+    timeoutMs: 30000,
+    maxBufferChars: 24 * 1024 * 1024,
+    stdoutEncoding: "base64",
+    env: {
+      ...Object.fromEntries(
+        Object.keys(process.env)
+          .filter((k) => k.toUpperCase().startsWith("GIT_"))
+          .map((k) => [k, null]),
+      ),
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_OPTIONAL_LOCKS: "0",
+    },
+  })) as ProcessSnapshot;
+  const chunks: Buffer[] = [];
+  let cursor = 0,
+    bytes = 0,
+    stderr = "",
+    encoded = "";
+  const limit = binary ? 16 * 1024 * 1024 : 2 * 1024 * 1024;
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const result = (await execute("process.read", {
+        processId: resource.processId,
+        cursor,
+        maxChars: 65536,
+        waitMs: 1000,
+      })) as ProcessReadResult;
+      cursor = result.nextCursor;
+      if (result.lostOutput) throw new Error("Git output exceeded host buffer");
+      for (const chunk of result.chunks) {
+        if (chunk.stream === "stdout") {
+          encoded += chunk.data;
+          const frames = encoded.split("\n");
+          encoded = frames.pop()!;
+          for (const frame of frames) {
+            const value = Buffer.from(frame, "base64");
+            chunks.push(value);
+            bytes += value.length;
+          }
+        } else stderr = (stderr + chunk.data).slice(-8192);
+      }
+      if (bytes > limit) throw new Error("Git output exceeds review limit");
+      if (result.status !== "exited" || result.hasMore) continue;
+      signal.throwIfAborted();
+      if (result.exit?.code !== 0)
+        throw new Error(
+          stderr.trim() ||
+            `Git failed (${result.exit?.reason ?? result.exit?.code})`,
+        );
+      if (encoded) throw new Error("Incomplete binary output frame");
+      return Buffer.concat(chunks);
+    }
+  } finally {
+    await execute("process.release", { processId: resource.processId }).catch(
+      () => {},
+    );
+  }
+}
+export async function git(
   cwd: string,
   args: string[],
   signal: AbortSignal,
 ): Promise<string> {
-  signal.throwIfAborted();
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-  );
-  return new Promise((accept, reject) => {
-    execFile(
-      "git",
-      ["--no-pager", "--literal-pathspecs", "-c", "core.hooksPath=", ...args],
-      {
-        cwd,
-        signal,
-        windowsHide: true,
-        timeout: 30_000,
-        maxBuffer: 2 * 1024 * 1024,
-        encoding: "utf8",
-        env: { ...env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" },
-      },
-      (error, stdout, stderr) =>
-        error
-          ? reject(new Error(stderr.trim() || error.message))
-          : accept(stdout),
-    );
-  });
+  return (await runGit(cwd, args, signal, false)).toString("utf8");
 }
-
-export function gitBytes(cwd: string, args: string[], signal: AbortSignal): Promise<Buffer> {
-  signal.throwIfAborted();
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
-  return new Promise((accept, reject) => {
-    execFile("git", ["--no-pager", "--literal-pathspecs", "-c", "core.hooksPath=", ...args],
-      { cwd, signal, windowsHide: true, timeout: 30000, maxBuffer: 16 * 1024 * 1024, encoding: "buffer", env: { ...env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" } },
-      (error, stdout, stderr) => error ? reject(new Error(stderr.toString().trim() || error.message)) : accept(stdout));
-  });
+export function gitBytes(
+  cwd: string,
+  args: string[],
+  signal: AbortSignal,
+): Promise<Buffer> {
+  return runGit(cwd, args, signal, true);
 }
 
 export async function repository(context: ToolContext): Promise<string> {
@@ -48,9 +104,12 @@ export async function repository(context: ToolContext): Promise<string> {
     throw new Error("A project workspace is required");
   const workspace = await realpath(context.workspacePath);
   const root = await realpath(
-    resolve(workspace, (
-      await git(workspace, ["rev-parse", "--show-toplevel"], context.signal)
-    ).trim()),
+    resolve(
+      workspace,
+      (
+        await git(workspace, ["rev-parse", "--show-toplevel"], context.signal)
+      ).trim(),
+    ),
   );
   if (relative(workspace, root) !== "")
     throw new Error("Open the repository root as the project workspace");

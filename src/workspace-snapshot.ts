@@ -1,5 +1,5 @@
-import { opendir, readFile } from "@modera/plugin-sdk/workspace-fs";
-import { join } from "@modera/plugin-sdk/workspace-path";
+import { opendir, readFile } from "./adapters/host";
+import { join } from "@pal/plugin-sdk/workspace-path";
 import createIgnore from "ignore";
 
 const excluded = new Set([
