@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,6 +72,51 @@ function runWithEnv(directory, env, ...args) {
   });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+function runDevWithEnv(directory, env, ...args) {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [npmCli, ...args], {
+      cwd: directory,
+      env,
+      stdio: "inherit",
+      windowsHide: true,
+      detached: process.platform !== "win32",
+    });
+    let stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      if (process.platform === "win32") {
+        spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+          windowsHide: true,
+          stdio: "ignore",
+        });
+      } else {
+        try {
+          process.kill(-child.pid, "SIGTERM");
+        } catch {
+          child.kill("SIGTERM");
+        }
+      }
+    };
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    const cleanup = () => {
+      process.removeListener("SIGINT", stop);
+      process.removeListener("SIGTERM", stop);
+    };
+    child.once("error", (error) => {
+      cleanup();
+      fail(error);
+    });
+    child.once("exit", (code) => {
+      cleanup();
+      if (stopping) process.exit(130);
+      else if (code === 0) done();
+      else fail(new Error(`npm ${args.join(" ")} exited ${code}`));
+    });
+  });
 }
 
 function run(directory, ...args) {
@@ -166,7 +211,7 @@ switch (command) {
     break;
   case "dev": {
     if (forwarded.includes("--plugins-dir")) {
-      runWithEnv(
+      await runDevWithEnv(
         host,
         { ...process.env, MODERA_DEFAULT_CONFIG: config },
         "run",
@@ -183,7 +228,7 @@ switch (command) {
       true,
     );
     process.stdout.write(`Modera plugins: ${corePlugins}\n`);
-    runWithEnv(
+    await runDevWithEnv(
       host,
       firstPartyEnv({ MODERA_TRUSTED_CORE_PLUGINS_DIR: corePlugins }),
       "run",
@@ -211,7 +256,7 @@ switch (command) {
     const freshPlugins = await prepareCorePlugins(dataDir, true);
     process.stdout.write(`Fresh Modera data: ${dataDir}\n`);
     process.stdout.write(`Fresh Modera plugins: ${freshPlugins}\n`);
-    runWithEnv(
+    await runDevWithEnv(
       host,
       firstPartyEnv({
         MODERA_DATA_DIR: dataDir,

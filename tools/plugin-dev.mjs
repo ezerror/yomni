@@ -278,8 +278,7 @@ export async function startPluginDev(
   };
   // Refresh development tools in the host; published vendor SDKs remain untouched.
   console.log("[plugins:prepare] preparing UI and development tools");
-  await run(host, ["run", "ui:prepare"]);
-  await run(app, ["run", "build:devkit"]);
+  await run(host, ["run", "dev:prepare"]);
   try {
     const missingDependencies = selected.filter(
       ({ directory }) => !existsSync(join(directory, "node_modules")),

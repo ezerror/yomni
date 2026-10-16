@@ -10,7 +10,7 @@
   ],
   "main": "out/main/index.js",
   "scripts": {
-    "predev": "node ../tools/ensure-ui.mjs && npm run build:devkit",
+    "predev": "node ../tools/ensure-dev-assets.mjs",
     "dev": "node core/tools/host-command.mjs dev",
     "build:plugins": "node core/tools/plugin-build/build.mjs",
     "prebuild": "node ../tools/ensure-ui.mjs && npm run build:devkit",

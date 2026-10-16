@@ -10,6 +10,7 @@
     "lock:bundled-plugins": "node modera-app/core/tools/distribution/update-bundled-lock.mjs",
     "package:desktop:locked": "node tools/workspace.mjs package:desktop:locked",
     "ui:prepare": "node tools/ensure-ui.mjs",
+    "dev:prepare": "node tools/ensure-dev-assets.mjs",
     "ui:setup": "npm --prefix modera-ui ci && npm --prefix modera-ui run build && npm --prefix modera-ui-site ci",
     "ui:dev": "npm --prefix modera-ui run build && npm --prefix modera-ui-site run dev",
     "ui:build": "npm --prefix modera-ui run check && npm --prefix modera-ui-site run build",
