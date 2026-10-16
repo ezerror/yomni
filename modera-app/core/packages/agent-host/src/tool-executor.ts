@@ -363,7 +363,7 @@ export class ToolExecutor implements AgentToolExecutor {
         const candidate = result.images;
         const imageLimit =
           call.name === "image_generate" &&
-          this.registry.get(call.name)?.ownerPluginId === "modera.imagegen"
+          this.registry.get(call.name)?.ownerPluginId === "pal.imagegen"
             ? 35_000_000
             : 1_000_000;
         if (

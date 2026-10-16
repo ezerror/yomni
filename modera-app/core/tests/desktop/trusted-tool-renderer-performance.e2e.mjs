@@ -137,7 +137,7 @@ try {
   const pluginHeapAfter = await heap();
   const project = await page.evaluate(() => window.modera.projects.list());
   await page.evaluate(
-    (id) => window.modera.plugins.setEnabled("modera.todo", id, false),
+    (id) => window.modera.plugins.setEnabled("pal.todo", id, false),
     project.activeId,
   );
   await expect(page.locator(".tool-node")).toHaveCount(300);

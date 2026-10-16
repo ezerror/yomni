@@ -13,14 +13,14 @@ profiles:
           }
     plugins:
       modera.default-agent: { enabled: true }
-      modera.interaction: { enabled: true }
+      pal.interaction: { enabled: true }
       pal.file-manager: { enabled: true }
       modera.filesystem: { enabled: true }
       pal.terminal: { enabled: true }
       pal.search: { enabled: true }
-      modera.todo: { enabled: true }
-      modera.usage: { enabled: true }
-      modera.websearch: { enabled: true }
+      pal.todo: { enabled: true }
+      pal.usage: { enabled: true }
+      pal.websearch: { enabled: true }
       modera.browser: { enabled: true }
       pal.git: { enabled: true }
       modera.find-skills: { enabled: true }

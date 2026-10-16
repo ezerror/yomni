@@ -37,7 +37,7 @@
       "repository": "modera-ai/plugin-glass-theme"
     },
     {
-      "id": "modera.imagegen",
+      "id": "pal.imagegen",
       "directory": "imagegen",
       "repository": "modera-ai/plugin-imagegen"
     },
@@ -47,7 +47,7 @@
       "repository": "modera-ai/plugin-instructions"
     },
     {
-      "id": "modera.interaction",
+      "id": "pal.interaction",
       "directory": "interaction",
       "repository": "modera-ai/plugin-interaction"
     },
@@ -82,7 +82,7 @@
       "repository": "modera-ai/plugin-openers"
     },
     {
-      "id": "modera.prompt-manager",
+      "id": "pal.prompt-manager",
       "directory": "prompt-manager",
       "repository": "modera-ai/plugin-prompt-manager"
     },
@@ -112,12 +112,12 @@
       "repository": "modera-ai/plugin-thoughtdag"
     },
     {
-      "id": "modera.todo",
+      "id": "pal.todo",
       "directory": "todo",
       "repository": "modera-ai/plugin-todo"
     },
     {
-      "id": "modera.usage",
+      "id": "pal.usage",
       "directory": "usage",
       "repository": "modera-ai/plugin-usage"
     },
@@ -127,7 +127,7 @@
       "repository": "modera-ai/plugin-voice-input"
     },
     {
-      "id": "modera.websearch",
+      "id": "pal.websearch",
       "directory": "websearch",
       "repository": "modera-ai/plugin-websearch"
     },

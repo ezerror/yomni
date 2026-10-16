@@ -41,7 +41,7 @@ export function localData(
     return session.fromPartition(`persist:plugin-web-${owner}`).cookies;
   };
   return {
-    ...(owner === "modera.imagegen"
+    ...(owner === "pal.imagegen"
       ? {
           imagegen: {
             status: async () => {

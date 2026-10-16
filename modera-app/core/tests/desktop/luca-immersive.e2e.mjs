@@ -58,12 +58,12 @@ try {
   await enableDefaultAgent(app, page);
   await page.evaluate(async () => {
     const ticket = await window.modera.plugins.prepareEnable(
-      "modera.interaction",
+      "pal.interaction",
       null,
       true,
     );
     await window.modera.plugins.setEnabled(
-      "modera.interaction",
+      "pal.interaction",
       null,
       true,
       ticket.value.token,

@@ -41,6 +41,10 @@ const idInput = z.object({ id: z.string().min(1).max(200) }).strict();
 /** Desktop adapter: all callers arrive with a host-resolved source, never an owner from input. */
 export class PublicCapabilityService {
   private readonly taskGateway: TaskGateway;
+  private readonly pendingNotifications = new Map<
+    string,
+    { owner: string; release(): void }
+  >();
   private accountController = new AbortController();
   get accountSignal() {
     return this.accountController.signal;
@@ -134,12 +138,41 @@ export class PublicCapabilityService {
     if (operation === "notification.publish") {
       const notifications = this.notifications();
       if (!notifications) throw new Error("Notifications unavailable");
-      return notifications.publish(
+      const value = input as import("@modera/contracts").NotificationInput;
+      const result = await notifications.publish(
         source.owner,
         source.label,
-        input as import("@modera/contracts").NotificationInput,
+        value,
         source.context.projectId,
       );
+      this.pendingNotifications.get(result.id)?.release();
+      if (value.pending) {
+        const release = () => {
+          source.signal.removeEventListener("abort", aborted);
+          if (this.pendingNotifications.get(result.id) === record)
+            this.pendingNotifications.delete(result.id);
+        };
+        const record = { owner: source.owner, release };
+        const aborted = () => {
+          if (this.pendingNotifications.get(result.id) !== record) return;
+          release();
+          // Host cleanup only closes this source's pending state; it cannot edit content or republish.
+          void notifications
+            .update(
+              source.owner,
+              result.id,
+              { pending: false },
+              source.context.projectId,
+            )
+            .catch((error) =>
+              console.warn("[Pending notification cleanup]", error),
+            );
+        };
+        this.pendingNotifications.set(result.id, record);
+        source.signal.addEventListener("abort", aborted, { once: true });
+        if (source.signal.aborted) aborted();
+      }
+      return result;
     }
     if (operation === "notification.update") {
       const v = z
@@ -157,12 +190,18 @@ export class PublicCapabilityService {
         .parse(input);
       const notifications = this.notifications();
       if (!notifications) throw new Error("Notifications unavailable");
-      return notifications.update(
+      await notifications.update(
         source.owner,
         v.id,
         JSON.parse(JSON.stringify(v.patch)),
         source.context.projectId,
       );
+      if (
+        v.patch.pending === false &&
+        this.pendingNotifications.get(v.id)?.owner === source.owner
+      )
+        this.pendingNotifications.get(v.id)?.release();
+      return;
     }
     const window = source.window;
     if (!window || window.isDestroyed())

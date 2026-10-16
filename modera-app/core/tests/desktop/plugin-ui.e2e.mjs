@@ -14,7 +14,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.todo": true },
+    global: { "pal.todo": true },
     projects: {},
   }),
 );
@@ -80,7 +80,7 @@ try {
     projectId,
   );
   assert.equal(
-    todo.plugins.find((plugin) => plugin.manifest.id === "modera.todo")
+    todo.plugins.find((plugin) => plugin.manifest.id === "pal.todo")
       ?.effectiveEnabled,
     true,
     `Todo plugin is not active: ${JSON.stringify(todo)}`,
@@ -147,7 +147,7 @@ try {
   const projects = await page.evaluate(() => window.modera.projects.list());
   await page.evaluate(
     (project) =>
-      window.modera.plugins.setEnabled("modera.todo", project, false),
+      window.modera.plugins.setEnabled("pal.todo", project, false),
     projects.activeId,
   );
   await expect(page.locator(".plugin-header-button")).toHaveCount(0);

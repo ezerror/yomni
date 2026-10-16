@@ -56,7 +56,7 @@ try {
   await expect(page.getByRole("dialog")).toContainText("modera.subagents", {
     timeout: 120000,
   });
-  await expect(page.getByRole("dialog")).toContainText("modera.interaction", {
+  await expect(page.getByRole("dialog")).toContainText("pal.interaction", {
     timeout: 120000,
   });
   await page.screenshot({ path: join(evidence, "dependency-plan.png") });
@@ -83,7 +83,7 @@ try {
     const id = (await window.modera.projects.list()).activeId;
     const list = (await window.modera.plugins.list(id)).plugins;
     return list.filter((item) =>
-      ["modera.kanban", "modera.subagents", "modera.interaction"].includes(
+      ["modera.kanban", "modera.subagents", "pal.interaction"].includes(
         item.manifest.id,
       ),
     );
@@ -103,7 +103,7 @@ try {
     return {
       response,
       plugins: (await window.modera.plugins.list(id)).plugins.filter((item) =>
-        ["modera.kanban", "modera.subagents", "modera.interaction"].includes(
+        ["modera.kanban", "modera.subagents", "pal.interaction"].includes(
           item.manifest.id,
         ),
       ),
@@ -137,7 +137,7 @@ try {
     const id = (await window.modera.projects.list()).activeId;
     const plugins = (await window.modera.plugins.list(id)).plugins.filter(
       (item) =>
-        ["modera.kanban", "modera.subagents", "modera.interaction"].includes(
+        ["modera.kanban", "modera.subagents", "pal.interaction"].includes(
           item.manifest.id,
         ),
     );

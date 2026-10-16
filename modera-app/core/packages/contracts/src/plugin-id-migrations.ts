@@ -1,5 +1,15 @@
 /** Temporary upgrade data, never used to transfer permission grants. */
 export const PLUGIN_ID_MIGRATIONS = [
+  { from: "modera.websearch", to: "pal.websearch", dataDirectories: ["."] },
+  {
+    from: "modera.prompt-manager",
+    to: "pal.prompt-manager",
+    dataDirectories: ["."],
+  },
+  { from: "modera.imagegen", to: "pal.imagegen", dataDirectories: [] },
+  { from: "modera.usage", to: "pal.usage", dataDirectories: ["."] },
+  { from: "modera.todo", to: "pal.todo", dataDirectories: ["."] },
+  { from: "modera.interaction", to: "pal.interaction", dataDirectories: [] },
   { from: "modera.search", to: "pal.search", dataDirectories: [] },
   {
     from: "modera.notifications",

@@ -11,7 +11,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "modera.interaction": true },
+    global: { "pal.interaction": true },
     projects: {},
   }),
 );

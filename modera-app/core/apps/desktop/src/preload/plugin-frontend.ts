@@ -147,6 +147,13 @@ const api: PluginFrontendApi = {
     }),
   ready: () => ipcRenderer.invoke("frontend:ready"),
   settings: {
+    commands: {
+      execute: (id, input) =>
+        ipcRenderer.invoke("frontend:settings", "action", {
+          id,
+          value: JSON.stringify(input),
+        }),
+    },
     read: (scope) => ipcRenderer.invoke("frontend:settings", "read", { scope }),
     save: (revision, overrides, scope) =>
       ipcRenderer.invoke("frontend:settings", "save", {

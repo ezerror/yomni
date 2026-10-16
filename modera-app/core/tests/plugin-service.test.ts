@@ -305,7 +305,7 @@ describe("local plugin service", () => {
   });
   it("keeps stale global configuration out of plugin load failures", async () => {
     const { root, service } = await setup();
-    const ids = ["modera.scheduler", "modera.thoughtdag", "modera.imagegen"];
+    const ids = ["modera.scheduler", "modera.thoughtdag", "pal.imagegen"];
     await writeFile(
       join(root, "config.yml"),
       JSON.stringify({

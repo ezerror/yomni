@@ -2554,6 +2554,10 @@ export class SurfaceService {
           ...(value?.value === undefined ? {} : { value: value.value }),
         },
         entry.request.sessionId,
+        {
+          signal: (entry.publicController ??= new AbortController()).signal,
+          locale: entry.request.locale,
+        },
       );
       if (JSON.stringify(result ?? null).length > 100000)
         throw new Error("Settings response too large");

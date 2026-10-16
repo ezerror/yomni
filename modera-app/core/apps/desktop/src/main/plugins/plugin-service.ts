@@ -452,6 +452,7 @@ export class PluginService {
     projectId: string | null,
     action: { id: string; value?: string },
     sessionId?: string,
+    source?: { signal: AbortSignal; locale: string },
   ) {
     if (projectId && sessionId)
       return this.toolRegistry.withContext(
@@ -461,9 +462,9 @@ export class PluginService {
           runId: "settings",
           signal: new AbortController().signal,
         },
-        () => this.runtime.settingsAction(id, projectId, action),
+        () => this.runtime.settingsAction(id, projectId, action, source),
       );
-    return this.runtime.settingsAction(id, projectId, action);
+    return this.runtime.settingsAction(id, projectId, action, source);
   }
   settingsSnapshot(
     id: string,
@@ -919,14 +920,19 @@ export class PluginService {
               ?.manifest.permissions.includes("browser.control"),
           () =>
             !signal.aborted &&
-            ["network.fetch", "workspace.read", "workspace.write"].every(
-              (permission) =>
-                this.sources
-                  .get(id)
-                  ?.manifest.permissions.includes(
-                    permission as import("@modera/contracts").PluginPermission,
-                  ),
-            ),
+            ["network.fetch", "fs.read", "fs.write"].every((permission) => {
+              const permissions =
+                this.sources.get(id)?.manifest.permissions ?? [];
+              return (
+                permissions.includes(
+                  permission as import("@modera/contracts").PluginPermission,
+                ) ||
+                (permission === "fs.read" &&
+                  permissions.includes("workspace.read")) ||
+                (permission === "fs.write" &&
+                  permissions.includes("workspace.write"))
+              );
+            }),
           (attachmentId, context) => {
             if (!this.imageAttachment)
               throw new Error("Image attachment host unavailable");

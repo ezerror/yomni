@@ -299,7 +299,7 @@ try {
   await expect(page.locator(".workspace.new-conversation")).toBeVisible();
   await page.evaluate(async () => {
     for (const id of [
-      "modera.interaction",
+      "pal.interaction",
       "modera.canvas",
       "modera.filesystem",
     ]) {

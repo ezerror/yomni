@@ -26,7 +26,7 @@ it("routes CLI independently of secure API credentials and never falls back to A
   state.secure = false;
   const generate = vi.fn(async () => ({ kind: "generated-image" }));
   const api = localData(
-    "modera.imagegen",
+    "pal.imagegen",
     () => true,
     () => false,
     () => true,
@@ -70,7 +70,7 @@ afterEach(async () => {
 });
 it("keeps keys encrypted and returns only configured state, supports clear", async () => {
   const api = localData(
-    "modera.imagegen",
+    "pal.imagegen",
     () => true,
     () => false,
   ).imagegen!;
@@ -92,7 +92,7 @@ it("requires secure storage, correct owner, active lifetime and operation permis
     ).imagegen,
   ).toBeUndefined();
   const api = localData(
-    "modera.imagegen",
+    "pal.imagegen",
     () => true,
     () => false,
   ).imagegen!;
@@ -100,7 +100,7 @@ it("requires secure storage, correct owner, active lifetime and operation permis
   await expect(api.save("secret")).rejects.toThrow("secure storage");
   await expect(
     localData(
-      "modera.imagegen",
+      "pal.imagegen",
       () => false,
       () => false,
     ).imagegen!.status(),
@@ -114,7 +114,7 @@ it("requires secure storage, correct owner, active lifetime and operation permis
 });
 it("missing or unreadable credentials fail actionably without exposing codec errors", async () => {
   const api = localData(
-    "modera.imagegen",
+    "pal.imagegen",
     () => true,
     () => false,
     () => true,

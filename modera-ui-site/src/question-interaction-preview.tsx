@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { UiProvider } from "@modera/ui";
-import QuestionResult from "../../../plugins/plugin-interaction/ui/question-result";
-import TodoPanel from "../../../plugins/plugin-todo/ui/todo-panel";
+import QuestionResult from "../../../plugins/pal-interaction/ui/question-result";
+import TodoPanel from "../../../plugins/pal-todo/ui/todo-panel";
 import {
   normalizeQuestion,
   type Answer,
-} from "../../../plugins/plugin-interaction/src/questions";
+} from "../../../plugins/pal-interaction/src/questions";
 import type { AskUserAnswer } from "@modera/ui";
 import "@modera/ui/styles.css";
 

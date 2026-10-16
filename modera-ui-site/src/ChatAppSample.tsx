@@ -16,7 +16,7 @@ import {
 } from "@modera/ui/icons";
 import { ModeraLogo } from "@modera/ui";
 import lucaIcon from "./assets/luca.png";
-import WebResult from "../../../plugins/plugin-websearch/ui/web-result";
+import WebResult from "../../../plugins/pal-websearch/ui/web-result";
 import {
   CardContent,
   CardDescription,

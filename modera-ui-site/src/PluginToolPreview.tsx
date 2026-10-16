@@ -1,16 +1,16 @@
 import { useState } from "react";
 import type { ComponentType } from "react";
 import type { PluginToolRendererProps } from "../../modera-app/core/packages/contracts/src/plugin-ui";
-import QuestionResult from "../../../plugins/plugin-interaction/ui/question-result";
+import QuestionResult from "../../../plugins/pal-interaction/ui/question-result";
 import TerminalResult from "../../../plugins/pal-terminal/ui/terminal-result";
-import WebResult from "../../../plugins/plugin-websearch/ui/web-result";
+import WebResult from "../../../plugins/pal-websearch/ui/web-result";
 import WriteResult from "../../../plugins/plugin-filesystem/ui/write-result";
-import TodoResult from "../../../plugins/plugin-todo/ui/todo-result";
-import questionSource from "../../../plugins/plugin-interaction/ui/question-result.tsx?raw";
+import TodoResult from "../../../plugins/pal-todo/ui/todo-result";
+import questionSource from "../../../plugins/pal-interaction/ui/question-result.tsx?raw";
 import terminalSource from "../../../plugins/pal-terminal/ui/terminal-result.tsx?raw";
-import webSource from "../../../plugins/plugin-websearch/ui/web-result.tsx?raw";
+import webSource from "../../../plugins/pal-websearch/ui/web-result.tsx?raw";
 import writeSource from "../../../plugins/plugin-filesystem/ui/write-result.tsx?raw";
-import todoSource from "../../../plugins/plugin-todo/ui/todo-result.tsx?raw";
+import todoSource from "../../../plugins/pal-todo/ui/todo-result.tsx?raw";
 import type { Fixture } from "./ToolGalleryData";
 import type { ToolExecutionState } from "@modera/ui";
 

@@ -90,7 +90,7 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
     lastMessageId: "prior",
   });
   const host = localData(
-    "modera.imagegen",
+    "pal.imagegen",
     () => true,
     () => false,
     () => true,

@@ -57,7 +57,7 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
-    for (const id of ["modera.imagegen", "modera.prompt-manager"]) {
+    for (const id of ["pal.imagegen", "pal.prompt-manager"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       await window.modera.plugins.setEnabled(

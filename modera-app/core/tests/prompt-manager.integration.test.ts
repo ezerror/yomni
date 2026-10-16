@@ -42,7 +42,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
       pluginDirectories: [pluginPath()],
       trustedBundled: {
         "modera.default-agent": pluginPath("default-agent"),
-        "modera.prompt-manager": pluginPath("prompt-manager"),
+        "pal.prompt-manager": pluginPath("prompt-manager"),
         "modera.instructions": pluginPath("instructions"),
       },
       defaultComposition: defaults,
@@ -54,10 +54,10 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     expect(
       service
         .settingsList("one")
-        .find((page) => page.id === "modera.prompt-manager")?.width,
+        .find((page) => page.id === "pal.prompt-manager")?.width,
     ).toBe("wide");
     const snapshot = service.settingsSnapshot(
-      "modera.prompt-manager",
+      "pal.prompt-manager",
       "one",
       "zh-CN",
     );
@@ -72,7 +72,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
           ?.manifest.name,
     );
     const state = (await service.settingsAction(
-      "modera.prompt-manager",
+      "pal.prompt-manager",
       "one",
       { id: "read", value: JSON.stringify({ scope: "project" }) },
     )) as { revision: number; blocks: PromptDocumentBlock[] };
@@ -81,7 +81,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     expect(base.owner).toBe("modera.default-agent");
     expect(project.owner).toBe("modera.instructions");
     expect(project.text).toContain("项目原文");
-    await service.settingsAction("modera.prompt-manager", "one", {
+    await service.settingsAction("pal.prompt-manager", "one", {
       id: "save",
       value: JSON.stringify({
         scope: "project",
@@ -131,7 +131,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     }
     expect(await run("one")).toContain("用户编辑的基础提示词");
     expect(await run("one")).toContain("用户编辑的项目提示词");
-    await service.setEnabled("modera.prompt-manager", null, false);
+    await service.setEnabled("pal.prompt-manager", null, false);
     const restored = await run("one");
     expect(restored).toContain("你是 Modera");
     expect(restored).toContain("项目原文");

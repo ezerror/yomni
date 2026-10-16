@@ -1,8 +1,8 @@
 import { skillEnvelope } from "./fixtures/skill-envelope";
 import { expect, it, vi } from "vitest";
 import type { PluginContext } from "@modera/contracts";
-import { activate } from "../../../../plugins/plugin-imagegen/src/index";
-import manifest from "../../../../plugins/plugin-imagegen/plugin.json";
+import { activate } from "../../../../plugins/pal-imagegen/src/index";
+import manifest from "../../../../plugins/pal-imagegen/plugin.json";
 import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
 import { parsePluginManifest } from "@modera/plugin-host";
 it("loads imagegen through the real runtime and exposes its settings and skill", async () => {
@@ -37,11 +37,14 @@ it("loads imagegen through the real runtime and exposes its settings and skill",
     expect(runtime.available(manifest.id)).toBe(true);
     expect(tools.get("image_generate")).toBeDefined();
     expect(
-      await runtime.settingsAction(manifest.id, null, { id: "status" }),
+      await runtime.settingsAction(manifest.id, null, {
+        id: "pal.imagegen.status",
+        value: "{}",
+      }),
     ).toEqual({ configured: false });
     const skillTool = tools.get("skill_execute")!.contribution;
     const result = await skillTool.execute(
-      { skill: "modera.imagegen" },
+      { skill: "pal.imagegen" },
       { sessionId: "s", runId: "r", signal: new AbortController().signal },
     );
     expect(skillEnvelope(result).name).toBe("Image generation");
@@ -65,6 +68,13 @@ it("publishes skill, settings and an approval-prepared paid tool without exposin
     signal: new AbortController().signal,
   } as unknown as PluginContext;
   const plugin = await activate(host);
+  host.commands = (context) =>
+    ({
+      execute: async (id: string, input: unknown) =>
+        plugin!.commands!.find((item) => item.id === id)!.run!(input, {
+          context,
+        } as any),
+    }) as any;
   if (!plugin) throw new Error("Missing plugin contributions");
   const context = {
     workspacePath: "project",
@@ -73,10 +83,9 @@ it("publishes skill, settings and an approval-prepared paid tool without exposin
     signal: new AbortController().signal,
   };
   expect(
-    await plugin.settings!.act(
-      { id: "saveCredential", value: JSON.stringify("secret") },
-      context,
-    ),
+    await plugin.commands!.find(
+      (item) => item.id === "pal.imagegen.credentials.save",
+    )!.run!({ key: "secret" }, { context } as any),
   ).toEqual({ configured: true });
   expect(service.save).toHaveBeenCalledWith("secret");
   expect(await plugin.skills![0]!.read(context)).toContain(
@@ -117,6 +126,13 @@ it("passes the independent CLI provider configuration through the same image too
     signal: new AbortController().signal,
   } as unknown as PluginContext;
   const plugin = await activate(host);
+  host.commands = (context) =>
+    ({
+      execute: async (id: string, input: unknown) =>
+        plugin!.commands!.find((item) => item.id === id)!.run!(input, {
+          context,
+        } as any),
+    }) as any;
   if (!plugin) throw new Error("Missing contributions");
   const tool = plugin.tools![0]!;
   const context = {

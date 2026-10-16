@@ -16,21 +16,21 @@ it("routes installed plugin details and rejects unknown destinations and unbound
       "settings",
       {
         view: { webContents: sender },
-        owner: "modera.prompt-manager",
+        owner: "pal.prompt-manager",
         projectId: "one",
         slot: "settings",
-        request: { id: "modera.prompt-manager", projectId: "one" },
+        request: { id: "pal.prompt-manager", projectId: "one" },
         parent: { webContents: { send } },
       },
     ],
   ]);
   service.plugins = {
-    settingsList: () => [{ id: "modera.prompt-manager" }],
+    settingsList: () => [{ id: "pal.prompt-manager" }],
     list: () => ({ plugins: [{ manifest: { id: "modera.kanban" } }] }),
   };
   service.openSettings(sender, "plugin-details:modera.kanban");
   expect(send).toHaveBeenCalledWith("surfaces:open-settings", {
-    id: "modera.prompt-manager",
+    id: "pal.prompt-manager",
     page: "plugin-details:modera.kanban",
   });
   expect(() => service.openSettings(sender, "plugin-details:missing")).toThrow(

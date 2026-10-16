@@ -904,7 +904,7 @@ try {
     "modera.default-agent",
     "modera.filesystem",
     "modera.subagents",
-    "modera.interaction",
+    "pal.interaction",
     "modera.kanban",
     "modera.worktree",
     "modera.workflow",
@@ -1902,7 +1902,7 @@ try {
   assert.deepEqual(JSON.parse(answeredQuestion.content).answers, [
     clarificationAnswer,
   ]);
-  assert.equal(answeredQuestion.toolProvenance.owner, "modera.interaction");
+  assert.equal(answeredQuestion.toolProvenance.owner, "pal.interaction");
   const isolated = conversations.map(
     (conversation) => conversation.scheduledSource.workspace?.path,
   );

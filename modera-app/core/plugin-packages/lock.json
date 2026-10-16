@@ -50,30 +50,6 @@
       }
     },
     {
-      "id": "modera.imagegen",
-      "version": "0.1.2",
-      "directory": "imagegen",
-      "package": "modera.imagegen-0.1.2-79d61efdc777.moderax",
-      "sha256": "79d61efdc777fe06efdb623bbd09be0d1c350543875f8381bef0cc695355be07",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-imagegen.git",
-        "commit": "43acd8baa14a02d3a09b4bacf21fe7b14bfd4b5a",
-        "dirty": false
-      }
-    },
-    {
-      "id": "modera.interaction",
-      "version": "0.1.1",
-      "directory": "interaction",
-      "package": "modera.interaction-0.1.1-c2ed54f558cf.moderax",
-      "sha256": "c2ed54f558cf5d136e7125049f00433496b3d835f092c2d9e1936a680e7f2486",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-interaction.git",
-        "commit": "ca55f22d62a23b5bd542a78a7113bfcf21d6a9f9",
-        "dirty": false
-      }
-    },
-    {
       "id": "modera.kanban",
       "version": "0.1.0",
       "directory": "kanban",
@@ -94,18 +70,6 @@
       "source": {
         "repository": "https://github.com/modera-ai/plugin-pets.git",
         "commit": "5c8c559588ec6c293a29fa851c5e31300364f3f1",
-        "dirty": false
-      }
-    },
-    {
-      "id": "modera.prompt-manager",
-      "version": "0.1.2",
-      "directory": "prompt-manager",
-      "package": "modera.prompt-manager-0.1.2-84869b753b03.moderax",
-      "sha256": "84869b753b038da1b890f62961f6fd123b2b9b433c0f3dc59291417fdeab9e86",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-prompt-manager.git",
-        "commit": "86cfbf0b6af743a87ef9b3851bd509f612ee3d51",
         "dirty": false
       }
     },
@@ -134,42 +98,6 @@
       }
     },
     {
-      "id": "modera.todo",
-      "version": "0.1.1",
-      "directory": "todo",
-      "package": "modera.todo-0.1.1-6594e7818698.moderax",
-      "sha256": "6594e78186988419154176d7b82df4a8fb7ba6645bb3dc6d891b7fc6277ef498",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-todo.git",
-        "commit": "14f61dcda5eb7b8393fcd6b95c22d3054223b5ff",
-        "dirty": false
-      }
-    },
-    {
-      "id": "modera.usage",
-      "version": "0.2.2",
-      "directory": "usage",
-      "package": "modera.usage-0.2.2-0cf7486eeaf8.moderax",
-      "sha256": "0cf7486eeaf88664451f14ff769f62bd9e0973a9ded3150eb8506cafb99a27e3",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-usage.git",
-        "commit": "6fc7f8a516cb01f5cc45159d05fcf89d0a10c459",
-        "dirty": false
-      }
-    },
-    {
-      "id": "modera.websearch",
-      "version": "0.1.2",
-      "directory": "websearch",
-      "package": "modera.websearch-0.1.2-7afe793b4029.moderax",
-      "sha256": "7afe793b4029bc28113fa1f1ef91e2e7fdd870a4ba4d42a7c3d6147d129635dc",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-websearch.git",
-        "commit": "0f6d46a5a9505eb8717b72fd85298e106a8fb1e5",
-        "dirty": false
-      }
-    },
-    {
       "id": "pal.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
@@ -194,14 +122,50 @@
       }
     },
     {
+      "id": "pal.imagegen",
+      "version": "0.1.2",
+      "directory": "imagegen",
+      "package": "pal.imagegen-0.1.2-fa4c5449d146.moderax",
+      "sha256": "fa4c5449d1465c6a2c3253326f80eb4414244cc8fa2ce488d12ecdc396f828a1",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-imagegen.git",
+        "commit": "17ba5c3260cbd83a2e550f7bb25035e6e8b8d19a",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.interaction",
+      "version": "0.1.1",
+      "directory": "interaction",
+      "package": "pal.interaction-0.1.1-aa405b987c53.moderax",
+      "sha256": "aa405b987c535012ca2168abedc5a4f792bf53f441cae407799466ddea698d83",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-interaction.git",
+        "commit": "fab7dda06f40010aec08111d8ff5c3ad586e89d3",
+        "dirty": false
+      }
+    },
+    {
       "id": "pal.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "pal.notifications-0.1.1-f4e115f256a7.moderax",
-      "sha256": "f4e115f256a76e85a65655dcd4a21813998a2372e5029e8ad6e647cfd3c25db2",
+      "package": "pal.notifications-0.1.1-6b6d66827a9c.moderax",
+      "sha256": "6b6d66827a9cf64558526a9fdfa34a12129383036cce275f8e8568d02e66edb9",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-notifications.git",
-        "commit": "5887c81c01b2f81747cbc33fa4040b654ea9ff38",
+        "commit": "d116c25f19f3f6237c665d9afc4e92a35dfb24f3",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.prompt-manager",
+      "version": "0.1.2",
+      "directory": "prompt-manager",
+      "package": "pal.prompt-manager-0.1.2-3ba08284bffc.moderax",
+      "sha256": "3ba08284bffcfcff5008c5d1e2f565457085d6f5503b7c0285c80dfe4092462b",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-prompt-manager.git",
+        "commit": "a36fbd53b3bbed2eea17c2a333bd8e361c6da12c",
         "dirty": false
       }
     },
@@ -226,6 +190,42 @@
       "source": {
         "repository": "https://github.com/modera-ai/plugin-terminal.git",
         "commit": "f98871d2f2095741751fc967de69ee68d806cd93",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.todo",
+      "version": "0.1.1",
+      "directory": "todo",
+      "package": "pal.todo-0.1.1-3900c3c35b6d.moderax",
+      "sha256": "3900c3c35b6dc05c053cd36dc5bd36a47a9976ce0e95c9b687266994451551ec",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-todo.git",
+        "commit": "c5296f94295114e0512dbf29f9420e67330ca609",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.usage",
+      "version": "0.2.2",
+      "directory": "usage",
+      "package": "pal.usage-0.2.2-63c07dfd47e2.moderax",
+      "sha256": "63c07dfd47e2c89f62451cbc4a49d0ad31b919c4481a5a8b15f4f6f3654c8507",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-usage.git",
+        "commit": "6c43d1bac0245834f0de0b0562e3a0fb85ae2a23",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.websearch",
+      "version": "0.1.2",
+      "directory": "websearch",
+      "package": "pal.websearch-0.1.2-bd865920a393.moderax",
+      "sha256": "bd865920a3932fda9cd9ac486e3da70e82147ace9a7183d387f5f560ca6ee8b7",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-websearch.git",
+        "commit": "9e73df038c4431ffbfa6f9e258ad57b9911744db",
         "dirty": false
       }
     }

@@ -151,7 +151,7 @@ try {
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
   await page.evaluate(async () => {
-    for (const id of ["modera.interaction", "modera.canvas"]) {
+    for (const id of ["pal.interaction", "modera.canvas"]) {
       const ticket = await window.modera.plugins.prepareEnable(id, null, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
       const enabled = await window.modera.plugins.setEnabled(

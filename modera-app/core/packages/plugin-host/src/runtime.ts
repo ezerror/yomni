@@ -563,12 +563,13 @@ export class PluginRuntime {
     id: string,
     projectId: string | null,
     action: { id: string; value?: string },
+    source?: { signal: AbortSignal; locale: string },
   ): Promise<unknown> {
     const entry = this.entries.get(id);
     if (
       !entry?.settings ||
       !this.available(id, projectId ?? undefined) ||
-      !entry.settings.actions.includes(action.id)
+      !(entry.settings.commands ?? entry.settings.actions).includes(action.id)
     )
       throw new Error(
         "Settings action unavailable; enable this plugin in the selected scope",
@@ -579,7 +580,9 @@ export class PluginRuntime {
       ...(projectId ? { projectId } : {}),
       signal: AbortSignal.any([
         controller.signal,
+        ...(source ? [source.signal] : []),
         entry.controller!.signal,
+        this.scopeSignal(id, projectId ?? undefined),
         AbortSignal.timeout(
           Math.max(1000, Math.min(120000, entry.settings.timeoutMs ?? 15000)),
         ),
@@ -588,6 +591,30 @@ export class PluginRuntime {
     const call = { context, controller };
     entry.calls.add(call);
     try {
+      if (entry.settings.commands) {
+        // Empty identity fields are the existing no-conversation marker. No
+        // conversation, run, workspace path or user-selected UI scope is invented.
+        const commandContext: ToolContext = {
+          ...context,
+          sessionId: "",
+          runId: "",
+        };
+        return await this.withToolContext(commandContext, () =>
+          this.commands.executeBound(
+            id,
+            action.id,
+            JSON.parse(action.value ?? "null"),
+            commandContext,
+            {
+              id: `${id}.settings`,
+              sessionId: "",
+              ...(projectId ? { projectId } : {}),
+              locale: source?.locale ?? "en",
+            },
+            entry.settings!.commands!,
+          ),
+        );
+      }
       return await cancellable(
         entry.settings.act(action, context),
         context.signal,
@@ -779,8 +806,18 @@ export class PluginRuntime {
           (contributions.settings.timeoutMs !== undefined &&
             !Number.isFinite(contributions.settings.timeoutMs)) ||
           !entry.source.manifest.settings ||
-          contributions.settings.actions.length > 20 ||
-          typeof contributions.settings.act !== "function"
+          ((contributions.settings.commands ?? contributions.settings.actions)
+            ?.length ?? 0) > 20 ||
+          (contributions.settings.commands
+            ? contributions.settings.commands.some(
+                (command) =>
+                  !contributions.commands?.some(
+                    (item) =>
+                      item.id === command && typeof item.run === "function",
+                  ),
+              ) || contributions.settings.act !== undefined
+            : !Array.isArray(contributions.settings.actions) ||
+              typeof contributions.settings.act !== "function")
         )
           throw new Error("Invalid settings contribution");
         entry.settings = contributions.settings;

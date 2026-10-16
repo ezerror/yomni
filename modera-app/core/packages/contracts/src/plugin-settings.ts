@@ -32,16 +32,30 @@ export interface PluginSettingsContext {
   projectId?: string;
   signal: AbortSignal;
 }
-export interface PluginSettingsContribution {
+interface SettingsContributionBase {
   /** Bounded deadline for user actions; default 15 seconds, maximum 120 seconds. */
   timeoutMs?: number;
-  actions: readonly string[];
-  act(
-    action: { id: string; value?: string },
-    context: PluginSettingsContext,
-  ): Promise<unknown>;
 }
+export type PluginSettingsContribution = SettingsContributionBase &
+  (
+    | {
+        /** Commands exposed by this settings page; implementations use the shared registry. */
+        commands: readonly string[];
+        actions?: never;
+        act?: never;
+      }
+    | {
+        commands?: never;
+        actions: readonly string[];
+        act(
+          action: { id: string; value?: string },
+          context: PluginSettingsContext,
+        ): Promise<unknown>;
+      }
+  );
 export interface PluginSettingsApi {
+  /** Bound to the actual settings page, without a conversation or workspace. */
+  commands?: { execute<T = unknown>(id: string, input: unknown): Promise<T> };
   read(scope?: "global" | "project"): Promise<PluginConfigSnapshot>;
   save(
     revision: number,
