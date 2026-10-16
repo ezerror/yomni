@@ -1,7 +1,10 @@
 {
   "apiVersion": 1,
-  "workspaceTargets": ["local", "ssh"],
-  "id": "modera.imagegen",
+  "workspaceTargets": [
+    "local",
+    "ssh"
+  ],
+  "id": "pal.imagegen",
   "name": "Image generation",
   "author": "Modera",
   "icon": "camera",
@@ -14,12 +17,6 @@
   "version": "0.1.2",
   "description": "Generate and edit images independently of the chat model using OpenAI API or Codex CLI.",
   "main": "dist/index.cjs",
-  "permissions": [
-    "network.fetch",
-    "workspace.read",
-    "workspace.write",
-    "storage.write"
-  ],
   "extensions": [
     "settings"
   ],
@@ -65,10 +62,10 @@
       "entry": "settings.html"
     }
   },
-  "agentGuidance": "For image creation or editing, read skillId modera.imagegen and use image_generate. The configured image provider is independent of the chat model (OpenAI API or Codex CLI). Never automatically retry. References must be authorized project-relative images or attachment:<id> from this conversation.",
+  "agentGuidance": "For image creation or editing, read skillId pal.imagegen and use image_generate. The configured image provider is independent of the chat model (OpenAI API or Codex CLI). Never automatically retry. References must be authorized project-relative images or attachment:<id> from this conversation.",
   "skills": [
     {
-      "id": "modera.imagegen",
+      "id": "pal.imagegen",
       "name": "Image generation",
       "description": "Create or edit images with OpenAI, preserving requested reference content."
     }
@@ -80,8 +77,8 @@
       "description": "Generate one image, or edit authorized project images. Images are saved under generated-images and returned inline. Paid operation: no automatic retries. Configure the independent image model and credential in settings.",
       "requiredPermissions": [
         "network.fetch",
-        "workspace.read",
-        "workspace.write"
+        "fs.read",
+        "fs.write"
       ],
       "inputSchema": {
         "type": "object",
@@ -138,5 +135,123 @@
         }
       }
     }
-  ]
+  ],
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.imagegen.generate",
+          "title": "Generate image",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "network.fetch",
+            "fs.read",
+            "fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "prompt"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32000
+              },
+              "references": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "size": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "1024x1024",
+                  "1536x1024",
+                  "1024x1536"
+                ]
+              },
+              "quality": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.imagegen.status",
+          "title": "status",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {},
+            "required": []
+          }
+        },
+        {
+          "id": "pal.imagegen.credentials.save",
+          "title": "saveCredential",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "key"
+            ]
+          }
+        },
+        {
+          "id": "pal.imagegen.credentials.clear",
+          "title": "clearCredential",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {},
+            "required": []
+          }
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "context.commands": 1,
+    "plugin.declarations": 1,
+    "settings.commands": 1,
+    "context.localData": 1,
+    "context.localData.imagegen": 1
+  }
 }
