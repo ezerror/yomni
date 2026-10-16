@@ -1,3 +1,4 @@
+import { accountPage, setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -17,7 +18,10 @@ const app = await electron.launch({
   env,
 });
 try {
-  const page = await app.firstWindow();
+  const page = await setupAdministrator(app, await accountPage(app), {
+    username: "brand-test",
+    password: "Brand-logo-test-2026",
+  });
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [name, mode, systemMode, accent] of [
     ["light", "light", "light", "#ef6624"],
@@ -46,23 +50,16 @@ try {
     await page.reload();
     const logo = page.locator(".app-mark").first();
     await expect(logo).toBeVisible();
-    const dark =
-      mode === "dark" || (mode === "system" && systemMode === "dark");
+    await expect(page.locator(".mu-animated-sidebar-header > span")).toHaveText(
+      "AnyPal",
+    );
     await expect
       .poll(() =>
         logo
-          .locator('[data-logo-eye="left"]')
+          .locator('[data-logo-symbol="anypal"]')
           .evaluate((el) => getComputedStyle(el).fill),
       )
-      .toBe(dark ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
-    const rgb = accent === "#ef6624" ? "rgb(239, 102, 36)" : "rgb(18, 52, 86)";
-    await expect
-      .poll(() =>
-        logo
-          .locator('[data-logo-eye="right"]')
-          .evaluate((el) => getComputedStyle(el).fill),
-      )
-      .toBe(rgb);
+      .toBe("rgb(255, 84, 46)");
     await expect
       .poll(() =>
         logo.evaluate((el) =>

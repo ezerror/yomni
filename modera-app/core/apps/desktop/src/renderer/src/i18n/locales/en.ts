@@ -570,7 +570,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "stats.reasoning": "Reasoning tokens (subset of output)",
   "stats.speedHint":
     "Average speed = output tokens / total duration, including response latency.",
-  "brand.name": "Modera",
+  "brand.name": "AnyPal",
   "conversation.new": "New conversation",
   "conversation.emptyTitle": "What should we build?",
   "conversation.emptyDescription":

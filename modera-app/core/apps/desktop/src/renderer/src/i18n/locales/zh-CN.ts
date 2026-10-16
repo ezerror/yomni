@@ -534,7 +534,7 @@ export const zhCN = {
   "stats.cacheWrite": "缓存写入 Token",
   "stats.reasoning": "思考 Token（输出的子集）",
   "stats.speedHint": "平均速度 = 输出 Token ÷ 总耗时（包含等待响应）。",
-  "brand.name": "Modera",
+  "brand.name": "AnyPal",
   "conversation.new": "新对话",
   "conversation.emptyTitle": "我们要做些什么？",
   "conversation.emptyDescription":

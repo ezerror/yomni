@@ -30,9 +30,8 @@ app.whenReady().then(async () => {
         return nativeImage.createFromDataURL(data);
       };
       source = await rasterize(svg);
-      darkSource = await rasterize(
-        svg.replace(/fill="url\(#[^"]+\)"/, 'fill="#ffffff"'),
-      );
+      // AnyPal uses the same orange artwork on light and dark system surfaces.
+      darkSource = source;
     } finally {
       window.destroy();
     }
