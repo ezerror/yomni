@@ -221,11 +221,11 @@
       "id": "pal.websearch",
       "version": "0.1.2",
       "directory": "websearch",
-      "package": "pal.websearch-0.1.2-bd865920a393.moderax",
-      "sha256": "bd865920a3932fda9cd9ac486e3da70e82147ace9a7183d387f5f560ca6ee8b7",
+      "package": "pal.websearch-0.1.2-6eab7c2fec09.moderax",
+      "sha256": "6eab7c2fec09d24784e6ef0679a5731c2edda90ba28e973cd07e3bf10ed1e34a",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-websearch.git",
-        "commit": "9e73df038c4431ffbfa6f9e258ad57b9911744db",
+        "commit": "a676011d9497cf82cbbb73f3624b448828527b31",
         "dirty": false
       }
     }
