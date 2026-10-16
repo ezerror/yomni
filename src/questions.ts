@@ -1,4 +1,4 @@
-import type { PluginContext, ToolContext } from "@modera/plugin-sdk";
+import type { PluginContext, ToolContext } from "@pal/plugin-sdk";
 
 export interface Question {
   questions: BatchQuestion[];
@@ -158,18 +158,15 @@ export class Questions {
     )
       throw new Error("Question already exists or capacity reached");
     let noticeId: string | undefined;
+    const notifications = this.host.public?.(context).notification;
     let settled = false;
     return new Promise((resolve) => {
       const finish = (answer: Answer) => {
         if (!this.pending.delete(key)) return;
         settled = true;
         if (noticeId)
-          void this.host.notifications
-            ?.update(
-              noticeId,
-              { pending: false },
-              { projectId: context.projectId },
-            )
+          void notifications
+            ?.update(noticeId, { pending: false })
             .catch((error) =>
               console.warn("Question notification update failed", error),
             );
@@ -186,26 +183,19 @@ export class Questions {
       this.host.invalidateUi?.(context.sessionId);
       if (signal.aborted) cancelled();
       if (!settled)
-        void this.host.notifications
-          ?.publish(
-            {
-              key: `question:${context.toolCallId}`,
-              title: "等待你的回答",
-              body: `${question.questions.length} 个问题：${question.questions[0]!.title}`,
-              level: "info",
-              pending: true,
-              target: { type: "conversation", sessionId: context.sessionId },
-            },
-            context,
-          )
+        void notifications
+          ?.publish({
+            key: `question:${context.toolCallId}`,
+            title: "等待你的回答",
+            body: `${question.questions.length} 个问题：${question.questions[0]!.title}`,
+            level: "info",
+            pending: true,
+            target: { type: "conversation", sessionId: context.sessionId },
+          })
           .then((item) => {
             noticeId = item.id;
             if (settled)
-              return this.host.notifications?.update(
-                item.id,
-                { pending: false },
-                { projectId: context.projectId },
-              );
+              return notifications?.update(item.id, { pending: false });
           })
           .catch((error) =>
             console.warn("Question notification failed", error),

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { PluginContext } from "@modera/plugin-sdk";
+import type { PluginContext } from "@pal/plugin-sdk";
 import { Questions } from "../src/questions";
 
 function fixture() {
@@ -26,7 +26,7 @@ function fixture() {
   );
   const host = {
     signal: controller.signal,
-    notifications: { publish, update, onAction },
+    public: () => ({ notification: { publish, update } }),
   } as unknown as PluginContext;
   const context = {
     projectId: "project",
@@ -69,13 +69,8 @@ test("a real answer ends its pending notice without going through notification a
       pending: true,
       target: { type: "conversation", sessionId: "session" },
     }),
-    context,
   );
-  expect(update).toHaveBeenCalledWith(
-    "notice",
-    { pending: false },
-    { projectId: "project" },
-  );
+  expect(update).toHaveBeenCalledWith("notice", { pending: false });
 });
 test("notifications only link to the conversation; answers and cancellation use the chat UI", async () => {
   const { questions, context, handlers, publish } = fixture();
@@ -113,9 +108,5 @@ test("cancellation during asynchronous publication still settles the eventual no
   finishPublish({ id: "notice" });
   await Promise.resolve();
   await Promise.resolve();
-  expect(update).toHaveBeenCalledWith(
-    "notice",
-    { pending: false },
-    { projectId: "project" },
-  );
+  expect(update).toHaveBeenCalledWith("notice", { pending: false });
 });

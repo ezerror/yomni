@@ -1,7 +1,7 @@
 {
   "apiVersion": 1,
   "activationScope": "global",
-  "id": "modera.interaction",
+  "id": "pal.interaction",
   "name": "User Interaction",
   "version": "0.1.1",
   "description": "需要澄清或手动操作时，在对话中收集用户的选择与回答。",
@@ -17,14 +17,13 @@
     "plan-approval": {
       "entry": "plan-approval.js",
       "root": "dist/ui"
+    },
+    "interaction-presentation": {
+      "root": "dist/ui",
+      "entry": "interaction-presentation.js"
     }
   },
-  "permissions": [
-    "notifications.show"
-  ],
-  "extensions": [
-    "tool.result"
-  ],
+  "extensions": [],
   "agentGuidance": "When ask_user_question is available, use it whenever you need to ask the user for information. Collect the answer through the tool rather than ending with a plain-text question. Do not ask unnecessary questions when the request is already clear. Group related questions into one call using questions. Use free text by omitting options for open-ended questions; do not invent choices just to use the tool. Support single choice, multiple choice and optional skips. Wait for the real user response; do not poll or treat skipping or cancellation as consent. If ask_user_question is unavailable, ask in plain text. This guidance does not replace explicit plan or operation approval requirements.",
   "tools": [
     {
@@ -206,6 +205,237 @@
     },
     "zh-CN": {
       "name": "用户交互"
+    }
+  },
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "context.commands": 1,
+    "plugin.slots": 1,
+    "plugin.declarations": 2,
+    "context.public": 1,
+    "pal.notification.publish": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.interaction.plan.request",
+          "title": "计划审批",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "notifications.show"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "plan": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "plan"
+            ]
+          }
+        },
+        {
+          "id": "pal.interaction.question.ask",
+          "title": "询问用户",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "notifications.show"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "questions": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "title"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "options": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "title"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "multiSelect": {
+                      "type": "boolean"
+                    },
+                    "allowOther": {
+                      "type": "boolean"
+                    },
+                    "skippable": {
+                      "type": "boolean"
+                    },
+                    "freeText": {
+                      "type": "boolean"
+                    },
+                    "freeTextMultiline": {
+                      "type": "boolean"
+                    },
+                    "otherPlaceholder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "freeTextPlaceholder": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "nextLabel": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "layout": {
+                      "enum": [
+                        "inline",
+                        "stacked"
+                      ]
+                    },
+                    "chipPosition": {
+                      "enum": [
+                        "left",
+                        "right"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "type": "object",
+            "required": [
+              "questions"
+            ]
+          }
+        },
+        {
+          "id": "pal.interaction.presentation.read",
+          "title": "presentation.read",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "pal.interaction.presentation.respond",
+          "title": "presentation.respond",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "answer",
+                  "cancel",
+                  "approve",
+                  "continue"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 40000
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      ],
+      "ui": []
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.interaction.result",
+          "target": {
+            "slot": "host.ui.tool.result",
+            "version": 1
+          },
+          "content": {
+            "toolNames": [
+              "ask_user_question",
+              "approve_plan"
+            ],
+            "component": {
+              "module": "interaction-presentation",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": [
+            "pal.interaction.presentation.read",
+            "pal.interaction.presentation.respond"
+          ]
+        }
+      ],
+      "host": [
+        {
+          "id": "pal.notification",
+          "reason": "提醒用户回答问题，回答后结束等待状态"
+        }
+      ]
     }
   }
 }

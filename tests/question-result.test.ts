@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-vi.mock("@modera/ui", () => ({
+vi.mock("@pal/ui", () => ({
   QuestionInteraction: () => null,
   ToolExecution: () => null,
   parseToolOutput: (value: string) => JSON.parse(value),
 }));
-import { QuestionInteraction, ToolExecution } from "@modera/ui";
+import { QuestionInteraction, ToolExecution } from "@pal/ui";
 import QuestionResult from "../ui/question-result";
 
 it.each(["running", "done", "failed", "interrupted"] as const)(

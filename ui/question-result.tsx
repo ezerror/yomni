@@ -5,8 +5,8 @@ import {
   parseToolOutput,
   type AskUserQuestion,
   type AskUserAnswer,
-} from "@modera/ui";
-import type { PluginToolRendererProps } from "@modera/plugin-sdk";
+} from "@pal/ui";
+import type { PluginToolRendererProps } from "@pal/plugin-sdk";
 import type { Question, Answer } from "../src/questions";
 
 export default function QuestionResult({

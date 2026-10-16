@@ -1,16 +1,16 @@
 import { expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { activate } from "../src";
-import { readPluginManifest } from "@modera/plugin-host/testing";
+import { readPluginManifest } from "@modera-host/plugin-host/src/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { Questions, normalizeQuestion } from "../src/questions";
 import { ToolExecutor } from "@modera-host/agent-host/src/tool-executor";
 import { ToolRegistry } from "@modera-host/agent-host/src/tool-registry";
 
-import { AgentPluginRuntime as PluginRuntime } from "@modera/agent-host";
+import { AgentPluginRuntime as PluginRuntime } from "@modera-host/agent-host/src/index";
 import { parsePluginManifest } from "@modera-host/plugin-host/src/manifest";
-import type { ToolContext } from "@modera/contracts";
+import type { ToolContext } from "@pal/contracts";
 
 const context: ToolContext = {
   sessionId: "s",
@@ -24,6 +24,41 @@ const host = {
   signal: new AbortController().signal,
   grantedPermissions: new Set<never>(),
 };
+// Exercise the same private presentation commands as the result slot; no legacy UI action.
+async function presentationRequest(
+  runtime: PluginRuntime,
+  request: any,
+  scope: ToolContext,
+) {
+  const bound = { ...request, id: "pal.interaction.result" };
+  const allowed = [
+    "pal.interaction.presentation.read",
+    "pal.interaction.presentation.respond",
+  ];
+  if (request.action)
+    return runtime.commands.executeBound(
+      manifest.id,
+      allowed[1]!,
+      {
+        action: request.action.id,
+        ...(request.action.value === undefined
+          ? {}
+          : { value: request.action.value }),
+      },
+      scope,
+      bound,
+      allowed,
+    );
+  const data = await runtime.commands.executeBound(
+    manifest.id,
+    allowed[0]!,
+    {},
+    scope,
+    bound,
+    allowed,
+  );
+  return { data }; // Only data is asserted; layout belongs to the host result slot.
+}
 it("executes a batched question schema and accepts a complete answer beyond legacy action limits", async () => {
   const registry = new ToolRegistry();
   const runtime = new PluginRuntime(
@@ -58,14 +93,13 @@ it("executes a batched question schema and accepts a complete answer beyond lega
       expect(executor.activeCall("s", "batch")).toBeTruthy(),
     );
     const request = {
-      id: "modera.interaction.question",
+      id: "pal.interaction.question",
       sessionId: "s",
       toolCallId: "batch",
       locale: "zh-CN",
       tool: { name: "ask_user_question", input },
     };
-    expect(await runtime.ui.request(request, context)).toMatchObject({
-      live: true,
+    expect(await presentationRequest(runtime, request, context)).toMatchObject({
       data: { question: { questions: input.questions } },
     });
     const answers = Object.fromEntries(
@@ -74,7 +108,8 @@ it("executes a batched question schema and accepts a complete answer beyond lega
         { questionId: q.id, selectedIds: [], otherText: "x".repeat(1000) },
       ]),
     );
-    await runtime.ui.request(
+    await presentationRequest(
+      runtime,
       {
         ...request,
         action: { id: "answer", value: JSON.stringify({ answers }) },
@@ -112,7 +147,7 @@ it("waits for explicit plan approval inside the tool call", async () => {
       context,
     );
     const request = {
-      id: "modera.interaction.plan-approval",
+      id: "pal.interaction.plan-approval",
       sessionId: "s",
       toolCallId: "plan-1",
       locale: "zh-CN",
@@ -121,17 +156,18 @@ it("waits for explicit plan approval inside the tool call", async () => {
     await vi.waitFor(() =>
       expect(executor.activeCall("s", "plan-1")).toBeTruthy(),
     );
-    expect(await runtime.ui.request(request, context)).toMatchObject({
-      live: true,
+    expect(await presentationRequest(runtime, request, context)).toMatchObject({
       data: { approved: null },
     });
     await expect(
-      runtime.ui.request(
+      presentationRequest(
+        runtime,
         { ...request, action: { id: "approve" } },
         { ...context, sessionId: "other" },
       ),
     ).rejects.toThrow("pending");
-    await runtime.ui.request(
+    await presentationRequest(
+      runtime,
       { ...request, action: { id: "approve" } },
       context,
     );
@@ -166,7 +202,7 @@ it("returns plan revision feedback without granting approval", async () => {
       context,
     );
     const request = {
-      id: "modera.interaction.plan-approval",
+      id: "pal.interaction.plan-approval",
       sessionId: "s",
       toolCallId: "plan-revise",
       locale: "zh-CN",
@@ -175,7 +211,8 @@ it("returns plan revision feedback without granting approval", async () => {
     await vi.waitFor(() =>
       expect(executor.activeCall("s", "plan-revise")).toBeTruthy(),
     );
-    await runtime.ui.request(
+    await presentationRequest(
+      runtime,
       { ...request, action: { id: "continue", value: "Use React instead" } },
       context,
     );
@@ -222,7 +259,7 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
       return JSON.parse(value);
     });
   const request = {
-    id: "modera.interaction.question",
+    id: "pal.interaction.question",
     sessionId: "s",
     toolCallId: "q1",
     locale: "zh-CN",
@@ -232,8 +269,7 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
     await vi.waitFor(() => expect(executor.activeCall("s", "q1")).toBeTruthy());
     expect(settled).toBe(false);
     expect(approve).not.toHaveBeenCalled();
-    expect(await runtime.ui.request(request, context)).toMatchObject({
-      live: true,
+    expect(await presentationRequest(runtime, request, context)).toMatchObject({
       data: {
         question: {
           questions: [
@@ -248,10 +284,10 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
           ],
         },
       },
-      children: [],
     });
     await expect(
-      runtime.ui.request(
+      presentationRequest(
+        runtime,
         {
           ...request,
           action: {
@@ -271,12 +307,14 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
       ),
     ).rejects.toThrow("selected");
     await expect(
-      runtime.ui.request(
+      presentationRequest(
+        runtime,
         { ...request, action: { id: "cancel" } },
         { ...context, sessionId: "other" },
       ),
     ).rejects.toThrow("pending");
-    await runtime.ui.request(
+    await presentationRequest(
+      runtime,
       {
         ...request,
         action: {
@@ -300,7 +338,11 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
       answers: ["搜索", "编辑", "优先性能"],
     });
     await expect(
-      runtime.ui.request({ ...request, action: { id: "cancel" } }, context),
+      presentationRequest(
+        runtime,
+        { ...request, action: { id: "cancel" } },
+        context,
+      ),
     ).rejects.toThrow("pending");
   } finally {
     await runtime.close();

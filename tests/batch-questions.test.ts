@@ -8,7 +8,7 @@ const context = {
   signal: new AbortController().signal,
 };
 const host = {
-  pluginId: "modera.interaction",
+  pluginId: "pal.interaction",
   storagePath: "unused",
   signal: new AbortController().signal,
   grantedPermissions: new Set<never>(),
