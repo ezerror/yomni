@@ -76,7 +76,7 @@ export function toolTarget(
     const value = projectField(call.input, key);
     if (typeof value === "string" && value.trim()) return compact(value, key);
   }
-  return call.name.startsWith("cli.") ? (call.title ?? "") : "";
+  return "";
 }
 function compact(value: string, key: string) {
   if (key === "url") {
