@@ -6,7 +6,8 @@ import {
   resultUrl,
   searchWeb,
 } from "../src/engines";
-import { searchUi } from "../src/search";
+import { searchView } from "../ui/search-view";
+const searchUi = { id: "pal.websearch.result", render: searchView };
 import { readWeb } from "@modera-host/plugin-sdk/src/net";
 
 it("unwraps search redirects and rejects unsafe or malformed destinations", () => {

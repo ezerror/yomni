@@ -1,6 +1,8 @@
 import { it, expect } from "vitest";
-import { searchUi } from "../src/search";
-import { fetchUi } from "../src/fetch-ui";
+import { searchView } from "../ui/search-view";
+const searchUi = { id: "pal.websearch.result", toolNames:["web_search"], render: searchView };
+import { fetchView } from "../ui/fetch-view";
+const fetchUi = { id: "pal.websearch.result", toolNames:["web_fetch"], render: fetchView };
 import { settings } from "../src/config";
 const context = {
   sessionId: "s",

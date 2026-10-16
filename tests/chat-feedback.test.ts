@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
-import { resolveModelBudget } from "@modera/model-catalog";
+import { resolveModelBudget } from "@pal/model-catalog";
 import { AgentLoop } from "../../default-agent/src/agent-loop";
-import { ToolRegistry, ToolExecutor } from "@modera/agent-host";
-import type { RunId, SessionId } from "@modera/contracts";
-import { searchUi } from "../src/search";
+import { ToolRegistry, ToolExecutor } from "@pal/agent-host";
+import type { RunId, SessionId } from "@pal/contracts";
+import { searchView } from "../ui/search-view";
+const searchUi = { id: "pal.websearch.result", render: searchView };
 import { serializeToolResult } from "@modera-host/agent-host/src/tool-result";
 
 it("uses exact official presets, respects model overrides and does not guess relay capacity", () => {

@@ -1,7 +1,7 @@
 import React from "react";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { AgentDocumentResult, AgentResultLink, AgentWebResults, ToolExecution, parseToolOutput } from "@modera/ui";
-import type { PluginToolRendererProps } from "@modera/plugin-sdk";
+import { AgentDocumentResult, AgentResultLink, AgentWebResults, ToolExecution, parseToolOutput } from "@pal/ui";
+import type { PluginToolRendererProps } from "@pal/plugin-sdk";
 type WebData = { kind?: string; pending?: boolean; message?: string; description?: string; preview?: string; query?: string; results?: Record<string, unknown>[]; engine?: string; partial?: boolean; limit?: number; url?: string; title?: string; text?: string; truncated?: boolean; characterLabel?: string };
 export default function WebResult({ call, result, state, title, locale, open, onOpenChange, data, error }: PluginToolRendererProps) {
   const value = data as WebData | undefined;

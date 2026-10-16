@@ -1,5 +1,5 @@
-import { systemProxy } from "@modera/plugin-sdk/browser";
-import type { PluginConfigField, PluginContext } from "@modera/plugin-sdk";
+import { systemProxy } from "@pal/plugin-sdk/browser";
+import type { PluginConfigField, PluginContext } from "@pal/plugin-sdk";
 export const config: Record<string, PluginConfigField> = {
   proxyEnabled: {
     type: "boolean",

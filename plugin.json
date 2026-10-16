@@ -1,7 +1,7 @@
 {
   "apiVersion": 1,
   "activationScope": "scoped",
-  "id": "modera.websearch",
+  "id": "pal.websearch",
   "name": "WebSearch",
   "version": "0.1.2",
   "description": "Search DuckDuckGo/Bing and read public rendered web pages with an isolated system browser.",
@@ -9,13 +9,17 @@
   "category": "web",
   "icon": "globe",
   "main": "dist/index.cjs",
-  "hostRenderers": { "web-result": { "entry": "web-result.js", "root": "dist/ui" } },
-  "permissions": [
-    "network.fetch",
-    "process.spawn"
-  ],
+  "hostRenderers": {
+    "web-result": {
+      "entry": "web-result.js",
+      "root": "dist/ui"
+    },
+    "web-presentation": {
+      "root": "dist/ui",
+      "entry": "web-presentation.js"
+    }
+  },
   "extensions": [
-    "tool.result",
     "settings"
   ],
   "configScope": "global",
@@ -236,5 +240,133 @@
       "name": "网络搜索与网页读取",
       "description": "使用 DuckDuckGo/Bing 搜索，通过隔离的系统浏览器读取公开网页。"
     }
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.websearch.search",
+          "title": "Read web page",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": [
+            "network.fetch",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "maxChars": {
+                "maximum": 20000,
+                "minimum": 500,
+                "type": "integer"
+              },
+              "offset": {
+                "maximum": 200000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "url": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.websearch.fetch",
+          "title": "Search the web",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": [
+            "network.fetch",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "maxResults": {
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "query": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.websearch.browsers",
+          "title": "browsers",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "pal.websearch.diagnostics",
+          "title": "diagnostics",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "storage.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.websearch.result",
+          "target": {
+            "slot": "host.ui.tool.result",
+            "version": 1
+          },
+          "content": {
+            "toolNames": [
+              "web_search",
+              "web_fetch"
+            ],
+            "component": {
+              "module": "web-presentation",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "context.commands": 1,
+    "plugin.slots": 1,
+    "plugin.declarations": 1,
+    "settings.commands": 1
   }
 }

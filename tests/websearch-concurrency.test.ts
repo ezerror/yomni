@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ started: [] as number[], release: [] as (() => void)[], closed: [] as number[] }));
-vi.mock("@modera/plugin-sdk/browser", () => ({
+vi.mock("@pal/plugin-sdk/browser", () => ({
   scanBrowsers: vi.fn(),
   BrowserDriver: class {
     id = state.release.length;
@@ -16,7 +16,7 @@ import { activate, deactivate } from "../src/index";
 
 it("runs four webpage reads on separate browser lanes and closes every lane", async () => {
   const contributions = await activate({
-    pluginId: "modera.websearch", storagePath: "unused",
+    pluginId: "pal.websearch", storagePath: "unused",
     grantedPermissions: new Set(), signal: new AbortController().signal,
   });
   const fetch = contributions!.tools!.find(tool => tool.definition.id === "web_fetch")!;

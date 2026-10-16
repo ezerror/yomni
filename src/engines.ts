@@ -1,5 +1,5 @@
 import type { Page } from "puppeteer-core";
-import { webUrl } from "@modera/plugin-sdk";
+import { webUrl } from "@pal/plugin-sdk";
 import { readSiteFavicon } from "./page-icon";
 export type EngineId = "duckduckgo" | "bing";
 export interface SearchResult {

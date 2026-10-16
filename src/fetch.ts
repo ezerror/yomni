@@ -1,7 +1,7 @@
 import manifest from "../plugin.json";
 import type { Page } from "puppeteer-core";
-import type { ToolDefinition } from "@modera/plugin-sdk";
-import { declaredTool, webUrl } from "@modera/plugin-sdk";
+import type { ToolDefinition } from "@pal/plugin-sdk";
+import { declaredTool, webUrl } from "@pal/plugin-sdk";
 import { readPageIcon } from "./page-icon";
 export const fetchDefinition = declaredTool(manifest, "web_fetch");
 export async function fetchPage(
