@@ -261,23 +261,6 @@
   color: var(--text-secondary);
 }
 @media (max-width: 1150px) {
-  .panel-dock:not([data-hidden]) {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: min(85%, 620px) !important;
-    z-index: 20;
-    box-shadow: -12px 0 35px #17203320;
-  }
-  .mu-panel-resize-handle {
-    display: none;
-  }
-  .panel-workspace-layout .panel-region-right:not([data-hidden]) {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: min(85%, 620px) !important;
-    z-index: 20;
-    box-shadow: -12px 0 35px #17203320;
-  }
   .panel-workspace-layout .panel-region-bottom {
     max-height: 65%;
   }

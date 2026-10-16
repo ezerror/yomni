@@ -64,6 +64,16 @@ try {
   await resize(1100);
   await openRight();
   await visible(true, true);
+  // Crossing the former 1150px viewport rule must not widen a narrow panel.
+  let previousWidth = (await right.boundingBox()).width;
+  for (const width of [1090, 1080, 1070, 1040, 1000, 970]) {
+    await resize(width);
+    await visible(true, true);
+    await expect
+      .poll(async () => (await right.boundingBox()).width)
+      .toBeLessThanOrEqual(previousWidth + 1);
+    previousWidth = (await right.boundingBox()).width;
+  }
   await resize(960);
   await visible(true, false);
   await resize(720);
