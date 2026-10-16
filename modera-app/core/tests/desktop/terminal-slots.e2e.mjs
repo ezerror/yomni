@@ -45,6 +45,14 @@ const server = createServer(async (req, res) => {
           description: "插槽后台验证",
           background: true,
         };
+  if (index === 6 || index === 8) {
+    args.background = false;
+    args.description = index === 6 ? "前台等待完成" : "停止前台命令";
+    args.command =
+      process.platform === "win32"
+        ? `Write-Output "FOREGROUND_STARTED"; Start-Sleep -Seconds ${index === 6 ? 5 : 120}; Write-Output "FOREGROUND_FINISHED"`
+        : `echo FOREGROUND_STARTED; sleep ${index === 6 ? 5 : 120}; echo FOREGROUND_FINISHED`;
+  }
   const delta =
     index % 2 === 0
       ? {
@@ -268,14 +276,64 @@ try {
       page
         .locator(".terminal-tool-presentation .mu-tool-execution-target")
         .last(),
-    ).toHaveText("list");
+    ).toHaveText("查看任务列表");
     await expect(page.locator(".mu-agent-terminal").last()).toContainText(
       "SLOT_BACKGROUND",
     );
   }).toPass({ timeout: 15000 });
+  await send("等待普通命令执行完成");
+  await expect(approval).toBeVisible();
+  await approval
+    .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
+    .click();
+  await revealLast("前台等待完成");
+  await expect(page.locator(".mu-agent-terminal").last()).toContainText(
+    "FOREGROUND_STARTED",
+  );
+  assert.equal(
+    count,
+    7,
+    "foreground output must not trigger another model request",
+  );
+  await expect.poll(() => count, { timeout: 20000 }).toBe(8);
+  const foreground = JSON.parse(
+    requests
+      .at(-1)
+      .messages.filter((m) => m.role === "tool")
+      .at(-1).content,
+  );
+  assert.equal(foreground.status, "completed");
+  assert.equal(foreground.sessionId, undefined);
+  assert.ok(foreground.output.includes("FOREGROUND_FINISHED"));
+  await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
+  await send("停止等待中的普通命令");
+  await expect(approval).toBeVisible();
+  await approval
+    .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
+    .click();
+  await revealLast("停止前台命令");
+  await expect(page.locator(".mu-agent-terminal").last()).toContainText(
+    "FOREGROUND_STARTED",
+  );
+  assert.equal(count, 9);
+  await page
+    .locator(".mu-tool-execution")
+    .last()
+    .getByRole("button", { name: /终止|Stop/ })
+    .click();
+  await expect.poll(() => count, { timeout: 15000 }).toBe(10);
+  const stopped = JSON.parse(
+    requests
+      .at(-1)
+      .messages.filter((m) => m.role === "tool")
+      .at(-1).content,
+  );
+  assert.equal(stopped.status, "cancelled");
+  assert.equal(stopped.stoppedBy, "user");
+  assert.equal(stopped.sessionId, undefined);
   assert.deepEqual(errors, []);
   console.log(
-    "Unified terminal slots: authoritative approval, React module loading, interactive input, live/completed output, background stop and legacy rejection passed.",
+    "Unified terminal slots: authoritative approval, React module loading, interactive input, live/completed output, background stop, foreground completion without polling, foreground stop and legacy rejection passed.",
   );
 } catch (error) {
   await writeFile(join(artifacts, "failure.log"), logs + "\n" + error.stack);

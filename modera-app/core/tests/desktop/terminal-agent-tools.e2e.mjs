@@ -176,6 +176,31 @@ try {
     );
   }
   await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
+  // All eight PTY operations now render through the plugin's own result slot.
+  for (const toggle of await page.locator(".mu-agent-activity-toggle").all()) {
+    if ((await toggle.getAttribute("aria-expanded")) === "false")
+      await toggle.click();
+  }
+  await expect(page.locator(".terminal-tool-presentation")).toHaveCount(8, {
+    timeout: 15000,
+  });
+  await expect(
+    page.locator(".terminal-tool-presentation .mu-tool-execution-badge"),
+  ).toHaveText([
+    "打开交互终端",
+    "向终端发送输入",
+    "调整终端大小",
+    "等待终端空闲",
+    "读取终端",
+    "聚焦终端",
+    "列出终端",
+    "关闭终端",
+  ]);
+  await expect(
+    page
+      .locator(".terminal-tool-presentation .mu-tool-execution-target")
+      .nth(1),
+  ).toContainText("发送输入");
   assert.deepEqual(errors, []);
   console.log(
     "Agent terminal open/send/resize/wait/read/focus/list/close passed across tool calls.",
