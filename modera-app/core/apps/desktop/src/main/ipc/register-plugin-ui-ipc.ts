@@ -1,3 +1,7 @@
+import {
+  HostPanelTerminal,
+  HostPanelTerminals,
+} from "../plugin-surfaces/host-panel-terminal";
 import { ToolSlotService } from "../plugin-surfaces/tool-slot-service";
 import { slotRequestSchema } from "@modera/plugin-host";
 import { randomUUID } from "node:crypto";
@@ -566,8 +570,23 @@ export function registerPluginUiIpc(
       workspacePath?: string;
       controller: AbortController;
       active: boolean;
+      terminal?: HostPanelTerminal;
+      lifetime: AbortController;
     }
   >();
+  const hostPanelTerminals = new HostPanelTerminals();
+  const closeHostPanel = (token: string) => {
+    const panel = hostPanels.get(token);
+    if (!panel) return;
+    hostPanels.delete(token);
+    try {
+      panel.terminal?.close();
+    } finally {
+      panel.lifetime.abort();
+      panel.controller.abort();
+    }
+  };
+  const hostPanelWindows = new WeakSet<Electron.WebContents>();
   const hostOnly = (event: Electron.IpcMainInvokeEvent) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
@@ -626,6 +645,21 @@ export function registerPluginUiIpc(
   );
   ipcMain.handle("plugins:host-panel-open", async (event, raw: unknown) => {
     hostOnly(event);
+    if (!hostPanelWindows.has(event.sender)) {
+      hostPanelWindows.add(event.sender);
+      const senderId = event.sender.id;
+      const closeOwned = () => {
+        for (const [token, panel] of hostPanels)
+          if (panel.sender === senderId) closeHostPanel(token);
+      };
+      event.sender.once("destroyed", closeOwned);
+      event.sender.on(
+        "did-start-navigation",
+        (_event, _url, _inPlace, mainFrame) => {
+          if (mainFrame) closeOwned();
+        },
+      );
+    }
     const request = requestSchema.parse(raw);
     if (
       request.action ||
@@ -676,11 +710,40 @@ export function registerPluginUiIpc(
       runId: "user-interface",
       signal: controller.signal,
     };
-    const view = await plugins.uiRequest(bound, {
-      ...context,
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
-    });
     const token = randomUUID();
+    const lifetime = new AbortController();
+    const lease = descriptor.nativeCapabilities?.includes("terminal")
+      ? hostPanelTerminals.reserve(
+          JSON.stringify([
+            event.sender.id,
+            descriptor.owner,
+            projectId,
+            request.sessionId,
+            request.id,
+            request.resource ?? "",
+          ]),
+        )
+      : undefined;
+    let terminal: HostPanelTerminal | undefined;
+    let view: import("@modera/contracts").PluginUiView;
+    try {
+      view = await plugins.uiRequest(bound, {
+        ...context,
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+      });
+      if (lease)
+        terminal = lease.bind(
+          plugins.bindTerminal(bound, {
+            ...context,
+            signal: lifetime.signal,
+          }),
+        );
+    } catch (error) {
+      lease?.close();
+      controller.abort();
+      lifetime.abort();
+      throw error;
+    }
     hostPanels.set(token, {
       sender: event.sender.id,
       request: bound,
@@ -689,11 +752,13 @@ export function registerPluginUiIpc(
       ...(workspacePath ? { workspacePath } : {}),
       controller,
       active: true,
+      ...(terminal ? { terminal } : {}),
+      lifetime,
     });
-    event.sender.once("destroyed", () => {
-      hostPanels.get(token)?.controller.abort();
-      hostPanels.delete(token);
-    });
+    if (event.sender.isDestroyed()) {
+      closeHostPanel(token);
+      throw new Error("Host panel owner closed");
+    }
     return { token, projectId, workspacePath, view };
   });
   ipcMain.handle("plugins:host-panel-call", async (event, raw: unknown) => {
@@ -702,6 +767,7 @@ export function registerPluginUiIpc(
       .object({
         token: z.string().uuid(),
         operation: z.enum([
+          "terminal-attach",
           "command",
           "slots",
           "public",
@@ -717,8 +783,7 @@ export function registerPluginUiIpc(
     if (!panel || panel.sender !== event.sender.id)
       throw new Error("Host panel closed");
     if (operation === "close") {
-      panel.controller.abort();
-      hostPanels.delete(token);
+      closeHostPanel(token);
       return;
     }
     if (operation === "suspend") {
@@ -731,7 +796,8 @@ export function registerPluginUiIpc(
       panel.active = true;
       return;
     }
-    if (!panel.active) throw new Error("Host panel inactive");
+    if (!panel.active && operation !== "terminal-attach")
+      throw new Error("Host panel inactive");
     const descriptor = plugins
       .uiList(panel.projectId, panel.request.sessionId)
       .find(
@@ -749,6 +815,17 @@ export function registerPluginUiIpc(
       runId: "user-interface",
       signal,
     };
+    if (operation === "terminal-attach") {
+      if (
+        !descriptor.nativeCapabilities?.includes("terminal") ||
+        !panel.terminal
+      )
+        throw new Error("Terminal capability unavailable");
+      return panel.terminal.attach((value) => {
+        if (!event.sender.isDestroyed() && hostPanels.get(token) === panel)
+          event.sender.send("plugins:host-panel-terminal", { token, ...value });
+      });
+    }
     if (operation === "public") {
       const value = z
         .object({ operation: z.string().max(60), input: z.unknown() })
@@ -850,6 +927,18 @@ export function registerPluginUiIpc(
     requestUi(input),
   );
   plugins.onUiChanged((event) => {
+    for (const [token, panel] of hostPanels) {
+      if (event.owner && event.owner !== panel.owner) continue;
+      if (
+        !plugins
+          .uiList(panel.projectId, panel.request.sessionId)
+          .some(
+            (item) =>
+              item.id === panel.request.id && item.owner === panel.owner,
+          )
+      )
+        closeHostPanel(token);
+    }
     for (const window of BrowserWindow.getAllWindows())
       if (!window.isDestroyed())
         window.webContents.send("plugins:ui-changed", event);

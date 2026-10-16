@@ -21,7 +21,12 @@ type PanelProps = {
   api: Pick<
     PluginFrontendApi,
     "commands" | "slots" | "toast" | "message" | "dialog" | "picker" | "tasks"
-  >;
+  > & {
+    terminal: Pick<
+      PluginFrontendApi["terminal"],
+      "attach" | "onOutput" | "onExit"
+    >;
+  };
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 };
@@ -122,6 +127,9 @@ export function HostPanelRenderer({
     setSelected("");
     setError("");
     void (async () => {
+      // StrictMode's discarded setup must not open and then close the shared PTY.
+      await Promise.resolve();
+      if (!alive) return;
       const cached = records.current.find((item) => item.key === key);
       if (cached) {
         await window.modera.plugins.hostPanelCall(cached.token, "resume");
@@ -149,6 +157,25 @@ export function HostPanelRenderer({
           view: opened.view,
           renderer,
           api: {
+            terminal: {
+              attach: async () =>
+                (await window.modera.plugins.hostPanelCall(
+                  opened.token,
+                  "terminal-attach",
+                )) as Awaited<
+                  ReturnType<PluginFrontendApi["terminal"]["attach"]>
+                >,
+              onOutput: (listener) =>
+                window.modera.plugins.onHostPanelTerminal((event) => {
+                  if (event.token === opened.token && event.output)
+                    listener(event.output);
+                }),
+              onExit: (listener) =>
+                window.modera.plugins.onHostPanelTerminal((event) => {
+                  if (event.token === opened.token && event.exit)
+                    listener(event.exit);
+                }),
+            },
             ...createPublicCapabilities(
               (operation, input) =>
                 window.modera.plugins.hostPanelCall(opened.token, "public", {

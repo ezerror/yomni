@@ -1,3 +1,4 @@
+import { createTestRenderer } from "./dev-renderer.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -44,12 +45,17 @@ await writeFile(
   join(data, "sessions/index.json"),
   JSON.stringify(records.map(({ messages, createdAt, ...summary }) => summary)),
 );
+const renderer = await createTestRenderer(data);
 let app,
   logs = "";
 try {
   app = await electron.launch({
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, MODERA_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: {
+      ...process.env,
+      MODERA_TEST_DATA: data,
+      ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
+    },
   });
   app.process().stdout.on("data", (bytes) => {
     logs += bytes;
@@ -79,16 +85,20 @@ try {
   }
   await expect
     .poll(
-      () =>
-        app
-          .windows()
-          .filter((window) => window.url().endsWith("/renderer/index.html"))
-          .length,
+      async () => {
+        for (const candidate of app.windows()) {
+          try {
+            if (await candidate.locator(".workspace").count()) {
+              page = candidate;
+              return true;
+            }
+          } catch {}
+        }
+        return false;
+      },
+      { timeout: 20000 },
     )
-    .toBeGreaterThan(0);
-  page = app
-    .windows()
-    .find((window) => window.url().endsWith("/renderer/index.html"));
+    .toBe(true);
   page.setDefaultTimeout(15000);
   await page.locator(".workspace").waitFor();
   await page
@@ -109,79 +119,104 @@ try {
       ticket.value.token,
     );
   });
+  // Observe real host-panel IPC in the test process; no diagnostic API in product UI.
+  await app.evaluate(({ ipcMain }) => {
+    const handler = ipcMain._invokeHandlers.get("plugins:host-panel-open");
+    globalThis.terminalPanels = [];
+    ipcMain.removeHandler("plugins:host-panel-open");
+    ipcMain.handle("plugins:host-panel-open", async (...args) => {
+      const result = await handler(...args);
+      globalThis.terminalPanels.push({ ...result, request: args[1] });
+      return result;
+    });
+  });
   await page.locator(".panel-toggle").click();
   await page.getByRole("button", { name: /^(终端|Terminal)/ }).click();
-  const guestFor = (sessionId) =>
-    app.evaluate(async ({ webContents }, sessionId) => {
-      for (const item of webContents.getAllWebContents()) {
-        if (!item.getURL().startsWith("df-plugin-ui://")) continue;
-        try {
-          if (
-            await item.executeJavaScript(
-              `document.querySelector('.xterm') && window.palPlugin.snapshot().then(s=>s.view.data.binding?.sessionId===${JSON.stringify(sessionId)})`,
-            )
-          )
-            return item.id;
-        } catch {}
-      }
-    }, sessionId);
-  await expect.poll(() => guestFor(records[0].id)).toBeTruthy();
-  let id = await guestFor(records[0].id);
-  const guest = (source) =>
+  const panelFor = (sessionId, resource) =>
     app.evaluate(
-      ({ webContents }, { id, source }) =>
-        webContents.fromId(id).executeJavaScript(source),
-      { id, source },
+      (_, { sessionId, resource }) =>
+        globalThis.terminalPanels.findLast(
+          (entry) =>
+            entry.view.data.binding?.sessionId === sessionId &&
+            (!resource || entry.request.resource === resource),
+        ),
+      { sessionId, resource },
     );
+  await expect.poll(() => panelFor(records[0].id)).toBeTruthy();
+  let panel = await panelFor(records[0].id);
+  let token = panel.token;
   const call = (name, input) =>
-    guest(
-      `window.palPlugin.commands.execute(${JSON.stringify("pal.terminal." + name)},${JSON.stringify(input)})`,
+    page.evaluate(
+      ({ token, name, input }) =>
+        window.modera.plugins.hostPanelCall(token, "command", {
+          id: "pal.terminal." + name,
+          input,
+        }),
+      { token, name, input },
     );
-  const snapshot = await guest("window.palPlugin.snapshot()");
+  const snapshot = { view: panel.view };
   const a = snapshot.view.data.tabId;
-  await guest("window.palPlugin.terminal.attach()");
+  await expect(page.locator(".terminal-shell")).toBeVisible();
+  assert.equal(
+    await app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .some(
+          (item) =>
+            item.getURL().startsWith("df-plugin-ui://") &&
+            item.getURL().includes("terminal.html"),
+        ),
+    ),
+    false,
+  );
   if (process.platform === "win32") {
-    try {
-      await expect
-        .poll(async () => (await call("read", { tabId: a })).text, {
-          timeout: 12000,
-        })
-        .toContain("Windows PowerShell");
-      await expect
-        .poll(async () => (await call("read", { tabId: a })).text)
-        .toContain("PS ");
-    } catch (error) {
-      console.log(
-        "Initial PTY snapshot",
-        JSON.stringify(await call("read", { tabId: a })),
-      );
-      throw error;
-    }
+    await expect
+      .poll(async () => (await call("read", { tabId: a })).text, {
+        timeout: 12000,
+      })
+      .toContain("Windows PowerShell");
+    await expect
+      .poll(async () => (await call("read", { tabId: a })).text)
+      .toContain("PS ");
   }
-  const initialImage = await app.evaluate(
-    async ({ webContents }, id) =>
-      (await webContents.fromId(id).capturePage()).toPNG().toString("base64"),
-    id,
-  );
-  const initialImagePath = resolve(
-    "artifacts/desktop/terminal-pal-initial.png",
-  );
   await mkdir(resolve("artifacts/desktop"), { recursive: true });
-  await writeFile(initialImagePath, Buffer.from(initialImage, "base64"));
-  console.log("Initial terminal screenshot:", initialImagePath);
+  await page.screenshot({
+    path: resolve("artifacts/desktop/terminal-pal-initial.png"),
+  });
   const original = await call("read", { tabId: a });
   assert.equal(original.cwd, roots[0]);
   assert.equal(original.alive, true);
   assert.equal(snapshot.view.title, "终端");
   assert.equal(snapshot.view.data.binding.projectId, "default");
-  assert.equal(await guest("document.querySelector('.terminal-binding') === null"), true);
+  assert.equal(await page.locator(".terminal-binding").count(), 0);
   await call("input", { tabId: a, data: "echo PAL_A_PROCESS\r" });
   await expect
     .poll(async () => (await call("read", { tabId: a })).raw)
     .toContain("PAL_A_PROCESS");
   await call("resize", { tabId: a, cols: 111, rows: 31 });
   assert.equal((await call("read", { tabId: a })).cols, 111);
-  const first = id;
+  // The terminal is now in the host DOM: exercise live dock resizing, not native view bounds.
+  const handle = page.getByRole("separator", {
+    name: "调整面板宽度",
+    exact: true,
+  });
+  const bounds = await handle.boundingBox();
+  assert.ok(bounds);
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(bounds.x - 100, bounds.y + bounds.height / 2, {
+    steps: 12,
+  });
+  await page.screenshot({
+    path: resolve("artifacts/desktop/terminal-pal-drag.png"),
+  });
+  await page.mouse.up();
+  assert.equal((await call("read", { tabId: a })).pid, original.pid);
+  await expect(page.locator(".terminal-shell")).toBeVisible();
+  const first = token;
   await page
     .locator(".conversation-row")
     .filter({ hasText: "Saved 1" })
@@ -199,10 +234,10 @@ try {
       ),
     records[1].id,
   );
-  await expect.poll(() => guestFor(records[1].id)).toBeTruthy();
-  id = await guestFor(records[1].id);
-  const b = (await guest("window.palPlugin.snapshot()")).view.data.tabId;
-  await guest("window.palPlugin.terminal.attach()");
+  await expect.poll(() => panelFor(records[1].id, "manual-b")).toBeTruthy();
+  panel = await panelFor(records[1].id, "manual-b");
+  token = panel.token;
+  const b = panel.view.data.tabId;
   assert.notEqual(b, a);
   assert.equal((await call("read", { tabId: b })).cwd, roots[1]);
   await assert.rejects(call("read", { tabId: a }));
@@ -210,7 +245,7 @@ try {
   await expect
     .poll(async () => (await call("read", { tabId: b })).raw)
     .toContain("PAL_B_PROCESS");
-  id = first;
+  token = first;
   assert.equal(
     (await call("read", { tabId: a })).raw.includes("PAL_B_PROCESS"),
     false,
@@ -228,15 +263,11 @@ try {
   const oldPid = (await call("read", { tabId: a })).pid;
   await call("close", { tabId: a }).catch(() => {}); // Closing can destroy the caller before IPC resolves.
   await expect.poll(() => alive(oldPid)).toBe(false);
-  await expect
-    .poll(() =>
-      app.evaluate(({ webContents }, id) => !!webContents.fromId(id), first),
-    )
-    .toBe(false);
-  id = await guestFor(records[1].id);
+  await assert.rejects(call("read", { tabId: a }));
+  token = (await panelFor(records[1].id, "manual-b")).token;
   assert.equal((await call("read", { tabId: b })).alive, true);
   // Project disable while globally enabled must kill only B; re-enable gets a fresh PTY.
-  const oldGuest = id,
+  const oldToken = token,
     oldB = (await call("read", { tabId: b })).pid;
   await page.evaluate(() =>
     window.modera.plugins.setEnabled("pal.terminal", "second", false),
@@ -279,24 +310,19 @@ try {
       ),
     records[1].id,
   );
-  await expect.poll(() => guestFor(records[1].id)).toBeTruthy();
-  id = await guestFor(records[1].id);
-  assert.notEqual(id, oldGuest);
-  const next = (await guest("window.palPlugin.snapshot()")).view.data.tabId;
+  await expect
+    .poll(async () => (await panelFor(records[1].id, "re-enabled"))?.token)
+    .toBeTruthy();
+  panel = await panelFor(records[1].id, "re-enabled");
+  token = panel.token;
+  assert.notEqual(token, oldToken);
+  const next = panel.view.data.tabId;
   assert.notEqual(next, b);
   await assert.rejects(call("read", { tabId: b }));
-  await guest("window.palPlugin.terminal.attach()");
   const nextPid = (await call("read", { tabId: next })).pid;
-  await mkdir(resolve("artifacts/desktop/terminal-pal"), { recursive: true });
-  const capture = await app.evaluate(
-    async ({ webContents }, id) =>
-      (await webContents.fromId(id).capturePage()).toPNG().toString("base64"),
-    id,
-  );
-  await writeFile(
-    resolve("artifacts/desktop/terminal-pal/panel.png"),
-    Buffer.from(capture, "base64"),
-  );
+  await page.screenshot({
+    path: resolve("artifacts/desktop/terminal-pal-panel.png"),
+  });
   await page
     .locator(".panel-tab")
     .last()
@@ -316,10 +342,14 @@ try {
       ),
     records[1].id,
   );
-  await expect.poll(() => guestFor(records[1].id)).toBeTruthy();
-  id = await guestFor(records[1].id);
-  await guest("window.palPlugin.terminal.attach()");
-  const finalTab = (await guest("window.palPlugin.snapshot()")).view.data.tabId;
+  const previousToken = token;
+  await expect
+    .poll(async () => (await panelFor(records[1].id, "global-cleanup"))?.token)
+    .toBeTruthy();
+  panel = await panelFor(records[1].id, "global-cleanup");
+  token = panel.token;
+  assert.notEqual(token, previousToken);
+  const finalTab = panel.view.data.tabId;
   const finalPid = (await call("read", { tabId: finalTab })).pid;
 
   await page.evaluate(async () => {
@@ -332,8 +362,17 @@ try {
   );
 } catch (error) {
   console.error(logs.slice(-10000));
+  console.log(
+    await app?.firstWindow().then((p) =>
+      p.evaluate(async () => ({
+        ui: await window.modera.plugins.uiList("default"),
+        body: document.body.innerText.slice(-5000),
+      })),
+    ),
+  );
   throw error;
 } finally {
   await app?.close();
+  await renderer?.close();
   await rm(data, { recursive: true, force: true });
 }

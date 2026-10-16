@@ -179,9 +179,22 @@ export interface DesktopApi {
     hostPanelCall(
       token: string,
       operation:
-        "command" | "slots" | "public" | "suspend" | "resume" | "close",
+        | "command"
+        | "slots"
+        | "public"
+        | "suspend"
+        | "resume"
+        | "close"
+        | "terminal-attach",
       input?: unknown,
     ): Promise<unknown>;
+    onHostPanelTerminal(
+      listener: (event: {
+        token: string;
+        output?: import("./terminal").TerminalOutputEvent;
+        exit?: import("./terminal").TerminalExitEvent;
+      }) => void,
+    ): () => void;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;
     uiRequest(
       request: import("./plugin-ui").PluginUiRequest,

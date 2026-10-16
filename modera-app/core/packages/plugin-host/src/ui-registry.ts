@@ -766,7 +766,13 @@ export class UiRegistry {
           (value) => !["web-preview", "terminal"].includes(value),
         ) ||
         contribution.slot !== "panel" ||
-        !contribution.frontend ||
+        (!contribution.frontend &&
+          !(
+            contribution.hostRenderer &&
+            contribution.nativeCapabilities.every(
+              (value) => value === "terminal",
+            )
+          )) ||
         contribution.nativeCapabilities.some(
           (value) =>
             !contribution.requiredPermissions.includes(

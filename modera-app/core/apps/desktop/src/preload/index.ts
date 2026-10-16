@@ -399,6 +399,15 @@ const api: DesktopApi = {
         operation,
         input,
       }),
+    onHostPanelTerminal: (listener) => {
+      const receive = (
+        _event: Electron.IpcRendererEvent,
+        value: Parameters<typeof listener>[0],
+      ) => listener(value);
+      ipcRenderer.on("plugins:host-panel-terminal", receive);
+      return () =>
+        ipcRenderer.removeListener("plugins:host-panel-terminal", receive);
+    },
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
     roleTaskCatalog: (request) =>
