@@ -160,7 +160,34 @@ export async function startPluginDev(
           : fail(new Error(`npm ${parameters.join(" ")} exited ${code}`)),
       );
     });
+  const runLoggedTasks = (phase, items, task) => {
+    const limit = Math.min(4, items.length);
+    let active = 0;
+    let completed = 0;
+    console.log(
+      `[plugins:${phase}] ${items.length} plugin(s), up to ${limit} parallel`,
+    );
+    return runPluginTasks(items, async (item) => {
+      const name = item.id;
+      const started = Date.now();
+      console.log(
+        `[plugins:${phase}] start ${name} (active ${++active}/${limit})`,
+      );
+      try {
+        await task(item);
+        console.log(
+          `[plugins:${phase}] done ${name} (${++completed}/${items.length}, ${((Date.now() - started) / 1000).toFixed(1)}s)`,
+        );
+      } catch (error) {
+        console.error(`[plugins:${phase}] failed ${name}: ${error.message}`);
+        throw error;
+      } finally {
+        active--;
+      }
+    });
+  };
   // Refresh development tools in the host; published vendor SDKs remain untouched.
+  console.log("[plugins:prepare] preparing UI and development tools");
   await run(host, ["run", "ui:prepare"]);
   await run(app, ["run", "build:devkit"]);
   const changedLockfiles = new Map();
@@ -172,31 +199,38 @@ export async function startPluginDev(
   process.once("SIGINT", restoreOnSignal);
   process.once("SIGTERM", restoreOnSignal);
   try {
-    await runPluginTasks(selected, async ({ directory }) => {
-      if (!existsSync(join(directory, "node_modules"))) {
-        const lockfile = join(directory, "package-lock.json");
-        const original = await readFile(lockfile, "utf8");
-        const official = original.replaceAll(
-          "https://registry.npmmirror.com/",
-          "https://registry.npmjs.org/",
-        );
-        try {
-          if (official !== original) {
-            changedLockfiles.set(lockfile, original);
-            await writeFile(lockfile, official);
+    const missingDependencies = selected.filter(
+      ({ directory }) => !existsSync(join(directory, "node_modules")),
+    );
+    if (missingDependencies.length)
+      await runLoggedTasks(
+        "install",
+        missingDependencies,
+        async ({ directory }) => {
+          const lockfile = join(directory, "package-lock.json");
+          const original = await readFile(lockfile, "utf8");
+          const official = original.replaceAll(
+            "https://registry.npmmirror.com/",
+            "https://registry.npmjs.org/",
+          );
+          try {
+            if (official !== original) {
+              changedLockfiles.set(lockfile, original);
+              await writeFile(lockfile, official);
+            }
+            await run(directory, ["ci", "--no-audit", "--no-fund"], {
+              ...process.env,
+              npm_config_registry: "https://registry.npmjs.org/",
+            });
+          } finally {
+            if (official !== original) {
+              await writeFile(lockfile, original);
+              changedLockfiles.delete(lockfile);
+            }
           }
-          await run(directory, ["ci", "--no-audit", "--no-fund"], {
-            ...process.env,
-            npm_config_registry: "https://registry.npmjs.org/",
-          });
-        } finally {
-          if (official !== original) {
-            await writeFile(lockfile, original);
-            changedLockfiles.delete(lockfile);
-          }
-        }
-      }
-    });
+        },
+      );
+    else console.log("[plugins:install] dependencies already installed");
   } finally {
     process.removeListener("SIGINT", restoreOnSignal);
     process.removeListener("SIGTERM", restoreOnSignal);
@@ -299,8 +333,10 @@ export async function startPluginDev(
     busy = true;
     try {
       const changes = [...dirty];
-      await runPluginTasks(changes, async ([item]) =>
-        run(item.directory, ["run", "build"]),
+      await runLoggedTasks(
+        "build",
+        changes.map(([item]) => item),
+        (item) => run(item.directory, ["run", "build"]),
       );
       await stop();
       if (stopping) return;
