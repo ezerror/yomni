@@ -50,9 +50,10 @@ try {
     await page.reload();
     const logo = page.locator(".app-mark").first();
     await expect(logo).toBeVisible();
-    await expect(page.locator(".mu-animated-sidebar-header > span")).toHaveText(
-      "AnyPal",
-    );
+    await expect(
+      page.getByRole("img", { name: "AnyPal", exact: true }),
+    ).toBeVisible();
+    await expect(logo).toHaveCSS("width", "32px");
     await expect
       .poll(() =>
         logo

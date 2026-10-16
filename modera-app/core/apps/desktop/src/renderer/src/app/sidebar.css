@@ -22,14 +22,22 @@
   padding: 0 8px;
   gap: 7px;
 }
-.app-sidebar .mu-animated-sidebar-header > span {
+.app-sidebar .app-sidebar-brand {
+  display: flex;
+  align-items: center;
   flex: 1;
-  font-size: 16px;
-  font-weight: 600;
+  min-width: 0;
+}
+.app-sidebar-wordmark {
+  display: block;
+  width: 96px;
+  height: 26px;
+  max-width: 100%;
 }
 .app-sidebar .mu-animated-sidebar-header .app-mark {
-  width: 20px;
-  height: 20px;
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 .app-sidebar-header-action,
 .app-sidebar-collapse {

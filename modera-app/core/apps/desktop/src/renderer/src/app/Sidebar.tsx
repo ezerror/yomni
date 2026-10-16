@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import { NotificationEntry } from "../features/notifications/NotificationEntry";
 import { AppMark } from "./AppMark";
+import { AnyPalWordmark } from "./AnyPalWordmark";
 import {
   ConversationList,
   type ConversationListProps,
@@ -76,7 +77,9 @@ export function Sidebar({
         <AnimatedSidebarContent>
           <AnimatedSidebarHeader>
             <AppMark />
-            <span>{t("brand.name")}</span>
+            <span className="app-sidebar-brand">
+              <AnyPalWordmark />
+            </span>
             {showNotifications && <NotificationEntry anchored />}
             <Tooltip
               content={t("navigation.searchConversations") + " (Ctrl K)"}
