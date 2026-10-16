@@ -172,10 +172,9 @@ try {
   const original = await call("read", { tabId: a });
   assert.equal(original.cwd, roots[0]);
   assert.equal(original.alive, true);
-  assert.match(
-    await guest("document.querySelector('.terminal-binding').textContent"),
-    /default/,
-  );
+  assert.equal(snapshot.view.title, "终端");
+  assert.equal(snapshot.view.data.binding.projectId, "default");
+  assert.equal(await guest("document.querySelector('.terminal-binding') === null"), true);
   await call("input", { tabId: a, data: "echo PAL_A_PROCESS\r" });
   await expect
     .poll(async () => (await call("read", { tabId: a })).raw)
