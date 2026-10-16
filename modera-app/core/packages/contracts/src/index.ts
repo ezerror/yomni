@@ -58,3 +58,5 @@ export * from "./plugin-declarations";
 export * from "./public-tasks";
 export * from "./public-interactions";
 export * from "./process-commands";
+
+export * from "./plugin-id-migrations";

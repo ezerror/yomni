@@ -50,6 +50,25 @@ export class AgentPluginRuntime extends PluginRuntime {
       changed,
       history,
       requestObservation,
+      (owner, context) => ({
+        execute: (id, input) =>
+          tools.withContext(context, () =>
+            runtime.commands.executeBound(
+              owner,
+              id,
+              input,
+              context,
+              {
+                id: `${owner}.run-changes`,
+                projectId: context.projectId,
+                sessionId: context.sessionId,
+                locale: "en",
+              },
+              [id],
+            ),
+          ),
+      }),
+      (owner, projectId) => runtime.scopeSignal(owner, projectId),
     );
     super(
       [agent, ...extensions],

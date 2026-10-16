@@ -33,6 +33,7 @@ export class FileAccessPolicy {
     path: string,
     write: boolean,
     execution: PluginCommandExecution,
+    follow = true,
   ): Promise<string> {
     const context = execution.context;
     let target =
@@ -45,7 +46,9 @@ export class FileAccessPolicy {
       throw new Error("Relative file path requires a bound directory");
     // New files are checked against their real parent. Existing symlinks are resolved.
     try {
-      target = await fs.realpath(target);
+      target = follow
+        ? await fs.realpath(target)
+        : join(await fs.realpath(dirname(target)), basename(target));
     } catch (error) {
       if (!write || (error as NodeJS.ErrnoException).code !== "ENOENT")
         throw error;

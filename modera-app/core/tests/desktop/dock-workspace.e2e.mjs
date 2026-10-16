@@ -52,7 +52,7 @@ try {
   });
   await page.evaluate(async () => {
     for (const id of [
-      "modera.git",
+      "pal.git",
       "modera.database",
       "modera.notifications",
       "modera.scheduler",

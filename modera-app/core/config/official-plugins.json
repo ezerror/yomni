@@ -27,7 +27,7 @@
       "repository": "modera-ai/plugin-file-manager"
     },
     {
-      "id": "modera.git",
+      "id": "pal.git",
       "directory": "git",
       "repository": "modera-ai/plugin-git"
     },

@@ -49,7 +49,17 @@ export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
         },
         cwd: { type: "string", minLength: 1, maxLength: 4096 },
         scope: { enum: ["session", "project"] },
+        lifetime: { enum: ["scope", "request"] },
         stdin: { type: "boolean" },
+        maxBufferChars: integer(65536, 24 * 1024 * 1024),
+        stdoutEncoding: { enum: ["utf8", "base64"] },
+        env: {
+          type: "object",
+          maxProperties: 256,
+          additionalProperties: {
+            anyOf: [{ type: "string", maxLength: 32768 }, { type: "null" }],
+          },
+        },
         timeoutMs: integer(1, 1800000),
         cols: integer(2, 500),
         rows: integer(1, 300),
@@ -79,6 +89,7 @@ export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
         rows: integer(1, 300),
       },
     },
+    { name: "release", required: ["processId"], properties: { processId: id } },
     { name: "stop", required: ["processId"], properties: { processId: id } },
     { name: "list", required: [], properties: {} },
   ].map(({ name, required, properties }) => ({

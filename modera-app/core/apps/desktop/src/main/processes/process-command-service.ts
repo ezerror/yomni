@@ -165,6 +165,7 @@ export class ProcessCommandService {
     if (!(await this.bindingValid(context)))
       throw new Error("Process workspace binding changed");
     const lifetime = AbortSignal.any([
+      ...(input.lifetime === "request" ? [context.signal] : []),
       this.accountSignal(),
       ...[...new Set(callers)].map((id) =>
         this.runtime.scopeSignal(id, context.projectId),
@@ -246,7 +247,9 @@ export class ProcessCommandService {
             item.end += data.length;
             item.chunks.push({ stream, data });
             const excess =
-              item.end - item.base - (item.mode === "pty" ? 1000000 : 65536);
+              item.end -
+              item.base -
+              (input.maxBufferChars ?? (item.mode === "pty" ? 1000000 : 65536));
             let remove = Math.max(0, excess);
             while (remove > 0 && item.chunks.length) {
               const chunk = item.chunks[0]!,
@@ -327,6 +330,10 @@ export class ProcessCommandService {
     const item = this.resources.get(String(input.processId));
     if (!item) throw new Error("Process unavailable");
     this.assert(item, context, callers);
+    if (id === "process.release") {
+      this.revoke(item);
+      return { released: true };
+    }
     if (id === "process.read") {
       const cursor = Number(input.cursor ?? 0),
         max = Number(input.maxChars ?? 32768);

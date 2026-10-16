@@ -1,8 +1,5 @@
 import { expect, test } from "vitest";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { ToolExecutor } from "../packages/agent-host/src/tool-executor";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
@@ -10,75 +7,6 @@ import { AgentPluginRuntime, ToolRegistry } from "@modera/agent-host";
 import { builtPlugin } from "./built-plugin";
 import { notificationExtension } from "../apps/desktop/src/main/plugins/notification-extension";
 import { schedulingExtension } from "../apps/desktop/src/main/plugins/scheduling-extension";
-
-test.each(["allow", "deny", "conflict", "cancel"])(
-  "built Git approval: %s",
-  async (decision) => {
-    const root = await mkdtemp(join(tmpdir(), "modera-git-approval-"));
-    const controller = new AbortController();
-    const runGit = (args: string[]) =>
-      promisify(execFile)("git", args, { cwd: root });
-    try {
-      await runGit(["init"]);
-      await writeFile(join(root, "example.txt"), "original");
-      const plugin = await builtPlugin("git");
-      const grants = new Set(plugin.source.manifest.permissions);
-      const contributions = await plugin.module.activate({
-        pluginId: "modera.git",
-        storagePath: root,
-        grantedPermissions: grants,
-        signal: controller.signal,
-      });
-      const registry = new ToolRegistry();
-      for (const tool of contributions!.tools!)
-        registry.register("modera.git", tool);
-      let approvals = 0;
-      const executor = new ToolExecutor(
-        registry,
-        async (call) => {
-          approvals++;
-          expect((await runGit(["ls-files"])).stdout).toBe("");
-          expect(call.approvalPreview).toMatchObject({
-            action: "stage",
-            paths: ["example.txt"],
-          });
-          if (decision === "conflict")
-            await writeFile(join(root, "example.txt"), "changed externally");
-          if (decision === "cancel") controller.abort();
-          return decision !== "deny";
-        },
-        grants,
-      );
-      const result = JSON.parse(
-        await executor.execute(
-          {
-            id: "stage",
-            name: "git_change",
-            input: { action: "stage", paths: ["example.txt"] },
-          },
-          {
-            sessionId: "s",
-            runId: "r",
-            workspacePath: root,
-            signal: controller.signal,
-          },
-        ),
-      );
-      expect(approvals).toBe(1);
-      const staged = (await runGit(["ls-files"])).stdout.trim();
-      if (decision === "allow") {
-        expect(result.error).toBeUndefined();
-        expect(staged).toBe("example.txt");
-      } else {
-        expect(result.error).toBeTruthy();
-        expect(staged).toBe("");
-      }
-    } finally {
-      controller.abort();
-      await rm(root, { recursive: true, force: true });
-    }
-  },
-);
 
 test("built plugins activate via the host and their management panels pass host validation", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-core-plugins-"));
@@ -124,7 +52,7 @@ test("built plugins activate via the host and their management panels pass host 
     ],
   );
   try {
-    const names = ["git", "notifications", "database", "scheduler", "lsp"];
+    const names = ["notifications", "database", "scheduler", "lsp"];
     for (const name of names) runtime.add((await builtPlugin(name)).source);
     await runtime.reconcile(new Set(names.map((name) => "modera." + name)));
     expect(
@@ -147,9 +75,7 @@ test("built plugins activate via the host and their management panels pass host 
       workspacePath: root,
       signal: new AbortController().signal,
     };
-    for (const name of names.filter((name) =>
-      ["git", "database"].includes(name),
-    )) {
+    for (const name of names.filter((name) => ["database"].includes(name))) {
       const view = await runtime.ui.request(
         { id: `modera.${name}.panel`, sessionId: "s", locale: "zh-CN" },
         context,

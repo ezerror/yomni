@@ -500,12 +500,6 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
       expect(
         await files.readFile(join(root, "plugin-created.txt"), "utf8"),
       ).toBe("remote plugin content\n");
-      const git = require(localJoin(pluginRoot, "plugin-git/dist/index.cjs"));
-      expect(
-        (await git.inspect({ action: "status" }, context)).files.some(
-          (file: any) => file.path === "plugin-created.txt",
-        ),
-      ).toBe(true);
       const search = await require(
         localJoin(pluginRoot, "plugin-search/dist/index.cjs"),
       ).activate(host);

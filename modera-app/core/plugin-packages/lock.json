@@ -50,18 +50,6 @@
       }
     },
     {
-      "id": "modera.git",
-      "version": "0.1.1",
-      "directory": "git",
-      "package": "modera.git-0.1.1-01a520814cc8.moderax",
-      "sha256": "01a520814cc89f67c33dfd4abe0b71b45873d87747ba2b54e423de8f23497a30",
-      "source": {
-        "repository": "https://github.com/modera-ai/plugin-git.git",
-        "commit": "069a8b23d0d3362b4b156182b1591e94dcfc5629",
-        "dirty": false
-      }
-    },
-    {
       "id": "modera.imagegen",
       "version": "0.1.2",
       "directory": "imagegen",
@@ -214,6 +202,18 @@
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
         "commit": "5f31141b5ff9df5e4c77039d1f6f0b303e638927",
+        "dirty": false
+      }
+    },
+    {
+      "id": "pal.git",
+      "version": "0.1.1",
+      "directory": "git",
+      "package": "pal.git-0.1.1-9a1a7aa7d014.moderax",
+      "sha256": "9a1a7aa7d014b31ef08497b521262d03d6f7571430e3a79a62bc1145ab0d125d",
+      "source": {
+        "repository": "https://github.com/modera-ai/plugin-git.git",
+        "commit": "62031e09e83d669de3171362ad42bdd5f40ece6c",
         "dirty": false
       }
     },

@@ -79,6 +79,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
                 "read",
                 "stat",
                 "lstat",
+                "readlink",
                 "realpath",
                 "list",
                 "directory",

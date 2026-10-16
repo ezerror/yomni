@@ -1,3 +1,4 @@
+import { currentPluginId, currentContributionId } from "@modera/contracts";
 import { Tooltip } from "@modera/ui";
 import { useState } from "react";
 import { ChevronDown, ChevronUp, FileDiff } from "@modera/ui/icons";
@@ -15,18 +16,15 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
     { descriptors } = usePluginUi();
   const [expanded, setExpanded] = useState(true),
     [all, setAll] = useState(false);
+  const panelId = currentContributionId(summary.panelId);
+  const owner = currentPluginId(summary.owner);
   const available = descriptors.some(
     (item) =>
-      item.id === summary.panelId &&
-      item.owner === summary.owner &&
-      item.slot === "panel",
+      item.id === panelId && item.owner === owner && item.slot === "panel",
   );
   const open = (resource = summary.resource) => {
-    panels.open(summary.panelId, zh ? "本轮变更" : "Turn changes", resource);
-    panels.moveToRegion(
-      JSON.stringify([summary.panelId, resource ?? ""]),
-      "right",
-    );
+    panels.open(panelId, zh ? "本轮变更" : "Turn changes", resource);
+    panels.moveToRegion(JSON.stringify([panelId, resource ?? ""]), "right");
   };
   return (
     <section

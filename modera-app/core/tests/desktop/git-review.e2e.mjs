@@ -80,11 +80,7 @@ try {
   }, workspace);
   await page.evaluate(() => window.modera.projects.importDirectory());
   const project = await page.evaluate(() => window.modera.projects.list());
-  for (const id of [
-    "modera.default-agent",
-    "modera.git",
-    "pal.file-manager",
-  ]) {
+  for (const id of ["modera.default-agent", "pal.git", "pal.file-manager"]) {
     await page.evaluate(
       async ({ id, projectId }) => {
         const ticket = await window.modera.plugins.prepareEnable(
@@ -125,28 +121,26 @@ try {
   await expect(summary).toContainText("已变更 2 个文件", { timeout: 30000 });
   await expect(summary).not.toContainText("prior.txt");
   await summary.getByRole("button", { name: /example.ts/ }).click();
-  await expect
-    .poll(
-      async () =>
-        (
-          await app.evaluate(({ webContents }) =>
-            webContents.getAllWebContents().map((w) => w.getURL()),
-          )
-        ).some((url) => url.startsWith("df-plugin-ui://")),
-      { timeout: 15000 },
-    )
-    .toBe(true);
-  const guests = await app.evaluate(({ webContents }) =>
-    webContents.getAllWebContents().map((w) => ({ id: w.id, url: w.getURL() })),
-  );
-  const guest = guests.find((w) => w.url.startsWith("df-plugin-ui://"));
-  assert.ok(guest);
+  const panel = page.locator(".review-app");
+  await expect(panel).toBeVisible({ timeout: 15000 });
   const evaluateGuest = (script) =>
-    app.evaluate(
-      ({ webContents }, { id, script }) =>
-        webContents.fromId(id).executeJavaScript(script),
-      { id: guest.id, script },
-    );
+    panel.evaluate((element, script) => {
+      const root = element.getRootNode();
+      const documentFacade = {
+        querySelector: (selector) =>
+          root.querySelector(selector) ?? document.querySelector(selector),
+        querySelectorAll: (selector) => root.querySelectorAll(selector),
+        body: element,
+        get activeElement() {
+          return root.activeElement ?? document.activeElement;
+        },
+        dispatchEvent: (event) => document.dispatchEvent(event),
+      };
+      return new Function("document", "script", "return eval(script)")(
+        documentFacade,
+        script,
+      );
+    }, script);
   await expect
     .poll(() => evaluateGuest("document.body.innerText"))
     .toContain("value15 = 99");
@@ -308,11 +302,7 @@ try {
       evaluateGuest('document.querySelector(".review-diff")?.innerText ?? ""'),
     )
     .toContain("value15 = 99");
-  const lightPng = await app.evaluate(
-    async ({ webContents }, id) =>
-      (await webContents.fromId(id).capturePage()).toPNG().toString("base64"),
-    guest.id,
-  );
+  const lightPng = (await panel.screenshot()).toString("base64");
   await writeFile(
     join(artifacts, "diff-light.png"),
     Buffer.from(lightPng, "base64"),
@@ -351,11 +341,7 @@ try {
       .toString("base64"),
   );
   await writeFile(join(artifacts, "dark.png"), Buffer.from(png, "base64"));
-  const guestPng = await app.evaluate(
-    async ({ webContents }, id) =>
-      (await webContents.fromId(id).capturePage()).toPNG().toString("base64"),
-    guest.id,
-  );
+  const guestPng = (await panel.screenshot()).toString("base64");
   await writeFile(
     join(artifacts, "diff-dark.png"),
     Buffer.from(guestPng, "base64"),
@@ -363,16 +349,9 @@ try {
   await evaluateGuest(
     'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "在文件浏览器中打开")?.click()',
   );
-  await expect
-    .poll(
-      async () =>
-        (
-          await app.evaluate(({ webContents }) =>
-            webContents.getAllWebContents().map((w) => w.getURL()),
-          )
-        ).filter((url) => url.startsWith("df-plugin-ui://")).length,
-    )
-    .toBeGreaterThan(1);
+  await expect(page.locator(".file-manager-root")).toBeVisible({
+    timeout: 15000,
+  });
   console.log(
     "PASS: production summary, historical diff, theme update and file-manager navigation",
     artifacts,

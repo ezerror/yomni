@@ -72,8 +72,17 @@ export class AgentContributions implements PluginRuntimeExtension {
       context: ToolContext,
       selection: import("@modera/contracts").ModelSelection,
     ) => Promise<void>,
+    runChangeCommands?: (
+      owner: string,
+      context: import("@modera/contracts").RunChangesContext,
+    ) => NonNullable<import("@modera/contracts").RunChangesContext["commands"]>,
+    runChangeScopeSignal?: (owner: string, projectId: string) => AbortSignal,
   ) {
-    this.runChanges = new RunChangesRegistry(isAvailable);
+    this.runChanges = new RunChangesRegistry(
+      isAvailable,
+      runChangeCommands,
+      runChangeScopeSignal,
+    );
     this.contextRegistry = new ContextRegistry(isAvailable);
     this.promptSections = new PromptSectionRegistry(isAvailable);
     this.promptDocuments = new PromptDocumentRegistry(isAvailable);
@@ -441,7 +450,11 @@ export class AgentContributions implements PluginRuntimeExtension {
       );
     }
     if (contributions?.runChanges) {
-      if (!entry.source.manifest.permissions.includes("workspace.read"))
+      if (
+        !entry.source.manifest.permissions.some(
+          (p) => p === "fs.read" || p === "workspace.read",
+        )
+      )
         throw new Error("Run changes require workspace.read");
       entry.disposers.push(
         this.runChanges.register(

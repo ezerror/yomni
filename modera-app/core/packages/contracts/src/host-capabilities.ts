@@ -1,7 +1,8 @@
 import type { PluginManifest } from "./plugins";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
-  "plugin.process.commands": 1,
+  "plugin.process.commands": 2,
+  "plugin.runChanges.commands": 1,
   "context.commands": 1,
   "context.processPort": 1,
   "context.notification": 1,
@@ -36,7 +37,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "plugin.commands.dispatch": 1,
   "plugin.slots": 1,
   "plugin.declarations": 1,
-  "plugin.files.commands": 2,
+  "plugin.files.commands": 3,
   "permission.fs.read": 1,
   "permission.fs.write": 1,
   "permission.desktop.windows": 1,
@@ -247,11 +248,12 @@ export const HOST_CAPABILITY_RELEASES: Readonly<
   Record<string, Readonly<Record<number, string | null>>>
 > = {
   "frontend.terminal.lifecycle": { "1": null },
-  "plugin.process.commands": { "1": null },
+  "plugin.process.commands": { "1": null, "2": null },
+  "plugin.runChanges.commands": { "1": null },
   "context.commands": { "1": null },
   "context.processPort": { "1": null },
   "plugin.declarations": { "1": null },
-  "plugin.files.commands": { "1": null, "2": null },
+  "plugin.files.commands": { "1": null, "2": null, "3": null },
   "plugin.commands.callable": { "1": null },
   "plugin.commands.dispatch": { "1": null },
   "frontend.commands.execute": { "1": null },

@@ -1,3 +1,4 @@
+import { migratePluginStorage } from "./plugin-storage-migration";
 import {
   PublicCapabilityService,
   type PublicSource,
@@ -869,6 +870,7 @@ export class PluginService {
       this.toolRegistry,
       (id, project) => this.enabled(id, project),
       async (id) => {
+        await migratePluginStorage(storageRoot, id);
         const path = join(storageRoot, id);
         await mkdir(path, { recursive: true });
         return path;

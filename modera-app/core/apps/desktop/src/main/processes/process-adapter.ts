@@ -13,7 +13,11 @@ export interface ProcessStart {
   args?: string[];
   cwd: string;
   scope?: "session" | "project";
+  lifetime?: "scope" | "request";
   stdin?: boolean;
+  maxBufferChars?: number;
+  stdoutEncoding?: "utf8" | "base64";
+  env?: Record<string, string | null>;
   cols?: number;
   rows?: number;
   timeoutMs?: number;
@@ -72,6 +76,10 @@ export async function startProcess(
         ),
     ),
   ) as Record<string, string>;
+  for (const [key, value] of Object.entries(input.env ?? {})) {
+    if (value === null) delete env[key];
+    else env[key] = value;
+  }
   if (input.mode === "pty") {
     const raw = isRemotePath(input.cwd)
       ? await remoteTransport().pty(
@@ -123,12 +131,17 @@ export async function startProcess(
     child.stdin?.destroy();
     events.exit(code, signal);
   };
-  child.stdout?.setEncoding("utf8");
+  if (input.stdoutEncoding !== "base64") child.stdout?.setEncoding("utf8");
   child.stderr?.setEncoding("utf8");
   child.stdin?.on("error", () => {
     /* The process may close its input before exiting. */
   });
-  child.stdout?.on("data", (data: string) => events.output("stdout", data));
+  child.stdout?.on("data", (data: string | Buffer) =>
+    events.output(
+      "stdout",
+      Buffer.isBuffer(data) ? data.toString("base64") + "\n" : data,
+    ),
+  );
   child.stderr?.on("data", (data: string) => events.output("stderr", data));
   child.once("close", (code, signal) => finish(code, signal ?? undefined));
   child.once("exit", (code, signal) => {

@@ -1,3 +1,4 @@
+import { PLUGIN_ID_MIGRATIONS } from "@modera/contracts";
 import { readFile } from "@modera/plugin-sdk/workspace-fs";
 import { isRemotePath, remotePath } from "@modera/plugin-sdk/workspace-path";
 import { remoteTransport } from "@modera/plugin-sdk/workspace-transport";
@@ -13,10 +14,9 @@ import {
 export const COMPOSITION_FILE = "config.yml";
 const edits = new Map<string, Promise<void>>();
 // Temporary ID migration; never applied to the authorization ledger.
-const renamedPlugins = [
-  ["modera.file-manager", "pal.file-manager"],
-  ["modera.terminal", "pal.terminal"],
-] as const;
+const renamedPlugins = PLUGIN_ID_MIGRATIONS.map(
+  ({ from, to }) => [from, to] as const,
+);
 
 /** All settings editors share the same queue and preserve unrelated fields and comments. */
 export function editCompositionLayer(

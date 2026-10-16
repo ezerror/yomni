@@ -17,7 +17,12 @@ export interface RunChangesSummary {
   readonly removed: number;
   readonly incomplete?: boolean;
 }
+export type RunChangesCommands = {
+  execute(id: string, input: unknown): Promise<unknown>;
+};
 export interface RunChangesContext {
+  /** Host-bound command access for this capture phase; absent on legacy hosts. */
+  readonly commands?: RunChangesCommands;
   readonly projectId: string;
   readonly sessionId: string;
   readonly runId: string;
@@ -28,6 +33,7 @@ export interface RunChangesCapture {
   /** Called once before committing the terminal message, including stop/failure. */
   finish(
     signal: AbortSignal,
+    commands?: RunChangesCommands,
   ): Promise<Omit<RunChangesSummary, "owner" | "runId"> | undefined>;
   dispose?(): void;
 }

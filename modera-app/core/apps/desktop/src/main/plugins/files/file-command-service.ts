@@ -76,6 +76,7 @@ export class FileCommandService {
       String(input.path),
       write,
       execution,
+      !["lstat", "readlink"].includes(String(input.operation)),
     );
     const operation = String(input.operation ?? (write ? "save" : "read"));
     let result: unknown;
@@ -88,6 +89,7 @@ export class FileCommandService {
           check,
         );
       else if (operation === "realpath") result = path;
+      else if (operation === "readlink") result = await fs.readlink(path);
       else if (operation === "stat" || operation === "lstat") {
         const info = await fs[operation](path);
         result = {
