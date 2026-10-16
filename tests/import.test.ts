@@ -24,6 +24,16 @@ function webp(version = 2) {
   bytes.writeUIntLE((version === 1 ? 1872 : 2288) - 1, 27, 3);
   return bytes;
 }
+function animationWebp() {
+  const bytes = Buffer.alloc(30);
+  bytes.write("RIFF");
+  bytes.writeUInt32LE(22, 4);
+  bytes.write("WEBPVP8X", 8);
+  bytes.writeUInt32LE(10, 16);
+  bytes.writeUIntLE(319, 24, 3);
+  bytes.writeUIntLE(319, 27, 3);
+  return bytes;
+}
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
   const base = path.resolve("tests"),
     root = await mkdtemp(path.join(base, ".modera-pets-"));
@@ -77,6 +87,26 @@ test("directory, legacy manifest, default version and raw PNG/WebP work", async 
     JSON.stringify({ spritesheetPath: "new.png" }),
   );
   await assert.rejects(importPet(root), /尺寸/);
+});
+test("state animation manifest imports, persists and rejects escaped assets", async (t) => {
+  const root = await fixture(t);
+  const pack = path.join(root, "animated");
+  await mkdir(pack);
+  await writeFile(path.join(pack, "idle.webp"), animationWebp());
+  await writeFile(path.join(pack, "pet.json"), JSON.stringify({
+    displayName: "AnyPal",
+    animationSet: { idle: { animated: "idle.webp" } },
+  }));
+  const imported = await importPet(pack);
+  assert.equal(imported.version, 3);
+  assert.deepEqual(Object.keys(imported.animations ?? {}), ["idle"]);
+  const store = new PetStore(path.join(root, "store"));
+  const saved = await store.import(pack);
+  assert.deepEqual((await store.get(saved.id)).animations?.idle, animationWebp());
+  await writeFile(path.join(pack, "pet.json"), JSON.stringify({
+    animationSet: { idle: { animated: "../outside.webp" } },
+  }));
+  await assert.rejects(importPet(pack), /目录/);
 });
 test("rejects invalid manifests, traversal, symlink escape, oversized files", async (t) => {
   const root = await fixture(t),

@@ -14,7 +14,7 @@ interface Pet {
   id: string;
   name: string;
   description: string;
-  version: 1 | 2;
+  version: 1 | 2 | 3;
 }
 interface PetSnapshot {
   pets: Pet[];
@@ -74,8 +74,8 @@ function PetSettings() {
       <SettingsPage
         title={t("桌面宠物", "Desktop pets")}
         description={t(
-          "导入 Codex 宠物，让它在桌面陪伴你的工作。",
-          "Import a Codex pet to accompany your work on the desktop.",
+          "导入 Codex 宠物或按状态制作的动画宠物，让它在桌面陪伴你的工作。",
+          "Import a Codex pet or a state-based animated pet for your desktop.",
         )}
       >
         {(error || actionError || data?.error) && (
@@ -90,7 +90,7 @@ function PetSettings() {
             if (source.trim() && !busy) void run("import", source.trim());
           }}
         >
-          <FormItem variant="inline" className="settings-path-row" label={t("宠物资源", "Pet source")} description={t("支持宠物清单、精灵图、本地路径与 Codex 安装链接。", "Accepts manifests, spritesheets, local paths and Codex install links.")}>
+          <FormItem variant="inline" className="settings-path-row" label={t("宠物资源", "Pet source")} description={t("支持动画清单、Codex 宠物清单、精灵图、本地路径与安装链接。", "Accepts animation manifests, Codex manifests, spritesheets, local paths and install links.")}>
             <FieldRow><Input label={t("宠物资源", "Pet source")} hideLabel placeholder={t("链接或本地文件路径", "URL or local file path")} value={source} onChange={setSource} disabled={busy} />
             <Button variant="outline" type="button" disabled={busy} onClick={() => void browse()}>{t("浏览", "Browse")}</Button></FieldRow>
           </FormItem>
@@ -127,8 +127,8 @@ function PetSettings() {
             {!data.pets.length && (
               <p className="pets-empty">
                 {t(
-                  "还没有宠物。导入你已有的 Codex 宠物资源即可开始。",
-                  "No pets yet. Import your existing Codex pet assets to get started.",
+                  "还没有宠物。导入动画宠物包或 Codex 宠物资源即可开始。",
+                  "No pets yet. Import an animated pet package or Codex pet assets to get started.",
                 )}
               </p>
             )}
@@ -138,7 +138,7 @@ function PetSettings() {
                   <div className="pets-details">
                     <h3>
                       {pet.name}
-                      <span>v{pet.version}</span>
+                      <span>{pet.version === 3 ? t("动画", "Animated") : `v${pet.version}`}</span>
                     </h3>
                     {pet.description && <p>{pet.description}</p>}
                     {data.enabled && data.selectedId === pet.id && (

@@ -13,11 +13,15 @@ import {
   readBounded,
   type ImportOptions,
   type ImportedPet,
+  animationStates,
+  type AnimationState,
 } from "./import.ts";
 
-export type PetMetadata = Omit<ImportedPet, "bytes"> & {
+export type PetMetadata = Omit<ImportedPet, "bytes" | "animations" | "stills"> & {
   id: string;
   createdAt: string;
+  animationStates?: AnimationState[];
+  stillStates?: AnimationState[];
 };
 export type PetSelection = { selectedId: string | null; enabled: boolean };
 
@@ -59,11 +63,15 @@ export class PetStore {
       data.id !== id ||
       typeof data.name !== "string" ||
       !(data.description === null || typeof data.description === "string") ||
-      ![1, 2].includes(data.version) ||
+      ![1, 2, 3].includes(data.version) ||
       !["image/png", "image/webp"].includes(data.mimeType) ||
       typeof data.createdAt !== "string"
     )
       throw new Error("宠物记录损坏");
+    if (data.version === 3 && (!Array.isArray(data.animationStates) ||
+        !data.animationStates.includes("idle") ||
+        data.animationStates.some((state: string) => !animationStates.includes(state as AnimationState))))
+      throw new Error("宠物状态动画记录损坏");
     return data;
   }
 
@@ -77,6 +85,10 @@ export class PetStore {
       description: pet.description,
       version: pet.version,
       mimeType: pet.mimeType,
+      ...(pet.version === 3 ? {
+        animationStates: Object.keys(pet.animations ?? {}) as AnimationState[],
+        stillStates: Object.keys(pet.stills ?? {}) as AnimationState[],
+      } : {}),
       createdAt: new Date().toISOString(),
     };
     await mkdir(this.root, { recursive: true });
@@ -84,6 +96,10 @@ export class PetStore {
     await mkdir(staging);
     try {
       await writeFile(path.join(staging, "sprite"), pet.bytes);
+      for (const [state, bytes] of Object.entries(pet.animations ?? {}))
+        await writeFile(path.join(staging, `animation-${state}`), bytes);
+      for (const [state, bytes] of Object.entries(pet.stills ?? {}))
+        await writeFile(path.join(staging, `still-${state}`), bytes);
       await writeFile(
         path.join(staging, "metadata.json"),
         JSON.stringify(metadata, null, 2),
@@ -96,10 +112,17 @@ export class PetStore {
     return metadata;
   }
 
-  async get(id: string): Promise<PetMetadata & { bytes: Buffer }> {
+  async get(id: string): Promise<PetMetadata & { bytes: Buffer; animations?: Partial<Record<AnimationState, Buffer>>; stills?: Partial<Record<AnimationState, Buffer>> }> {
     const metadata = await this.metadata(id);
+    const animations: Partial<Record<AnimationState, Buffer>> = {};
+    const stills: Partial<Record<AnimationState, Buffer>> = {};
+    for (const state of metadata.animationStates ?? [])
+      animations[state] = await readBounded(path.join(this.directory(id), `animation-${state}`), 20 * 1024 * 1024);
+    for (const state of metadata.stillStates ?? [])
+      stills[state] = await readBounded(path.join(this.directory(id), `still-${state}`), 20 * 1024 * 1024);
     return {
       ...metadata,
+      ...(metadata.version === 3 ? { animations, stills } : {}),
       bytes: await readBounded(
         path.join(this.directory(id), "sprite"),
         20 * 1024 * 1024,

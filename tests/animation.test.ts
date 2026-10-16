@@ -64,6 +64,7 @@ test("desktop document includes its own renderer without remote code", () => {
 test("renderer acknowledges decoded images and reports invalid image dimensions", () => {
   const messages: { type: string }[] = [];
   let receiveData: (data: unknown) => void = () => {};
+  let receiveActivity: (activity: string) => void = () => {};
   let loaded: {
     naturalWidth: number;
     naturalHeight: number;
@@ -80,6 +81,7 @@ test("renderer acknowledges decoded images and reports invalid image dimensions"
     }
   }
   const canvas = {
+    style: { opacity: "1" },
     getContext: () => ({
       clearRect() {},
       drawImage() {},
@@ -88,6 +90,7 @@ test("renderer acknowledges decoded images and reports invalid image dimensions"
     setAttribute() {},
     addEventListener() {},
   };
+  const sprite = { hidden: true, src: "", setAttribute() {} };
   runInNewContext(desktopHtml().match(/<script>([\s\S]*)<\/script>/)![1], {
     window: {
       moderaDesktop: {
@@ -95,15 +98,17 @@ test("renderer acknowledges decoded images and reports invalid image dimensions"
           receiveData = callback;
         },
         onPointer() {},
-        onActivity() {},
+        onActivity: (callback: typeof receiveActivity) => { receiveActivity = callback; },
         send: (message: { type: string }) => messages.push(message),
       },
       matchMedia: () => ({ matches: false, addEventListener() {} }),
       addEventListener() {},
     },
-    document: { querySelector: () => canvas, addEventListener() {} },
+    document: { querySelector: (selector: string) => selector === "img" ? sprite : canvas, addEventListener() {} },
     Image: FakeImage,
     requestAnimationFrame() {},
+    setTimeout() { return 1; },
+    clearTimeout() {},
   });
   receiveData({
     name: "Pet",
@@ -127,4 +132,30 @@ test("renderer acknowledges decoded images and reports invalid image dimensions"
   });
   loaded!.onerror();
   assert.equal(messages.at(-1)?.type, "error");
+  receiveData({
+    name: "Animated",
+    version: 3,
+    animationSet: { idle: { animatedSrc: "data:image/webp;base64,idle" } },
+  });
+  loaded!.naturalWidth = 320;
+  loaded!.naturalHeight = 320;
+  loaded!.onload();
+  assert.equal(messages.at(-1)?.type, "ready");
+  assert.equal(sprite.src, "data:image/webp;base64,idle");
+  assert.equal(sprite.hidden, false);
+  receiveData({
+    name: "Animated",
+    version: 3,
+    animationSet: {
+      idle: { animatedSrc: "data:image/webp;base64,idle" },
+      running: { animatedSrc: "data:image/webp;base64,running" },
+    },
+  });
+  loaded!.naturalWidth = 320;
+  loaded!.naturalHeight = 320;
+  loaded!.onload();
+  receiveActivity("running");
+  assert.equal(sprite.src, "data:image/webp;base64,running");
+  receiveActivity("waiting");
+  assert.equal(sprite.src, "data:image/webp;base64,idle");
 });

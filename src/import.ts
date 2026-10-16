@@ -6,7 +6,9 @@ import { request } from "node:https";
 
 const MAX_IMAGE = 20 * 1024 * 1024;
 const MAX_MANIFEST = 64 * 1024;
-export type PetVersion = 1 | 2;
+export type PetVersion = 1 | 2 | 3;
+export const animationStates = ["idle", "running", "waiting", "review", "failed", "waving", "jumping", "runningLeft", "runningRight"] as const;
+export type AnimationState = (typeof animationStates)[number];
 export type ImportOptions = { signal?: AbortSignal; fetch?: typeof fetch };
 export type ImportedPet = {
   name: string;
@@ -14,12 +16,14 @@ export type ImportedPet = {
   version: PetVersion;
   mimeType: "image/png" | "image/webp";
   bytes: Buffer;
+  animations?: Partial<Record<AnimationState, Buffer>>;
+  stills?: Partial<Record<AnimationState, Buffer>>;
 };
 export type InstallLink = {
   name: string;
   description?: string;
   imageUrl: string;
-  version?: PetVersion;
+  version?: 1 | 2;
 };
 
 function metadata(
@@ -99,7 +103,7 @@ export function parseInstallLink(input: string): InstallLink {
       description: details.description ?? undefined,
       imageUrl: imageUrl(source).href,
       version:
-        rawVersion === null ? undefined : (Number(rawVersion) as PetVersion),
+        rawVersion === null ? undefined : (Number(rawVersion) as 1 | 2),
     };
   }
   if (
@@ -121,7 +125,7 @@ export function parseInstallLink(input: string): InstallLink {
 
 function inspect(
   bytes: Buffer,
-  expected?: PetVersion,
+  expected?: 1 | 2,
 ): Pick<ImportedPet, "version" | "mimeType"> {
   let width = 0,
     height = 0;
@@ -178,6 +182,54 @@ function inspect(
       "精灵图尺寸必须为 v1 1536×1872 或 v2 1536×2288，并与声明版本一致",
     );
   return { version, mimeType };
+}
+
+function inspectAnimation(bytes: Buffer): void {
+  if (bytes.length < 20 || bytes.toString("ascii", 0, 4) !== "RIFF" ||
+      bytes.toString("ascii", 8, 12) !== "WEBP" ||
+      bytes.readUInt32LE(4) + 8 !== bytes.length)
+    throw new Error("状态动画必须是完整的 WebP 文件");
+  let width = 0, height = 0;
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const kind = bytes.toString("ascii", offset, offset + 4);
+    const size = bytes.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    if (start + size > bytes.length) throw new Error("WebP 文件不完整");
+    if (kind === "VP8X" && size >= 10) {
+      width = bytes.readUIntLE(start + 4, 3) + 1;
+      height = bytes.readUIntLE(start + 7, 3) + 1;
+      break;
+    }
+    if (kind === "VP8L" && size >= 5 && bytes[start] === 47) {
+      const bits = bytes.readUInt32LE(start + 1);
+      width = (bits & 0x3fff) + 1;
+      height = ((bits >>> 14) & 0x3fff) + 1;
+      break;
+    }
+    if (kind === "VP8 " && size >= 10 &&
+        bytes.subarray(start + 3, start + 6).equals(Buffer.from([157, 1, 42]))) {
+      width = bytes.readUInt16LE(start + 6) & 0x3fff;
+      height = bytes.readUInt16LE(start + 8) & 0x3fff;
+      break;
+    }
+    offset = start + size + (size % 2);
+  }
+  if (!width || !height || width > 1024 || height > 1024)
+    throw new Error("状态动画尺寸必须不超过 1024×1024");
+}
+
+async function resolveAsset(root: string, relative: string): Promise<string> {
+  if (!relative.trim() || path.isAbsolute(relative) || path.win32.isAbsolute(relative) || relative.includes(":"))
+    throw new Error("宠物资源路径必须在宠物目录内");
+  const candidate = path.resolve(root, relative);
+  const lexical = path.relative(root, candidate);
+  if (!lexical || lexical === ".." || lexical.startsWith(`..${path.sep}`))
+    throw new Error("宠物资源路径越出宠物目录");
+  const resolved = await realpath(candidate);
+  const actual = path.relative(root, resolved);
+  if (!actual || actual === ".." || actual.startsWith(`..${path.sep}`) || path.isAbsolute(actual))
+    throw new Error("宠物资源符号链接越出宠物目录");
+  return resolved;
 }
 
 export async function readBounded(
@@ -373,30 +425,43 @@ export async function importPet(
       throw new Error(`宠物清单字段 ${field} 无效`);
   if (data.description != null && typeof data.description !== "string")
     throw new Error("宠物说明必须为文字");
+  if (data.animationSet !== undefined) {
+    if (!data.animationSet || typeof data.animationSet !== "object" || Array.isArray(data.animationSet) ||
+        !Object.hasOwn(data.animationSet, "idle"))
+      throw new Error("状态动画清单必须包含 idle");
+    const root = await realpath(path.dirname(file));
+    const animations: Partial<Record<AnimationState, Buffer>> = {};
+    const stills: Partial<Record<AnimationState, Buffer>> = {};
+    let total = 0;
+    for (const [key, value] of Object.entries(data.animationSet)) {
+      if (!animationStates.includes(key as AnimationState) || !value || typeof value !== "object" || Array.isArray(value) ||
+          typeof (value as { animated?: unknown }).animated !== "string" ||
+          ((value as { still?: unknown }).still !== undefined && typeof (value as { still?: unknown }).still !== "string"))
+        throw new Error(`状态动画 ${key} 无效`);
+      const entry = value as { animated: string; still?: string };
+      const animated = await readBounded(await resolveAsset(root, entry.animated), MAX_IMAGE);
+      inspectAnimation(animated);
+      total += animated.length;
+      animations[key as AnimationState] = animated;
+      if (entry.still) {
+        const still = await readBounded(await resolveAsset(root, entry.still), MAX_IMAGE);
+        inspectAnimation(still);
+        total += still.length;
+        stills[key as AnimationState] = still;
+      }
+      if (total > 80 * 1024 * 1024) throw new Error("宠物动画总大小超过 80 MiB");
+    }
+    return {
+      ...metadata(data.displayName?.trim() ?? data.id?.trim() ?? path.basename(root), data.description),
+      version: 3, mimeType: "image/webp", bytes: animations.idle!, animations, stills,
+    };
+  }
   const version =
     data.spriteVersionNumber === undefined ? 1 : data.spriteVersionNumber;
   if (version !== 1 && version !== 2) throw new Error("不支持的宠物版本");
   const root = await realpath(path.dirname(file)),
     relative = data.spritesheetPath?.trim() ?? "spritesheet.webp";
-  if (
-    path.isAbsolute(relative) ||
-    path.win32.isAbsolute(relative) ||
-    relative.includes(":")
-  )
-    throw new Error("精灵图路径必须在宠物目录内");
-  const candidate = path.resolve(root, relative),
-    lexical = path.relative(root, candidate);
-  if (!lexical || lexical === ".." || lexical.startsWith(`..${path.sep}`))
-    throw new Error("精灵图路径越出宠物目录");
-  const resolved = await realpath(candidate),
-    actual = path.relative(root, resolved);
-  if (
-    !actual ||
-    actual === ".." ||
-    actual.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(actual)
-  )
-    throw new Error("精灵图符号链接越出宠物目录");
+  const resolved = await resolveAsset(root, relative);
   const bytes = await readBounded(resolved, MAX_IMAGE);
   return {
     ...metadata(

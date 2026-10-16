@@ -5,6 +5,7 @@ import type {
 } from "@modera/plugin-sdk";
 import { PetStore } from "./store.ts";
 import { desktopHtml } from "./desktop-renderer.ts";
+import type { AnimationState } from "./import.ts";
 
 export const activate: PluginModule["activate"] = async (
   host: PluginContext,
@@ -73,10 +74,19 @@ export const activate: PluginModule["activate"] = async (
       if (message.type === "hide") void enqueue(hide).catch(() => {});
     });
     try {
+      const dataUrl = (bytes: Buffer) => `data:image/webp;base64,${bytes.toString("base64")}`;
+      const animationSet = pet.version === 3
+        ? Object.fromEntries(Object.entries(pet.animations ?? {}).map(([state, bytes]) => [state, {
+            animatedSrc: dataUrl(bytes),
+            stillSrc: pet.stills?.[state as AnimationState] ? dataUrl(pet.stills[state as AnimationState]!) : undefined,
+          }]))
+        : undefined;
       await opened.update({
         name: pet.name,
         version: pet.version,
-        spritesheetDataUrl: `data:${pet.mimeType};base64,${pet.bytes.toString("base64")}`,
+        ...(pet.version === 3 ? { animationSet } : {
+          spritesheetDataUrl: `data:${pet.mimeType};base64,${pet.bytes.toString("base64")}`,
+        }),
       });
       await ready;
       host.signal.throwIfAborted();
