@@ -246,6 +246,35 @@
       "commands": [
         {
           "id": "pal.websearch.search",
+          "title": "Search the web",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": [
+            "network.fetch",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "maxResults": {
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "query": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.websearch.fetch",
           "title": "Read web page",
           "visibility": "public",
           "readOnly": true,
@@ -274,35 +303,6 @@
             },
             "required": [
               "url"
-            ],
-            "type": "object"
-          }
-        },
-        {
-          "id": "pal.websearch.fetch",
-          "title": "Search the web",
-          "visibility": "public",
-          "readOnly": true,
-          "requiredPermissions": [
-            "network.fetch",
-            "process.spawn"
-          ],
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "maxResults": {
-                "maximum": 10,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "query": {
-                "maxLength": 500,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "query"
             ],
             "type": "object"
           }
