@@ -11,6 +11,13 @@ import {
 } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import {
+  cachedPluginBuild,
+  pluginBuildFingerprint,
+  pluginBuildOutputs,
+  readPluginBuildCache,
+  writePluginBuildCache,
+} from "./plugin-build-cache.mjs";
+import {
   parseDevUserDirectory,
   prepareDevUserDirectory,
 } from "./dev-user-directory.mjs";
@@ -88,7 +95,6 @@ export function isPluginSourceChange(file) {
           "node_modules",
           "dist",
           "release",
-          "vendor",
           ".test-cache",
           "artifacts",
           ".cache",
@@ -280,9 +286,24 @@ export async function startPluginDev(
   console.log("[plugins:prepare] preparing UI and development tools");
   await run(host, ["run", "dev:prepare"]);
   try {
-    const missingDependencies = selected.filter(
-      ({ directory }) => !existsSync(join(directory, "node_modules")),
-    );
+    const missingDependencies = (
+      await Promise.all(
+        selected.map(async (item) => {
+          if (existsSync(join(item.directory, "node_modules"))) return null;
+          const manifest = JSON.parse(
+            await readFile(join(item.directory, "package.json"), "utf8"),
+          );
+          return [
+            "dependencies",
+            "devDependencies",
+            "optionalDependencies",
+            "peerDependencies",
+          ].some((key) => Object.keys(manifest[key] ?? {}).length)
+            ? item
+            : null;
+        }),
+      )
+    ).filter(Boolean);
     if (missingDependencies.length)
       await runLoggedTasks(
         "install",
@@ -311,7 +332,7 @@ export async function startPluginDev(
           }
         },
       );
-    else console.log("[plugins:install] dependencies already installed");
+    else console.log("[plugins:install] no installation needed");
   } finally {
     for (const [lockfile, original] of changedLockfiles)
       await writeFile(lockfile, original);
@@ -354,6 +375,8 @@ export async function startPluginDev(
   }
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
+  const buildCacheFile = join(profiles, "build-cache.json");
+  const buildCache = await readPluginBuildCache(buildCacheFile);
   const session = await mkdtemp(join(profiles, "session-"));
   const dataDir = prepareDevUserDirectory(userDir, {
     fallback: join(session, "data"),
@@ -369,8 +392,11 @@ export async function startPluginDev(
           basename(path),
         ),
     });
-  for (const source of core)
-    await copy(source, join(plugins, basename(source)));
+  await runPluginTasks(
+    core,
+    (source) => copy(source, join(plugins, basename(source))),
+    concurrency,
+  );
   const configFile = join(session, "default.yml");
   await writeFile(configFile, stringify(config));
   const targets = selected.map((item) => ({
@@ -406,21 +432,64 @@ export async function startPluginDev(
     busy = true;
     try {
       const changes = [...dirty];
-      await runLoggedTasks(
-        "build",
-        changes.map(([item]) => item),
-        (item) => run(item.directory, ["run", "build"]),
+      const status = new Map();
+      await runPluginTasks(
+        changes,
+        async ([item]) => {
+          const fingerprint = await pluginBuildFingerprint(item.directory);
+          const outputs = buildCache.plugins[resolve(item.directory)]
+            ? await pluginBuildOutputs(item.directory)
+            : null;
+          status.set(item, {
+            fingerprint,
+            cached: cachedPluginBuild(
+              item.directory,
+              fingerprint,
+              outputs,
+              buildCache,
+            ),
+          });
+        },
+        concurrency,
       );
+      const toBuild = changes
+        .map(([item]) => item)
+        .filter((item) => !status.get(item).cached);
+      console.log(
+        `[plugins:build] ${changes.length - toBuild.length}/${changes.length} unchanged; ${toBuild.length} to build`,
+      );
+      let cacheChanged = false;
+      try {
+        if (toBuild.length)
+          await runLoggedTasks("build", toBuild, async (item) => {
+            await run(item.directory, ["run", "build"]);
+            const outputs = await pluginBuildOutputs(item.directory);
+            if (!outputs)
+              throw new Error(`Plugin build output is incomplete: ${item.id}`);
+            buildCache.plugins[resolve(item.directory)] = {
+              fingerprint: status.get(item).fingerprint,
+              outputs,
+            };
+            cacheChanged = true;
+          });
+      } finally {
+        if (cacheChanged)
+          await writePluginBuildCache(buildCacheFile, buildCache);
+      }
       await stop();
       if (stopping) return;
-      for (const [item, revision] of changes) {
-        // Targets are direct children of the freshly created session plugin directory.
-        if (dirname(resolve(item.target)) !== resolve(plugins))
-          throw new Error("Invalid development target");
-        await rm(item.target, { recursive: true, force: true });
-        await copy(item.directory, item.target);
-        if (dirty.get(item) === revision) dirty.delete(item);
-      }
+      await runPluginTasks(
+        changes,
+        async ([item, revision]) => {
+          // Targets are direct children of the freshly created session plugin directory.
+          if (dirname(resolve(item.target)) !== resolve(plugins))
+            throw new Error("Invalid development target");
+          await rm(item.target, { recursive: true, force: true });
+          await copy(item.directory, item.target);
+          if (dirty.get(item) === revision) dirty.delete(item);
+        },
+        concurrency,
+      );
       if (!startupReported) {
         startupReported = true;
         console.log(

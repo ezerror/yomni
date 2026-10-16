@@ -248,7 +248,12 @@ test("plugin screenshots and generated caches do not restart development", () =>
     "artifacts/snapshot.png",
   ])
     assert.equal(isPluginSourceChange(name), false, name);
-  for (const name of ["plugin.json", "src/index.ts", "ui/host.css"])
+  for (const name of [
+    "plugin.json",
+    "src/index.ts",
+    "ui/host.css",
+    "vendor/sdk.tgz",
+  ])
     assert.equal(isPluginSourceChange(name), true, name);
 });
 
