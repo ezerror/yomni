@@ -28,16 +28,12 @@
   flex: 1;
   min-width: 0;
 }
-.app-sidebar-wordmark {
+.app-sidebar-logo {
   display: block;
-  width: 96px;
-  height: 26px;
+  width: 132px;
+  height: auto;
   max-width: 100%;
-}
-.app-sidebar .mu-animated-sidebar-header .app-mark {
-  flex: none;
-  width: 32px;
-  height: 32px;
+  color: light-dark(#201c1a, #fff9f0);
 }
 .app-sidebar-header-action,
 .app-sidebar-collapse {
@@ -730,8 +726,8 @@
 }
 
 .mu-chat-app .app-sidebar .mu-animated-sidebar-header {
-  min-height: 32px;
-  height: 32px;
+  min-height: 40px;
+  height: 40px;
 }
 .app-sidebar-work-scroll .conversation-list {
   margin-top: 0;

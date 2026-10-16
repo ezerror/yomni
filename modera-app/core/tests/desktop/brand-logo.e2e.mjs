@@ -48,12 +48,24 @@ try {
       { mode, accent },
     );
     await page.reload();
-    const logo = page.locator(".app-mark").first();
+    const logo = page.locator(".app-sidebar-logo");
     await expect(logo).toBeVisible();
     await expect(
       page.getByRole("img", { name: "AnyPal", exact: true }),
     ).toBeVisible();
-    await expect(logo).toHaveCSS("width", "32px");
+    await expect(logo).toHaveCSS("width", "132px");
+    await expect(logo).toHaveAttribute("viewBox", "0 0 1320 365");
+    const fitsHeader = await logo.evaluate((el) => {
+      const logoBounds = el.getBoundingClientRect();
+      const headerBounds = el
+        .closest(".mu-animated-sidebar-header")
+        .getBoundingClientRect();
+      return (
+        logoBounds.top >= headerBounds.top &&
+        logoBounds.bottom <= headerBounds.bottom
+      );
+    });
+    expect(fitsHeader).toBe(true);
     await expect
       .poll(() =>
         logo

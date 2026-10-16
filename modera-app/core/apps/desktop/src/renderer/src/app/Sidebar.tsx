@@ -10,8 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import { NotificationEntry } from "../features/notifications/NotificationEntry";
-import { AppMark } from "./AppMark";
-import { AnyPalWordmark } from "./AnyPalWordmark";
+import { AnyPalBrand } from "./AnyPalBrand";
 import {
   ConversationList,
   type ConversationListProps,
@@ -76,9 +75,8 @@ export function Sidebar({
       <AnimatedSidebar className="app-sidebar">
         <AnimatedSidebarContent>
           <AnimatedSidebarHeader>
-            <AppMark />
             <span className="app-sidebar-brand">
-              <AnyPalWordmark />
+              <AnyPalBrand />
             </span>
             {showNotifications && <NotificationEntry anchored />}
             <Tooltip
