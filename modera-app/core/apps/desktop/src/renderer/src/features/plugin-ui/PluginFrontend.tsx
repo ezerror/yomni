@@ -325,7 +325,9 @@ export function PluginFrontend({
     };
     window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
     window.addEventListener(THEME_PACK_CHANGE_EVENT, onThemeChange);
-    void update();
+    // Native mounts own external resources. An effect discarded by synchronous
+    // setup/cleanup replay must not create a surface and then kill its PTY.
+    queueMicrotask(() => void update());
     return () => {
       alive = false;
       updateRef.current = undefined;
