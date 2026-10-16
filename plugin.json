@@ -1,18 +1,17 @@
 {
   "apiVersion": 1,
-  "workspaceTargets": ["local", "ssh"],
+  "workspaceTargets": [
+    "local",
+    "ssh"
+  ],
   "activationScope": "scoped",
-  "id": "modera.search",
+  "id": "pal.search",
   "name": "Search",
   "version": "0.2.1",
   "description": "文件名、glob、文本和正则检索，支持分页。",
   "author": "Modera",
   "category": "search",
   "main": "dist/index.cjs",
-  "permissions": [
-    "workspace.read",
-    "process.spawn"
-  ],
   "agentGuidance": "Use filename or text search to locate relevant project evidence before broad file reads. Follow pagination and report exact project-relative paths.",
   "tools": [
     {
@@ -85,7 +84,7 @@
         "tone": "violet"
       },
       "requiredPermissions": [
-        "workspace.read",
+        "fs.read",
         "process.spawn"
       ],
       "title": "搜索项目内容"
@@ -152,7 +151,7 @@
         "tone": "violet"
       },
       "requiredPermissions": [
-        "workspace.read",
+        "fs.read",
         "process.spawn"
       ],
       "title": "查找项目文件"
@@ -237,7 +236,7 @@
         "tone": "violet"
       },
       "requiredPermissions": [
-        "workspace.read",
+        "fs.read",
         "process.spawn"
       ],
       "title": "专项检索项目证据"
@@ -249,6 +248,190 @@
     },
     "zh-CN": {
       "name": "文件与内容搜索"
+    }
+  },
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "context.commands": 1,
+    "plugin.declarations": 1,
+    "plugin.files.commands": 3,
+    "plugin.process.commands": 2
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.search.content",
+          "title": "搜索项目内容",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "fs.read",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "caseSensitive": {
+                "type": "boolean"
+              },
+              "glob": {
+                "description": "File glob such as **/*.{ts,tsx}",
+                "maxLength": 500,
+                "type": "string"
+              },
+              "limit": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "Project-relative file or directory, default '.'",
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "pattern": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "regex": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.search.files",
+          "title": "查找项目文件",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "fs.read",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "glob": {
+                "description": "File glob such as **/*.{ts,tsx}",
+                "maxLength": 500,
+                "type": "string"
+              },
+              "limit": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "Project-relative file or directory, default '.'",
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.search.research",
+          "title": "专项检索项目证据",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "fs.read",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "objective": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "queries": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "caseSensitive": {
+                      "type": "boolean"
+                    },
+                    "glob": {
+                      "description": "File glob such as **/*.{ts,tsx}",
+                      "maxLength": 500,
+                      "type": "string"
+                    },
+                    "path": {
+                      "description": "Project-relative file or directory, default '.'",
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "maxLength": 1000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "regex": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "pattern"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "objective",
+              "queries"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "fs.read",
+          "reason": "解析真实目录与链接元数据，校验检索路径"
+        },
+        {
+          "id": "process.start",
+          "reason": "运行有界 ripgrep 搜索"
+        },
+        {
+          "id": "process.read",
+          "reason": "增量读取搜索输出"
+        },
+        {
+          "id": "process.stop",
+          "reason": "找到所需结果后停止搜索"
+        },
+        {
+          "id": "process.release",
+          "reason": "释放检索进程与输出缓存"
+        }
+      ]
     }
   }
 }

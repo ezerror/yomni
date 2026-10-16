@@ -1,3 +1,4 @@
+import { fixtureCommands } from "./command-fixture";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,9 +12,10 @@ it("Search skips generated directories, matches literal text and rejects out-of-
     await writeFile(join(root, "code.ts"), "one\nfind [this]\nthree");
     await writeFile(join(root, "node_modules", "skip.txt"), "find [this]");
     const contributions = await search({
+      commands: fixtureCommands,
       pluginId: "search",
       storagePath: root,
-      grantedPermissions: new Set(["workspace.read"]),
+      grantedPermissions: new Set(["fs.read"]),
       signal: new AbortController().signal,
     });
     const execute = contributions!.tools![0]!.execute;

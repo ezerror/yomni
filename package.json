@@ -1,5 +1,5 @@
 {
-  "name": "@modera-plugin/search",
+  "name": "@pal-plugin/search",
   "version": "0.2.1",
   "type": "module",
   "description": "Find files and search project text with ripgrep, glob filters and pagination.",
@@ -9,15 +9,15 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "modera-plugin-build .",
-    "pack": "modera-plugin pack .",
-    "release": "modera-plugin release . --publish",
-    "dev": "node tools/modera-dev.mjs"
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "release": "pal-plugin release . --publish",
+    "dev": "node tools/pal-dev.mjs"
   },
   "devDependencies": {
-    "@modera/contracts": "file:vendor/modera-contracts-0.1.0.tgz",
-    "@modera/plugin-build": "file:vendor/modera-plugin-build-0.1.0.tgz",
-    "@modera/plugin-sdk": "file:vendor/modera-plugin-sdk-0.1.0.tgz",
+    "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",
+    "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
+    "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
     "@vscode/ripgrep": "1.18.0"
   },
   "peerDependencies": {

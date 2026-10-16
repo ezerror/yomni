@@ -1,4 +1,4 @@
-import type { ToolContext } from "@modera/plugin-sdk";
+import type { ToolContext, PluginCommandExecution } from "@pal/plugin-sdk";
 import { searchProject, type SearchInput } from "./ripgrep";
 
 export interface ResearchInput {
@@ -10,14 +10,16 @@ export interface ResearchInput {
 export async function researchProject(
   input: ResearchInput,
   context: ToolContext,
+  commands: PluginCommandExecution["commands"],
 ) {
   const groups = await Promise.all(
     input.queries.map(async (query, index) => {
       try {
-        const result = await searchProject(
-          { ...query, offset: 0, limit: 12 },
-          context,
-        );
+        const result = (await commands.execute("pal.search.content", {
+          ...query,
+          offset: 0,
+          limit: 12,
+        })) as Awaited<ReturnType<typeof searchProject>>;
         const matches = result.matches ?? [];
         const uncertainties = [
           ...(!matches.length ? ["no matches"] : []),

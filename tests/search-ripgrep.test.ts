@@ -9,8 +9,8 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
-import { searchProject } from "../src/ripgrep";
-import { researchProject } from "../src/research";
+import { searchProject } from "./command-fixture";
+import { researchProject } from "./command-fixture";
 
 async function fixture(
   run: (

@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import { readPluginManifest } from "@modera/plugin-host/testing";
+import { readPluginManifest } from "@pal/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 vi.mock("@vscode/ripgrep", () => {
@@ -7,7 +7,7 @@ vi.mock("@vscode/ripgrep", () => {
 });
 it("search manifest remains importable when its optional runtime binary is missing", async () => {
   const plugin = await import("../src");
-  expect(manifest.id).toBe("modera.search");
+  expect(manifest.id).toBe("pal.search");
   await expect(
     plugin.activate({
       pluginId: manifest.id,
