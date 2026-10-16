@@ -1,7 +1,4 @@
-import type {
-  PluginUiContribution,
-  ToolContribution,
-} from "@modera/plugin-sdk";
+import type { PluginUiContribution, ToolContribution } from "@pal/plugin-sdk";
 
 type Todo = { id: string; content: string; status: string };
 const permissions = ["storage.read", "storage.write"] as const;
@@ -49,7 +46,7 @@ export function todoUi(
 ): PluginUiContribution[] {
   return [
     {
-      id: "modera.todo.panel",
+      id: "pal.todo.panel",
       slot: "conversation.before-composer",
       hostRenderer: "todo-panel",
       viewLimits: { maxChars: 5000000, maxValues: 30000 },
@@ -65,28 +62,6 @@ export function todoUi(
           title: w.title,
           data: { todos },
           badge: `${completed}/${todos.length} ${w.complete}`,
-          children: [],
-        };
-      },
-    },
-    {
-      id: "modera.todo.result",
-      slot: "tool.result",
-      hostRenderer: "todo-result",
-      viewLimits: { maxChars: 5000000, maxValues: 30000 },
-      toolNames: ["todo_manage"],
-      requiredPermissions: ["storage.read"],
-      async render(request) {
-        const w = words(request.locale);
-        const input = request.tool?.input as
-          { action?: string; content?: string | string[] } | undefined;
-        const action = input?.action as keyof typeof w.actions;
-        const todos = request.tool?.result
-          ? parse(JSON.parse(request.tool.result))
-          : [];
-        return {
-          title: w.actions[action] ?? w.title,
-          data: { todos, content: input?.content },
           children: [],
         };
       },

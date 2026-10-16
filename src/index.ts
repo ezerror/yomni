@@ -1,5 +1,5 @@
 import manifest from "../plugin.json";
-import { declaredTool } from "@modera/plugin-sdk";
+import { definePlugin, declaredTool } from "@pal/plugin-sdk";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import type {
   PluginModule,
   ToolDefinition,
   ToolContribution,
-} from "@modera/plugin-sdk";
+} from "@pal/plugin-sdk";
 import { todoUi } from "./ui";
 
 const definition = declaredTool(manifest, "todo_manage");
@@ -40,6 +40,8 @@ export const activate: PluginModule["activate"] = async (host) => {
       !["pending", "inProgress", "completed", "cancelled"].includes(status)
     )
       throw new Error("Invalid TODO status");
+    if (!context.sessionId)
+      throw new Error("TODO requires a bound conversation");
     const key = createHash("sha256").update(context.sessionId).digest("hex");
     const operation = (queues.get(key) ?? Promise.resolve())
       .catch(() => {})
@@ -88,6 +90,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         context.signal.throwIfAborted();
         const temporary = `${path}.tmp`;
         await writeFile(temporary, JSON.stringify(todos));
+        context.signal.throwIfAborted();
         await rename(temporary, path);
         host.invalidateUi?.(context.sessionId);
         return { todos };
@@ -100,5 +103,33 @@ export const activate: PluginModule["activate"] = async (host) => {
       .catch(() => {});
     return operation;
   };
-  return { tools: [{ definition, execute }], ui: todoUi(execute) };
+  const registered = await definePlugin((pal) => {
+    const declaration = manifest.declarations.provides.commands[0]!;
+    pal.commands.register({
+      ...declaration,
+      visibility: "public",
+      run: (input, execution) => execute(input, execution.context),
+    });
+    for (const slot of manifest.declarations.consumes.slots)
+      pal.slots.contribute(slot);
+    for (const ui of todoUi((input, context) => {
+      if (!host.commands)
+        throw new Error("Host command dispatcher unavailable");
+      return host.commands(context).execute("pal.todo.manage", input);
+    }))
+      pal.ui.register(ui);
+  }).activate(host);
+  return {
+    ...registered,
+    tools: [
+      {
+        definition,
+        execute: (input, context) => {
+          if (!host.commands)
+            throw new Error("Host command dispatcher unavailable");
+          return host.commands(context).execute("pal.todo.manage", input);
+        },
+      },
+    ],
+  };
 };

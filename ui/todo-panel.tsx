@@ -1,6 +1,6 @@
 import React from "react";
-import { TodoList } from "@modera/ui";
-import type { PluginToolRendererProps } from "@modera/plugin-sdk";
+import { TodoList } from "@pal/ui";
+import type { PluginToolRendererProps } from "@pal/plugin-sdk";
 
 export default function TodoPanel({
   data,

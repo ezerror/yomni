@@ -7,8 +7,18 @@ import { activate as todo } from "../src";
 it("TODO persists scoped lists, serializes writes and rejects unknown IDs", async () => {
   const root = await mkdtemp(join(tmpdir(), "modera-todo-test-"));
   try {
+    let registered: Awaited<ReturnType<typeof todo>>;
     const host = {
-      pluginId: "todo",
+      commands: (context: any) => ({
+        execute: async (id: string, input: unknown) => {
+          const command = registered!.commands!.find((item) => item.id === id)!;
+          return command.run!(input, {
+            context,
+            request: { id: "test", sessionId: context.sessionId, locale: "en" },
+          } as any);
+        },
+      }),
+      pluginId: "pal.todo",
       storagePath: root,
       grantedPermissions: new Set<"storage.read" | "storage.write">([
         "storage.read",
@@ -17,8 +27,13 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       signal: new AbortController().signal,
       invalidateUi: vi.fn(),
     };
-    const contributions = await todo(host);
-    expect(contributions!.ui!.find(item => item.id === "modera.todo.panel")).toMatchObject({ slot: "conversation.before-composer", hostRenderer: "todo-panel" });
+    const contributions = (registered = await todo(host));
+    expect(
+      contributions!.ui!.find((item) => item.id === "pal.todo.panel"),
+    ).toMatchObject({
+      slot: "conversation.before-composer",
+      hostRenderer: "todo-panel",
+    });
     const execute = contributions!.tools![0]!.execute;
     const context = {
       sessionId: "s",
@@ -77,7 +92,7 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       { action: "update", todoId: result.todos[0]!.id, status: "completed" },
       context,
     );
-    const reopened = await todo(host);
+    const reopened = (registered = await todo(host));
     expect(
       await reopened!.tools![0]!.execute({ action: "get" }, context),
     ).toMatchObject({

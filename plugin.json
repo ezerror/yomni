@@ -1,7 +1,7 @@
 {
   "apiVersion": 1,
   "activationScope": "scoped",
-  "id": "modera.todo",
+  "id": "pal.todo",
   "name": "TODO",
   "version": "0.1.1",
   "description": "按会话维护任务清单与完成进度。",
@@ -9,13 +9,8 @@
   "category": "tasks",
   "icon": "tasks",
   "main": "dist/index.cjs",
-  "permissions": [
-    "storage.read",
-    "storage.write"
-  ],
   "extensions": [
-    "conversation.before-composer",
-    "tool.result"
+    "conversation.before-composer"
   ],
   "agentGuidance": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
   "hostRenderers": {
@@ -26,6 +21,10 @@
     "todo-panel": {
       "entry": "todo-panel.js",
       "root": "dist/ui"
+    },
+    "todo-presentation": {
+      "root": "dist/ui",
+      "entry": "todo-presentation.js"
     }
   },
   "tools": [
@@ -130,6 +129,119 @@
     },
     "zh-CN": {
       "name": "待办清单"
+    }
+  },
+  "requiresHost": {
+    "plugin.commands.callable": 1,
+    "plugin.commands.dispatch": 1,
+    "context.commands": 1,
+    "plugin.slots": 1,
+    "plugin.declarations": 1
+  },
+  "declarations": {
+    "provides": {
+      "commands": [
+        {
+          "id": "pal.todo.manage",
+          "title": "管理任务清单",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "storage.read",
+            "storage.write"
+          ],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "get",
+                  "add",
+                  "update",
+                  "delete"
+                ]
+              },
+              "content": {
+                "oneOf": [
+                  {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "inProgress",
+                  "completed",
+                  "cancelled"
+                ]
+              },
+              "todoId": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "pal.todo.panel",
+          "slot": "conversation.before-composer",
+          "description": "当前会话待办摘要"
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.todo.result",
+          "target": {
+            "slot": "host.ui.tool.result",
+            "version": 1
+          },
+          "content": {
+            "toolNames": [
+              "todo_manage"
+            ],
+            "component": {
+              "module": "todo-presentation",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
     }
   }
 }
