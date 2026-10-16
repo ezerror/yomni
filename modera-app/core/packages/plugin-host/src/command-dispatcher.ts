@@ -6,6 +6,7 @@ import type {
 } from "@modera/contracts";
 import type { ValidateFunction } from "ajv";
 import { cancellable } from "./lifecycle";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 /** Validated, activation-owned entry; lookup is supplied by the registry. */
 export interface CommandEntry {
@@ -38,6 +39,19 @@ export type CommandAuthority = Pick<
 > & { readonly request?: PluginUiRequest };
 /** One execution policy for surface roots and same/cross-plugin composition. */
 export class CommandDispatcher {
+  private readonly invocations = new AsyncLocalStorage<ToolContext>();
+  currentContext(): ToolContext | undefined {
+    return this.invocations.getStore();
+  }
+  /** Host task handoff replaces the short request signal, retaining its policy. */
+  withBackgroundContext<T>(context: ToolContext, operation: () => T): T {
+    const current = this.currentContext();
+    if (!current) return operation();
+    const bound = Object.freeze({ ...current, ...context });
+    const authority = this.policies.get(current);
+    if (authority) this.policies.set(bound, authority);
+    return this.invocations.run(bound, operation);
+  }
   private readonly policies = new WeakMap<ToolContext, CommandAuthority>();
   authority(context: ToolContext): CommandAuthority | undefined {
     return this.policies.get(context);
@@ -133,60 +147,84 @@ export class CommandDispatcher {
       originRequest: call.originRequest ?? request,
       request: targetRequest,
     });
-    const operation = Promise.resolve(
-      entry.command.run!(selected, {
-        context: frozen,
-        ...(call.task
-          ? {
-              task: {
-                signal,
-                update: (progress) => {
-                  signal.throwIfAborted();
-                  call.task!.update(progress);
-                },
-              },
-            }
-          : {}),
-        ...(entry.host
-          ? {
-              callers: [...(call.callers ?? []), caller],
-              originRequest: structuredClone(call.originRequest ?? request),
-            }
-          : {}),
-        request: structuredClone(targetRequest),
-        commands: {
-          execute: (nextId, nextInput) =>
-            this.execute({
-              caller: entry.owner,
-              task: call.task,
-              awaitSettlement: call.awaitSettlement,
-              callers: [...(call.callers ?? []), caller],
-              originRequest:
-                entry.owner !== caller && !entry.host
-                  ? sourceRequest
-                  : (call.originRequest ?? request),
-              id: nextId,
-              input: nextInput,
+    const settlements: ((accepted: boolean) => void)[] = [];
+    let settled: boolean | undefined;
+    const onResult = (listener: (accepted: boolean) => void) => {
+      if (settled !== undefined) listener(settled);
+      else settlements.push(listener);
+    };
+    const operation = (() => {
+      try {
+        return Promise.resolve(
+          this.invocations.run(frozen, () =>
+            entry.command.run!(selected, {
               context: frozen,
-              request: targetRequest,
-              allowed: [nextId],
-              depth: depth + 1,
-              permissionBudget: budget,
-              readOnly: Boolean(call.readOnly || entry.command.readOnly),
+              ...(call.task
+                ? {
+                    task: {
+                      signal,
+                      update: (progress) => {
+                        signal.throwIfAborted();
+                        call.task!.update(progress);
+                      },
+                    },
+                  }
+                : {}),
+              ...(entry.host
+                ? {
+                    onResult,
+                    callers: [...(call.callers ?? []), caller],
+                    originRequest: structuredClone(
+                      call.originRequest ?? request,
+                    ),
+                  }
+                : {}),
+              request: structuredClone(targetRequest),
+              commands: {
+                execute: (nextId, nextInput) =>
+                  this.execute({
+                    caller: entry.owner,
+                    task: call.task,
+                    awaitSettlement: call.awaitSettlement,
+                    callers: [...(call.callers ?? []), caller],
+                    originRequest:
+                      entry.owner !== caller && !entry.host
+                        ? sourceRequest
+                        : (call.originRequest ?? request),
+                    id: nextId,
+                    input: nextInput,
+                    context: frozen,
+                    request: targetRequest,
+                    allowed: [nextId],
+                    depth: depth + 1,
+                    permissionBudget: budget,
+                    readOnly: Boolean(call.readOnly || entry.command.readOnly),
+                  }),
+              },
             }),
-        },
-      }),
-    );
-    const result = await (call.awaitSettlement
-      ? operation
-      : cancellable(operation, signal));
-    signal.throwIfAborted();
-    if (
-      this.lookup(id) !== entry ||
-      !this.available(caller, projectId) ||
-      (!entry.host && !this.available(entry.owner, projectId))
-    )
-      throw new Error("Command disabled");
-    return structuredClone(result ?? null);
+          ),
+        );
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    })();
+    try {
+      const result = await (call.awaitSettlement
+        ? operation
+        : cancellable(operation, signal));
+      signal.throwIfAborted();
+      if (
+        this.lookup(id) !== entry ||
+        !this.available(caller, projectId) ||
+        (!entry.host && !this.available(entry.owner, projectId))
+      )
+        throw new Error("Command disabled");
+      const cloned = structuredClone(result ?? null);
+      settled = true;
+      return cloned;
+    } finally {
+      settled ??= false;
+      for (const listener of settlements) listener(settled);
+    }
   }
 }

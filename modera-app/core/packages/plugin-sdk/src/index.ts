@@ -183,6 +183,7 @@ export type {
 } from "@modera/contracts";
 
 export { createPublicCapabilities } from "./public-capabilities";
+export type { ProcessSnapshot, ProcessReadResult } from "@modera/contracts";
 export type {
   PublicCapabilitiesApi,
   PublicInteractionsApi,

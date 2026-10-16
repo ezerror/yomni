@@ -55,6 +55,8 @@ import {
 } from "./plugin-config-store";
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
 import { FileCommandService } from "./files/file-command-service";
+import { ProcessCommandService } from "../processes/process-command-service";
+import { backendCommandClient } from "./commands/backend-command-client";
 import { COMPOSITION_FILE, setLayerEnabled } from "./composition-store";
 import {
   isWorkspaceDisconnected,
@@ -128,6 +130,7 @@ export interface PluginServiceOptions {
 
 export class PluginService {
   private fileCommands?: FileCommandService;
+  private processCommands?: ProcessCommandService;
   fileAccessList(owner: string, projectId: string) {
     return this.fileCommands?.list(owner, projectId) ?? [];
   }
@@ -194,6 +197,7 @@ export class PluginService {
     return [
       ...new Set([
         ...this.runtime.sessionCleanupOwners(),
+        ...(this.processCommands?.owners() ?? []),
         ...this.runtime.tasks
           .list()
           .filter((t) => t.scope === "session")
@@ -206,6 +210,7 @@ export class PluginService {
     event: import("@modera/contracts").SessionDeletedEvent,
     signal: AbortSignal,
   ) {
+    this.processCommands?.cleanupSession(owner, event.sessionId);
     for (const task of this.runtime.tasks.list())
       if (
         task.owner === owner &&
@@ -975,6 +980,27 @@ export class PluginService {
       [
         {
           context: (entry) => ({
+            commands: backendCommandClient({
+              owner: entry.source.manifest.id,
+              activation: entry.controller!.signal,
+              registry: this.runtime.commands,
+              current: () => this.toolRegistry.currentContext(),
+              scope: (projectId) =>
+                this.runtime.scopeSignal(entry.source.manifest.id, projectId),
+              account: () => this.publicCapabilities.accountSignal,
+              bindOperation: (id, signal) =>
+                this.processCommands?.bindOperation(id, signal),
+            }),
+            processPort: ((activation) => (context, processId) => {
+              activation.throwIfAborted();
+              if (!this.processCommands)
+                throw new Error("Process host unavailable");
+              return this.processCommands.port(
+                entry.source.manifest.id,
+                processId,
+                context,
+              );
+            })(entry.controller!.signal),
             public: (context) => {
               const window = BrowserWindow.getFocusedWindow() ?? undefined;
               const source = this.publicSource(
@@ -1105,6 +1131,25 @@ export class PluginService {
     );
     await this.fileCommands.initialize();
     this.fileCommands.register(this.runtime);
+    this.processCommands = new ProcessCommandService(
+      this.runtime,
+      () => this.publicCapabilities.accountSignal,
+      undefined,
+      async (context) => {
+        const project = this.options
+          .projects?.()
+          .find((p) => p.id === context.projectId);
+        if (!project) return false;
+        const path =
+          context.sessionId && this.options.configurationWorkspace
+            ? await this.options
+                .configurationWorkspace(project.id, context.sessionId)
+                .catch(() => undefined)
+            : project.path;
+        return !!path && path === context.workspacePath;
+      },
+    );
+    this.processCommands.register();
     await this.config.initialize();
     await this.grants.initialize();
     this.prefs = await readJson(this.file, { installed: [] });
@@ -1754,6 +1799,17 @@ export class PluginService {
         }
         if (path !== task.binding.workspacePath)
           this.runtime.tasks.invalidate(task.id);
+      }
+      for (const binding of this.processCommands?.bindings() ?? []) {
+        const project = projects.find((p) => p.id === binding.projectId);
+        const path =
+          project && binding.sessionId && this.options.configurationWorkspace
+            ? await this.options
+                .configurationWorkspace(project.id, binding.sessionId)
+                .catch(() => undefined)
+            : project?.path;
+        if (!path || path !== binding.workspacePath)
+          this.processCommands?.invalidate(binding.id);
       }
     }
     const next = new Map<string | null, ResolvedComposition>();

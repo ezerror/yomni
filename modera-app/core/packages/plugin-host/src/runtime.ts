@@ -730,6 +730,13 @@ export class PluginRuntime {
               this.changed({ owner: id, ...(sessionId ? { sessionId } : {}) });
           },
           runBackground: (context, task) => {
+            const parent = this.commands.currentContext();
+            const callers = parent
+              ? (this.commands.authority(parent)?.callers ?? [])
+              : [];
+            const inherited = [...new Set(callers)].map((owner) =>
+              this.scopeSignal(owner, context.projectId),
+            );
             this.startTask({
               owner: id,
               title: context.label || entry.source.manifest.name,
@@ -739,9 +746,14 @@ export class PluginRuntime {
                 workspacePath: context.workspacePath,
               },
               scope: context.sessionId ? "session" : "project",
-              signal: controller.signal,
+              signal: AbortSignal.any([controller.signal, ...inherited]),
               run: async ({ signal }) => {
-                await task(signal);
+                await this.withToolContext({ ...context, signal }, () =>
+                  this.commands.withBackgroundContext(
+                    { ...context, signal },
+                    () => task(signal),
+                  ),
+                );
               },
             });
           },

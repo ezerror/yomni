@@ -1,6 +1,9 @@
 import type { PluginManifest } from "./plugins";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "plugin.process.commands": 1,
+  "context.commands": 1,
+  "context.processPort": 1,
   "context.notification": 1,
   "pal.toast.show": 1,
   "pal.message.show": 1,
@@ -137,6 +140,12 @@ export function requiredHostCapabilities(
   manifest: PluginManifest,
 ): Record<string, number> {
   const result: Record<string, number> = { "plugin.api": manifest.apiVersion };
+  if (
+    manifest.declarations?.consumes?.commands?.some((c) =>
+      c.id.startsWith("process."),
+    )
+  )
+    result["plugin.process.commands"] = 1;
   for (const capability of manifest.declarations?.consumes?.host ?? []) {
     result[capability.id === "pal.tasks" ? "pal.tasks" : "pal.interactions"] =
       1;
@@ -236,6 +245,10 @@ export const HOST_CAPABILITY_TYPES: Readonly<
 export const HOST_CAPABILITY_RELEASES: Readonly<
   Record<string, Readonly<Record<number, string | null>>>
 > = {
+  "frontend.terminal.lifecycle": { "1": null },
+  "plugin.process.commands": { "1": null },
+  "context.commands": { "1": null },
+  "context.processPort": { "1": null },
   "plugin.declarations": { "1": null },
   "plugin.files.commands": { "1": null, "2": null },
   "plugin.commands.callable": { "1": null },

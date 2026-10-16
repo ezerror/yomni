@@ -415,6 +415,8 @@ export interface PluginCommandContribution {
 
 /** Created by the host from a validated surface, never from command arguments. */
 export interface PluginCommandExecution {
+  /** Host resource handlers only: commit/rollback after final result admission. */
+  onResult?(listener: (accepted: boolean) => void): void;
   readonly task?: import("./public-tasks").TaskContext;
   /** Host-derived, never obtained from command input. */
   readonly callers?: readonly string[];
@@ -541,6 +543,15 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  /** Bound to the invoking tool/UI operation; uses the shared command dispatcher. */
+  commands?(context: ToolContext): {
+    execute(id: string, input: unknown): Promise<unknown>;
+  };
+  /** Native PTY transport for a process already created through process.start. */
+  processPort?(
+    context: ToolContext,
+    processId: string,
+  ): import("./terminal").PluginTerminalPort;
   /** Bind public capabilities to one operation; the host derives owner and lifetime. */
   public?(
     context: ToolContext,

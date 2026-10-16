@@ -1,0 +1,487 @@
+import { randomUUID } from "node:crypto";
+import {
+  PROCESS_COMMAND_DEFINITIONS,
+  PROCESS_PERMISSION_DEFINITIONS,
+  type PluginCommandExecution,
+  type ProcessSnapshot,
+  type ProcessReadResult,
+  type ToolContext,
+  type PluginTerminalPort,
+} from "@modera/contracts";
+import type { PluginRuntime } from "@modera/plugin-host";
+import { realpath, stat } from "@modera/plugin-sdk/workspace-fs";
+import {
+  relative,
+  isAbsolute,
+  isRemotePath,
+  resolve,
+} from "@modera/plugin-sdk/workspace-path";
+import {
+  startProcess,
+  type ProcessHandle,
+  type ProcessStart,
+} from "./process-adapter";
+
+interface Resource {
+  id: string;
+  owner: string;
+  callers: readonly string[];
+  context: ToolContext;
+  scope: "session" | "project";
+  lifetime: AbortSignal;
+  mode: "pipe" | "pty";
+  cwd: string;
+  executable: string;
+  status: ProcessSnapshot["status"];
+  handle?: ProcessHandle;
+  chunks: { stream: "stdout" | "stderr" | "pty"; data: string }[];
+  base: number;
+  end: number;
+  exit?: ProcessSnapshot["exit"];
+  finishedAt?: number;
+  listeners: Set<() => void>;
+  streams: Set<{
+    output(data: string, offset: number): void;
+    exit(code: number): void;
+  }>;
+  cleanup(): void;
+  operationCleanup?: () => void;
+}
+/** A resource ledger, not a second task scheduler or command dispatcher. */
+export class ProcessCommandService {
+  private readonly resources = new Map<string, Resource>();
+  constructor(
+    private readonly runtime: PluginRuntime,
+    private readonly accountSignal: () => AbortSignal,
+    private readonly start = startProcess,
+    private readonly bindingValid: (
+      context: ToolContext,
+    ) => Promise<boolean> = async () => true,
+  ) {}
+  register(): void {
+    this.runtime.permissions.define("process", PROCESS_PERMISSION_DEFINITIONS);
+    this.runtime.commands.register(
+      "process",
+      PROCESS_COMMAND_DEFINITIONS.map((definition) => ({
+        ...definition,
+        run: (input, execution) =>
+          this.execute(
+            definition.id,
+            input as Record<string, unknown>,
+            execution,
+          ),
+      })),
+      new AbortController().signal,
+      true,
+    );
+  }
+  private notify(item: Resource): void {
+    for (const listener of [...item.listeners]) listener();
+  }
+  private snapshot(item: Resource): ProcessSnapshot {
+    return {
+      processId: item.id,
+      mode: item.mode,
+      status: item.status,
+      pid: item.handle?.pid,
+      cwd: item.cwd,
+      binding: {
+        projectId: item.context.projectId,
+        ...(item.scope === "session"
+          ? { sessionId: item.context.sessionId }
+          : {}),
+      },
+      baseCursor: item.base,
+      nextCursor: item.end,
+      ...(item.exit ? { exit: item.exit } : {}),
+    };
+  }
+  private assert(
+    item: Resource,
+    context: ToolContext,
+    callers: readonly string[],
+  ): void {
+    context.signal.throwIfAborted();
+    item.lifetime.throwIfAborted();
+    if (
+      this.resources.get(item.id) !== item ||
+      item.owner !== callers.at(-1) ||
+      callers.some((owner) => !item.callers.includes(owner)) ||
+      item.context.projectId !== context.projectId ||
+      item.context.workspacePath !== context.workspacePath ||
+      (item.scope === "session" && item.context.sessionId !== context.sessionId)
+    )
+      throw new Error("Process unavailable");
+  }
+  private stop(item: Resource, reason: string): void {
+    if (item.status !== "running") return;
+    item.status = "stopping";
+    item.exit = { code: null, reason };
+    try {
+      item.handle?.stop();
+    } catch (error) {
+      console.error("[ProcessCommandService] stop failed", item.id, error);
+    } finally {
+      this.notify(item);
+    }
+  }
+  private revoke(item: Resource): void {
+    try {
+      this.stop(item, "revoked");
+    } finally {
+      this.resources.delete(item.id);
+      item.cleanup();
+      this.notify(item);
+      for (const stream of item.streams) stream.exit(-1);
+      item.streams.clear();
+    }
+  }
+  private prune(): void {
+    const completed = [...this.resources.values()]
+      .filter((r) => r.status === "exited")
+      .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+    const counts = new Map<string, number>();
+    for (const item of completed) {
+      const count = (counts.get(item.owner) ?? 0) + 1;
+      counts.set(item.owner, count);
+      if (count > 100 || Date.now() - (item.finishedAt ?? 0) > 1800000) {
+        item.cleanup();
+        this.resources.delete(item.id);
+      }
+    }
+  }
+  private async create(
+    input: ProcessStart,
+    execution: PluginCommandExecution,
+  ): Promise<ProcessSnapshot> {
+    const context = execution.context,
+      callers = execution.callers ?? [],
+      owner = callers.at(-1);
+    if (!owner || !context.projectId || !context.workspacePath)
+      throw new Error("Process requires a bound project workspace");
+    const scope = input.scope ?? (context.sessionId ? "session" : "project");
+    if (scope === "session" && !context.sessionId)
+      throw new Error("Process requires a bound session");
+    if (!(await this.bindingValid(context)))
+      throw new Error("Process workspace binding changed");
+    const lifetime = AbortSignal.any([
+      this.accountSignal(),
+      ...[...new Set(callers)].map((id) =>
+        this.runtime.scopeSignal(id, context.projectId),
+      ),
+    ]);
+    context.signal.throwIfAborted();
+    lifetime.throwIfAborted();
+    const root = await realpath(context.workspacePath);
+    const cwd = await realpath(
+      isAbsolute(input.cwd) || isRemotePath(input.cwd)
+        ? input.cwd
+        : resolve(root, input.cwd),
+    );
+    const delta = relative(root, cwd);
+    if (
+      isRemotePath(root) !== isRemotePath(cwd) ||
+      isAbsolute(delta) ||
+      delta === ".." ||
+      /^\.\.[/\\]/.test(delta) ||
+      !(await stat(cwd)).isDirectory()
+    )
+      throw new Error(
+        "Process execution outside the bound workspace is not authorized",
+      );
+    context.signal.throwIfAborted();
+    lifetime.throwIfAborted();
+    this.prune();
+    const active = [...this.resources.values()].filter(
+      (r) => r.status !== "exited",
+    );
+    if (
+      active.length >= 128 ||
+      active.filter((r) => r.owner === owner).length >= 32
+    )
+      throw new Error("Process capacity exceeded");
+    const item: Resource = {
+      id: randomUUID(),
+      owner,
+      callers: [...callers],
+      context: { ...context },
+      scope,
+      lifetime,
+      mode: input.mode,
+      cwd,
+      executable: input.executable,
+      status: "running",
+      chunks: [],
+      base: 0,
+      end: 0,
+      listeners: new Set(),
+      streams: new Set(),
+      cleanup: () => {},
+    };
+    // Reserve before awaiting an asynchronous SSH start; late handles are rolled back.
+    this.resources.set(item.id, item);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const revoked = () => this.revoke(item);
+    const abandoned = () => this.revoke(item);
+    lifetime.addEventListener("abort", revoked, { once: true });
+    context.signal.addEventListener("abort", abandoned, { once: true });
+    item.cleanup = () => {
+      clearTimeout(timeout);
+      lifetime.removeEventListener("abort", revoked);
+      context.signal.removeEventListener("abort", abandoned);
+      item.operationCleanup?.();
+    };
+    execution.onResult?.((accepted) => {
+      if (accepted) context.signal.removeEventListener("abort", abandoned);
+      else this.revoke(item);
+    });
+    try {
+      item.handle = await this.start(
+        { ...input, cwd },
+        {
+          output: (stream, data) => {
+            if (this.resources.get(item.id) !== item || lifetime.aborted)
+              return;
+            const offset = item.end;
+            item.end += data.length;
+            item.chunks.push({ stream, data });
+            const excess =
+              item.end - item.base - (item.mode === "pty" ? 1000000 : 65536);
+            let remove = Math.max(0, excess);
+            while (remove > 0 && item.chunks.length) {
+              const chunk = item.chunks[0]!,
+                count = Math.min(remove, chunk.data.length);
+              chunk.data = chunk.data.slice(count);
+              item.base += count;
+              remove -= count;
+              if (!chunk.data) item.chunks.shift();
+            }
+            for (const listener of item.streams) listener.output(data, offset);
+            this.notify(item);
+          },
+          exit: (code, signal) => {
+            if (this.resources.get(item.id) !== item) return;
+            item.status = "exited";
+            item.finishedAt = Date.now();
+            clearTimeout(timeout);
+            item.operationCleanup?.();
+            item.exit = { ...item.exit, code, ...(signal ? { signal } : {}) };
+            for (const listener of item.streams) listener.exit(code ?? -1);
+            this.notify(item);
+          },
+        },
+      );
+      context.signal.throwIfAborted();
+      lifetime.throwIfAborted();
+      if (!(await this.bindingValid(context)))
+        throw new Error("Process workspace binding changed");
+      context.signal.throwIfAborted();
+      lifetime.throwIfAborted();
+      if (this.resources.get(item.id) !== item)
+        throw new Error("Process creation revoked");
+      if (!execution.onResult)
+        context.signal.removeEventListener("abort", abandoned);
+      if (input.timeoutMs && item.status === "running") {
+        timeout = setTimeout(() => this.stop(item, "timeout"), input.timeoutMs);
+        timeout.unref();
+      }
+      return this.snapshot(item);
+    } catch (error) {
+      try {
+        item.handle?.stop();
+      } finally {
+        item.status = "stopping";
+        this.resources.delete(item.id);
+        item.cleanup();
+      }
+      throw error;
+    }
+  }
+  private async execute(
+    id: string,
+    input: Record<string, unknown>,
+    execution: PluginCommandExecution,
+  ): Promise<unknown> {
+    if (id === "process.start")
+      return this.create(input as unknown as ProcessStart, execution);
+    const callers = execution.callers ?? [],
+      context = execution.context;
+    if (!callers.length)
+      throw new Error("Process command requires a host-bound caller");
+    context.signal.throwIfAborted();
+    this.prune();
+    if (!(await this.bindingValid(context)))
+      throw new Error("Process workspace binding changed");
+    context.signal.throwIfAborted();
+    if (id === "process.list")
+      return [...this.resources.values()]
+        .filter((item) => {
+          try {
+            this.assert(item, context, callers);
+            return true;
+          } catch {
+            return false;
+          }
+        })
+        .map((item) => this.snapshot(item));
+    const item = this.resources.get(String(input.processId));
+    if (!item) throw new Error("Process unavailable");
+    this.assert(item, context, callers);
+    if (id === "process.read") {
+      const cursor = Number(input.cursor ?? 0),
+        max = Number(input.maxChars ?? 32768);
+      if (cursor >= item.end && item.status !== "exited" && input.waitMs)
+        await new Promise<void>((resolveWait, reject) => {
+          const signal = AbortSignal.any([context.signal, item.lifetime]);
+          const done = () => {
+            clearTimeout(timer);
+            item.listeners.delete(wake);
+            signal.removeEventListener("abort", abort);
+          };
+          const wake = () => {
+            done();
+            resolveWait();
+          };
+          const abort = () => {
+            done();
+            reject(signal.reason);
+          };
+          const timer = setTimeout(wake, Number(input.waitMs));
+          item.listeners.add(wake);
+          signal.addEventListener("abort", abort, { once: true });
+          if (signal.aborted) abort();
+        });
+      this.assert(item, context, callers);
+      if (!(await this.bindingValid(context))) {
+        this.revoke(item);
+        throw new Error("Process workspace binding changed");
+      }
+      this.assert(item, context, callers);
+      let skip = Math.max(0, cursor - item.base),
+        remaining = max;
+      const chunks: ProcessReadResult["chunks"] = [];
+      for (const chunk of item.chunks) {
+        if (skip >= chunk.data.length) {
+          skip -= chunk.data.length;
+          continue;
+        }
+        const data = chunk.data.slice(skip, skip + remaining);
+        skip = 0;
+        remaining -= data.length;
+        if (data) chunks.push({ stream: chunk.stream, data });
+        if (!remaining) break;
+      }
+      const nextCursor = Math.max(cursor, item.base) + max - remaining;
+      return {
+        ...this.snapshot(item),
+        nextCursor,
+        lostOutput: cursor < item.base,
+        chunks,
+        hasMore: nextCursor < item.end,
+      } satisfies ProcessReadResult;
+    }
+    if (id === "process.stop") {
+      this.stop(item, execution.originRequest?.toolCallId ? "agent" : "user");
+      return this.snapshot(item);
+    }
+    if (item.status !== "running" || !item.handle)
+      throw new Error("Process has exited");
+    if (id === "process.write") {
+      item.handle.write(String(input.data));
+      return { accepted: true };
+    }
+    item.handle.resize(Number(input.cols), Number(input.rows));
+    return { cols: input.cols, rows: input.rows };
+  }
+  /** Native PTY stream adapter. Cleanup remains valid after request cancellation/revocation. */
+  port(
+    owner: string,
+    processId: string,
+    context: ToolContext,
+  ): PluginTerminalPort {
+    const item = this.resources.get(processId);
+    if (!item || item.mode !== "pty") throw new Error("PTY unavailable");
+    const assert = () =>
+      this.assert(item, { ...context, signal: item.lifetime }, [owner]);
+    assert();
+    const writable = () => {
+      assert();
+      const current = this.runtime.commands.currentContext();
+      const authority = current && this.runtime.commands.authority(current);
+      if (
+        authority?.readOnly ||
+        (authority?.permissionBudget &&
+          !authority.permissionBudget.includes("process.spawn"))
+      )
+        throw new Error("Native process write exceeds command authority");
+    };
+    return {
+      snapshot: () => {
+        assert();
+        return {
+          id: item.id,
+          shell: item.executable,
+          cwd: item.cwd,
+          raw: item.chunks.map((c) => c.data).join(""),
+          baseOffset: item.base,
+          nextCursor: item.end,
+          alive: item.status === "running",
+          exitCode: item.exit?.code ?? null,
+        };
+      },
+      write: (data) => {
+        writable();
+        item.handle!.write(data);
+      },
+      resize: (cols, rows) => {
+        writable();
+        item.handle!.resize(cols, rows);
+      },
+      close: () => this.revoke(item),
+      subscribe: (output, exit) => {
+        assert();
+        const listener = {
+          output: (data: string, offset: number) =>
+            output({ id: item.id, data, offset }),
+          exit: (exitCode: number) => exit({ id: item.id, exitCode }),
+        };
+        item.streams.add(listener);
+        return () => {
+          item.streams.delete(listener);
+        };
+      },
+    };
+  }
+  cleanupSession(owner: string, sessionId: string): void {
+    for (const item of [...this.resources.values()])
+      if (
+        item.owner === owner &&
+        item.scope === "session" &&
+        item.context.sessionId === sessionId
+      )
+        this.revoke(item);
+  }
+  bindings() {
+    return [...this.resources.values()].map((r) => ({
+      id: r.id,
+      ...r.context,
+    }));
+  }
+  owners() {
+    return [...new Set([...this.resources.values()].map((r) => r.owner))];
+  }
+  bindOperation(id: string, signal: AbortSignal): void {
+    const item = this.resources.get(id);
+    if (!item || item.status === "exited") return;
+    const cancelled = () => this.revoke(item);
+    signal.addEventListener("abort", cancelled, { once: true });
+    item.operationCleanup?.();
+    item.operationCleanup = () =>
+      signal.removeEventListener("abort", cancelled);
+    if (signal.aborted) cancelled();
+  }
+  invalidate(id: string) {
+    const item = this.resources.get(id);
+    if (item) this.revoke(item);
+  }
+}

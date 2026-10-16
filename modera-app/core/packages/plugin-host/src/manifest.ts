@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { declarationsSchema } from "./declarations-schema";
-import { FILE_COMMAND_DEFINITIONS } from "@modera/contracts";
+import {
+  FILE_COMMAND_DEFINITIONS,
+  PROCESS_COMMAND_DEFINITIONS,
+} from "@modera/contracts";
 import { configSchema } from "./config";
 import { serviceOwner } from "./service-registry";
 import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
@@ -354,7 +357,8 @@ const manifestSchema = z.object({
     .max(120)
     .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
     .refine(
-      (id) => id !== "host" && !id.startsWith("host."),
+      (id) =>
+        !["host", "fs", "process"].includes(id) && !id.startsWith("host."),
       "Host namespace is reserved",
     )
     .refine((id) => !["constructor", "prototype"].includes(id)),
@@ -462,8 +466,9 @@ export function parsePluginManifest(input: unknown): PluginManifest {
         throw new Error("Unknown declared permission: " + permission);
     const external = (parsed.declarations.consumes?.commands ?? []).flatMap(
       (c) =>
-        FILE_COMMAND_DEFINITIONS.find((d) => d.id === c.id)
-          ?.requiredPermissions ?? [],
+        [...FILE_COMMAND_DEFINITIONS, ...PROCESS_COMMAND_DEFINITIONS].find(
+          (d) => d.id === c.id,
+        )?.requiredPermissions ?? [],
     );
     const categories: NonNullable<PluginManifest["contributions"]>[number][] =
       [];

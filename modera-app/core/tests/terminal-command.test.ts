@@ -1,4 +1,6 @@
+import { processCommandFixture } from "./process-command-fixture";
 import { it, expect, vi } from "vitest";
+vi.mock("node-pty", () => ({ spawn: vi.fn() }));
 import { builtPlugin } from "./built-plugin";
 import { CommandRegistry } from "../packages/plugin-host/src/command-registry";
 import { installRemoteWorkspaceTransport } from "../packages/plugin-sdk/src/workspace-transport";
@@ -26,18 +28,17 @@ it("dispatches registered public terminal commands across plugins with scoped ow
     }),
   });
   try {
+    const processHost = processCommandFixture(lifetime.signal);
     const plugin = await builtPlugin("terminal");
     const contributions = await plugin.module.activate({
+      ...processHost.api,
       pluginId: "pal.terminal",
       storagePath: "storage",
       signal: lifetime.signal,
       panels: { open: async () => {}, close: async () => {} },
       scopeSignal: () => lifetime.signal,
     } as never);
-    const registry = new CommandRegistry(
-      () => true,
-      () => ["process.spawn"],
-    );
+    const registry = processHost.registry;
     registry.register(
       "pal.terminal",
       contributions!.commands!,
@@ -108,8 +109,10 @@ it("panel action transport accepts schema-sized escaped input while commands rej
     }),
   });
   try {
+    const processHost = processCommandFixture(lifetime.signal);
     const plugin = await builtPlugin("terminal");
     const contributions = await plugin.module.activate({
+      ...processHost.api,
       pluginId: "pal.terminal",
       resourcePath: plugin.resourcePath,
       storagePath: "storage",
@@ -120,10 +123,7 @@ it("panel action transport accepts schema-sized escaped input while commands rej
     const panel = contributions!.ui!.find(
       (item) => item.id === "pal.terminal.panel",
     )!;
-    const commands = new CommandRegistry(
-      () => true,
-      () => ["process.spawn"],
-    );
+    const commands = processHost.registry;
     commands.register(
       "pal.terminal",
       contributions!.commands!,

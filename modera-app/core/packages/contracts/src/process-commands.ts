@@ -1,0 +1,96 @@
+import type {
+  PluginCommandDeclaration,
+  PluginPermissionDefinition,
+} from "./plugin-declarations";
+
+export interface ProcessSnapshot {
+  processId: string;
+  mode: "pipe" | "pty";
+  status: "running" | "stopping" | "exited";
+  pid?: number | undefined;
+  cwd: string;
+  binding: { projectId?: string | undefined; sessionId?: string | undefined };
+  baseCursor: number;
+  nextCursor: number;
+  exit?: { code: number | null; signal?: string; reason?: string };
+}
+export interface ProcessReadResult extends ProcessSnapshot {
+  lostOutput: boolean;
+  chunks: { stream: "stdout" | "stderr" | "pty"; data: string }[];
+  hasMore: boolean;
+}
+export const PROCESS_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
+  [
+    {
+      id: "process.spawn",
+      title: "运行进程",
+      scope: "project",
+      description: "以当前系统用户权限执行程序；工作目录不构成文件系统沙箱",
+    },
+  ];
+const id = { type: "string", minLength: 1, maxLength: 100 };
+const integer = (minimum: number, maximum: number) => ({
+  type: "integer",
+  minimum,
+  maximum,
+});
+export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
+  [
+    {
+      name: "start",
+      required: ["mode", "executable", "cwd"],
+      properties: {
+        mode: { enum: ["pipe", "pty"] },
+        executable: { type: "string", minLength: 1, maxLength: 4096 },
+        args: {
+          type: "array",
+          maxItems: 256,
+          items: { type: "string", maxLength: 262144 },
+        },
+        cwd: { type: "string", minLength: 1, maxLength: 4096 },
+        scope: { enum: ["session", "project"] },
+        stdin: { type: "boolean" },
+        timeoutMs: integer(1, 1800000),
+        cols: integer(2, 500),
+        rows: integer(1, 300),
+      },
+    },
+    {
+      name: "read",
+      required: ["processId"],
+      properties: {
+        processId: id,
+        cursor: integer(0, Number.MAX_SAFE_INTEGER),
+        maxChars: integer(1, 65536),
+        waitMs: integer(0, 1000),
+      },
+    },
+    {
+      name: "write",
+      required: ["processId", "data"],
+      properties: { processId: id, data: { type: "string", maxLength: 65536 } },
+    },
+    {
+      name: "resize",
+      required: ["processId", "cols", "rows"],
+      properties: {
+        processId: id,
+        cols: integer(2, 500),
+        rows: integer(1, 300),
+      },
+    },
+    { name: "stop", required: ["processId"], properties: { processId: id } },
+    { name: "list", required: [], properties: {} },
+  ].map(({ name, required, properties }) => ({
+    id: `process.${name}`,
+    title: `进程：${name}`,
+    visibility: "public",
+    readOnly: ["read", "list"].includes(name),
+    requiredPermissions: ["process.spawn"],
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required,
+      properties,
+    },
+  }));

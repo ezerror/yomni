@@ -67,9 +67,10 @@ export class CommandRegistry {
     signal: AbortSignal,
     host = false,
   ): () => void {
-    if (host && owner !== "fs") throw new Error("Unknown host command owner");
-    if (owner === "fs" && !host)
-      throw new Error("File command namespace is reserved");
+    if (host && !["fs", "process"].includes(owner))
+      throw new Error("Unknown host command owner");
+    if (["fs", "process"].includes(owner) && !host)
+      throw new Error("Host command namespace is reserved");
     if (owner === "host" || owner.startsWith("host."))
       throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
@@ -217,6 +218,12 @@ export class CommandRegistry {
 
   authority(context: ToolContext): CommandAuthority | undefined {
     return this.dispatcher.authority(context);
+  }
+  currentContext(): ToolContext | undefined {
+    return this.dispatcher.currentContext();
+  }
+  withBackgroundContext<T>(context: ToolContext, operation: () => T): T {
+    return this.dispatcher.withBackgroundContext(context, operation);
   }
   admitTask(
     owner: string,
