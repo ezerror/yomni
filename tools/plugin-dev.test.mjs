@@ -10,7 +10,27 @@ import {
   resolveAllDevelopmentPlugins,
   isPluginSourceChange,
   runPluginTasks,
+  parsePluginConcurrency,
 } from "./plugin-dev.mjs";
+
+test("plugin concurrency accepts an explicit positive limit", () => {
+  assert.deepEqual(
+    parsePluginConcurrency(["--concurrency", "2", "--dry-run"], ""),
+    {
+      args: ["--dry-run"],
+      concurrency: 2,
+    },
+  );
+  assert.deepEqual(parsePluginConcurrency(["--concurrency=8"], ""), {
+    args: [],
+    concurrency: 8,
+  });
+  for (const value of ["0", "-1", "1.5", "65", "abc"])
+    assert.throws(
+      () => parsePluginConcurrency([`--concurrency=${value}`], ""),
+      /integer from 1 to 64/,
+    );
+});
 
 test("plugin tasks run concurrently with a fixed limit", async () => {
   let active = 0;
