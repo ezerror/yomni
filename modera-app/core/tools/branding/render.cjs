@@ -12,6 +12,10 @@ app.on("window-all-closed", () => {});
 app.whenReady().then(async () => {
   try {
     const svg = await readFile(resolve(assets, "modera-source.svg"), "utf8");
+    const darkSvg = await readFile(
+      resolve(assets, "modera-source-dark.svg"),
+      "utf8",
+    );
     const window = new BrowserWindow({ show: false });
     let source;
     let darkSource;
@@ -30,20 +34,17 @@ app.whenReady().then(async () => {
         return nativeImage.createFromDataURL(data);
       };
       source = await rasterize(svg);
-      // AnyPal uses the same orange artwork on light and dark system surfaces.
-      darkSource = source;
+      darkSource = await rasterize(darkSvg);
     } finally {
       window.destroy();
     }
     if (source.isEmpty()) throw new Error("Cannot decode Modera icon source");
-    // Reject opaque backgrounds before they reach taskbar and in-app icons.
+    // Preserve transparent corners outside the rounded application icon.
     const bitmap = source.toBitmap();
     const { width, height } = source.getSize();
     const corners = [0, width - 1, width * (height - 1), width * height - 1];
     if (corners.some((pixel) => bitmap[pixel * 4 + 3] !== 0)) {
-      throw new Error(
-        "Modera icon must have transparent corners, not a background plate",
-      );
+      throw new Error("Modera icon must have transparent rounded corners");
     }
     await writeFile(resolve(assets, "modera-source.png"), source.toPNG());
     const png = source

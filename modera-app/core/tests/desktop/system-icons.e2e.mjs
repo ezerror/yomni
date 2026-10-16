@@ -59,8 +59,8 @@ try {
         ),
       ];
       return {
-        symbol: pixel(190 / 380, 60 / 380),
-        cutout: pixel(202 / 380, 171 / 380),
+        symbol: pixel(256 / 512, 120 / 512),
+        background: pixel(256 / 512, 32 / 512),
         corner: pixel(0, 0),
       };
     };
@@ -92,15 +92,21 @@ try {
   for (const kind of ["tray", "window"]) {
     const frames = result.filter((frame) => frame.kind === kind);
     expect(frames).toHaveLength(3);
-    for (const frame of frames) {
-      // Electron resizing may round premultiplied channels by one.
-      [46, 84, 255, 255].forEach((value, index) => {
-        expect(Math.abs(frame.symbol[index] - value)).toBeLessThanOrEqual(1);
-      });
-      // The tray downscales to 16px; filtering can bleed into the small cutout.
-      expect(frame.cutout[3]).toBeLessThanOrEqual(8);
+    const orange = [46, 84, 255, 255];
+    const cream = [240, 249, 255, 255];
+    frames.forEach((frame, index) => {
+      const dark = index === 1;
+      for (const [actual, expected] of [
+        [frame.symbol, dark ? cream : orange],
+        [frame.background, dark ? orange : cream],
+      ]) {
+        expected.forEach((value, channel) => {
+          // Small tray images blend nearby colors during downsampling.
+          expect(Math.abs(actual[channel] - value)).toBeLessThanOrEqual(8);
+        });
+      }
       expect(frame.corner[3]).toBe(0);
-    }
+    });
   }
   console.log(
     "Real Electron tray/window icon updates passed with injected light/dark/light system-theme events.",
