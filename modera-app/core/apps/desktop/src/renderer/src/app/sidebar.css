@@ -268,7 +268,14 @@
 }
 .mu-chat-app .app-sidebar .project-picker {
   flex: none;
+  min-width: 0;
   margin: 12px 0 0;
+}
+.app-sidebar .project-picker .mu-animated-sidebar-group-items {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-sidebar .project-picker .project-list {
+  min-width: 0;
 }
 .app-sidebar .conversation-list-heading h2,
 .app-sidebar .mu-animated-sidebar-group-label {
