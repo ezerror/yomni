@@ -16,6 +16,7 @@ describe("review rendered preview", () => {
         },
         split: false,
         t: reviewTranslator("zh-CN"),
+        copyCode: async () => {},
       }),
     );
     expect(result).toContain("<h1>Title</h1>");
@@ -31,6 +32,7 @@ describe("review rendered preview", () => {
         file: { path: "test.markdown", status: "deleted", before: "# Deleted" },
         split: false,
         t: reviewTranslator("zh-CN"),
+        copyCode: async () => {},
       }),
     );
     expect(result).toContain("<h1>Deleted</h1>");
@@ -47,6 +49,7 @@ describe("review rendered preview", () => {
         },
         split: true,
         t: reviewTranslator("en"),
+        copyCode: async () => {},
       }),
     );
     expect(result.match(/<iframe/g)).toHaveLength(2);
@@ -54,5 +57,23 @@ describe("review rendered preview", () => {
     expect(result).toContain("default-src &#x27;none&#x27;");
     expect(supportsPreview("README.MD")).toBe(true);
     expect(supportsPreview("test.js")).toBe(false);
+  });
+  it("shares math, syntax highlighting, and code/table presentation with chat", () => {
+    const result = renderToStaticMarkup(
+      createElement(RenderedPreview, {
+        file: {
+          path: "test.md",
+          status: "added",
+          after: "$$x^2$$\n\n```js\nconst answer = 42;\n```\n\n| A |\n| - |\n| B |",
+        },
+        split: false,
+        t: reviewTranslator("en"),
+        copyCode: async () => {},
+      }),
+    );
+    expect(result).toContain("katex");
+    expect(result).toContain("hljs-keyword");
+    expect(result).toContain('class="markdown-code"');
+    expect(result).toContain('class="markdown-table-scroll"');
   });
 });

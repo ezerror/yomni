@@ -9,10 +9,14 @@ function Content({
   path,
   text,
   label,
+  copyCode,
+  labels,
 }: {
   path: string;
   text: string;
   label: string;
+  copyCode: (source: string) => Promise<void>;
+  labels: { copy: string; copied: string; copyFailed: string; diagramSource: string };
 }) {
   if (/\.html?$/i.test(path))
     return (
@@ -26,6 +30,8 @@ function Content({
   return (
     <article className="review-markdown" aria-label={label}>
       <MarkdownView
+        copyCode={copyCode}
+        codeLabels={labels}
         components={{
           a: ({ children }) => (
             <span className="review-preview-link">{children}</span>
@@ -42,13 +48,21 @@ export function RenderedPreview({
   file,
   split,
   t,
+  copyCode,
 }: {
   file: { path: string; before?: string; after?: string; status: string };
   split: boolean;
   t: Translate;
+  copyCode: (source: string) => Promise<void>;
 }) {
   const before = t("review.preview.before"),
     after = t("review.preview.after");
+  const labels = {
+    copy: t("review.preview.copyCode"),
+    copied: t("review.preview.copiedCode"),
+    copyFailed: t("review.preview.copyCodeFailed"),
+    diagramSource: t("review.preview.diagramSource"),
+  };
   return (
     <div className={`review-rendered${split ? " split" : ""}`}>
       {split && (
@@ -56,6 +70,8 @@ export function RenderedPreview({
           path={file.path}
           text={file.before ?? ""}
           label={before}
+          copyCode={copyCode}
+          labels={labels}
         />
       )}
       <Content
@@ -66,6 +82,8 @@ export function RenderedPreview({
             : (file.after ?? "")
         }
         label={!split && file.status === "deleted" ? before : after}
+        copyCode={copyCode}
+        labels={labels}
       />
     </div>
   );

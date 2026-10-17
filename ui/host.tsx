@@ -9,6 +9,8 @@ import tooltipCss from "@pal/ui/tooltip.css";
 import scrollbarCss from "@pal/ui/scroll-area.css";
 // @ts-expect-error Shared menu CSS is embedded into the panel ShadowRoot.
 import menuCss from "@pal/ui/menu.css";
+// @ts-expect-error Shared Markdown CSS is embedded into the panel ShadowRoot.
+import markdownCss from "@pal/ui/markdown.css";
 export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
   const colors = props.snapshot.theme?.colors;
   const variables = colors
@@ -20,6 +22,7 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
         {menuCss +
           scrollbarCss +
           tooltipCss +
+          markdownCss +
           css
             .replaceAll(":root", ":host")
             .replace(/html,\s*body,\s*#root/g, ":host, .review-root") +

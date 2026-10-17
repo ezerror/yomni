@@ -745,6 +745,7 @@ export default function App({
                             file={file}
                             split={fileSplit(file)}
                             t={t}
+                            copyCode={(source) => pal.commands.execute("clipboard.write", { text: source }).then(() => {})}
                           />
                         ) : (
                           <ReviewDiff
