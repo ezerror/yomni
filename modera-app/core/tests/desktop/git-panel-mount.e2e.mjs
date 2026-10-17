@@ -574,6 +574,31 @@ try {
     selected: many[0],
   });
   await expect(page.locator(".review-files")).toBeVisible();
+  const readsBeforeNavigation = await page.evaluate(
+    () =>
+      window.commandCalls.filter((call) => call.id === "pal.git.review.load")
+        .length,
+  );
+  await page
+    .locator(".review-files")
+    .getByRole("treeitem", { name: /second\.js/ })
+    .click();
+  await expect(
+    page.locator(".review-files").getByRole("treeitem", { name: /second\.js/ }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page
+    .locator(".review-files")
+    .getByRole("treeitem", { name: /first\.js/ })
+    .click();
+  assert.equal(
+    await page.evaluate(
+      () =>
+        window.commandCalls.filter((call) => call.id === "pal.git.review.load")
+          .length,
+    ),
+    readsBeforeNavigation,
+    "Navigating preloaded review files must not rerun the review command",
+  );
   await expect(page.locator(".review-search")).toHaveCSS("height", "30px");
   await expect(
     page.locator('.review-files [role="treeitem"]').first(),

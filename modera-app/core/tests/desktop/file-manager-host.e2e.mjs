@@ -343,8 +343,10 @@ try {
   await panel()
     .getByRole("treeitem", { name: "same.txt", exact: true })
     .click();
-  await expect(panel().locator(".cm-content")).toHaveText("A");
-  await panel().locator(".cm-content").click();
+  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
+    "A",
+  );
+  await panel().locator(".editor-host").getByRole("textbox").click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.insertText("edited A");
   await page
@@ -361,7 +363,9 @@ try {
   await panel()
     .getByRole("treeitem", { name: "same.txt", exact: true })
     .click();
-  await expect(panel().locator(".cm-content")).toHaveText("B");
+  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
+    "B",
+  );
   await page
     .locator(".project-row")
     .getByRole("button", { name: "项目 A", exact: true })
@@ -372,18 +376,22 @@ try {
     .filter({ hasText: "Saved A" })
     .first()
     .click();
-  await expect(panel().locator(".cm-content")).toHaveText("edited A");
+  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
+    "edited A",
+  );
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.send(
       "app:plugin-theme-request",
       "dark",
     ),
   );
-  await expect(panel().locator(".cm-editor")).toHaveCSS(
-    "background-color",
-    "rgb(40, 44, 52)",
+  await expect(panel().locator("main.shell")).toHaveAttribute(
+    "data-theme",
+    "dark",
   );
-  await expect(panel().locator(".cm-content")).toHaveText("edited A");
+  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
+    "edited A",
+  );
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.send(
       "app:plugin-theme-request",
@@ -481,23 +489,25 @@ try {
     .getByText(/用时.*秒/)
     .first()
     .click();
-  const directoryLink = page.getByText(join(data, "second"), { exact: true });
+  const directoryLink = page.getByRole("link", {
+    name: join(data, "second"),
+    exact: true,
+  });
   if (!(await directoryLink.isVisible())) {
     const group = page.locator(".tool-timeline > summary").first();
     if (await group.isVisible()) await group.click();
     if (!(await directoryLink.isVisible()))
-      await page
-        .locator(".mu-tool-execution-summary")
-        .first()
-        .evaluate((element) => element.click());
+      await page.locator(".mu-tool-execution-summary").first().click();
   }
-  await directoryLink.evaluate((element) => element.click());
+  await directoryLink.click();
   await expect(panel().getByText("second", { exact: true })).toBeVisible();
   await expect(panel().getByText("Error: Slot disposed")).toHaveCount(0);
   await panel()
     .getByRole("treeitem", { name: "same.txt", exact: true })
     .click();
-  await expect(panel().locator(".cm-content")).toHaveText("B");
+  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
+    "B",
+  );
   const isolated = await app.evaluate(
     ({ webContents }) =>
       webContents

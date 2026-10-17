@@ -3,6 +3,7 @@ import { FileTree, useFileTree } from "@pierre/trees/react";
 import {
   prepareFileTreeInput,
   type ContextMenuItem as FileTreeContextMenuItem,
+  type GitStatusEntry,
 } from "@pierre/trees";
 import { scrollbarShadowStyles } from "./scrollbar-shadow-styles.js";
 const treePath = (path: string) => path.replace(/\\/g, "/").replace(/\/$/, "");
@@ -20,7 +21,12 @@ export interface FileTreeViewProps {
   theme?: "light" | "dark";
   label?: string;
   initiallyOpen?: boolean;
-  onOpen(path: string): void;
+  flattenEmptyDirectories?: boolean;
+  gitStatus?: readonly GitStatusEntry[];
+  canMutate?: boolean;
+  onMove?(moves: readonly { from: string; to: string }[]): Promise<void>;
+  onError?(error: unknown): void;
+  onOpen(path: string): void | Promise<void>;
   onExpand?(path: string): void;
   onContextMenu?(
     item: FileTreeContextMenuItem,
@@ -30,6 +36,18 @@ export interface FileTreeViewProps {
 
 /** A presentation adapter only. Loading, commands and authorization stay with callers. */
 export function FileTreeView(props: FileTreeViewProps) {
+  const savedExpansion = useRef<readonly string[]>([]);
+  return (
+    <FileTreeModelView
+      key={String(!!props.flattenEmptyDirectories)}
+      {...props}
+      savedExpansion={savedExpansion}
+    />
+  );
+}
+function FileTreeModelView(
+  props: FileTreeViewProps & { savedExpansion: { current: readonly string[] } },
+) {
   const latest = useRef(props);
   latest.current = props;
   const byPath = useMemo(
@@ -39,6 +57,17 @@ export function FileTreeView(props: FileTreeViewProps) {
   const currentEntries = useRef(byPath);
   currentEntries.current = byPath;
   const syncing = useRef(false);
+  const opening = useRef<string | undefined>(undefined);
+  const mounted = useRef(true);
+  const restoreFrame = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (restoreFrame.current !== undefined)
+        cancelAnimationFrame(restoreFrame.current);
+    };
+  }, []);
   const restoreSelection = useRef(() => {});
   const expanded = useRef(new Set<string>());
   const preparedInput = useMemo(
@@ -49,18 +78,70 @@ export function FileTreeView(props: FileTreeViewProps) {
             ? `${treePath(entry.path)}/`
             : treePath(entry.path),
         ),
-        { flattenEmptyDirectories: false },
+        { flattenEmptyDirectories: props.flattenEmptyDirectories ?? false },
       ),
-    [props.entries],
+    [props.entries, props.flattenEmptyDirectories],
   );
+  const pendingMutation = useRef(false);
+  const resetAfterMutation = useRef(() => {});
+  const persistMove = async (
+    moves: readonly { from: string; to: string }[],
+  ) => {
+    if (pendingMutation.current) return;
+    pendingMutation.current = true;
+    resetAfterMutation.current();
+    try {
+      await latest.current.onMove?.(moves);
+    } catch (error) {
+      if (mounted.current) latest.current.onError?.(error);
+    } finally {
+      pendingMutation.current = false;
+      if (mounted.current) resetAfterMutation.current();
+    }
+  };
   const { model } = useFileTree({
     preparedInput,
     initialExpansion: props.initiallyOpen ? "open" : "closed",
-    flattenEmptyDirectories: false,
+    initialExpandedPaths: props.savedExpansion.current.length
+      ? props.savedExpansion.current
+      : undefined,
+    flattenEmptyDirectories: props.flattenEmptyDirectories ?? false,
     density: "default",
     search: false,
-    renaming: false,
-    dragAndDrop: false,
+    renaming: {
+      canRename: () =>
+        !!latest.current.onMove &&
+        !!latest.current.canMutate &&
+        !pendingMutation.current,
+      onRename: (event) => {
+        void persistMove([
+          {
+            from: treePath(event.sourcePath),
+            to: treePath(event.destinationPath),
+          },
+        ]);
+      },
+      onError: (error) => latest.current.onError?.(error),
+    },
+    dragAndDrop: {
+      canDrag: () =>
+        !!latest.current.onMove &&
+        !!latest.current.canMutate &&
+        !pendingMutation.current,
+      canDrop: () => !!latest.current.canMutate && !pendingMutation.current,
+      onDropComplete: (event) => {
+        const directory = treePath(event.target.directoryPath ?? "");
+        void persistMove(
+          event.draggedPaths.map((path) => ({
+            from: treePath(path),
+            to: [directory, treePath(path).split("/").at(-1)!]
+              .filter(Boolean)
+              .join("/"),
+          })),
+        );
+      },
+      onDropError: (error) => latest.current.onError?.(error),
+    },
     icons: { set: "complete", colored: true },
     unsafeCSS: scrollbarShadowStyles,
     onSelectionChange: (paths) => {
@@ -69,11 +150,26 @@ export function FileTreeView(props: FileTreeViewProps) {
       if (
         path &&
         currentEntries.current.has(path) &&
-        currentEntries.current.get(path)?.kind !== "directory"
+        currentEntries.current.get(path)?.kind !== "directory" &&
+        path !== treePath(latest.current.selected ?? "") &&
+        opening.current !== path
       ) {
-        latest.current.onOpen(currentEntries.current.get(path)!.path);
-        // Selection follows the confirmed open file, including a cancelled dirty-file prompt.
-        restoreSelection.current();
+        opening.current = path;
+        // Let the caller commit the selected path before reconciling controlled
+        // selection. Restoring synchronously fights React and can loop on local navigation.
+        void Promise.resolve(
+          latest.current.onOpen(currentEntries.current.get(path)!.path),
+        )
+          .catch((error) => latest.current.onError?.(error))
+          .finally(() => {
+            if (!mounted.current) return;
+            if (restoreFrame.current !== undefined)
+              cancelAnimationFrame(restoreFrame.current);
+            restoreFrame.current = requestAnimationFrame(() => {
+              opening.current = undefined;
+              restoreSelection.current();
+            });
+          });
       }
     },
     renderRowDecoration: ({ item }) => {
@@ -108,7 +204,7 @@ export function FileTreeView(props: FileTreeViewProps) {
       syncing.current = false;
     }
   };
-  useEffect(() => {
+  resetAfterMutation.current = () => {
     syncing.current = true;
     try {
       const openPaths = model
@@ -119,7 +215,11 @@ export function FileTreeView(props: FileTreeViewProps) {
     } finally {
       syncing.current = false;
     }
-  }, [model, preparedInput]);
+  };
+  useEffect(() => resetAfterMutation.current(), [model, preparedInput]);
+  useEffect(() => {
+    model.setGitStatus(props.gitStatus ?? []);
+  }, [model, props.gitStatus]);
   useEffect(
     () =>
       model.subscribe(() => {
@@ -135,6 +235,7 @@ export function FileTreeView(props: FileTreeViewProps) {
           }
         }
         expanded.current = next;
+        props.savedExpansion.current = [...next];
       }),
     [model],
   );

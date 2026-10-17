@@ -23,10 +23,10 @@ const harness = await build({
   import {createRoot} from "react-dom/client";
   import {loadTrustedComponent} from "./core/apps/desktop/src/renderer/src/features/plugin-ui/trusted-renderer-module";
   const Panel=await loadTrustedComponent(await(await fetch('/panel.js')).text());
-  window.calls=[];window.slotCalls=[];window.errors=[];window.confirm=false;
+  window.calls=[];window.slotCalls=[];window.errors=[];window.confirm=false;window.failSave=false;window.failMove=false;
   class Boundary extends React.Component {
     state={failed:false};static getDerivedStateFromError(){return {failed:true};}
-    componentDidCatch(error){window.errors.push(String(error));}
+    componentDidCatch(error){window.errors.push(String(error));console.error(error);}
     render(){return this.state.failed?'Mount failed':this.props.children;}
   }
   const root=createRoot(document.getElementById('panel').attachShadow({mode:'open'}));
@@ -41,6 +41,9 @@ const harness = await build({
     commands:{execute:async(id,input)=>{
       window.calls.push({id,input});
       if(id.endsWith('.list'))return {result:{type:'listing',path:input.path,entries:input.path==='src'?[entry('src/child.js')]:[entry('src','directory'),entry('root.txt')]}};
+      if(id.endsWith('.save')) {if(window.failSave) throw Error('File changed externally');return {result:{type:'changed',parent:'src',entries:[entry('src/child.js')],version:'2'}};}
+      if(id.endsWith('.rename')) {if(window.failMove) throw Error('Move denied');return {};}
+      if(id.endsWith('.git-status')) return {result:{type:'git-status',entries:[{path:'src/child.js',status:'modified'}]}};
       if(id.endsWith('.read'))return {result:{type:'file',path:input.path,content:'content: '+input.path,version:'1',size:10}};
       return {};
     }}
@@ -88,9 +91,14 @@ try {
     viewport: { width: 1100, height: 760 },
   });
   const errors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error(message.text());
+  });
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(() => window.ready);
+  await page.getByRole("button", { name: "显示选项", exact: true }).click();
+  await page.getByRole("checkbox", { name: "合并单子目录" }).uncheck();
   const tree = page.locator("file-tree-container");
   await expect(tree).toBeVisible();
   const directory = tree.getByRole("treeitem", { name: "src", exact: true });
@@ -111,7 +119,9 @@ try {
     1,
   );
   await child.click();
-  await expect(page.locator(".cm-content")).toHaveText("content: src/child.js");
+  await expect(page.locator(".editor-host").getByRole("textbox")).toHaveText(
+    "content: src/child.js",
+  );
   await child.click({ button: "right" });
   await expect(
     page.getByRole("menuitem", { name: "重命名", exact: true }),
@@ -128,11 +138,11 @@ try {
     page.getByRole("menu", { name: "文件操作", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator(".cm-content").click();
+  await page.locator(".editor-host").getByRole("textbox").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" modified");
   await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
-  await expect(page.locator(".cm-content")).toContainText(
+  await expect(page.locator(".editor-host").getByRole("textbox")).toContainText(
     "src/child.js modified",
   );
   assert.equal(
@@ -145,6 +155,39 @@ try {
     0,
   );
   await expect(child).toHaveAttribute("aria-selected", "true");
+  await page.locator(".editor-host").getByRole("textbox").focus();
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.calls.findLast((call) => call.id.endsWith(".save"))?.input,
+      ),
+    )
+    .toEqual({
+      path: "src/child.js",
+      content: "content: src/child.js modified",
+      version: "1",
+    });
+  await page.locator(".editor-host").getByRole("textbox").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" draft");
+  await page.evaluate(() => (window.failSave = true));
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "File changed externally",
+  );
+  await expect(page.locator(".editor-host").getByRole("textbox")).toContainText(
+    "modified draft",
+  );
+  await page.getByRole("checkbox", { name: "显示 Git 状态" }).check();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.calls.some((call) => call.id.endsWith(".git-status")),
+      ),
+    )
+    .toBe(true);
+
   await tree.getByRole("treeitem", { name: "root.txt", exact: true }).focus();
   await page.keyboard.press("ArrowUp");
   await expect(child).toBeFocused();
@@ -152,6 +195,47 @@ try {
     "scrollbar-width",
     "auto",
   );
+  await page.evaluate(() => {
+    window.confirm = true;
+    window.failMove = true;
+  });
+  await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+  await child.click();
+  await expect(page.locator(".editor-host").getByRole("textbox")).toHaveText(
+    "content: src/child.js",
+  );
+  await child.focus();
+  await page.keyboard.press("F2");
+  await tree.locator("[data-item-rename-input]").fill("renamed.js");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.calls.findLast((call) => call.id.endsWith(".rename"))?.input,
+      ),
+    )
+    .toEqual({ path: "src/child.js", target: "src/renamed.js" });
+  await expect(child).toBeVisible();
+  await expect(
+    tree.getByRole("treeitem", { name: "renamed.js", exact: true }),
+  ).toHaveCount(0);
+  await tree
+    .getByRole("treeitem", { name: "root.txt", exact: true })
+    .dragTo(directory);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.calls.findLast((call) => call.id.endsWith(".rename"))?.input,
+      ),
+    )
+    .toEqual({ path: "root.txt", target: "src/root.txt" });
+  await expect(
+    tree.getByRole("treeitem", { name: "root.txt", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("checkbox", { name: "合并单子目录" }).check();
+  await expect(child).toBeVisible();
   await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
   await page.screenshot({
     path: "artifacts/desktop/file-manager-tree/pierre.png",
