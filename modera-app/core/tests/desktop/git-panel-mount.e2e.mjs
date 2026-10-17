@@ -1,0 +1,146 @@
+import { chromium, expect } from "@playwright/test";
+import { build } from "esbuild";
+import { createServer } from "node:http";
+import { mkdir, readFile } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import assert from "node:assert/strict";
+import { bundledPluginPath } from "./bundled-plugins.mjs";
+
+// Mount the shipped module without compiling its JSX again. Source-level tests
+// use automatic JSX and cannot detect a missing classic React binding in dist.
+const source = await readFile(
+  process.env.PAL_TEST_REVIEW_MODULE ??
+    bundledPluginPath("git", "dist/ui/host.js"),
+  "utf8",
+);
+const artifacts = resolve("artifacts/desktop/git-panel-mount");
+await mkdir(artifacts, { recursive: true });
+const harness = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      import * as React from "react";
+      import { createRoot } from "react-dom/client";
+      import { loadTrustedComponent } from "./core/apps/desktop/src/renderer/src/features/plugin-ui/trusted-renderer-module";
+      window.mountErrors = [];
+      class Boundary extends React.Component {
+        state = { failed: false };
+        static getDerivedStateFromError() { return { failed: true }; }
+        componentDidCatch(error) { window.mountErrors.push(String(error)); console.error("Review mount:", String(error)); }
+        render() { return this.state.failed ? React.createElement("p", {role:"alert"}, "Mount failed") : this.props.children; }
+      }
+      const Review = await loadTrustedComponent(await (await fetch("/review.js")).text());
+      const root = createRoot(document.getElementById("panel").attachShadow({mode:"open"}));
+      let sequence = 0;
+      window.mountReview = (data, mode = "light") => root.render(
+        React.createElement(Boundary, {key: ++sequence}, React.createElement(Review, {
+          snapshot: {locale:"zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
+          active:true,
+          api:{commands:{execute:async()=>data}}
+        }))
+      );
+      window.mountReady = true;
+    `,
+  },
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  write: false,
+  define: { "process.env.NODE_ENV": '"production"' },
+});
+const html =
+  '<!doctype html><meta charset="utf-8"><div id="panel" style="height:800px"></div><script type="module" src="/harness.js"></script>';
+const server = createServer((request, response) => {
+  response.setHeader(
+    "Content-Type",
+    request.url === "/" ? "text/html; charset=utf-8" : "text/javascript",
+  );
+  response.end(
+    request.url === "/"
+      ? html
+      : request.url === "/review.js"
+        ? source
+        : harness.outputFiles[0].contents,
+  );
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    ...(process.env.PAL_TEST_BROWSER
+      ? { executablePath: process.env.PAL_TEST_BROWSER }
+      : process.platform === "win32"
+        ? { channel: "msedge" }
+        : {}),
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error(message.text());
+  });
+  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  await page.waitForFunction(() => window.mountReady);
+  assert.equal(
+    await page.evaluate(() => "React" in window),
+    false,
+    "Do not mask missing imports with a global React",
+  );
+  const empty = {
+    mode: "workspace",
+    runId: "",
+    files: [],
+    added: 0,
+    removed: 0,
+  };
+  for (const mode of ["light", "dark"]) {
+    await page.evaluate(({ empty, mode }) => window.mountReview(empty, mode), {
+      empty,
+      mode,
+    });
+    await expect(page.getByText("没有文件变更", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "刷新", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({ path: join(artifacts, `empty-${mode}.png`) });
+  }
+  for (const [path, after, selector] of [
+    ["README.md", "# Mounted Markdown", ".review-markdown h1"],
+    ["sample.html", "<h1>Mounted HTML</h1>", ".review-rendered iframe"],
+  ]) {
+    const file = {
+      path,
+      status: "added",
+      before: "",
+      after,
+      added: 1,
+      removed: 0,
+    };
+    await page.evaluate((data) => window.mountReview(data), {
+      ...empty,
+      files: [file],
+      selected: file,
+    });
+    await page.getByLabel("查看选项", { exact: true }).click();
+    await page.getByRole("button", { name: "渲染预览", exact: true }).click();
+    const preview = page.locator(selector).last();
+    await expect(preview).toBeVisible();
+    if (path.endsWith(".md"))
+      await expect(preview).toHaveText("Mounted Markdown");
+    else assert.equal(await preview.getAttribute("sandbox"), "");
+    await page.screenshot({
+      path: join(artifacts, path.endsWith(".md") ? "markdown.png" : "html.png"),
+    });
+  }
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
+  console.log(
+    "PASS: shipped review module mounts in light/dark mode and renders Markdown/HTML without a global React",
+  );
+} finally {
+  await browser?.close();
+  await new Promise((done) => server.close(done));
+}
