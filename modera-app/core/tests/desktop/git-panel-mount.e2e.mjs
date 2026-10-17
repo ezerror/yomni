@@ -48,6 +48,7 @@ const harness = await build({
             if(id === window.failCommand) throw Error("Operation failed");
             if(id === "pal.git.review.patch") return {patch:window.patchText};
             if(id === "clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
+            if(id === "pal.git.review.load" && window.scopeResult) return window.scopeResult;
             return data;
           }}}
         }))
@@ -302,6 +303,23 @@ try {
       path: join(artifacts, `reference-four-files-${theme}.png`),
     });
   }
+  // Windows working-tree files retain CRLF; diff positions must use editor coordinates.
+  const windowsFile = {path:"windows.js",status:"modified",before:"const old = 1;\r\n".repeat(30),after:"const next = 2;\r\n".repeat(35),added:35,removed:30};
+  await page.evaluate(file => {
+    const git = {commits:[],branches:[],currentBranch:"main"};
+    window.scopeResult={mode:"workspace",scope:{kind:"uncommitted"},git,files:[file],overview:[file],selected:file,added:35,removed:30};
+    window.mountReview({...window.scopeResult,scope:{kind:"turn"}});
+  }, windowsFile);
+  await page.locator(".review-heading summary").first().click();
+  await page.getByRole("button",{name:"未提交",exact:true}).click();
+  await expect(page.locator(".review-heading summary").first()).toContainText("未提交");
+  await expect(page.locator(".cm-mergeView")).toBeVisible();
+  await expect(page.locator(".cm-merge-b .cm-content")).toContainText("const next = 2;");
+  await page.getByRole("button",{name:"对比模式",exact:true}).click();
+  await expect(page.locator(".cm-mergeView")).toHaveCount(0);
+  await expect(page.locator(".cm-content")).toContainText("const next = 2;");
+  assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
+  await page.evaluate(() => window.scopeResult=undefined);
   const many = ["first.js", "second.js"].map((path) => ({
     path,
     status: "modified",
@@ -327,6 +345,15 @@ try {
     "none",
   );
   await page.screenshot({ path: join(artifacts, "overview.png") });
+  await page.mouse.move(0, 0);
+  const heading = page.locator(".review-file-heading").first();
+  const collapse = heading.locator(".review-file-collapse");
+  await expect(collapse).toHaveCSS("opacity", "0");
+  await heading.hover();
+  await expect(collapse).toHaveCSS("opacity", "1");
+  assert.ok((await collapse.boundingBox()).x > (await heading.locator("svg").first().boundingBox()).x);
+  await expect(page.locator(".cm-changeGutter")).toHaveCount(0);
+  await expect(page.locator(".review-files .mu-file-nav-spacer").first()).toBeHidden();
   // Opening a summary file in an already mounted overview must expand and align it.
   const target = page.locator('.review-section[data-file="second.js"]');
   await target
@@ -396,13 +423,13 @@ try {
   });
   await page.getByLabel("查看选项", { exact: true }).click();
   await page
-    .getByRole("button", { name: "复制 git apply 命令", exact: true })
+    .getByRole("button", { name: "复制补丁命令", exact: true })
     .click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
-    .toEqual([{ text: "已复制当前文件的 git apply 命令", level: "success" }]);
+    .toEqual([{ text: "已复制补丁命令", level: "success" }]);
   await expect(
-    page.getByText("已复制当前文件的 git apply 命令", { exact: true }),
+    page.getByText("已复制补丁命令", { exact: true }),
   ).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.clipboardWrites), [
     await page.evaluate(
@@ -413,7 +440,7 @@ try {
     window.failCommand = "clipboard.write";
   });
   await page
-    .getByRole("button", { name: "复制 git apply 命令", exact: true })
+    .getByRole("button", { name: "复制补丁命令", exact: true })
     .click();
   await expect
     .poll(() => page.evaluate(() => window.toasts.at(-1)))
@@ -432,7 +459,7 @@ try {
     window.failOpen = true;
   });
   await page
-    .getByRole("button", { name: "在文件浏览器中打开", exact: true })
+    .getByRole("button", { name: "打开文件", exact: true })
     .click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
@@ -444,7 +471,7 @@ try {
   });
   await page.getByLabel("查看选项", { exact: true }).click();
   await page
-    .getByRole("button", { name: "复制 git apply 命令", exact: true })
+    .getByRole("button", { name: "复制补丁命令", exact: true })
     .click();
   await page.waitForFunction(() => typeof window.finishCopy === "function");
   await page.evaluate((data) => window.mountReview(data), empty);
