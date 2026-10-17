@@ -4,6 +4,8 @@ import App from "./index";
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import tooltipCss from "@pal/ui/tooltip.css";
+// @ts-expect-error CSS is embedded into the panel ShadowRoot.
+import scrollbarCss from "@pal/ui/scroll-area.css";
 export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
   const colors = props.snapshot.theme?.colors;
   const variables = colors
@@ -12,7 +14,7 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
   return (
     <>
       <style>
-        {tooltipCss +
+        {scrollbarCss + tooltipCss +
           css
             .replaceAll(":root", ":host")
             .replace(/html,\s*body,\s*#root/g, ":host, .review-root") +
