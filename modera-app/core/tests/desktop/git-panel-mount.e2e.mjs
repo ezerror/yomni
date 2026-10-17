@@ -351,6 +351,25 @@ try {
   await expect(collapse).toHaveCSS("opacity", "0");
   await heading.hover();
   await expect(collapse).toHaveCSS("opacity", "1");
+  await collapse.click();
+  await page.mouse.move(0, 0);
+  await expect(collapse).toHaveCSS("opacity", "0");
+  await collapse.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(collapse).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Tab");
+  await expect(collapse).toHaveCSS("opacity", "0");
+  await heading.hover();
+  await collapse.click();
+  await page.mouse.move(0, 0);
+  const centerY = async (locator) => { const box = await locator.boundingBox(); return box.y + box.height / 2; };
+  assert.ok(Math.abs(await centerY(heading.locator("svg").first()) - await centerY(collapse)) < 1);
+  const toolbar = page.locator(".review-toolbar");
+  assert.ok(Math.abs(await centerY(toolbar) - await centerY(page.locator(".review-heading"))) < 1);
+  assert.ok(Math.abs(await centerY(toolbar) - await centerY(page.locator(".review-tools"))) < 1);
+  await expect(page.locator(".review-heading")).toHaveCSS("height", "32px");
+
   assert.ok((await collapse.boundingBox()).x > (await heading.locator("svg").first().boundingBox()).x);
   await expect(page.locator(".cm-changeGutter")).toHaveCount(0);
   await expect(page.locator(".review-files .mu-file-nav-spacer").first()).toBeHidden();
