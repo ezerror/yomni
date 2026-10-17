@@ -1,6 +1,7 @@
 import { pluginSourceDirectory } from "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, watch, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import {
   cp,
   mkdir,
@@ -379,7 +380,9 @@ export async function startPluginDev(
   const buildCache = await readPluginBuildCache(buildCacheFile);
   const session = await mkdtemp(join(profiles, "session-"));
   const dataDir = prepareDevUserDirectory(userDir, {
-    fallback: join(session, "data"),
+    fallback: process.env.MODERA_DATA_DIR
+      ? resolve(process.env.MODERA_DATA_DIR)
+      : join(homedir(), ".modera"),
     freshRoot: join(app, "artifacts", "test-profiles"),
   });
   const plugins = join(session, "plugins");

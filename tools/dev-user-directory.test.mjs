@@ -218,14 +218,35 @@ test("plugin development uses the selected data directory across source rebuilds
       join(host, "tools"),
       join(host, "modera-app", "node_modules", "yaml", "dist"),
       join(host, "modera-app", "core", "tools", "distribution"),
+      join(host, "modera-app", "core", "packages", "plugin-build", "src"),
       join(host, "modera-app", "core", "config"),
       join(root, "bundled"),
       join(plugin, "node_modules"),
       join(plugin, "src"),
+      join(plugin, "dist"),
     ])
       await mkdir(path, { recursive: true });
-    for (const name of ["plugin-dev.mjs", "dev-user-directory.mjs"])
+    for (const name of [
+      "plugin-dev.mjs",
+      "dev-user-directory.mjs",
+      "plugin-build-cache.mjs",
+    ])
       await cp(new URL(name, import.meta.url), join(host, "tools", name));
+    await cp(
+      new URL(
+        "../modera-app/core/packages/plugin-build/src/plugin-source-directory.mjs",
+        import.meta.url,
+      ),
+      join(
+        host,
+        "modera-app",
+        "core",
+        "packages",
+        "plugin-build",
+        "src",
+        "plugin-source-directory.mjs",
+      ),
+    );
     await writeFile(
       join(host, "tools", "bundled-plugins.mjs"),
       `export async function prepareBundledPlugins() { return ${JSON.stringify(join(root, "bundled"))}; }`,
@@ -253,7 +274,11 @@ test("plugin development uses the selected data directory across source rebuilds
       join(host, "modera-app", "core", "config", "default.yml"),
       JSON.stringify({ profiles: { default: { plugins: {} } } }),
     );
-    await writeFile(join(plugin, "plugin.json"), '{"id":"modera.kanban"}');
+    await writeFile(
+      join(plugin, "plugin.json"),
+      '{"id":"modera.kanban","main":"dist/index.js"}',
+    );
+    await writeFile(join(plugin, "dist", "index.js"), "export default {};\n");
     const source = join(plugin, "src", "index.ts");
     await writeFile(source, "initial source");
     const captured = join(root, "launches.jsonl");
@@ -287,11 +312,24 @@ test("plugin development uses the selected data directory across source rebuilds
       }
       assert.fail(`Development launch timed out: ${output}`);
     };
-    for (const userDir of ["default", join(root, "fixed data"), "new"]) {
+    for (const { userDir, environmentDir } of [
+      { userDir: undefined, environmentDir: undefined },
+      { userDir: undefined, environmentDir: join(root, "environment-data") },
+      { userDir: "default", environmentDir: join(root, "ignored-env") },
+      {
+        userDir: join(root, "fixed data"),
+        environmentDir: join(root, "ignored-env"),
+      },
+      { userDir: "new", environmentDir: join(root, "ignored-env") },
+    ]) {
       await writeFile(captured, "");
       child = spawn(
         process.execPath,
-        [launcher, "--user-dir", userDir, "--forward"],
+        [
+          launcher,
+          ...(userDir === undefined ? [] : ["--user-dir", userDir]),
+          "--forward",
+        ],
         {
           cwd: root,
           windowsHide: true,
@@ -299,7 +337,7 @@ test("plugin development uses the selected data directory across source rebuilds
           env: {
             ...process.env,
             npm_execpath: npm,
-            MODERA_DATA_DIR: join(root, "ignored-env"),
+            MODERA_DATA_DIR: environmentDir ?? "",
           },
         },
       );
@@ -311,7 +349,9 @@ test("plugin development uses the selected data directory across source rebuilds
       });
       const [first] = await launches(1);
       const expected =
-        userDir === "default" ? join(homedir(), ".modera") : userDir;
+        userDir === "default" || (userDir === undefined && !environmentDir)
+          ? join(homedir(), ".modera")
+          : (userDir ?? environmentDir);
       if (userDir === "new")
         assert.ok(
           first.dataDir.startsWith(
