@@ -102,3 +102,29 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
     required: ["path"],
   },
 }));
+
+export const CLIPBOARD_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
+  [
+    {
+      id: "clipboard.write",
+      title: "写入剪贴板",
+      description: "将插件提供的文本复制到系统剪贴板，不读取剪贴板",
+      scope: "global",
+    },
+  ];
+export const CLIPBOARD_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
+  [
+    {
+      id: "clipboard.write",
+      title: "复制文本",
+      visibility: "public",
+      readOnly: false,
+      requiredPermissions: ["clipboard.write"],
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["text"],
+        properties: { text: { type: "string", maxLength: 2097152 } },
+      },
+    },
+  ];

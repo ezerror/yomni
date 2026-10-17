@@ -1,0 +1,25 @@
+import {
+  CLIPBOARD_COMMAND_DEFINITIONS,
+  CLIPBOARD_PERMISSION_DEFINITIONS,
+} from "@modera/contracts";
+import type { PluginRuntime } from "@modera/plugin-host";
+
+/** Clipboard is write-only; authorization and source cancellation stay in the dispatcher. */
+export function registerClipboardCommands(
+  runtime: PluginRuntime,
+  writeText: (text: string) => void,
+): void {
+  runtime.permissions.define("clipboard", CLIPBOARD_PERMISSION_DEFINITIONS);
+  runtime.commands.register(
+    "clipboard",
+    CLIPBOARD_COMMAND_DEFINITIONS.map((definition) => ({
+      ...definition,
+      run(input, execution) {
+        execution.context.signal.throwIfAborted();
+        writeText((input as { text: string }).text);
+      },
+    })),
+    new AbortController().signal,
+    true,
+  );
+}

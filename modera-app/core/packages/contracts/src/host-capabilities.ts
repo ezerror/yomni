@@ -39,6 +39,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "plugin.slots": 1,
   "plugin.declarations": 2,
   "plugin.files.commands": 3,
+  "permission.clipboard.write": 1,
   "permission.fs.read": 1,
   "permission.fs.write": 1,
   "permission.desktop.windows": 1,

@@ -67,9 +67,9 @@ export class CommandRegistry {
     signal: AbortSignal,
     host = false,
   ): () => void {
-    if (host && !["fs", "process"].includes(owner))
+    if (host && !["fs", "process", "clipboard"].includes(owner))
       throw new Error("Unknown host command owner");
-    if (["fs", "process"].includes(owner) && !host)
+    if (["fs", "process", "clipboard"].includes(owner) && !host)
       throw new Error("Host command namespace is reserved");
     if (owner === "host" || owner.startsWith("host."))
       throw new Error("Host command namespace is reserved");

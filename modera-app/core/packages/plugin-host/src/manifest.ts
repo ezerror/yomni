@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { declarationsSchema } from "./declarations-schema";
 import {
+  CLIPBOARD_COMMAND_DEFINITIONS,
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
 } from "@modera/contracts";
@@ -9,6 +10,7 @@ import { serviceOwner } from "./service-registry";
 import { PLUGIN_API_VERSION, type PluginManifest } from "@modera/contracts";
 
 const permissionSchema = z.enum([
+  "clipboard.write",
   "fs.read",
   "fs.write",
   "desktop.windows",
@@ -466,9 +468,11 @@ export function parsePluginManifest(input: unknown): PluginManifest {
         throw new Error("Unknown declared permission: " + permission);
     const external = (parsed.declarations.consumes?.commands ?? []).flatMap(
       (c) =>
-        [...FILE_COMMAND_DEFINITIONS, ...PROCESS_COMMAND_DEFINITIONS].find(
-          (d) => d.id === c.id,
-        )?.requiredPermissions ?? [],
+        [
+          ...FILE_COMMAND_DEFINITIONS,
+          ...PROCESS_COMMAND_DEFINITIONS,
+          ...CLIPBOARD_COMMAND_DEFINITIONS,
+        ].find((d) => d.id === c.id)?.requiredPermissions ?? [],
     );
     const categories: NonNullable<PluginManifest["contributions"]>[number][] =
       [];

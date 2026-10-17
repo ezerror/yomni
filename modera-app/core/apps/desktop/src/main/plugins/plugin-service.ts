@@ -4,7 +4,8 @@ import {
   type PublicSource,
 } from "../public-capabilities/public-capability-service";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, clipboard } from "electron";
+import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
@@ -1139,6 +1140,9 @@ export class PluginService {
     );
     await this.fileCommands.initialize();
     this.fileCommands.register(this.runtime);
+    registerClipboardCommands(this.runtime, (text) =>
+      clipboard.writeText(text),
+    );
     this.processCommands = new ProcessCommandService(
       this.runtime,
       () => this.publicCapabilities.accountSignal,
