@@ -91,12 +91,19 @@ try {
   await page.evaluate((files) => window.showSummary(files), single);
   const title = page.getByRole("button", { name: /Edited app.ts/ });
   await expect(title).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "View changes", exact: true }),
+  ).toBeVisible();
   await expect(page.locator(".turn-changes-files")).toHaveCount(0);
   await expect(page.locator(".turn-changes-hover")).toHaveCSS(
     "visibility",
     "hidden",
   );
+  const baseBackground = await title.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
+  );
   await title.hover();
+  await expect(title).toHaveCSS("background-color", baseBackground);
   await expect(page.locator(".turn-changes-hover")).toHaveCSS(
     "visibility",
     "visible",
@@ -118,13 +125,25 @@ try {
       window.showSummary([
         ...files,
         { path: "index.html", status: "added", added: 1, removed: 0 },
-        { path: "README.md", status: "modified", added: 1, removed: 0 },
+        {
+          path: "README.md",
+          status: "modified",
+          added: 1,
+          removed: 0,
+          resource: "readme-resource",
+        },
         { path: "styles.css", status: "modified", added: 1, removed: 0 },
       ]),
     single,
   );
   const rows = page.locator(".turn-changes-files > button");
   await expect(rows).toHaveCount(3);
+  await rows.nth(2).click();
+  assert.deepEqual(await page.evaluate(() => window.opens.at(-1)), [
+    "pal.git.panel",
+    "Turn changes",
+    "readme-resource",
+  ]);
   await expect(page.locator(".turn-changes-icon")).toBeVisible();
   await page.getByRole("button", { name: "Show 1 more file" }).click();
   await expect(rows).toHaveCount(4);

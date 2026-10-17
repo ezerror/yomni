@@ -71,7 +71,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
 
             onClick={() => open()}
           >
-            {zh ? "查看变更" : "Review changes"}
+            {zh ? "查看变更" : "View changes"}
           </button>
         </Tooltip>
       </header>

@@ -164,3 +164,7 @@
   color: var(--mu-muted);
   font-size: 11px;
 }
+
+.turn-changes .turn-changes-open:hover:not(:disabled) {
+  background: transparent;
+}

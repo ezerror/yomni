@@ -38,8 +38,8 @@ const harness = await build({
       const Review = await loadTrustedComponent(await (await fetch("/review.js")).text());
       const root = createRoot(document.getElementById("panel").attachShadow({mode:"open"}));
       let sequence = 0;
-      window.mountReview = (data, mode = "light") => root.render(
-        React.createElement(Boundary, {key: ++sequence}, React.createElement(Review, {
+      const renderReview = (data, mode = "light", fresh = true) => {if(fresh) sequence++;root.render(
+        React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
           snapshot: {locale:"zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
@@ -52,6 +52,9 @@ const harness = await build({
           }}}
         }))
       );
+      };
+      window.mountReview = (data,mode) => renderReview(data,mode);
+      window.updateReview = (data,mode) => renderReview(data,mode,false);
       window.mountReady = true;
     `,
   },
@@ -149,6 +152,7 @@ try {
         mode,
       });
       await expect(diffMode).toHaveAttribute("data-mode", "auto");
+      await expect(diffMode).toHaveText("");
       await expect(page.locator(".review-heading")).toHaveCSS(
         "border-radius",
         "999px",
@@ -167,6 +171,10 @@ try {
           )
           .first();
         await expect(changedLine).toBeVisible();
+        await expect(page.locator(".cm-gutters").first()).toHaveCSS(
+          "min-width",
+          "44px",
+        );
         assert.notEqual(
           await changedLine.evaluate(
             (node) => getComputedStyle(node).backgroundColor,
@@ -319,6 +327,32 @@ try {
     "none",
   );
   await page.screenshot({ path: join(artifacts, "overview.png") });
+  // Opening a summary file in an already mounted overview must expand and align it.
+  const target = page.locator('.review-section[data-file="second.js"]');
+  await target
+    .getByRole("button", { name: "展开 / 收起", exact: true })
+    .click();
+  await page.evaluate((data) => window.updateReview(data), {
+    ...empty,
+    files: many,
+    overview: many,
+    selected: many[1],
+  });
+  await expect(
+    target.getByRole("button", { name: "展开 / 收起", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .poll(() => page.locator(".review-main").evaluate((node) => node.scrollTop))
+    .toBeGreaterThan(100);
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await target.boundingBox()).y -
+          (await page.locator(".review-main").boundingBox()).y,
+      ),
+    )
+    .toBeLessThan(4);
+  assert.equal(await page.evaluate(() => window.scrollY), 0);
   const navigation = page.locator(".review-files");
   const separator = page.getByRole("separator", { name: "调整文件导航宽度" });
   const initial = (await navigation.boundingBox()).width;
