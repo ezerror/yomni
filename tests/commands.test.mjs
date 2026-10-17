@@ -1,3 +1,5 @@
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, mkdir, rm } from "node:fs/promises";
@@ -18,7 +20,13 @@ test("provides and consumes are the single source of command metadata", () =>
     assert.equal(manifest.extensions, undefined);
     assert.deepEqual(
       manifest.declarations.consumes.commands.map((c) => c.id),
-      ["fs.read", "fs.write"],
+      [
+        "fs.read",
+        "fs.write",
+        "process.start",
+        "process.read",
+        "process.release",
+      ],
     );
     assert.deepEqual(
       manifest.declarations.consumes.host.map((c) => c.id),
@@ -94,7 +102,45 @@ async function fixture(operation) {
   const commands = new Map(
     contributions.commands.map((command) => [command.id, command]),
   );
+  const processes = new Map();
+  let releases = 0;
   const hostFile = async (id, input) => {
+    if (id === "process.start") {
+      const key = String(processes.size + releases);
+      const pending = promisify(execFile)(input.executable, input.args, {
+        cwd: input.cwd,
+        windowsHide: true,
+        timeout: input.timeoutMs,
+      }).then(
+        (r) => ({ code: 0, ...r }),
+        (e) => ({
+          code: e.code,
+          stdout: e.stdout ?? "",
+          stderr: e.stderr ?? "",
+        }),
+      );
+      processes.set(key, pending);
+      return { processId: key };
+    }
+    if (id === "process.read") {
+      const result = await processes.get(input.processId);
+      return {
+        status: "exited",
+        nextCursor: 1,
+        hasMore: false,
+        exit: { code: result.code },
+        chunks: [
+          { stream: "stdout", data: result.stdout },
+          { stream: "stderr", data: result.stderr },
+        ],
+      };
+    }
+    if (id === "process.release") {
+      processes.delete(input.processId);
+      releases++;
+      return;
+    }
+
     if (id !== "fs.read" && id !== "fs.write")
       throw new Error("Unexpected command: " + id);
     const { path, operation } = input;
@@ -169,7 +215,16 @@ async function fixture(operation) {
       commands: { execute: hostFile },
     });
   try {
-    await operation({ a, b, run, contributions, lifetime, opened });
+    await operation({
+      a,
+      b,
+      run,
+      contributions,
+      lifetime,
+      opened,
+      processes,
+      releases: () => releases,
+    });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -177,7 +232,7 @@ async function fixture(operation) {
 
 test("registers owner-bound commands and one following panel without legacy act", () =>
   fixture(async ({ contributions }) => {
-    assert.equal(contributions.commands.length, 9);
+    assert.equal(contributions.commands.length, 10);
     assert.deepEqual(contributions.slots, [
       {
         id: "pal.file-manager.ui.file.menu",
@@ -196,7 +251,7 @@ test("registers owner-bound commands and one following panel without legacy act"
     assert.equal(panel.slot, "panel");
     assert.equal(panel.scope, "project");
     assert.equal(panel.act, undefined);
-    assert.equal(panel.commands.length, 8);
+    assert.equal(panel.commands.length, 9);
   }));
 
 test("creates, reads, saves with version checking, renames and deletes", () =>
@@ -327,4 +382,21 @@ test("registers the file capability provider and reveals the exact resource in i
     lifetime.abort();
     await assert.rejects(run("reveal", { path }));
     assert.equal(opened.length, 1);
+  }));
+
+test("Git status uses request processes, handles nested roots and releases failures", () =>
+  fixture(async ({ a, run, processes, releases }) => {
+    await assert.rejects(run("git-status", {}));
+    assert.equal(processes.size, 0);
+    const failedReleases = releases();
+    execFileSync("git", ["init", "-q"], { cwd: a, windowsHide: true });
+    await mkdir(join(a, "nested"));
+    await writeFile(join(a, "nested", "hello world.js"), "hello");
+    await writeFile(join(a, "outside.js"), "outside");
+    const result = await run("git-status", {}, join(a, "nested"));
+    assert.deepEqual(result.result.entries, [
+      { path: "hello world.js", status: "untracked" },
+    ]);
+    assert.equal(processes.size, 0);
+    assert.equal(releases(), failedReleases + 2);
   }));

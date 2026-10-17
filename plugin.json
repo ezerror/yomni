@@ -25,7 +25,8 @@
     "plugin.hostPanel": 1,
     "plugin.declarations": 1,
     "plugin.files.commands": 1,
-    "plugin.providers": 1
+    "plugin.providers": 1,
+    "plugin.process.commands": 2
   },
   "hostRenderers": {
     "manager": {
@@ -219,6 +220,18 @@
             "required": ["path"],
             "additionalProperties": false
           }
+        },
+        {
+          "id": "pal.file-manager.git-status",
+          "title": "读取文件 Git 状态",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["fs.read", "process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
         }
       ],
       "slots": [
@@ -267,6 +280,18 @@
         {
           "id": "fs.write",
           "reason": "创建、保存、重命名和删除授权范围内的文件"
+        },
+        {
+          "id": "process.start",
+          "reason": "按需查询 Git 文件状态，进程随请求回收"
+        },
+        {
+          "id": "process.read",
+          "reason": "按需查询 Git 文件状态，进程随请求回收"
+        },
+        {
+          "id": "process.release",
+          "reason": "按需查询 Git 文件状态，进程随请求回收"
         }
       ]
     }

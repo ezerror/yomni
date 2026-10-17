@@ -12,7 +12,12 @@ export function withFileCommands<T>(
   return scope.run(execution, task);
 }
 export function fileCommand(
-  id: "fs.read" | "fs.write",
+  id:
+    | "fs.read"
+    | "fs.write"
+    | "process.start"
+    | "process.read"
+    | "process.release",
   input: Record<string, unknown>,
 ): Promise<any> {
   const execution = scope.getStore();

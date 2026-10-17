@@ -439,15 +439,9 @@ nav {
   overflow: hidden;
   position: relative;
 }
-.editor-host,
-.cm-editor {
+.editor-host {
   height: 100%;
-}
-.cm-editor {
-  font-size: 13px;
-}
-.cm-scroller {
-  font-family: "Cascadia Code", Consolas, monospace !important;
+  overflow: auto;
 }
 .empty {
   height: 100%;
@@ -679,4 +673,18 @@ nav {
 }
 .tree > .search-results {
   overflow: auto;
+}
+
+.tree-options {
+  padding: 0 10px 6px;
+  font-size: 12px;
+}
+.tree-options > button {
+  color: var(--muted);
+}
+.tree-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 4px;
 }

@@ -7,31 +7,7 @@ import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip, UiProvider } from "@pal/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { basicSetup } from "codemirror";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
-import { StreamLanguage } from "@codemirror/language";
-import { EditorView } from "@codemirror/view";
-import { oneDark } from "@codemirror/theme-one-dark";
-import { javascript } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { markdown } from "@codemirror/lang-markdown";
-import { css } from "@codemirror/lang-css";
-import { html } from "@codemirror/lang-html";
-import { python } from "@codemirror/lang-python";
-import { yaml } from "@codemirror/lang-yaml";
-import { rust } from "@codemirror/lang-rust";
-import { go } from "@codemirror/lang-go";
-import { java } from "@codemirror/lang-java";
-import { cpp } from "@codemirror/lang-cpp";
-import { php } from "@codemirror/lang-php";
-import { sql } from "@codemirror/lang-sql";
-import { shell } from "@codemirror/legacy-modes/mode/shell";
-import { powerShell } from "@codemirror/legacy-modes/mode/powershell";
-import { toml } from "@codemirror/legacy-modes/mode/toml";
-import { ruby } from "@codemirror/legacy-modes/mode/ruby";
-import { lua } from "@codemirror/legacy-modes/mode/lua";
-import { csharp } from "@codemirror/legacy-modes/mode/clike";
-import { diff } from "@codemirror/legacy-modes/mode/diff";
+import { FileEditor as Editor } from "./editor/FileEditor";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -72,7 +48,13 @@ type FileData = {
   external?: boolean;
   imageSource?: string;
 };
+type GitEntry = {
+  path: string;
+  status:
+    "added" | "deleted" | "modified" | "renamed" | "untracked" | "ignored";
+};
 type Result =
+  | { type: "git-status"; entries: GitEntry[] }
   | { type: "listing"; path: string; entries: Entry[] }
   | {
       type: "search";
@@ -115,41 +97,6 @@ type TreeDrag = {
   target: "left" | "right";
   dockSpan: number;
 };
-const language = (path: string): Extension => {
-  const name = path.split("/").at(-1)?.toLowerCase() || "";
-  const ext = name.split(".").pop();
-  if (name === "dockerfile" || name.startsWith("dockerfile."))
-    return StreamLanguage.define(shell);
-  if ([".gitignore", ".ignore", ".gitattributes"].includes(name))
-    return StreamLanguage.define(shell);
-  if (["js", "jsx", "mjs", "cjs"].includes(ext || ""))
-    return javascript({ jsx: true });
-  if (["ts", "tsx", "mts", "cts"].includes(ext || ""))
-    return javascript({ jsx: ext === "tsx", typescript: true });
-  if (["json", "jsonc", "json5"].includes(ext || "")) return json();
-  if (["md", "markdown", "mdx"].includes(ext || "")) return markdown();
-  if (["css", "scss", "less"].includes(ext || "")) return css();
-  if (["html", "htm", "vue", "svelte", "xml"].includes(ext || ""))
-    return html();
-  if (["py", "pyw"].includes(ext || "")) return python();
-  if (["yaml", "yml"].includes(ext || "")) return yaml();
-  if (ext === "toml") return StreamLanguage.define(toml);
-  if (["sh", "bash", "zsh", "fish"].includes(ext || ""))
-    return StreamLanguage.define(shell);
-  if (["ps1", "psm1", "psd1"].includes(ext || ""))
-    return StreamLanguage.define(powerShell);
-  if (["sql", "sqlite"].includes(ext || "")) return sql();
-  if (ext === "rs") return rust();
-  if (ext === "go") return go();
-  if (ext === "java") return java();
-  if (["c", "h", "cc", "cpp", "cxx", "hpp"].includes(ext || "")) return cpp();
-  if (["cs", "csx"].includes(ext || "")) return StreamLanguage.define(csharp);
-  if (ext === "php") return php();
-  if (ext === "rb") return StreamLanguage.define(ruby);
-  if (ext === "lua") return StreamLanguage.define(lua);
-  if (["diff", "patch"].includes(ext || "")) return StreamLanguage.define(diff);
-  return [];
-};
 const isMarkdown = (path: string) => /\.(md|markdown|mdx)$/i.test(path);
 const parentOf = (path: string) =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
@@ -170,51 +117,6 @@ function TypeIcon({ entry, open = false }: { entry: Entry; open?: boolean }) {
   );
 }
 
-function Editor({
-  file,
-  value,
-  onChange,
-  dark,
-}: {
-  file: FileData;
-  value: string;
-  onChange(value: string): void;
-  dark: boolean;
-}) {
-  const host = useRef<HTMLDivElement>(null);
-  const editor = useRef<EditorView | undefined>(undefined);
-  const theme = useRef(new Compartment());
-  useEffect(() => {
-    if (!host.current) return;
-    const view = new EditorView({
-      parent: host.current,
-      state: EditorState.create({
-        doc: value,
-        extensions: [
-          basicSetup,
-          language(file.path),
-          theme.current.of(dark ? [oneDark] : []),
-          EditorView.lineWrapping,
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChange(update.state.doc.toString());
-          }),
-        ],
-      }),
-    });
-    editor.current = view;
-    return () => {
-      view.destroy();
-      editor.current = undefined;
-    };
-  }, [file.path, file.version]);
-  useEffect(() => {
-    editor.current?.dispatch({
-      effects: theme.current.reconfigure(dark ? [oneDark] : []),
-    });
-  }, [dark]);
-  return <div ref={host} className="editor-host" />;
-}
-
 export default function App({
   api,
   snapshot,
@@ -227,6 +129,10 @@ export default function App({
   const snapshotError = "";
   const data = snapshot?.view.data as Data | undefined;
   const zh = snapshot?.locale.startsWith("zh") ?? true;
+  const [flatten, setFlatten] = useState(true);
+  const [showGit, setShowGit] = useState(false);
+  const [gitEntries, setGitEntries] = useState<GitEntry[]>([]);
+  const [treeOptions, setTreeOptions] = useState(false);
   const [tree, setTree] = useState<Record<string, Entry[]>>({});
   const [file, setFile] = useState<FileData>();
   const [content, setContent] = useState("");
@@ -358,7 +264,8 @@ export default function App({
       if (!activeBinding.current || revision !== bindingRevision.current)
         return;
       const result = next.result;
-      if (!result) return;
+      if (!result) return false;
+      if (result.type === "git-status") setGitEntries(result.entries);
       if (result.type === "listing")
         setTree((old) => ({ ...old, [result.path]: result.entries }));
       if (result.type === "search") setSearchResult(result);
@@ -386,8 +293,17 @@ export default function App({
               if (activeBinding.current && revision === bindingRevision.current)
                 setMessage(zh ? "已保存" : "Saved");
             });
-        } else if (file && result.removed === file.path) {
-          if (result.path) setFile({ ...file, path: result.path });
+        } else if (
+          file &&
+          result.removed &&
+          (result.removed === file.path ||
+            file.path.startsWith(result.removed + "/"))
+        ) {
+          if (result.path)
+            setFile({
+              ...file,
+              path: result.path + file.path.slice(result.removed.length),
+            });
           else {
             setFile(undefined);
             setContent("");
@@ -395,14 +311,16 @@ export default function App({
           }
         }
       }
+      return true;
     } catch (e) {
       if (activeBinding.current && revision === bindingRevision.current)
         setMessage(operationErrorDetail(e));
+      return false;
     } finally {
       if (revision === bindingRevision.current) setBusy(false);
     }
   };
-  const guarded = async (action: () => void | Promise<void>) => {
+  const guarded = async (action: () => unknown | Promise<unknown>) => {
     const revision = bindingRevision.current;
     try {
       if (dirty) {
@@ -439,7 +357,7 @@ export default function App({
     return () => removeEventListener("keydown", save);
   }, [file, content, dirty, busy]);
   const openFile = (entry: Entry) => {
-    void guarded(() => run("read", { path: entry.path }));
+    return guarded(() => run("read", { path: entry.path }));
   };
   const create = async (base: string, kind: "file" | "directory") => {
     const revision = bindingRevision.current;
@@ -596,6 +514,38 @@ export default function App({
             </button>
           </Tooltip>
         </header>
+        <div className="tree-options">
+          <button
+            type="button"
+            onClick={() => setTreeOptions(!treeOptions)}
+            aria-expanded={treeOptions}
+          >
+            {zh ? "显示选项" : "View options"}
+          </button>
+          {treeOptions && (
+            <div>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={flatten}
+                  onChange={(event) => setFlatten(event.target.checked)}
+                />
+                {zh ? "合并单子目录" : "Flatten empty directories"}
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showGit}
+                  onChange={(event) => {
+                    setShowGit(event.target.checked);
+                    if (event.target.checked) void run("git-status", {});
+                  }}
+                />
+                {zh ? "显示 Git 状态" : "Show Git status on files"}
+              </label>
+            </div>
+          )}
+        </div>
         <form
           className="search-box"
           onSubmit={(event) => {
@@ -666,12 +616,56 @@ export default function App({
           ) : (
             <FileTreeView
               entries={treeEntries}
+              flattenEmptyDirectories={flatten}
+              gitStatus={showGit ? gitEntries : undefined}
+              canMutate={
+                !busy &&
+                !dirty &&
+                !file?.external &&
+                data?.allowPluginMenu !== false
+              }
+              onMove={async (moves) => {
+                const revision = bindingRevision.current;
+                if (dirty || busy || !activeBinding.current) return;
+                try {
+                  for (const move of moves) {
+                    if (
+                      !activeBinding.current ||
+                      revision !== bindingRevision.current
+                    )
+                      break;
+                    if (
+                      !(await run("rename", {
+                        path: move.from,
+                        target: move.to,
+                      }))
+                    )
+                      throw new Error(zh ? "移动未完成" : "Move failed");
+                  }
+                } finally {
+                  if (
+                    activeBinding.current &&
+                    revision === bindingRevision.current
+                  ) {
+                    for (const path of new Set([
+                      "",
+                      ...moves.flatMap((move) => [
+                        parentOf(move.from),
+                        parentOf(move.to),
+                      ]),
+                    ]))
+                      await run("list", { path });
+                    if (showGit) await run("git-status", {});
+                  }
+                }
+              }}
+              onError={(error) => setMessage(operationErrorDetail(error))}
               selected={file?.path}
               theme={snapshot.theme?.mode}
               label={zh ? "文件" : "Files"}
               onOpen={(path) => {
                 const entry = treeEntries.find((item) => item.path === path);
-                if (entry) openFile(entry);
+                if (entry) return openFile(entry);
               }}
               onExpand={(path) => {
                 if (!tree[path]) void run("list", { path });

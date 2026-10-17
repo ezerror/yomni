@@ -1,3 +1,4 @@
+import { gitStatus } from "./git-status";
 import manifest from "../plugin.json";
 import { operationErrorDetail } from "@pal/contracts";
 import { spawn } from "@pal/plugin-sdk/workspace-process";
@@ -136,6 +137,7 @@ type Entry = {
   extension?: string;
 };
 type Result =
+  | { type: "git-status"; entries: import("./git-status").GitEntry[] }
   | { type: "listing"; path: string; entries: Entry[] }
   | {
       type: "search";
@@ -477,6 +479,14 @@ async function executeFileCommand(
       ).includes(id)
     )
       throw new Error("项目外文件仅支持只读预览");
+    if (id === "git-status")
+      return {
+        root,
+        result: {
+          type: "git-status",
+          entries: await gitStatus(root, context.signal),
+        },
+      };
     let result: Result;
     if (id === "open") {
       const target =

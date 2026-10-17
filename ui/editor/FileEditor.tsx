@@ -1,0 +1,79 @@
+import React, { useMemo, useRef } from "react";
+import { File, Virtualizer, EditProvider } from "@pierre/diffs/react";
+import { Editor, type EditorFactory } from "@pierre/diffs/edit";
+import { getFiletypeFromFileName } from "@pierre/diffs";
+import { scrollbarShadowStyles } from "@pal/ui/files";
+import { bundledLanguages } from "./shiki-runtime";
+
+const languageAliases: Record<string, "c" | "bash" | "docker" | "markdown" | "html" | "css"> = {
+  cpp: "c", zsh: "bash", shellscript: "bash", dockerfile: "docker",
+  mdx: "markdown", vue: "html", svelte: "html", xml: "html", scss: "css", less: "css",
+};
+
+const createEditor: EditorFactory<undefined, undefined> = (
+  type,
+  options,
+  key,
+) => new Editor(type, options, key);
+
+/** Drafts stay in the plugin; saving and version checks remain command-owned. */
+export function FileEditor({
+  file,
+  value,
+  onChange,
+  dark,
+}: {
+  file: { path: string; version: string };
+  value: string;
+  onChange(value: string): void;
+  dark: boolean;
+}) {
+  const latest = useRef(onChange);
+  latest.current = onChange;
+  // Do not feed editor change events back into its live document. A new disk
+  // version is an explicit commit/reload boundary, just as in the old editor.
+  const source = useMemo(() => {
+    const detected = getFiletypeFromFileName(file.path);
+    // Keep the shipped renderer within the host asset limit. C-family files
+    // share the compact C grammar; unsupported grammars remain editable text.
+    const language = languageAliases[detected] ?? detected;
+    return {
+      name: file.path,
+      contents: value,
+      lang: Object.hasOwn(bundledLanguages, language)
+        ? language
+        : ("text" as const),
+    };
+  }, [file.path, file.version]);
+  const options = useMemo(
+    () => ({
+      theme: { light: "pierre-light", dark: "pierre-dark" },
+      themeType: dark ? ("dark" as const) : ("light" as const),
+      disableFileHeader: true,
+      overflow: "wrap" as const,
+      preferredHighlighter: "shiki-js" as const,
+      unsafeCSS: scrollbarShadowStyles,
+    }),
+    [dark],
+  );
+  return (
+    <EditProvider createEditor={createEditor}>
+      <Virtualizer className="editor-host">
+        <File
+          key={`${file.path}:${file.version}`}
+          file={source}
+          options={options}
+          edit
+          onEditChange={(event) => latest.current(event.file.contents)}
+          onEditComplete={() => "reject"}
+          style={
+            {
+              "--diffs-font-size": "13px",
+              "--diffs-line-height": "22px",
+            } as React.CSSProperties
+          }
+        />
+      </Virtualizer>
+    </EditProvider>
+  );
+}
