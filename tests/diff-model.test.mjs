@@ -47,3 +47,14 @@ test("whole-file additions and deletions retain all lines, including an empty fi
     );
   }
 });
+
+test("immutable snapshots reuse parsed diffs and edits receive distinct highlight keys", () => {
+  const file = { path: "a.js", status: "modified", before: "a", after: "b" };
+  const first = createReviewDiff(file, false);
+  assert.equal(createReviewDiff(file, false), first);
+  assert.notEqual(createReviewDiff(file, true).cacheKey, first.cacheKey);
+  assert.notEqual(
+    createReviewDiff({ ...file, after: "c" }, false).cacheKey,
+    first.cacheKey,
+  );
+});

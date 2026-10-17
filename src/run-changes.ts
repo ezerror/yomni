@@ -425,24 +425,17 @@ export class WorkspaceChangeReview {
       ...revisions,
       "--",
     ];
-    const [names, numbers, statusOutput] = await Promise.all([
-      git(root, command("--name-only"), context.signal),
+    const [numbers, statusOutput, untracked] = await Promise.all([
       git(root, command("--numstat"), context.signal),
       git(root, command("--name-status"), context.signal),
+      !targetRef ? git(root, ["ls-files", "-z", "--others", "--exclude-standard"], context.signal) : "",
     ]);
-    const untracked = !targetRef
-      ? await git(
-          root,
-          ["ls-files", "-z", "--others", "--exclude-standard"],
-          context.signal,
-        )
-      : "";
-    const paths = [
-        ...new Set(
-          [...names.split("\0"), ...untracked.split("\0")].filter(Boolean),
-        ),
-      ],
-      files: ChangedFile[] = [];
+    const statuses = statusOutput.split("\0");
+    const kinds = new Map<string, string>();
+    for (let i = 0; i < statuses.length - 1; i += 2)
+      kinds.set(statuses[i + 1]!, statuses[i]!);
+    const paths = [...new Set([...kinds.keys(), ...untracked.split("\0").filter(Boolean)])];
+    const files: ChangedFile[] = [];
     const stats = new Map(
       numbers
         .split("\0")
@@ -452,10 +445,6 @@ export class WorkspaceChangeReview {
           return [path.join("\t"), { added, removed }] as const;
         }),
     );
-    const statuses = statusOutput.split("\0");
-    const kinds = new Map<string, string>();
-    for (let i = 0; i < statuses.length - 1; i += 2)
-      kinds.set(statuses[i + 1]!, statuses[i]!);
     for (const path of paths.slice(0, 2000)) {
       const stat = stats.get(path);
       if (stat && (head || targetRef))
@@ -504,17 +493,17 @@ export class WorkspaceChangeReview {
     if (!file) throw new Error("File is not in this review");
     if (review.runId) return review.files.find((file) => file.path === path);
     const root = rootHint ?? (await repository(context));
-    return changed(
-      path,
+    const [before, after] = await Promise.all([
       file.status === "added"
         ? null
-        : await headFile(root, review.baseHead, path, context.signal, true),
+        : headFile(root, review.baseHead, path, context.signal, true),
       file.status === "deleted"
         ? null
         : review.targetRef
-          ? await headFile(root, review.targetRef, path, context.signal, true)
-          : await workingFile(root, path),
-    );
+          ? headFile(root, review.targetRef, path, context.signal, true)
+          : workingFile(root, path),
+    ]);
+    return changed(path, before, after);
   }
   async latest(context: ToolContext): Promise<ChangeReview | undefined> {
     const index = await readFile(

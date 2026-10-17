@@ -1,7 +1,7 @@
 import { createTwoFilesPatch } from "diff";
 import type { PluginCommandExecution } from "@pal/plugin-sdk";
 import { withCommands } from "../adapters/host";
-import { WorkspaceChangeReview, type ChangeReview } from "../run-changes";
+import { WorkspaceChangeReview, type ChangeReview, type ChangedFile } from "../run-changes";
 import { repository } from "../git-backend";
 import { reviewOptions, type ReviewScope } from "../review-scopes";
 export interface ReviewInput {
@@ -20,10 +20,14 @@ export class ReviewCommands {
       const runId = input.runId ?? resource.runId;
       // Reuse repository discovery within this request only; never cache authorization.
       const root = await repository(context).catch(() => undefined);
-      const options = await reviewOptions(context, root);
+      const optionsPending = reviewOptions(context, root);
+      void optionsPending.catch(() => {});
+      // Only branch/commit comparisons require refs before loading data.
+      const options = input.scope?.kind === "branch" || input.scope?.kind === "commit"
+        ? await optionsPending : undefined;
       context.signal.throwIfAborted();
       let scope = input.scope ?? {
-        kind: runId || !options ? "turn" : "uncommitted",
+        kind: runId || !root ? "turn" : "uncommitted",
       };
       if (scope.kind === "branch" && !scope.ref && options?.defaultTargetBranch)
         scope = { kind: "branch", ref: options.defaultTargetBranch };
@@ -82,8 +86,8 @@ export class ReviewCommands {
         const { beforeImage, afterImage, ...metadata } = selected;
         selected = { ...metadata, unavailable: "budget" };
       }
-      const complete = contents?.filter(
-        (file): file is NonNullable<typeof file> => !!file,
+      const complete = (contents as (ChangedFile | undefined)[] | undefined)?.filter(
+        (file): file is ChangedFile => !!file,
       );
       const overview =
         complete &&
@@ -99,12 +103,13 @@ export class ReviewCommands {
           2 * 1024 * 1024
           ? complete
           : undefined;
+      const resolvedOptions = options ?? await optionsPending;
       context.signal.throwIfAborted();
       return {
         mode: review.runId ? "turn" : "workspace",
         runId: review.runId,
         scope,
-        ...(options ? { git: options } : {}),
+        ...(resolvedOptions ? { git: resolvedOptions } : {}),
         ...(overview ? { overview } : {}),
         files: review.files.map(
           ({ before, after, beforeImage, afterImage, ...file }) => file,

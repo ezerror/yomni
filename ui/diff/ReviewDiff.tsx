@@ -6,7 +6,7 @@ import { getFiletypeFromFileName } from "@pierre/diffs";
 import { bundledLanguages } from "./shiki-runtime";
 
 /** Converts review snapshots to the renderer's file inputs; no data fetching here. */
-export function ReviewDiff({
+export const ReviewDiff = React.memo(function ReviewDiff({
   file,
   split,
   dark,
@@ -60,6 +60,7 @@ export function ReviewDiff({
     <div className="review-diff" data-status={file.status} aria-label={label}>
       {fileDiff ? (
         <FileDiff
+          key={`${full}:${words}:${whitespace}`}
           fileDiff={fileDiff}
           options={options}
           style={
@@ -95,4 +96,4 @@ export function ReviewDiff({
       )}
     </div>
   );
-}
+});

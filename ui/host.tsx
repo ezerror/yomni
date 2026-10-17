@@ -1,5 +1,6 @@
 import React from "react";
 import App from "./index";
+import { HighlightPool } from "./HighlightPool";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
@@ -25,7 +26,9 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
           variables}
       </style>
       <div className="review-root" style={{ height: "100%" }}>
-        <App {...props} />
+        <HighlightPool>
+          <App {...props} />
+        </HighlightPool>
       </div>
     </>
   );

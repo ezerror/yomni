@@ -119,7 +119,7 @@ button svg {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.with-tree .review-layout {
+.review-layout.with-tree {
   grid-template-columns: minmax(0, 1fr) min(
       var(--review-navigation-width, 240px),
       50%
@@ -347,7 +347,7 @@ button svg {
   }
 }
 @media (max-width: 480px) {
-  .with-tree .review-layout {
+  .review-layout.with-tree {
     grid-template-columns: minmax(0, 1fr) 160px;
   }
   .review-heading small,
@@ -642,4 +642,18 @@ button svg {
 
 .review-main-content {
   min-width: 0;
+}
+
+.review-viewports {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.review-retained {
+  position: absolute;
+  inset: 0;
+}
+.review-retained > .review-layout {
+  height: 100%;
 }

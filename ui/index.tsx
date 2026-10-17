@@ -1,14 +1,16 @@
-import { Virtualizer } from "@pierre/diffs/react";
+import { Virtualizer, useWorkerPool } from "@pierre/diffs/react";
 import { reviewTranslator, reviewLocale } from "../src/i18n";
 import { reviewError } from "../src/i18n/errors";
 import React, {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   createContext,
   useContext,
   type ButtonHTMLAttributes,
 } from "react";
+import { RetainedReview } from "./RetainedReview";
 import { ReviewDiff } from "./diff/ReviewDiff";
 import { Tooltip } from "@pal/ui/tooltip";
 import "@pal/ui/tooltip.css";
@@ -92,6 +94,8 @@ export default function App({
 }) {
   const [local, setLocal] = useState<Data>();
   const data = local ?? (snapshot.view.data as Data | undefined);
+  const reviewRunId =
+    (snapshot.view.data as Data | undefined)?.runId || data?.runId;
   const [canOpenFile, setCanOpenFile] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -114,6 +118,42 @@ export default function App({
       stop();
     };
   }, [pal, panelActive]);
+  const snapshots = useRef(new Map<string, Data>());
+  const loadedFiles = useRef(new Map<string, FileChange>());
+  const pending = useRef(new Map<string, Promise<Data>>());
+  const epoch = useRef(0);
+  const [cacheGeneration, setCacheGeneration] = useState(0);
+  const scopeKey = (scope: Data["scope"], runId?: string) =>
+    JSON.stringify([
+      scope?.kind ?? "turn",
+      scope?.ref ?? "",
+      scope?.kind === "turn" ? (runId ?? "") : "",
+    ]);
+  const remember = (value: Data) => {
+    const key = scopeKey(value.scope, value.runId);
+    snapshots.current.delete(key);
+    snapshots.current.set(key, value);
+    for (const file of [
+      ...(value.overview ?? []),
+      ...(value.selected ? [value.selected] : []),
+    ]) {
+      const fileKey = `${key}:${file.path}`;
+      loadedFiles.current.delete(fileKey);
+      loadedFiles.current.set(fileKey, file);
+    }
+    while (loadedFiles.current.size > 16)
+      loadedFiles.current.delete(loadedFiles.current.keys().next().value!);
+    while (snapshots.current.size > 6)
+      snapshots.current.delete(snapshots.current.keys().next().value!);
+  };
+  const invalidate = () => {
+    ++epoch.current;
+    setCacheGeneration(epoch.current);
+    ++sequence.current;
+    snapshots.current.clear();
+    loadedFiles.current.clear();
+    pending.current.clear();
+  };
   const active = useRef(true);
   const sequence = useRef(0);
   useEffect(() => {
@@ -123,6 +163,28 @@ export default function App({
       sequence.current++;
     };
   }, []);
+  useEffect(() => {
+    active.current = panelActive;
+    if (!panelActive) invalidate();
+    let alive = true;
+    const stop = pal.commands.onChanged(() => {
+      void pal.commands
+        .isAvailable("pal.git.review.load")
+        .then((available) => {
+          if (alive && !available) {
+            invalidate();
+            setLocal(undefined);
+          }
+        })
+        .catch(() => {
+          if (alive) invalidate();
+        });
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [panelActive, pal]);
   const locale = reviewLocale(snapshot?.locale);
   const t = reviewTranslator(locale);
   const [error, setError] = useState<{
@@ -146,9 +208,18 @@ export default function App({
     [full, setFull] = useState(false),
     [whitespace, setWhitespace] = useState(false),
     [preview, setPreview] = useState(false);
+  const highlighter = useWorkerPool();
+  useEffect(() => {
+    void highlighter
+      ?.setRenderOptions({ lineDiffType: words ? "word-alt" : "none" })
+      .catch(() => {});
+  }, [highlighter, words]);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   useEffect(() => {
+    invalidate();
     setLocal(undefined);
+    const initial = snapshot.view.data as Data | undefined;
+    if (initial) remember(initial);
   }, [snapshot?.view]);
   useEffect(() => {
     if (!root.current) return;
@@ -165,10 +236,16 @@ export default function App({
     });
   };
   const act = async (id: string, value?: string) => {
+    if (!active.current) return;
     setError(undefined);
+    if (id === "file") ++sequence.current;
     if (id === "file" && data?.selected?.path === value) return;
-    if (id === "file" && data?.overview) {
-      const selected = data.overview.find((file) => file.path === value);
+    if (id === "file" && data) {
+      const selected =
+        data.overview?.find((file) => file.path === value) ??
+        loadedFiles.current.get(
+          `${scopeKey(data.scope, reviewRunId)}:${value}`,
+        );
       if (selected) {
         // Local navigation through an already authorized snapshot. A scope change
         // or refresh still goes through the command and its lifecycle checks.
@@ -176,21 +253,65 @@ export default function App({
         return;
       }
     }
-    setBusy(true);
+    const scope = id === "scope" ? JSON.parse(value!) : data?.scope;
+    const key = scopeKey(scope, reviewRunId);
+    const cached = id === "scope" ? snapshots.current.get(key) : undefined;
+    if (id === "refresh") invalidate();
+    if (cached) setLocal(cached);
+    else if (id === "scope" && data)
+      setLocal({
+        ...data,
+        scope,
+        files: [],
+        overview: undefined,
+        selected: undefined,
+        added: 0,
+        removed: 0,
+      });
+    setBusy(!cached);
     const request = ++sequence.current;
+    const generation = epoch.current;
+    const requestKey = `${key}:${id === "file" ? value : ""}`;
     try {
-      const result = (await pal.commands.execute("pal.git.review.load", {
-        ...(data?.scope ? { scope: data.scope } : {}),
-        ...(data?.runId ? { runId: data.runId } : {}),
-        ...(data?.selected ? { path: data.selected.path } : {}),
-        ...(id === "scope" ? { scope: JSON.parse(value!) } : {}),
-        ...(id === "file" ? { path: value } : {}),
-      })) as Data;
-      if (active.current && request === sequence.current) setLocal(result);
+      let loading = pending.current.get(requestKey);
+      if (!loading) {
+        loading = pal.commands.execute("pal.git.review.load", {
+          ...(scope ? { scope } : {}),
+          ...(reviewRunId ? { runId: reviewRunId } : {}),
+          ...(id === "file"
+            ? { path: value }
+            : cached?.selected
+              ? { path: cached.selected.path }
+              : {}),
+        }) as Promise<Data>;
+        pending.current.set(requestKey, loading);
+      }
+      const result = await loading;
+      if (!active.current || generation !== epoch.current) return;
+      // Keep parsed/highlight caches when background revalidation finds no edits.
+      const previous = snapshots.current.get(key);
+      const stable =
+        previous && JSON.stringify(previous) === JSON.stringify(result)
+          ? previous
+          : result;
+      if (previous && stable !== previous) {
+        for (const entry of loadedFiles.current.keys())
+          if (entry.startsWith(key + ":")) loadedFiles.current.delete(entry);
+      }
+      remember(stable);
+      if (request === sequence.current) setLocal(stable);
     } catch (cause) {
-      if (active.current && request === sequence.current)
+      if (
+        active.current &&
+        generation === epoch.current &&
+        request === sequence.current
+      ) {
+        snapshots.current.delete(key);
+        setLocal(undefined);
         reportError(cause, "review.error.load");
+      }
     } finally {
+      if (generation === epoch.current) pending.current.delete(requestKey);
       if (active.current && request === sequence.current) setBusy(false);
     }
   };
@@ -199,9 +320,11 @@ export default function App({
     index = files.findIndex((item) => item.path === file?.path);
   const filteredFiles = React.useMemo(
     () =>
-      files.filter((item) =>
-        item.path.toLowerCase().includes(query.toLowerCase()),
-      ),
+      query
+        ? files.filter((item) =>
+            item.path.toLowerCase().includes(query.toLowerCase()),
+          )
+        : files,
     [files, query],
   );
   const narrow = panelWidth < 720;
@@ -214,24 +337,44 @@ export default function App({
     mode === "split" ||
     (mode === undefined && item.added > 0 && item.removed > 0);
   // Selection can originate in the conversation summary or in this panel.
-  useEffect(() => {
+  const lastNavigation = useRef<
+    { scope: string; snapshot: PluginSurfaceSnapshot["view"] } | undefined
+  >(undefined);
+  useLayoutEffect(() => {
+    const previous = lastNavigation.current;
+    const current = {
+      scope: scopeKey(data?.scope, reviewRunId),
+      snapshot: snapshot.view,
+    };
+    lastNavigation.current = current;
+    // A retained scope already owns its scroll position. Measuring its restored
+    // DOM here forces a synchronous layout before the scope button can respond.
+    if (
+      previous &&
+      previous.scope !== current.scope &&
+      previous.snapshot === current.snapshot
+    )
+      return;
     const path = data?.selected?.path;
     if (!path || !data?.overview) return;
     setClosed((previous) =>
       previous[path] ? { ...previous, [path]: false } : previous,
     );
-    const frame = requestAnimationFrame(() => {
-      const main = root.current?.querySelector<HTMLElement>(".review-main");
-      const section = Array.from(
-        root.current?.querySelectorAll<HTMLElement>(".review-section") ?? [],
-      ).find((element) => element.dataset.file === path);
-      if (main && section)
-        main.scrollTop +=
-          section.getBoundingClientRect().top -
-          main.getBoundingClientRect().top;
-    });
+    const main = root.current?.querySelector<HTMLElement>(
+      ".review-retained:not([inert]) .review-main",
+    );
+    const section = Array.from(
+      main?.querySelectorAll<HTMLElement>(".review-section") ?? [],
+    ).find((element) => element.dataset.file === path);
+    if (!main || !section) return;
+    const align = () => {
+      main.scrollTop +=
+        section.getBoundingClientRect().top - main.getBoundingClientRect().top;
+    };
+    align();
+    const frame = requestAnimationFrame(align);
     return () => cancelAnimationFrame(frame);
-  }, [data?.selected?.path, data?.overview, snapshot.view]);
+  }, [data?.selected?.path, data?.overview, snapshot.view, cacheGeneration]);
   const scopeLabel = (
     {
       turn: t("review.scope.lastTurn"),
@@ -260,7 +403,7 @@ export default function App({
       const result = (await pal.commands.execute("pal.git.review.patch", {
         scope: data?.scope,
         path: file?.path,
-        ...(data?.runId ? { runId: data.runId } : {}),
+        ...(reviewRunId ? { runId: reviewRunId } : {}),
       })) as { patch: string };
       if (!active.current) return;
       const patch = result.patch;
@@ -467,204 +610,210 @@ export default function App({
         {data?.incomplete && (
           <p className="review-notice">{t("review.notice.incomplete")}</p>
         )}
-        <div className="review-layout">
-          <Virtualizer
-            className="review-main"
-            contentClassName="review-main-content"
-          >
-            {!snapshot ? (
-              <p className="review-empty">{t("review.state.loading")}</p>
-            ) : !files.length ? (
-              <div className="review-empty">
-                <FileDiff />
-                <p>
-                  {data?.scope?.kind === "branch" && !data.scope.ref
-                    ? t("review.branch.prompt")
-                    : t("review.state.empty")}
-                </p>
-              </div>
-            ) : (
-              displayed.map((file) => (
-                <section
-                  key={file.path}
-                  className="review-section"
-                  data-file={file.path}
-                >
-                  <header
-                    className={`review-file-heading${data?.overview ? " collapsible" : ""}`}
-                    onClick={(event) => {
-                      if (
-                        !data?.overview ||
-                        (event.target as Element).closest("button")
-                      )
-                        return;
-                      setClosed((previous) => ({
-                        ...previous,
-                        [file.path]: !previous[file.path],
-                      }));
-                    }}
+        <RetainedReview
+          id={`${scopeKey(data?.scope, reviewRunId)}:${data?.overview ? "overview" : (data?.selected?.path ?? "")}`}
+          generation={cacheGeneration}
+        >
+          <div className={`review-layout${showTree ? " with-tree" : ""}`}>
+            <Virtualizer
+              className="review-main"
+              contentClassName="review-main-content"
+            >
+              {!snapshot || (busy && !files.length) ? (
+                <p className="review-empty">{t("review.state.loading")}</p>
+              ) : !files.length ? (
+                <div className="review-empty">
+                  <FileDiff />
+                  <p>
+                    {data?.scope?.kind === "branch" && !data.scope.ref
+                      ? t("review.branch.prompt")
+                      : t("review.state.empty")}
+                  </p>
+                </div>
+              ) : (
+                displayed.map((file) => (
+                  <section
+                    key={file.path}
+                    className="review-section"
+                    data-file={file.path}
                   >
-                    <FileTypeIcon path={file.path} />
-                    <span>
-                      <span className="review-path-directory">
-                        {file.path.includes("/")
-                          ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
-                          : ""}
+                    <header
+                      className={`review-file-heading${data?.overview ? " collapsible" : ""}`}
+                      onClick={(event) => {
+                        if (
+                          !data?.overview ||
+                          (event.target as Element).closest("button")
+                        )
+                          return;
+                        setClosed((previous) => ({
+                          ...previous,
+                          [file.path]: !previous[file.path],
+                        }));
+                      }}
+                    >
+                      <FileTypeIcon path={file.path} />
+                      <span>
+                        <span className="review-path-directory">
+                          {file.path.includes("/")
+                            ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
+                            : ""}
+                        </span>
+                        {file.path.split("/").at(-1)}
                       </span>
-                      {file.path.split("/").at(-1)}
-                    </span>
-                    {data?.overview && (
-                      <ReviewButton
-                        className="review-file-collapse"
-                        title={t(
-                          closed[file.path]
-                            ? "review.file.expand"
-                            : "review.file.collapse",
-                        )}
-                        aria-expanded={!closed[file.path]}
-                        onClick={() =>
-                          setClosed((previous) => ({
-                            ...previous,
-                            [file.path]: !previous[file.path],
-                          }))
-                        }
-                      >
-                        <ChevronDown
-                          style={{
-                            transform: closed[file.path]
-                              ? "rotate(-90deg)"
-                              : undefined,
-                          }}
-                        />
-                      </ReviewButton>
-                    )}
-                    <span className="review-total">
-                      <span className="added">+{file.added}</span>
-                      <span className="removed">−{file.removed}</span>
-                    </span>
-                    {file.status !== "deleted" && canOpenFile && (
-                      <ReviewButton
-                        title={t("review.file.open")}
-                        onClick={() => {
-                          void pal.commands
-                            .execute("files.open", { path: file.path })
-                            .catch((cause) =>
-                              reportError(cause, "review.error.open"),
-                            );
-                        }}
-                      >
-                        <SquareArrowOutUpRight />
-                      </ReviewButton>
-                    )}
-                  </header>
-                  {!closed[file.path] && (
-                    <>
-                      {file.beforeImage || file.afterImage ? (
-                        <div
-                          className={`review-image-preview${fileSplit(file) ? " split" : ""}`}
+                      {data?.overview && (
+                        <ReviewButton
+                          className="review-file-collapse"
+                          title={t(
+                            closed[file.path]
+                              ? "review.file.expand"
+                              : "review.file.collapse",
+                          )}
+                          aria-expanded={!closed[file.path]}
+                          onClick={() =>
+                            setClosed((previous) => ({
+                              ...previous,
+                              [file.path]: !previous[file.path],
+                            }))
+                          }
                         >
-                          {(fileSplit(file) || file.status === "deleted") && (
-                            <div>
-                              {file.beforeImage ? (
-                                <img
-                                  src={file.beforeImage}
-                                  alt={t("review.file.before")}
-                                />
-                              ) : (
-                                <span>{t("review.file.noImage")}</span>
-                              )}
-                            </div>
-                          )}
-                          {(fileSplit(file) || file.status !== "deleted") && (
-                            <div>
-                              {file.afterImage ? (
-                                <img
-                                  src={file.afterImage}
-                                  alt={t("review.file.after")}
-                                />
-                              ) : (
-                                <span>{t("review.file.noImage")}</span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      ) : file.unavailable && file.unavailable !== "complex" ? (
-                        <p className="review-empty">
-                          {unavailable(file.unavailable)}
-                        </p>
-                      ) : preview && supportsPreview(file.path) ? (
-                        <RenderedPreview
-                          file={file}
-                          split={fileSplit(file)}
-                          t={t}
-                        />
-                      ) : (
-                        <ReviewDiff
-                          label={t("review.file.diff")}
-                          file={file}
-                          split={fileSplit(file)}
-                          dark={snapshot.theme?.mode === "dark"}
-                          words={words}
-                          full={full}
-                          whitespace={whitespace}
-                        />
+                          <ChevronDown
+                            style={{
+                              transform: closed[file.path]
+                                ? "rotate(-90deg)"
+                                : undefined,
+                            }}
+                          />
+                        </ReviewButton>
                       )}
-                    </>
-                  )}
-                </section>
-              ))
-            )}
-            {files.length > 1 && !data?.overview && (
-              <footer className="review-pagination">
-                <button
-                  disabled={busy || index <= 0}
-                  onClick={() => void act("file", files[index - 1]!.path)}
-                >
-                  <ChevronLeft />
-                  {t("review.file.previous")}
-                </button>
-                <span>
-                  {index + 1} / {files.length}
-                </span>
-                <button
-                  disabled={busy || index >= files.length - 1}
-                  onClick={() => void act("file", files[index + 1]!.path)}
-                >
-                  {t("review.file.next")}
-                  <ChevronRight />
-                </button>
-              </footer>
-            )}
-          </Virtualizer>
-          {showTree && (
-            <aside className="review-files">
-              <NavigationResize
-                width={effectiveNavigationWidth}
-                maxWidth={() => (root.current?.clientWidth ?? 800) * 0.5}
-                onResize={setNavigationWidth}
-                label={t("review.files.resize")}
-              />
-              <label className="review-search">
-                <Search />
-                <input
-                  aria-label={t("review.files.filterLabel")}
-                  placeholder={t("review.files.filter")}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                      <span className="review-total">
+                        <span className="added">+{file.added}</span>
+                        <span className="removed">−{file.removed}</span>
+                      </span>
+                      {file.status !== "deleted" && canOpenFile && (
+                        <ReviewButton
+                          title={t("review.file.open")}
+                          onClick={() => {
+                            void pal.commands
+                              .execute("files.open", { path: file.path })
+                              .catch((cause) =>
+                                reportError(cause, "review.error.open"),
+                              );
+                          }}
+                        >
+                          <SquareArrowOutUpRight />
+                        </ReviewButton>
+                      )}
+                    </header>
+                    {!closed[file.path] && (
+                      <>
+                        {file.beforeImage || file.afterImage ? (
+                          <div
+                            className={`review-image-preview${fileSplit(file) ? " split" : ""}`}
+                          >
+                            {(fileSplit(file) || file.status === "deleted") && (
+                              <div>
+                                {file.beforeImage ? (
+                                  <img
+                                    src={file.beforeImage}
+                                    alt={t("review.file.before")}
+                                  />
+                                ) : (
+                                  <span>{t("review.file.noImage")}</span>
+                                )}
+                              </div>
+                            )}
+                            {(fileSplit(file) || file.status !== "deleted") && (
+                              <div>
+                                {file.afterImage ? (
+                                  <img
+                                    src={file.afterImage}
+                                    alt={t("review.file.after")}
+                                  />
+                                ) : (
+                                  <span>{t("review.file.noImage")}</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        ) : file.unavailable &&
+                          file.unavailable !== "complex" ? (
+                          <p className="review-empty">
+                            {unavailable(file.unavailable)}
+                          </p>
+                        ) : preview && supportsPreview(file.path) ? (
+                          <RenderedPreview
+                            file={file}
+                            split={fileSplit(file)}
+                            t={t}
+                          />
+                        ) : (
+                          <ReviewDiff
+                            label={t("review.file.diff")}
+                            file={file}
+                            split={fileSplit(file)}
+                            dark={snapshot.theme?.mode === "dark"}
+                            words={words}
+                            full={full}
+                            whitespace={whitespace}
+                          />
+                        )}
+                      </>
+                    )}
+                  </section>
+                ))
+              )}
+              {files.length > 1 && !data?.overview && (
+                <footer className="review-pagination">
+                  <button
+                    disabled={busy || index <= 0}
+                    onClick={() => void act("file", files[index - 1]!.path)}
+                  >
+                    <ChevronLeft />
+                    {t("review.file.previous")}
+                  </button>
+                  <span>
+                    {index + 1} / {files.length}
+                  </span>
+                  <button
+                    disabled={busy || index >= files.length - 1}
+                    onClick={() => void act("file", files[index + 1]!.path)}
+                  >
+                    {t("review.file.next")}
+                    <ChevronRight />
+                  </button>
+                </footer>
+              )}
+            </Virtualizer>
+            {showTree && (
+              <aside className="review-files">
+                <NavigationResize
+                  width={effectiveNavigationWidth}
+                  maxWidth={() => (root.current?.clientWidth ?? 800) * 0.5}
+                  onResize={setNavigationWidth}
+                  label={t("review.files.resize")}
                 />
-              </label>
-              <FileNavigationTree
-                theme={snapshot.theme?.mode}
-                items={filteredFiles}
-                selected={file?.path}
-                label={t("review.files.label")}
-                onSelect={(path) => {
-                  if (!busy) void act("file", path);
-                }}
-              />
-            </aside>
-          )}
-        </div>
+                <label className="review-search">
+                  <Search />
+                  <input
+                    aria-label={t("review.files.filterLabel")}
+                    placeholder={t("review.files.filter")}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+                <FileNavigationTree
+                  theme={snapshot.theme?.mode}
+                  items={filteredFiles}
+                  selected={file?.path}
+                  label={t("review.files.label")}
+                  onSelect={(path) => {
+                    if (!busy) void act("file", path);
+                  }}
+                />
+              </aside>
+            )}
+          </div>
+        </RetainedReview>
       </div>
     </ReviewTheme.Provider>
   );

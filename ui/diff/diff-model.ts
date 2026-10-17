@@ -7,12 +7,20 @@ export interface ReviewDiffFile {
   after?: string;
   unavailable?: string;
 }
+// Content identity, not path alone: edits cannot reuse stale highlighting.
+const cacheKeys = new WeakMap<
+  ReviewDiffFile,
+  Map<boolean, ReturnType<typeof parseDiffFromFile>>
+>();
+let nextCacheKey = 0;
 const lines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 
 export function createReviewDiff(
   file: ReviewDiffFile,
   ignoreWhitespace: boolean,
 ) {
+  const cached = cacheKeys.get(file)?.get(ignoreWhitespace);
+  if (cached) return cached;
   const before = (file.before ?? "").replace(/\r\n?/g, "\n");
   const after = (file.after ?? "").replace(/\r\n?/g, "\n");
   // Compare spacing independently from the source shown to the user. jsdiff's
@@ -27,9 +35,14 @@ export function createReviewDiff(
       ? null
       : { name: file.path, contents: compare(after) },
   );
-  return {
+  const result = {
     ...metadata,
+    cacheKey: `review:${++nextCacheKey}`,
     deletionLines: lines(before),
     additionLines: lines(after),
   };
+  let variants = cacheKeys.get(file);
+  if (!variants) cacheKeys.set(file, (variants = new Map()));
+  variants.set(ignoreWhitespace, result);
+  return result;
 }
