@@ -217,12 +217,9 @@ button svg {
 .review-preview-link {
   color: var(--review-accent);
 }
-.review-preview-image {
-  display: inline-block;
-  padding: 8px;
-  background: var(--review-soft);
-  color: var(--review-muted);
-  border-radius: 6px;
+.review-markdown img {
+  max-width: 100%;
+  height: auto;
 }
 .review-file-heading {
   display: flex;

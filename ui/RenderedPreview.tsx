@@ -1,7 +1,6 @@
 import type { Translate } from "../src/i18n";
 import React from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MarkdownView } from "@pal/ui/markdown";
 
 export const supportsPreview = (path: string) =>
   /\.(html?|md|markdown)$/i.test(path);
@@ -10,12 +9,10 @@ function Content({
   path,
   text,
   label,
-  t,
 }: {
   path: string;
   text: string;
   label: string;
-  t: Translate;
 }) {
   if (/\.html?$/i.test(path))
     return (
@@ -28,22 +25,15 @@ function Content({
     );
   return (
     <article className="review-markdown" aria-label={label}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
+      <MarkdownView
         components={{
           a: ({ children }) => (
             <span className="review-preview-link">{children}</span>
           ),
-          img: ({ alt }) => (
-            <span className="review-preview-image">
-              {alt || t("review.preview.image")}
-            </span>
-          ),
         }}
       >
         {text}
-      </ReactMarkdown>
+      </MarkdownView>
     </article>
   );
 }
@@ -63,14 +53,12 @@ export function RenderedPreview({
     <div className={`review-rendered${split ? " split" : ""}`}>
       {split && (
         <Content
-          t={t}
           path={file.path}
           text={file.before ?? ""}
           label={before}
         />
       )}
       <Content
-        t={t}
         path={file.path}
         text={
           !split && file.status === "deleted"

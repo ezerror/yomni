@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { RenderedPreview, supportsPreview } from "../ui/RenderedPreview";
 
 describe("review rendered preview", () => {
-  it("renders Markdown formatting and GFM without executable HTML or remote resources", () => {
+  it("renders Markdown images and GFM without executable HTML or unsafe links", () => {
     const result = renderToStaticMarkup(
       createElement(RenderedPreview, {
         file: {
@@ -21,8 +21,9 @@ describe("review rendered preview", () => {
     expect(result).toContain("<h1>Title</h1>");
     expect(result).toContain("<table>");
     expect(result).not.toContain("<script>");
-    expect(result).not.toContain("<img");
-    expect(result).not.toContain("href=");
+    expect(result).toContain('src="https://example.invalid/a.png"');
+    expect(result).toContain('alt="remote"');
+    expect(result).not.toContain('href="javascript:');
   });
   it("previews deleted Markdown from its before version", () => {
     const result = renderToStaticMarkup(
