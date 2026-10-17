@@ -216,6 +216,23 @@ export default function App({
       const revision = bindingRevision.current;
       const sequence = ++readSequence.current;
       try {
+        if (/^(?:https?:|\/\/)/i.test(href)) {
+          if (!(await api.commands.isAvailable("browser.open")))
+            throw new Error(
+              zh ? "没有可用的浏览器提供者" : "No browser provider available",
+            );
+          if (!activeBinding.current || revision !== bindingRevision.current)
+            return;
+          const result = await api.commands.execute<{ opened: boolean }>(
+            "browser.open",
+            { url: href },
+          );
+          if (!result?.opened)
+            throw new Error(zh ? "未能打开网页" : "Could not open page");
+          return;
+        }
+        if (/^[a-z][a-z0-9+.-]*:/i.test(href))
+          throw new Error(zh ? "不支持此链接类型" : "Unsupported link type");
         if (!(await api.commands.isAvailable("files.open")))
           throw new Error(
             zh ? "没有可用的文件打开方式" : "No file opener available",

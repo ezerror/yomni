@@ -666,6 +666,7 @@ const plugin = definePlugin((pal) => {
         .filter((name) => name !== "reveal")
         .map((name) => `pal.file-manager.${name}`),
       "files.open",
+      "browser.open",
     ],
     actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
     accepts: "file",

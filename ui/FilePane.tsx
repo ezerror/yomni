@@ -57,13 +57,14 @@ export const FilePane = React.memo(function FilePane({
                     <a
                       {...props}
                       href={href}
+                      onAuxClick={(event) => {
+                        if (!href || href.startsWith("#")) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (event.button === 1) onOpenLink(tab.file.path, href);
+                      }}
                       onClick={(event) => {
-                        if (
-                          !href ||
-                          href.startsWith("#") ||
-                          /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)
-                        )
-                          return;
+                        if (!href || href.startsWith("#")) return;
                         event.preventDefault();
                         event.stopPropagation();
                         onOpenLink(tab.file.path, href);
