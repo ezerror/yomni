@@ -10,6 +10,11 @@ import { Tooltip } from "@pal/ui/tooltip";
 import "@pal/ui/tooltip.css";
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView, lineNumbers, Decoration } from "@codemirror/view";
+import {
+  ReviewScopeMenu,
+  ReviewOptionsMenu,
+  ReviewBranchMenu,
+} from "./ReviewMenus";
 import { diffTheme } from "./diff-theme";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
@@ -26,15 +31,8 @@ import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { ArrowSquareOutIcon as SquareArrowOutUpRight } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { DotsThreeIcon as MoreHorizontal } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { FileTextIcon as FileText } from "@phosphor-icons/react/dist/csr/FileText";
-import { TextAaIcon as WholeWord } from "@phosphor-icons/react/dist/csr/TextAa";
-import { EyeSlashIcon as EyeOff } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { CopyIcon as Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { ImageIcon as Image } from "@phosphor-icons/react/dist/csr/Image";
-import { CheckIcon as Check } from "@phosphor-icons/react/dist/csr/Check";
-import { ListIcon as ListCollapse } from "@phosphor-icons/react/dist/csr/List";
-import { GitBranchIcon as GitBranch } from "@phosphor-icons/react/dist/csr/GitBranch";
 
 import { FileNavigationTree, FileTypeIcon } from "@pal/ui/files";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
@@ -192,10 +190,7 @@ function Diff({
         })
       : new EditorView({
           parent: host.current,
-          doc:
-            singleSide && file.status === "deleted"
-              ? before
-              : after,
+          doc: singleSide && file.status === "deleted" ? before : after,
           extensions: [
             ...extensions,
             wholeLines(singleSide && file.status === "deleted"),
@@ -263,34 +258,9 @@ export default function App({
     [whitespace, setWhitespace] = useState(false),
     [preview, setPreview] = useState(false);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
-  const menu = useRef<HTMLDetailsElement>(null);
-  const scopeMenu = useRef<HTMLDetailsElement>(null);
-  const [branchQuery, setBranchQuery] = useState("");
   useEffect(() => {
     setLocal(undefined);
   }, [snapshot?.view]);
-  useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      const target = (event.composedPath()[0] ?? event.target) as Node;
-      root.current
-        ?.querySelectorAll<HTMLDetailsElement>(".review-menu[open]")
-        .forEach((details) => {
-          if (!details.contains(target)) details.removeAttribute("open");
-        });
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape")
-        root.current
-          ?.querySelectorAll("details[open]")
-          .forEach((details) => details.removeAttribute("open"));
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, []);
   useEffect(() => {
     if (!root.current) return;
     const observer = new ResizeObserver(([entry]) =>
@@ -366,11 +336,30 @@ export default function App({
     } as Record<string, string>
   )[data?.scope?.kind ?? "turn"];
   const scope = (kind: string, ref?: string) => {
-    scopeMenu.current?.removeAttribute("open");
     setClosed({});
     void act("scope", JSON.stringify({ kind, ref }));
   };
   const displayed = data?.overview ?? (file ? [file] : []);
+  const copyPatch = async () => {
+    try {
+      const result = (await pal.commands.execute("pal.git.review.patch", {
+        scope: data?.scope,
+        path: file?.path,
+        ...(data?.runId ? { runId: data.runId } : {}),
+      })) as { patch: string };
+      if (!active.current) return;
+      const patch = result.patch;
+      if (!patch) throw Error("No patch available");
+      let marker = "PAL_PATCH";
+      while (patch.includes(marker)) marker += "_";
+      await pal.commands.execute("clipboard.write", {
+        text: `git apply <<'${marker}'\n${patch}\n${marker}`,
+      });
+      notify(t("已复制补丁命令", "Patch command copied"), "success");
+    } catch (cause) {
+      notify(String(cause), "error");
+    }
+  };
   const unavailable = (reason: string) =>
     ({
       binary: t(
@@ -396,7 +385,7 @@ export default function App({
     <ReviewTheme.Provider value={snapshot?.theme?.mode ?? "light"}>
       <div
         ref={root}
-        className={`review-app${showTree ? " with-tree" : ""}${data?.overview ? " review-overview" : " review-single"}`}
+        className={`mu-scope review-app${showTree ? " with-tree" : ""}${data?.overview ? " review-overview" : " review-single"}`}
         data-theme={snapshot?.theme?.mode ?? "light"}
         style={
           {
@@ -407,87 +396,13 @@ export default function App({
         <header className="review-toolbar">
           <div className="review-heading">
             {data?.git ? (
-              <details ref={scopeMenu} className="review-menu">
-                <summary>
-                  {scopeLabel}
-                  <ChevronDown />
-                </summary>
-                <div className="review-menu-panel">
-                  {["turn", "uncommitted", "unstaged", "staged"].map((kind) => (
-                    <button
-                      key={kind}
-                      className={
-                        kind === "uncommitted"
-                          ? "review-group-start"
-                          : undefined
-                      }
-                      onClick={(event) => {
-                        event.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        scope(kind);
-                      }}
-                    >
-                      {
-                        (
-                          {
-                            turn: t("上一轮", "Last turn"),
-                            uncommitted: t("未提交", "Uncommitted"),
-                            unstaged: t("未暂存", "Unstaged"),
-                            staged: t("已暂存", "Staged"),
-                          } as Record<string, string>
-                        )[kind]
-                      }
-                      {data.scope?.kind === kind && (
-                        <Check className="review-check" />
-                      )}
-                    </button>
-                  ))}
-                  <details className="review-submenu">
-                    <summary>
-                      {t("已提交", "Commits")}
-                      <ChevronRight />
-                    </summary>
-                    <div className="review-commits">
-                      {data.git.commits.map((item) => (
-                        <button
-                          key={item.ref}
-
-                          onClick={() => scope("commit", item.ref)}
-                        >
-                          {item.label}
-                          <small>
-                            {item.date
-                              ? new Intl.DateTimeFormat(zh ? "zh-CN" : "en", {
-                                  month: "short",
-                                  day: "numeric",
-                                }).format(new Date(item.date))
-                              : ""}
-                          </small>
-                          {data.scope?.ref === item.ref && (
-                            <Check className="review-check" />
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </details>
-                  <button
-                    onClick={() =>
-                      scope(
-                        "branch",
-                        data.git!.branches.find(
-                          (item) => item.label !== data.git!.currentBranch,
-                        )?.ref ?? data.git!.branches[0]?.ref,
-                      )
-                    }
-                  >
-                    {t("分支", "Branches")}
-                    {data.scope?.kind === "branch" && (
-                      <Check className="review-check" />
-                    )}
-                  </button>
-                </div>
-              </details>
+              <ReviewScopeMenu
+                git={data.git}
+                scope={data.scope}
+                label={scopeLabel}
+                onSelect={scope}
+                t={t}
+              />
             ) : (
               <strong>
                 {data?.mode === "turn"
@@ -505,71 +420,18 @@ export default function App({
             role="group"
             aria-label={t("审查操作", "Changes controls")}
           >
-            <details ref={menu} className="review-menu">
-              <Tooltip
-                content={t("查看选项", "View options")}
-                theme={snapshot?.theme?.mode ?? "light"}
-              >
-                <summary aria-label={t("查看选项", "View options")}>
-                  <MoreHorizontal />
-                </summary>
-              </Tooltip>
-              <div className="review-menu-panel">
-                <button onClick={() => setWords(!words)}>
-                  <WholeWord />
-                  {t("词级差异", "Word diffs")}
-                  {words && <Check className="review-check" />}
-                </button>
-                <button onClick={() => setWhitespace(!whitespace)}>
-                  <EyeOff />
-                  {t("忽略空白差异", "Ignore whitespace")}
-                  {whitespace && <Check className="review-check" />}
-                </button>
-                {data?.git && (
-                  <button
-                    disabled={!file || !!file.unavailable || busy}
-                    onClick={async () => {
-                      try {
-                        const result = (await pal.commands.execute(
-                          "pal.git.review.patch",
-                          {
-                            scope: data?.scope,
-                            path: file?.path,
-                            ...(data?.runId ? { runId: data.runId } : {}),
-                          },
-                        )) as { patch: string };
-                        if (!active.current) return;
-                        const patch = result.patch;
-                        if (!patch) throw Error("No patch available");
-                        let marker = "PAL_PATCH";
-                        while (patch.includes(marker)) marker += "_";
-                        await pal.commands.execute("clipboard.write", {
-                          text: `git apply <<'${marker}'\n${patch}\n${marker}`,
-                        });
-                        notify(
-                          t(
-                            "已复制补丁命令",
-                            "Patch command copied",
-                          ),
-                          "success",
-                        );
-                      } catch (cause) {
-                        notify(String(cause), "error");
-                      }
-                    }}
-                  >
-                    <Copy />
-                    {t("复制补丁命令", "Copy patch command")}
-                  </button>
-                )}
-                {data?.overview && (
-                  <ReviewButton
-                    title={
-                      displayed.every((item) => closed[item.path])
-                        ? t("展开全部", "Expand all diffs")
-                        : t("收起全部", "Collapse all diffs")
-                    }
-                    onClick={() => {
+            <ReviewOptionsMenu
+              words={words}
+              whitespace={whitespace}
+              toggleWords={() => setWords(!words)}
+              toggleWhitespace={() => setWhitespace(!whitespace)}
+              copy={() => void copyPatch()}
+              showCopy={!!data?.git}
+              canCopy={!!file && !file.unavailable && !busy}
+              allCollapsed={displayed.every((item) => closed[item.path])}
+              collapse={
+                data?.overview
+                  ? () => {
                       const collapse = !displayed.every(
                         (item) => closed[item.path],
                       );
@@ -578,16 +440,11 @@ export default function App({
                           displayed.map((item) => [item.path, collapse]),
                         ),
                       );
-                    }}
-                  >
-                    <ListCollapse />
-                    {displayed.every((item) => closed[item.path])
-                      ? t("展开全部", "Expand all diffs")
-                      : t("收起全部", "Collapse all diffs")}
-                  </ReviewButton>
-                )}
-              </div>
-            </details>
+                    }
+                  : undefined
+              }
+              t={t}
+            />
             {files.length > 1 && (
               <ReviewButton
                 title={t("定位文件", "Find file")}
@@ -672,46 +529,12 @@ export default function App({
           <div className="review-branch-row">
             <span>{data.git.currentBranch}</span>
             <span>→</span>
-            <details className="review-menu">
-              <summary>
-                {data.git.branches.find((item) => item.ref === data.scope?.ref)
-                  ?.label ?? t("选择分支", "Choose branch")}
-                <ChevronDown />
-              </summary>
-              <div className="review-menu-panel">
-                <label className="review-search">
-                  <Search />
-                  <input
-                    placeholder={t("搜索分支", "Search branches")}
-                    value={branchQuery}
-                    onChange={(event) => setBranchQuery(event.target.value)}
-                  />
-                </label>
-                {data.git.branches
-                  .filter((item) =>
-                    item.label
-                      .toLowerCase()
-                      .includes(branchQuery.toLowerCase()),
-                  )
-                  .map((item) => (
-                    <button
-                      key={item.ref}
-                      onClick={(event) => {
-                        event.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        scope("branch", item.ref);
-                      }}
-                    >
-                      <GitBranch />
-                      {item.label}
-                      {item.ref === data.scope?.ref && (
-                        <Check className="review-check" />
-                      )}
-                    </button>
-                  ))}
-              </div>
-            </details>
+            <ReviewBranchMenu
+              git={data.git}
+              scope={data.scope}
+              onSelect={scope}
+              t={t}
+            />
           </div>
         )}
         {!!files.length && !data?.overview && (
