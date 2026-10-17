@@ -1,13 +1,9 @@
 import { useSlots } from "@pal/plugin-sdk/react";
 import { resolveMenuInput } from "@pal/plugin-sdk/slots";
 import React from "react";
-import type {
-  PluginFrontendApi,
-  PluginSurfaceSnapshot,
-} from "@pal/contracts";
+import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
 import { operationErrorDetail } from "@pal/contracts";
 import { FileActionsMenu } from "./FileActionsMenu";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { Menu, Tooltip, UiProvider } from "@pal/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -39,7 +35,6 @@ import { diff } from "@codemirror/legacy-modes/mode/diff";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CaretRightIcon as ChevronRight } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CodeIcon as Code2 } from "@phosphor-icons/react/dist/csr/Code";
 import { CopyIcon as Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { ArrowSquareOutIcon as ExternalLink } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
@@ -60,7 +55,7 @@ import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/Ma
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
 
-import { FileTypeIcon } from "@pal/ui/files";
+import { PierreFileIcon as FileTypeIcon, FileTreeView } from "@pal/ui/files";
 
 type Entry = {
   name: string;
@@ -233,7 +228,6 @@ export default function App({
   const data = snapshot?.view.data as Data | undefined;
   const zh = snapshot?.locale.startsWith("zh") ?? true;
   const [tree, setTree] = useState<Record<string, Entry[]>>({});
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [file, setFile] = useState<FileData>();
   const [content, setContent] = useState("");
   const [saved, setSaved] = useState("");
@@ -383,13 +377,15 @@ export default function App({
             size: new TextEncoder().encode(content).length,
           });
           setSaved(content);
-          void api.toast.show({
-            text: zh ? "已保存" : "Saved",
-            level: "success",
-          }).catch(() => {
-            if (activeBinding.current && revision === bindingRevision.current)
-              setMessage(zh ? "已保存" : "Saved");
-          });
+          void api.toast
+            .show({
+              text: zh ? "已保存" : "Saved",
+              level: "success",
+            })
+            .catch(() => {
+              if (activeBinding.current && revision === bindingRevision.current)
+                setMessage(zh ? "已保存" : "Saved");
+            });
         } else if (file && result.removed === file.path) {
           if (result.path) setFile({ ...file, path: result.path });
           else {
@@ -445,25 +441,27 @@ export default function App({
   const openFile = (entry: Entry) => {
     void guarded(() => run("read", { path: entry.path }));
   };
-  const toggle = (entry: Entry) => {
-    const next = new Set(expanded);
-    if (next.has(entry.path)) next.delete(entry.path);
-    else {
-      next.add(entry.path);
-      if (!tree[entry.path]) void run("list", { path: entry.path });
-    }
-    setExpanded(next);
-  };
   const create = async (base: string, kind: "file" | "directory") => {
     const revision = bindingRevision.current;
     try {
-      const value = (await api.dialog.prompt({
-        title: kind === "directory"
-          ? zh ? "新建文件夹" : "New folder"
-          : zh ? "新建文件" : "New file",
-        label: zh ? "名称" : "Name",
-      }))?.trim();
-      if (!value || !activeBinding.current || revision !== bindingRevision.current)
+      const value = (
+        await api.dialog.prompt({
+          title:
+            kind === "directory"
+              ? zh
+                ? "新建文件夹"
+                : "New folder"
+              : zh
+                ? "新建文件"
+                : "New file",
+          label: zh ? "名称" : "Name",
+        })
+      )?.trim();
+      if (
+        !value ||
+        !activeBinding.current ||
+        revision !== bindingRevision.current
+      )
         return;
       await run("create", { path: base ? `${base}/${value}` : value, kind });
     } catch (error) {
@@ -474,12 +472,18 @@ export default function App({
   const renameEntry = (entry: Entry) => {
     void guarded(async () => {
       const revision = bindingRevision.current;
-      const value = (await api.dialog.prompt({
-        title: zh ? "重命名" : "Rename",
-        label: zh ? "名称" : "Name",
-        initialValue: entry.name,
-      }))?.trim();
-      if (!value || !activeBinding.current || revision !== bindingRevision.current)
+      const value = (
+        await api.dialog.prompt({
+          title: zh ? "重命名" : "Rename",
+          label: zh ? "名称" : "Name",
+          initialValue: entry.name,
+        })
+      )?.trim();
+      if (
+        !value ||
+        !activeBinding.current ||
+        revision !== bindingRevision.current
+      )
         return;
       await run("rename", {
         path: entry.path,
@@ -498,7 +502,11 @@ export default function App({
         confirmText: zh ? "删除" : "Delete",
         tone: "danger",
       });
-      if (confirmed && activeBinding.current && revision === bindingRevision.current)
+      if (
+        confirmed &&
+        activeBinding.current &&
+        revision === bindingRevision.current
+      )
         await run("delete", { path: entry.path });
     });
   };
@@ -531,70 +539,26 @@ export default function App({
     addEventListener("keydown", close);
     return () => removeEventListener("keydown", close);
   }, [openMenu]);
-  const nodes = (path = "", depth = 0): React.ReactNode =>
-    (tree[path] || []).map((entry) => {
-      const open = expanded.has(entry.path),
-        active = file?.path === entry.path;
-      return (
-        <div
-          key={entry.path}
-          onContextMenu={(event) => event.stopPropagation()}
-        >
-          <div
-            className={`tree-row${active ? " active" : ""}`}
-            onContextMenu={(event) => showMenu(event, entry)}
-          >
-            <div
-              className="tree-row-content"
-              style={{ paddingLeft: 8 + depth * 15 }}
-              onDoubleClick={() =>
-                entry.kind === "directory" ? toggle(entry) : openFile(entry)
-              }
-            >
-              <button
-                className="disclosure"
-                onClick={() => entry.kind === "directory" && toggle(entry)}
-                aria-label="toggle"
-              >
-                {entry.kind === "directory" ? (
-                  open ? (
-                    <ChevronDown />
-                  ) : (
-                    <ChevronRight />
-                  )
-                ) : null}
-              </button>
-              <button
-                className="tree-main"
-                onClick={() =>
-                  entry.kind === "directory" ? toggle(entry) : openFile(entry)
-                }
-              >
-                <TypeIcon entry={entry} open={open} />
-                <span>{entry.name}</span>
-              </button>
-            </div>
-            <button
-              className="mu-menu-trigger"
-              aria-label={
-                zh ? `${entry.name} 的文件操作` : `Actions for ${entry.name}`
-              }
-              aria-haspopup="menu"
-              aria-expanded={contextMenu?.entry?.path === entry.path}
-              onClick={(event) => showMenu(event, entry)}
-            >
-              <DotsThreeIcon size={17} />
-            </button>
-          </div>
-          {entry.kind === "directory" && open && nodes(entry.path, depth + 1)}
-        </div>
-      );
-    });
+  // Only expose entries reachable from the latest directory listings. Old renamed
+  // or removed subtrees must not reappear just because their cache still exists.
+  const treeEntries = useMemo(() => {
+    const entries: Entry[] = [];
+    const append = (path: string) => {
+      for (const entry of tree[path] ?? []) {
+        entries.push(entry);
+        if (entry.kind === "directory") append(entry.path);
+      }
+    };
+    append("");
+    return entries;
+  }, [tree]);
   const title =
     file?.path.split("/").at(-1) || (zh ? "选择一个文件" : "Select a file");
   return (
     <main
       ref={shellRef}
+      data-theme={snapshot.theme?.mode ?? "light"}
+      style={{ colorScheme: snapshot.theme?.mode ?? "light" }}
       className={`shell${collapsed ? " collapsed" : ""}${file?.external ? " external-only" : ""}${treeDrag?.active ? ` dragging-tree dock-${treeDrag.target}` : ""}${treeSettling ? " tree-settling" : ""}`}
     >
       <aside
@@ -700,7 +664,34 @@ export default function App({
               ))}
             </div>
           ) : (
-            nodes()
+            <FileTreeView
+              entries={treeEntries}
+              selected={file?.path}
+              theme={snapshot.theme?.mode}
+              label={zh ? "文件" : "Files"}
+              onOpen={(path) => {
+                const entry = treeEntries.find((item) => item.path === path);
+                if (entry) openFile(entry);
+              }}
+              onExpand={(path) => {
+                if (!tree[path]) void run("list", { path });
+              }}
+              onContextMenu={(item, anchor) => {
+                const entry = treeEntries.find(
+                  (entry) => entry.path === item.path,
+                );
+                if (!entry) return;
+                if (anchor instanceof HTMLElement) {
+                  const bounds = anchor.getBoundingClientRect();
+                  setContextMenu({
+                    entry,
+                    anchor,
+                    x: bounds.left,
+                    y: bounds.bottom,
+                  });
+                } else setContextMenu({ entry, ...anchor });
+              }}
+            />
           )}
         </div>
       </aside>

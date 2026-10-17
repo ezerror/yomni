@@ -9,7 +9,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
+    "build": "pal-plugin-build . && node tools/copy-ui-licenses.mjs",
     "pack": "pal-plugin pack .",
     "release": "pal-plugin release . --publish",
     "dev": "node tools/pal-dev.mjs",

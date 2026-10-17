@@ -291,53 +291,6 @@ svg {
   color: var(--muted);
   font-size: 10px;
 }
-.tree-row {
-  height: 27px;
-  display: flex;
-  align-items: center;
-  padding-right: 4px;
-  border-left: 2px solid transparent;
-}
-.tree-row:hover {
-  background: var(--hover);
-}
-.tree-row.active {
-  background: var(--selected);
-  border-left-color: var(--accent-fg);
-  color: var(--accent-fg);
-}
-.disclosure {
-  width: 17px;
-  height: 24px;
-  padding: 2px;
-  flex: none;
-}
-.disclosure svg {
-  width: 13px;
-}
-.tree-main {
-  height: 26px;
-  min-width: 0;
-  flex: 1;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 0 3px;
-}
-.tree-main span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tree-main svg {
-  flex: none;
-}
-.tree-row-content {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  padding-right: 34px;
-}
 .folder-icon {
   color: #d49a27;
   fill: color-mix(in srgb, #d49a27 15%, transparent);
@@ -712,4 +665,18 @@ nav {
 .file-plugin-actions {
   max-height: 180px;
   overflow-y: auto;
+}
+
+/* Trees owns virtual rows and keyboard navigation; the plugin owns loading and actions. */
+.tree {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tree > .mu-pierre-file-tree {
+  flex: 1;
+  min-height: 0;
+}
+.tree > .search-results {
+  overflow: auto;
 }
