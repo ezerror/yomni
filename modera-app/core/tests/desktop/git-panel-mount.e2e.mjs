@@ -107,6 +107,47 @@ try {
     ).toBeVisible();
     await page.screenshot({ path: join(artifacts, `empty-${mode}.png`) });
   }
+  for (const mode of ["light", "dark"]) {
+    for (const [status, before, after] of [
+      ["added", "", "const added = true;"],
+      ["modified", "const value = 1;", "const value = 2;"],
+      ["deleted", "const removed = true;", ""],
+    ]) {
+      const file = {
+        path: "example.js",
+        status,
+        before,
+        after,
+        added: after ? 1 : 0,
+        removed: before ? 1 : 0,
+      };
+      await page.evaluate(({ data, mode }) => window.mountReview(data, mode), {
+        data: { ...empty, files: [file], overview: [file], selected: file },
+        mode,
+      });
+      const left = page.locator(".cm-merge-a .cm-content"),
+        right = page.locator(".cm-merge-b .cm-content");
+      await expect(left).toBeVisible();
+      await expect(right).toBeVisible();
+      await expect(left).toHaveText(before);
+      await expect(right).toHaveText(after);
+      const a = await left.boundingBox(),
+        b = await right.boundingBox();
+      assert.ok(
+        a && b && b.x > a.x && Math.abs(a.y - b.y) < 4,
+        "Before and after must be laid out side by side in the ShadowRoot",
+      );
+      assert.equal(
+        await page
+          .locator(".cm-mergeViewEditors")
+          .evaluate((node) => getComputedStyle(node).display),
+        "flex",
+      );
+      await page.screenshot({
+        path: join(artifacts, `code-${status}-${mode}.png`),
+      });
+    }
+  }
   for (const [path, after, selector] of [
     ["README.md", "# Mounted Markdown", ".review-markdown h1"],
     ["sample.html", "<h1>Mounted HTML</h1>", ".review-rendered iframe"],
