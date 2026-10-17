@@ -611,7 +611,7 @@ button svg {
 }
 .review-file-heading {
   min-height: 36px;
-  padding: 6px 12px;
+  padding: 6px 4px 6px 12px;
 }
 .review-diff .review-line-added {
   background: var(--review-inserted);
