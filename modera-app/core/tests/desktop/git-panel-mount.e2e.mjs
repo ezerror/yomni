@@ -27,6 +27,11 @@ const harness = await build({
       import { createRoot } from "react-dom/client";
       import { loadTrustedComponent } from "./core/apps/desktop/src/renderer/src/features/plugin-ui/trusted-renderer-module";
       window.mountErrors = [];
+      window.workerMessages = [];
+      const NativeWorker = window.Worker;
+      window.Worker = class extends NativeWorker {
+        constructor(...args) { super(...args); this.addEventListener("message", event => window.workerMessages.push({type:event.data.type,error:event.data.error})); this.addEventListener("error", event => window.workerMessages.push({error:event.message})); }
+      };
       window.commandCalls = [];
       window.clipboardWrites = [];
       window.toasts = [];
@@ -57,6 +62,10 @@ const harness = await build({
             if(id === window.failCommand) throw Error("Operation failed");
             if(id === "pal.git.review.patch") return {patch:window.patchText};
             if(id === "clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
+            if(id === "pal.git.review.load" && window.scopeFixtures) {
+              if(window.delayScope) await new Promise(resolve=>setTimeout(resolve,window.delayScope));
+              return structuredClone(window.scopeFixtures[input.scope.kind]);
+            }
             if(id === "pal.git.review.load" && window.scopeResult) return window.scopeResult;
             return data;
           }}}
@@ -115,7 +124,8 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") console.error(message.text());
+    if (["error", "warning"].includes(message.type()))
+      console.error(message.text());
   });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(() => window.mountReady);
@@ -324,10 +334,12 @@ try {
     files: [additionsOnly],
     selected: additionsOnly,
   });
-  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(0);
-  await expect(page.locator("[data-content]")).toContainText(
-    "const added = 2;",
-  );
+  await expect(
+    page.locator('.review-retained:not([inert]) pre[data-diff-type="split"]'),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".review-retained:not([inert]) [data-content]"),
+  ).toContainText("const added = 2;");
   const beforeHtml = Array.from(
     { length: 70 },
     (_, i) => `<div class="row">Existing line ${i + 1}</div>`,
@@ -479,13 +491,21 @@ try {
   await expect(
     page.getByRole("button", { name: "审查范围", exact: true }),
   ).toContainText("未提交");
-  await expect(page.locator('pre[data-diff-type="split"]')).toBeVisible();
-  await expect(page.locator("[data-additions] [data-content]")).toContainText(
-    "const next = 2;",
-  );
+  await expect(
+    page.locator('.review-retained:not([inert]) pre[data-diff-type="split"]'),
+  ).toBeVisible();
+  await expect(
+    page.locator(
+      ".review-retained:not([inert]) [data-additions] [data-content]",
+    ),
+  ).toContainText("const next = 2;");
   await page.getByRole("button", { name: "对比模式", exact: true }).click();
-  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(0);
-  await expect(page.locator("[data-content]")).toContainText("const next = 2;");
+  await expect(
+    page.locator('.review-retained:not([inert]) pre[data-diff-type="split"]'),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".review-retained:not([inert]) [data-content]"),
+  ).toContainText("const next = 2;");
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
   await page.evaluate(() => {
     window.scopeResult = {
@@ -549,9 +569,9 @@ try {
       .filter({ hasText: "# English Todo 使用帮助" });
     await expect(title).toBeVisible();
     await expect(title.locator("span").first()).toBeVisible();
-    await expect(page.locator("[data-content]")).toContainText(
-      "[页面](https://example.com)",
-    );
+    await expect(
+      page.locator(".review-retained:not([inert]) [data-content]"),
+    ).toContainText("[页面](https://example.com)");
     await page.screenshot({
       path: join(artifacts, `markdown-source-${mode}.png`),
     });
@@ -613,7 +633,7 @@ try {
 
   assert.equal(
     await scrollStyle(
-      page.locator(".review-main"),
+      page.locator(".review-retained:not([inert]) .review-main"),
       "::-webkit-scrollbar",
       "width",
     ),
@@ -721,13 +741,21 @@ try {
     target.getByRole("button", { name: /^(展开|折叠)$/, exact: true }),
   ).toHaveAttribute("aria-expanded", "true");
   await expect
-    .poll(() => page.locator(".review-main").evaluate((node) => node.scrollTop))
+    .poll(() =>
+      page
+        .locator(".review-retained:not([inert]) .review-main")
+        .evaluate((node) => node.scrollTop),
+    )
     .toBeGreaterThan(100);
   await expect
     .poll(async () =>
       Math.abs(
         (await target.boundingBox()).y -
-          (await page.locator(".review-main").boundingBox()).y,
+          (
+            await page
+              .locator(".review-retained:not([inert]) .review-main")
+              .boundingBox()
+          ).y,
       ),
     )
     .toBeLessThan(4);
@@ -753,9 +781,13 @@ try {
     selected: many[0],
   });
   await expect(page.locator(".review-files")).toHaveCount(0);
-  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(1);
+  await expect(
+    page.locator('.review-retained:not([inert]) pre[data-diff-type="split"]'),
+  ).toHaveCount(1);
   await chooseMode("unified");
-  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(0);
+  await expect(
+    page.locator('.review-retained:not([inert]) pre[data-diff-type="split"]'),
+  ).toHaveCount(0);
   await expect(page.locator(".review-pagination")).toBeVisible();
   await page.screenshot({ path: join(artifacts, "narrow.png") });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -1045,6 +1077,111 @@ try {
   ).toContainText(["original content", "current content"]);
   await expect(page.locator("diffs-container [data-diff]")).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
+  // Warm switches must restore both content and scope before the delayed
+  // revalidation completes. Measure browser event -> committed DOM, not driver RPC.
+  await page.evaluate(() => {
+    const file = {
+      path: "warm.js",
+      status: "modified",
+      added: 1,
+      removed: 1,
+      before: Array.from(
+        { length: 600 },
+        (_, i) => `const value${i} = ${i};`,
+      ).join("\n"),
+      after: Array.from(
+        { length: 600 },
+        (_, i) => `const value${i} = ${i + 1};`,
+      ).join("\n"),
+    };
+    const workspace = {
+      mode: "workspace",
+      scope: { kind: "uncommitted" },
+      files: [file],
+      overview: [file],
+      selected: file,
+      added: 1,
+      removed: 1,
+      git: { branches: [], commits: [], currentBranch: "main" },
+    };
+    window.scopeFixtures = {
+      uncommitted: workspace,
+      turn: {
+        ...workspace,
+        mode: "turn",
+        scope: { kind: "turn" },
+        files: [],
+        overview: [],
+        selected: undefined,
+      },
+    };
+    window.scopeResult = undefined;
+    window.mountReview(workspace);
+  });
+  await expect(
+    page
+      .locator(".review-retained:not([inert]) diffs-container [data-content]")
+      .first(),
+  ).toContainText("const value");
+  const warmTimes = [];
+  for (let i = 0; i < 8; i++) {
+    const kind = i % 2 === 0 ? "turn" : "uncommitted";
+    await page.getByRole("button", { name: "审查范围", exact: true }).click();
+    const option = page.getByRole("menuitem", {
+      name: kind === "turn" ? "最近一轮" : "未提交",
+      exact: true,
+    });
+    const elapsed = await option.evaluate(
+      async (el, expected) => {
+        const root = el.getRootNode();
+        const button = root.querySelector(".review-scope-menu button");
+        const start = performance.now();
+        const done = new Promise((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (button.textContent.includes(expected)) {
+              observer.disconnect();
+              resolve(performance.now() - start);
+            }
+          });
+          observer.observe(root, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+          });
+        });
+        el.click();
+        return done;
+      },
+      kind === "turn" ? "最近一轮" : "未提交",
+    );
+    if (i > 1) warmTimes.push(elapsed);
+    if (kind === "uncommitted")
+      await expect(
+        page.locator('.review-retained:not([inert]) [data-file="warm.js"]'),
+      ).toBeVisible();
+    await page.evaluate(() => (window.delayScope = 120));
+  }
+  console.log(
+    "Warm review scope event-to-DOM (ms):",
+    JSON.stringify(warmTimes),
+  );
+  assert.ok(
+    await page.evaluate(() =>
+      window.workerMessages.some((message) => message.type === "success"),
+    ),
+  );
+  assert.deepEqual(
+    await page.evaluate(() =>
+      window.workerMessages.filter((message) => message.error),
+    ),
+    [],
+  );
+  await (
+    await import("node:fs/promises")
+  ).writeFile(
+    join(artifacts, "warm-performance.json"),
+    JSON.stringify({ scopeCommitMs: warmTimes }),
+  );
   console.log(
     "PASS: shipped review module mounts in light/dark mode and renders Markdown/HTML without a global React",
   );

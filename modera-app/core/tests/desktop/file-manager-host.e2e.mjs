@@ -343,10 +343,15 @@ try {
   await panel()
     .getByRole("treeitem", { name: "same.txt", exact: true })
     .click();
-  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
-    "A",
-  );
-  await panel().locator(".editor-host").getByRole("textbox").click();
+  await expect(
+    panel()
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox"),
+  ).toHaveText("A");
+  await panel()
+    .locator(".file-pane:not([inert]) .editor-host")
+    .getByRole("textbox")
+    .click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.insertText("edited A");
   await page
@@ -359,13 +364,17 @@ try {
     .filter({ hasText: "Saved B" })
     .first()
     .click();
-  await expect(panel().getByText("second", { exact: true })).toBeVisible();
+  await expect(
+    panel().locator(".tree-titlebar").getByText("second", { exact: true }),
+  ).toBeVisible();
   await panel()
     .getByRole("treeitem", { name: "same.txt", exact: true })
     .click();
-  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
-    "B",
-  );
+  await expect(
+    panel()
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox"),
+  ).toHaveText("B");
   await page
     .locator(".project-row")
     .getByRole("button", { name: "项目 A", exact: true })
@@ -376,9 +385,11 @@ try {
     .filter({ hasText: "Saved A" })
     .first()
     .click();
-  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
-    "edited A",
-  );
+  await expect(
+    panel()
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox"),
+  ).toHaveText("edited A");
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.send(
       "app:plugin-theme-request",
@@ -389,9 +400,11 @@ try {
     "data-theme",
     "dark",
   );
-  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
-    "edited A",
-  );
+  await expect(
+    panel()
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox"),
+  ).toHaveText("edited A");
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.send(
       "app:plugin-theme-request",
@@ -500,14 +513,18 @@ try {
       await page.locator(".mu-tool-execution-summary").first().click();
   }
   await directoryLink.click();
-  await expect(panel().getByText("second", { exact: true })).toBeVisible();
+  await expect(
+    panel().locator(".tree-titlebar").getByText("second", { exact: true }),
+  ).toBeVisible();
   await expect(panel().getByText("Error: Slot disposed")).toHaveCount(0);
   await panel()
     .getByRole("treeitem", { name: "same.txt", exact: true })
     .click();
-  await expect(panel().locator(".editor-host").getByRole("textbox")).toHaveText(
-    "B",
-  );
+  await expect(
+    panel()
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox"),
+  ).toHaveText("B");
   const isolated = await app.evaluate(
     ({ webContents }) =>
       webContents
@@ -536,7 +553,9 @@ try {
       ticket.value.token,
     );
   });
-  await expect(panel().getByText("second", { exact: true })).toBeVisible();
+  await expect(
+    panel().locator(".tree-titlebar").getByText("second", { exact: true }),
+  ).toBeVisible();
   await app.evaluate(({ BrowserWindow }, sessionId) => {
     const workspace = BrowserWindow.getAllWindows().find((window) =>
       window.webContents.getURL().endsWith("/renderer/index.html"),

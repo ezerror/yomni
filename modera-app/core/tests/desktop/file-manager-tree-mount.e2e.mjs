@@ -119,9 +119,9 @@ try {
     1,
   );
   await child.click();
-  await expect(page.locator(".editor-host").getByRole("textbox")).toHaveText(
-    "content: src/child.js",
-  );
+  await expect(
+    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+  ).toHaveText("content: src/child.js");
   await child.click({ button: "right" });
   await expect(
     page.getByRole("menuitem", { name: "重命名", exact: true }),
@@ -138,24 +138,84 @@ try {
     page.getByRole("menu", { name: "文件操作", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator(".editor-host").getByRole("textbox").click();
+  await page
+    .locator(".file-pane:not([inert]) .editor-host")
+    .getByRole("textbox")
+    .click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" modified");
   await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
-  await expect(page.locator(".editor-host").getByRole("textbox")).toContainText(
-    "src/child.js modified",
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await expect(
+    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+  ).toHaveText("content: root.txt");
+  await page.getByRole("tab", { name: /child.js/ }).click();
+  await expect(
+    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+  ).toContainText("src/child.js modified");
+  const warmTimes = [];
+  const editorBefore = await page
+    .locator(".file-pane:not([inert]) .editor-host")
+    .elementHandle();
+  const readsBefore = await page.evaluate(
+    () => window.calls.filter((c) => c.id.endsWith(".read")).length,
   );
+  for (let i = 0; i < 12; i++) {
+    const name = i % 2 === 0 ? /root.txt/ : /child.js/;
+    warmTimes.push(
+      await page.getByRole("tab", { name }).evaluate(async (el) => {
+        const start = performance.now();
+        const done = new Promise((resolve) => {
+          const o = new MutationObserver(() => {
+            if (el.getAttribute("aria-selected") === "true") {
+              o.disconnect();
+              resolve(performance.now() - start);
+            }
+          });
+          o.observe(el, { attributes: true });
+        });
+        el.click();
+        return done;
+      }),
+    );
+  }
+  assert.equal(
+    await page.evaluate(
+      () => window.calls.filter((c) => c.id.endsWith(".read")).length,
+    ),
+    readsBefore,
+  );
+  assert.equal(await editorBefore.evaluate((el) => el.isConnected), true);
+  console.log("Warm file tab event-to-DOM (ms):", JSON.stringify(warmTimes));
+  await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
+  await page.screenshot({
+    path: "artifacts/desktop/file-manager-tree/multiple-tabs.png",
+  });
+  await (
+    await import("node:fs/promises")
+  ).writeFile(
+    "artifacts/desktop/file-manager-tree/warm-performance.json",
+    JSON.stringify({ fileCommitMs: warmTimes }),
+  );
+  // Closing a dirty tab is declined; switching does not discard or reread it.
+  await page
+    .getByRole("button", { name: "关闭 src/child.js", exact: true })
+    .click();
+  await expect(page.getByRole("tab")).toHaveCount(2);
   assert.equal(
     await page.evaluate(
       () =>
         window.calls.filter(
-          (call) => call.id.endsWith(".read") && call.input.path === "root.txt",
+          (c) => c.id.endsWith(".read") && c.input.path === "src/child.js",
         ).length,
     ),
-    0,
+    1,
   );
   await expect(child).toHaveAttribute("aria-selected", "true");
-  await page.locator(".editor-host").getByRole("textbox").focus();
+  await page
+    .locator(".file-pane:not([inert]) .editor-host")
+    .getByRole("textbox")
+    .focus();
   await page.keyboard.press("ControlOrMeta+s");
   await expect
     .poll(() =>
@@ -168,7 +228,10 @@ try {
       content: "content: src/child.js modified",
       version: "1",
     });
-  await page.locator(".editor-host").getByRole("textbox").click();
+  await page
+    .locator(".file-pane:not([inert]) .editor-host")
+    .getByRole("textbox")
+    .click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" draft");
   await page.evaluate(() => (window.failSave = true));
@@ -176,9 +239,9 @@ try {
   await expect(page.getByRole("status")).toContainText(
     "File changed externally",
   );
-  await expect(page.locator(".editor-host").getByRole("textbox")).toContainText(
-    "modified draft",
-  );
+  await expect(
+    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+  ).toContainText("modified draft");
   await page.getByRole("checkbox", { name: "显示 Git 状态" }).check();
   await expect
     .poll(() =>
@@ -200,10 +263,15 @@ try {
     window.failMove = true;
   });
   await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+  await page.getByRole("checkbox", { name: "多标签页", exact: true }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "多标签页", exact: true }),
+  ).not.toBeChecked();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
   await child.click();
-  await expect(page.locator(".editor-host").getByRole("textbox")).toHaveText(
-    "content: src/child.js",
-  );
+  await expect(
+    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+  ).toHaveText("content: src/child.js");
   await child.focus();
   await page.keyboard.press("F2");
   await tree.locator("[data-item-rename-input]").fill("renamed.js");
@@ -220,6 +288,11 @@ try {
   await expect(
     tree.getByRole("treeitem", { name: "renamed.js", exact: true }),
   ).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("移动未完成");
+  await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+  await expect(
+    page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+  ).toHaveText("content: root.txt");
   await tree
     .getByRole("treeitem", { name: "root.txt", exact: true })
     .dragTo(directory);

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { frontendRaw } from "./frontend-raw.mjs";
 /**
  * Builds one plugin directory into a loadable plugin package.
  *
@@ -371,8 +372,8 @@ async function buildFrontend(root, manifest, dependencyCheck, aliases) {
         },
         minify: true,
         plugins: hostModule
-          ? [moduleAliases, dependencyCheck, hostImports]
-          : [moduleAliases, dependencyCheck, reactSingleton],
+          ? [frontendRaw(), moduleAliases, dependencyCheck, hostImports]
+          : [frontendRaw(), moduleAliases, dependencyCheck, reactSingleton],
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",
       });
