@@ -834,36 +834,47 @@ nav {
   align-items: center;
 }
 .file-actions {
+  color: var(--mu-ink, #242831);
   display: flex;
   align-items: center;
   flex: none;
   gap: 2px;
   padding: 3px 5px;
   min-height: 34px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--mu-line, #e3e6eb);
   border-radius: 999px;
-  background: var(--bg);
+  background: var(--mu-page, #fff);
   box-shadow: 0 2px 8px #00000005;
 }
 .file-actions button {
   border: 0;
   background: transparent;
 }
-.file-actions button:hover {
-  background: var(--surface2);
+.file-actions button:hover:not(:disabled),
+.file-actions button[aria-pressed="true"],
+.file-actions button[aria-expanded="true"],
+.file-actions .segmented button.selected {
+  background: var(--mu-soft, #f0f3f7);
+}
+.file-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.file-actions button:focus-visible {
+  outline: 2px solid var(--mu-accent, #6d64cd);
+  outline-offset: 1px;
 }
 .file-actions .save {
   color: inherit;
-  background: transparent;
 }
 .file-actions .save:not(:disabled) {
-  color: var(--accent);
+  color: var(--mu-accent, #6d64cd);
 }
 .file-actions .segmented {
   background: transparent;
 }
 .file-actions .segmented .selected {
-  background: var(--surface2);
+  background: var(--mu-soft, #f0f3f7);
   box-shadow: none;
 }
 .file-breadcrumbs {
@@ -884,7 +895,7 @@ nav {
   color: var(--muted);
 }
 .file-breadcrumbs button:hover {
-  background: var(--surface2);
+  background: var(--mu-soft, #f0f3f7);
   color: var(--text);
 }
 .file-breadcrumbs .breadcrumb-current button {
