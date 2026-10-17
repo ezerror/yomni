@@ -170,3 +170,47 @@ it("a lightweight panel can consume host file commands without duplicate permiss
   );
   await runtime.close();
 });
+
+it("collects generic provider declarations in the SDK and checks them against the manifest", async () => {
+  const capability = {
+    id: "example.notes.preview",
+    version: 1,
+    title: "Preview",
+    inputSchema: { type: "object" },
+  };
+  const provider = {
+    id: "example.notes.viewer",
+    capability: capability.id,
+    version: 1,
+    title: "Notes viewer",
+    command: command.id,
+  };
+  const manifest = parsePluginManifest({
+    ...base,
+    declarations: {
+      provides: {
+        capabilities: [capability],
+        providers: [provider],
+        commands: [command],
+        permissions: [permission],
+      },
+    },
+  });
+  const plugin = definePlugin((pal) => {
+    pal.providers.define(capability);
+    pal.providers.register(provider);
+    pal.commands.register({ ...command, run: async () => "preview" });
+    pal.permissions.define(permission);
+  });
+  const contributions = await plugin.activate({} as PluginContext);
+  expect(manifest.contributions).toEqual(
+    expect.arrayContaining(["capabilities", "providers"]),
+  );
+  expect(() => validateDeclarations(manifest, contributions)).not.toThrow();
+  expect(() =>
+    validateDeclarations(manifest, {
+      ...contributions,
+      providers: [{ ...provider, version: 2 }],
+    }),
+  ).toThrow("providers");
+});

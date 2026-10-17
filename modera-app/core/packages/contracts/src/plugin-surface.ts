@@ -124,6 +124,7 @@ export interface PluginSurfaceTheme {
 /** The guest cannot choose a plugin, session, tool call or IPC channel. */
 import type { PublicCapabilitiesApi } from "./public-interactions";
 export interface PluginFrontendApi extends PublicCapabilitiesApi {
+  providers: import("./plugin-providers").PluginProvidersApi;
   slots: import("./plugin-slots").PluginSlotsApi;
   commands: {
     /** Advisory, source-bound check; does not grant permission or reserve a provider. */

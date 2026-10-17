@@ -1,221 +1,481 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PluginUiDescriptor, ToolContext } from "@modera/contracts";
+import type {
+  PluginCommandContribution,
+  PluginPermission,
+  ToolContext,
+} from "@modera/contracts";
 import type { PluginRuntime } from "@modera/plugin-host";
 import { CommandRegistry } from "../packages/plugin-host/src/command-registry";
-import { DefaultProviderStore } from "../apps/desktop/src/main/plugins/navigation/default-provider-store";
-import { FileNavigationService } from "../apps/desktop/src/main/plugins/navigation/file-navigation-service";
+import { ProviderRegistry } from "../packages/plugin-host/src/provider-registry";
+import { DefaultProviderStore } from "../apps/desktop/src/main/plugins/providers/default-provider-store";
+import { registerFileNavigation } from "../apps/desktop/src/main/plugins/navigation/file-navigation-service";
 let directory: string;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "pal-navigation-"));
+  directory = await mkdtemp(join(tmpdir(), "pal-providers-"));
 });
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 const context = (): ToolContext => ({
-  workspacePath: join(directory, "workspace"),
   projectId: "project",
   sessionId: "session",
+  workspacePath: join(directory, "workspace"),
   runId: "ui",
   signal: new AbortController().signal,
 });
-const request = { id: "review.panel", sessionId: "session", locale: "en" };
-const provider = (id: string) =>
-  ({
-    id,
-    owner: id.split(".")[0],
-    slot: "panel",
-    accepts: "file",
-    launcher: { title: id },
-  }) as PluginUiDescriptor;
+const request = { id: "caller.panel", sessionId: "session", locale: "en" };
+const definition = {
+  id: "example.preview",
+  version: 1,
+  title: "Document preview",
+  inputSchema: {
+    type: "object",
+    properties: { path: { type: "string" } },
+    required: ["path"],
+    additionalProperties: false,
+  },
+};
+const refs = [{ id: definition.id, version: 1 }];
 async function fixture() {
-  const file = join(directory, "providers.json");
-  const defaults = new DefaultProviderStore(file);
-  await defaults.initialize();
-  let providers = [provider("one.panel")];
-  const open = vi.fn(
-    async (
-      _provider: PluginUiDescriptor,
-      _path: string,
-      _context: ToolContext,
-    ) => {},
+  const enabled = new Set(["example", "caller", "one", "two"]);
+  const grants = new Map<string, readonly PluginPermission[]>(
+    ["caller", "one", "two"].map((owner) => [owner, ["fs.read"]]),
   );
-  const choose = vi.fn<ConstructorParameters<typeof FileNavigationService>[3]>(
-    async () => undefined,
-  );
-  const changed = vi.fn();
-  const service = new FileNavigationService(
-    defaults,
-    () => providers,
-    open,
-    choose,
-    changed,
-  );
-  let enabled = true,
-    declared = true;
-  const registry = new CommandRegistry(
-    () => enabled,
-    () => [],
+  const consumed = new Set(["caller", "one"]);
+  const commands = new CommandRegistry(
+    (owner) => enabled.has(owner),
+    (owner) => grants.get(owner) ?? [],
     undefined,
-    () => declared,
+    (owner, id) => id.startsWith(owner + "."),
   );
-  service.register({ commands: registry } as unknown as PluginRuntime);
-  const run = (scope = context()) =>
-    registry.executeBound(
-      "review",
-      "files.open",
-      { path: "src/file.ts" },
-      scope,
-      request,
-      ["files.open"],
-    );
-  return {
-    file,
-    defaults,
-    service,
-    registry,
-    run,
-    open,
+  const providers = new ProviderRegistry(
+    commands,
+    (owner) => enabled.has(owner),
+    (owner, id, version) =>
+      consumed.has(owner) && id === definition.id && version === 1,
+  );
+  const defaults = new DefaultProviderStore(join(directory, "defaults.json"));
+  await defaults.initialize();
+  const choose = vi.fn(
+    async (
+      _definition: unknown,
+      _providers: unknown,
+      _signal: AbortSignal,
+    ): Promise<{ id: string; remember: boolean } | undefined> => undefined,
+  );
+  providers.configure({
+    get: (id, version) => defaults.get(id, version),
+    set: (id, version, value) => defaults.set(id, version, value),
     choose,
-    changed,
-    providers: (value: PluginUiDescriptor[]) => {
-      providers = value;
-    },
-    enabled: (value: boolean) => {
-      enabled = value;
-    },
-    declared: (value: boolean) => {
-      declared = value;
-    },
-  };
-}
-describe("default file provider routing", () => {
-  it("opens the only provider through both plugin and trusted host command entry", async () => {
-    const f = await fixture();
-    await f.run();
-    await f.registry.executeHost(
-      "files.open",
-      { path: "src/file.ts" },
-      context(),
-      request,
-    );
-    expect(f.open).toHaveBeenCalledTimes(2);
-    expect(f.open.mock.calls[0]).toMatchObject([
-      { id: "one.panel" },
-      join(directory, "workspace", "src/file.ts"),
-      { projectId: "project", sessionId: "session" },
-    ]);
-    expect(f.choose).not.toHaveBeenCalled();
+    changed: () => {},
   });
-  it("asks for multiple providers, persists choice and switches future opens", async () => {
-    const f = await fixture();
-    f.providers([provider("one.panel"), provider("two.panel")]);
-    f.choose.mockResolvedValue({ id: "two.panel", remember: true });
-    await f.run();
-    expect(f.open.mock.calls[0]?.[0]).toMatchObject({ id: "two.panel" });
-    const reloaded = new DefaultProviderStore(f.file);
-    await reloaded.initialize();
-    expect(reloaded.get("files.open")).toBe("two.panel");
-    await f.service.select("one.panel", context());
-    await f.run();
-    expect(f.open.mock.calls[1]?.[0]).toMatchObject({ id: "one.panel" });
-    expect(f.choose).toHaveBeenCalledTimes(1);
-  });
-  it("keeps a missing default and never silently picks another provider", async () => {
-    const f = await fixture();
-    await f.service.select("one.panel", context());
-    f.providers([provider("two.panel")]);
-    expect(f.service.snapshot(context()).selected).toBe("one.panel");
-    expect(await f.run()).toEqual({ opened: false });
-    expect(f.choose).toHaveBeenCalledOnce();
-    expect(f.open).not.toHaveBeenCalled();
-    await expect(f.service.select("missing.panel", context())).rejects.toThrow(
-      "unavailable",
-    );
-  });
-  it("checks availability without executing and rechecks after provider removal", async () => {
-    const f = await fixture();
-    const check = () =>
-      f.registry.isAvailable("review", "files.open", context(), request, [
-        "files.open",
-      ]);
-    expect(check()).toBe(true);
-    expect(f.open).not.toHaveBeenCalled();
-    f.declared(false);
-    expect(check()).toBe(false);
-    f.declared(true);
-    f.enabled(false);
-    expect(check()).toBe(false);
-    f.enabled(true);
-    f.providers([]);
-    expect(check()).toBe(false);
-    await expect(f.run()).rejects.toThrow("Command unavailable");
-    expect(
-      f.registry.isAvailable("review", "missing", context(), request, [
-        "missing",
-      ]),
-    ).toBe(false);
-  });
-  it("requires an explicit project-capable viewer when no conversation exists", async () => {
-    const f = await fixture();
-    f.providers([
-      { ...provider("project.panel"), scope: "project" },
-      { ...provider("session.panel"), scope: "conversation" },
-    ]);
-    const scope = { ...context(), sessionId: "" };
-    expect(f.service.snapshot(scope).providers.map((item) => item.id)).toEqual([
-      "project.panel",
-    ]);
-    await f.run(scope);
-    expect(f.open.mock.calls[0]?.[0].id).toBe("project.panel");
-  });
-  it("does not turn availability or the trusted host API into a permission bypass", async () => {
-    const f = await fixture();
-    f.registry.register(
-      "review",
+  providers.register("example", [definition], [], new AbortController().signal);
+  const add = (
+    owner: string,
+    run: NonNullable<PluginCommandContribution["run"]> = async (input) => input,
+    permissions: readonly PluginPermission[] = [],
+  ) => {
+    commands.register(
+      owner,
       [
         {
-          id: "review.read",
-          title: "Read",
+          id: `${owner}.open`,
+          title: "Open",
           visibility: "public",
-          requiredPermissions: ["fs.read"],
+          readOnly: false,
+          requiredPermissions: permissions,
+          inputSchema: definition.inputSchema,
+          run,
+        },
+      ],
+      new AbortController().signal,
+    );
+    return providers.register(
+      owner,
+      [],
+      [
+        {
+          id: `${owner}.provider`,
+          capability: definition.id,
+          version: 1,
+          title: owner,
+          command: `${owner}.open`,
+        },
+      ],
+      new AbortController().signal,
+    );
+  };
+  const run = (input: unknown = { path: "file.md" }, scope = context()) =>
+    providers.execute("caller", definition.id, 1, input, scope, request, refs);
+  const available = () =>
+    providers.isAvailable("caller", definition.id, 1, context(), request, refs);
+  return {
+    commands,
+    providers,
+    defaults,
+    choose,
+    enabled,
+    grants,
+    consumed,
+    add,
+    run,
+    available,
+  };
+}
+describe("generic capability providers", () => {
+  it("routes a plugin-defined capability through commands and validates the shared contract", async () => {
+    const f = await fixture();
+    const called = vi.fn(async (input) => input);
+    f.add("one", called);
+    expect(f.available()).toBe(true);
+    expect(called).not.toHaveBeenCalled();
+    expect(await f.run()).toEqual({ path: "file.md" });
+    await expect(f.run({ bad: true })).rejects.toThrow(
+      "Invalid capability input",
+    );
+    expect(called).toHaveBeenCalledTimes(1);
+    expect(
+      f.providers.isAvailable("caller", definition.id, 2, context(), request, [
+        { id: definition.id, version: 2 },
+      ]),
+    ).toBe(false);
+    expect(() =>
+      f.providers.register(
+        "example",
+        [definition],
+        [],
+        new AbortController().signal,
+      ),
+    ).toThrow("Duplicate");
+  });
+  it("persists a selected implementation and never silently replaces a missing default", async () => {
+    const f = await fixture();
+    f.add("one");
+    f.add("two");
+    expect(await f.run()).toBeUndefined();
+    f.choose.mockResolvedValue({ id: "two.provider", remember: true });
+    await f.run();
+    expect(f.defaults.get(definition.id, 1)).toBe("two.provider");
+    f.enabled.delete("two");
+    f.choose.mockResolvedValue(undefined);
+    expect(await f.run()).toBeUndefined();
+    expect(f.providers.catalog(context())[0]).toMatchObject({
+      selected: "two.provider",
+      providers: [{ id: "one.provider" }],
+    });
+    await f.providers.select(definition.id, 1, "one.provider", context());
+    const reopened = new DefaultProviderStore(join(directory, "defaults.json"));
+    await reopened.initialize();
+    expect(reopened.get(definition.id, 1)).toBe("one.provider");
+  });
+  it("enforces consumer declarations, both parties' permissions and UI capability admission", async () => {
+    const f = await fixture();
+    const called = vi.fn(async () => null);
+    f.add("one", called, ["fs.read"]);
+    expect(f.available()).toBe(true);
+    f.grants.set("caller", []);
+    expect(f.available()).toBe(false);
+    f.grants.set("caller", ["fs.read"]);
+    f.grants.set("one", []);
+    expect(f.available()).toBe(false);
+    f.grants.set("one", ["fs.read"]);
+    f.consumed.clear();
+    expect(f.available()).toBe(false);
+    f.consumed.add("caller");
+    await expect(
+      f.providers.execute(
+        "caller",
+        definition.id,
+        1,
+        { path: "x" },
+        context(),
+        request,
+        [],
+      ),
+    ).rejects.toThrow("Capability unavailable");
+    await expect(
+      f.commands.executeBound(
+        "caller",
+        "one.open",
+        { path: "x" },
+        context(),
+        request,
+        ["one.open"],
+      ),
+    ).rejects.toThrow("Command unavailable");
+    expect(called).not.toHaveBeenCalled();
+  });
+  it("rejects old results after provider disposal/re-registration and after permission revocation", async () => {
+    const f = await fixture();
+    let finish!: (value: unknown) => void;
+    const called = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const dispose = f.add("one", called, ["fs.read"]);
+    const pending = f.run();
+    const failure = expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(called).toHaveBeenCalled());
+    dispose();
+    f.providers.register(
+      "one",
+      [],
+      [
+        {
+          id: "one.provider",
+          capability: definition.id,
+          version: 1,
+          title: "new",
+          command: "one.open",
+        },
+      ],
+      new AbortController().signal,
+    );
+    finish("old");
+    await failure;
+    const next = f.run();
+    const revoked = expect(next).rejects.toThrow();
+    await vi.waitFor(() => expect(called).toHaveBeenCalledTimes(2));
+    f.grants.set("caller", []);
+    finish("revoked");
+    await revoked;
+  });
+  it("inherits read-only and permission budgets from the outer command", async () => {
+    const f = await fixture();
+    const called = vi.fn(async () => null);
+    f.add("one", called);
+    f.commands.register(
+      "caller",
+      [
+        {
+          id: "caller.readonly",
+          title: "Read-only",
+          readOnly: true,
+          requiredPermissions: [],
           inputSchema: { type: "object" },
-          run: async () => null,
+          run: (_, execution) =>
+            f.providers.execute(
+              "caller",
+              definition.id,
+              1,
+              { path: "x" },
+              execution.context,
+              execution.request,
+              refs,
+            ),
+        },
+      ],
+      new AbortController().signal,
+    );
+    await expect(
+      f.commands.executeBound(
+        "caller",
+        "caller.readonly",
+        {},
+        context(),
+        request,
+        ["caller.readonly"],
+      ),
+    ).rejects.toThrow("Provider unavailable");
+    expect(called).not.toHaveBeenCalled();
+  });
+  it("cancels a source while choosing and rejects a provider removed during selection", async () => {
+    const f = await fixture();
+    const dispose = f.add("one");
+    f.add("two");
+    const controller = new AbortController();
+    f.choose.mockImplementation(async () => {
+      controller.abort();
+      return { id: "one.provider", remember: false };
+    });
+    await expect(
+      f.run({ path: "x" }, { ...context(), signal: controller.signal }),
+    ).rejects.toThrow();
+    f.choose.mockImplementation(async () => {
+      dispose();
+      return { id: "one.provider", remember: false };
+    });
+    await expect(f.run()).rejects.toThrow("Provider unavailable");
+  });
+  it("keeps versions and unrelated capabilities separate in the settings catalog", async () => {
+    const f = await fixture();
+    f.add("one");
+    f.providers.register(
+      "example",
+      [
+        { ...definition, version: 2, title: "Preview v2" },
+        { ...definition, id: "example.translate", title: "Translation" },
+      ],
+      [],
+      new AbortController().signal,
+    );
+    expect(
+      f.providers.catalog(context()).map((item) => [item.id, item.version]),
+    ).toEqual([
+      [definition.id, 1],
+      [definition.id, 2],
+      ["example.translate", 1],
+    ]);
+  });
+  it("keeps files.open as a path-normalizing adapter to explicitly registered providers", async () => {
+    const f = await fixture();
+    registerFileNavigation({
+      commands: f.commands,
+      providers: f.providers,
+    } as unknown as PluginRuntime);
+    const opened = vi.fn(async (input) => ({ opened: true, path: input.path }));
+    f.commands.register(
+      "one",
+      [
+        {
+          id: "one.file",
+          title: "File",
+          visibility: "public",
+          requiredPermissions: [],
+          inputSchema: definition.inputSchema,
+          run: opened,
+        },
+      ],
+      new AbortController().signal,
+    );
+    f.providers.register(
+      "one",
+      [],
+      [
+        {
+          id: "one.file-provider",
+          capability: "files.open",
+          version: 1,
+          title: "File viewer",
+          command: "one.file",
         },
       ],
       new AbortController().signal,
     );
     expect(
-      f.registry.isAvailable("review", "review.read", context(), request, [
-        "review.read",
-      ]),
-    ).toBe(false);
-    expect(() =>
-      f.registry.executeHost("review.read", {}, context(), request),
-    ).toThrow("Host command required");
-    expect(
-      f.registry.isAvailable("review", "files.open", context(), request, []),
-    ).toBe(false);
-  });
-  it("rejects a closed source or revoked provider after the chooser resolves", async () => {
-    const f = await fixture();
-    f.providers([provider("one.panel"), provider("two.panel")]);
-    const controller = new AbortController();
-    f.choose.mockImplementation(async () => {
-      controller.abort();
-      return { id: "two.panel", remember: false };
+      await f.commands.executeHost(
+        "files.open",
+        { path: "src/file.ts" },
+        context(),
+        request,
+      ),
+    ).toEqual({
+      opened: true,
+      path: join(directory, "workspace", "src/file.ts"),
     });
-    await expect(
-      f.run({ ...context(), signal: controller.signal }),
-    ).rejects.toThrow();
-    expect(f.open).not.toHaveBeenCalled();
-    f.choose.mockImplementation(async () => {
-      f.providers([]);
-      return { id: "two.panel", remember: false };
-    });
-    await expect(f.run()).rejects.toThrow("File provider unavailable");
-    expect(f.open).not.toHaveBeenCalled();
   });
+});
+
+it("cancels a pending chooser when its source activation ends without waiting for the chooser", async () => {
+  const f = await fixture();
+  f.add("one");
+  f.add("two");
+  const source = new AbortController();
+  f.choose.mockImplementation(() => new Promise(() => {}));
+  const result = f.providers.execute(
+    "caller",
+    definition.id,
+    1,
+    { path: "x" },
+    context(),
+    request,
+    refs,
+    undefined,
+    source.signal,
+  );
+  const rejected = expect(result).rejects.toThrow();
+  await vi.waitFor(() => expect(f.choose).toHaveBeenCalled());
+  source.abort();
+  await rejected;
+});
+it("migrates unversioned preferences without capability-specific mapping", async () => {
+  const path = join(directory, "old-defaults.json");
+  await writeFile(
+    path,
+    JSON.stringify({
+      "example.preview": "one.provider",
+      "files.open": "pal.file-manager.panel",
+    }),
+  );
+  const defaults = new DefaultProviderStore(path);
+  await defaults.initialize();
+  expect(defaults.get("example.preview", 1)).toBe("one.provider");
+  expect(defaults.get("files.open", 1)).toBe("pal.file-manager.panel");
+  expect(defaults.get("example.preview", 2)).toBeUndefined();
+});
+
+it("uses the same registration and dispatcher for a host-owned implementation", async () => {
+  const f = await fixture();
+  const definition = {
+    id: "host.preview",
+    version: 1,
+    title: "Host preview",
+    inputSchema: { type: "object" },
+  };
+  const signal = new AbortController().signal;
+  f.commands.register(
+    "host",
+    [
+      {
+        id: "host.render",
+        title: "Host render",
+        visibility: "public",
+        requiredPermissions: [],
+        inputSchema: { type: "object" },
+        run: async () => "host result",
+      },
+    ],
+    signal,
+    true,
+  );
+  f.providers.register(
+    "host",
+    [definition],
+    [
+      {
+        id: "host.viewer",
+        capability: definition.id,
+        version: 1,
+        title: "Host viewer",
+        command: "host.render",
+      },
+    ],
+    signal,
+    true,
+  );
+  expect(
+    f.providers.catalog(context()).find((item) => item.id === definition.id)
+      ?.providers,
+  ).toEqual([{ id: "host.viewer", title: "Host viewer" }]);
+  expect(
+    await f.providers.execute(
+      "host",
+      definition.id,
+      1,
+      {},
+      context(),
+      request,
+      [{ id: definition.id, version: 1 }],
+    ),
+  ).toBe("host result");
+});
+
+it("rejects plugin registrations in trusted host namespaces", async () => {
+  const f = await fixture();
+  expect(() =>
+    f.providers.register(
+      "files",
+      [{ ...definition, id: "files.fake" }],
+      [],
+      new AbortController().signal,
+    ),
+  ).toThrow("reserved");
+  expect(() =>
+    f.providers.register("host.fake", [], [], new AbortController().signal),
+  ).toThrow("reserved");
 });

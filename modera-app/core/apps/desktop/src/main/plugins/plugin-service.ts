@@ -1,5 +1,5 @@
-import { DefaultProviderStore } from "./navigation/default-provider-store";
-import { FileNavigationService } from "./navigation/file-navigation-service";
+import { DefaultProviderStore } from "./providers/default-provider-store";
+import { registerFileNavigation } from "./navigation/file-navigation-service";
 import { migratePluginStorage } from "./plugin-storage-migration";
 import {
   PublicCapabilityService,
@@ -314,7 +314,6 @@ export class PluginService {
         context: import("@modera/contracts").ToolContext,
       ) => Promise<unknown>)
     | undefined;
-  fileNavigation!: FileNavigationService;
   panels:
     | ((
         owner: string,
@@ -525,6 +524,57 @@ export class PluginService {
         () => this.runtime.ui.list(projectId),
       );
     return this.runtime.ui.list(projectId);
+  }
+  providerCatalog(context: import("@modera/contracts").ToolContext) {
+    return this.runtime.providers.catalog(context);
+  }
+  selectProvider(
+    id: string,
+    version: number,
+    provider: string | undefined,
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    return this.runtime.providers.select(id, version, provider, context);
+  }
+  providerAvailable(
+    owner: string,
+    id: string,
+    version: number,
+    context: import("@modera/contracts").ToolContext,
+    request: import("@modera/contracts").PluginUiRequest,
+    allowed: readonly import("@modera/contracts").PluginCapabilityReference[],
+    budget?: readonly import("@modera/contracts").PluginPermission[],
+  ) {
+    return this.runtime.providers.isAvailable(
+      owner,
+      id,
+      version,
+      context,
+      request,
+      allowed,
+      budget,
+    );
+  }
+  providerExecute(
+    owner: string,
+    id: string,
+    version: number,
+    input: unknown,
+    context: import("@modera/contracts").ToolContext,
+    request: import("@modera/contracts").PluginUiRequest,
+    allowed: readonly import("@modera/contracts").PluginCapabilityReference[],
+    budget?: readonly import("@modera/contracts").PluginPermission[],
+  ) {
+    return this.runtime.providers.execute(
+      owner,
+      id,
+      version,
+      input,
+      context,
+      request,
+      allowed,
+      budget,
+    );
   }
   commandAvailable(
     owner: string,
@@ -1173,26 +1223,18 @@ export class PluginService {
       join(dirname(this.file), "default-providers.json"),
     );
     await providerDefaults.initialize();
-    this.fileNavigation = new FileNavigationService(
-      providerDefaults,
-      (context) => this.uiList(context.projectId ?? "", context.sessionId),
-      async (provider, path, context) => {
-        if (!this.panels) throw new Error("Panel navigation unavailable");
-        await this.panels(
-          provider.owner,
-          provider.id,
-          JSON.stringify({ path }),
-          context,
-        );
-      },
-      async (providers, signal) => {
+    this.runtime.providers.configure({
+      get: (id, version) => providerDefaults.get(id, version),
+      set: (id, version, provider) =>
+        providerDefaults.set(id, version, provider),
+      choose: async (capability, providers, signal) => {
         signal.throwIfAborted();
         const parent =
           BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
         if (!parent) throw new Error("Application window unavailable");
         const result = await dialog.showMessageBox(parent, {
           type: "question",
-          message: "选择文件查看器 / Choose a file viewer",
+          message: capability.title,
           buttons: [...providers.map((item) => item.title), "取消 / Cancel"],
           cancelId: providers.length,
           noLink: true,
@@ -1206,9 +1248,9 @@ export class PluginService {
           ? { id: provider.id, remember: result.checkboxChecked }
           : undefined;
       },
-      () => this.notify(),
-    );
-    this.fileNavigation.register(this.runtime);
+      changed: () => this.notify(),
+    });
+    registerFileNavigation(this.runtime);
     registerClipboardCommands(this.runtime, (text) =>
       clipboard.writeText(text),
     );

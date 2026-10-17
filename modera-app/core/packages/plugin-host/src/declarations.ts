@@ -23,6 +23,12 @@ export function validateDeclarations(
   const provides = declarations.provides;
   for (const [expected, actual, label] of [
     [
+      provides?.capabilities ?? [],
+      contributions?.capabilities ?? [],
+      "capabilities",
+    ],
+    [provides?.providers ?? [], contributions?.providers ?? [], "providers"],
+    [
       provides?.commands ?? [],
       (contributions?.commands ?? []).map(
         ({ run: _run, execute: _execute, ...metadata }) => metadata,

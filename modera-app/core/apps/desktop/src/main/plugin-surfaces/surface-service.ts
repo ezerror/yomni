@@ -1945,6 +1945,66 @@ export class SurfaceService {
     );
     return this.plugins.publicCall(source, operation, input);
   }
+  async providerCall(
+    sender: WebContents,
+    value: {
+      operation: "available" | "execute";
+      id: string;
+      version: number;
+      input?: unknown;
+    },
+    epoch: number,
+  ): Promise<unknown> {
+    const entry = this.workspaceGuest(sender, false);
+    const lease = entry.panelBinding?.capture(epoch);
+    const request = { ...entry.request };
+    if ("kind" in request || !lease)
+      throw new Error("Provider source unavailable");
+    const descriptor = this.plugins
+      .uiList(entry.projectId, request.sessionId)
+      .find((item) => item.id === request.id && item.owner === entry.owner);
+    const workspace = await this.currentWorkspace(sender, epoch, false);
+    entry.panelBinding!.assert(lease.epoch);
+    const context = {
+      projectId: entry.projectId,
+      sessionId: request.sessionId,
+      runId: "user-interface",
+      ...(workspace ? { workspacePath: workspace.path } : {}),
+      signal: lease.signal,
+    };
+    if (value.operation === "available")
+      return this.plugins.providerAvailable(
+        entry.owner,
+        value.id,
+        value.version,
+        context,
+        request,
+        descriptor?.capabilities ?? [],
+        descriptor?.requiredPermissions,
+      );
+    if (
+      (JSON.stringify(value.input) ?? "").length >
+      (descriptor?.actionLimits?.maxValueChars ?? 4000)
+    )
+      throw new Error("Provider input too large");
+    const result = await this.plugins.providerExecute(
+      entry.owner,
+      value.id,
+      value.version,
+      value.input,
+      context,
+      request,
+      descriptor?.capabilities ?? [],
+      descriptor?.requiredPermissions,
+    );
+    entry.panelBinding!.assert(lease.epoch);
+    if (
+      JSON.stringify(result ?? null).length >
+      (descriptor?.viewLimits?.maxChars ?? 100000)
+    )
+      throw new Error("Provider result too large");
+    return result;
+  }
   async commandAvailable(
     sender: WebContents,
     id: string,

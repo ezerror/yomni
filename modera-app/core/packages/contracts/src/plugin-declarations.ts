@@ -17,6 +17,8 @@ export type PluginCommandDeclaration = Omit<
 >;
 export interface PluginDeclarations {
   readonly provides?: {
+    readonly capabilities?: readonly import("./plugin-providers").PluginCapabilityDefinition[];
+    readonly providers?: readonly import("./plugin-providers").PluginProviderContribution[];
     readonly permissions?: readonly PluginPermissionDefinition[];
     readonly commands?: readonly PluginCommandDeclaration[];
     readonly slots?: readonly PluginSlotDefinition[];
@@ -28,6 +30,9 @@ export interface PluginDeclarations {
     }[];
   };
   readonly consumes?: {
+    readonly capabilities?: readonly (import("./plugin-providers").PluginCapabilityReference & {
+      readonly reason: string;
+    })[];
     readonly host?: readonly {
       readonly id:
         | "pal.toast"

@@ -1,10 +1,27 @@
 import { z } from "zod";
 const id = z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/);
 const ref = z.object({ id, version: z.number().int().positive() }).strict();
+export const capabilitySchema = ref
+  .extend({
+    title: z.string().min(1).max(120),
+    inputSchema: z.record(z.unknown()),
+  })
+  .strict();
+export const providerSchema = z
+  .object({
+    id,
+    capability: id,
+    version: z.number().int().positive(),
+    title: z.string().min(1).max(120),
+    command: id,
+  })
+  .strict();
 export const declarationsSchema = z
   .object({
     provides: z
       .object({
+        capabilities: z.array(capabilitySchema).max(30).optional(),
+        providers: z.array(providerSchema).max(30).optional(),
         permissions: z
           .array(
             z
@@ -73,6 +90,10 @@ export const declarationsSchema = z
       .optional(),
     consumes: z
       .object({
+        capabilities: z
+          .array(ref.extend({ reason: z.string().min(1).max(1000) }).strict())
+          .max(100)
+          .optional(),
         host: z
           .array(
             z

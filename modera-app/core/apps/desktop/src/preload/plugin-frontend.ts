@@ -43,6 +43,32 @@ const api: PluginFrontendApi = {
       };
     },
   ),
+  providers: {
+    isAvailable: (id, version = 1) =>
+      ipcRenderer.invoke("frontend:providers", {
+        operation: "available",
+        id,
+        version,
+        epoch: bindingEpoch,
+      }),
+    execute: (id, input, version = 1) =>
+      ipcRenderer.invoke("frontend:providers", {
+        operation: "execute",
+        id,
+        version,
+        input,
+        epoch: bindingEpoch,
+      }),
+    onChanged(listener) {
+      const handler = () => listener();
+      ipcRenderer.on("frontend:changed", handler);
+      workspaceListeners.add(handler);
+      return () => {
+        ipcRenderer.removeListener("frontend:changed", handler);
+        workspaceListeners.delete(handler);
+      };
+    },
+  },
   commands: {
     onChanged(listener) {
       const handler = () => listener();

@@ -21,7 +21,14 @@ import {
 type PanelProps = {
   api: Pick<
     PluginFrontendApi,
-    "commands" | "slots" | "toast" | "message" | "dialog" | "picker" | "tasks"
+    | "commands"
+    | "providers"
+    | "slots"
+    | "toast"
+    | "message"
+    | "dialog"
+    | "picker"
+    | "tasks"
   > & {
     terminal: Pick<
       PluginFrontendApi["terminal"],
@@ -150,7 +157,7 @@ export function HostPanelRenderer({
           return;
         }
         const call = (
-          operation: "command" | "command-available" | "slots",
+          operation: "command" | "command-available" | "slots" | "providers",
           input: unknown,
         ) =>
           window.modera.plugins.hostPanelCall(opened.token, operation, input);
@@ -188,6 +195,25 @@ export function HostPanelRenderer({
                 }),
               (listener) => window.modera.publicHost.onChanged(listener),
             ),
+            providers: {
+              isAvailable: async (id, version = 1) =>
+                Boolean(
+                  await call("providers", {
+                    operation: "available",
+                    id,
+                    version,
+                  }),
+                ),
+              execute: async <T,>(id: string, input: unknown, version = 1) =>
+                (await call("providers", {
+                  operation: "execute",
+                  id,
+                  version,
+                  input,
+                })) as T,
+              onChanged: (listener) =>
+                window.modera.plugins.onUiChanged(() => listener()),
+            },
             commands: {
               onChanged: (listener) =>
                 window.modera.plugins.onUiChanged(() => listener()),

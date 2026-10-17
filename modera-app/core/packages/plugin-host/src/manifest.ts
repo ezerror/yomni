@@ -1,3 +1,4 @@
+import { isHostNamespace } from "./host-namespace";
 import { z } from "zod";
 import { declarationsSchema } from "./declarations-schema";
 import {
@@ -149,6 +150,8 @@ const manifestSchema = z.object({
     .array(
       z.enum([
         "commands",
+        "capabilities",
+        "providers",
         "permissions",
         "kinds",
         "slots",
@@ -358,11 +361,7 @@ const manifestSchema = z.object({
     .string()
     .max(120)
     .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
-    .refine(
-      (id) =>
-        !["host", "fs", "process"].includes(id) && !id.startsWith("host."),
-      "Host namespace is reserved",
-    )
+    .refine((id) => !isHostNamespace(id), "Host namespace is reserved")
     .refine((id) => !["constructor", "prototype"].includes(id)),
   name: z.string().min(1),
   version: z.string().min(1),
@@ -477,6 +476,8 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     const categories: NonNullable<PluginManifest["contributions"]>[number][] =
       [];
     if (own?.commands?.length) categories.push("commands");
+    if (own?.capabilities?.length) categories.push("capabilities");
+    if (own?.providers?.length) categories.push("providers");
     if (own?.permissions?.length) categories.push("permissions");
     if (own?.slots?.length) categories.push("slots");
     if (own?.kinds?.length) categories.push("kinds");

@@ -364,6 +364,8 @@ export interface PluginServiceRequirement {
 }
 
 export interface PluginContributions extends AgentPluginContributions {
+  readonly capabilities?: readonly import("./plugin-providers").PluginCapabilityDefinition[];
+  readonly providers?: readonly import("./plugin-providers").PluginProviderContribution[];
   readonly permissions?: readonly import("./plugin-declarations").PluginPermissionDefinition[];
   readonly kinds?: readonly import("./plugin-slots").PluginKindDefinition[];
   readonly slots?: readonly import("./plugin-slots").PluginSlotDefinition[];
@@ -543,6 +545,7 @@ export interface PromptSectionContribution {
 }
 
 export interface PluginContext extends AgentPluginContext {
+  readonly providers?: import("./plugin-providers").PluginBackendProvidersApi;
   /** Bound to the invoking tool/UI operation; uses the shared command dispatcher. */
   commands?(context: ToolContext): {
     execute(id: string, input: unknown): Promise<unknown>;

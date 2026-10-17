@@ -176,7 +176,9 @@ export interface PluginUiView {
   children: readonly PluginUiNode[];
 }
 export interface PluginUiDescriptor {
+  readonly requiredPermissions?: readonly PluginPermission[];
   /** Same-owner callable commands available through the isolated frontend bridge. */
+  capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
   commands?: readonly string[];
   /** Opt-in project binding. Omitted scope preserves the opening conversation. */
   scope?: "project" | "conversation";
@@ -319,6 +321,7 @@ export interface PluginUiContribution extends Omit<
   "owner"
 > {
   /** Same-owner callable commands admitted by this surface. */
+  capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
   commands?: readonly string[];
   requiredPermissions: readonly PluginPermission[];
   actions?: readonly string[];

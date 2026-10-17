@@ -8,6 +8,9 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
   const provides = manifest.declarations?.provides;
   const consumes = manifest.declarations?.consumes;
   const groups = [
+    [zh ? "提供：能力契约" : "Provides: capabilities", provides?.capabilities],
+    [zh ? "提供：实现" : "Provides: providers", provides?.providers],
+    [zh ? "消费：能力" : "Consumes: capabilities", consumes?.capabilities],
     [zh ? "提供：Command" : "Provides: commands", provides?.commands],
     [zh ? "提供：UI 入口" : "Provides: UI entries", provides?.ui],
     [zh ? "提供：插槽" : "Provides: slots", provides?.slots],

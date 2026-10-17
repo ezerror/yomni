@@ -28,6 +28,14 @@ export interface PluginRegistration {
     define(permission: PluginPermissionDefinition): void;
   };
   readonly commands: { register(command: RegisteredCommand): void };
+  readonly providers: {
+    define(
+      capability: import("@modera/contracts").PluginCapabilityDefinition,
+    ): void;
+    register(
+      provider: import("@modera/contracts").PluginProviderContribution,
+    ): void;
+  };
   readonly kinds: { define(kind: PluginKindDefinition): void };
   readonly slots: {
     define(slot: PluginSlotDefinition): void;
@@ -49,6 +57,10 @@ export function definePlugin(
   return {
     async activate(context) {
       const commands: PluginCommandContribution[] = [];
+      const capabilities: import("@modera/contracts").PluginCapabilityDefinition[] =
+        [];
+      const providers: import("@modera/contracts").PluginProviderContribution[] =
+        [];
       const permissions: PluginPermissionDefinition[] = [];
       const ui: PluginUiContribution[] = [];
       const kinds: PluginKindDefinition[] = [];
@@ -66,6 +78,16 @@ export function definePlugin(
             define(permission) {
               check();
               permissions.push(permission);
+            },
+          },
+          providers: {
+            define(value) {
+              check();
+              capabilities.push(value);
+            },
+            register(value) {
+              check();
+              providers.push(value);
             },
           },
           commands: {
@@ -108,6 +130,8 @@ export function definePlugin(
       }
       return {
         permissions,
+        capabilities,
+        providers,
         commands,
         ui,
         kinds,

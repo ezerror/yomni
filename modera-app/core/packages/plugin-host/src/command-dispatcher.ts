@@ -18,7 +18,13 @@ export interface CommandEntry {
   readonly usable?: (context: ToolContext) => boolean;
 }
 
+export interface ProviderCall {
+  readonly id: string;
+  readonly version: number;
+  readonly provider: string;
+}
 export interface CommandCall {
+  readonly provider?: ProviderCall;
   readonly task?: import("@modera/contracts").TaskContext | undefined;
   readonly awaitSettlement?: boolean | undefined;
   readonly hostCaller?: boolean;
@@ -70,20 +76,32 @@ export class CommandDispatcher {
     ) => AbortSignal,
     private readonly mayCall: (owner: string, id: string) => boolean = () =>
       true,
+    private readonly mayCallProvider: (
+      owner: string,
+      command: string,
+      provider: ProviderCall,
+      context: ToolContext,
+    ) => boolean = () => false,
   ) {}
 
   admit(call: CommandCall, validateInput = true): CommandEntry {
     const { caller, id, input, context, request, allowed, depth } = call;
     const entry = this.lookup(id);
     const projectId = context.projectId ?? "";
+    const providerAuthorized =
+      !!call.provider &&
+      this.mayCallProvider(caller, id, call.provider, context);
     if (
       !allowed.includes(id) ||
-      (!call.hostCaller && !this.mayCall(caller, id)) ||
+      (!call.hostCaller && !this.mayCall(caller, id) && !providerAuthorized) ||
+      (call.provider && !providerAuthorized) ||
       !entry?.command.run ||
       entry.signal.aborted ||
       (!call.hostCaller && !this.available(caller, projectId)) ||
       (!entry.host && !this.available(entry.owner, projectId)) ||
-      (call.hostCaller && (!entry.host || entry.owner !== caller)) ||
+      (call.hostCaller &&
+        (!entry.host || entry.owner !== caller) &&
+        !providerAuthorized) ||
       (entry.usable && !entry.usable(context)) ||
       (entry.owner !== caller && entry.command.visibility !== "public")
     ) {
@@ -221,10 +239,13 @@ export class CommandDispatcher {
       signal.throwIfAborted();
       if (
         this.lookup(id) !== entry ||
+        (call.provider &&
+          !this.mayCallProvider(caller, id, call.provider, context)) ||
         (!call.hostCaller && !this.available(caller, projectId)) ||
         (!entry.host && !this.available(entry.owner, projectId))
       )
         throw new Error("Command disabled");
+      if (call.provider) this.admit(call, false);
       const cloned = structuredClone(result ?? null);
       settled = true;
       return cloned;

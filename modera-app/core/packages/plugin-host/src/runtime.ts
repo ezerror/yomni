@@ -1,3 +1,4 @@
+import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
 import type {
   PluginManifest,
@@ -80,6 +81,8 @@ const hostContextKeys = new Set([
 ]);
 const hostContributionKeys = new Set([
   "permissions",
+  "capabilities",
+  "providers",
   "kinds",
   "slots",
   "slotContributions",
@@ -258,6 +261,16 @@ export class PluginRuntime {
         !!manifest.declarations.consumes?.commands?.some((c) => c.id === id)
       );
     },
+  );
+  readonly providers = new ProviderRegistry(
+    this.commands,
+    (owner, project) => this.available(owner, project),
+    (owner, capability, version) =>
+      !!this.entries
+        .get(owner)
+        ?.source.manifest.declarations?.consumes?.capabilities?.some(
+          (ref) => ref.id === capability && ref.version === version,
+        ),
   );
   readonly slots = new SlotRegistry((owner, projectId) =>
     this.available(owner, projectId),
@@ -710,6 +723,53 @@ export class PluginRuntime {
       const contributions = await lifecycle(
         module.activate({
           pluginId: id,
+          providers: {
+            isAvailable: (capability, context, version = 1) => {
+              if (controller.signal.aborted) return false;
+              const bound = this.commands.currentContext() ?? context;
+              const request = this.commands.authority(bound)?.request ?? {
+                id: `${id}.providers`,
+                sessionId: bound.sessionId,
+                locale: "en",
+              };
+              return this.providers.isAvailable(
+                id,
+                capability,
+                version,
+                bound,
+                request,
+                [{ id: capability, version }],
+              );
+            },
+            execute: async <T>(
+              capability: string,
+              input: unknown,
+              context: ToolContext,
+              version = 1,
+            ) => {
+              controller.signal.throwIfAborted();
+              const bound = this.commands.currentContext() ?? context;
+              const request = this.commands.authority(bound)?.request ?? {
+                id: `${id}.providers`,
+                sessionId: bound.sessionId,
+                locale: "en",
+              };
+              return (await this.providers.execute(
+                id,
+                capability,
+                version,
+                input,
+                bound,
+                request,
+                [{ id: capability, version }],
+                undefined,
+                AbortSignal.any([
+                  controller.signal,
+                  this.scopeSignal(id, bound.projectId ?? ""),
+                ]),
+              )) as T;
+            },
+          },
           scopeSignal: (projectId) => this.scopeSignal(id, projectId),
           ...(this.revisions &&
           entry.source.manifest.permissions.includes("plugins.manage")
@@ -915,6 +975,18 @@ export class PluginRuntime {
           this.commands.register(id, contributions.commands, controller.signal),
         );
       if (
+        contributions?.capabilities?.length ||
+        contributions?.providers?.length
+      )
+        entry.disposers.push(
+          this.providers.register(
+            id,
+            contributions.capabilities ?? [],
+            contributions.providers ?? [],
+            controller.signal,
+          ),
+        );
+      if (
         contributions?.kinds?.length ||
         contributions?.slots?.length ||
         contributions?.slotContributions?.length
@@ -928,6 +1000,20 @@ export class PluginRuntime {
           ),
         );
       for (const ui of contributions?.ui ?? []) {
+        for (const ref of ui.capabilities ?? []) {
+          if (
+            !(
+              entry.source.manifest.declarations?.consumes?.capabilities ?? []
+            ).some(
+              (value) => value.id === ref.id && value.version === ref.version,
+            ) &&
+            !(contributions?.capabilities ?? []).some(
+              (value) => value.id === ref.id && value.version === ref.version,
+            )
+          )
+            throw new Error("Undeclared UI capability");
+        }
+
         const outputs = new WeakMap<
           import("@modera/contracts").PluginUiRequest,
           unknown

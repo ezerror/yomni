@@ -844,11 +844,17 @@ export class UiRegistry {
             conversationView,
             actionLimits,
             commands,
+            capabilities,
+            requiredPermissions,
             viewLimits,
           },
         }) => ({
           owner,
           ...(commands ? { commands: [...commands] } : {}),
+          requiredPermissions: [...requiredPermissions],
+          ...(capabilities
+            ? { capabilities: capabilities.map((ref) => ({ ...ref })) }
+            : {}),
           ...(slot === "panel"
             ? {
                 scope: scope ?? ("conversation" as const),

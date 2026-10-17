@@ -455,12 +455,6 @@ export function PanelProvider({
         return true;
       },
       openFile: (path, _title) => {
-        if (
-          !descriptors.some(
-            (item) => item.slot === "panel" && item.accepts === "file",
-          )
-        )
-          return false;
         void window.modera.plugins
           .hostCommandExecute({
             id: "files.open",

@@ -1,3 +1,4 @@
+import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
 import { registerFileNavigationIpc } from "../plugins/navigation/register-file-navigation-ipc";
 import {
   HostPanelTerminal,
@@ -367,6 +368,7 @@ export function registerPluginUiIpc(
     await plugins.commandExecute(value.id, project.id, value.sessionId);
   });
   registerFileNavigationIpc(plugins, uiScope, (event) => hostOnly(event));
+  registerProviderIpc(plugins, uiScope, (event) => hostOnly(event));
   ipcMain.handle("plugins:workbenches", async (_event, input: unknown) => {
     const value = await uiScope(input);
     const scope = value.projectId;
@@ -772,6 +774,7 @@ export function registerPluginUiIpc(
           "terminal-attach",
           "command",
           "command-available",
+          "providers",
           "slots",
           "public",
           "suspend",
@@ -846,6 +849,50 @@ export function registerPluginUiIpc(
         value.operation,
         value.input,
       );
+    }
+    if (operation === "providers") {
+      const value = z
+        .object({
+          operation: z.enum(["available", "execute"]),
+          id: z.string().min(1).max(120),
+          version: z.number().int().positive(),
+          input: z.unknown().optional(),
+        })
+        .strict()
+        .parse(input);
+      const allowed = descriptor.capabilities ?? [];
+      if (value.operation === "available")
+        return plugins.providerAvailable(
+          panel.owner,
+          value.id,
+          value.version,
+          context,
+          panel.request,
+          allowed,
+          descriptor.requiredPermissions,
+        );
+      if (
+        (JSON.stringify(value.input) ?? "").length >
+        (descriptor.actionLimits?.maxValueChars ?? 4000)
+      )
+        throw new Error("Provider input too large");
+      const result = await plugins.providerExecute(
+        panel.owner,
+        value.id,
+        value.version,
+        value.input,
+        context,
+        panel.request,
+        allowed,
+        descriptor.requiredPermissions,
+      );
+      signal.throwIfAborted();
+      if (
+        JSON.stringify(result ?? null).length >
+        (descriptor.viewLimits?.maxChars ?? 100000)
+      )
+        throw new Error("Provider result too large");
+      return result;
     }
     if (operation === "command-available") {
       const { id } = z

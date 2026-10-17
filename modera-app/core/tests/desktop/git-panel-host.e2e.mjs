@@ -59,12 +59,13 @@ for (const name of ["first", "second"]) {
       permissions: [],
       tools: name === "first" ? [fileTool] : [],
       extensions: ["panel"],
+      contributions: ["commands", "providers", "capabilities"],
       activationScope: "scoped",
     }),
   );
   await writeFile(
     join(directory, "index.cjs"),
-    `module.exports={activate:async()=>({tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"panel",scope:"conversation",accepts:"file",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
+    `module.exports={activate:async(ctx)=>({capabilities:${name === "first" ? JSON.stringify([{ id: "test.first.preview", version: 1, title: "Custom preview", inputSchema: { type: "object" } }]) : "[]"},commands:[{id:"test.${name}.open",title:"${name} viewer",visibility:"public",requiredPermissions:[],inputSchema:{type:"object",properties:{path:{type:"string"}},required:["path"]},run:async(input,execution)=>{await ctx.panels.open("test.${name}.panel",JSON.stringify(input),execution.context);return {opened:true}}}],providers:[{id:"test.${name}.viewer",capability:"files.open",version:1,title:"${name} viewer",command:"test.${name}.open"},...${name === "first" ? JSON.stringify([{ id: "test.first.custom", capability: "test.first.preview", version: 1, title: "Custom viewer", command: "test.first.open" }]) : "[]"}],tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"panel",scope:"conversation",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
   );
 }
 await writeFile(
@@ -362,14 +363,15 @@ try {
     id,
   );
   expect(choices[0].providers.map((item) => item.id).sort()).toEqual([
-    "test.first.panel",
-    "test.second.panel",
+    "test.first.viewer",
+    "test.second.viewer",
   ]);
   await page.evaluate(
     (sessionId) =>
       window.modera.plugins.setDefaultProvider({
         capability: "files.open",
-        provider: "test.first.panel",
+        version: 1,
+        provider: "test.first.viewer",
         projectId: "default",
         sessionId,
       }),
@@ -384,7 +386,8 @@ try {
   await page.evaluate(async (sessionId) => {
     await window.modera.plugins.setDefaultProvider({
       capability: "files.open",
-      provider: "test.second.panel",
+      version: 1,
+      provider: "test.second.viewer",
       projectId: "default",
       sessionId,
     });
@@ -419,8 +422,11 @@ try {
   await page.evaluate(() =>
     window.dispatchEvent(new Event("modera:open-settings")),
   );
+  await expect(
+    page.getByRole("combobox", { name: "Custom preview", exact: true }),
+  ).toBeVisible();
   const defaults = page.getByRole("combobox", {
-    name: /默认文件查看器|Default file viewer/,
+    name: "Open files",
     exact: true,
   });
   await expect(defaults).toContainText("second viewer");
@@ -437,7 +443,7 @@ try {
         id,
       ),
     )
-    .toBe("test.first.panel");
+    .toBe("test.first.viewer");
   await page.screenshot({ path: join(artifacts, "default-providers.png") });
   await page.evaluate(() =>
     window.modera.plugins.setEnabled("test.first", null, false),
@@ -449,7 +455,7 @@ try {
     window.modera.plugins.setEnabled("test.second", null, false),
   );
   await expect(
-    page.getByText(/没有可用的文件查看器|No file viewer enabled/, {
+    page.getByText(/Open files: (没有可用提供者|No provider available)/, {
       exact: true,
     }),
   ).toBeVisible();

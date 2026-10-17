@@ -17,6 +17,23 @@ const manifest: PluginManifest = {
   extensions: ["panel", "ui.panel"],
   declarations: {
     provides: {
+      capabilities: [
+        {
+          id: "example.review.preview",
+          version: 1,
+          title: "预览契约",
+          inputSchema: { type: "object" },
+        },
+      ],
+      providers: [
+        {
+          id: "example.review.viewer",
+          capability: "files.open",
+          version: 1,
+          title: "审查查看器",
+          command: "example.review.patch",
+        },
+      ],
       commands: [
         {
           id: "example.review.patch",
@@ -41,6 +58,8 @@ it("shows provided and consumed declarations separately from required permission
   );
   for (const text of [
     "提供：Command",
+    "预览契约",
+    "审查查看器",
     "example.review.patch",
     "消费：Command",
     "clipboard.write",

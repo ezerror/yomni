@@ -56,17 +56,17 @@ export function DefaultProviderSettings({
             !item.providers.some((provider) => provider.id === item.selected);
           return (
             <FormItem
-              key={item.id}
+              key={`${item.id}@${item.version}`}
               variant="inline"
-              label={zh ? "打开文件" : "Open files"}
+              label={`${item.title} · v${item.version}`}
               description={
                 zh
-                  ? "使用当前工作区可用的文件查看器；只影响之后打开的文件。"
-                  : "Available file viewers in this workspace. Applies to future opens."
+                  ? "账号默认，应用于之后的调用。"
+                  : "Account default for future calls."
               }
             >
               <Select
-                label={zh ? "默认文件查看器" : "Default file viewer"}
+                label={item.title}
                 width="compact"
                 value={item.selected ?? "__ask__"}
                 disabled={busy}
@@ -99,6 +99,7 @@ export function DefaultProviderSettings({
                   void window.modera.plugins
                     .setDefaultProvider({
                       capability: item.id,
+                      version: item.version,
                       ...(value !== "__ask__" ? { provider: value } : {}),
                       projectId,
                       ...(sessionId ? { sessionId } : {}),
@@ -131,11 +132,21 @@ export function DefaultProviderSettings({
           );
         })}
       </Form>
-      {!items[0]?.providers.length && (
+      {!items.length && (
         <p className="settings-description">
-          {zh ? "没有可用的文件查看器" : "No file viewer enabled"}
+          {zh ? "没有已注册的能力" : "No capabilities registered"}
         </p>
       )}
+      {items
+        .filter((item) => !item.providers.length)
+        .map((item) => (
+          <p
+            key={`${item.id}@${item.version}`}
+            className="settings-description"
+          >
+            {item.title}: {zh ? "没有可用提供者" : "No provider available"}
+          </p>
+        ))}
       {error && <p role="alert">{error}</p>}
     </SettingsPanel>
   );

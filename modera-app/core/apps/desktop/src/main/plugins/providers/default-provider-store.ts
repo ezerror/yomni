@@ -9,20 +9,27 @@ export class DefaultProviderStore {
     const value = await readJson<unknown>(this.file, {});
     if (value && typeof value === "object" && !Array.isArray(value))
       this.values = Object.fromEntries(
-        Object.entries(value).filter(
-          ([key, id]) =>
-            key.length <= 120 && typeof id === "string" && id.length <= 200,
-        ),
+        Object.entries(value)
+          .filter(
+            ([key, id]) =>
+              key.length <= 140 && typeof id === "string" && id.length <= 200,
+          )
+          .map(([key, id]) => [key.includes("@") ? key : `${key}@1`, id]),
       );
   }
-  get(capability: string): string | undefined {
-    return this.values[capability];
+  get(capability: string, version: number): string | undefined {
+    return this.values[`${capability}@${version}`];
   }
-  set(capability: string, provider: string | undefined): Promise<void> {
+  set(
+    capability: string,
+    version: number,
+    provider: string | undefined,
+  ): Promise<void> {
     const operation = this.pending.then(async () => {
       const next = { ...this.values };
-      if (provider) next[capability] = provider;
-      else delete next[capability];
+      const key = `${capability}@${version}`;
+      if (provider) next[key] = provider;
+      else delete next[key];
       await writeJson(this.file, next);
       this.values = next;
     });

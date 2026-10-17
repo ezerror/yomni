@@ -151,9 +151,10 @@ export interface DesktopApi {
     defaultProviders(
       projectId: string,
       sessionId?: string,
-    ): Promise<readonly import("./file-navigation").FileProviderSnapshot[]>;
+    ): Promise<readonly import("./plugin-providers").PluginProviderSnapshot[]>;
     setDefaultProvider(input: {
-      capability: "files.open";
+      capability: string;
+      version: number;
       provider?: string;
       projectId: string;
       sessionId?: string;
@@ -202,7 +203,8 @@ export interface DesktopApi {
         | "resume"
         | "close"
         | "terminal-attach"
-        | "command-available",
+        | "command-available"
+        | "providers",
       input?: unknown,
     ): Promise<unknown>;
     onHostPanelTerminal(

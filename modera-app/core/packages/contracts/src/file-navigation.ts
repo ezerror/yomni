@@ -1,12 +1,18 @@
-/** A file viewer is an existing panel contribution with accepts: "file". */
-export interface FileProviderSnapshot {
-  id: "files.open";
-  selected?: string | undefined;
-  providers: readonly { id: string; title: string }[];
-}
+import type { PluginCapabilityDefinition } from "./plugin-providers";
 export interface OpenFileInput {
   path: string;
 }
 export interface OpenFileResult {
   opened: boolean;
 }
+export const FILE_OPEN_CAPABILITY: PluginCapabilityDefinition = {
+  id: "files.open",
+  version: 1,
+  title: "Open files",
+  inputSchema: {
+    type: "object",
+    properties: { path: { type: "string", minLength: 1, maxLength: 4096 } },
+    required: ["path"],
+    additionalProperties: false,
+  },
+};

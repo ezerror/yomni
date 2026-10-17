@@ -116,6 +116,18 @@ export function PluginInformation({
           <>
             <h3>提供的能力</h3>
             <ul>
+              {manifest.declarations.provides?.capabilities?.map(
+                (capability) => (
+                  <li key={`${capability.id}@${capability.version}`}>
+                    {capability.title} · v{capability.version}
+                  </li>
+                ),
+              )}
+              {manifest.declarations.provides?.providers?.map((provider) => (
+                <li key={provider.id}>
+                  {provider.title} · {provider.capability} v{provider.version}
+                </li>
+              ))}
               {manifest.declarations.provides?.commands?.map((command) => (
                 <li key={command.id}>
                   {command.title} · <code>{command.id}</code>
@@ -134,6 +146,14 @@ export function PluginInformation({
             </ul>
             <h3>使用的能力</h3>
             <ul>
+              {manifest.declarations.consumes?.capabilities?.map(
+                (capability) => (
+                  <li key={`${capability.id}@${capability.version}`}>
+                    <code>{capability.id}</code> · v{capability.version} ·{" "}
+                    {capability.reason}
+                  </li>
+                ),
+              )}
               {manifest.declarations.consumes?.host?.map((capability) => (
                 <li key={capability.id}>
                   <code>{capability.id}</code> · {capability.reason}

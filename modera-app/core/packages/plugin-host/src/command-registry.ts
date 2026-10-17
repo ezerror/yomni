@@ -1,3 +1,4 @@
+import { isHostNamespace } from "./host-namespace";
 import type {
   PluginCommandContribution,
   PluginCommandDescriptor,
@@ -10,6 +11,7 @@ import {
   CommandDispatcher,
   type CommandEntry,
   type CommandAuthority,
+  type ProviderCall,
 } from "./command-dispatcher";
 import { z } from "zod";
 
@@ -41,6 +43,12 @@ export class CommandRegistry {
   private readonly validator = new Ajv({ strict: false, allErrors: true });
   private readonly entries = new Map<string, CommandEntry>();
   private readonly dispatcher: CommandDispatcher;
+  private providerPolicy: (
+    owner: string,
+    command: string,
+    provider: ProviderCall,
+    context: ToolContext,
+  ) => boolean = () => false;
 
   constructor(
     private readonly available: (owner: string, projectId: string) => boolean,
@@ -58,6 +66,8 @@ export class CommandRegistry {
       grantedPermissions,
       scopeSignal,
       mayCall,
+      (owner, command, provider, context) =>
+        this.providerPolicy(owner, command, provider, context),
     );
   }
 
@@ -68,11 +78,7 @@ export class CommandRegistry {
     host = false,
     usable?: (context: ToolContext) => boolean,
   ): () => void {
-    if (host && !["fs", "process", "clipboard", "files"].includes(owner))
-      throw new Error("Unknown host command owner");
-    if (["fs", "process", "clipboard", "files"].includes(owner) && !host)
-      throw new Error("Host command namespace is reserved");
-    if (owner === "host" || owner.startsWith("host."))
+    if (host !== isHostNamespace(owner))
       throw new Error("Host command namespace is reserved");
     if (commands.length > 30) throw new Error("Too many plugin commands");
     const definitions = commands.map(snapshotCommand);
@@ -218,6 +224,69 @@ export class CommandRegistry {
     });
   }
 
+  useProviderPolicy(policy: typeof this.providerPolicy): void {
+    this.providerPolicy = policy;
+  }
+  isProviderAvailable(
+    owner: string,
+    command: string,
+    provider: ProviderCall,
+    context: ToolContext,
+    request: PluginUiRequest,
+    hostCaller = false,
+    permissionBudget?: readonly PluginPermission[],
+  ): boolean {
+    try {
+      context.signal.throwIfAborted();
+      this.dispatcher.admit(
+        {
+          ...this.dispatcher.authority(context),
+          caller: owner,
+          id: command,
+          input: null,
+          provider,
+          hostCaller,
+          permissionBudget:
+            permissionBudget ??
+            this.dispatcher.authority(context)?.permissionBudget,
+          context,
+          request,
+          allowed: [command],
+          depth: 0,
+        },
+        false,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  executeProvider(
+    owner: string,
+    command: string,
+    provider: ProviderCall,
+    input: unknown,
+    context: ToolContext,
+    request: PluginUiRequest,
+    hostCaller = false,
+    signal = context.signal,
+    permissionBudget?: readonly PluginPermission[],
+  ): Promise<unknown> {
+    const authority = this.dispatcher.authority(context);
+    return this.dispatcher.execute({
+      ...authority,
+      caller: owner,
+      id: command,
+      provider,
+      hostCaller,
+      permissionBudget: permissionBudget ?? authority?.permissionBudget,
+      input,
+      context: { ...context, signal },
+      request,
+      allowed: [command],
+      depth: authority?.callers?.length ?? 0,
+    });
+  }
   /** Metadata-only admission; execution always checks again with real input. */
   isAvailable(
     owner: string,
