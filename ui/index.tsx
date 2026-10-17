@@ -346,7 +346,7 @@ export default function App({
     navigationWidth,
     Math.max(160, panelWidth * 0.5),
   );
-  const showTree = files.length > 1 && (tree ?? !narrow);
+  const showTree = files.length > 0 && (tree ?? !narrow);
   const fileSplit = (item: FileChange) =>
     mode === "split" ||
     (mode === undefined && item.added > 0 && item.removed > 0);
@@ -486,7 +486,7 @@ export default function App({
               }
               t={t}
             />
-            {files.length > 1 && (
+            {files.length > 0 && (
               <ReviewButton
                 title={t("review.toolbar.find")}
                 onClick={() => {
@@ -546,7 +546,7 @@ export default function App({
             >
               <Image />
             </ReviewButton>
-            {files.length > 1 && (
+            {files.length > 0 && (
               <ReviewButton
                 title={t("review.toolbar.files")}
                 aria-pressed={showTree}
