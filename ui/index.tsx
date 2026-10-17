@@ -28,7 +28,7 @@ import { MergeView, unifiedMergeView, diff } from "@codemirror/merge";
 import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
 import { CaretLeftIcon as ChevronLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon as ChevronRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { TreeStructureIcon as FolderTree } from "@phosphor-icons/react/dist/csr/TreeStructure";
+import { ListBulletsIcon as FileList } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { ArrowSquareOutIcon as SquareArrowOutUpRight } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
@@ -552,7 +552,7 @@ export default function App({
                 aria-pressed={showTree}
                 onClick={() => setTree(!showTree)}
               >
-                <FolderTree weight={showTree ? "fill" : "regular"} />
+                <FileList weight={showTree ? "fill" : "regular"} />
               </ReviewButton>
             )}
             {data?.mode === "workspace" && (
