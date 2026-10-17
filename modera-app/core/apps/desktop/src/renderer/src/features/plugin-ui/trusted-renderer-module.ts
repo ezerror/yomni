@@ -1,6 +1,8 @@
 import * as React from "react";
 type TrustedRenderer = {
   react: typeof React;
+  uiMarkdownCss?: string;
+  uiMarkdown?: typeof import("@modera/ui/markdown");
   uiFull?: typeof import("@modera/ui");
   uiToolExecution?: typeof import("@modera/ui/tool-execution");
 };
@@ -12,11 +14,7 @@ export async function loadTrustedComponent(
   const started = performance.now();
   const bridge = globalThis as typeof globalThis & {
     __palTrustedRenderer?: TrustedRenderer;
-    __moderaTrustedRenderer?: {
-      react: typeof React;
-      uiFull?: typeof import("@modera/ui");
-      uiToolExecution?: typeof import("@modera/ui/tool-execution");
-    };
+    __moderaTrustedRenderer?: TrustedRenderer;
   };
   const shared = bridge.__palTrustedRenderer ??
     bridge.__moderaTrustedRenderer ?? { react: React };
@@ -27,6 +25,12 @@ export async function loadTrustedComponent(
     shared.uiFull = await import("@modera/ui");
   if (/__(?:pal|modera)TrustedRenderer\.uiToolExecution/.test(source))
     shared.uiToolExecution = await import("@modera/ui/tool-execution");
+  if (/__(?:pal|modera)TrustedRenderer\.uiMarkdown/.test(source))
+    shared.uiMarkdown = await import("@modera/ui/markdown");
+  if (/__(?:pal|modera)TrustedRenderer\.uiMarkdownCss/.test(source))
+    shared.uiMarkdownCss = (
+      await import("@modera/ui/markdown.css?raw")
+    ).default;
   const uiReady = performance.now();
   performance.measure("modera:trusted-renderer:ui", {
     start: started,

@@ -292,7 +292,9 @@ async function buildFrontend(root, manifest, dependencyCheck, aliases) {
           specifier.startsWith("@modera/ui")
             ? join(
                 dirname(pluginRequire.resolve("@modera/ui/styles.css")),
-                specifier === "@modera/ui" ? "index.js" : "tool-execution.js",
+                specifier === "@modera/ui"
+                  ? "index.js"
+                  : `${specifier.slice("@modera/ui/".length)}.js`,
               )
             : pluginRequire.resolve(specifier),
         ).href
@@ -303,20 +305,30 @@ async function buildFrontend(root, manifest, dependencyCheck, aliases) {
   const toolUiExports = hostEntries.size
     ? await names("@modera/ui/tool-execution")
     : [];
+  const markdownExports = hostEntries.size
+    ? await names("@modera/ui/markdown")
+    : [];
   const hostImports = {
     name: "trusted-host-react-imports",
     setup(builder) {
       builder.onResolve(
-        { filter: /^(react|@modera\/ui(?:\/tool-execution)?)$/ },
+        {
+          filter:
+            /^(react|@modera\/ui(?:\/(?:tool-execution|markdown(?:\.css)?))?)$/,
+        },
         (args) => ({ path: args.path, namespace: "host-react" }),
       );
       builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
         contents:
           args.path === "react"
             ? `const React = globalThis.__moderaTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
-            : args.path === "@modera/ui/tool-execution"
-              ? `const UI = globalThis.__moderaTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
-              : `const UI = globalThis.__moderaTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
+            : args.path === "@modera/ui/markdown.css"
+              ? `export default globalThis.__moderaTrustedRenderer.uiMarkdownCss;`
+              : args.path === "@modera/ui/markdown"
+                ? `const UI = globalThis.__moderaTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+                : args.path === "@modera/ui/tool-execution"
+                  ? `const UI = globalThis.__moderaTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+                  : `const UI = globalThis.__moderaTrustedRenderer.uiFull; ${uiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`,
         loader: "js",
       }));
     },
@@ -347,6 +359,16 @@ async function buildFrontend(root, manifest, dependencyCheck, aliases) {
       const hostModule = hostEntries.has(
         relative(root, outfile).replaceAll("\\", "/"),
       );
+      // Host-only roots expose declared renderer entries, not standalone component bundles.
+      if (
+        !hostModule &&
+        !Object.values(manifest.frontends ?? {}).some(
+          (frontend) => frontend.root === relativeRoot,
+        )
+      ) {
+        if (!inPlace) await rm(outfile, { force: true });
+        continue;
+      }
       await build({
         entryPoints: [join(from, entry.name)],
         outfile,
