@@ -820,3 +820,122 @@ nav {
   position: absolute;
   inset: 0;
 }
+
+/* Tabs and breadcrumbs share one navigation area. */
+.file-navigation {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.file-navigation .file-tabs {
+  border: 0;
+  height: 36px;
+  padding: 0;
+  align-items: center;
+}
+.file-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  padding: 3px 5px;
+  min-height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: 0 2px 8px #00000005;
+}
+.file-actions button {
+  border: 0;
+  background: transparent;
+}
+.file-actions button:hover {
+  background: var(--surface2);
+}
+.file-actions .save {
+  color: inherit;
+  background: transparent;
+}
+.file-actions .save:not(:disabled) {
+  color: var(--accent);
+}
+.file-actions .segmented {
+  background: transparent;
+}
+.file-actions .segmented .selected {
+  background: var(--surface2);
+  box-shadow: none;
+}
+.file-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.file-breadcrumbs > * {
+  flex-shrink: 0;
+}
+.file-breadcrumbs button {
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.file-breadcrumbs button:hover {
+  background: var(--surface2);
+  color: var(--text);
+}
+.file-breadcrumbs .breadcrumb-current button {
+  color: var(--text);
+  font-weight: 600;
+}
+.breadcrumb-separator {
+  color: var(--muted);
+}
+.breadcrumb-picker {
+  width: 260px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+}
+.breadcrumb-picker > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  padding: 6px 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.breadcrumb-picker > button:hover {
+  background: var(--surface2);
+}
+.breadcrumb-picker > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.breadcrumb-picker > span {
+  display: block;
+  padding: 8px;
+}
+@media (max-width: 640px) {
+  .file-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    max-height: none;
+    flex-basis: auto;
+  }
+  .file-navigation {
+    flex-basis: 100%;
+  }
+  .file-actions {
+    margin-left: auto;
+  }
+}

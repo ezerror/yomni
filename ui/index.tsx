@@ -7,6 +7,7 @@ import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip, UiProvider } from "@pal/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { FilePane } from "./FilePane";
 import { useFileTabs } from "./state/use-file-tabs";
 import {
@@ -136,7 +137,6 @@ export default function App({
   const [flatten, setFlatten] = useState(true);
   const [showGit, setShowGit] = useState(false);
   const [gitEntries, setGitEntries] = useState<GitEntry[]>([]);
-  const [treeOptions, setTreeOptions] = useState(false);
   const [tree, setTree] = useState<Record<string, Entry[]>>({});
   const tabs = useFileTabs();
   const [multiple, setMultiple] = useState(() => {
@@ -643,167 +643,233 @@ export default function App({
       className={`shell${collapsed ? " collapsed" : ""}${file?.external ? " external-only" : ""}${treeDrag?.active ? ` dragging-tree dock-${treeDrag.target}` : ""}${treeSettling ? " tree-settling" : ""}`}
     >
       <nav className="file-toolbar">
-        <div className="file-title" title={file?.path}>
-          <span>{data?.rootName}</span>
-          <ChevronDown />
-          <strong>{file?.path.split(/[\\/]/).at(-1) ?? title}</strong>
-        </div>
-        <Tooltip content={zh ? "查找文件" : "Find file"}>
-          <button
-            aria-label={zh ? "查找文件" : "Find file"}
-            onClick={() => {
-              setCollapsed(false);
-              requestAnimationFrame(() =>
-                shellRef.current
-                  ?.querySelector<HTMLInputElement>(".search-box input")
-                  ?.focus(),
-              );
-            }}
-          >
-            <Search />
-          </button>
-        </Tooltip>
-        {!file?.external && (
-          <>
-            <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
-              <button onClick={() => setCollapsed(!collapsed)}>
-                {collapsed ? (
-                  treeSide === "left" ? (
-                    <PanelLeftOpen />
-                  ) : (
-                    <PanelRightOpen />
-                  )
-                ) : treeSide === "left" ? (
-                  <PanelLeftClose />
-                ) : (
-                  <PanelRightClose />
-                )}
-              </button>
-            </Tooltip>
-          </>
-        )}
-
-        {file && (
-          <div className="open-wrap">
-            <button
-              className="open-trigger"
-              aria-haspopup="menu"
-              aria-expanded={openMenu}
-              onClick={() => setOpenMenu((value) => !value)}
+        <div className="file-navigation">
+          {multiple && tabs.state.tabs.length > 0 && (
+            <div
+              className="file-tabs"
+              role="tablist"
+              aria-label={zh ? "打开的文件" : "Open files"}
             >
-              <ExternalLink />
-              {zh ? "打开" : "Open"}
-              <ChevronDown />
+              {tabs.state.tabs.map((tab) => (
+                <div
+                  className={`file-tab${tab.file.path === file?.path ? " selected" : ""}`}
+                  key={tab.file.path}
+                >
+                  <button
+                    role="tab"
+                    aria-selected={tab.file.path === file?.path}
+                    onClick={() => {
+                      ++readSequence.current;
+                      tabs.update((s) => ({ ...s, selected: tab.file.path }));
+                    }}
+                    title={tab.file.path}
+                  >
+                    <FileTypeIcon path={tab.file.path} />
+                    <span>{tab.file.path.split(/[\\/]/).at(-1)}</span>
+                    {isDirty(tab) && (
+                      <span aria-label={zh ? "未保存" : "Modified"}>•</span>
+                    )}
+                  </button>
+                  <button
+                    className="tab-close"
+                    aria-label={`${zh ? "关闭" : "Close"} ${tab.file.path}`}
+                    onClick={() => void closeFile(tab.file.path)}
+                  >
+                    <X />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {!multiple && (
+            <FileBreadcrumbs
+              api={api}
+              active={active}
+              rootName={data?.rootName ?? title}
+              path={file?.path}
+              external={file?.external}
+              zh={zh}
+              onSelect={openFile}
+            />
+          )}
+        </div>
+        <div className="file-actions">
+          <Tooltip content={zh ? "查找文件" : "Find file"}>
+            <button
+              aria-label={zh ? "查找文件" : "Find file"}
+              onClick={() => {
+                setCollapsed(false);
+                requestAnimationFrame(() =>
+                  shellRef.current
+                    ?.querySelector<HTMLInputElement>(".search-box input")
+                    ?.focus(),
+                );
+              }}
+            >
+              <Search />
             </button>
-            {openMenu && (
-              <>
-                <button
-                  className="open-dismiss"
-                  aria-label={zh ? "关闭菜单" : "Close menu"}
-                  onClick={() => setOpenMenu(false)}
-                />
-                <div className="open-menu" role="menu">
-                  {data?.canOpenExternally !== false && (
-                    <>
-                      {(data?.openers || []).map((opener) => (
+          </Tooltip>
+          {!file?.external && (
+            <>
+              <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
+                <button onClick={() => setCollapsed(!collapsed)}>
+                  {collapsed ? (
+                    treeSide === "left" ? (
+                      <PanelLeftOpen />
+                    ) : (
+                      <PanelRightOpen />
+                    )
+                  ) : treeSide === "left" ? (
+                    <PanelLeftClose />
+                  ) : (
+                    <PanelRightClose />
+                  )}
+                </button>
+              </Tooltip>
+            </>
+          )}
+
+          {file && (
+            <div className="open-wrap">
+              <button
+                className="open-trigger"
+                aria-haspopup="menu"
+                aria-expanded={openMenu}
+                onClick={() => setOpenMenu((value) => !value)}
+              >
+                <ExternalLink />
+                {zh ? "打开" : "Open"}
+                <ChevronDown />
+              </button>
+              {openMenu && (
+                <>
+                  <button
+                    className="open-dismiss"
+                    aria-label={zh ? "关闭菜单" : "Close menu"}
+                    onClick={() => setOpenMenu(false)}
+                  />
+                  <div className="open-menu" role="menu">
+                    {data?.canOpenExternally !== false && (
+                      <>
+                        {(data?.openers || []).map((opener) => (
+                          <button
+                            key={opener.id}
+                            role="menuitem"
+                            onClick={() => {
+                              void run("open", {
+                                path: file.path,
+                                opener: opener.id,
+                              });
+                              setOpenMenu(false);
+                            }}
+                          >
+                            <FileCode2 />
+                            {opener.label}
+                          </button>
+                        ))}
                         <button
-                          key={opener.id}
                           role="menuitem"
                           onClick={() => {
                             void run("open", {
                               path: file.path,
-                              opener: opener.id,
+                              opener: "default",
                             });
                             setOpenMenu(false);
                           }}
                         >
-                          <FileCode2 />
-                          {opener.label}
+                          <File />
+                          {zh ? "默认应用" : "Default app"}
                         </button>
-                      ))}
-                      <button
-                        role="menuitem"
-                        onClick={() => {
-                          void run("open", {
-                            path: file.path,
-                            opener: "default",
-                          });
-                          setOpenMenu(false);
-                        }}
-                      >
-                        <File />
-                        {zh ? "默认应用" : "Default app"}
-                      </button>
-                      <hr />
-                      <button
-                        role="menuitem"
-                        onClick={() => {
-                          void run("open", {
-                            path: file.path,
-                            opener: "folder",
-                          });
-                          setOpenMenu(false);
-                        }}
-                      >
-                        <FolderOpen />
-                        {zh ? "打开所在文件夹" : "Show in folder"}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(file.path);
-                      setOpenMenu(false);
-                    }}
-                  >
-                    <Copy />
-                    {zh ? "复制路径" : "Copy path"}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-        {file && isMarkdown(file.path) && (
-          <div className="segmented">
-            <button
-              className={!preview ? "selected" : ""}
-              onClick={() => setPreview(false)}
-            >
-              <Code2 />
-              {zh ? "编辑" : "Edit"}
-            </button>
-            <button
-              className={preview ? "selected" : ""}
-              onClick={() => setPreview(true)}
-            >
-              {zh ? "预览" : "Preview"}
-            </button>
-          </div>
-        )}
-        <button
-          className="save"
-          disabled={!dirty || busy || file?.external || !!file?.imageSource}
-          onClick={() =>
-            file &&
-            run("save", { path: file.path, content, version: file.version })
-          }
-        >
-          <Save />
-          {file?.external ? (zh ? "只读" : "Read only") : zh ? "保存" : "Save"}
-        </button>
-        <Tooltip content={zh ? "显示选项" : "View options"}>
+                        <hr />
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            void run("open", {
+                              path: file.path,
+                              opener: "folder",
+                            });
+                            setOpenMenu(false);
+                          }}
+                        >
+                          <FolderOpen />
+                          {zh ? "打开所在文件夹" : "Show in folder"}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(file.path);
+                        setOpenMenu(false);
+                      }}
+                    >
+                      <Copy />
+                      {zh ? "复制路径" : "Copy path"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {file && isMarkdown(file.path) && (
+            <div className="segmented">
+              <button
+                className={!preview ? "selected" : ""}
+                onClick={() => setPreview(false)}
+              >
+                <Code2 />
+                {zh ? "编辑" : "Edit"}
+              </button>
+              <button
+                className={preview ? "selected" : ""}
+                onClick={() => setPreview(true)}
+              >
+                {zh ? "预览" : "Preview"}
+              </button>
+            </div>
+          )}
           <button
-            aria-label={zh ? "显示选项" : "View options"}
-            onClick={() => {
-              setCollapsed(false);
-              setTreeOptions((v) => !v);
-            }}
+            className="save"
+            disabled={!dirty || busy || file?.external || !!file?.imageSource}
+            onClick={() =>
+              file &&
+              run("save", { path: file.path, content, version: file.version })
+            }
           >
-            <More />
+            <Save />
+            {file?.external
+              ? zh
+                ? "只读"
+                : "Read only"
+              : zh
+                ? "保存"
+                : "Save"}
           </button>
-        </Tooltip>
+          <Menu
+            label={zh ? "显示选项" : "View options"}
+            triggerContent={<More />}
+            items={[
+              {
+                label: zh ? "多标签页" : "Multiple tabs",
+                checked: multiple,
+                onSelect: () => void toggleMultiple(!multiple),
+              },
+              {
+                label: zh ? "合并单子目录" : "Flatten empty directories",
+                checked: flatten,
+                onSelect: () => setFlatten(!flatten),
+              },
+              {
+                label: zh ? "显示 Git 状态" : "Show Git status",
+                checked: showGit,
+                onSelect: () => {
+                  setShowGit(!showGit);
+                  if (!showGit) void run("git-status", {});
+                },
+              },
+            ]}
+          />
+        </div>
       </nav>
       <div className="file-workbench">
         <aside
@@ -841,39 +907,6 @@ export default function App({
               </button>
             </Tooltip>
           </header>
-          <div className="tree-options">
-            {treeOptions && (
-              <div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={multiple}
-                    onChange={(e) => void toggleMultiple(e.target.checked)}
-                  />
-                  {zh ? "多标签页" : "Multiple tabs"}
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={flatten}
-                    onChange={(event) => setFlatten(event.target.checked)}
-                  />
-                  {zh ? "合并单子目录" : "Flatten empty directories"}
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={showGit}
-                    onChange={(event) => {
-                      setShowGit(event.target.checked);
-                      if (event.target.checked) void run("git-status", {});
-                    }}
-                  />
-                  {zh ? "显示 Git 状态" : "Show Git status on files"}
-                </label>
-              </div>
-            )}
-          </div>
           <form
             className="search-box"
             onSubmit={(event) => {
@@ -1053,43 +1086,6 @@ export default function App({
           className="workspace"
           style={{ order: treeSide === "left" ? 2 : 0 }}
         >
-          {multiple && tabs.state.tabs.length > 0 && (
-            <div
-              className="file-tabs"
-              role="tablist"
-              aria-label={zh ? "打开的文件" : "Open files"}
-            >
-              {tabs.state.tabs.map((tab) => (
-                <div
-                  className={`file-tab${tab.file.path === file?.path ? " selected" : ""}`}
-                  key={tab.file.path}
-                >
-                  <button
-                    role="tab"
-                    aria-selected={tab.file.path === file?.path}
-                    onClick={() => {
-                      ++readSequence.current;
-                      tabs.update((s) => ({ ...s, selected: tab.file.path }));
-                    }}
-                    title={tab.file.path}
-                  >
-                    <FileTypeIcon path={tab.file.path} />
-                    <span>{tab.file.path.split(/[\\/]/).at(-1)}</span>
-                    {isDirty(tab) && (
-                      <span aria-label={zh ? "未保存" : "Modified"}>•</span>
-                    )}
-                  </button>
-                  <button
-                    className="tab-close"
-                    aria-label={`${zh ? "关闭" : "Close"} ${tab.file.path}`}
-                    onClick={() => void closeFile(tab.file.path)}
-                  >
-                    <X />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
           <div className="content">
             {!file && (
               <div className="empty">
