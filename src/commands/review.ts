@@ -2,6 +2,7 @@ import { createTwoFilesPatch } from "diff";
 import type { PluginCommandExecution } from "@pal/plugin-sdk";
 import { withCommands } from "../adapters/host";
 import { WorkspaceChangeReview, type ChangeReview } from "../run-changes";
+import { repository } from "../git-backend";
 import { reviewOptions, type ReviewScope } from "../review-scopes";
 export interface ReviewInput {
   scope?: ReviewScope;
@@ -17,7 +18,9 @@ export class ReviewCommands {
         ? (JSON.parse(execution.request.resource) as ReviewInput)
         : {};
       const runId = input.runId ?? resource.runId;
-      const options = await reviewOptions(context);
+      // Reuse repository discovery within this request only; never cache authorization.
+      const root = await repository(context).catch(() => undefined);
+      const options = await reviewOptions(context, root);
       context.signal.throwIfAborted();
       let scope = input.scope ?? {
         kind: runId || !options ? "turn" : "uncommitted",
@@ -45,14 +48,33 @@ export class ReviewCommands {
                 added: 0,
                 removed: 0,
               })
-            : await this.changes.current(context, scope);
+            : await this.changes.current(context, scope, root, options);
       const requested = input.path ?? resource.path;
       const path = review.files.some((file) => file.path === requested)
         ? requested
         : review.files[0]?.path;
-      let selected = path
-        ? await this.changes.currentFile(context, review, path)
-        : undefined;
+      // Materialize each file at most once in this request.
+      const pending = new Map<
+        string,
+        ReturnType<WorkspaceChangeReview["currentFile"]>
+      >();
+      const loadFile = (path: string) => {
+        let file = pending.get(path);
+        if (!file) {
+          file = this.changes.currentFile(context, review, path, root);
+          pending.set(path, file);
+        }
+        return file;
+      };
+      const [selectedFile, contents] = await Promise.all([
+        path ? loadFile(path) : undefined,
+        review.files.length <= 8
+          ? review.runId
+            ? review.files
+            : Promise.all(review.files.map((file) => loadFile(file.path)))
+          : undefined,
+      ]);
+      let selected = selectedFile;
       if (
         selected &&
         Buffer.byteLength(JSON.stringify(selected)) > 6 * 1024 * 1024
@@ -60,31 +82,23 @@ export class ReviewCommands {
         const { beforeImage, afterImage, ...metadata } = selected;
         selected = { ...metadata, unavailable: "budget" };
       }
-      let overview: ChangeReview["files"] | undefined;
-      if (review.files.length <= 8) {
-        const contents = review.runId
-          ? review.files
-          : (
-              await Promise.all(
-                review.files.map((file) =>
-                  this.changes.currentFile(context, review, file.path),
-                ),
-              )
-            ).filter((file): file is NonNullable<typeof file> => !!file);
-        if (
-          contents.reduce(
-            (sum, file) =>
-              sum +
-              Buffer.byteLength(file.before ?? "") +
-              Buffer.byteLength(file.after ?? "") +
-              Buffer.byteLength(file.beforeImage ?? "") +
-              Buffer.byteLength(file.afterImage ?? ""),
-            0,
-          ) <=
+      const complete = contents?.filter(
+        (file): file is NonNullable<typeof file> => !!file,
+      );
+      const overview =
+        complete &&
+        complete.reduce(
+          (sum, file) =>
+            sum +
+            Buffer.byteLength(file.before ?? "") +
+            Buffer.byteLength(file.after ?? "") +
+            Buffer.byteLength(file.beforeImage ?? "") +
+            Buffer.byteLength(file.afterImage ?? ""),
+          0,
+        ) <=
           2 * 1024 * 1024
-        )
-          overview = contents;
-      }
+          ? complete
+          : undefined;
       context.signal.throwIfAborted();
       return {
         mode: review.runId ? "turn" : "workspace",

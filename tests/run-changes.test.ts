@@ -323,3 +323,20 @@ it("enters branch selection without comparing an empty ref and honors remote HEA
     commands.load({ scope: { kind: "branch", ref: "missing" } }, execution),
   ).rejects.toThrow("Selected revision is unavailable");
 });
+
+it("materializes selected and overview files once per load", async () => {
+  await writeFile(join(workspace, "file.ts"), "const value = 3;\n");
+  await writeFile(join(workspace, "keep.txt"), "changed\n");
+  const changes = new WorkspaceChangeReview(storage);
+  const reads = vi.spyOn(changes, "currentFile");
+  const result = await new ReviewCommands(changes).load(
+    { scope: { kind: "uncommitted" }, path: "file.ts" },
+    { context: context(), request: {}, commands: {} } as PluginCommandExecution,
+  );
+  expect(result.selected?.after).toBe("const value = 3;\n");
+  expect(reads.mock.calls.map((call) => call[2]).sort()).toEqual([
+    "file.ts",
+    "keep.txt",
+  ]);
+  expect(result.overview).toHaveLength(2);
+});

@@ -12,13 +12,15 @@
     "build": "pal-plugin-build . && node tools/copy-ui-licenses.mjs",
     "pack": "pal-plugin pack .",
     "release": "pal-plugin release . --publish",
-    "dev": "node tools/pal-dev.mjs"
+    "dev": "node tools/pal-dev.mjs",
+    "test": "node --test tests/*.test.mjs && vitest run tests/run-changes.test.ts"
   },
   "devDependencies": {
     "@pal/contracts": "file:vendor/pal-contracts-0.1.0.tgz",
     "@pal/plugin-build": "file:vendor/pal-plugin-build-0.1.0.tgz",
     "@pal/plugin-sdk": "file:vendor/pal-plugin-sdk-0.1.0.tgz",
-    "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz"
+    "@pal/ui": "file:vendor/pal-ui-0.1.0.tgz",
+    "vitest": "^3.2.7"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

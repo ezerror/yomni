@@ -1,3 +1,4 @@
+import { Virtualizer } from "@pierre/diffs/react";
 import { reviewTranslator, reviewLocale } from "../src/i18n";
 import { reviewError } from "../src/i18n/errors";
 import React, {
@@ -165,6 +166,16 @@ export default function App({
   };
   const act = async (id: string, value?: string) => {
     setError(undefined);
+    if (id === "file" && data?.selected?.path === value) return;
+    if (id === "file" && data?.overview) {
+      const selected = data.overview.find((file) => file.path === value);
+      if (selected) {
+        // Local navigation through an already authorized snapshot. A scope change
+        // or refresh still goes through the command and its lifecycle checks.
+        setLocal({ ...data, selected });
+        return;
+      }
+    }
     setBusy(true);
     const request = ++sequence.current;
     try {
@@ -457,7 +468,10 @@ export default function App({
           <p className="review-notice">{t("review.notice.incomplete")}</p>
         )}
         <div className="review-layout">
-          <main className="review-main" aria-busy={busy}>
+          <Virtualizer
+            className="review-main"
+            contentClassName="review-main-content"
+          >
             {!snapshot ? (
               <p className="review-empty">{t("review.state.loading")}</p>
             ) : !files.length ? (
@@ -621,7 +635,7 @@ export default function App({
                 </button>
               </footer>
             )}
-          </main>
+          </Virtualizer>
           {showTree && (
             <aside className="review-files">
               <NavigationResize

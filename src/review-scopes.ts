@@ -12,8 +12,9 @@ export interface GitReviewOptions {
 }
 export async function reviewOptions(
   context: ToolContext,
+  rootHint?: string,
 ): Promise<GitReviewOptions | undefined> {
-  const root = await repository(context).catch(() => undefined);
+  const root = rootHint ?? (await repository(context).catch(() => undefined));
   if (!root) return undefined;
   const [log, refs, currentBranch] = await Promise.all([
     git(root, ["log", "-20", "--format=%H%x09%s%x09%aI"], context.signal).catch(

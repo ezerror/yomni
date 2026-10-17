@@ -16,7 +16,11 @@ import type {
 } from "@pal/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
 import { workspaceFiles } from "./workspace-snapshot";
-import { reviewOptions, type ReviewScope } from "./review-scopes";
+import {
+  reviewOptions,
+  type ReviewScope,
+  type GitReviewOptions,
+} from "./review-scopes";
 
 const FILE_LIMIT = 1024 * 1024;
 const contentLimit = (path: string) =>
@@ -102,6 +106,7 @@ async function headFile(
   head: string | undefined,
   path: string,
   signal: AbortSignal,
+  knownExists = false,
 ): Promise<Content | null> {
   if (!head) return null;
   if (head === "INDEX") {
@@ -121,6 +126,15 @@ async function headFile(
     )
       return { hash: id, unavailable: "large" };
     return content(await gitBytes(root, ["cat-file", "blob", id], signal));
+  }
+  if (knownExists) {
+    const object = `${head}:${path}`;
+    const size = Number(
+      (await git(root, ["cat-file", "-s", object], signal)).trim(),
+    );
+    if (size > contentLimit(path))
+      return { hash: object, unavailable: "large" };
+    return content(await gitBytes(root, ["cat-file", "blob", object], signal));
   }
   const object = await git(root, ["ls-tree", "-z", head, "--", path], signal);
   if (!object) return null;
@@ -337,8 +351,10 @@ export class WorkspaceChangeReview {
   async current(
     context: ToolContext,
     scope: ReviewScope = { kind: "uncommitted" },
+    rootHint?: string,
+    optionsHint?: GitReviewOptions,
   ): Promise<ChangeReview> {
-    const root = await repository(context).catch(() => undefined);
+    const root = rootHint ?? (await repository(context).catch(() => undefined));
     if (!root) {
       if (!["turn", "uncommitted"].includes(scope.kind))
         throw Error("Git comparison is unavailable in this workspace");
@@ -369,7 +385,7 @@ export class WorkspaceChangeReview {
     }
     if (scope.kind === "unstaged") head = "INDEX";
     if (scope.kind === "commit" || scope.kind === "branch") {
-      const options = await reviewOptions(context);
+      const options = optionsHint ?? (await reviewOptions(context, root));
       const list =
         scope.kind === "commit" ? options?.commits : options?.branches;
       if (!scope.ref || !list?.some((item) => item.ref === scope.ref))
@@ -478,17 +494,26 @@ export class WorkspaceChangeReview {
       ...(paths.length > 2000 ? { incomplete: true } : {}),
     };
   }
-  async currentFile(context: ToolContext, review: ChangeReview, path: string) {
-    if (!review.files.some((file) => file.path === path))
-      throw new Error("File is not in this review");
+  async currentFile(
+    context: ToolContext,
+    review: ChangeReview,
+    path: string,
+    rootHint?: string,
+  ) {
+    const file = review.files.find((file) => file.path === path);
+    if (!file) throw new Error("File is not in this review");
     if (review.runId) return review.files.find((file) => file.path === path);
-    const root = await repository(context);
+    const root = rootHint ?? (await repository(context));
     return changed(
       path,
-      await headFile(root, review.baseHead, path, context.signal),
-      review.targetRef
-        ? await headFile(root, review.targetRef, path, context.signal)
-        : await workingFile(root, path),
+      file.status === "added"
+        ? null
+        : await headFile(root, review.baseHead, path, context.signal, true),
+      file.status === "deleted"
+        ? null
+        : review.targetRef
+          ? await headFile(root, review.targetRef, path, context.signal, true)
+          : await workingFile(root, path),
     );
   }
   async latest(context: ToolContext): Promise<ChangeReview | undefined> {
