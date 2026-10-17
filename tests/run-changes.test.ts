@@ -1,13 +1,16 @@
 import { vi } from "vitest";
-vi.mock(
-  "../src/adapters/host",
-  async () => (await import("./workspace-fixture")).workspaceFixture,
-);
+vi.mock("../src/adapters/host", async () => ({
+  ...(await import("./workspace-fixture")).workspaceFixture,
+  withCommands: (_commands: unknown, operation: () => Promise<unknown>) =>
+    operation(),
+}));
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ReviewCommands } from "../src/commands/review";
+import type { PluginCommandExecution } from "@pal/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
 
 let root: string, workspace: string, storage: string;
@@ -257,4 +260,41 @@ it("keeps exact before/after image bytes through Git and historical turn reviews
   expect((await changes.load(context(), "run")).files[0]?.afterImage).toBe(
     review.files[0]?.afterImage,
   );
+});
+
+it("review command returns complete historical before/after for added, edited and deleted files", async () => {
+  const changes = new WorkspaceChangeReview(storage);
+  const capture = (await changes.begin(context()))!;
+  await writeFile(join(workspace, "file.ts"), "const value = 2;\n");
+  await writeFile(join(workspace, "new.js"), "const added = true;\n");
+  await rm(join(workspace, "keep.txt"));
+  await capture.finish(signal());
+  await writeFile(join(workspace, "file.ts"), "later edit\n");
+  const execution = {
+    context: context(),
+    request: {},
+    commands: {},
+  } as PluginCommandExecution;
+  const result = await new ReviewCommands(changes).load(
+    { runId: "run", path: "file.ts" },
+    execution,
+  );
+  const expected = [
+    {
+      path: "file.ts",
+      before: "const value = 1;\n",
+      after: "const value = 2;\n",
+    },
+    { path: "keep.txt", before: "keep\n", after: "" },
+    { path: "new.js", before: "", after: "const added = true;\n" },
+  ];
+  expect(result.overview).toHaveLength(3);
+  for (const file of expected)
+    expect(
+      result.overview?.find((item) => item.path === file.path),
+    ).toMatchObject(file);
+  expect(result.selected).toMatchObject(expected[0]!);
+  expect(
+    result.files.every((file) => !("before" in file) && !("after" in file)),
+  ).toBe(true);
 });

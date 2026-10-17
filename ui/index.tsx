@@ -201,6 +201,7 @@ function Diff({
     const view = split
       ? new MergeView({
           parent: host.current,
+          root: host.current.getRootNode() as Document | ShadowRoot,
           a: {
             doc: file.before ?? "",
             extensions: [...extensions, wholeLines(true)],
