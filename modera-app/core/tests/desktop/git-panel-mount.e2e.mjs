@@ -240,12 +240,10 @@ try {
           ),
           "rgba(0, 0, 0, 0)",
         );
-        assert.notEqual(
-          await changedLine.evaluate(
-            (node) => getComputedStyle(node).boxShadow,
-          ),
-          "none",
-        );
+        await expect(changedLine).toHaveCSS("box-shadow", "none");
+        const gutter = page.locator(".cm-gutters").first();
+        assert.notEqual(await gutter.evaluate(node=>getComputedStyle(node).boxShadow), "none");
+        assert.equal(await gutter.evaluate(node=>getComputedStyle(node).backgroundColor), await changedLine.evaluate(node=>getComputedStyle(node).backgroundColor));
         await expect(page.locator(".cm-mergeView")).toHaveCount(0);
         await expect(page.locator(".cm-content")).toContainText(
           after || before,
@@ -398,6 +396,17 @@ try {
   await expect(page.locator(".cm-content")).toContainText("const next = 2;");
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
   await page.evaluate(() => (window.scopeResult = undefined));
+  for (const mode of ["light", "dark"]) {
+    const markdownFile = {path:"help.md",status:"added",before:"",after:"# English Todo 使用帮助\n\n- 打开 `index.html`\n[页面](https://example.com)\n",added:4,removed:0};
+    await page.evaluate(({file,mode})=>window.mountReview({mode:"workspace",files:[file],overview:[file],selected:file,added:4,removed:0},mode), {file:markdownFile,mode});
+    const title = page.locator(".cm-line").filter({hasText:"# English Todo 使用帮助"});
+    await expect(title).toBeVisible();
+    const emphasis = await title.evaluate(node=>Array.from(node.querySelectorAll("span")).map(span=>({weight:getComputedStyle(span).fontWeight,decoration:getComputedStyle(span).textDecorationLine})));
+    assert.ok(emphasis.length > 0);
+    assert.ok(emphasis.every(style=>style.weight === "400" && style.decoration === "none"));
+    await expect(page.locator(".cm-content")).toContainText("[页面](https://example.com)");
+    await page.screenshot({path:join(artifacts,`markdown-source-${mode}.png`)});
+  }
   const many = ["first.js", "second.js"].map((path) => ({
     path,
     status: "modified",
