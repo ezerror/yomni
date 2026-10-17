@@ -147,6 +147,24 @@ try {
   );
   const rows = page.locator(".turn-changes-files > button");
   await expect(rows).toHaveCount(3);
+  await page.mouse.move(0, 0);
+  const multiCard = page.locator(".turn-changes");
+  const multiIdle = await multiCard.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
+  );
+  await rows.first().hover();
+  assert.notEqual(
+    await multiCard.evaluate((node) => getComputedStyle(node).backgroundColor),
+    multiIdle,
+  );
+  await page.getByRole("button", { name: "Show 1 more file" }).hover();
+  assert.notEqual(
+    await multiCard.evaluate((node) => getComputedStyle(node).backgroundColor),
+    multiIdle,
+  );
+  await page.mouse.move(0, 0);
+  await expect(multiCard).toHaveCSS("background-color", multiIdle);
+
   await rows.nth(2).click();
   assert.deepEqual(await page.evaluate(() => window.opens.at(-1)), [
     "pal.git.panel",

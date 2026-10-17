@@ -34,3 +34,6 @@
 .mu-menu-popover { --mu-menu-shadow: 0 6px 18px #00000013, 0 2px 5px #00000009; box-shadow: var(--mu-menu-shadow); }
 
 @media (pointer: coarse) { .mu-menu-popover .mu-menu-item { min-height: 44px; } }
+
+/* Top-layer popovers retain scoped styles but have no browser-default centering or padding. */
+.mu-popover-morph[popover] { margin: 0; inset: auto; padding: 0; overflow: visible; color: inherit; }

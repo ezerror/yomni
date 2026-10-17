@@ -33,6 +33,13 @@ export function PopoverMorph({
   placement,
 }: PopoverMorphProps) {
   const panel = useRef<HTMLDivElement>(null);
+  // Stay in the same theme/ShadowRoot, but escape paint containment and clipping.
+  // A fixed descendant of a contained dock otherwise receives its viewport offset twice.
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (open && element && !element.matches(":popover-open"))
+      element.showPopover();
+  }, [open]);
   const [measured, setMeasured] = useState<{
     left: number;
     top: number;
@@ -127,6 +134,7 @@ export function PopoverMorph({
       {open && (
         <motion.div
           ref={panel}
+          popover="manual"
           className={`mu-popover-morph ${className ?? ""}`}
           style={{
             left,

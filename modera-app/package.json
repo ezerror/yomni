@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:desktop": "npm run build:product && node core/tests/desktop/chat.e2e.mjs",
     "test:git-panel": "node core/tests/desktop/git-panel-mount.e2e.mjs",
+    "test:git-panel-host": "node core/tests/desktop/git-panel-host.e2e.mjs",
     "check": "npm run boundary && npm run typecheck && npm run test && npm run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

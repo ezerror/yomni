@@ -419,6 +419,14 @@ try {
     (node) => getComputedStyle(node).backgroundColor,
   );
   await scopeTrigger.hover();
+  const shellBounds = await page.locator(".review-heading").boundingBox();
+  const triggerBounds = await scopeTrigger.boundingBox();
+  assert.ok(
+    Math.abs(
+      triggerBounds.x - shellBounds.x - (triggerBounds.y - shellBounds.y),
+    ) <= 1,
+  );
+
   assert.notEqual(
     await scopeTrigger.evaluate(
       (node) => getComputedStyle(node).backgroundColor,
@@ -457,18 +465,37 @@ try {
   await expect(page.locator(".cm-mergeView")).toHaveCount(0);
   await expect(page.locator(".cm-content")).toContainText("const next = 2;");
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
-  await page.evaluate(()=> {
-    window.scopeResult={...window.scopeResult,scope:{kind:"branch",ref:"refs/heads/topic"}};
+  await page.evaluate(() => {
+    window.scopeResult = {
+      ...window.scopeResult,
+      scope: { kind: "branch", ref: "refs/heads/topic" },
+    };
     window.mountReview(window.scopeResult);
   });
-  const branchTrigger=page.getByRole("button",{name:"选择分支",exact:true});
+  const branchTrigger = page.getByRole("button", {
+    name: "选择分支",
+    exact: true,
+  });
   await branchTrigger.click();
-  await page.getByRole("textbox",{name:"搜索分支",exact:true}).fill("top");
-  await expect(page.getByRole("menuitem",{name:"main",exact:true})).toHaveCount(0);
-  await expect(page.getByRole("menuitem",{name:"topic",exact:true})).toBeVisible();
-  assert.equal(await page.getByRole("menuitem",{name:"topic",exact:true}).evaluate(node=>node.getRootNode() instanceof ShadowRoot),true);
-  await page.getByRole("menuitem",{name:"topic",exact:true}).click();
-  await expect.poll(()=>page.evaluate(()=>window.commandCalls.at(-1)?.input.scope)).toEqual({kind:"branch",ref:"refs/heads/topic"});
+  await page
+    .getByRole("textbox", { name: "搜索分支", exact: true })
+    .fill("top");
+  await expect(
+    page.getByRole("menuitem", { name: "main", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("menuitem", { name: "topic", exact: true }),
+  ).toBeVisible();
+  assert.equal(
+    await page
+      .getByRole("menuitem", { name: "topic", exact: true })
+      .evaluate((node) => node.getRootNode() instanceof ShadowRoot),
+    true,
+  );
+  await page.getByRole("menuitem", { name: "topic", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.commandCalls.at(-1)?.input.scope))
+    .toEqual({ kind: "branch", ref: "refs/heads/topic" });
   await page.evaluate(() => (window.scopeResult = undefined));
   for (const mode of ["light", "dark"]) {
     const markdownFile = {
@@ -807,12 +834,26 @@ try {
       path: join(artifacts, path.endsWith(".md") ? "markdown.png" : "html.png"),
     });
   }
-  await page.evaluate(data=>window.mountReview(data,"dark"), {...empty,git:{commits:[],branches:[],currentBranch:"main"},files:[copyFile],overview:[copyFile],selected:copyFile});
-  await page.getByRole("button",{name:"查看选项",exact:true}).click();
-  await expect(page.locator(".mu-popover-morph").last()).toHaveCSS("clip-path","none");
-  const popup=page.locator(".mu-popover-morph").last();
-  assert.notEqual(await popup.evaluate(node=>getComputedStyle(node).backgroundColor),"rgba(0, 0, 0, 0)");
-  await page.screenshot({path:join(artifacts,"shared-options-menu-dark.png")});
+  await page.evaluate((data) => window.mountReview(data, "dark"), {
+    ...empty,
+    git: { commits: [], branches: [], currentBranch: "main" },
+    files: [copyFile],
+    overview: [copyFile],
+    selected: copyFile,
+  });
+  await page.getByRole("button", { name: "查看选项", exact: true }).click();
+  await expect(page.locator(".mu-popover-morph").last()).toHaveCSS(
+    "clip-path",
+    "none",
+  );
+  const popup = page.locator(".mu-popover-morph").last();
+  assert.notEqual(
+    await popup.evaluate((node) => getComputedStyle(node).backgroundColor),
+    "rgba(0, 0, 0, 0)",
+  );
+  await page.screenshot({
+    path: join(artifacts, "shared-options-menu-dark.png"),
+  });
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
   console.log(
