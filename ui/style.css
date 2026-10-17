@@ -745,3 +745,46 @@ button svg {
   border-radius: 7px;
   padding: 7px 10px;
 }
+
+.review-tools .review-mode-button {
+  min-width: 28px;
+  width: 28px;
+  padding: 4px;
+}
+.review-tool-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--review-line);
+}
+.review-files .mu-file-nav-row.active {
+  background: var(--review-soft);
+  color: var(--review-ink);
+}
+.review-files .mu-file-nav-row {
+  min-height: 30px;
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+.review-files .mu-file-nav-name {
+  font-size: 12px;
+}
+.review-files .mu-file-nav-stats {
+  margin-inline-start: auto;
+  font-size: 11px;
+}
+.review-app .review-diff .cm-gutters {
+  background: var(--review-card);
+  color: var(--review-muted);
+  min-width: 44px;
+}
+.review-app .review-diff .cm-lineNumbers .cm-gutterElement {
+  padding-inline: 10px 8px;
+  text-align: right;
+}
+.review-diff[data-status="added"] .cm-gutters {
+  box-shadow: inset 3px 0 var(--mu-success, #248354);
+}
+.review-diff[data-status="deleted"] .cm-gutters {
+  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
+}

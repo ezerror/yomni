@@ -43,6 +43,9 @@ import { GitBranchIcon as GitBranch } from "@phosphor-icons/react/dist/csr/GitBr
 import { FileNavigationTree, FileTypeIcon } from "@pal/ui/files";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
 import type { RunChangedFile } from "@pal/plugin-sdk";
+import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
+import { RowsIcon as Rows } from "@phosphor-icons/react/dist/csr/Rows";
+import { ArrowsLeftRightIcon as AutoDiff } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 
@@ -245,7 +248,14 @@ function Diff({
     full,
     whitespace,
   ]);
-  return <div ref={host} className="review-diff" aria-label="File diff" />;
+  return (
+    <div
+      ref={host}
+      className="review-diff"
+      data-status={file.status}
+      aria-label="File diff"
+    />
+  );
 }
 export default function App({
   snapshot,
@@ -352,6 +362,25 @@ export default function App({
   const fileSplit = (item: FileChange) =>
     mode === "split" ||
     (mode === undefined && item.added > 0 && item.removed > 0);
+  // Selection can originate in the conversation summary or in this panel.
+  useEffect(() => {
+    const path = data?.selected?.path;
+    if (!path || !data?.overview) return;
+    setClosed((previous) =>
+      previous[path] ? { ...previous, [path]: false } : previous,
+    );
+    const frame = requestAnimationFrame(() => {
+      const main = root.current?.querySelector<HTMLElement>(".review-main");
+      const section = Array.from(
+        root.current?.querySelectorAll<HTMLElement>(".review-section") ?? [],
+      ).find((element) => element.dataset.file === path);
+      if (main && section)
+        main.scrollTop +=
+          section.getBoundingClientRect().top -
+          main.getBoundingClientRect().top;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [data?.selected?.path, data?.overview, snapshot.view]);
   const scopeLabel = (
     {
       turn: t("上一轮", "Last turn"),
@@ -512,11 +541,6 @@ export default function App({
                 </summary>
               </Tooltip>
               <div className="review-menu-panel">
-                <button onClick={() => setFull(!full)}>
-                  <FileText />
-                  {t("加载完整文件", "Full file context")}
-                  {full && <Check className="review-check" />}
-                </button>
                 <button onClick={() => setWords(!words)}>
                   <WholeWord />
                   {t("词级差异", "Word-level differences")}
@@ -526,23 +550,6 @@ export default function App({
                   <EyeOff />
                   {t("忽略空白差异", "Ignore whitespace changes")}
                   {whitespace && <Check className="review-check" />}
-                </button>
-                <button
-                  disabled={
-                    !displayed.some(
-                      (item) =>
-                        supportsPreview(item.path) &&
-                        (!item.unavailable || item.unavailable === "complex"),
-                    )
-                  }
-                  onClick={() => {
-                    setPreview(!preview);
-                    menu.current?.removeAttribute("open");
-                  }}
-                >
-                  <Image />
-                  {t("渲染预览", "Rendered preview")}
-                  {preview && <Check className="review-check" />}
                 </button>
                 {data?.git && (
                   <button
@@ -605,14 +612,34 @@ export default function App({
                 )}
               </div>
             </details>
+            {files.length > 1 && (
+              <ReviewButton
+                title={t("定位文件", "Find file")}
+                onClick={() => {
+                  setTree(true);
+                  requestAnimationFrame(() =>
+                    root.current
+                      ?.querySelector<HTMLInputElement>(".review-files input")
+                      ?.focus(),
+                  );
+                }}
+              >
+                <Search />
+              </ReviewButton>
+            )}
+            <ReviewButton
+              title={t("加载完整文件", "Load full files")}
+              aria-pressed={full}
+              onClick={() => setFull(!full)}
+            >
+              <FileText />
+            </ReviewButton>
+            <span className="review-tool-divider" aria-hidden="true" />
             <ReviewButton
               className="review-mode-button"
               aria-label={t("对比模式", "Diff mode")}
               data-mode={mode ?? "auto"}
-              title={t(
-                "点击切换：自动 → 统一 → 并排",
-                "Cycle: auto → unified → split",
-              )}
+              title={`${t("对比模式", "Diff mode")}: ${mode === undefined ? t("自动", "Auto") : mode === "split" ? t("并排", "Split") : t("统一", "Unified")}`}
               onClick={() =>
                 setMode(
                   mode === undefined
@@ -623,11 +650,27 @@ export default function App({
                 )
               }
             >
-              {mode === undefined
-                ? t("自动", "Auto")
-                : mode === "split"
-                  ? t("并排", "Split")
-                  : t("统一", "Unified")}
+              {mode === undefined ? (
+                <AutoDiff />
+              ) : mode === "split" ? (
+                <Columns2 />
+              ) : (
+                <Rows />
+              )}
+            </ReviewButton>
+            <ReviewButton
+              title={t("渲染预览", "Rendered preview")}
+              disabled={
+                !displayed.some(
+                  (item) =>
+                    supportsPreview(item.path) &&
+                    (!item.unavailable || item.unavailable === "complex"),
+                )
+              }
+              aria-pressed={preview}
+              onClick={() => setPreview(!preview)}
+            >
+              <Image />
             </ReviewButton>
             {files.length > 1 && (
               <ReviewButton
@@ -883,16 +926,6 @@ export default function App({
                 selected={file?.path}
                 label={t("变更文件", "Changed files")}
                 onSelect={(path) => {
-                  setClosed((previous) => ({ ...previous, [path]: false }));
-                  requestAnimationFrame(() =>
-                    Array.from(
-                      root.current?.querySelectorAll<HTMLElement>(
-                        ".review-section",
-                      ) ?? [],
-                    )
-                      .find((element) => element.dataset.file === path)
-                      ?.scrollIntoView({ block: "start" }),
-                  );
                   if (!busy) void act("file", path);
                 }}
               />
