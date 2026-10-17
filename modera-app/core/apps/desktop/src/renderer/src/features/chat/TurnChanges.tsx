@@ -26,6 +26,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
     panels.open(panelId, zh ? "本轮变更" : "Turn changes", resource);
     panels.moveToRegion(JSON.stringify([panelId, resource ?? ""]), "right");
   };
+  const single = summary.files.length === 1 ? summary.files[0] : undefined;
   return (
     <section
       className="turn-changes"
@@ -33,21 +34,37 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
     >
       <header>
         <button
-          className="turn-changes-toggle"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          className="turn-changes-open"
+          disabled={!available}
+          onClick={() => open(single?.resource ?? summary.resource)}
         >
-          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          <strong>
-            {zh
-              ? `${summary.files.length} 个文件已变更`
-              : `${summary.files.length} ${summary.files.length === 1 ? "file" : "files"} changed`}
+          <strong title={single?.path}>
+            {single
+              ? (zh ? "已修改 " : "Edited ") + single.path.split(/[\\/]/).at(-1)
+              : zh
+                ? `已修改 ${summary.files.length} 个文件`
+                : `Edited ${summary.files.length} files`}
           </strong>
+          <span className="turn-changes-subtitle">
+            <span className="turn-changes-counts">
+              <span className="added">+{summary.added}</span>
+              <span className="removed">−{summary.removed}</span>
+            </span>
+            <span className="turn-changes-hover">
+              {zh ? "查看变更" : "View changes"} →
+            </span>
+          </span>
         </button>
-        <span className="turn-changes-counts">
-          <span className="added">+{summary.added}</span>
-          <span className="removed">−{summary.removed}</span>
-        </span>
+        {!single && (
+          <button
+            className="turn-changes-toggle"
+            aria-label={zh ? "展开或收起文件" : "Toggle files"}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+        )}
         <Tooltip
           content={
             !available
@@ -67,7 +84,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
           </button>
         </Tooltip>
       </header>
-      {expanded && (
+      {!single && expanded && (
         <div className="turn-changes-files">
           {(all ? summary.files : summary.files.slice(0, 6)).map((file) => (
             <button

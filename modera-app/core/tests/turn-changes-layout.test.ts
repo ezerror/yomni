@@ -17,7 +17,7 @@ vi.mock(
     }),
   }),
 );
-it("renders a compact summary with one collapse control and separate filename and directory", () => {
+it("deduplicates a single file summary and includes a hover review entry", () => {
   const output = renderToStaticMarkup(
     createElement(TurnChanges, {
       summary: {
@@ -33,8 +33,11 @@ it("renders a compact summary with one collapse control and separate filename an
       },
     }),
   );
-  expect(output).toContain("1 file changed");
-  expect(output).toContain('aria-expanded="true"');
+  expect(output).toContain("Edited app.ts");
+  expect(output).not.toContain("aria-expanded=");
+  expect(output).not.toContain('class="turn-changes-files"');
+  expect(output).toContain("turn-changes-hover");
+  expect(output).toContain("View changes");
   expect(output).toContain('title="src/app.ts"');
   expect(output).toContain("app.ts");
   expect(output).not.toContain("Collapse files");

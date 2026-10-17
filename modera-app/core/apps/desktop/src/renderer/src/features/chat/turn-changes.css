@@ -150,3 +150,42 @@
 .turn-changes-status:empty {
   display: none;
 }
+
+.turn-changes .turn-changes-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 3px 2px;
+  min-width: 0;
+  text-align: left;
+}
+.turn-changes-open strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn-changes-subtitle {
+  display: grid;
+  font-size: 11px;
+  color: var(--mu-muted);
+}
+.turn-changes-subtitle > span {
+  grid-area: 1/1;
+}
+.turn-changes-hover {
+  visibility: hidden;
+}
+.turn-changes > header:hover .turn-changes-subtitle .turn-changes-counts,
+.turn-changes
+  > header:focus-within
+  .turn-changes-subtitle
+  .turn-changes-counts {
+  visibility: hidden;
+}
+.turn-changes > header:hover .turn-changes-hover,
+.turn-changes > header:focus-within .turn-changes-hover {
+  visibility: visible;
+}

@@ -102,6 +102,16 @@ try {
     false,
     "Do not mask missing imports with a global React",
   );
+  const diffMode = page.getByRole("button", { name: "对比模式", exact: true });
+  const chooseMode = async (mode) => {
+    for (
+      let i = 0;
+      i < 3 && (await diffMode.getAttribute("data-mode")) !== mode;
+      i++
+    )
+      await diffMode.click();
+    await expect(diffMode).toHaveAttribute("data-mode", mode);
+  };
   const empty = {
     mode: "workspace",
     runId: "",
@@ -138,9 +148,7 @@ try {
         data: { ...empty, files: [file], overview: [file], selected: file },
         mode,
       });
-      await expect(page.getByLabel("对比模式", { exact: true })).toHaveValue(
-        "auto",
-      );
+      await expect(diffMode).toHaveAttribute("data-mode", "auto");
       await expect(page.locator(".review-files")).toHaveCount(0);
       await expect(page.locator(".review-pagination")).toHaveCount(0);
       if (status !== "modified") {
@@ -152,7 +160,7 @@ try {
           path: join(artifacts, `auto-${status}-${mode}.png`),
         });
       }
-      await page.getByLabel("对比模式", { exact: true }).selectOption("split");
+      await chooseMode("split");
       const left = page.locator(".cm-merge-a .cm-content"),
         right = page.locator(".cm-merge-b .cm-content");
       await expect(left).toBeVisible();
@@ -176,6 +184,21 @@ try {
       });
     }
   }
+  const additionsOnly = {
+    path: "existing.js",
+    status: "modified",
+    before: "const kept = 1;",
+    after: "const kept = 1;\nconst added = 2;",
+    added: 1,
+    removed: 0,
+  };
+  await page.evaluate((data) => window.mountReview(data), {
+    ...empty,
+    files: [additionsOnly],
+    selected: additionsOnly,
+  });
+  await expect(page.locator(".cm-mergeView")).toHaveCount(0);
+  await expect(page.locator(".cm-content")).toContainText("const added = 2;");
   const many = ["first.js", "second.js"].map((path) => ({
     path,
     status: "modified",
@@ -201,6 +224,20 @@ try {
     "none",
   );
   await page.screenshot({ path: join(artifacts, "overview.png") });
+  const navigation = page.locator(".review-files");
+  const separator = page.getByRole("separator", { name: "调整文件导航宽度" });
+  const initial = (await navigation.boundingBox()).width;
+  const handle = await separator.boundingBox();
+  await page.mouse.move(handle.x + 4, handle.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(handle.x - 60, handle.y + 80);
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await navigation.boundingBox()).width)
+    .toBeGreaterThan(initial + 40);
+  await separator.focus();
+  await page.keyboard.press("Home");
+  await expect(separator).toHaveAttribute("aria-valuenow", "160");
   await page.setViewportSize({ width: 600, height: 900 });
   await page.evaluate((data) => window.mountReview(data), {
     ...empty,
@@ -208,6 +245,8 @@ try {
     selected: many[0],
   });
   await expect(page.locator(".review-files")).toHaveCount(0);
+  await expect(page.locator(".cm-mergeView")).toHaveCount(1);
+  await chooseMode("unified");
   await expect(page.locator(".cm-mergeView")).toHaveCount(0);
   await expect(page.locator(".review-pagination")).toBeVisible();
   await page.screenshot({ path: join(artifacts, "narrow.png") });
