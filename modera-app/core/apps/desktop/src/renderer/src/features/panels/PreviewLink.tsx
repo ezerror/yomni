@@ -14,7 +14,18 @@ export function PreviewLink({
       href={href}
       target="_blank"
       rel="noreferrer"
+      onAuxClick={(event) => {
+        if (href && /^(?:https?:|\/\/)/i.test(href)) {
+          event.preventDefault();
+          if (event.button === 1) panels.openWeb(href, "");
+        }
+      }}
       onClick={(event) => {
+        if (href && /^(?:https?:|\/\/)/i.test(href)) {
+          event.preventDefault();
+          panels.openWeb(href, "");
+          return;
+        }
         if (event.currentTarget.dataset.openExternal === "true") return;
         if (
           !href ||

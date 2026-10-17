@@ -931,13 +931,26 @@ export class SurfaceService {
         (item) =>
           item.owner === owner && item.id === id && item.slot === "panel",
       );
-    if (!descriptor || (!context.sessionId && descriptor.scope !== "project"))
+    if (!descriptor)
       throw new Error(
         "Panel must belong to this plugin and support the source scope",
       );
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
     if (!parent) throw new Error("Application window unavailable");
+    // Conversation-bound panels opened from a project surface use the same
+    // renderer-side session creation as the launcher, before any page is mounted.
+    if (!context.sessionId && descriptor.scope !== "project") {
+      context.signal.throwIfAborted();
+      parent.webContents.send("surfaces:open-panel", {
+        id,
+        resource,
+        projectId,
+        sessionId: "",
+        title: descriptor.launcher?.title ?? "",
+      });
+      return;
+    }
     const view = await this.requestUi({
       id,
       ...(!context.sessionId ? { projectId } : {}),

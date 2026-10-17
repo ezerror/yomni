@@ -3,6 +3,6 @@ export function isHostNamespace(owner: string): boolean {
   return (
     owner === "host" ||
     owner.startsWith("host.") ||
-    ["fs", "process", "clipboard", "files"].includes(owner)
+    ["fs", "process", "clipboard", "files", "browser"].includes(owner)
   );
 }

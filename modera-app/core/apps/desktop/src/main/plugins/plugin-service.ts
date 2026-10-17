@@ -1,3 +1,4 @@
+import { registerBrowserNavigation } from "./navigation/browser-navigation-service";
 import { DefaultProviderStore } from "./providers/default-provider-store";
 import { registerFileNavigation } from "./navigation/file-navigation-service";
 import { migratePluginStorage } from "./plugin-storage-migration";
@@ -1251,6 +1252,7 @@ export class PluginService {
       changed: () => this.notify(),
     });
     registerFileNavigation(this.runtime);
+    registerBrowserNavigation(this.runtime);
     registerClipboardCommands(this.runtime, (text) =>
       clipboard.writeText(text),
     );

@@ -1,5 +1,5 @@
 import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
-import { registerFileNavigationIpc } from "../plugins/navigation/register-file-navigation-ipc";
+import { registerNavigationIpc } from "../plugins/navigation/register-navigation-ipc";
 import {
   HostPanelTerminal,
   HostPanelTerminals,
@@ -367,7 +367,7 @@ export function registerPluginUiIpc(
     }
     await plugins.commandExecute(value.id, project.id, value.sessionId);
   });
-  registerFileNavigationIpc(plugins, uiScope, (event) => hostOnly(event));
+  registerNavigationIpc(plugins, uiScope, (event) => hostOnly(event));
   registerProviderIpc(plugins, uiScope, (event) => hostOnly(event));
   ipcMain.handle("plugins:workbenches", async (_event, input: unknown) => {
     const value = await uiScope(input);

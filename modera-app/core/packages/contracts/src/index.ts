@@ -64,3 +64,5 @@ export * from "./plugin-id-migrations";
 export * from "./file-navigation";
 
 export * from "./plugin-providers";
+
+export * from "./browser-navigation";

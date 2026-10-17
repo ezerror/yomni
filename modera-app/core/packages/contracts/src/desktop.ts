@@ -142,12 +142,16 @@ export interface DesktopApi {
       projectId: string,
       sessionId?: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
-    hostCommandExecute(input: {
-      id: "files.open";
-      input: { path: string };
-      projectId: string;
-      sessionId: string;
-    }): Promise<{ opened: boolean }>;
+    hostCommandExecute(
+      input: (
+        | { id: "files.open"; input: { path: string } }
+        | { id: "browser.open"; input: { url: string } }
+      ) & {
+        locale?: string;
+        projectId: string;
+        sessionId: string;
+      },
+    ): Promise<{ opened: boolean }>;
     defaultProviders(
       projectId: string,
       sessionId?: string,

@@ -313,10 +313,11 @@ export function PanelProvider({
   useEffect(
     () =>
       window.modera.surfaces.onOpenPanel((value) => {
+        if (value.projectId && value.projectId !== projectId) return;
         if (value.sessionId === sessionId)
           open(value.id, value.title, value.resource);
       }),
-    [sessionId, descriptors],
+    [sessionId, descriptors, projectId],
   );
   useEffect(() => {
     const handler = (event: Event) => {
@@ -446,12 +447,22 @@ export function PanelProvider({
         ),
       resizeSplit: (id, ratio) =>
         setLayout((current) => resizeSplit(current, id, ratio)),
-      openWeb: (url, title) => {
-        const provider = descriptors.find(
-          (item) => item.slot === "panel" && item.accepts === "web",
-        );
-        if (!provider) return false;
-        open(provider.id, title, url);
+      openWeb: (url, _title) => {
+        void window.modera.plugins
+          .hostCommandExecute({
+            id: "browser.open",
+            input: { url },
+            projectId,
+            sessionId,
+            locale: i18n.language,
+          })
+          .catch(() =>
+            setLaunchError(
+              i18n.language.startsWith("zh")
+                ? "无法打开网页"
+                : "Could not open page",
+            ),
+          );
         return true;
       },
       openFile: (path, _title) => {
@@ -481,8 +492,35 @@ export function PanelProvider({
       sessionId,
       projectId,
       fileOpenError,
+      i18n.language,
     ],
   );
+  // Catch unhandled application links, including anchors inside host panel ShadowRoots.
+  // Native web pages and isolated plugin documents do not bubble into this document.
+  const routeWebLink = useStableEvent((event: MouseEvent) => {
+    if (
+      event.defaultPrevented ||
+      (event.type === "auxclick" && event.button !== 1)
+    )
+      return;
+    const anchor = event
+      .composedPath()
+      .find(
+        (node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement,
+      );
+    const href = anchor?.getAttribute("href");
+    if (!href || !/^(?:https?:|\/\/)/i.test(href)) return;
+    event.preventDefault();
+    value.openWeb(href, "");
+  });
+  useEffect(() => {
+    window.addEventListener("click", routeWebLink);
+    window.addEventListener("auxclick", routeWebLink);
+    return () => {
+      window.removeEventListener("click", routeWebLink);
+      window.removeEventListener("auxclick", routeWebLink);
+    };
+  }, [routeWebLink]);
   return (
     <Context.Provider value={value}>
       {launchError && <p role="alert">{launchError}</p>}

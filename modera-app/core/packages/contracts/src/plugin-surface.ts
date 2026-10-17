@@ -346,6 +346,7 @@ export interface PluginSurfaceApi {
   onOpenPanel(
     listener: (value: {
       id: string;
+      projectId?: string;
       sessionId: string;
       title: string;
       resource?: string;
