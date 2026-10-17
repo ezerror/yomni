@@ -98,6 +98,10 @@ const tool = join(packages, "plugin-build");
 await mkdir(join(tool, "dist"), { recursive: true });
 await cp(join(tool, "src/build.mjs"), join(tool, "dist/build.mjs"));
 await cp(
+  join(tool, "src/frontend-aliases.mjs"),
+  join(tool, "dist/frontend-aliases.mjs"),
+);
+await cp(
   join(root, "core/tools/plugin-build/host-modules.json"),
   join(tool, "dist/host-modules.json"),
 );

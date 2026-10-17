@@ -66,7 +66,7 @@
   },
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",
-    "build": "tsc -p tsconfig.json && node scripts/build.mjs",
+    "build": "node scripts/build-scrollbar-shadow-styles.mjs && tsc -p tsconfig.json && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run build && node scripts/check.mjs && node scripts/check-file-icons.mjs && node scripts/check-icons.mjs",
     "prepack": "npm run build"
@@ -78,6 +78,7 @@
   "dependencies": {
     "@base-ui/react": "^1.4.1",
     "@phosphor-icons/react": "^2.1.10",
+    "@pierre/trees": "1.0.0-beta.6",
     "@radix-ui/react-slot": "^1.2.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

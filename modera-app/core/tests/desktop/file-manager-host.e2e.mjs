@@ -90,6 +90,16 @@ for (const name of ["file-manager", "filesystem"]) {
     recursive: true,
   });
 }
+if (process.env.PAL_TEST_FILE_MANAGER_DIRECTORY) {
+  const source = resolve(process.env.PAL_TEST_FILE_MANAGER_DIRECTORY);
+  await cp(
+    join(source, "plugin.json"),
+    join(data, "plugins/file-manager/plugin.json"),
+  );
+  await cp(join(source, "dist"), join(data, "plugins/file-manager/dist"), {
+    recursive: true,
+  });
+}
 await mkdir(join(data, "plugins/review"));
 await writeFile(
   join(data, "plugins/review/plugin.json"),
@@ -328,9 +338,11 @@ try {
   const panel = () =>
     page.locator("[data-host-plugin-panel]").filter({ visible: true });
   await expect(
-    panel().getByRole("button", { name: "same.txt", exact: true }),
+    panel().getByRole("treeitem", { name: "same.txt", exact: true }),
   ).toBeVisible();
-  await panel().getByRole("button", { name: "same.txt", exact: true }).click();
+  await panel()
+    .getByRole("treeitem", { name: "same.txt", exact: true })
+    .click();
   await expect(panel().locator(".cm-content")).toHaveText("A");
   await panel().locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+A");
@@ -346,7 +358,9 @@ try {
     .first()
     .click();
   await expect(panel().getByText("second", { exact: true })).toBeVisible();
-  await panel().getByRole("button", { name: "same.txt", exact: true }).click();
+  await panel()
+    .getByRole("treeitem", { name: "same.txt", exact: true })
+    .click();
   await expect(panel().locator(".cm-content")).toHaveText("B");
   await page
     .locator(".project-row")
@@ -378,8 +392,9 @@ try {
   );
 
   await panel()
-    .getByRole("button", { name: /Actions for same.txt|same.txt 的文件操作/ })
-    .click();
+    .getByRole("treeitem", { name: "same.txt", exact: true })
+    .hover();
+  await panel().locator('[data-type="context-menu-trigger"]').click();
   await expect(
     page.getByRole("menuitem", { name: /^检查文件 0 / }),
   ).toBeVisible();
@@ -479,7 +494,9 @@ try {
   await directoryLink.evaluate((element) => element.click());
   await expect(panel().getByText("second", { exact: true })).toBeVisible();
   await expect(panel().getByText("Error: Slot disposed")).toHaveCount(0);
-  await panel().getByRole("button", { name: "same.txt", exact: true }).click();
+  await panel()
+    .getByRole("treeitem", { name: "same.txt", exact: true })
+    .click();
   await expect(panel().locator(".cm-content")).toHaveText("B");
   const isolated = await app.evaluate(
     ({ webContents }) =>

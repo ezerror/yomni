@@ -13,6 +13,10 @@ const source = await readFile(
     bundledPluginPath("git", "dist/ui/host.js"),
   "utf8",
 );
+assert.ok(
+  Buffer.byteLength(source) <= 4 * 1024 * 1024,
+  "Packaged review renderer must fit the real host asset limit",
+);
 const artifacts = resolve("artifacts/desktop/git-panel-mount");
 await mkdir(artifacts, { recursive: true });
 const harness = await build({
@@ -227,7 +231,7 @@ try {
       );
       await expect(page.locator(".review-columns")).toHaveCount(0);
       await expect(page.locator(".review-files")).toBeVisible();
-      await expect(page.locator(".review-files .mu-file-nav-row")).toHaveCount(
+      await expect(page.locator('.review-files [role="treeitem"]')).toHaveCount(
         1,
       );
       const fileList = page.getByRole("button", {
@@ -239,64 +243,37 @@ try {
       await fileList.click();
       await expect(page.locator(".review-files")).toBeVisible();
       await expect(page.locator(".review-pagination")).toHaveCount(0);
+      const diff = page.locator("diffs-container");
+      await expect(diff.locator("[data-content]").first()).toBeVisible();
+      await expect(diff.locator("[data-content]")).toContainText(
+        status === "deleted"
+          ? [before]
+          : status === "added"
+            ? [after]
+            : [before, after],
+      );
       if (status !== "modified") {
-        const changedLine = page
-          .locator(
-            status === "added" ? ".review-line-added" : ".review-line-deleted",
-          )
-          .first();
-        await expect(changedLine).toBeVisible();
-        await expect(page.locator(".cm-gutters").first()).toHaveCSS(
-          "min-width",
-          "44px",
-        );
-        assert.notEqual(
-          await changedLine.evaluate(
-            (node) => getComputedStyle(node).backgroundColor,
-          ),
-          "rgba(0, 0, 0, 0)",
-        );
-        await expect(changedLine).toHaveCSS("box-shadow", "none");
-        const gutter = page.locator(".cm-gutters").first();
-        assert.notEqual(
-          await gutter.evaluate((node) => getComputedStyle(node).boxShadow),
-          "none",
-        );
-        assert.equal(
-          await gutter.evaluate(
-            (node) => getComputedStyle(node).backgroundColor,
-          ),
-          await changedLine.evaluate(
-            (node) => getComputedStyle(node).backgroundColor,
-          ),
-        );
-        await expect(page.locator(".cm-mergeView")).toHaveCount(0);
-        await expect(page.locator(".cm-content")).toContainText(
-          after || before,
-        );
-        await page.screenshot({
-          path: join(artifacts, `auto-${status}-${mode}.png`),
-        });
+        await expect(
+          diff
+            .locator(
+              status === "added"
+                ? '[data-line-type="change-addition"]'
+                : '[data-line-type="change-deletion"]',
+            )
+            .first(),
+        ).toBeVisible();
       }
       await chooseMode("split");
-      const left = page.locator(".cm-merge-a .cm-content"),
-        right = page.locator(".cm-merge-b .cm-content");
-      await expect(left).toBeVisible();
-      await expect(right).toBeVisible();
-      await expect(left).toHaveText(before);
-      await expect(right).toHaveText(after);
-      const a = await left.boundingBox(),
-        b = await right.boundingBox();
-      assert.ok(
-        a && b && b.x > a.x && Math.abs(a.y - b.y) < 4,
-        "Before and after must be laid out side by side in the ShadowRoot",
-      );
-      assert.equal(
-        await page
-          .locator(".cm-mergeViewEditors")
-          .evaluate((node) => getComputedStyle(node).display),
-        "flex",
-      );
+      if (status === "modified") {
+        await expect(diff.locator('pre[data-diff-type="split"]')).toBeVisible();
+        const left = diff.locator("[data-deletions] [data-content]");
+        const right = diff.locator("[data-additions] [data-content]");
+        await expect(left).toContainText(before);
+        await expect(right).toContainText(after);
+        const a = await left.boundingBox(),
+          b = await right.boundingBox();
+        assert.ok(a && b && b.x > a.x && Math.abs(a.y - b.y) < 4);
+      }
       await page.screenshot({
         path: join(artifacts, `code-${status}-${mode}.png`),
       });
@@ -330,7 +307,7 @@ try {
   await expect(page.locator(".review-files")).toHaveCount(0);
   await singleFileList.click();
   await expect(page.locator(".review-files")).toBeVisible();
-  await expect(page.locator(".review-files .mu-file-nav-row")).toHaveCount(1);
+  await expect(page.locator('.review-files [role="treeitem"]')).toHaveCount(1);
   await singleFileList.click();
   await expect(page.locator(".review-files")).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -347,8 +324,10 @@ try {
     files: [additionsOnly],
     selected: additionsOnly,
   });
-  await expect(page.locator(".cm-mergeView")).toHaveCount(0);
-  await expect(page.locator(".cm-content")).toContainText("const added = 2;");
+  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(0);
+  await expect(page.locator("[data-content]")).toContainText(
+    "const added = 2;",
+  );
   const beforeHtml = Array.from(
     { length: 70 },
     (_, i) => `<div class="row">Existing line ${i + 1}</div>`,
@@ -500,13 +479,13 @@ try {
   await expect(
     page.getByRole("button", { name: "审查范围", exact: true }),
   ).toContainText("未提交");
-  await expect(page.locator(".cm-mergeView")).toBeVisible();
-  await expect(page.locator(".cm-merge-b .cm-content")).toContainText(
+  await expect(page.locator('pre[data-diff-type="split"]')).toBeVisible();
+  await expect(page.locator("[data-additions] [data-content]")).toContainText(
     "const next = 2;",
   );
   await page.getByRole("button", { name: "对比模式", exact: true }).click();
-  await expect(page.locator(".cm-mergeView")).toHaveCount(0);
-  await expect(page.locator(".cm-content")).toContainText("const next = 2;");
+  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(0);
+  await expect(page.locator("[data-content]")).toContainText("const next = 2;");
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
   await page.evaluate(() => {
     window.scopeResult = {
@@ -566,22 +545,11 @@ try {
       { file: markdownFile, mode },
     );
     const title = page
-      .locator(".cm-line")
+      .locator("[data-content] [data-line]")
       .filter({ hasText: "# English Todo 使用帮助" });
     await expect(title).toBeVisible();
-    const emphasis = await title.evaluate((node) =>
-      Array.from(node.querySelectorAll("span")).map((span) => ({
-        weight: getComputedStyle(span).fontWeight,
-        decoration: getComputedStyle(span).textDecorationLine,
-      })),
-    );
-    assert.ok(emphasis.length > 0);
-    assert.ok(
-      emphasis.every(
-        (style) => style.weight === "400" && style.decoration === "none",
-      ),
-    );
-    await expect(page.locator(".cm-content")).toContainText(
+    await expect(title.locator("span").first()).toBeVisible();
+    await expect(page.locator("[data-content]")).toContainText(
       "[页面](https://example.com)",
     );
     await page.screenshot({
@@ -608,14 +576,14 @@ try {
   await expect(page.locator(".review-files")).toBeVisible();
   await expect(page.locator(".review-search")).toHaveCSS("height", "30px");
   await expect(
-    page.locator(".review-files .mu-file-nav-row").first(),
+    page.locator('.review-files [role="treeitem"]').first(),
   ).toHaveCSS("height", "30px");
   await expect(page.locator(".review-total").first()).toHaveCSS(
     "font-size",
     "13px",
   );
   await expect(
-    page.locator(".review-files .mu-file-nav-stats").first(),
+    page.locator('.review-files [data-item-section="decoration"]').first(),
   ).toHaveCSS("font-size", "13px");
 
   assert.equal(
@@ -636,7 +604,7 @@ try {
   );
   assert.equal(
     await scrollStyle(
-      page.locator(".cm-scroller").first(),
+      page.locator("diffs-container pre").first(),
       "::-webkit-scrollbar",
       "height",
     ),
@@ -711,10 +679,8 @@ try {
     (await collapse.boundingBox()).x >
       (await heading.locator("svg").first().boundingBox()).x,
   );
-  await expect(page.locator(".cm-changeGutter")).toHaveCount(0);
-  await expect(
-    page.locator(".review-files .mu-file-nav-spacer").first(),
-  ).toBeHidden();
+  await expect(page.locator(".cm-editor")).toHaveCount(0);
+  await expect(page.locator(".review-files file-tree-container")).toBeVisible();
   // Opening a summary file in an already mounted overview must expand and align it.
   const target = page.locator('.review-section[data-file="second.js"]');
   await target
@@ -762,9 +728,9 @@ try {
     selected: many[0],
   });
   await expect(page.locator(".review-files")).toHaveCount(0);
-  await expect(page.locator(".cm-mergeView")).toHaveCount(1);
+  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(1);
   await chooseMode("unified");
-  await expect(page.locator(".cm-mergeView")).toHaveCount(0);
+  await expect(page.locator('pre[data-diff-type="split"]')).toHaveCount(0);
   await expect(page.locator(".review-pagination")).toBeVisible();
   await page.screenshot({ path: join(artifacts, "narrow.png") });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -964,6 +930,95 @@ try {
   await expect(page.locator(".review-notice pre")).toContainText(
     "ORIGINAL_DETAIL",
   );
+  // Public renderer options must still drive actual code output, not just toolbar state.
+  const contextLines = Array.from(
+    { length: 50 },
+    (_, i) => `const value${i} = ${i};`,
+  );
+  const changed = [...contextLines];
+  changed[25] = "const value25 = 999;";
+  await page.evaluate(
+    ({ before, after }) => {
+      const file = {
+        path: "options.js",
+        status: "modified",
+        before,
+        after,
+        added: 1,
+        removed: 1,
+      };
+      window.mountReview({
+        mode: "workspace",
+        files: [file],
+        selected: file,
+        added: 1,
+        removed: 1,
+      });
+    },
+    { before: contextLines.join("\n"), after: changed.join("\n") },
+  );
+  await expect(
+    page.locator("diffs-container [data-diff-span]").first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "查看选项", exact: true }).click();
+  await page.getByRole("menuitem", { name: "词级差异", exact: true }).click();
+  await expect(page.locator("diffs-container [data-diff-span]")).toHaveCount(0);
+  await expect(
+    page.locator('diffs-container [data-content] [data-line="1"]'),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "显示完整文件", exact: true }).click();
+  await expect(
+    page.locator('diffs-container [data-content] [data-line="1"]').first(),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    const file = {
+      path: "space.js",
+      status: "modified",
+      before: "const value = 1;\n",
+      after: "const  value = 1;\n",
+      added: 1,
+      removed: 1,
+    };
+    window.mountReview({
+      mode: "workspace",
+      files: [file],
+      selected: file,
+      added: 1,
+      removed: 1,
+    });
+  });
+  await expect(
+    page.locator('diffs-container [data-line-type="change-addition"]').first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "查看选项", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "忽略空白差异", exact: true })
+    .click();
+  await expect(
+    page.locator('diffs-container [data-line-type="change-addition"]'),
+  ).toHaveCount(0);
+  await page.evaluate(() => {
+    const file = {
+      path: "complex.txt",
+      status: "modified",
+      unavailable: "complex",
+      before: "original content",
+      after: "current content",
+      added: 1,
+      removed: 1,
+    };
+    window.mountReview({
+      mode: "workspace",
+      files: [file],
+      selected: file,
+      added: 1,
+      removed: 1,
+    });
+  });
+  await expect(
+    page.locator(".review-source-fallback [data-content]"),
+  ).toContainText(["original content", "current content"]);
+  await expect(page.locator("diffs-container [data-diff]")).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
   console.log(
     "PASS: shipped review module mounts in light/dark mode and renders Markdown/HTML without a global React",

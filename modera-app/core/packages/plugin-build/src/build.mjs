@@ -45,6 +45,7 @@ import {
 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, transform } from "esbuild";
+import { frontendAliases } from "./frontend-aliases.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = process.cwd(); // Display paths only; never used to resolve build inputs.
@@ -232,8 +233,9 @@ function assertResolvableAtRuntime(result) {
  * at `ui/` itself; then there is nothing to mirror and only `.tsx` needs
  * compiling, in place.
  */
-async function buildFrontend(root, manifest, dependencyCheck) {
+async function buildFrontend(root, manifest, dependencyCheck, aliases) {
   const written = [];
+  const moduleAliases = frontendAliases(root, aliases);
   // Linked UI packages can have their own node_modules. Resolve React from the
   // plugin package so the renderer and every component share one hook dispatcher.
   const pluginRequire = createRequire(join(root, "package.json"));
@@ -369,8 +371,8 @@ async function buildFrontend(root, manifest, dependencyCheck) {
         },
         minify: true,
         plugins: hostModule
-          ? [dependencyCheck, hostImports]
-          : [dependencyCheck, reactSingleton],
+          ? [moduleAliases, dependencyCheck, hostImports]
+          : [moduleAliases, dependencyCheck, reactSingleton],
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",
       });
@@ -528,7 +530,12 @@ export async function buildPlugin(directory) {
 
   let frontend = [];
   try {
-    frontend = await buildFrontend(root, manifest, dependencyCheck);
+    frontend = await buildFrontend(
+      root,
+      manifest,
+      dependencyCheck,
+      pkg?.palBuild?.frontendAliases,
+    );
   } catch (cause) {
     throw new Error(explainFailure(root, cause));
   }
