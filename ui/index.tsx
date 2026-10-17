@@ -241,7 +241,7 @@ function Diff({
 }
 export default function App({
   snapshot,
-  api,
+  api: pal,
 }: {
   snapshot: PluginSurfaceSnapshot;
   api: PluginFrontendApi;
@@ -313,7 +313,7 @@ export default function App({
     setNotice("");
     const request = ++sequence.current;
     try {
-      const result = (await api.commands.execute("pal.git.review.load", {
+      const result = (await pal.commands.execute("pal.git.review.load", {
         ...(data?.scope ? { scope: data.scope } : {}),
         ...(data?.runId ? { runId: data.runId } : {}),
         ...(data?.selected ? { path: data.selected.path } : {}),
@@ -525,7 +525,7 @@ export default function App({
                     disabled={!file || !!file.unavailable || busy}
                     onClick={async () => {
                       try {
-                        const result = (await api.commands.execute(
+                        const result = (await pal.commands.execute(
                           "pal.git.review.patch",
                           {
                             scope: data?.scope,
@@ -538,9 +538,9 @@ export default function App({
                         if (!patch) throw Error("No patch available");
                         let marker = "PAL_PATCH";
                         while (patch.includes(marker)) marker += "_";
-                        await api.copyText(
-                          `git apply <<'${marker}'\n${patch}\n${marker}`,
-                        );
+                        await pal.commands.execute("clipboard.write", {
+                          text: `git apply <<'${marker}'\n${patch}\n${marker}`,
+                        });
                         setNotice(
                           t(
                             "已复制当前文件的 git apply 命令",
@@ -742,7 +742,7 @@ export default function App({
                       <ReviewButton
                         title={t("在文件浏览器中打开", "Open in file browser")}
                         onClick={() => {
-                          void api
+                          void pal
                             .openFile(file.path)
                             .catch((cause) => setNotice(String(cause)));
                         }}

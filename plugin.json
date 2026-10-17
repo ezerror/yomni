@@ -150,6 +150,10 @@
         {
           "id": "process.release",
           "reason": "查询完成或失败后释放 Git 进程与输出缓存"
+        },
+        {
+          "id": "clipboard.write",
+          "reason": "按用户点击将当前文件的 git apply 命令复制到剪贴板，不读取剪贴板"
         }
       ]
     }

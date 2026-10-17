@@ -10,9 +10,10 @@ export function registerReviewPanel(
     slot: "ui.panel",
     scope: "conversation",
     hostRenderer: "review",
-    commands: manifest.declarations.provides.commands.map(
-      (command) => command.id,
-    ),
+    commands: [
+      ...manifest.declarations.provides.commands.map((command) => command.id),
+      "clipboard.write",
+    ],
     actionLimits: { maxValueChars: 8000, timeoutMs: 30000 },
     viewLimits: { maxChars: 10000000, maxValues: 120000 },
     launcher: {
