@@ -8,23 +8,14 @@ import React, {
   useContext,
   type ButtonHTMLAttributes,
 } from "react";
+import { ReviewDiff } from "./diff/ReviewDiff";
 import { Tooltip } from "@pal/ui/tooltip";
 import "@pal/ui/tooltip.css";
-import { EditorState, type Extension } from "@codemirror/state";
-import { EditorView, lineNumbers, Decoration } from "@codemirror/view";
 import {
   ReviewScopeMenu,
   ReviewOptionsMenu,
   ReviewBranchMenu,
 } from "./ReviewMenus";
-import { diffTheme } from "./diff-theme";
-import { javascript } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { css } from "@codemirror/lang-css";
-import { html } from "@codemirror/lang-html";
-import { markdown } from "@codemirror/lang-markdown";
-import { python } from "@codemirror/lang-python";
-import { MergeView, unifiedMergeView, diff } from "@codemirror/merge";
 import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
 import { CaretLeftIcon as ChevronLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon as ChevronRight } from "@phosphor-icons/react/dist/csr/CaretRight";
@@ -36,7 +27,10 @@ import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/Car
 import { FileTextIcon as FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { ImageIcon as Image } from "@phosphor-icons/react/dist/csr/Image";
 
-import { FileNavigationTree, FileTypeIcon } from "@pal/ui/files";
+import {
+  FileNavigationTree,
+  PierreFileIcon as FileTypeIcon,
+} from "@pal/ui/files";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
 import type { RunChangedFile } from "@pal/plugin-sdk";
 import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
@@ -86,155 +80,6 @@ type Data = {
   incomplete?: boolean;
   error?: string;
 };
-const language = (path: string): Extension => {
-  const ext = path.split(".").at(-1)?.toLowerCase();
-  if (["ts", "tsx", "js", "jsx", "mjs", "cjs"].includes(ext ?? ""))
-    return javascript({
-      typescript: ext === "ts" || ext === "tsx",
-      jsx: ext === "jsx" || ext === "tsx",
-    });
-  if (["json", "jsonc"].includes(ext ?? "")) return json();
-  if (["css", "scss", "less"].includes(ext ?? "")) return css();
-  if (["html", "htm", "vue"].includes(ext ?? "")) return html();
-  if (["md", "markdown"].includes(ext ?? "")) return markdown();
-  if (ext === "py") return python();
-  return [];
-};
-function Diff({
-  file,
-  split,
-  dark,
-  words,
-  full,
-  whitespace,
-  label,
-  unchangedLines,
-}: {
-  file: FileChange;
-  split: boolean;
-  dark: boolean;
-  words: boolean;
-  full: boolean;
-  whitespace: boolean;
-  label: string;
-  unchangedLines: string;
-}) {
-  const host = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!host.current || (file.unavailable && file.unavailable !== "complex"))
-      return;
-    // CodeMirror normalizes line endings. Diff and decorations must share its coordinates.
-    const before = (file.before ?? "").replace(/\r\n?/g, "\n");
-    const after = (file.after ?? "").replace(/\r\n?/g, "\n");
-    const extensions: Extension[] = [
-      EditorState.readOnly.of(true),
-      EditorState.phrases.of({ "$ unchanged lines": unchangedLines }),
-      EditorView.editable.of(false),
-      lineNumbers(),
-      language(file.path),
-      ...diffTheme(file.path, dark),
-    ];
-    const common = {
-      highlightChanges:
-        words && file.status !== "added" && file.status !== "deleted",
-      gutter: false,
-      ...(full ? {} : { collapseUnchanged: { margin: 3, minSize: 6 } }),
-      diffConfig: {
-        scanLimit: 2000,
-        timeout: 1000,
-        ...(whitespace
-          ? {
-              override: (a: string, b: string) =>
-                diff(a, b, { scanLimit: 2000, timeout: 1000 }).filter(
-                  (c) =>
-                    a.slice(c.fromA, c.toA).replace(/\s/g, "") !==
-                    b.slice(c.fromB, c.toB).replace(/\s/g, ""),
-                ),
-            }
-          : {}),
-      },
-    };
-    const changes = diff(before, after, {
-      scanLimit: 2000,
-      timeout: 1000,
-    });
-    const wholeLines = (before: boolean): Extension =>
-      EditorView.decorations.of((view) => {
-        const ranges = [];
-        for (const change of changes) {
-          const start = before ? change.fromA : change.fromB,
-            end = before ? change.toA : change.toB;
-          for (let pos = start; pos < end;) {
-            const line = view.state.doc.lineAt(pos);
-            if (line.from >= start && line.to <= end)
-              ranges.push(
-                Decoration.line({
-                  class: `review-whole-line ${before ? "review-line-deleted" : "review-line-added"}`,
-                }).range(line.from),
-              );
-            const next = line.to + 1;
-            if (next <= pos) break;
-            pos = next;
-          }
-        }
-        return Decoration.set(ranges, true);
-      });
-    const singleSide =
-      !split && (file.status === "added" || file.status === "deleted");
-    const view = split
-      ? new MergeView({
-          parent: host.current,
-          root: host.current.getRootNode() as Document | ShadowRoot,
-          a: {
-            doc: before,
-            extensions: [...extensions, wholeLines(true)],
-          },
-          b: {
-            doc: after,
-            extensions: [...extensions, wholeLines(false)],
-          },
-          ...common,
-        })
-      : new EditorView({
-          parent: host.current,
-          doc: singleSide && file.status === "deleted" ? before : after,
-          extensions: [
-            ...extensions,
-            wholeLines(singleSide && file.status === "deleted"),
-            ...(singleSide
-              ? []
-              : [
-                  unifiedMergeView({
-                    original: before,
-                    mergeControls: false,
-                    ...common,
-                  }),
-                ]),
-          ],
-        });
-    return () => view.destroy();
-  }, [
-    file.path,
-    file.before,
-    file.after,
-    file.unavailable,
-    split,
-    dark,
-    words,
-    full,
-    whitespace,
-    label,
-    unchangedLines,
-  ]);
-  return (
-    <div
-      ref={host}
-      className="review-diff"
-      data-status={file.status}
-      aria-label={label}
-    />
-  );
-}
 export default function App({
   snapshot,
   api: pal,
@@ -341,6 +186,13 @@ export default function App({
   const files = data?.files ?? [],
     file = data?.selected,
     index = files.findIndex((item) => item.path === file?.path);
+  const filteredFiles = React.useMemo(
+    () =>
+      files.filter((item) =>
+        item.path.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [files, query],
+  );
   const narrow = panelWidth < 720;
   const effectiveNavigationWidth = Math.min(
     navigationWidth,
@@ -733,9 +585,8 @@ export default function App({
                           t={t}
                         />
                       ) : (
-                        <Diff
+                        <ReviewDiff
                           label={t("review.file.diff")}
-                          unchangedLines={t("review.diff.unchanged")}
                           file={file}
                           split={fileSplit(file)}
                           dark={snapshot.theme?.mode === "dark"}
@@ -789,9 +640,8 @@ export default function App({
                 />
               </label>
               <FileNavigationTree
-                items={files.filter((item) =>
-                  item.path.toLowerCase().includes(query.toLowerCase()),
-                )}
+                theme={snapshot.theme?.mode}
+                items={filteredFiles}
                 selected={file?.path}
                 label={t("review.files.label")}
                 onSelect={(path) => {

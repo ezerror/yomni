@@ -141,17 +141,6 @@ button svg {
   max-height: 560px;
   min-height: 90px;
 }
-.review-section .review-diff > .cm-editor,
-.review-section .review-diff > .cm-mergeView {
-  height: auto;
-  min-height: 90px;
-}
-.review-diff ins,
-.review-diff del,
-.review-diff .cm-insertedText,
-.review-diff .cm-deletedText {
-  text-decoration: none !important;
-}
 .review-path-directory {
   color: var(--review-muted);
 }
@@ -161,9 +150,6 @@ button svg {
   gap: 12px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--review-line);
-}
-.review-app .review-diff .review-whole-line .cm-changedText {
-  background: transparent !important;
 }
 .review-preview {
   width: 100%;
@@ -284,86 +270,6 @@ button svg {
   min-height: 0;
   overflow: auto;
 }
-.review-diff > .cm-editor,
-.review-diff > .cm-mergeView {
-  min-height: 100%;
-}
-.review-diff .cm-mergeView {
-  height: 100%;
-  overflow: auto;
-}
-.review-diff > .cm-editor {
-  height: 100%;
-}
-.review-diff .cm-mergeViewEditors {
-  min-height: 100%;
-}
-.review-diff .cm-merge-b {
-  border-left: 1px solid var(--review-line);
-}
-.review-diff .cm-changedLine,
-.review-diff .cm-changedText {
-  background: transparent;
-}
-.review-diff .cm-merge-a .cm-changedLine,
-.review-diff .cm-deletedChunk {
-  background: var(--review-deleted);
-}
-.review-diff .cm-merge-b .cm-changedLine,
-.review-diff .cm-editor:not(.cm-merge-a):not(.cm-merge-b) .cm-changedLine {
-  background: var(--review-inserted);
-}
-.review-diff .cm-insertedLine {
-  background: var(--review-inserted);
-}
-.review-diff .cm-deletedLine {
-  background: var(--review-deleted);
-}
-.review-diff .cm-deletedText {
-  background: rgb(201 65 73 / 19%);
-}
-.review-diff .cm-insertedText {
-  background: rgb(37 156 92 / 19%);
-}
-.review-app .review-diff .cm-merge-a .cm-changedText,
-.review-app .review-diff .cm-deletedChunk .cm-deletedText {
-  background: rgb(201 65 73 / 23%) !important;
-  background-image: none !important;
-  text-decoration: none !important;
-}
-.review-app .review-diff .cm-merge-b .cm-changedText {
-  background: rgb(37 156 92 / 23%) !important;
-  background-image: none !important;
-  text-decoration: none !important;
-}
-.review-app[data-theme="dark"] .review-diff .cm-merge-a .cm-changedLine,
-.review-app[data-theme="dark"] .review-diff .cm-deletedChunk,
-.review-app[data-theme="dark"] .review-diff .cm-deletedLine {
-  background: rgb(153 49 39 / 28%);
-}
-.review-app[data-theme="dark"] .review-diff .cm-merge-b .cm-changedLine,
-.review-app[data-theme="dark"]
-  .review-diff
-  .cm-editor:not(.cm-merge-a):not(.cm-merge-b)
-  .cm-changedLine,
-.review-app[data-theme="dark"] .review-diff .cm-insertedLine {
-  background: rgb(35 112 64 / 28%);
-}
-.review-app[data-theme="dark"] .review-diff .cm-merge-a .cm-changedText,
-.review-app[data-theme="dark"] .review-diff .cm-deletedChunk .cm-deletedText {
-  background: rgb(190 62 48 / 34%) !important;
-}
-.review-app[data-theme="dark"] .review-diff .cm-merge-b .cm-changedText {
-  background: rgb(54 145 81 / 34%) !important;
-}
-.review-app .review-diff .cm-collapsedLines {
-  font: 11px/1.5 inherit;
-  color: var(--review-muted);
-  background: var(--review-soft);
-  border-block: 1px solid var(--review-line);
-  padding: 5px 10px;
-  cursor: pointer;
-}
 .review-pagination {
   display: flex;
   align-items: center;
@@ -402,44 +308,6 @@ button svg {
   background: transparent;
   border: 0;
   outline: none;
-}
-.mu-file-nav-row {
-  width: 100%;
-  min-height: 29px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  text-align: left;
-  padding: 4px 6px;
-  font-size: 11px;
-}
-.mu-file-nav-row.active {
-  background: var(--review-soft);
-  color: var(--review-accent);
-}
-.mu-file-nav-row svg {
-  width: 13px;
-  height: 13px;
-}
-.mu-file-nav-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mu-file-nav-spacer {
-  width: 13px;
-  flex: none;
-}
-.mu-file-nav-stats {
-  display: flex;
-  gap: 3px;
-  font:
-    10px ui-monospace,
-    Consolas,
-    monospace;
-  white-space: nowrap;
 }
 .code-icon {
   color: #8b78c9;
@@ -518,10 +386,6 @@ button svg {
   max-height: none;
   overflow: visible;
 }
-.review-overview .review-diff .cm-scroller,
-.review-overview .review-diff .cm-mergeView {
-  overflow-y: visible;
-}
 .review-single .review-main {
   overflow: hidden;
 }
@@ -533,11 +397,6 @@ button svg {
 }
 .review-single .review-section .review-diff {
   max-height: none;
-  min-height: 0;
-}
-.review-single .review-section .review-diff > .cm-editor,
-.review-single .review-section .review-diff > .cm-mergeView {
-  height: 100%;
   min-height: 0;
 }
 .review-toolbar {
@@ -613,27 +472,6 @@ button svg {
   min-height: 36px;
   padding: 6px 4px 6px 12px;
 }
-.review-diff .review-line-added {
-  background: var(--review-inserted);
-  box-shadow: inset 3px 0 var(--mu-success, #248354);
-}
-.review-diff .review-line-deleted {
-  background: var(--review-deleted);
-  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
-}
-.review-diff .cm-merge-b .cm-changedLine {
-  box-shadow: inset 3px 0 var(--mu-success, #248354);
-}
-.review-diff .cm-merge-a .cm-changedLine,
-.review-diff .cm-deletedChunk {
-  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
-}
-.review-app .review-diff .cm-collapsedLines {
-  margin: 4px 8px;
-  border: 0;
-  border-radius: 7px;
-  padding: 7px 10px;
-}
 
 .review-tools .review-mode-button {
   min-width: 28px;
@@ -645,31 +483,6 @@ button svg {
   height: 16px;
   margin: 0 3px;
   background: var(--review-line);
-}
-.review-files .mu-file-nav-row.active {
-  background: var(--review-soft);
-  color: var(--review-ink);
-}
-.review-files .mu-file-nav-row {
-  min-height: 30px;
-  padding: 5px 8px;
-  border-radius: 8px;
-}
-.review-files .mu-file-nav-name {
-  font-size: 12px;
-}
-.review-files .mu-file-nav-stats {
-  margin-inline-start: auto;
-  font-size: 11px;
-}
-.review-app .review-diff .cm-gutters {
-  background: var(--review-card);
-  color: var(--review-muted);
-  min-width: 44px;
-}
-.review-app .review-diff .cm-lineNumbers .cm-gutterElement {
-  padding-inline: 10px 8px;
-  text-align: right;
 }
 
 /* Review-only sizing: do not change the shared file navigation component. */
@@ -719,15 +532,6 @@ button svg {
 .review-files {
   padding: 6px;
 }
-.review-files .mu-file-nav-spacer {
-  display: none;
-}
-.review-files .mu-file-nav-name {
-  font-size: 13px;
-}
-.review-files .mu-file-nav-stats {
-  font-size: 13px;
-}
 
 /* Icon buttons own their alignment instead of relying on the inline SVG baseline. */
 .review-file-heading > svg {
@@ -753,22 +557,6 @@ button svg {
 .review-app[data-theme="dark"] {
   --review-inserted: #183526;
   --review-deleted: #432525;
-}
-.review-app .review-diff[data-status="added"] .cm-gutters {
-  background: var(--review-inserted);
-  color: var(--mu-success, #248354);
-  box-shadow: inset 3px 0 var(--mu-success, #248354);
-  border-right: 2px solid var(--review-page);
-}
-.review-app .review-diff[data-status="deleted"] .cm-gutters {
-  background: var(--review-deleted);
-  color: var(--mu-danger, #c34e54);
-  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
-  border-right: 2px solid var(--review-page);
-}
-.review-diff[data-status="added"] .review-line-added,
-.review-diff[data-status="deleted"] .review-line-deleted {
-  box-shadow: none;
 }
 
 /* Shared Menu owns popup rows, checks, submenus and dismissal. Only triggers are local. */
@@ -824,4 +612,32 @@ button svg {
 .review-file-heading .review-file-collapse:hover,
 .review-file-heading .review-file-collapse:active {
   background: transparent;
+}
+
+/* Diffs owns code layout, gutters, highlights and hunk expansion inside its ShadowRoot. */
+.review-diff > diffs-container {
+  display: block;
+  min-width: 0;
+}
+.review-files {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.review-files .review-search {
+  flex: none;
+}
+.review-files .mu-pierre-file-tree {
+  flex: 1;
+  min-height: 0;
+}
+.review-source-fallback {
+  display: grid;
+  min-width: 0;
+}
+.review-source-fallback.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.review-source-fallback > * {
+  min-width: 0;
 }
