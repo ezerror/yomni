@@ -21,7 +21,7 @@ export function registerReviewPanel(
       icon: "file",
       locales: { "zh-CN": { title: "变更审查" } },
     },
-    requiredPermissions: ["fs.read", "process.spawn"],
+    requiredPermissions: ["fs.read", "process.spawn", "clipboard.write"],
     async render(request, context, execution) {
       if (!execution) throw new Error("Host command execution unavailable");
       return {
