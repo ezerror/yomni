@@ -5,9 +5,20 @@ import { getFiletypeFromFileName } from "@pierre/diffs";
 import { scrollbarShadowStyles } from "@pal/ui/files";
 import { bundledLanguages } from "./shiki-runtime";
 
-const languageAliases: Record<string, "c" | "bash" | "docker" | "markdown" | "html" | "css"> = {
-  cpp: "c", zsh: "bash", shellscript: "bash", dockerfile: "docker",
-  mdx: "markdown", vue: "html", svelte: "html", xml: "html", scss: "css", less: "css",
+const languageAliases: Record<
+  string,
+  "c" | "bash" | "docker" | "markdown" | "html" | "css"
+> = {
+  cpp: "c",
+  zsh: "bash",
+  shellscript: "bash",
+  dockerfile: "docker",
+  mdx: "markdown",
+  vue: "html",
+  svelte: "html",
+  xml: "html",
+  scss: "css",
+  less: "css",
 };
 
 const createEditor: EditorFactory<undefined, undefined> = (
@@ -17,7 +28,7 @@ const createEditor: EditorFactory<undefined, undefined> = (
 ) => new Editor(type, options, key);
 
 /** Drafts stay in the plugin; saving and version checks remain command-owned. */
-export function FileEditor({
+export const FileEditor = React.memo(function FileEditor({
   file,
   value,
   onChange,
@@ -39,6 +50,7 @@ export function FileEditor({
     const language = languageAliases[detected] ?? detected;
     return {
       name: file.path,
+      cacheKey: `${file.path}:${file.version}`,
       contents: value,
       lang: Object.hasOwn(bundledLanguages, language)
         ? language
@@ -76,4 +88,4 @@ export function FileEditor({
       </Virtualizer>
     </EditProvider>
   );
-}
+});

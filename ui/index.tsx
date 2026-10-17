@@ -7,9 +7,19 @@ import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip, UiProvider } from "@pal/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { FileEditor as Editor } from "./editor/FileEditor";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { FilePane } from "./FilePane";
+import { useFileTabs } from "./state/use-file-tabs";
+import {
+  openTab,
+  closeTab,
+  savedTab,
+  moveTabs,
+  updateTab,
+  isDirty,
+  type FileData,
+  type FileTab,
+} from "./state/file-tabs";
+
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CodeIcon as Code2 } from "@phosphor-icons/react/dist/csr/Code";
 import { CopyIcon as Copy } from "@phosphor-icons/react/dist/csr/Copy";
@@ -29,6 +39,7 @@ import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr
 import { FloppyDiskIcon as Save } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
+import { DotsThreeIcon as More } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
 
 import { PierreFileIcon as FileTypeIcon, FileTreeView } from "@pal/ui/files";
@@ -40,14 +51,7 @@ type Entry = {
   size?: number;
   extension?: string;
 };
-type FileData = {
-  path: string;
-  content: string;
-  version: string;
-  size: number;
-  external?: boolean;
-  imageSource?: string;
-};
+
 type GitEntry = {
   path: string;
   status:
@@ -134,12 +138,32 @@ export default function App({
   const [gitEntries, setGitEntries] = useState<GitEntry[]>([]);
   const [treeOptions, setTreeOptions] = useState(false);
   const [tree, setTree] = useState<Record<string, Entry[]>>({});
-  const [file, setFile] = useState<FileData>();
-  const [content, setContent] = useState("");
-  const [saved, setSaved] = useState("");
-  const [preview, setPreview] = useState(false);
+  const tabs = useFileTabs();
+  const [multiple, setMultiple] = useState(() => {
+    try {
+      return localStorage.getItem("pal.file-manager.multiple-tabs") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const selectedTab = tabs.state.tabs.find(
+    (t) => t.file.path === tabs.state.selected,
+  );
+  const file = selectedTab?.file;
+  const content = selectedTab?.content ?? "";
+  const saved = selectedTab?.saved ?? "";
+  const preview = selectedTab?.preview ?? false;
+  const setPreview = (value: boolean) => {
+    if (file)
+      tabs.update((s) =>
+        updateTab(s, file.path, (t) => ({ ...t, preview: value })),
+      );
+  };
+  const readSequence = useRef(0);
+  const pendingReads = useRef(new Map<string, Promise<{ result?: Result }>>());
   const [collapsed, setCollapsed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const operations = useRef(0);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
   const [searchResult, setSearchResult] =
@@ -162,7 +186,7 @@ export default function App({
     },
     active: fileMenuActive,
   });
-  const [treeSide, setTreeSide] = useState<"left" | "right">("left");
+  const [treeSide, setTreeSide] = useState<"left" | "right">("right");
   const [treeWidth, setTreeWidth] = useState(260);
   const [treeDrag, setTreeDrag] = useState<TreeDrag>();
   const [treeSettling, setTreeSettling] = useState(false);
@@ -175,7 +199,16 @@ export default function App({
   const bindingRevision = useRef(0);
   useEffect(() => {
     activeBinding.current = active;
+    operations.current = 0;
+    setBusy(false);
     ++bindingRevision.current;
+    ++readSequence.current;
+    pendingReads.current.clear();
+    return () => {
+      activeBinding.current = false;
+      ++bindingRevision.current;
+      ++readSequence.current;
+    };
   }, [active]);
   const beginTreeDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (
@@ -246,21 +279,60 @@ export default function App({
   }, [data?.rootEntries]);
   useEffect(() => {
     if (!data?.resourceFile) return;
-    setFile(data.resourceFile);
-    setContent(data.resourceFile.content);
-    setSaved(data.resourceFile.content);
-    setPreview(isMarkdown(data.resourceFile.path));
+    tabs.update((s) =>
+      openTab(
+        s,
+        data.resourceFile!,
+        multiple,
+        isMarkdown(data.resourceFile!.path),
+      ),
+    );
   }, [data?.resourceFile?.path, data?.resourceFile?.version]);
   const run = async (id: string, value: Record<string, unknown>) => {
     const revision = bindingRevision.current;
+    const readRequest = id === "read" ? ++readSequence.current : 0;
+    const savingFile =
+      id === "save"
+        ? tabs.current.current.tabs.find((t) => t.file.path === value.path)
+            ?.file
+        : undefined;
     if (!activeBinding.current) return;
-    setBusy(true);
+    if (id === "read") {
+      const existing = tabs.current.current.tabs.find(
+        (t) => t.file.path === value.path,
+      );
+      if (existing) {
+        tabs.update((s) => ({ ...s, selected: existing.file.path }));
+        return true;
+      }
+    }
+    if (id !== "read") {
+      ++operations.current;
+      setBusy(true);
+    }
     setMessage("");
     try {
-      const next = await api.commands.execute<{
-        root: string;
-        result?: Data["result"];
-      }>(`pal.file-manager.${id}`, value);
+      let operation =
+        id === "read"
+          ? pendingReads.current.get(String(value.path))
+          : undefined;
+      if (!operation) {
+        operation = api.commands.execute<{ result?: Result }>(
+          `pal.file-manager.${id}`,
+          value,
+        );
+        if (id === "read") {
+          const request = operation;
+          pendingReads.current.set(String(value.path), request);
+          void request
+            .finally(() => {
+              if (pendingReads.current.get(String(value.path)) === request)
+                pendingReads.current.delete(String(value.path));
+            })
+            .catch(() => {});
+        }
+      }
+      const next = await operation;
       if (!activeBinding.current || revision !== bindingRevision.current)
         return;
       const result = next.result;
@@ -270,45 +342,30 @@ export default function App({
         setTree((old) => ({ ...old, [result.path]: result.entries }));
       if (result.type === "search") setSearchResult(result);
       if (result.type === "file") {
-        setFile(result);
-        setContent(result.content);
-        setSaved(result.content);
-        setPreview(false);
+        if (readRequest !== readSequence.current) return false;
+        tabs.update((s) => openTab(s, result, multiple));
       }
       if (result.type === "changed") {
         setTree((old) => ({ ...old, [result.parent]: result.entries }));
-        if (result.version && file) {
-          setFile({
-            ...file,
-            version: result.version,
-            size: new TextEncoder().encode(content).length,
-          });
-          setSaved(content);
-          void api.toast
-            .show({
-              text: zh ? "已保存" : "Saved",
-              level: "success",
-            })
-            .catch(() => {
-              if (activeBinding.current && revision === bindingRevision.current)
-                setMessage(zh ? "已保存" : "Saved");
-            });
-        } else if (
-          file &&
-          result.removed &&
-          (result.removed === file.path ||
-            file.path.startsWith(result.removed + "/"))
+        if (
+          result.version &&
+          id === "save" &&
+          tabs.current.current.tabs.find((t) => t.file.path === value.path)
+            ?.file === savingFile
         ) {
-          if (result.path)
-            setFile({
-              ...file,
-              path: result.path + file.path.slice(result.removed.length),
-            });
-          else {
-            setFile(undefined);
-            setContent("");
-            setSaved("");
-          }
+          tabs.update((s) =>
+            savedTab(
+              s,
+              String(value.path),
+              result.version!,
+              String(value.content),
+            ),
+          );
+          void api.toast
+            .show({ text: zh ? "已保存" : "Saved", level: "success" })
+            .catch(() => {});
+        } else if (result.removed) {
+          tabs.update((s) => moveTabs(s, result.removed!, result.path));
         }
       }
       return true;
@@ -317,18 +374,21 @@ export default function App({
         setMessage(operationErrorDetail(e));
       return false;
     } finally {
-      if (revision === bindingRevision.current) setBusy(false);
+      if (id !== "read" && revision === bindingRevision.current) {
+        --operations.current;
+        setBusy(operations.current > 0);
+      }
     }
   };
   const guarded = async (action: () => unknown | Promise<unknown>) => {
     const revision = bindingRevision.current;
     try {
-      if (dirty) {
+      if (tabs.current.current.tabs.some(isDirty)) {
         const confirmed = await api.dialog.confirm({
           title: zh ? "放弃修改" : "Discard changes",
           content: zh
-            ? "当前文件尚未保存，确定放弃修改吗？"
-            : "The current file has unsaved changes. Discard them?",
+            ? "有文件尚未保存，确定放弃修改吗？"
+            : "There are unsaved files. Discard changes?",
           confirmText: zh ? "放弃修改" : "Discard changes",
           tone: "danger",
         });
@@ -357,7 +417,70 @@ export default function App({
     return () => removeEventListener("keydown", save);
   }, [file, content, dirty, busy]);
   const openFile = (entry: Entry) => {
-    return guarded(() => run("read", { path: entry.path }));
+    if (entry.path === tabs.current.current.selected) return;
+    return multiple
+      ? run("read", { path: entry.path })
+      : guarded(() => run("read", { path: entry.path }));
+  };
+  const confirmDiscard = async (items: FileTab[]) => {
+    const revision = bindingRevision.current;
+    try {
+      return (
+        !items.some(isDirty) ||
+        (await api.dialog.confirm({
+          title: zh ? "放弃修改" : "Discard changes",
+          content: zh
+            ? "有文件尚未保存，确定放弃修改吗？"
+            : "There are unsaved files. Discard changes?",
+          confirmText: zh ? "放弃" : "Discard",
+          tone: "danger",
+        }))
+      );
+    } catch (error) {
+      if (activeBinding.current && revision === bindingRevision.current)
+        setMessage(operationErrorDetail(error));
+      return false;
+    }
+  };
+  const closeFile = async (path: string) => {
+    const revision = bindingRevision.current;
+    const current = tabs.current.current.tabs.find((t) => t.file.path === path);
+    if (!current || !(await confirmDiscard([current]))) return;
+    if (!activeBinding.current || revision !== bindingRevision.current) return;
+    // Do not discard edits made while the dialog was open.
+    if (tabs.current.current.tabs.find((t) => t.file.path === path) !== current)
+      return;
+    ++readSequence.current;
+    tabs.update((s) => closeTab(s, path));
+  };
+  const toggleMultiple = async (enabled: boolean) => {
+    const revision = bindingRevision.current;
+    const current = tabs.current.current;
+    if (
+      !enabled &&
+      !(await confirmDiscard(
+        current.tabs.filter((t) => t.file.path !== current.selected),
+      ))
+    )
+      return;
+    if (
+      !activeBinding.current ||
+      revision !== bindingRevision.current ||
+      current !== tabs.current.current
+    )
+      return;
+    ++readSequence.current;
+    if (!enabled)
+      tabs.update((s) => ({
+        ...s,
+        tabs: s.tabs.filter((t) => t.file.path === s.selected),
+      }));
+    setMultiple(enabled);
+    try {
+      localStorage.setItem("pal.file-manager.multiple-tabs", String(enabled));
+    } catch {
+      /* optional preference */
+    }
   };
   const create = async (base: string, kind: "file" | "directory") => {
     const revision = bindingRevision.current;
@@ -479,445 +602,483 @@ export default function App({
       style={{ colorScheme: snapshot.theme?.mode ?? "light" }}
       className={`shell${collapsed ? " collapsed" : ""}${file?.external ? " external-only" : ""}${treeDrag?.active ? ` dragging-tree dock-${treeDrag.target}` : ""}${treeSettling ? " tree-settling" : ""}`}
     >
-      <aside
-        className="tree-panel"
-        style={
-          {
-            width: treeWidth,
-            order: treeSide === "left" ? 0 : 2,
-            "--tree-drag-x": treeDrag?.active
-              ? `${treeDrag.x - treeDrag.startX}px`
-              : "0px",
-            "--tree-dock-shift": treeDrag?.active
-              ? `${
-                  treeDrag.target === treeSide
-                    ? 0
-                    : treeSide === "left"
-                      ? treeDrag.dockSpan
-                      : -treeDrag.dockSpan
-                }px`
-              : "0px",
-          } as React.CSSProperties
-        }
-      >
-        <header className="tree-titlebar" onPointerDown={beginTreeDrag}>
-          <FolderOpen />
-          <strong>{data?.rootName || (zh ? "项目" : "Project")}</strong>
-          <Tooltip content={zh ? "刷新" : "Refresh"}>
-            <button onClick={() => run("list", { path: "" })}>
-              <RefreshCw />
-            </button>
-          </Tooltip>
-          <Tooltip content={zh ? "新建文件" : "New file"}>
-            <button onClick={() => create("", "file")}>
-              <Plus />
-            </button>
-          </Tooltip>
-        </header>
-        <div className="tree-options">
-          <button
-            type="button"
-            onClick={() => setTreeOptions(!treeOptions)}
-            aria-expanded={treeOptions}
-          >
-            {zh ? "显示选项" : "View options"}
-          </button>
-          {treeOptions && (
-            <div>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={flatten}
-                  onChange={(event) => setFlatten(event.target.checked)}
-                />
-                {zh ? "合并单子目录" : "Flatten empty directories"}
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={showGit}
-                  onChange={(event) => {
-                    setShowGit(event.target.checked);
-                    if (event.target.checked) void run("git-status", {});
-                  }}
-                />
-                {zh ? "显示 Git 状态" : "Show Git status on files"}
-              </label>
-            </div>
-          )}
+      <nav className="file-toolbar">
+        <div className="file-title" title={file?.path}>
+          <span>{data?.rootName}</span>
+          <ChevronDown />
+          <strong>{file?.path.split(/[\\/]/).at(-1) ?? title}</strong>
         </div>
-        <form
-          className="search-box"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (query.trim()) void run("search", { query: query.trim() });
-          }}
-        >
-          <Search />
-          <input
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              if (!event.target.value) setSearchResult(undefined);
+        <Tooltip content={zh ? "查找文件" : "Find file"}>
+          <button
+            aria-label={zh ? "查找文件" : "Find file"}
+            onClick={() => {
+              setCollapsed(false);
+              requestAnimationFrame(() =>
+                shellRef.current
+                  ?.querySelector<HTMLInputElement>(".search-box input")
+                  ?.focus(),
+              );
             }}
-            placeholder={zh ? "按文件名搜索" : "Search file names"}
-            maxLength={200}
-          />
-          {query && (
-            <Tooltip content={zh ? "清除" : "Clear"}>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  setSearchResult(undefined);
-                }}
-              >
-                <X />
+          >
+            <Search />
+          </button>
+        </Tooltip>
+        {!file?.external && (
+          <>
+            <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
+              <button onClick={() => setCollapsed(!collapsed)}>
+                {collapsed ? (
+                  treeSide === "left" ? (
+                    <PanelLeftOpen />
+                  ) : (
+                    <PanelRightOpen />
+                  )
+                ) : treeSide === "left" ? (
+                  <PanelLeftClose />
+                ) : (
+                  <PanelRightClose />
+                )}
               </button>
             </Tooltip>
-          )}
-        </form>
-        <div className="tree" onContextMenu={(event) => showMenu(event)}>
-          {(data?.rootError || snapshotError) && (
-            <div className="tree-error" role="alert">
-              <p>{data?.rootError || operationErrorDetail(snapshotError)}</p>
-              <button
-                disabled={busy}
-                onClick={() => void run("list", { path: "" })}
-              >
-                {zh ? "重试" : "Retry"}
-              </button>
-            </div>
-          )}
-          {searchResult ? (
-            <div className="search-results">
-              <small>
-                {searchResult.entries.length} {zh ? "个结果" : "results"}
-                {searchResult.truncated
-                  ? zh
-                    ? "（已截断）"
-                    : " (limited)"
-                  : ""}
-              </small>
-              {searchResult.entries.map((entry) => (
-                <button
-                  key={entry.path}
+          </>
+        )}
 
-                  onClick={() => openFile(entry)}
-                >
-                  <TypeIcon entry={entry} />
-                  <span>
-                    <strong>{entry.name}</strong>
-                    <small>{parentOf(entry.path) || "/"}</small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <FileTreeView
-              entries={treeEntries}
-              flattenEmptyDirectories={flatten}
-              gitStatus={showGit ? gitEntries : undefined}
-              canMutate={
-                !busy &&
-                !dirty &&
-                !file?.external &&
-                data?.allowPluginMenu !== false
-              }
-              onMove={async (moves) => {
-                const revision = bindingRevision.current;
-                if (dirty || busy || !activeBinding.current) return;
-                try {
-                  for (const move of moves) {
-                    if (
-                      !activeBinding.current ||
-                      revision !== bindingRevision.current
-                    )
-                      break;
-                    if (
-                      !(await run("rename", {
-                        path: move.from,
-                        target: move.to,
-                      }))
-                    )
-                      throw new Error(zh ? "移动未完成" : "Move failed");
-                  }
-                } finally {
-                  if (
-                    activeBinding.current &&
-                    revision === bindingRevision.current
-                  ) {
-                    for (const path of new Set([
-                      "",
-                      ...moves.flatMap((move) => [
-                        parentOf(move.from),
-                        parentOf(move.to),
-                      ]),
-                    ]))
-                      await run("list", { path });
-                    if (showGit) await run("git-status", {});
-                  }
-                }
-              }}
-              onError={(error) => setMessage(operationErrorDetail(error))}
-              selected={file?.path}
-              theme={snapshot.theme?.mode}
-              label={zh ? "文件" : "Files"}
-              onOpen={(path) => {
-                const entry = treeEntries.find((item) => item.path === path);
-                if (entry) return openFile(entry);
-              }}
-              onExpand={(path) => {
-                if (!tree[path]) void run("list", { path });
-              }}
-              onContextMenu={(item, anchor) => {
-                const entry = treeEntries.find(
-                  (entry) => entry.path === item.path,
-                );
-                if (!entry) return;
-                if (anchor instanceof HTMLElement) {
-                  const bounds = anchor.getBoundingClientRect();
-                  setContextMenu({
-                    entry,
-                    anchor,
-                    x: bounds.left,
-                    y: bounds.bottom,
-                  });
-                } else setContextMenu({ entry, ...anchor });
-              }}
-            />
-          )}
-        </div>
-      </aside>
-      <div
-        className="tree-resize"
-        style={{ order: 1 }}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={zh ? "调整文件区宽度" : "Resize file area"}
-        onPointerDown={(event) => {
-          if (event.button !== 0 || !shellRef.current) return;
-          event.preventDefault();
-          const handle = event.currentTarget;
-          const pointerId = event.pointerId;
-          handle.setPointerCapture(pointerId);
-          const bounds = shellRef.current.getBoundingClientRect();
-          const move = (next: PointerEvent) => {
-            const raw =
-              treeSide === "left"
-                ? next.clientX - bounds.left
-                : bounds.right - next.clientX;
-            setTreeWidth(
-              Math.round(Math.min(bounds.width * 0.62, Math.max(170, raw))),
-            );
-          };
-          const end = () => {
-            if (handle.hasPointerCapture(pointerId))
-              handle.releasePointerCapture(pointerId);
-            removeEventListener("pointermove", move);
-            removeEventListener("pointerup", end);
-          };
-          addEventListener("pointermove", move);
-          addEventListener("pointerup", end, { once: true });
-        }}
-      />
-      <section
-        className="workspace"
-        style={{ order: treeSide === "left" ? 2 : 0 }}
-      >
-        <nav>
-          {!file?.external && (
-            <>
-              <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
-                <button onClick={() => setCollapsed(!collapsed)}>
-                  {collapsed ? (
-                    treeSide === "left" ? (
-                      <PanelLeftOpen />
-                    ) : (
-                      <PanelRightOpen />
-                    )
-                  ) : treeSide === "left" ? (
-                    <PanelLeftClose />
-                  ) : (
-                    <PanelRightClose />
+        {file && (
+          <div className="open-wrap">
+            <button
+              className="open-trigger"
+              aria-haspopup="menu"
+              aria-expanded={openMenu}
+              onClick={() => setOpenMenu((value) => !value)}
+            >
+              <ExternalLink />
+              {zh ? "打开" : "Open"}
+              <ChevronDown />
+            </button>
+            {openMenu && (
+              <>
+                <button
+                  className="open-dismiss"
+                  aria-label={zh ? "关闭菜单" : "Close menu"}
+                  onClick={() => setOpenMenu(false)}
+                />
+                <div className="open-menu" role="menu">
+                  {data?.canOpenExternally !== false && (
+                    <>
+                      {(data?.openers || []).map((opener) => (
+                        <button
+                          key={opener.id}
+                          role="menuitem"
+                          onClick={() => {
+                            void run("open", {
+                              path: file.path,
+                              opener: opener.id,
+                            });
+                            setOpenMenu(false);
+                          }}
+                        >
+                          <FileCode2 />
+                          {opener.label}
+                        </button>
+                      ))}
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          void run("open", {
+                            path: file.path,
+                            opener: "default",
+                          });
+                          setOpenMenu(false);
+                        }}
+                      >
+                        <File />
+                        {zh ? "默认应用" : "Default app"}
+                      </button>
+                      <hr />
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          void run("open", {
+                            path: file.path,
+                            opener: "folder",
+                          });
+                          setOpenMenu(false);
+                        }}
+                      >
+                        <FolderOpen />
+                        {zh ? "打开所在文件夹" : "Show in folder"}
+                      </button>
+                    </>
                   )}
-                </button>
-              </Tooltip>
-            </>
-          )}
-          <div className="file-title">
-            <strong>{title}</strong>
-            {file && (
-              <span>
-                {file.path} · {formatSize(file.size)}
-                {dirty ? ` · ${zh ? "未保存" : "Modified"}` : ""}
-              </span>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(file.path);
+                      setOpenMenu(false);
+                    }}
+                  >
+                    <Copy />
+                    {zh ? "复制路径" : "Copy path"}
+                  </button>
+                </div>
+              </>
             )}
           </div>
-          {file && (
-            <div className="open-wrap">
-              <button
-                className="open-trigger"
-                aria-haspopup="menu"
-                aria-expanded={openMenu}
-                onClick={() => setOpenMenu((value) => !value)}
-              >
-                <ExternalLink />
-                {zh ? "打开" : "Open"}
-                <ChevronDown />
-              </button>
-              {openMenu && (
-                <>
-                  <button
-                    className="open-dismiss"
-                    aria-label={zh ? "关闭菜单" : "Close menu"}
-                    onClick={() => setOpenMenu(false)}
-                  />
-                  <div className="open-menu" role="menu">
-                    {data?.canOpenExternally !== false && (
-                      <>
-                        {(data?.openers || []).map((opener) => (
-                          <button
-                            key={opener.id}
-                            role="menuitem"
-                            onClick={() => {
-                              void run("open", {
-                                path: file.path,
-                                opener: opener.id,
-                              });
-                              setOpenMenu(false);
-                            }}
-                          >
-                            <FileCode2 />
-                            {opener.label}
-                          </button>
-                        ))}
-                        <button
-                          role="menuitem"
-                          onClick={() => {
-                            void run("open", {
-                              path: file.path,
-                              opener: "default",
-                            });
-                            setOpenMenu(false);
-                          }}
-                        >
-                          <File />
-                          {zh ? "默认应用" : "Default app"}
-                        </button>
-                        <hr />
-                        <button
-                          role="menuitem"
-                          onClick={() => {
-                            void run("open", {
-                              path: file.path,
-                              opener: "folder",
-                            });
-                            setOpenMenu(false);
-                          }}
-                        >
-                          <FolderOpen />
-                          {zh ? "打开所在文件夹" : "Show in folder"}
-                        </button>
-                      </>
-                    )}
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(file.path);
-                        setOpenMenu(false);
-                      }}
-                    >
-                      <Copy />
-                      {zh ? "复制路径" : "Copy path"}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-          {file && isMarkdown(file.path) && (
-            <div className="segmented">
-              <button
-                className={!preview ? "selected" : ""}
-                onClick={() => setPreview(false)}
-              >
-                <Code2 />
-                {zh ? "编辑" : "Edit"}
-              </button>
-              <button
-                className={preview ? "selected" : ""}
-                onClick={() => setPreview(true)}
-              >
-                {zh ? "预览" : "Preview"}
-              </button>
-            </div>
-          )}
+        )}
+        {file && isMarkdown(file.path) && (
+          <div className="segmented">
+            <button
+              className={!preview ? "selected" : ""}
+              onClick={() => setPreview(false)}
+            >
+              <Code2 />
+              {zh ? "编辑" : "Edit"}
+            </button>
+            <button
+              className={preview ? "selected" : ""}
+              onClick={() => setPreview(true)}
+            >
+              {zh ? "预览" : "Preview"}
+            </button>
+          </div>
+        )}
+        <button
+          className="save"
+          disabled={!dirty || busy || file?.external || !!file?.imageSource}
+          onClick={() =>
+            file &&
+            run("save", { path: file.path, content, version: file.version })
+          }
+        >
+          <Save />
+          {file?.external ? (zh ? "只读" : "Read only") : zh ? "保存" : "Save"}
+        </button>
+        <Tooltip content={zh ? "显示选项" : "View options"}>
           <button
-            className="save"
-            disabled={!dirty || busy || file?.external || !!file?.imageSource}
-            onClick={() =>
-              file &&
-              run("save", { path: file.path, content, version: file.version })
-            }
+            aria-label={zh ? "显示选项" : "View options"}
+            onClick={() => {
+              setCollapsed(false);
+              setTreeOptions((v) => !v);
+            }}
           >
-            <Save />
-            {file?.external
-              ? zh
-                ? "只读"
-                : "Read only"
-              : zh
-                ? "保存"
-                : "Save"}
+            <More />
           </button>
-        </nav>
-        <div className="content">
-          {!file ? (
-            <div className="empty">
-              <FileText />
-              <h2>{zh ? "从左侧选择文件" : "Choose a file from the tree"}</h2>
-              <p>
-                {zh
-                  ? "支持代码高亮与 Markdown 预览"
-                  : "Syntax highlighting and Markdown preview are ready"}
-              </p>
-            </div>
-          ) : file.imageSource ? (
-            <figure className="file-image-preview">
-              <img
-                src={file.imageSource}
-                alt={file.path.split(/[\\/]/).at(-1)}
-              />
-              <figcaption>
-                {file.path.split(/[\\/]/).at(-1)} · {formatSize(file.size)}
-              </figcaption>
-            </figure>
-          ) : preview && isMarkdown(file.path) ? (
-            <article className="markdown">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {content}
-              </ReactMarkdown>
-            </article>
-          ) : (
-            <Editor
-              file={file}
-              value={content}
-              onChange={setContent}
-              dark={snapshot?.theme?.mode === "dark"}
+        </Tooltip>
+      </nav>
+      <div className="file-workbench">
+        <aside
+          className="tree-panel"
+          style={
+            {
+              width: treeWidth,
+              order: treeSide === "left" ? 0 : 2,
+              "--tree-drag-x": treeDrag?.active
+                ? `${treeDrag.x - treeDrag.startX}px`
+                : "0px",
+              "--tree-dock-shift": treeDrag?.active
+                ? `${
+                    treeDrag.target === treeSide
+                      ? 0
+                      : treeSide === "left"
+                        ? treeDrag.dockSpan
+                        : -treeDrag.dockSpan
+                  }px`
+                : "0px",
+            } as React.CSSProperties
+          }
+        >
+          <header className="tree-titlebar" onPointerDown={beginTreeDrag}>
+            <FolderOpen />
+            <strong>{data?.rootName || (zh ? "项目" : "Project")}</strong>
+            <Tooltip content={zh ? "刷新" : "Refresh"}>
+              <button onClick={() => run("list", { path: "" })}>
+                <RefreshCw />
+              </button>
+            </Tooltip>
+            <Tooltip content={zh ? "新建文件" : "New file"}>
+              <button onClick={() => create("", "file")}>
+                <Plus />
+              </button>
+            </Tooltip>
+          </header>
+          <div className="tree-options">
+            {treeOptions && (
+              <div>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={multiple}
+                    onChange={(e) => void toggleMultiple(e.target.checked)}
+                  />
+                  {zh ? "多标签页" : "Multiple tabs"}
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={flatten}
+                    onChange={(event) => setFlatten(event.target.checked)}
+                  />
+                  {zh ? "合并单子目录" : "Flatten empty directories"}
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showGit}
+                    onChange={(event) => {
+                      setShowGit(event.target.checked);
+                      if (event.target.checked) void run("git-status", {});
+                    }}
+                  />
+                  {zh ? "显示 Git 状态" : "Show Git status on files"}
+                </label>
+              </div>
+            )}
+          </div>
+          <form
+            className="search-box"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (query.trim()) void run("search", { query: query.trim() });
+            }}
+          >
+            <Search />
+            <input
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                if (!event.target.value) setSearchResult(undefined);
+              }}
+              placeholder={zh ? "按文件名搜索" : "Search file names"}
+              maxLength={200}
             />
+            {query && (
+              <Tooltip content={zh ? "清除" : "Clear"}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setSearchResult(undefined);
+                  }}
+                >
+                  <X />
+                </button>
+              </Tooltip>
+            )}
+          </form>
+          <div className="tree" onContextMenu={(event) => showMenu(event)}>
+            {(data?.rootError || snapshotError) && (
+              <div className="tree-error" role="alert">
+                <p>{data?.rootError || operationErrorDetail(snapshotError)}</p>
+                <button
+                  disabled={busy}
+                  onClick={() => void run("list", { path: "" })}
+                >
+                  {zh ? "重试" : "Retry"}
+                </button>
+              </div>
+            )}
+            {searchResult ? (
+              <div className="search-results">
+                <small>
+                  {searchResult.entries.length} {zh ? "个结果" : "results"}
+                  {searchResult.truncated
+                    ? zh
+                      ? "（已截断）"
+                      : " (limited)"
+                    : ""}
+                </small>
+                {searchResult.entries.map((entry) => (
+                  <button
+                    key={entry.path}
+
+                    onClick={() => openFile(entry)}
+                  >
+                    <TypeIcon entry={entry} />
+                    <span>
+                      <strong>{entry.name}</strong>
+                      <small>{parentOf(entry.path) || "/"}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <FileTreeView
+                entries={treeEntries}
+                flattenEmptyDirectories={flatten}
+                gitStatus={showGit ? gitEntries : undefined}
+                canMutate={
+                  !busy &&
+                  !dirty &&
+                  !file?.external &&
+                  data?.allowPluginMenu !== false
+                }
+                onMove={async (moves) => {
+                  const revision = bindingRevision.current;
+                  if (dirty || busy || !activeBinding.current) return;
+                  try {
+                    for (const move of moves) {
+                      if (
+                        !activeBinding.current ||
+                        revision !== bindingRevision.current
+                      )
+                        break;
+                      if (
+                        !(await run("rename", {
+                          path: move.from,
+                          target: move.to,
+                        }))
+                      )
+                        throw new Error(zh ? "移动未完成" : "Move failed");
+                    }
+                  } finally {
+                    if (
+                      activeBinding.current &&
+                      revision === bindingRevision.current
+                    ) {
+                      for (const path of new Set([
+                        "",
+                        ...moves.flatMap((move) => [
+                          parentOf(move.from),
+                          parentOf(move.to),
+                        ]),
+                      ]))
+                        await run("list", { path });
+                      if (showGit) await run("git-status", {});
+                    }
+                  }
+                }}
+                onError={(error) => setMessage(operationErrorDetail(error))}
+                selected={file?.path}
+                theme={snapshot.theme?.mode}
+                label={zh ? "文件" : "Files"}
+                onOpen={async (path) => {
+                  const entry = treeEntries.find((item) => item.path === path);
+                  if (entry) await openFile(entry);
+                }}
+                onExpand={(path) => {
+                  if (!tree[path]) void run("list", { path });
+                }}
+                onContextMenu={(item, anchor) => {
+                  const entry = treeEntries.find(
+                    (entry) => entry.path === item.path,
+                  );
+                  if (!entry) return;
+                  if (anchor instanceof HTMLElement) {
+                    const bounds = anchor.getBoundingClientRect();
+                    setContextMenu({
+                      entry,
+                      anchor,
+                      x: bounds.left,
+                      y: bounds.bottom,
+                    });
+                  } else setContextMenu({ entry, ...anchor });
+                }}
+              />
+            )}
+          </div>
+        </aside>
+        <div
+          className="tree-resize"
+          style={{ order: 1 }}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={zh ? "调整文件区宽度" : "Resize file area"}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || !shellRef.current) return;
+            event.preventDefault();
+            const handle = event.currentTarget;
+            const pointerId = event.pointerId;
+            handle.setPointerCapture(pointerId);
+            const bounds = shellRef.current.getBoundingClientRect();
+            const move = (next: PointerEvent) => {
+              const raw =
+                treeSide === "left"
+                  ? next.clientX - bounds.left
+                  : bounds.right - next.clientX;
+              setTreeWidth(
+                Math.round(Math.min(bounds.width * 0.62, Math.max(170, raw))),
+              );
+            };
+            const end = () => {
+              if (handle.hasPointerCapture(pointerId))
+                handle.releasePointerCapture(pointerId);
+              removeEventListener("pointermove", move);
+              removeEventListener("pointerup", end);
+            };
+            addEventListener("pointermove", move);
+            addEventListener("pointerup", end, { once: true });
+          }}
+        />
+        <section
+          className="workspace"
+          style={{ order: treeSide === "left" ? 2 : 0 }}
+        >
+          {multiple && tabs.state.tabs.length > 0 && (
+            <div
+              className="file-tabs"
+              role="tablist"
+              aria-label={zh ? "打开的文件" : "Open files"}
+            >
+              {tabs.state.tabs.map((tab) => (
+                <div
+                  className={`file-tab${tab.file.path === file?.path ? " selected" : ""}`}
+                  key={tab.file.path}
+                >
+                  <button
+                    role="tab"
+                    aria-selected={tab.file.path === file?.path}
+                    onClick={() => {
+                      ++readSequence.current;
+                      tabs.update((s) => ({ ...s, selected: tab.file.path }));
+                    }}
+                    title={tab.file.path}
+                  >
+                    <FileTypeIcon path={tab.file.path} />
+                    <span>{tab.file.path.split(/[\\/]/).at(-1)}</span>
+                    {isDirty(tab) && (
+                      <span aria-label={zh ? "未保存" : "Modified"}>•</span>
+                    )}
+                  </button>
+                  <button
+                    className="tab-close"
+                    aria-label={`${zh ? "关闭" : "Close"} ${tab.file.path}`}
+                    onClick={() => void closeFile(tab.file.path)}
+                  >
+                    <X />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
-        </div>
-        {data?.resourceError && (
-          <div className="file-open-error" role="alert">
-            {data.resourceError}
+          <div className="content">
+            {!file && (
+              <div className="empty">
+                <FileText />
+                <h2>{zh ? "选择文件" : "Choose a file"}</h2>
+              </div>
+            )}
+            {tabs.state.tabs.map((tab) => (
+              <FilePane
+                key={tab.file.path}
+                tab={tab}
+                visible={tab.file.path === file?.path}
+                dark={snapshot?.theme?.mode === "dark"}
+                update={tabs.update}
+              />
+            ))}
           </div>
-        )}
-        {(message || (fileMenuActive && fileSlot.error)) && (
-          <div className="notice" role="status">
-            {message || fileSlot.error}
-          </div>
-        )}
-      </section>
+          {data?.resourceError && (
+            <div className="file-open-error" role="alert">
+              {data.resourceError}
+            </div>
+          )}
+          {(message || (fileMenuActive && fileSlot.error)) && (
+            <div className="notice" role="status">
+              {message || fileSlot.error}
+            </div>
+          )}
+        </section>
+      </div>
       {contextMenu && (
         <FileActionsMenu
           extensions={fileSlot.contributions.map((item) => ({
