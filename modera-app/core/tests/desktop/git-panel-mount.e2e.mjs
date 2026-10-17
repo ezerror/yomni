@@ -149,9 +149,36 @@ try {
         mode,
       });
       await expect(diffMode).toHaveAttribute("data-mode", "auto");
+      await expect(page.locator(".review-heading")).toHaveCSS(
+        "border-radius",
+        "999px",
+      );
+      await expect(page.locator(".review-tools")).toHaveCSS(
+        "border-radius",
+        "999px",
+      );
+      await expect(page.locator(".review-columns")).toHaveCount(0);
       await expect(page.locator(".review-files")).toHaveCount(0);
       await expect(page.locator(".review-pagination")).toHaveCount(0);
       if (status !== "modified") {
+        const changedLine = page
+          .locator(
+            status === "added" ? ".review-line-added" : ".review-line-deleted",
+          )
+          .first();
+        await expect(changedLine).toBeVisible();
+        assert.notEqual(
+          await changedLine.evaluate(
+            (node) => getComputedStyle(node).backgroundColor,
+          ),
+          "rgba(0, 0, 0, 0)",
+        );
+        assert.notEqual(
+          await changedLine.evaluate(
+            (node) => getComputedStyle(node).boxShadow,
+          ),
+          "none",
+        );
         await expect(page.locator(".cm-mergeView")).toHaveCount(0);
         await expect(page.locator(".cm-content")).toContainText(
           after || before,
@@ -199,6 +226,74 @@ try {
   });
   await expect(page.locator(".cm-mergeView")).toHaveCount(0);
   await expect(page.locator(".cm-content")).toContainText("const added = 2;");
+  const beforeHtml = Array.from(
+    { length: 70 },
+    (_, i) => `<div class="row">Existing line ${i + 1}</div>`,
+  );
+  const visualFiles = [
+    {
+      path: "app.js",
+      status: "modified",
+      before: "const enabled = false;",
+      after: "const enabled = false;\nfunction selectAll() { return true; }",
+      added: 1,
+      removed: 0,
+    },
+    {
+      path: "index.html",
+      status: "modified",
+      before: beforeHtml.join("\n"),
+      after: [
+        ...beforeHtml.slice(0, 48),
+        '<button type="button" class="filter">多选</button>',
+        '<div class="selection-bar">已选 0 项</div>',
+        ...beforeHtml.slice(48),
+      ].join("\n"),
+      added: 2,
+      removed: 0,
+    },
+    {
+      path: "README.md",
+      status: "modified",
+      before: "# Todo",
+      after: "# Todo\n支持多选",
+      added: 1,
+      removed: 0,
+    },
+    {
+      path: "styles.css",
+      status: "modified",
+      before: ".row { display: flex; }",
+      after: ".row { display: flex; }\n.selection-bar { gap: 8px; }",
+      added: 1,
+      removed: 0,
+    },
+  ];
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(({ data, theme }) => window.mountReview(data, theme), {
+      data: {
+        ...empty,
+        git: { commits: [], branches: [], currentBranch: "main" },
+        scope: { kind: "turn" },
+        mode: "turn",
+        added: 5,
+        removed: 0,
+        files: visualFiles,
+        overview: visualFiles,
+        selected: visualFiles[1],
+      },
+      theme,
+    });
+    for (const path of ["app.js", "README.md", "styles.css"])
+      await page
+        .locator(`.review-section[data-file="${path}"]`)
+        .getByRole("button", { name: "展开 / 收起", exact: true })
+        .click();
+    await expect(page.locator(".review-columns")).toHaveCount(0);
+    await page.screenshot({
+      path: join(artifacts, `reference-four-files-${theme}.png`),
+    });
+  }
   const many = ["first.js", "second.js"].map((path) => ({
     path,
     status: "modified",

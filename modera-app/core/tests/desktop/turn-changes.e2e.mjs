@@ -58,7 +58,7 @@ const server = createServer((req, res) => {
   );
   res.end(
     req.url === "/"
-      ? '<link rel="stylesheet" href="/harness.css"><style>body{font:14px system-ui;padding:30px;--mu-line:#ddd;--mu-ink:#242831;--mu-muted:#747b87;--mu-card:#fff;--mu-page:#fff;--mu-control:#fafafa;--mu-soft:#eee}#app{max-width:760px}</style><div id="app"></div><script type="module" src="/harness.js"></script>'
+      ? '<link rel="stylesheet" href="/harness.css"><style>*{box-sizing:border-box}body{font:14px system-ui;padding:30px;--mu-line:#ddd;--mu-ink:#242831;--mu-muted:#747b87;--mu-card:#fff;--mu-page:#fff;--mu-control:#fafafa;--mu-soft:#eee}#app{max-width:760px}</style><div id="app"></div><script type="module" src="/harness.js"></script>'
       : bundle.outputFiles.find((file) =>
           file.path.endsWith(css ? ".css" : ".js"),
         ).contents,
@@ -117,18 +117,35 @@ try {
     (files) =>
       window.showSummary([
         ...files,
-        { path: "src/other.ts", status: "added", added: 1, removed: 0 },
+        { path: "index.html", status: "added", added: 1, removed: 0 },
+        { path: "README.md", status: "modified", added: 1, removed: 0 },
+        { path: "styles.css", status: "modified", added: 1, removed: 0 },
       ]),
     single,
   );
-  const toggle = page.getByRole("button", { name: "Toggle files" });
-  await expect(page.locator(".turn-changes-files > button")).toHaveCount(2);
-  await toggle.click();
-  await expect(page.locator(".turn-changes-files")).toHaveCount(0);
-  await toggle.click();
-  await expect(page.locator(".turn-changes-files > button")).toHaveCount(2);
+  const rows = page.locator(".turn-changes-files > button");
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator(".turn-changes-icon")).toBeVisible();
+  await page.getByRole("button", { name: "Show 1 more file" }).click();
+  await expect(rows).toHaveCount(4);
+  await page.getByRole("button", { name: "Collapse files" }).click();
+  await expect(rows).toHaveCount(3);
   await page.screenshot({
     path: "artifacts/desktop/turn-changes/multiple.png",
+  });
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+    Object.entries({
+      "--mu-line": "#353535",
+      "--mu-ink": "#e7e7e7",
+      "--mu-muted": "#a0a0a0",
+      "--mu-page": "#1b1b1b",
+      "--mu-soft": "#292929",
+    }).forEach(([key, value]) => document.body.style.setProperty(key, value));
+    document.body.style.background = "#1b1b1b";
+  });
+  await page.screenshot({
+    path: "artifacts/desktop/turn-changes/multiple-dark.png",
   });
   console.log(
     "PASS: single summary deduplicates, reveals review on hover/focus, opens its resource, and multiple files collapse",

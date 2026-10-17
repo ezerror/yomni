@@ -1,9 +1,8 @@
 import { currentPluginId, currentContributionId } from "@modera/contracts";
 import { Tooltip } from "@modera/ui";
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "@modera/ui/icons";
+import { ChevronDown, FileDiff } from "@modera/ui/icons";
 import type { RunChangesSummary } from "@modera/contracts";
-import { FileTypeIcon } from "@modera/ui/files";
 import { useTranslation } from "react-i18next";
 import { usePanels } from "../panels/PanelProvider";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
@@ -14,8 +13,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
     zh = i18n.language.startsWith("zh");
   const panels = usePanels(),
     { descriptors } = usePluginUi();
-  const [expanded, setExpanded] = useState(true),
-    [all, setAll] = useState(false);
+  const [all, setAll] = useState(false);
   const panelId = currentContributionId(summary.panelId);
   const owner = currentPluginId(summary.owner);
   const available = descriptors.some(
@@ -33,6 +31,9 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
       aria-label={zh ? "本轮文件变更" : "Files changed this turn"}
     >
       <header>
+        <span className="turn-changes-icon">
+          <FileDiff size={21} />
+        </span>
         <button
           className="turn-changes-open"
           disabled={!available}
@@ -55,16 +56,6 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
             </span>
           </span>
         </button>
-        {!single && (
-          <button
-            className="turn-changes-toggle"
-            aria-label={zh ? "展开或收起文件" : "Toggle files"}
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          </button>
-        )}
         <Tooltip
           content={
             !available
@@ -84,33 +75,21 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
           </button>
         </Tooltip>
       </header>
-      {!single && expanded && (
+      {!single && (
         <div className="turn-changes-files">
-          {(all ? summary.files : summary.files.slice(0, 6)).map((file) => (
+          {(all ? summary.files : summary.files.slice(0, 3)).map((file) => (
             <button
               key={file.path}
 
               disabled={!available}
               onClick={() => open(file.resource ?? summary.resource)}
             >
-              <FileTypeIcon path={file.path} />
               <span className="turn-changes-path" title={file.path}>
                 <span>{file.path.split(/[\\/]/).at(-1)}</span>
                 {/[\\/]/.test(file.path) && (
                   <small>{file.path.replace(/[^\\/]+$/, "")}</small>
                 )}
               </span>
-              <small className="turn-changes-status">
-                {file.status === "added"
-                  ? zh
-                    ? "新增"
-                    : "Added"
-                  : file.status === "deleted"
-                    ? zh
-                      ? "删除"
-                      : "Deleted"
-                    : ""}
-              </small>
               {file.unavailable ? (
                 <small>—</small>
               ) : (
@@ -130,19 +109,21 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
             : "Some changes were not recorded."}
         </p>
       )}
-      {expanded && summary.files.length > 6 && (
+      {summary.files.length > 3 && (
         <footer>
-          {expanded && summary.files.length > 6 && (
-            <button onClick={() => setAll(!all)}>
-              {all
-                ? zh
-                  ? "显示较少"
-                  : "Show fewer"
-                : zh
-                  ? `显示全部 ${summary.files.length} 个文件`
-                  : `Show all ${summary.files.length} files`}
-            </button>
-          )}
+          <button onClick={() => setAll(!all)} aria-expanded={all}>
+            {all
+              ? zh
+                ? "收起文件"
+                : "Collapse files"
+              : zh
+                ? `再显示 ${summary.files.length - 3} 个文件`
+                : `Show ${summary.files.length - 3} more ${summary.files.length - 3 === 1 ? "file" : "files"}`}
+            <ChevronDown
+              size={13}
+              style={{ transform: all ? "rotate(180deg)" : undefined }}
+            />
+          </button>
         </footer>
       )}
     </section>
