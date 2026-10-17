@@ -464,7 +464,7 @@ button svg {
 .review-app[data-theme="dark"] .review-diff .cm-merge-b .cm-changedText {
   background: rgb(54 145 81 / 34%) !important;
 }
-.review-diff .cm-collapsedLines {
+.review-app .review-diff .cm-collapsedLines {
   font: 11px/1.5 inherit;
   color: var(--review-muted);
   background: var(--review-soft);
@@ -680,4 +680,68 @@ button svg {
   padding: 0 8px;
   border-inline: 1px solid var(--review-line);
   border-radius: 0;
+}
+
+/* Two compact control islands, leaving the document as the main surface. */
+.review-toolbar {
+  min-height: 54px;
+  padding: 8px 10px;
+  background: var(--review-page);
+}
+.review-heading,
+.review-tools {
+  min-height: 34px;
+  padding: 3px 8px;
+  border: 1px solid var(--review-line);
+  border-radius: 999px;
+  background: var(--review-page);
+  box-shadow: 0 2px 8px #00000005;
+}
+.review-heading {
+  gap: 8px;
+  font-size: 12px;
+}
+.review-heading strong {
+  font-weight: 400;
+}
+.review-tools {
+  gap: 2px;
+  padding: 3px 5px;
+}
+.review-tools button,
+.review-tools > details > summary {
+  border-radius: 50%;
+}
+.review-tools .review-mode-button {
+  border: 0;
+  border-radius: 999px;
+  min-width: 44px;
+}
+.review-tools .review-menu-panel button {
+  border-radius: 6px;
+}
+.review-file-heading {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+.review-diff .review-line-added {
+  background: color-mix(in srgb, var(--mu-success, #248354) 12%, transparent);
+  box-shadow: inset 3px 0 var(--mu-success, #248354);
+}
+.review-diff .review-line-deleted {
+  background: color-mix(in srgb, var(--mu-danger, #c34e54) 12%, transparent);
+  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
+}
+.review-diff .cm-merge-b .cm-changedLine {
+  box-shadow: inset 3px 0 var(--mu-success, #248354);
+}
+.review-diff .cm-merge-a .cm-changedLine,
+.review-diff .cm-deletedChunk {
+  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
+}
+.review-app .review-diff .cm-collapsedLines {
+  margin: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 10px;
 }

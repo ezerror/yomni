@@ -22,9 +22,9 @@ import { html } from "@codemirror/lang-html";
 import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
 import { MergeView, unifiedMergeView, diff } from "@codemirror/merge";
+import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
 import { CaretLeftIcon as ChevronLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon as ChevronRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
 import { TreeStructureIcon as FolderTree } from "@phosphor-icons/react/dist/csr/TreeStructure";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
@@ -184,11 +184,11 @@ function Diff({
             end = before ? change.toA : change.toB;
           for (let pos = start; pos < end;) {
             const line = view.state.doc.lineAt(pos);
-            if (line.from >= start && line.to <= end && line.length)
+            if (line.from >= start && line.to <= end)
               ranges.push(
-                Decoration.line({ class: "review-whole-line" }).range(
-                  line.from,
-                ),
+                Decoration.line({
+                  class: `review-whole-line ${before ? "review-line-deleted" : "review-line-added"}`,
+                }).range(line.from),
               );
             const next = line.to + 1;
             if (next <= pos) break;
@@ -403,7 +403,6 @@ export default function App({
       >
         <header className="review-toolbar">
           <div className="review-heading">
-            <FileDiff />
             {data?.git ? (
               <details ref={scopeMenu} className="review-menu">
                 <summary>
@@ -497,9 +496,6 @@ export default function App({
               <span className="added">+{data?.added ?? 0}</span>
               <span className="removed">−{data?.removed ?? 0}</span>
             </span>
-            <small>
-              {files.length} {t("个文件", "files")}
-            </small>
           </div>
           <div
             className="review-tools"
@@ -768,13 +764,6 @@ export default function App({
                       </span>
                       {file.path.split("/").at(-1)}
                     </span>
-                    <span className="review-status">
-                      {file.status === "added"
-                        ? t("新增", "Added")
-                        : file.status === "deleted"
-                          ? t("删除", "Deleted")
-                          : t("修改", "Modified")}
-                    </span>
                     <span className="review-total">
                       <span className="added">+{file.added}</span>
                       <span className="removed">−{file.removed}</span>
@@ -794,26 +783,6 @@ export default function App({
                   </header>
                   {!closed[file.path] && (
                     <>
-                      <div className="review-columns">
-                        {fileSplit(file) ? (
-                          <>
-                            <span>{t("修改前", "Before")}</span>
-                            <span>{t("修改后", "After")}</span>
-                          </>
-                        ) : (
-                          <span>
-                            {preview && supportsPreview(file.path)
-                              ? file.status === "deleted"
-                                ? t("修改前预览", "Before preview")
-                                : t("修改后预览", "After preview")
-                              : file.status === "added"
-                                ? t("新增内容", "Added content")
-                                : file.status === "deleted"
-                                  ? t("删除内容", "Deleted content")
-                                  : t("修改前后差异", "Changes")}
-                          </span>
-                        )}
-                      </div>
                       {file.beforeImage || file.afterImage ? (
                         <div
                           className={`review-image-preview${fileSplit(file) ? " split" : ""}`}
