@@ -19,22 +19,33 @@ export class ReviewCommands {
       const runId = input.runId ?? resource.runId;
       const options = await reviewOptions(context);
       context.signal.throwIfAborted();
-      const scope = input.scope ?? {
+      let scope = input.scope ?? {
         kind: runId || !options ? "turn" : "uncommitted",
       };
+      if (scope.kind === "branch" && !scope.ref && options?.defaultTargetBranch)
+        scope = { kind: "branch", ref: options.defaultTargetBranch };
       const review: ChangeReview =
-        scope.kind === "turn"
-          ? ((runId
-              ? await this.changes.load(context, runId)
-              : await this.changes.latest(context)) ?? {
+        scope.kind === "branch" && !scope.ref
+          ? {
               projectId: context.projectId,
               sessionId: context.sessionId,
               runId: "",
               files: [],
               added: 0,
               removed: 0,
-            })
-          : await this.changes.current(context, scope);
+            }
+          : scope.kind === "turn"
+            ? ((runId
+                ? await this.changes.load(context, runId)
+                : await this.changes.latest(context)) ?? {
+                projectId: context.projectId,
+                sessionId: context.sessionId,
+                runId: "",
+                files: [],
+                added: 0,
+                removed: 0,
+              })
+            : await this.changes.current(context, scope);
       const requested = input.path ?? resource.path;
       const path = review.files.some((file) => file.path === requested)
         ? requested

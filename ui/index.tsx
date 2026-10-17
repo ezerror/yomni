@@ -335,7 +335,14 @@ export default function App({
       branch: t("分支比较", "Branch comparison"),
     } as Record<string, string>
   )[data?.scope?.kind ?? "turn"];
+  const branchTarget = React.useRef<string | undefined>(undefined);
   const scope = (kind: string, ref?: string) => {
+    if (kind === "branch") {
+      ref = ref ?? branchTarget.current;
+      if (ref && !data?.git?.branches.some((item) => item.ref === ref))
+        ref = undefined;
+      branchTarget.current = ref;
+    }
     setClosed({});
     void act("scope", JSON.stringify({ kind, ref }));
   };
@@ -567,7 +574,14 @@ export default function App({
             ) : !files.length ? (
               <div className="review-empty">
                 <FileDiff />
-                <p>{t("没有文件变更", "No changed files")}</p>
+                <p>
+                  {data?.scope?.kind === "branch" && !data.scope.ref
+                    ? t(
+                        "选择目标分支以查看变更",
+                        "Choose a target branch to view changes",
+                      )
+                    : t("没有文件变更", "No changed files")}
+                </p>
               </div>
             ) : (
               displayed.map((file) => (

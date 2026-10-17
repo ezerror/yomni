@@ -7,6 +7,7 @@ export type ReviewScope = {
 export interface GitReviewOptions {
   commits: { ref: string; label: string; date?: string }[];
   currentBranch: string;
+  defaultTargetBranch?: string;
   branches: { ref: string; label: string }[];
 }
 export async function reviewOptions(
@@ -23,7 +24,7 @@ export async function reviewOptions(
       [
         "for-each-ref",
         "--count=100",
-        "--format=%(refname)%09%(refname:short)",
+        "--format=%(refname)%09%(refname:short)%09%(symref)",
         "refs/heads/",
         "refs/remotes/",
       ],
@@ -39,10 +40,18 @@ export async function reviewOptions(
       .split("\n")
       .filter(Boolean)
       .map((line) => {
-        const [ref, ...label] = line.split("\t");
-        return { ref: ref!, label: label.join("\t") };
+        const [ref, label, target] = line.trim().split("\t");
+        return { ref: ref!, label: label!, target };
       });
+  const branches = parse(refs).filter((item) => !item.target);
+  const defaultTargetBranch = parse(refs).find(
+    (item) => item.ref === "refs/remotes/origin/HEAD",
+  )?.target;
   return {
+    ...(defaultTargetBranch &&
+    branches.some((item) => item.ref === defaultTargetBranch)
+      ? { defaultTargetBranch }
+      : {}),
     commits: log
       .trim()
       .split("\n")
@@ -51,7 +60,7 @@ export async function reviewOptions(
         const [ref, label, date] = line.split("\t");
         return { ref: ref!, label: label!, date };
       }),
-    branches: parse(refs).filter((item) => !item.label.endsWith("/HEAD")),
+    branches: branches.map(({ ref, label }) => ({ ref, label })),
     currentBranch: currentBranch.trim(),
   };
 }

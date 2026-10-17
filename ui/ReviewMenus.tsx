@@ -10,11 +10,7 @@ import { GitBranchIcon as GitBranch } from "@phosphor-icons/react/dist/csr/GitBr
 
 type Translate = (cn: string, en: string) => string;
 type Scope = { kind: string; ref?: string };
-type GitOptions = {
-  commits: { ref: string; label: string; date?: string }[];
-  branches: { ref: string; label: string }[];
-  currentBranch: string;
-};
+type GitOptions = import("../src/review-scopes").GitReviewOptions;
 type ScopeProps = {
   git: GitOptions;
   scope?: Scope;
@@ -60,12 +56,7 @@ export function ReviewScopeMenu({
   items.push({
     label: t("分支", "Branches"),
     checked: scope?.kind === "branch",
-    onSelect: () =>
-      onSelect(
-        "branch",
-        git.branches.find((item) => item.label !== git.currentBranch)?.ref ??
-          git.branches[0]?.ref,
-      ),
+    onSelect: () => onSelect("branch"),
   });
   return (
     <Menu
@@ -147,6 +138,11 @@ export function ReviewOptionsMenu({
 
 export function ReviewBranchMenu({ git, scope, onSelect, t }: ScopeProps) {
   const [query, setQuery] = useState("");
+  const candidates = git.branches
+    .filter(
+      (item) => item.label !== git.currentBranch || item.ref === scope?.ref,
+    )
+    .filter((item) => item.label.toLowerCase().includes(query.toLowerCase()));
   return (
     <Menu
       popupAlign="start"
@@ -168,16 +164,16 @@ export function ReviewBranchMenu({ git, scope, onSelect, t }: ScopeProps) {
           onChange={(event) => setQuery(event.target.value)}
         />
       }
-      items={git.branches
-        .filter((item) =>
-          item.label.toLowerCase().includes(query.toLowerCase()),
-        )
-        .map((item) => ({
-          label: item.label,
-          icon: GitBranch,
-          checked: item.ref === scope?.ref,
-          onSelect: () => onSelect("branch", item.ref),
-        }))}
+      items={
+        candidates.length
+          ? candidates.map((item) => ({
+              label: item.label,
+              icon: GitBranch,
+              checked: item.ref === scope?.ref,
+              onSelect: () => onSelect("branch", item.ref),
+            }))
+          : [{ label: t("没有可选分支", "No branches found"), disabled: true }]
+      }
     />
   );
 }

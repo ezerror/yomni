@@ -298,3 +298,28 @@ it("review command returns complete historical before/after for added, edited an
     result.files.every((file) => !("before" in file) && !("after" in file)),
   ).toBe(true);
 });
+
+it("enters branch selection without comparing an empty ref and honors remote HEAD", async () => {
+  const commands = new ReviewCommands(new WorkspaceChangeReview(storage));
+  const execution = {
+    context: context(),
+    request: {},
+    commands: {},
+  } as PluginCommandExecution;
+  const pending = await commands.load({ scope: { kind: "branch" } }, execution);
+  expect(pending.scope).toEqual({ kind: "branch" });
+  expect(pending.files).toEqual([]);
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  const result = await commands.load({ scope: { kind: "branch" } }, execution);
+  expect(result.scope).toEqual({
+    kind: "branch",
+    ref: "refs/remotes/origin/main",
+  });
+  expect(
+    result.git?.branches.some((branch) => branch.ref.endsWith("/HEAD")),
+  ).toBe(false);
+  await expect(
+    commands.load({ scope: { kind: "branch", ref: "missing" } }, execution),
+  ).rejects.toThrow("Selected revision is unavailable");
+});
