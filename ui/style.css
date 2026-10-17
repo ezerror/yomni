@@ -695,7 +695,8 @@ button svg {
 }
 .review-heading {
   gap: 6px;
-  padding-inline: 8px;
+  /* Match the 2px vertical inset; the hover radius stays concentric with the shell. */
+  padding-inline: 2px 8px;
 }
 .review-app svg {
   width: 16px;
