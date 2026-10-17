@@ -65,8 +65,9 @@ const harness = await build({
   write: false,
   define: { "process.env.NODE_ENV": '"production"' },
 });
-const html =
-  '<!doctype html><meta charset="utf-8"><div id="panel" style="height:800px"></div><script type="module" src="/harness.js"></script>';
+const panelStyles = await readFile("core/apps/desktop/src/renderer/src/features/panels/panels.css", "utf8");
+const html = `<style>.mu-panel-dock-content{padding:12px;box-sizing:border-box}${panelStyles}</style>` +
+  '<!doctype html><meta charset="utf-8"><div class="mu-panel-dock-content panel-content"><div id="panel" data-host-plugin-panel="review" style="height:800px"></div></div><script type="module" src="/harness.js"></script>';
 const server = createServer((request, response) => {
   response.setHeader(
     "Content-Type",
@@ -369,6 +370,12 @@ try {
   assert.ok(Math.abs(await centerY(toolbar) - await centerY(page.locator(".review-heading"))) < 1);
   assert.ok(Math.abs(await centerY(toolbar) - await centerY(page.locator(".review-tools"))) < 1);
   await expect(page.locator(".review-heading")).toHaveCSS("height", "32px");
+  await expect(page.locator(".panel-content")).toHaveCSS("padding-top", "0px");
+  const outer = await page.locator(".panel-content").boundingBox();
+  const bar = await toolbar.boundingBox();
+  const pill = await page.locator(".review-heading").boundingBox();
+  assert.ok(Math.abs((pill.y - outer.y) - (bar.y + bar.height - pill.y - pill.height)) <= 1);
+
 
   assert.ok((await collapse.boundingBox()).x > (await heading.locator("svg").first().boundingBox()).x);
   await expect(page.locator(".cm-changeGutter")).toHaveCount(0);
