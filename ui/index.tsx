@@ -24,10 +24,8 @@ import { python } from "@codemirror/lang-python";
 import { MergeView, unifiedMergeView, diff } from "@codemirror/merge";
 import { CaretLeftIcon as ChevronLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon as ChevronRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
 import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
 import { TreeStructureIcon as FolderTree } from "@phosphor-icons/react/dist/csr/TreeStructure";
-import { ListIcon as List } from "@phosphor-icons/react/dist/csr/List";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { ArrowSquareOutIcon as SquareArrowOutUpRight } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
@@ -198,6 +196,8 @@ function Diff({
         }
         return Decoration.set(ranges, true);
       });
+    const singleSide =
+      !split && (file.status === "added" || file.status === "deleted");
     const view = split
       ? new MergeView({
           parent: host.current,
@@ -214,15 +214,22 @@ function Diff({
         })
       : new EditorView({
           parent: host.current,
-          doc: file.after ?? "",
+          doc:
+            singleSide && file.status === "deleted"
+              ? (file.before ?? "")
+              : (file.after ?? ""),
           extensions: [
             ...extensions,
-            wholeLines(false),
-            unifiedMergeView({
-              original: file.before ?? "",
-              mergeControls: false,
-              ...common,
-            }),
+            wholeLines(singleSide && file.status === "deleted"),
+            ...(singleSide
+              ? []
+              : [
+                  unifiedMergeView({
+                    original: file.before ?? "",
+                    mergeControls: false,
+                    ...common,
+                  }),
+                ]),
           ],
         });
     return () => view.destroy();
@@ -335,7 +342,11 @@ export default function App({
     file = data?.selected,
     index = files.findIndex((item) => item.path === file?.path);
   const split = mode ? mode === "split" : !narrow,
-    showTree = tree ?? !narrow;
+    showTree = files.length > 1 && (tree ?? !narrow);
+  const fileSplit = (item: FileChange) =>
+    split &&
+    (mode === "split" ||
+      (item.status !== "added" && item.status !== "deleted"));
   const scopeLabel = (
     {
       turn: t("上一轮", "Last turn"),
@@ -377,7 +388,7 @@ export default function App({
     <ReviewTheme.Provider value={snapshot?.theme?.mode ?? "light"}>
       <div
         ref={root}
-        className={`review-app${showTree ? " with-tree" : ""}`}
+        className={`review-app${showTree ? " with-tree" : ""}${data?.overview ? " review-overview" : " review-single"}`}
         data-theme={snapshot?.theme?.mode ?? "light"}
       >
         <header className="review-toolbar">
@@ -562,21 +573,24 @@ export default function App({
                 )}
               </div>
             </details>
-            <ReviewButton
-              title={
-                split
-                  ? t("切换为单列差异", "Switch to unified diff")
-                  : t("左右对照", "Side by side")
-              }
-              aria-pressed={split}
-              onClick={() => setMode(split ? "unified" : "split")}
-            >
-              {split ? (
-                <Columns2 weight={split ? "fill" : "regular"} />
-              ) : (
-                <List />
-              )}
-            </ReviewButton>
+            <label className="review-view-mode">
+              <span>{t("对比", "Diff")}</span>
+              <select
+                aria-label={t("对比模式", "Diff mode")}
+                value={mode ?? "auto"}
+                onChange={(event) =>
+                  setMode(
+                    event.target.value === "auto"
+                      ? undefined
+                      : (event.target.value as "split" | "unified"),
+                  )
+                }
+              >
+                <option value="auto">{t("自动", "Auto")}</option>
+                <option value="split">{t("并排", "Split")}</option>
+                <option value="unified">{t("统一", "Unified")}</option>
+              </select>
+            </label>
             {data?.overview && (
               <ReviewButton
                 title={
@@ -598,13 +612,15 @@ export default function App({
                 <ListCollapse />
               </ReviewButton>
             )}
-            <ReviewButton
-              title={t("文件导航", "File navigation")}
-              aria-pressed={showTree}
-              onClick={() => setTree(!showTree)}
-            >
-              <FolderTree weight={showTree ? "fill" : "regular"} />
-            </ReviewButton>
+            {files.length > 1 && (
+              <ReviewButton
+                title={t("文件导航", "File navigation")}
+                aria-pressed={showTree}
+                onClick={() => setTree(!showTree)}
+              >
+                <FolderTree weight={showTree ? "fill" : "regular"} />
+              </ReviewButton>
+            )}
             {data?.mode === "workspace" && (
               <ReviewButton
                 disabled={busy}
@@ -758,7 +774,7 @@ export default function App({
                   {!closed[file.path] && (
                     <>
                       <div className="review-columns">
-                        {split ? (
+                        {fileSplit(file) ? (
                           <>
                             <span>{t("修改前", "Before")}</span>
                             <span>{t("修改后", "After")}</span>
@@ -769,15 +785,19 @@ export default function App({
                               ? file.status === "deleted"
                                 ? t("修改前预览", "Before preview")
                                 : t("修改后预览", "After preview")
-                              : t("修改前后差异", "Changes")}
+                              : file.status === "added"
+                                ? t("新增内容", "Added content")
+                                : file.status === "deleted"
+                                  ? t("删除内容", "Deleted content")
+                                  : t("修改前后差异", "Changes")}
                           </span>
                         )}
                       </div>
                       {file.beforeImage || file.afterImage ? (
                         <div
-                          className={`review-image-preview${split ? " split" : ""}`}
+                          className={`review-image-preview${fileSplit(file) ? " split" : ""}`}
                         >
-                          {(split || file.status === "deleted") && (
+                          {(fileSplit(file) || file.status === "deleted") && (
                             <div>
                               {file.beforeImage ? (
                                 <img
@@ -789,7 +809,7 @@ export default function App({
                               )}
                             </div>
                           )}
-                          {(split || file.status !== "deleted") && (
+                          {(fileSplit(file) || file.status !== "deleted") && (
                             <div>
                               {file.afterImage ? (
                                 <img
@@ -807,11 +827,15 @@ export default function App({
                           {unavailable(file.unavailable)}
                         </p>
                       ) : preview && supportsPreview(file.path) ? (
-                        <RenderedPreview file={file} split={split} zh={zh} />
+                        <RenderedPreview
+                          file={file}
+                          split={fileSplit(file)}
+                          zh={zh}
+                        />
                       ) : (
                         <Diff
                           file={file}
-                          split={split}
+                          split={fileSplit(file)}
                           dark={snapshot.theme?.mode === "dark"}
                           words={words}
                           full={full}
@@ -823,7 +847,7 @@ export default function App({
                 </section>
               ))
             )}
-            {!!files.length && (
+            {files.length > 1 && !data?.overview && (
               <footer className="review-pagination">
                 <button
                   disabled={busy || index <= 0}

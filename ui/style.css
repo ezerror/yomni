@@ -594,8 +594,78 @@ button svg {
   }
 }
 
-.review-image-preview { display: grid; min-height: 180px; }
-.review-image-preview.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.review-image-preview > div { min-width: 0; display: grid; place-items: center; padding: 24px; overflow: auto; }
-.review-image-preview > div + div { border-left: 1px solid var(--review-line); }
-.review-image-preview img { max-width: 100%; max-height: 520px; object-fit: contain; }
+.review-image-preview {
+  display: grid;
+  min-height: 180px;
+}
+.review-image-preview.split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.review-image-preview > div {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+}
+.review-image-preview > div + div {
+  border-left: 1px solid var(--review-line);
+}
+.review-image-preview img {
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+}
+
+/* A continuous overview scroll; only the selected-file mode owns a code viewport. */
+.review-view-mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--review-muted);
+  font-size: 12px;
+}
+.review-view-mode select {
+  font: inherit;
+  color: var(--review-ink);
+  background: var(--review-page);
+  border: 1px solid var(--review-line);
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.review-overview .review-section .review-diff {
+  max-height: none;
+  overflow: visible;
+}
+.review-overview .review-diff .cm-scroller,
+.review-overview .review-diff .cm-mergeView {
+  overflow-y: visible;
+}
+.review-single .review-main {
+  overflow: hidden;
+}
+.review-single .review-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.review-single .review-section .review-diff {
+  max-height: none;
+  min-height: 0;
+}
+.review-single .review-section .review-diff > .cm-editor,
+.review-single .review-section .review-diff > .cm-mergeView {
+  height: 100%;
+  min-height: 0;
+}
+.review-toolbar {
+  padding: 7px 12px;
+}
+.review-tools {
+  gap: 6px;
+}
+.review-columns {
+  color: var(--review-muted);
+  font-size: 11px;
+}
