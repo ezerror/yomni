@@ -6,7 +6,7 @@
   "id": "pal.git",
   "name": "Change Review",
   "version": "0.1.1",
-  "description": "Review workspace file changes and Git diffs.",
+  "description": "Review file changes by turn and compare Git diffs.",
   "author": "Modera",
   "category": "development",
   "icon": "git-branch",
@@ -15,7 +15,11 @@
   "locales": {
     "zh-CN": {
       "name": "变更审查",
-      "description": "普通文件夹也支持每轮变更审查；Git 仓库额外支持版本管理。"
+      "description": "查看每轮文件变更，支持 Git 差异对比。"
+    },
+    "zh": {
+      "name": "变更审查",
+      "description": "查看每轮文件变更，支持 Git 差异对比。"
     }
   },
   "contributions": ["runChanges"],

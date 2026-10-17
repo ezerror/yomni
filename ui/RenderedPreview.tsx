@@ -1,3 +1,4 @@
+import type { Translate } from "../src/i18n";
 import React from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -9,10 +10,12 @@ function Content({
   path,
   text,
   label,
+  t,
 }: {
   path: string;
   text: string;
   label: string;
+  t: Translate;
 }) {
   if (/\.html?$/i.test(path))
     return (
@@ -33,7 +36,9 @@ function Content({
             <span className="review-preview-link">{children}</span>
           ),
           img: ({ alt }) => (
-            <span className="review-preview-image">{alt || "Image"}</span>
+            <span className="review-preview-image">
+              {alt || t("review.preview.image")}
+            </span>
           ),
         }}
       >
@@ -46,20 +51,26 @@ function Content({
 export function RenderedPreview({
   file,
   split,
-  zh,
+  t,
 }: {
   file: { path: string; before?: string; after?: string; status: string };
   split: boolean;
-  zh: boolean;
+  t: Translate;
 }) {
-  const before = zh ? "修改前预览" : "Before preview",
-    after = zh ? "修改后预览" : "After preview";
+  const before = t("review.preview.before"),
+    after = t("review.preview.after");
   return (
     <div className={`review-rendered${split ? " split" : ""}`}>
       {split && (
-        <Content path={file.path} text={file.before ?? ""} label={before} />
+        <Content
+          t={t}
+          path={file.path}
+          text={file.before ?? ""}
+          label={before}
+        />
       )}
       <Content
+        t={t}
         path={file.path}
         text={
           !split && file.status === "deleted"

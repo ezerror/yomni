@@ -1,3 +1,4 @@
+import { reviewTranslator, dictionaries } from "./i18n";
 import type { PluginRegistration } from "@pal/plugin-sdk";
 import type { ReviewCommands } from "./commands/review";
 import manifest from "../plugin.json";
@@ -18,15 +19,20 @@ export function registerReviewPanel(
     actionLimits: { maxValueChars: 8000, timeoutMs: 30000 },
     viewLimits: { maxChars: 10000000, maxValues: 120000 },
     launcher: {
-      title: "Change Review",
+      title: reviewTranslator("en")("review.title"),
       icon: "file",
-      locales: { "zh-CN": { title: "变更审查" } },
+      locales: Object.fromEntries(
+        Object.keys(dictionaries).map((locale) => [
+          locale,
+          { title: reviewTranslator(locale)("review.title") },
+        ]),
+      ),
     },
     requiredPermissions: ["fs.read", "process.spawn", "clipboard.write"],
     async render(request, context, execution) {
       if (!execution) throw new Error("Host command execution unavailable");
       return {
-        title: request.locale.startsWith("zh") ? "变更审查" : "Change Review",
+        title: reviewTranslator(request.locale)("review.title"),
         children: [],
         data: await commands.load({}, execution),
       };

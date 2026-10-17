@@ -8,7 +8,7 @@ import { CopyIcon as Copy } from "@phosphor-icons/react/dist/csr/Copy";
 import { ListIcon as ListCollapse } from "@phosphor-icons/react/dist/csr/List";
 import { GitBranchIcon as GitBranch } from "@phosphor-icons/react/dist/csr/GitBranch";
 
-type Translate = (cn: string, en: string) => string;
+import type { Translate } from "../src/i18n";
 type Scope = { kind: string; ref?: string };
 type GitOptions = import("../src/review-scopes").GitReviewOptions;
 type ScopeProps = {
@@ -16,20 +16,22 @@ type ScopeProps = {
   scope?: Scope;
   onSelect: (kind: string, ref?: string) => void;
   t: Translate;
+  locale: string;
 };
 
 export function ReviewScopeMenu({
   git,
   scope,
   label,
+  locale,
   onSelect,
   t,
 }: ScopeProps & { label: string }) {
   const names = {
-    turn: t("上一轮", "Last turn"),
-    uncommitted: t("未提交", "Uncommitted"),
-    unstaged: t("未暂存", "Unstaged"),
-    staged: t("已暂存", "Staged"),
+    turn: t("review.scope.lastTurn"),
+    uncommitted: t("review.scope.uncommitted"),
+    unstaged: t("review.scope.unstaged"),
+    staged: t("review.scope.staged"),
   };
   const items: MenuItem[] = Object.entries(names).map(([kind, label]) => ({
     label,
@@ -38,14 +40,14 @@ export function ReviewScopeMenu({
     onSelect: () => onSelect(kind),
   }));
   items.push({
-    label: t("已提交", "Commits"),
+    label: t("review.scope.commits"),
     separatorBefore: true,
     disabled: !git.commits.length,
     children: git.commits.map((item) => ({
       label: item.label,
       checked: scope?.kind === "commit" && scope.ref === item.ref,
       shortcut: item.date
-        ? new Intl.DateTimeFormat(t("zh-CN", "en"), {
+        ? new Intl.DateTimeFormat(locale, {
             month: "short",
             day: "numeric",
           }).format(new Date(item.date))
@@ -54,7 +56,7 @@ export function ReviewScopeMenu({
     })),
   });
   items.push({
-    label: t("分支", "Branches"),
+    label: t("review.scope.branches"),
     checked: scope?.kind === "branch",
     onSelect: () => onSelect("branch"),
   });
@@ -62,7 +64,7 @@ export function ReviewScopeMenu({
     <Menu
       popupAlign="start"
       className="review-scope-menu"
-      label={t("审查范围", "Review scope")}
+      label={t("review.scope.label")}
       triggerContent={
         <>
           {label}
@@ -99,13 +101,13 @@ export function ReviewOptionsMenu({
 }) {
   const items: MenuItem[] = [
     {
-      label: t("词级差异", "Word diffs"),
+      label: t("review.options.words"),
       icon: WholeWord,
       checked: words,
       onSelect: toggleWords,
     },
     {
-      label: t("忽略空白差异", "Ignore whitespace"),
+      label: t("review.options.whitespace"),
       icon: EyeOff,
       checked: whitespace,
       onSelect: toggleWhitespace,
@@ -113,7 +115,7 @@ export function ReviewOptionsMenu({
   ];
   if (showCopy)
     items.push({
-      label: t("复制补丁命令", "Copy patch command"),
+      label: t("review.options.copy"),
       icon: Copy,
       disabled: !canCopy,
       onSelect: copy,
@@ -121,15 +123,15 @@ export function ReviewOptionsMenu({
   if (collapse)
     items.push({
       label: allCollapsed
-        ? t("展开全部", "Expand all diffs")
-        : t("收起全部", "Collapse all diffs"),
+        ? t("review.options.expandAll")
+        : t("review.options.collapseAll"),
       icon: ListCollapse,
       onSelect: collapse,
     });
   return (
     <Menu
       className="review-options-menu"
-      label={t("查看选项", "View options")}
+      label={t("review.options.label")}
       triggerContent={<MoreHorizontal />}
       items={items}
     />
@@ -147,19 +149,19 @@ export function ReviewBranchMenu({ git, scope, onSelect, t }: ScopeProps) {
     <Menu
       popupAlign="start"
       className="review-branch-menu"
-      label={t("选择分支", "Choose branch")}
+      label={t("review.branch.select")}
       triggerContent={
         <>
           {git.branches.find((item) => item.ref === scope?.ref)?.label ??
-            t("选择分支", "Choose branch")}
+            t("review.branch.select")}
           <ChevronDown />
         </>
       }
       header={
         <input
           className="review-branch-search"
-          aria-label={t("搜索分支", "Search branches")}
-          placeholder={t("搜索分支", "Search branches")}
+          aria-label={t("review.branch.search")}
+          placeholder={t("review.branch.search")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -172,7 +174,14 @@ export function ReviewBranchMenu({ git, scope, onSelect, t }: ScopeProps) {
               checked: item.ref === scope?.ref,
               onSelect: () => onSelect("branch", item.ref),
             }))
-          : [{ label: t("没有可选分支", "No branches found"), disabled: true }]
+          : [
+              {
+                label: t(
+                  query ? "review.branch.noMatch" : "review.branch.empty",
+                ),
+                disabled: true,
+              },
+            ]
       }
     />
   );

@@ -1,3 +1,5 @@
+import { reviewTranslator, reviewLocale } from "../src/i18n";
+import { reviewError } from "../src/i18n/errors";
 import React, {
   useEffect,
   useRef,
@@ -105,6 +107,8 @@ function Diff({
   words,
   full,
   whitespace,
+  label,
+  unchangedLines,
 }: {
   file: FileChange;
   split: boolean;
@@ -112,6 +116,8 @@ function Diff({
   words: boolean;
   full: boolean;
   whitespace: boolean;
+  label: string;
+  unchangedLines: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -122,6 +128,7 @@ function Diff({
     const after = (file.after ?? "").replace(/\r\n?/g, "\n");
     const extensions: Extension[] = [
       EditorState.readOnly.of(true),
+      EditorState.phrases.of({ "$ unchanged lines": unchangedLines }),
       EditorView.editable.of(false),
       lineNumbers(),
       language(file.path),
@@ -216,13 +223,15 @@ function Diff({
     words,
     full,
     whitespace,
+    label,
+    unchangedLines,
   ]);
   return (
     <div
       ref={host}
       className="review-diff"
       data-status={file.status}
-      aria-label="File diff"
+      aria-label={label}
     />
   );
 }
@@ -268,8 +277,18 @@ export default function App({
       sequence.current++;
     };
   }, []);
-  const zh = snapshot?.locale.startsWith("zh") ?? true;
-  const t = (cn: string, en: string) => (zh ? cn : en);
+  const locale = reviewLocale(snapshot?.locale);
+  const t = reviewTranslator(locale);
+  const [error, setError] = useState<{
+    cause: unknown;
+    key: Parameters<typeof t>[0];
+  }>();
+  const reportError = (cause: unknown, key: Parameters<typeof t>[0]) => {
+    if (!active.current) return;
+    const error = reviewError(cause, key, t);
+    setError({ cause, key });
+    notify(error.message, "error");
+  };
   const [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
   const [panelWidth, setPanelWidth] = useState(800),
@@ -300,6 +319,7 @@ export default function App({
     });
   };
   const act = async (id: string, value?: string) => {
+    setError(undefined);
     setBusy(true);
     const request = ++sequence.current;
     try {
@@ -313,7 +333,7 @@ export default function App({
       if (active.current && request === sequence.current) setLocal(result);
     } catch (cause) {
       if (active.current && request === sequence.current)
-        notify(String(cause), "error");
+        reportError(cause, "review.error.load");
     } finally {
       if (active.current && request === sequence.current) setBusy(false);
     }
@@ -351,12 +371,12 @@ export default function App({
   }, [data?.selected?.path, data?.overview, snapshot.view]);
   const scopeLabel = (
     {
-      turn: t("上一轮", "Last turn"),
-      uncommitted: t("未提交", "Uncommitted"),
-      unstaged: t("未暂存", "Unstaged"),
-      staged: t("已暂存", "Staged"),
-      commit: t("已提交", "Commit"),
-      branch: t("分支比较", "Branch comparison"),
+      turn: t("review.scope.lastTurn"),
+      uncommitted: t("review.scope.uncommitted"),
+      unstaged: t("review.scope.unstaged"),
+      staged: t("review.scope.staged"),
+      commit: t("review.scope.commit"),
+      branch: t("review.scope.branch"),
     } as Record<string, string>
   )[data?.scope?.kind ?? "turn"];
   const branchTarget = React.useRef<string | undefined>(undefined);
@@ -372,6 +392,7 @@ export default function App({
   };
   const displayed = data?.overview ?? (file ? [file] : []);
   const copyPatch = async () => {
+    setError(undefined);
     try {
       const result = (await pal.commands.execute("pal.git.review.patch", {
         scope: data?.scope,
@@ -386,32 +407,20 @@ export default function App({
       await pal.commands.execute("clipboard.write", {
         text: `git apply <<'${marker}'\n${patch}\n${marker}`,
       });
-      notify(t("已复制补丁命令", "Patch command copied"), "success");
+      notify(t("review.copy.success"), "success");
     } catch (cause) {
-      notify(String(cause), "error");
+      reportError(cause, "review.error.copy");
     }
   };
   const unavailable = (reason: string) =>
     ({
-      binary: t(
-        "二进制文件已变更，无法显示文本差异。",
-        "Binary file changed; text diff is unavailable.",
-      ),
-      large: t(
-        "文件较大，未保存文本差异。",
-        "Large file; text diff was not stored.",
-      ),
-      symlink: t("符号链接已变更。", "Symbolic link changed."),
-      encoding: t("此文件不是 UTF-8 文本。", "This file is not UTF-8 text."),
-      budget: t(
-        "文件内容超出本轮预览预算。",
-        "File exceeds the turn preview budget.",
-      ),
-      complex: t(
-        "差异较复杂，未计算精确行数。",
-        "Complex diff; exact line counts unavailable.",
-      ),
-    })[reason] ?? t("此文件无法显示文本差异。", "Text diff unavailable.");
+      binary: t("review.unavailable.binary"),
+      large: t("review.unavailable.large"),
+      symlink: t("review.unavailable.symlink"),
+      encoding: t("review.unavailable.encoding"),
+      budget: t("review.unavailable.budget"),
+      complex: t("review.unavailable.complex"),
+    })[reason] ?? t("review.unavailable.text");
   return (
     <ReviewTheme.Provider value={snapshot?.theme?.mode ?? "light"}>
       <div
@@ -433,12 +442,13 @@ export default function App({
                 label={scopeLabel}
                 onSelect={scope}
                 t={t}
+                locale={locale}
               />
             ) : (
               <strong>
                 {data?.mode === "turn"
-                  ? t("本轮变更", "Turn changes")
-                  : t("工作区变更", "Working tree changes")}
+                  ? t("review.title.turn")
+                  : t("review.title.workspace")}
               </strong>
             )}
             <span className="review-total">
@@ -449,7 +459,7 @@ export default function App({
           <div
             className="review-tools"
             role="group"
-            aria-label={t("审查操作", "Changes controls")}
+            aria-label={t("review.toolbar.label")}
           >
             <ReviewOptionsMenu
               words={words}
@@ -478,7 +488,7 @@ export default function App({
             />
             {files.length > 1 && (
               <ReviewButton
-                title={t("定位文件", "Find file")}
+                title={t("review.toolbar.find")}
                 onClick={() => {
                   setTree(true);
                   requestAnimationFrame(() =>
@@ -492,7 +502,7 @@ export default function App({
               </ReviewButton>
             )}
             <ReviewButton
-              title={t("加载完整文件", "Load full files")}
+              title={t("review.toolbar.full")}
               aria-pressed={full}
               onClick={() => setFull(!full)}
             >
@@ -501,9 +511,9 @@ export default function App({
             <span className="review-tool-divider" aria-hidden="true" />
             <ReviewButton
               className="review-mode-button"
-              aria-label={t("对比模式", "Diff mode")}
+              aria-label={t("review.mode.label")}
               data-mode={mode ?? "auto"}
-              title={`${t("对比模式", "Diff mode")}: ${mode === undefined ? t("自动", "Auto") : mode === "split" ? t("并排", "Split") : t("统一", "Unified")}`}
+              title={`${t("review.mode.label")}: ${mode === undefined ? t("review.mode.auto") : mode === "split" ? t("review.mode.split") : t("review.mode.unified")}`}
               onClick={() =>
                 setMode(
                   mode === undefined
@@ -523,7 +533,7 @@ export default function App({
               )}
             </ReviewButton>
             <ReviewButton
-              title={t("渲染预览", "Rendered preview")}
+              title={t("review.toolbar.preview")}
               disabled={
                 !displayed.some(
                   (item) =>
@@ -538,7 +548,7 @@ export default function App({
             </ReviewButton>
             {files.length > 1 && (
               <ReviewButton
-                title={t("文件导航", "File navigation")}
+                title={t("review.toolbar.files")}
                 aria-pressed={showTree}
                 onClick={() => setTree(!showTree)}
               >
@@ -548,7 +558,7 @@ export default function App({
             {data?.mode === "workspace" && (
               <ReviewButton
                 disabled={busy}
-                title={t("刷新", "Refresh")}
+                title={t("review.toolbar.refresh")}
                 onClick={() => void act("refresh")}
               >
                 <RefreshCw className={busy ? "spin" : ""} />
@@ -565,46 +575,46 @@ export default function App({
               scope={data.scope}
               onSelect={scope}
               t={t}
+              locale={locale}
             />
           </div>
         )}
         {!!files.length && !data?.overview && (
-          <p className="review-notice">
-            {t(
-              "此差异较大，每次仅显示一个文件",
-              "This diff is large; showing one file at a time",
-            )}
-          </p>
+          <p className="review-notice">{t("review.notice.large")}</p>
         )}
-        {data?.error && (
-          <p role="alert" className="review-notice">
-            {data.error}
-          </p>
-        )}
+        {(error || data?.error) &&
+          (() => {
+            const current = error
+              ? reviewError(error.cause, error.key, t)
+              : reviewError(data!.error, "review.error.load", t);
+            return (
+              <div className="review-notice">
+                <p role="alert">{current.message}</p>
+                <details>
+                  <summary>{t("review.error.details")}</summary>
+                  <pre
+                    style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+                  >
+                    {current.details}
+                  </pre>
+                </details>
+              </div>
+            );
+          })()}
         {data?.incomplete && (
-          <p className="review-notice">
-            {t(
-              "本轮文件较多，部分内容未保存；统计仅包含已记录的文件。",
-              "Some changes were not recorded; totals cover recorded files only.",
-            )}
-          </p>
+          <p className="review-notice">{t("review.notice.incomplete")}</p>
         )}
         <div className="review-layout">
           <main className="review-main" aria-busy={busy}>
             {!snapshot ? (
-              <p className="review-empty">
-                {t("正在加载变更…", "Loading changes…")}
-              </p>
+              <p className="review-empty">{t("review.state.loading")}</p>
             ) : !files.length ? (
               <div className="review-empty">
                 <FileDiff />
                 <p>
                   {data?.scope?.kind === "branch" && !data.scope.ref
-                    ? t(
-                        "选择目标分支以查看变更",
-                        "Choose a target branch to view changes",
-                      )
-                    : t("没有文件变更", "No changed files")}
+                    ? t("review.branch.prompt")
+                    : t("review.state.empty")}
                 </p>
               </div>
             ) : (
@@ -640,7 +650,11 @@ export default function App({
                     {data?.overview && (
                       <ReviewButton
                         className="review-file-collapse"
-                        title={t("展开 / 收起", "Expand / collapse")}
+                        title={t(
+                          closed[file.path]
+                            ? "review.file.expand"
+                            : "review.file.collapse",
+                        )}
                         aria-expanded={!closed[file.path]}
                         onClick={() =>
                           setClosed((previous) => ({
@@ -664,18 +678,12 @@ export default function App({
                     </span>
                     {file.status !== "deleted" && canOpenFile && (
                       <ReviewButton
-                        title={t("打开文件", "Open file")}
+                        title={t("review.file.open")}
                         onClick={() => {
                           void pal.commands
                             .execute("files.open", { path: file.path })
-                            .catch(() =>
-                              notify(
-                                t(
-                                  "无法打开文件，请检查文件查看器是否可用。",
-                                  "Could not open file. Check that a file viewer is available.",
-                                ),
-                                "error",
-                              ),
+                            .catch((cause) =>
+                              reportError(cause, "review.error.open"),
                             );
                         }}
                       >
@@ -694,10 +702,10 @@ export default function App({
                               {file.beforeImage ? (
                                 <img
                                   src={file.beforeImage}
-                                  alt={t("修改前", "Before")}
+                                  alt={t("review.file.before")}
                                 />
                               ) : (
-                                <span>{t("无图片", "No image")}</span>
+                                <span>{t("review.file.noImage")}</span>
                               )}
                             </div>
                           )}
@@ -706,10 +714,10 @@ export default function App({
                               {file.afterImage ? (
                                 <img
                                   src={file.afterImage}
-                                  alt={t("修改后", "After")}
+                                  alt={t("review.file.after")}
                                 />
                               ) : (
-                                <span>{t("无图片", "No image")}</span>
+                                <span>{t("review.file.noImage")}</span>
                               )}
                             </div>
                           )}
@@ -722,10 +730,12 @@ export default function App({
                         <RenderedPreview
                           file={file}
                           split={fileSplit(file)}
-                          zh={zh}
+                          t={t}
                         />
                       ) : (
                         <Diff
+                          label={t("review.file.diff")}
+                          unchangedLines={t("review.diff.unchanged")}
                           file={file}
                           split={fileSplit(file)}
                           dark={snapshot.theme?.mode === "dark"}
@@ -746,7 +756,7 @@ export default function App({
                   onClick={() => void act("file", files[index - 1]!.path)}
                 >
                   <ChevronLeft />
-                  {t("上一个文件", "Previous file")}
+                  {t("review.file.previous")}
                 </button>
                 <span>
                   {index + 1} / {files.length}
@@ -755,7 +765,7 @@ export default function App({
                   disabled={busy || index >= files.length - 1}
                   onClick={() => void act("file", files[index + 1]!.path)}
                 >
-                  {t("下一个文件", "Next file")}
+                  {t("review.file.next")}
                   <ChevronRight />
                 </button>
               </footer>
@@ -767,13 +777,13 @@ export default function App({
                 width={effectiveNavigationWidth}
                 maxWidth={() => (root.current?.clientWidth ?? 800) * 0.5}
                 onResize={setNavigationWidth}
-                label={t("调整文件导航宽度", "Resize file navigation")}
+                label={t("review.files.resize")}
               />
               <label className="review-search">
                 <Search />
                 <input
-                  aria-label={t("筛选变更文件", "Filter changed files")}
-                  placeholder={t("筛选文件…", "Filter files…")}
+                  aria-label={t("review.files.filterLabel")}
+                  placeholder={t("review.files.filter")}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
@@ -783,7 +793,7 @@ export default function App({
                   item.path.toLowerCase().includes(query.toLowerCase()),
                 )}
                 selected={file?.path}
-                label={t("变更文件", "Changed files")}
+                label={t("review.files.label")}
                 onSelect={(path) => {
                   if (!busy) void act("file", path);
                 }}
