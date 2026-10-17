@@ -8,7 +8,9 @@ export const FilePane = React.memo(function FilePane({
   visible,
   dark,
   update,
+  onOpenLink,
 }: {
+  onOpenLink(path: string, href: string): void;
   tab: FileTab;
   visible: boolean;
   dark: boolean;
@@ -50,7 +52,30 @@ export const FilePane = React.memo(function FilePane({
           </div>
           {tab.preview && (
             <article className="markdown">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  a: ({ href, children, ...props }) => (
+                    <a
+                      {...props}
+                      href={href}
+                      onClick={(event) => {
+                        if (
+                          !href ||
+                          href.startsWith("#") ||
+                          /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)
+                        )
+                          return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onOpenLink(tab.file.path, href);
+                      }}
+                    >
+                      {children}
+                    </a>
+                  ),
+                }}
+              >
                 {tab.content}
               </ReactMarkdown>
             </article>

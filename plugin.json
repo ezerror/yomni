@@ -232,6 +232,33 @@
             "properties": {},
             "additionalProperties": false
           }
+        },
+        {
+          "id": "pal.file-manager.follow-link",
+          "title": "Open linked file",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "href": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "multiple": {
+                "type": "boolean"
+              }
+            },
+            "required": ["path", "href", "multiple"],
+            "additionalProperties": false
+          }
         }
       ],
       "slots": [
@@ -292,6 +319,10 @@
         {
           "id": "process.release",
           "reason": "按需查询 Git 文件状态，进程随请求回收"
+        },
+        {
+          "id": "files.open",
+          "reason": "Markdown 本地链接交给默认文件打开提供者"
         }
       ]
     }

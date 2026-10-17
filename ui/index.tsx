@@ -5,7 +5,7 @@ import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
 import { operationErrorDetail } from "@pal/contracts";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip, UiProvider } from "@pal/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FilePane } from "./FilePane";
 import { useFileTabs } from "./state/use-file-tabs";
@@ -210,6 +210,46 @@ export default function App({
       ++readSequence.current;
     };
   }, [active]);
+  const openLinkedFile = useCallback(
+    async (path: string, href: string) => {
+      if (!activeBinding.current) return;
+      const revision = bindingRevision.current;
+      const sequence = ++readSequence.current;
+      try {
+        if (!(await api.commands.isAvailable("files.open")))
+          throw new Error(
+            zh ? "没有可用的文件打开方式" : "No file opener available",
+          );
+        if (!activeBinding.current || revision !== bindingRevision.current)
+          return;
+        const response = await api.commands.execute<{ result?: Result }>(
+          "pal.file-manager.follow-link",
+          { path, href, multiple },
+        );
+        if (
+          !activeBinding.current ||
+          revision !== bindingRevision.current ||
+          sequence !== readSequence.current
+        )
+          return;
+        if (response?.result?.type === "file") {
+          const opened = response.result;
+          tabs.update((s) => openTab(s, opened, true, isMarkdown(opened.path)));
+        }
+      } catch (error) {
+        if (activeBinding.current && revision === bindingRevision.current)
+          void api.toast
+            .show({
+              text:
+                (zh ? "无法打开链接：" : "Unable to open link: ") +
+                operationErrorDetail(error),
+              level: "error",
+            })
+            .catch(() => {});
+      }
+    },
+    [api, multiple, zh, tabs.update],
+  );
   const beginTreeDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (
       event.button !== 0 ||
@@ -1064,6 +1104,7 @@ export default function App({
                 visible={tab.file.path === file?.path}
                 dark={snapshot?.theme?.mode === "dark"}
                 update={tabs.update}
+                onOpenLink={openLinkedFile}
               />
             ))}
           </div>

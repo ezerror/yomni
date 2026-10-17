@@ -458,6 +458,7 @@ async function executeFileCommand(
   id: string,
   input: Record<string, unknown>,
   execution: PluginCommandExecution,
+  openPanel?: (path: string, context: ToolContext) => Promise<void>,
 ): Promise<{ root: string; result?: Result }> {
   return withFileCommands(execution, async () => {
     const { context, request } = execution;
@@ -479,6 +480,36 @@ async function executeFileCommand(
       ).includes(id)
     )
       throw new Error("项目外文件仅支持只读预览");
+    if (id === "follow-link") {
+      const source = await existing(root, input.path);
+      const href = decodeURIComponent(
+        text(input.href, "href").split(/[?#]/, 1)[0]!,
+      );
+      if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || /^[\\/]/.test(href))
+        throw new Error("Invalid local file link");
+      const candidate = resolve(
+        dirname(source.target),
+        href.replace(/\\/g, "/"),
+      );
+      if (!inside(root, candidate)) throw new Error("路径超出项目范围");
+      const linked = await existing(root, relative(root, candidate));
+      if (!(await stat(linked.target)).isFile())
+        throw new Error("链接目标不是文件");
+      const outcome = (await execution.commands.execute("files.open", {
+        path: linked.target,
+      })) as { opened?: boolean; fileManagerTarget?: string } | undefined;
+      context.signal.throwIfAborted();
+      // Only our selected provider returns this hand-off. Other providers own navigation.
+      if (outcome?.fileManagerTarget === linked.target) {
+        if (input.multiple === true)
+          return { root, result: await read(root, linked.rel) };
+        if (!openPanel) throw new Error("Panel navigation unavailable");
+        await openPanel(linked.target, context);
+        return { root };
+      }
+      if (!outcome?.opened) throw new Error("文件未打开");
+      return { root };
+    }
     if (id === "git-status")
       return {
         root,
@@ -595,6 +626,13 @@ const plugin = definePlugin((pal) => {
           execution.context.signal.throwIfAborted();
           if (!pal.context.panels)
             throw new Error("Panel navigation unavailable");
+          // A request from our own panel can keep its editor and draft state.
+          // The caller decides internal vs host tab after default-provider selection.
+          if (execution.request.id === "pal.file-manager.panel")
+            return {
+              opened: false,
+              fileManagerTarget: (input as { path: string }).path,
+            };
           await pal.context.panels.open(
             "pal.file-manager.panel",
             JSON.stringify({ path: (input as { path: string }).path }),
@@ -606,6 +644,15 @@ const plugin = definePlugin((pal) => {
           name,
           input as Record<string, unknown>,
           execution,
+          async (path, context) => {
+            if (!pal.context.panels)
+              throw new Error("Panel navigation unavailable");
+            await pal.context.panels.open(
+              "pal.file-manager.panel",
+              JSON.stringify({ path }),
+              context,
+            );
+          },
         );
       },
     });
@@ -614,9 +661,12 @@ const plugin = definePlugin((pal) => {
     id: "pal.file-manager.panel",
     slot: "ui.panel",
     scope: "project",
-    commands: ids
-      .filter((name) => name !== "reveal")
-      .map((name) => `pal.file-manager.${name}`),
+    commands: [
+      ...ids
+        .filter((name) => name !== "reveal")
+        .map((name) => `pal.file-manager.${name}`),
+      "files.open",
+    ],
     actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
     accepts: "file",
     hostRenderer: "manager",
