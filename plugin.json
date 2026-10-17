@@ -155,6 +155,12 @@
           "id": "clipboard.write",
           "reason": "按用户点击将当前文件的 git apply 命令复制到剪贴板，不读取剪贴板"
         }
+      ],
+      "host": [
+        {
+          "id": "pal.toast",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        }
       ]
     }
   }

@@ -248,7 +248,6 @@ export default function App({
 }) {
   const [local, setLocal] = useState<Data>();
   const data = local ?? (snapshot.view.data as Data | undefined);
-  const error = undefined;
   const active = useRef(true);
   const sequence = useRef(0);
   useEffect(() => {
@@ -261,7 +260,6 @@ export default function App({
   const zh = snapshot?.locale.startsWith("zh") ?? true;
   const t = (cn: string, en: string) => (zh ? cn : en);
   const [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState(""),
     [query, setQuery] = useState("");
   const [narrow, setNarrow] = useState(false),
     [tree, setTree] = useState<boolean>(),
@@ -308,9 +306,14 @@ export default function App({
     observer.observe(root.current);
     return () => observer.disconnect();
   }, []);
+  const notify = (text: string, level: "success" | "error") => {
+    if (!active.current) return;
+    void pal.toast.show({ text, level }).catch((cause) => {
+      console.warn("Review toast unavailable", cause);
+    });
+  };
   const act = async (id: string, value?: string) => {
     setBusy(true);
-    setNotice("");
     const request = ++sequence.current;
     try {
       const result = (await pal.commands.execute("pal.git.review.load", {
@@ -323,7 +326,7 @@ export default function App({
       if (active.current && request === sequence.current) setLocal(result);
     } catch (cause) {
       if (active.current && request === sequence.current)
-        setNotice(String(cause));
+        notify(String(cause), "error");
     } finally {
       if (active.current && request === sequence.current) setBusy(false);
     }
@@ -541,14 +544,15 @@ export default function App({
                         await pal.commands.execute("clipboard.write", {
                           text: `git apply <<'${marker}'\n${patch}\n${marker}`,
                         });
-                        setNotice(
+                        notify(
                           t(
                             "已复制当前文件的 git apply 命令",
                             "Copied git apply command for the current file",
                           ),
+                          "success",
                         );
                       } catch (cause) {
-                        setNotice(String(cause));
+                        notify(String(cause), "error");
                       }
                     }}
                   >
@@ -666,9 +670,9 @@ export default function App({
             )}
           </p>
         )}
-        {(notice || error || data?.error) && (
+        {data?.error && (
           <p role="alert" className="review-notice">
-            {notice || error || data?.error}
+            {data.error}
           </p>
         )}
         {data?.incomplete && (
@@ -744,7 +748,7 @@ export default function App({
                         onClick={() => {
                           void pal
                             .openFile(file.path)
-                            .catch((cause) => setNotice(String(cause)));
+                            .catch((cause) => notify(String(cause), "error"));
                         }}
                       >
                         <SquareArrowOutUpRight />
