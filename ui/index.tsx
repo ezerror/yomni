@@ -590,7 +590,20 @@ export default function App({
                   className="review-section"
                   data-file={file.path}
                 >
-                  <header className="review-file-heading">
+                  <header
+                    className={`review-file-heading${data?.overview ? " collapsible" : ""}`}
+                    onClick={(event) => {
+                      if (
+                        !data?.overview ||
+                        (event.target as Element).closest("button")
+                      )
+                        return;
+                      setClosed((previous) => ({
+                        ...previous,
+                        [file.path]: !previous[file.path],
+                      }));
+                    }}
+                  >
                     <FileTypeIcon path={file.path} />
                     <span>
                       <span className="review-path-directory">
@@ -606,10 +619,10 @@ export default function App({
                         title={t("展开 / 收起", "Expand / collapse")}
                         aria-expanded={!closed[file.path]}
                         onClick={() =>
-                          setClosed({
-                            ...closed,
-                            [file.path]: !closed[file.path],
-                          })
+                          setClosed((previous) => ({
+                            ...previous,
+                            [file.path]: !previous[file.path],
+                          }))
                         }
                       >
                         <ChevronDown

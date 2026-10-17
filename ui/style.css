@@ -817,3 +817,11 @@ button svg {
 .review-app[data-theme="dark"] {
   color-scheme: dark;
 }
+
+.review-file-heading.collapsible {
+  cursor: pointer;
+}
+.review-file-heading .review-file-collapse:hover,
+.review-file-heading .review-file-collapse:active {
+  background: transparent;
+}
