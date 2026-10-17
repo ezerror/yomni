@@ -109,7 +109,7 @@ html.notification-overlay-document #root {
   padding: 0 12px 12px;
   overflow: auto;
   min-height: 0;
-  scrollbar-width: thin;
+
 }
 .notification-center-list > .mu-notification-card {
   flex: none;

@@ -784,16 +784,7 @@ body:has(.native-workbench) {
   background: var(--button-primary) !important;
   color: #fff;
 }
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--mu-muted) 52%, transparent);
-  background-clip: padding-box;
-}
+
 @keyframes blink {
   50% {
     opacity: 0;
@@ -880,10 +871,7 @@ body:has(.native-workbench) {
 :root[data-theme="dark"] .markdown-table-scroll tbody tr:hover td {
   background: var(--surface-hover);
 }
-:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--mu-muted) 52%, transparent);
-  background-clip: padding-box;
-}
+
 
 :root[data-theme="dark"] .new-button:hover {
   background: var(--accent-soft);

@@ -504,15 +504,8 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: 8px 8px 4px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--mu-line) transparent;
-}
-.attachment-list::-webkit-scrollbar {
-  height: 5px;
-}
-.attachment-list::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--mu-line);
+
+
 }
 .attachment-chip {
   display: inline-flex;

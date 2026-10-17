@@ -65,8 +65,16 @@ const harness = await build({
   write: false,
   define: { "process.env.NODE_ENV": '"production"' },
 });
-const panelStyles = await readFile("core/apps/desktop/src/renderer/src/features/panels/panels.css", "utf8");
-const html = `<style>.mu-panel-dock-content{padding:12px;box-sizing:border-box}${panelStyles}</style>` +
+const panelStyles = await readFile(
+  "core/apps/desktop/src/renderer/src/features/panels/panels.css",
+  "utf8",
+);
+const scrollbarStyles = await readFile(
+  "../modera-ui/src/scroll-area.css",
+  "utf8",
+);
+const html =
+  `<style>${scrollbarStyles}.mu-panel-dock-content{padding:12px;box-sizing:border-box}${panelStyles}</style>` +
   '<!doctype html><meta charset="utf-8"><div class="mu-panel-dock-content panel-content"><div id="panel" data-host-plugin-panel="review" style="height:800px"></div></div><script type="module" src="/harness.js"></script>';
 const server = createServer((request, response) => {
   response.setHeader(
@@ -107,6 +115,55 @@ try {
     false,
     "Do not mask missing imports with a global React",
   );
+  // The public default applies to plain scroll containers, not only ScrollArea.
+  await page.evaluate(() => {
+    const area = document.createElement("div");
+    area.id = "public-scroll-check";
+    area.className = "mu-scroll-area";
+    area.style.cssText =
+      "position:fixed;left:0;top:0;width:100px;height:100px;background:white;z-index:999";
+    area.innerHTML = '<div style="height:1000px;width:1000px">Content</div>';
+    document.body.append(area);
+  });
+  const publicScroll = page.locator("#public-scroll-check");
+  await page.mouse.move(500, 500);
+  const scrollStyle = (locator, pseudo, key) =>
+    locator.evaluate(
+      (node, { pseudo, key }) => getComputedStyle(node, pseudo)[key],
+      { pseudo, key },
+    );
+  assert.equal(
+    await scrollStyle(publicScroll, "::-webkit-scrollbar", "width"),
+    "4px",
+  );
+  assert.equal(
+    await scrollStyle(
+      publicScroll,
+      "::-webkit-scrollbar-thumb",
+      "backgroundColor",
+    ),
+    "rgba(0, 0, 0, 0)",
+  );
+  await publicScroll.hover();
+  assert.notEqual(
+    await scrollStyle(
+      publicScroll,
+      "::-webkit-scrollbar-thumb",
+      "backgroundColor",
+    ),
+    "rgba(0, 0, 0, 0)",
+  );
+  assert.equal(
+    await scrollStyle(publicScroll, "::-webkit-scrollbar-button", "display"),
+    "none",
+  );
+  await publicScroll.evaluate((node) => {
+    node.scrollTop = 500;
+    node.scrollLeft = 300;
+  });
+  assert.equal(await publicScroll.evaluate((node) => node.scrollTop), 500);
+  assert.equal(await publicScroll.evaluate((node) => node.scrollLeft), 300);
+  await publicScroll.evaluate((node) => node.remove());
   const diffMode = page.getByRole("button", { name: "对比模式", exact: true });
   const chooseMode = async (mode) => {
     for (
@@ -305,22 +362,42 @@ try {
     });
   }
   // Windows working-tree files retain CRLF; diff positions must use editor coordinates.
-  const windowsFile = {path:"windows.js",status:"modified",before:"const old = 1;\r\n".repeat(30),after:"const next = 2;\r\n".repeat(35),added:35,removed:30};
-  await page.evaluate(file => {
-    const git = {commits:[],branches:[],currentBranch:"main"};
-    window.scopeResult={mode:"workspace",scope:{kind:"uncommitted"},git,files:[file],overview:[file],selected:file,added:35,removed:30};
-    window.mountReview({...window.scopeResult,scope:{kind:"turn"}});
+  const windowsFile = {
+    path: "windows.js",
+    status: "modified",
+    before: "const old = 1;\r\n".repeat(30),
+    after: "const next = 2;\r\n".repeat(35),
+    added: 35,
+    removed: 30,
+  };
+  await page.evaluate((file) => {
+    const git = { commits: [], branches: [], currentBranch: "main" };
+    window.scopeResult = {
+      mode: "workspace",
+      scope: { kind: "uncommitted" },
+      git,
+      files: [file],
+      overview: [file],
+      selected: file,
+      added: 35,
+      removed: 30,
+    };
+    window.mountReview({ ...window.scopeResult, scope: { kind: "turn" } });
   }, windowsFile);
   await page.locator(".review-heading summary").first().click();
-  await page.getByRole("button",{name:"未提交",exact:true}).click();
-  await expect(page.locator(".review-heading summary").first()).toContainText("未提交");
+  await page.getByRole("button", { name: "未提交", exact: true }).click();
+  await expect(page.locator(".review-heading summary").first()).toContainText(
+    "未提交",
+  );
   await expect(page.locator(".cm-mergeView")).toBeVisible();
-  await expect(page.locator(".cm-merge-b .cm-content")).toContainText("const next = 2;");
-  await page.getByRole("button",{name:"对比模式",exact:true}).click();
+  await expect(page.locator(".cm-merge-b .cm-content")).toContainText(
+    "const next = 2;",
+  );
+  await page.getByRole("button", { name: "对比模式", exact: true }).click();
   await expect(page.locator(".cm-mergeView")).toHaveCount(0);
   await expect(page.locator(".cm-content")).toContainText("const next = 2;");
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
-  await page.evaluate(() => window.scopeResult=undefined);
+  await page.evaluate(() => (window.scopeResult = undefined));
   const many = ["first.js", "second.js"].map((path) => ({
     path,
     status: "modified",
@@ -339,6 +416,31 @@ try {
     selected: many[0],
   });
   await expect(page.locator(".review-files")).toBeVisible();
+  assert.equal(
+    await scrollStyle(
+      page.locator(".review-main"),
+      "::-webkit-scrollbar",
+      "width",
+    ),
+    "4px",
+  );
+  assert.equal(
+    await scrollStyle(
+      page.locator(".review-files"),
+      "::-webkit-scrollbar",
+      "width",
+    ),
+    "4px",
+  );
+  assert.equal(
+    await scrollStyle(
+      page.locator(".cm-scroller").first(),
+      "::-webkit-scrollbar",
+      "height",
+    ),
+    "4px",
+  );
+
   await expect(page.locator(".review-pagination")).toHaveCount(0);
   await expect(page.locator(".review-section")).toHaveCount(2);
   await expect(page.locator(".review-section .review-diff").first()).toHaveCSS(
@@ -364,22 +466,46 @@ try {
   await heading.hover();
   await collapse.click();
   await page.mouse.move(0, 0);
-  const centerY = async (locator) => { const box = await locator.boundingBox(); return box.y + box.height / 2; };
-  assert.ok(Math.abs(await centerY(heading.locator("svg").first()) - await centerY(collapse)) < 1);
+  const centerY = async (locator) => {
+    const box = await locator.boundingBox();
+    return box.y + box.height / 2;
+  };
+  assert.ok(
+    Math.abs(
+      (await centerY(heading.locator("svg").first())) -
+        (await centerY(collapse)),
+    ) < 1,
+  );
   const toolbar = page.locator(".review-toolbar");
-  assert.ok(Math.abs(await centerY(toolbar) - await centerY(page.locator(".review-heading"))) < 1);
-  assert.ok(Math.abs(await centerY(toolbar) - await centerY(page.locator(".review-tools"))) < 1);
+  assert.ok(
+    Math.abs(
+      (await centerY(toolbar)) -
+        (await centerY(page.locator(".review-heading"))),
+    ) < 1,
+  );
+  assert.ok(
+    Math.abs(
+      (await centerY(toolbar)) - (await centerY(page.locator(".review-tools"))),
+    ) < 1,
+  );
   await expect(page.locator(".review-heading")).toHaveCSS("height", "32px");
   await expect(page.locator(".panel-content")).toHaveCSS("padding-top", "0px");
   const outer = await page.locator(".panel-content").boundingBox();
   const bar = await toolbar.boundingBox();
   const pill = await page.locator(".review-heading").boundingBox();
-  assert.ok(Math.abs((pill.y - outer.y) - (bar.y + bar.height - pill.y - pill.height)) <= 1);
+  assert.ok(
+    Math.abs(pill.y - outer.y - (bar.y + bar.height - pill.y - pill.height)) <=
+      1,
+  );
 
-
-  assert.ok((await collapse.boundingBox()).x > (await heading.locator("svg").first().boundingBox()).x);
+  assert.ok(
+    (await collapse.boundingBox()).x >
+      (await heading.locator("svg").first().boundingBox()).x,
+  );
   await expect(page.locator(".cm-changeGutter")).toHaveCount(0);
-  await expect(page.locator(".review-files .mu-file-nav-spacer").first()).toBeHidden();
+  await expect(
+    page.locator(".review-files .mu-file-nav-spacer").first(),
+  ).toBeHidden();
   // Opening a summary file in an already mounted overview must expand and align it.
   const target = page.locator('.review-section[data-file="second.js"]');
   await target
@@ -448,15 +574,13 @@ try {
     selected: copyFile,
   });
   await page.getByLabel("查看选项", { exact: true }).click();
-  await page
-    .getByRole("button", { name: "复制补丁命令", exact: true })
-    .click();
+  await page.getByRole("button", { name: "复制补丁命令", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
     .toEqual([{ text: "已复制补丁命令", level: "success" }]);
-  await expect(
-    page.getByText("已复制补丁命令", { exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByText("已复制补丁命令", { exact: true })).toHaveCount(
+    0,
+  );
   assert.deepEqual(await page.evaluate(() => window.clipboardWrites), [
     await page.evaluate(
       () => `git apply <<'PAL_PATCH'\n${window.patchText}\nPAL_PATCH`,
@@ -465,9 +589,7 @@ try {
   await page.evaluate(() => {
     window.failCommand = "clipboard.write";
   });
-  await page
-    .getByRole("button", { name: "复制补丁命令", exact: true })
-    .click();
+  await page.getByRole("button", { name: "复制补丁命令", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.toasts.at(-1)))
     .toEqual({ text: "Error: Operation failed", level: "error" });
@@ -484,9 +606,7 @@ try {
     window.failCommand = "";
     window.failOpen = true;
   });
-  await page
-    .getByRole("button", { name: "打开文件", exact: true })
-    .click();
+  await page.getByRole("button", { name: "打开文件", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
     .toEqual([{ text: "Error: Open failed", level: "error" }]);
@@ -496,9 +616,7 @@ try {
     window.holdCopy = true;
   });
   await page.getByLabel("查看选项", { exact: true }).click();
-  await page
-    .getByRole("button", { name: "复制补丁命令", exact: true })
-    .click();
+  await page.getByRole("button", { name: "复制补丁命令", exact: true }).click();
   await page.waitForFunction(() => typeof window.finishCopy === "function");
   await page.evaluate((data) => window.mountReview(data), empty);
   await expect(page.getByText("没有文件变更", { exact: true })).toBeVisible();

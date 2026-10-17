@@ -98,89 +98,11 @@
   overflow-y: auto;
   border-radius: 7px;
 }
-.mu-chat-app
-  .app-sidebar
-  :is(.app-sidebar-work-scroll, .app-sidebar-workbenches) {
-  --sidebar-scrollbar-thumb: color-mix(in srgb, var(--mu-ink) 12%, transparent);
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+.mu-chat-app .app-sidebar :is(.app-sidebar-work-scroll, .app-sidebar-workbenches) {
   scrollbar-gutter: stable;
   margin-right: -10px;
-  /* Extend the gutter to the edge while preserving the existing row width. */
+  /* Sidebar layout only; scrollbar appearance comes from the shared UI sheet. */
   padding-right: 14px;
-}
-:root[data-theme="dark"]
-  .mu-chat-app
-  .app-sidebar
-  :is(.app-sidebar-work-scroll, .app-sidebar-workbenches) {
-  --sidebar-scrollbar-thumb: color-mix(in srgb, var(--mu-ink) 16%, transparent);
-}
-.mu-chat-app
-  .app-sidebar
-  :is(.app-sidebar-work-scroll, .app-sidebar-workbenches):is(
-    :hover,
-    :focus-within
-  ) {
-  scrollbar-color: var(--sidebar-scrollbar-thumb) transparent;
-}
-@supports selector(::-webkit-scrollbar) {
-  .mu-chat-app
-    .app-sidebar
-    :is(.app-sidebar-work-scroll, .app-sidebar-workbenches),
-  .mu-chat-app
-    .app-sidebar
-    :is(.app-sidebar-work-scroll, .app-sidebar-workbenches):is(
-      :hover,
-      :focus-within
-    ) {
-    /* Chromium's native thin scrollbar ignores the WebKit styling below. */
-    scrollbar-width: auto;
-    scrollbar-color: auto;
-  }
-}
-.mu-chat-app
-  .app-sidebar
-  :is(.app-sidebar-work-scroll, .app-sidebar-workbenches)::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-}
-.mu-chat-app
-  .app-sidebar
-  :is(
-    .app-sidebar-work-scroll,
-    .app-sidebar-workbenches
-  )::-webkit-scrollbar-thumb {
-  min-height: 24px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  background-clip: border-box;
-}
-.mu-chat-app
-  .app-sidebar
-  :is(.app-sidebar-work-scroll, .app-sidebar-workbenches):is(
-    :hover,
-    :focus-within
-  )::-webkit-scrollbar-thumb {
-  background: var(--sidebar-scrollbar-thumb);
-}
-.mu-chat-app
-  .app-sidebar
-  :is(
-    .app-sidebar-work-scroll,
-    .app-sidebar-workbenches
-  )::-webkit-scrollbar-track {
-  background: transparent;
-}
-.mu-chat-app
-  .app-sidebar
-  :is(
-    .app-sidebar-work-scroll,
-    .app-sidebar-workbenches
-  )::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
 }
 .workbench-entry-menu {
   position: relative;

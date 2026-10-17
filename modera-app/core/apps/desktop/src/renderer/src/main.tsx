@@ -6,6 +6,7 @@ import { App } from "./app/App";
 import { CloseApplicationDialog } from "./app/CloseApplicationDialog";
 import "./i18n";
 import "./styles.css";
+import "@modera/ui/scroll-area.css";
 import { WindowTitlebar } from "./app/WindowTitlebar";
 import { initializeTheme } from "./app/theme";
 import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";

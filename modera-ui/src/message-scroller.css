@@ -1,5 +1,5 @@
 .mu-message-scroller{position:relative;min-height:0;min-width:0;height:100%;isolation:isolate}
-.mu-message-scroller-viewport{height:100%;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;outline:none;scrollbar-width:thin}
+.mu-message-scroller-viewport{height:100%;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;outline:none;}
 .mu-message-scroller-content{min-height:100%}
 .mu-message-scroller-bottom{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1px solid var(--mu-line);border-radius:999px;background:var(--mu-card);color:var(--mu-ink);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #0002}
 .mu-message-scroller-bottom:hover{background:var(--mu-hover,var(--mu-card))}

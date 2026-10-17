@@ -1,3 +1,4 @@
+import scrollbarCss from "@modera/ui/scroll-area.css?inline";
 import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
 import { createSlotsApi } from "@modera/plugin-sdk/slots";
@@ -285,11 +286,14 @@ function HostPanelInstance({
     >
       {root &&
         createPortal(
-          React.createElement(entry.renderer, {
-            api: entry.api,
-            snapshot,
-            active,
-          }),
+          <>
+            <style>{scrollbarCss}</style>
+            {React.createElement(entry.renderer, {
+              api: entry.api,
+              snapshot,
+              active,
+            })}
+          </>,
           root,
         )}
     </div>

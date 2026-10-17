@@ -56,6 +56,11 @@
     "./provider": {
       "types": "./dist/provider.d.ts",
       "import": "./dist/provider.js"
+    },
+    "./scroll-area.css": "./dist/scroll-area.css",
+    "./scroll-area": {
+      "types": "./dist/scroll-area.d.ts",
+      "import": "./dist/scroll-area.js"
     }
   },
   "scripts": {
