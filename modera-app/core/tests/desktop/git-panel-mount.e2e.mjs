@@ -44,7 +44,7 @@ const harness = await build({
         for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--mu-"+key,value);
         if(fresh) sequence++;root.render(
         React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
-          snapshot: {locale:"zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
+          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
           commands:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
@@ -191,7 +191,7 @@ try {
       empty,
       mode,
     });
-    await expect(page.getByText("没有文件变更", { exact: true })).toBeVisible();
+    await expect(page.getByText("暂无变更", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "刷新", exact: true }),
     ).toBeVisible();
@@ -367,7 +367,7 @@ try {
     for (const path of ["app.js", "README.md", "styles.css"])
       await page
         .locator(`.review-section[data-file="${path}"]`)
-        .getByRole("button", { name: "展开 / 收起", exact: true })
+        .getByRole("button", { name: /^(展开|折叠)$/, exact: true })
         .click();
     await expect(page.locator(".review-columns")).toHaveCount(0);
     await page.screenshot({
@@ -434,7 +434,7 @@ try {
     idleScopeBackground,
   );
   await scopeTrigger.click();
-  await page.getByRole("menuitem", { name: "已提交", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "提交", exact: true }).hover();
   await expect(
     page.getByRole("menuitem", { name: /Update docs/ }),
   ).toBeVisible();
@@ -473,7 +473,7 @@ try {
     window.mountReview(window.scopeResult);
   });
   const branchTrigger = page.getByRole("button", {
-    name: "选择分支",
+    name: "选择目标分支",
     exact: true,
   });
   await branchTrigger.click();
@@ -675,7 +675,7 @@ try {
   // Opening a summary file in an already mounted overview must expand and align it.
   const target = page.locator('.review-section[data-file="second.js"]');
   await target
-    .getByRole("button", { name: "展开 / 收起", exact: true })
+    .getByRole("button", { name: /^(展开|折叠)$/, exact: true })
     .click();
   await page.evaluate((data) => window.updateReview(data), {
     ...empty,
@@ -684,7 +684,7 @@ try {
     selected: many[1],
   });
   await expect(
-    target.getByRole("button", { name: "展开 / 收起", exact: true }),
+    target.getByRole("button", { name: /^(展开|折叠)$/, exact: true }),
   ).toHaveAttribute("aria-expanded", "true");
   await expect
     .poll(() => page.locator(".review-main").evaluate((node) => node.scrollTop))
@@ -699,7 +699,7 @@ try {
     .toBeLessThan(4);
   assert.equal(await page.evaluate(() => window.scrollY), 0);
   const navigation = page.locator(".review-files");
-  const separator = page.getByRole("separator", { name: "调整文件导航宽度" });
+  const separator = page.getByRole("separator", { name: "调整文件列表宽度" });
   const initial = (await navigation.boundingBox()).width;
   const handle = await separator.boundingBox();
   await page.mouse.move(handle.x + 4, handle.y + 80);
@@ -749,14 +749,12 @@ try {
   );
   await page.screenshot({ path: join(artifacts, "shared-options-menu.png") });
   await page
-    .getByRole("menuitem", { name: "复制补丁命令", exact: true })
+    .getByRole("menuitem", { name: "复制 git apply 命令", exact: true })
     .click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
-    .toEqual([{ text: "已复制补丁命令", level: "success" }]);
-  await expect(page.getByText("已复制补丁命令", { exact: true })).toHaveCount(
-    0,
-  );
+    .toEqual([{ text: "命令已复制", level: "success" }]);
+  await expect(page.getByText("命令已复制", { exact: true })).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.clipboardWrites), [
     await page.evaluate(
       () => `git apply <<'PAL_PATCH'\n${window.patchText}\nPAL_PATCH`,
@@ -767,11 +765,11 @@ try {
   });
   await page.getByRole("button", { name: "查看选项", exact: true }).click();
   await page
-    .getByRole("menuitem", { name: "复制补丁命令", exact: true })
+    .getByRole("menuitem", { name: "复制 git apply 命令", exact: true })
     .click();
   await expect
     .poll(() => page.evaluate(() => window.toasts.at(-1)))
-    .toEqual({ text: "Error: Operation failed", level: "error" });
+    .toEqual({ text: "无法复制命令", level: "error" });
   assert.equal(await page.evaluate(() => window.clipboardWrites.length), 1);
   await page.evaluate(() => {
     window.toasts = [];
@@ -788,9 +786,7 @@ try {
   await page.getByRole("button", { name: "打开文件", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
-    .toEqual([
-      { text: "无法打开文件，请检查文件查看器是否可用。", level: "error" },
-    ]);
+    .toEqual([{ text: "无法打开文件，请检查文件查看器", level: "error" }]);
   assert.deepEqual(await page.evaluate(() => window.commandCalls.at(-1)), {
     id: "files.open",
     input: { path: "example.js" },
@@ -832,11 +828,11 @@ try {
   });
   await page.getByRole("button", { name: "查看选项", exact: true }).click();
   await page
-    .getByRole("menuitem", { name: "复制补丁命令", exact: true })
+    .getByRole("menuitem", { name: "复制 git apply 命令", exact: true })
     .click();
   await page.waitForFunction(() => typeof window.finishCopy === "function");
   await page.evaluate((data) => window.mountReview(data), empty);
-  await expect(page.getByText("没有文件变更", { exact: true })).toBeVisible();
+  await expect(page.getByText("暂无变更", { exact: true })).toBeVisible();
   await page.evaluate(() => {
     window.finishCopy();
     window.holdCopy = false;
@@ -867,7 +863,7 @@ try {
       selected: file,
     });
     await page.getByRole("button", { name: "查看选项", exact: true }).click();
-    await page.getByRole("button", { name: "渲染预览", exact: true }).click();
+    await page.getByRole("button", { name: "预览", exact: true }).click();
     const preview = page.locator(selector).last();
     await expect(preview).toBeVisible();
     if (path.endsWith(".md"))
@@ -898,6 +894,33 @@ try {
     path: join(artifacts, "shared-options-menu-dark.png"),
   });
   assert.deepEqual(errors, []);
+  for (const [locale, expected] of [
+    ["en-AU", "No changes"],
+    ["fr-CA", "No changes"],
+    ["zh-HK", "暂无变更"],
+  ]) {
+    await page.evaluate(
+      ({ locale, empty }) => {
+        window.reviewLocale = locale;
+        window.mountReview(empty);
+      },
+      { locale, empty },
+    );
+    await expect(page.getByText(expected, { exact: true })).toBeVisible();
+  }
+  await page.evaluate((empty) => {
+    window.reviewLocale = "zh-CN";
+    window.mountReview({
+      ...empty,
+      error:
+        "Error invoking remote method 'plugins:host-panel-call': ORIGINAL_DETAIL",
+    });
+  }, empty);
+  await expect(page.getByRole("alert")).toHaveText("无法加载变更");
+  await page.getByText("错误详情", { exact: true }).click();
+  await expect(page.locator(".review-notice pre")).toContainText(
+    "ORIGINAL_DETAIL",
+  );
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
   console.log(
     "PASS: shipped review module mounts in light/dark mode and renders Markdown/HTML without a global React",

@@ -1,3 +1,5 @@
+import { LANGUAGE_OPTIONS } from "../../i18n";
+import { resolveLocale } from "@modera/contracts";
 import { DefaultProviderSettings } from "./DefaultProviderSettings";
 import { preferenceKey } from "../../app/preference-storage";
 import {
@@ -24,10 +26,6 @@ export function GeneralSettings(): React.JSX.Element {
   const approval = useApprovalMode();
   const settingsPresentation = useSettingsPresentation();
   const zh = i18n.language.startsWith("zh");
-  const languages = [
-    { value: "zh-CN", label: "简体中文" },
-    { value: "en", label: "English" },
-  ];
   return (
     <SettingsPage
       title={t("settings.general")}
@@ -77,8 +75,11 @@ export function GeneralSettings(): React.JSX.Element {
               <Select
                 label={t("settings.language")}
                 width="compact"
-                value={i18n.language.startsWith("en") ? "en" : "zh-CN"}
-                options={languages}
+                value={resolveLocale(
+                  i18n.language,
+                  LANGUAGE_OPTIONS.map((item) => item.value),
+                )}
+                options={LANGUAGE_OPTIONS}
                 onValueChange={(value) => {
                   localStorage.setItem(preferenceKey("locale"), value);
                   void i18n.changeLanguage(value);

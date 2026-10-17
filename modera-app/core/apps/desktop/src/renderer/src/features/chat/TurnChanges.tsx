@@ -9,8 +9,7 @@ import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import "./turn-changes.css";
 
 export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
-  const { i18n } = useTranslation(),
-    zh = i18n.language.startsWith("zh");
+  const { t } = useTranslation("core");
   const panels = usePanels(),
     { descriptors } = usePluginUi();
   const [all, setAll] = useState(false);
@@ -21,15 +20,12 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
       item.id === panelId && item.owner === owner && item.slot === "panel",
   );
   const open = (resource = summary.resource) => {
-    panels.open(panelId, zh ? "本轮变更" : "Turn changes", resource);
+    panels.open(panelId, t("review.summary.title"), resource);
     panels.moveToRegion(JSON.stringify([panelId, resource ?? ""]), "right");
   };
   const single = summary.files.length === 1 ? summary.files[0] : undefined;
   return (
-    <section
-      className="turn-changes"
-      aria-label={zh ? "本轮文件变更" : "Files changed this turn"}
-    >
+    <section className="turn-changes" aria-label={t("review.summary.label")}>
       <header>
         <span className="turn-changes-icon">
           <FileDiff size={21} />
@@ -41,10 +37,10 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
         >
           <strong title={single?.path}>
             {single
-              ? (zh ? "已修改 " : "Edited ") + single.path.split(/[\\/]/).at(-1)
-              : zh
-                ? `已修改 ${summary.files.length} 个文件`
-                : `Edited ${summary.files.length} files`}
+              ? t("review.summary.single", {
+                  file: single.path.split(/[\\/]/).at(-1),
+                })
+              : t("review.summary.edited", { count: summary.files.length })}
           </strong>
           <span className="turn-changes-subtitle">
             <span className="turn-changes-counts">
@@ -52,26 +48,18 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
               <span className="removed">−{summary.removed}</span>
             </span>
             <span className="turn-changes-hover">
-              {zh ? "查看变更" : "View changes"} →
+              {t("review.summary.view")} →
             </span>
           </span>
         </button>
-        <Tooltip
-          content={
-            !available
-              ? zh
-                ? "请启用变更记录插件后查看"
-                : "Enable the changes plugin to review"
-              : undefined
-          }
-        >
+        <Tooltip content={!available ? t("review.summary.enable") : undefined}>
           <button
             className="turn-changes-review"
             disabled={!available}
 
             onClick={() => open()}
           >
-            {zh ? "查看变更" : "View changes"}
+            {t("review.summary.view")}
           </button>
         </Tooltip>
       </header>
@@ -103,22 +91,14 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
         </div>
       )}
       {summary.incomplete && (
-        <p className="turn-changes-note">
-          {zh
-            ? "部分变更未记录，以上为已记录的文件。"
-            : "Some changes were not recorded."}
-        </p>
+        <p className="turn-changes-note">{t("review.summary.incomplete")}</p>
       )}
       {summary.files.length > 3 && (
         <footer>
           <button onClick={() => setAll(!all)} aria-expanded={all}>
             {all
-              ? zh
-                ? "收起文件"
-                : "Collapse files"
-              : zh
-                ? `再显示 ${summary.files.length - 3} 个文件`
-                : `Show ${summary.files.length - 3} more ${summary.files.length - 3 === 1 ? "file" : "files"}`}
+              ? t("review.summary.collapse")
+              : t("review.summary.more", { count: summary.files.length - 3 })}
             <ChevronDown
               size={13}
               style={{ transform: all ? "rotate(180deg)" : undefined }}
