@@ -34,7 +34,9 @@
     "extension.ui.panel": 1,
     "plugin.files.commands": 3,
     "plugin.process.commands": 2,
-    "plugin.runChanges.commands": 1
+    "plugin.runChanges.commands": 1,
+    "frontend.commands.isAvailable": 1,
+    "host.files.navigation": 1
   },
   "declarations": {
     "provides": {
@@ -154,6 +156,10 @@
         {
           "id": "clipboard.write",
           "reason": "按用户点击将当前文件的 git apply 命令复制到剪贴板，不读取剪贴板"
+        },
+        {
+          "id": "files.open",
+          "reason": "通过宿主默认文件查看器打开审查文件，不绑定文件管理器插件"
         }
       ],
       "host": [

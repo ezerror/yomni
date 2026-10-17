@@ -229,12 +229,36 @@ function Diff({
 export default function App({
   snapshot,
   api: pal,
+  active: panelActive = true,
 }: {
   snapshot: PluginSurfaceSnapshot;
   api: PluginFrontendApi;
+  active?: boolean;
 }) {
   const [local, setLocal] = useState<Data>();
   const data = local ?? (snapshot.view.data as Data | undefined);
+  const [canOpenFile, setCanOpenFile] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let sequence = 0;
+    setCanOpenFile(false);
+    if (!panelActive) return;
+    const refresh = async () => {
+      const current = ++sequence;
+      try {
+        const value = await pal.commands.isAvailable("files.open");
+        if (alive && current === sequence) setCanOpenFile(value);
+      } catch {
+        if (alive && current === sequence) setCanOpenFile(false);
+      }
+    };
+    void refresh();
+    const stop = pal.commands.onChanged(() => void refresh());
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [pal, panelActive]);
   const active = useRef(true);
   const sequence = useRef(0);
   useEffect(() => {
@@ -638,13 +662,21 @@ export default function App({
                       <span className="added">+{file.added}</span>
                       <span className="removed">−{file.removed}</span>
                     </span>
-                    {file.status !== "deleted" && (
+                    {file.status !== "deleted" && canOpenFile && (
                       <ReviewButton
                         title={t("打开文件", "Open file")}
                         onClick={() => {
-                          void pal
-                            .openFile(file.path)
-                            .catch((cause) => notify(String(cause), "error"));
+                          void pal.commands
+                            .execute("files.open", { path: file.path })
+                            .catch(() =>
+                              notify(
+                                t(
+                                  "无法打开文件，请检查文件查看器是否可用。",
+                                  "Could not open file. Check that a file viewer is available.",
+                                ),
+                                "error",
+                              ),
+                            );
                         }}
                       >
                         <SquareArrowOutUpRight />
