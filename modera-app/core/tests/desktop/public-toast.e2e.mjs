@@ -42,6 +42,11 @@ try {
   });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}`);
+  // Plugin styles share this root and can include generic button hover rules.
+  await page.addStyleTag({
+    content:
+      "button:hover:not(:disabled){background:transparent;color:inherit}",
+  });
   const close = page.getByRole("button", { name: "关闭提示" }).first();
   await expect(close).toHaveCSS("opacity", "0");
   const wrapper = page.locator(".pal-toast-wrap").first();
@@ -49,6 +54,17 @@ try {
   // The padded area outside the toast body must also reveal the button.
   await page.mouse.move(box.x + box.width - 2, box.y + 2);
   await expect(close).toHaveCSS("opacity", "1");
+  const normalBackground = await close.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
+  );
+  const normalColor = await close.evaluate(
+    (node) => getComputedStyle(node).color,
+  );
+  await close.hover();
+  await expect(close).toHaveCSS("opacity", "1");
+  await expect(close).toHaveCSS("background-color", normalBackground);
+  await expect(close).toHaveCSS("color", normalColor);
+  assert.notEqual(normalBackground, "rgba(0, 0, 0, 0)");
   await page.mouse.move(0, 0);
   await expect(close).toHaveCSS("opacity", "0");
   await close.focus();

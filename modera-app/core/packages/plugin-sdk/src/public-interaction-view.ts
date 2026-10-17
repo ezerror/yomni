@@ -20,7 +20,7 @@ export function mountPublicInteractions(
   style.textContent += `
 [data-pal-interactions] .pal-notices:not(.messages){right:4px;bottom:4px}
 [data-pal-interactions] .pal-toast-wrap{position:relative;padding:8px;pointer-events:auto}
-[data-pal-interactions] .pal-toast-close{position:absolute;top:14px;left:14px;width:20px;height:20px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:0;background:var(--text,var(--mu-ink,#171717));color:var(--bg,var(--mu-page,#fff));opacity:0;pointer-events:none}
+[data-pal-interactions] button.pal-toast-close,[data-pal-interactions] button.pal-toast-close:hover,[data-pal-interactions] button.pal-toast-close:active{position:absolute;top:14px;left:14px;width:20px;height:20px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:0;background:var(--text,var(--mu-ink,#171717));color:var(--bg,var(--mu-page,#fff));opacity:0;pointer-events:none}
 [data-pal-interactions] .pal-toast-wrap:hover .pal-toast-close,[data-pal-interactions] .pal-toast-wrap:focus-within .pal-toast-close{opacity:1;pointer-events:auto}
 [data-pal-interactions] .pal-toast-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 `;
