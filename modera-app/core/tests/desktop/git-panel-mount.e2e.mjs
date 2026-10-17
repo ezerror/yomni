@@ -384,6 +384,7 @@ try {
   }, windowsFile);
   await page.locator(".review-heading summary").first().click();
   await page.getByRole("button", { name: "未提交", exact: true }).click();
+  await expect(page.locator(".review-heading summary").first()).toHaveCSS("border-radius", "999px");
   await expect(page.locator(".review-heading summary").first()).toContainText(
     "未提交",
   );
@@ -425,6 +426,11 @@ try {
     selected: many[0],
   });
   await expect(page.locator(".review-files")).toBeVisible();
+  await expect(page.locator(".review-search")).toHaveCSS("height", "30px");
+  await expect(page.locator(".review-files .mu-file-nav-row").first()).toHaveCSS("height", "30px");
+  await expect(page.locator(".review-total").first()).toHaveCSS("font-size", "13px");
+  await expect(page.locator(".review-files .mu-file-nav-stats").first()).toHaveCSS("font-size", "13px");
+
   assert.equal(
     await scrollStyle(
       page.locator(".review-main"),
