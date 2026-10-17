@@ -123,6 +123,9 @@ function Diff({
   useEffect(() => {
     if (!host.current || (file.unavailable && file.unavailable !== "complex"))
       return;
+    // CodeMirror normalizes line endings. Diff and decorations must share its coordinates.
+    const before = (file.before ?? "").replace(/\r\n?/g, "\n");
+    const after = (file.after ?? "").replace(/\r\n?/g, "\n");
     const extensions: Extension[] = [
       EditorState.readOnly.of(true),
       EditorView.editable.of(false),
@@ -136,7 +139,7 @@ function Diff({
           "&": {
             backgroundColor: "var(--review-page)",
             color: "var(--review-ink)",
-            fontSize: "12px",
+            fontSize: "13px",
           },
           ".cm-content": {
             fontFamily: "ui-monospace, Consolas, monospace",
@@ -158,7 +161,7 @@ function Diff({
     const common = {
       highlightChanges:
         words && file.status !== "added" && file.status !== "deleted",
-      gutter: true,
+      gutter: false,
       ...(full ? {} : { collapseUnchanged: { margin: 3, minSize: 6 } }),
       diffConfig: {
         scanLimit: 2000,
@@ -175,7 +178,7 @@ function Diff({
           : {}),
       },
     };
-    const changes = diff(file.before ?? "", file.after ?? "", {
+    const changes = diff(before, after, {
       scanLimit: 2000,
       timeout: 1000,
     });
@@ -207,11 +210,11 @@ function Diff({
           parent: host.current,
           root: host.current.getRootNode() as Document | ShadowRoot,
           a: {
-            doc: file.before ?? "",
+            doc: before,
             extensions: [...extensions, wholeLines(true)],
           },
           b: {
-            doc: file.after ?? "",
+            doc: after,
             extensions: [...extensions, wholeLines(false)],
           },
           ...common,
@@ -220,8 +223,8 @@ function Diff({
           parent: host.current,
           doc:
             singleSide && file.status === "deleted"
-              ? (file.before ?? "")
-              : (file.after ?? ""),
+              ? before
+              : after,
           extensions: [
             ...extensions,
             wholeLines(singleSide && file.status === "deleted"),
@@ -229,7 +232,7 @@ function Diff({
               ? []
               : [
                   unifiedMergeView({
-                    original: file.before ?? "",
+                    original: before,
                     mergeControls: false,
                     ...common,
                   }),
@@ -543,12 +546,12 @@ export default function App({
               <div className="review-menu-panel">
                 <button onClick={() => setWords(!words)}>
                   <WholeWord />
-                  {t("词级差异", "Word-level differences")}
+                  {t("词级差异", "Word diffs")}
                   {words && <Check className="review-check" />}
                 </button>
                 <button onClick={() => setWhitespace(!whitespace)}>
                   <EyeOff />
-                  {t("忽略空白差异", "Ignore whitespace changes")}
+                  {t("忽略空白差异", "Ignore whitespace")}
                   {whitespace && <Check className="review-check" />}
                 </button>
                 {data?.git && (
@@ -574,8 +577,8 @@ export default function App({
                         });
                         notify(
                           t(
-                            "已复制当前文件的 git apply 命令",
-                            "Copied git apply command for the current file",
+                            "已复制补丁命令",
+                            "Patch command copied",
                           ),
                           "success",
                         );
@@ -585,15 +588,15 @@ export default function App({
                     }}
                   >
                     <Copy />
-                    {t("复制 git apply 命令", "Copy git apply command")}
+                    {t("复制补丁命令", "Copy patch command")}
                   </button>
                 )}
                 {data?.overview && (
                   <ReviewButton
                     title={
                       displayed.every((item) => closed[item.path])
-                        ? t("展开全部差异", "Expand all diffs")
-                        : t("收起全部差异", "Collapse all diffs")
+                        ? t("展开全部", "Expand all diffs")
+                        : t("收起全部", "Collapse all diffs")
                     }
                     onClick={() => {
                       const collapse = !displayed.every(
@@ -607,7 +610,9 @@ export default function App({
                     }}
                   >
                     <ListCollapse />
-                    {t("展开／收起全部差异", "Expand/collapse all diffs")}
+                    {displayed.every((item) => closed[item.path])
+                      ? t("展开全部", "Expand all diffs")
+                      : t("收起全部", "Collapse all diffs")}
                   </ReviewButton>
                 )}
               </div>
@@ -778,8 +783,18 @@ export default function App({
                   data-file={file.path}
                 >
                   <header className="review-file-heading">
+                    <FileTypeIcon path={file.path} />
+                    <span>
+                      <span className="review-path-directory">
+                        {file.path.includes("/")
+                          ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
+                          : ""}
+                      </span>
+                      {file.path.split("/").at(-1)}
+                    </span>
                     {data?.overview && (
                       <ReviewButton
+                        className="review-file-collapse"
                         title={t("展开 / 收起", "Expand / collapse")}
                         aria-expanded={!closed[file.path]}
                         onClick={() =>
@@ -798,22 +813,13 @@ export default function App({
                         />
                       </ReviewButton>
                     )}
-                    <FileTypeIcon path={file.path} />
-                    <span>
-                      <span className="review-path-directory">
-                        {file.path.includes("/")
-                          ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
-                          : ""}
-                      </span>
-                      {file.path.split("/").at(-1)}
-                    </span>
                     <span className="review-total">
                       <span className="added">+{file.added}</span>
                       <span className="removed">−{file.removed}</span>
                     </span>
                     {file.status !== "deleted" && (
                       <ReviewButton
-                        title={t("在文件浏览器中打开", "Open in file browser")}
+                        title={t("打开文件", "Open file")}
                         onClick={() => {
                           void pal
                             .openFile(file.path)

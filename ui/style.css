@@ -360,10 +360,13 @@ button svg {
   border-bottom: 1px solid var(--review-line);
 }
 .review-file-heading > span:first-of-type {
-  flex: 1;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.review-file-heading > .review-total {
+  margin-inline-start: auto;
 }
 .review-file-heading button {
   padding: 4px;
@@ -782,9 +785,20 @@ button svg {
   padding-inline: 10px 8px;
   text-align: right;
 }
-.review-diff[data-status="added"] .cm-gutters {
-  box-shadow: inset 3px 0 var(--mu-success, #248354);
-}
-.review-diff[data-status="deleted"] .cm-gutters {
-  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
-}
+
+
+/* Review-only sizing: do not change the shared file navigation component. */
+.review-app { font-size: 13px; }
+.review-heading { font-size: 13px; }
+.review-toolbar { min-height: 48px; padding: 6px 8px; }
+.review-heading, .review-tools { min-height: 32px; box-shadow: none; }
+.review-app svg { width: 16px; height: 16px; }
+.review-file-heading { gap: 8px; min-height: 36px; font-size: 13px; }
+.review-file-collapse { opacity: 0; width: 24px; height: 24px; }
+.review-file-heading:hover .review-file-collapse,
+.review-file-heading:focus-within .review-file-collapse { opacity: 1; }
+.review-files { padding: 6px; }
+.review-files .mu-file-nav-spacer { display: none; }
+.review-files .mu-file-nav-name { font-size: 13px; }
+.review-files .mu-file-nav-stats { font-size: 12px; }
+.review-menu-panel { font-size: 13px; }
