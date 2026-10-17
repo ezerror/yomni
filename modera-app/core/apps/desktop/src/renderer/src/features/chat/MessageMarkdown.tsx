@@ -2,9 +2,6 @@ import { MarkdownImage, isLocalImage } from "./MarkdownImage";
 import { memo, useEffect, useState, useRef, type ReactElement } from "react";
 import { MarkdownView, type MarkdownComponents } from "@modera/ui/markdown";
 import { defaultUrlTransform } from "react-markdown";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
-import rehypeHighlight from "rehype-highlight";
 import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "../panels/PreviewLink";
@@ -39,14 +36,6 @@ function renderedMarkdown(content: string): ReactElement {
   }
   const result = MarkdownView({
     children: content,
-    remarkPlugins: [remarkMath],
-    rehypePlugins: [
-      [rehypeKatex, { throwOnError: false, trust: false }],
-      [
-        rehypeHighlight,
-        { detect: false, ignoreMissing: true, plainText: ["mermaid"] },
-      ],
-    ],
     // The UI package and desktop resolve separate React declaration instances.
     components: components as unknown as MarkdownComponents,
     urlTransform: (url, key) =>

@@ -66,6 +66,7 @@
       "types": "./dist/markdown.d.ts",
       "import": "./dist/markdown.js"
     },
+    "./markdown.css": "./dist/markdown.css",
     "./menu.css": "./dist/menu.css"
   },
   "scripts": {
@@ -91,7 +92,10 @@
     "motion": "^11.18.2",
     "radix-ui": "^1.6.7",
     "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
