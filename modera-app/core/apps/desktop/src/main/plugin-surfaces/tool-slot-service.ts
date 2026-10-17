@@ -1,3 +1,5 @@
+import { cancellable } from "@modera/plugin-host";
+import type { ToolSlotReply } from "../../shared/tool-slot-transport";
 import { randomUUID } from "node:crypto";
 import type {
   PluginSlotRequest,
@@ -11,6 +13,12 @@ import type { ConversationService } from "../services/conversation-service";
 import type { ApprovalService } from "../tools/approval-service";
 import { toolUiState } from "../ipc/tool-ui-state";
 
+class ToolSlotCancelledError extends Error {
+  constructor() {
+    super("Tool presentation closed");
+    this.name = "AbortError";
+  }
+}
 export interface ToolSlotBinding {
   sessionId: string;
   locale: string;
@@ -62,9 +70,22 @@ export class ToolSlotService {
     this.epochs.set(sender, (this.epochs.get(sender) ?? 0) + 1);
     for (const [token, entry] of this.bindings)
       if (entry.sender === sender) {
-        entry.controller.abort();
+        entry.controller.abort(new ToolSlotCancelledError());
         this.bindings.delete(token);
       }
+  }
+  async callTransport(
+    sender: number,
+    token: string,
+    input: PluginSlotRequest | { operation: "close" },
+  ): Promise<ToolSlotReply> {
+    try {
+      return { status: "ok", value: await this.call(sender, token, input) };
+    } catch (error) {
+      if (error instanceof ToolSlotCancelledError)
+        return { status: "cancelled" };
+      throw error;
+    }
   }
   async call(
     sender: number,
@@ -72,10 +93,15 @@ export class ToolSlotService {
     input: PluginSlotRequest | { operation: "close" },
   ) {
     const entry = this.bindings.get(token);
+    if (
+      !entry &&
+      (input.operation === "close" || input.operation === "dispose")
+    )
+      return null;
     if (!entry || entry.sender !== sender)
       throw new Error("Tool presentation closed");
-    if (input.operation === "close") {
-      entry.controller.abort();
+    if (input.operation === "close" || input.operation === "dispose") {
+      entry.controller.abort(new ToolSlotCancelledError());
       this.bindings.delete(token);
       return null;
     }
@@ -116,13 +142,18 @@ export class ToolSlotService {
       toolUiState(request.tool.result, request.locale)
     )
       throw new Error("Tool action unavailable after failure");
-    return this.plugins.toolSlotCall(
-      `tool:${token}`,
-      input,
-      context,
-      request,
-      entry.binding.phase === "approval" || pendingApproval,
+    const result = await cancellable(
+      this.plugins.toolSlotCall(
+        `tool:${token}`,
+        input,
+        context,
+        request,
+        entry.binding.phase === "approval" || pendingApproval,
+      ),
+      entry.controller.signal,
     );
+    entry.controller.signal.throwIfAborted();
+    return result;
   }
   private async hydrate(binding: ToolSlotBinding, signal: AbortSignal) {
     signal.throwIfAborted();

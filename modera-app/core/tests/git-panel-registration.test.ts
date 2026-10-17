@@ -128,6 +128,7 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     undefined,
     undefined,
     () => ({
+      close: async () => {},
       open: async (id, resource) => {
         opened.push({ id, resource });
       },

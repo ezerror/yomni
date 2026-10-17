@@ -640,7 +640,7 @@ export function registerPluginUiIpc(
           z.object({ operation: z.literal("close") }).strict(),
         ])
         .parse(raw);
-      return toolSlots.call(
+      return toolSlots.callTransport(
         event.sender.id,
         z.string().uuid().parse(token),
         input,

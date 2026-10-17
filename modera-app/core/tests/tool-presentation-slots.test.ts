@@ -1,3 +1,4 @@
+import { unwrapToolSlotReply } from "../apps/desktop/src/shared/tool-slot-transport";
 import { expect, it, vi } from "vitest";
 import { ToolSlotService } from "../apps/desktop/src/main/plugin-surfaces/tool-slot-service";
 import { SlotRegistry } from "../packages/plugin-host/src/slots/slot-registry";
@@ -303,4 +304,93 @@ it("moving a conversation to a different project revokes its old presentation bi
     }),
   ).rejects.toThrow(/scope changed/);
   expect(f.plugins.toolSlotCall).not.toHaveBeenCalled();
+});
+
+it("returns normal cancellation over IPC when close interrupts hydration, with idempotent cleanup", async () => {
+  const f = fixture();
+  const { token } = await f.service.open(1, f.binding);
+  let finish!: (value: any) => void;
+  f.conversations.get.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const pending = f.service.callTransport(1, token, {
+    operation: "snapshot",
+    mount: "old",
+  });
+  await f.service.callTransport(1, token, { operation: "close" });
+  finish(f.conversation);
+  const reply = await pending;
+  expect(reply).toEqual({ status: "cancelled" });
+  expect(() => unwrapToolSlotReply(reply)).toThrow(/closed/);
+  expect(f.plugins.toolSlotCall).not.toHaveBeenCalled();
+  expect(
+    await f.service.callTransport(1, token, {
+      operation: "dispose",
+      mount: "old",
+    }),
+  ).toEqual({ status: "ok", value: null });
+  expect(
+    await f.service.callTransport(1, token, { operation: "close" }),
+  ).toEqual({ status: "ok", value: null });
+});
+it("rejects late results from an uncooperative presentation after owner closure", async () => {
+  const f = fixture();
+  const { token } = await f.service.open(1, f.binding);
+  let finish!: (value: any) => void;
+  f.plugins.toolSlotCall.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const pending = f.service.callTransport(1, token, {
+    operation: "module",
+    mount: "old",
+    handle: "old",
+  });
+  await vi.waitFor(() => expect(f.plugins.toolSlotCall).toHaveBeenCalled());
+  f.service.closeOwner(1);
+  const next = await f.service.open(1, f.binding);
+  expect(await pending).toEqual({ status: "cancelled" });
+  finish({ source: "STALE" });
+  expect(
+    await f.service.callTransport(1, next.token, {
+      operation: "snapshot",
+      mount: "new",
+    }),
+  ).toEqual({ status: "ok", value: { ok: true } });
+});
+it("disposal cancels outstanding work even after the approval record disappears", async () => {
+  const f = fixture();
+  const { token } = await f.service.open(1, f.binding);
+  f.approvals.list.mockReturnValue([]);
+  expect(
+    await f.service.callTransport(1, token, {
+      operation: "dispose",
+      mount: "old",
+    }),
+  ).toEqual({ status: "ok", value: null });
+});
+it("does not suppress business errors or another sender's access errors", async () => {
+  const f = fixture();
+  const { token } = await f.service.open(1, f.binding);
+  await expect(
+    f.service.callTransport(2, token, { operation: "close" }),
+  ).rejects.toThrow(/closed/);
+  f.plugins.toolSlotCall.mockRejectedValueOnce(new Error("business failure"));
+  await expect(
+    f.service.callTransport(1, token, { operation: "snapshot", mount: "old" }),
+  ).rejects.toThrow("business failure");
+  f.plugins.toolSlotCall.mockRejectedValueOnce(
+    new DOMException("unrelated abort", "AbortError"),
+  );
+  await expect(
+    f.service.callTransport(1, token, { operation: "snapshot", mount: "old" }),
+  ).rejects.toThrow("unrelated abort");
+  expect(
+    unwrapToolSlotReply({ status: "ok", value: { status: "cancelled" } }),
+  ).toEqual({ status: "cancelled" });
 });

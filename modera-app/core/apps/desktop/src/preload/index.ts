@@ -1,3 +1,4 @@
+import { unwrapToolSlotReply } from "../shared/tool-slot-transport";
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   DesktopApi,
@@ -396,7 +397,9 @@ const api: DesktopApi = {
     toolSlotOpen: (input) =>
       ipcRenderer.invoke("plugins:tool-slot-open", input),
     toolSlotCall: (token, input) =>
-      ipcRenderer.invoke("plugins:tool-slot-call", token, input),
+      ipcRenderer
+        .invoke("plugins:tool-slot-call", token, input)
+        .then(unwrapToolSlotReply),
     hostPanelOpen: (request) =>
       ipcRenderer.invoke("plugins:host-panel-open", request),
     hostPanelCall: (token, operation, input) =>

@@ -51,6 +51,21 @@ export function ToolPresentationSlot({
       mount: PluginSlotMount | undefined,
       stop: (() => void) | undefined;
     setEntry(undefined);
+    let closing: Promise<void> | undefined;
+    const close = (): Promise<void> => {
+      if (!token) return Promise.resolve();
+      const selectedToken = token;
+      return (closing ??= (async () => {
+        stop?.();
+        try {
+          await mount?.dispose();
+        } finally {
+          await window.modera.plugins
+            .toolSlotCall(selectedToken, { operation: "close" })
+            .catch(() => {});
+        }
+      })());
+    };
     let opening = false;
     const start = async () => {
       if (!alive || opening || mount || !sessionId || state === "failed")
@@ -63,24 +78,20 @@ export function ToolPresentationSlot({
           callId,
           locale: i18n.language,
         });
-        token = opened.token;
+        const selectedToken = opened.token;
+        token = selectedToken;
         if (!alive) {
-          await window.modera.plugins.toolSlotCall(token, {
-            operation: "close",
-          });
+          await close();
           return;
         }
         const api = createSlotsApi(
-          (input) => window.modera.plugins.toolSlotCall(token, input),
+          (input) => window.modera.plugins.toolSlotCall(selectedToken, input),
           (listener) => window.modera.plugins.onUiChanged(() => listener()),
           loadTrustedComponent,
         );
         mount = await api.mount({ slot: `host.ui.tool.${phase}`, context: {} });
         if (!alive) {
-          await mount.dispose();
-          await window.modera.plugins.toolSlotCall(token, {
-            operation: "close",
-          });
+          await close();
           return;
         }
         const current = mount;
@@ -94,13 +105,10 @@ export function ToolPresentationSlot({
         );
       } catch {
         if (alive) setEntry(undefined);
-        await mount?.dispose();
+        await close();
         mount = undefined;
-        if (token)
-          await window.modera.plugins
-            .toolSlotCall(token, { operation: "close" })
-            .catch(() => {});
         token = "";
+        closing = undefined;
       } finally {
         opening = false;
       }
@@ -118,12 +126,7 @@ export function ToolPresentationSlot({
       alive = false;
       retryUi();
       retryRun();
-      stop?.();
-      void mount?.dispose();
-      if (token)
-        void window.modera.plugins
-          .toolSlotCall(token, { operation: "close" })
-          .catch(() => {});
+      void close();
     };
   }, [sessionId, phase, callId, i18n.language, state]);
   if (!entry?.snapshot.contributions.length) return <>{fallback}</>;
