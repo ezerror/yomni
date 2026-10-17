@@ -163,6 +163,8 @@ export class ToolExecutor implements AgentToolExecutor {
     context: ToolContext,
     maxResultBytes?: number,
   ): Promise<string> {
+    // Bind the authoritative call identity before commands read the async context.
+    context = { ...context, toolCallId: call.id };
     return this.registry.withContext(context, () =>
       this.executeInContext(call, context, maxResultBytes),
     );
@@ -174,7 +176,6 @@ export class ToolExecutor implements AgentToolExecutor {
   ): Promise<string> {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
-    context = { ...context, toolCallId: call.id };
     const hooks = this.registry.hooks.list(call.name, context);
     let images: import("@modera/contracts").ToolImage[] | undefined;
     let toolProvenance: import("@modera/contracts").ChatMessage["toolProvenance"];
