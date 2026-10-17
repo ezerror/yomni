@@ -686,6 +686,7 @@ export default function App({
               api={api}
               active={active}
               rootName={data?.rootName ?? title}
+              theme={snapshot.theme?.mode}
               path={file?.path}
               external={file?.external}
               zh={zh}
@@ -694,6 +695,30 @@ export default function App({
           )}
         </div>
         <div className="file-actions">
+          <Menu
+            label={zh ? "显示选项" : "View options"}
+            triggerContent={<More />}
+            items={[
+              {
+                label: zh ? "多标签页" : "Multiple tabs",
+                checked: multiple,
+                onSelect: () => void toggleMultiple(!multiple),
+              },
+              {
+                label: zh ? "合并单子目录" : "Flatten empty directories",
+                checked: flatten,
+                onSelect: () => setFlatten(!flatten),
+              },
+              {
+                label: zh ? "显示 Git 状态" : "Show Git status",
+                checked: showGit,
+                onSelect: () => {
+                  setShowGit(!showGit);
+                  if (!showGit) void run("git-status", {});
+                },
+              },
+            ]}
+          />
           <Tooltip content={zh ? "查找文件" : "Find file"}>
             <button
               aria-label={zh ? "查找文件" : "Find file"}
@@ -845,30 +870,6 @@ export default function App({
                 ? "保存"
                 : "Save"}
           </button>
-          <Menu
-            label={zh ? "显示选项" : "View options"}
-            triggerContent={<More />}
-            items={[
-              {
-                label: zh ? "多标签页" : "Multiple tabs",
-                checked: multiple,
-                onSelect: () => void toggleMultiple(!multiple),
-              },
-              {
-                label: zh ? "合并单子目录" : "Flatten empty directories",
-                checked: flatten,
-                onSelect: () => setFlatten(!flatten),
-              },
-              {
-                label: zh ? "显示 Git 状态" : "Show Git status",
-                checked: showGit,
-                onSelect: () => {
-                  setShowGit(!showGit);
-                  if (!showGit) void run("git-status", {});
-                },
-              },
-            ]}
-          />
         </div>
       </nav>
       <div className="file-workbench">

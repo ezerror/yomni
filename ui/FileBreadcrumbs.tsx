@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { PluginFrontendApi } from "@pal/contracts";
 import { Menu } from "@pal/ui";
-import { PierreFileIcon } from "@pal/ui/files";
+import { FileTreeView } from "@pal/ui/files";
 type Entry = { name: string; path: string; kind: "file" | "directory" };
 type Props = {
   api: Pick<PluginFrontendApi, "commands">;
@@ -9,6 +9,7 @@ type Props = {
   rootName: string;
   path?: string;
   external?: boolean;
+  theme?: "light" | "dark";
   zh: boolean;
   onSelect(entry: Entry): unknown;
 };
@@ -16,72 +17,97 @@ function DirectoryPicker({
   api,
   active,
   initial,
+  theme,
   zh,
   onSelect,
   close,
-}: Pick<Props, "api" | "active" | "zh" | "onSelect"> & {
+}: Pick<Props, "api" | "active" | "theme" | "zh" | "onSelect"> & {
   initial: string;
   close(): void;
 }) {
-  const [directory, setDirectory] = useState(initial);
-  const [entries, setEntries] = useState<Entry[]>();
+  const [directories, setDirectories] = useState<Record<string, Entry[]>>({});
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let current = true;
-    setEntries(undefined);
+  const generation = useRef(0);
+  const loaded = useRef(new Set<string>());
+  const pending = useRef(new Set<string>());
+  const load = async (directory: string) => {
+    if (
+      !active ||
+      loaded.current.has(directory) ||
+      pending.current.has(directory)
+    )
+      return;
+    const epoch = generation.current;
+    pending.current.add(directory);
     setFailed(false);
-    if (active)
-      void api.commands
-        .execute<{ result?: { entries?: Entry[] } }>("pal.file-manager.list", {
-          path: directory,
-        })
-        .then(
-          (result) => {
-            if (current) setEntries(result?.result?.entries ?? []);
-          },
-          () => {
-            if (current) setFailed(true);
-          },
-        );
+    try {
+      const result = await api.commands.execute<{
+        result?: { entries?: Entry[] };
+      }>("pal.file-manager.list", { path: directory });
+      if (epoch !== generation.current) return;
+      loaded.current.add(directory);
+      setDirectories((previous) => ({
+        ...previous,
+        [directory]: result?.result?.entries ?? [],
+      }));
+    } catch {
+      if (epoch === generation.current) setFailed(true);
+    } finally {
+      if (epoch === generation.current) pending.current.delete(directory);
+    }
+  };
+  useEffect(() => {
+    ++generation.current;
+    loaded.current.clear();
+    pending.current.clear();
+    setDirectories({});
+    void load(initial);
     return () => {
-      current = false;
+      ++generation.current;
     };
-  }, [api, active, directory]);
+  }, [api, active, initial]);
+  const entries = useMemo(
+    () => Object.values(directories).flat(),
+    [directories],
+  );
+  const prefix = initial ? initial + "/" : "";
+  const visible = useMemo(
+    () =>
+      entries.map((entry) => ({
+        ...entry,
+        path: entry.path.slice(prefix.length),
+      })),
+    [entries, prefix],
+  );
   return (
     <div className="breadcrumb-picker">
-      {directory && (
-        <button
-          onClick={() =>
-            setDirectory(directory.split("/").slice(0, -1).join("/"))
-          }
-        >
-          {zh ? "上一级" : "Parent folder"}
-        </button>
-      )}
-      {failed ? (
+      {failed && (
         <span role="alert">
           {zh ? "无法读取目录" : "Unable to load folder"}
         </span>
-      ) : !entries ? (
-        <span>{zh ? "加载中…" : "Loading…"}</span>
+      )}
+      {!directories[initial] ? (
+        !failed && <span>{zh ? "加载中…" : "Loading…"}</span>
       ) : entries.length === 0 ? (
         <span>{zh ? "空文件夹" : "Empty folder"}</span>
       ) : (
-        entries.map((entry) => (
-          <button
-            key={entry.path}
-            onClick={() => {
-              if (entry.kind === "directory") setDirectory(entry.path);
-              else {
-                close();
-                void onSelect(entry);
-              }
-            }}
-          >
-            <PierreFileIcon path={entry.path} kind={entry.kind} />
-            <span>{entry.name}</span>
-          </button>
-        ))
+        <FileTreeView
+          entries={visible}
+          theme={theme}
+          label={zh ? "文件" : "Files"}
+          initiallyOpen={false}
+          canMutate={false}
+          onExpand={(path) => {
+            void load(prefix + path);
+          }}
+          onOpen={(path) => {
+            const entry = entries.find((item) => item.path === prefix + path);
+            if (entry?.kind === "file") {
+              close();
+              void onSelect(entry);
+            }
+          }}
+        />
       )}
     </div>
   );
@@ -90,6 +116,7 @@ export function FileBreadcrumbs({
   api,
   active,
   rootName,
+  theme,
   path,
   external,
   zh,
@@ -126,6 +153,7 @@ export function FileBreadcrumbs({
               items={[]}
               header={(close) => (
                 <DirectoryPicker
+                  theme={theme}
                   api={api}
                   active={active}
                   initial={parts
