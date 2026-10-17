@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { PluginFrontendApi } from "@pal/contracts";
-import { Menu } from "@pal/ui";
+import { PopoverMorph } from "@pal/ui";
 import { FileTreeView } from "@pal/ui/files";
 type Entry = { name: string; path: string; kind: "file" | "directory" };
 type Props = {
@@ -80,7 +80,17 @@ function DirectoryPicker({
     [entries, prefix],
   );
   return (
-    <div className="breadcrumb-picker">
+    <div
+      className="breadcrumb-picker"
+      style={{
+        width: "min(360px, calc(100vw - 40px))",
+        height: 320,
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        padding: 4,
+      }}
+    >
       {failed && (
         <span role="alert">
           {zh ? "无法读取目录" : "Unable to load folder"}
@@ -109,6 +119,44 @@ function DirectoryPicker({
           }}
         />
       )}
+    </div>
+  );
+}
+function BreadcrumbPopup({
+  label,
+  current,
+  children,
+}: {
+  label: string;
+  current: boolean;
+  children(close: () => void): React.ReactNode;
+}) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={current ? "breadcrumb-current" : undefined}>
+      <button
+        ref={anchor}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {label}
+      </button>
+      <PopoverMorph
+        open={open}
+        onOpenChange={setOpen}
+        anchor={anchor.current}
+        align="start"
+        className="mu-menu-popover mu-menu-dropdown"
+      >
+        {open && (
+          <div role="dialog" aria-label={label}>
+            {children(() => setOpen(false))}
+          </div>
+        )}
+      </PopoverMorph>
     </div>
   );
 }
@@ -145,13 +193,8 @@ export function FileBreadcrumbs({
           {external ? (
             <strong>{label}</strong>
           ) : (
-            <Menu
-              className={index === parts.length - 1 ? "breadcrumb-current" : ""}
-              label={label}
-              triggerContent={label}
-              popupAlign="start"
-              items={[]}
-              header={(close) => (
+            <BreadcrumbPopup current={index === parts.length - 1} label={label}>
+              {(close) => (
                 <DirectoryPicker
                   theme={theme}
                   api={api}
@@ -167,7 +210,7 @@ export function FileBreadcrumbs({
                   onSelect={onSelect}
                 />
               )}
-            />
+            </BreadcrumbPopup>
           )}
         </React.Fragment>
       ))}
