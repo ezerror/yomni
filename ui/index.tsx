@@ -43,6 +43,7 @@ import { GitBranchIcon as GitBranch } from "@phosphor-icons/react/dist/csr/GitBr
 import { FileNavigationTree, FileTypeIcon } from "@pal/ui/files";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
 import type { RunChangedFile } from "@pal/plugin-sdk";
+import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 
 type FileChange = RunChangedFile & {
@@ -268,10 +269,11 @@ export default function App({
   const t = (cn: string, en: string) => (zh ? cn : en);
   const [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
-  const [narrow, setNarrow] = useState(false),
+  const [panelWidth, setPanelWidth] = useState(800),
     [tree, setTree] = useState<boolean>(),
     [mode, setMode] = useState<"split" | "unified">();
   const root = useRef<HTMLDivElement>(null);
+  const [navigationWidth, setNavigationWidth] = useState(240);
   const [words, setWords] = useState(true),
     [full, setFull] = useState(false),
     [whitespace, setWhitespace] = useState(false),
@@ -308,7 +310,7 @@ export default function App({
   useEffect(() => {
     if (!root.current) return;
     const observer = new ResizeObserver(([entry]) =>
-      setNarrow((entry?.contentRect.width ?? 0) < 720),
+      setPanelWidth(entry?.contentRect.width ?? 800),
     );
     observer.observe(root.current);
     return () => observer.disconnect();
@@ -341,12 +343,15 @@ export default function App({
   const files = data?.files ?? [],
     file = data?.selected,
     index = files.findIndex((item) => item.path === file?.path);
-  const split = mode ? mode === "split" : !narrow,
-    showTree = files.length > 1 && (tree ?? !narrow);
+  const narrow = panelWidth < 720;
+  const effectiveNavigationWidth = Math.min(
+    navigationWidth,
+    Math.max(160, panelWidth * 0.5),
+  );
+  const showTree = files.length > 1 && (tree ?? !narrow);
   const fileSplit = (item: FileChange) =>
-    split &&
-    (mode === "split" ||
-      (item.status !== "added" && item.status !== "deleted"));
+    mode === "split" ||
+    (mode === undefined && item.added > 0 && item.removed > 0);
   const scopeLabel = (
     {
       turn: t("上一轮", "Last turn"),
@@ -390,6 +395,11 @@ export default function App({
         ref={root}
         className={`review-app${showTree ? " with-tree" : ""}${data?.overview ? " review-overview" : " review-single"}`}
         data-theme={snapshot?.theme?.mode ?? "light"}
+        style={
+          {
+            "--review-navigation-width": `${effectiveNavigationWidth}px`,
+          } as React.CSSProperties
+        }
       >
         <header className="review-toolbar">
           <div className="review-heading">
@@ -491,7 +501,11 @@ export default function App({
               {files.length} {t("个文件", "files")}
             </small>
           </div>
-          <div className="review-tools">
+          <div
+            className="review-tools"
+            role="group"
+            aria-label={t("审查操作", "Changes controls")}
+          >
             <details ref={menu} className="review-menu">
               <Tooltip
                 content={t("查看选项", "View options")}
@@ -571,47 +585,54 @@ export default function App({
                     {t("复制 git apply 命令", "Copy git apply command")}
                   </button>
                 )}
+                {data?.overview && (
+                  <ReviewButton
+                    title={
+                      displayed.every((item) => closed[item.path])
+                        ? t("展开全部差异", "Expand all diffs")
+                        : t("收起全部差异", "Collapse all diffs")
+                    }
+                    onClick={() => {
+                      const collapse = !displayed.every(
+                        (item) => closed[item.path],
+                      );
+                      setClosed(
+                        Object.fromEntries(
+                          displayed.map((item) => [item.path, collapse]),
+                        ),
+                      );
+                    }}
+                  >
+                    <ListCollapse />
+                    {t("展开／收起全部差异", "Expand/collapse all diffs")}
+                  </ReviewButton>
+                )}
               </div>
             </details>
-            <label className="review-view-mode">
-              <span>{t("对比", "Diff")}</span>
-              <select
-                aria-label={t("对比模式", "Diff mode")}
-                value={mode ?? "auto"}
-                onChange={(event) =>
-                  setMode(
-                    event.target.value === "auto"
-                      ? undefined
-                      : (event.target.value as "split" | "unified"),
-                  )
-                }
-              >
-                <option value="auto">{t("自动", "Auto")}</option>
-                <option value="split">{t("并排", "Split")}</option>
-                <option value="unified">{t("统一", "Unified")}</option>
-              </select>
-            </label>
-            {data?.overview && (
-              <ReviewButton
-                title={
-                  displayed.every((item) => closed[item.path])
-                    ? t("展开全部差异", "Expand all diffs")
-                    : t("收起全部差异", "Collapse all diffs")
-                }
-                onClick={() => {
-                  const collapse = !displayed.every(
-                    (item) => closed[item.path],
-                  );
-                  setClosed(
-                    Object.fromEntries(
-                      displayed.map((item) => [item.path, collapse]),
-                    ),
-                  );
-                }}
-              >
-                <ListCollapse />
-              </ReviewButton>
-            )}
+            <ReviewButton
+              className="review-mode-button"
+              aria-label={t("对比模式", "Diff mode")}
+              data-mode={mode ?? "auto"}
+              title={t(
+                "点击切换：自动 → 统一 → 并排",
+                "Cycle: auto → unified → split",
+              )}
+              onClick={() =>
+                setMode(
+                  mode === undefined
+                    ? "unified"
+                    : mode === "unified"
+                      ? "split"
+                      : undefined,
+                )
+              }
+            >
+              {mode === undefined
+                ? t("自动", "Auto")
+                : mode === "split"
+                  ? t("并排", "Split")
+                  : t("统一", "Unified")}
+            </ReviewButton>
             {files.length > 1 && (
               <ReviewButton
                 title={t("文件导航", "File navigation")}
@@ -871,6 +892,12 @@ export default function App({
           </main>
           {showTree && (
             <aside className="review-files">
+              <NavigationResize
+                width={effectiveNavigationWidth}
+                maxWidth={() => (root.current?.clientWidth ?? 800) * 0.5}
+                onResize={setNavigationWidth}
+                label={t("调整文件导航宽度", "Resize file navigation")}
+              />
               <label className="review-search">
                 <Search />
                 <input

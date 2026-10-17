@@ -120,7 +120,10 @@ button svg {
   grid-template-columns: minmax(0, 1fr);
 }
 .with-tree .review-layout {
-  grid-template-columns: minmax(0, 1fr) 210px;
+  grid-template-columns: minmax(0, 1fr) min(
+      var(--review-navigation-width, 240px),
+      50%
+    );
 }
 .review-main {
   overflow: auto;
@@ -618,21 +621,6 @@ button svg {
 }
 
 /* A continuous overview scroll; only the selected-file mode owns a code viewport. */
-.review-view-mode {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--review-muted);
-  font-size: 12px;
-}
-.review-view-mode select {
-  font: inherit;
-  color: var(--review-ink);
-  background: var(--review-page);
-  border: 1px solid var(--review-line);
-  border-radius: 6px;
-  padding: 4px 7px;
-}
 .review-overview .review-section .review-diff {
   max-height: none;
   overflow: visible;
@@ -668,4 +656,28 @@ button svg {
 .review-columns {
   color: var(--review-muted);
   font-size: 11px;
+}
+
+.review-files {
+  position: relative;
+}
+.review-navigation-resize {
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  width: 8px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+.review-navigation-resize:hover,
+.review-navigation-resize:focus-visible {
+  background: color-mix(in srgb, var(--review-accent) 35%, transparent);
+  outline: none;
+}
+.review-tools .review-mode-button {
+  width: auto;
+  min-width: 46px;
+  padding: 0 8px;
+  border-inline: 1px solid var(--review-line);
+  border-radius: 0;
 }
