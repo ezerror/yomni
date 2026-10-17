@@ -169,7 +169,8 @@
   background: transparent;
 }
 
-.turn-changes:hover,
-.turn-changes:focus-within {
+.turn-changes > header:hover,
+.turn-changes > header:focus-within {
+  border-radius: inherit;
   background: color-mix(in srgb, var(--mu-ink) 2%, var(--mu-page));
 }

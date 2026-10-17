@@ -103,12 +103,12 @@ try {
     (node) => getComputedStyle(node).backgroundColor,
   );
   const cardBackground = await page
-    .locator(".turn-changes")
+    .locator(".turn-changes > header")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
   await title.hover();
   assert.notEqual(
     await page
-      .locator(".turn-changes")
+      .locator(".turn-changes > header")
       .evaluate((node) => getComputedStyle(node).backgroundColor),
     cardBackground,
   );
@@ -149,21 +149,38 @@ try {
   await expect(rows).toHaveCount(3);
   await page.mouse.move(0, 0);
   const multiCard = page.locator(".turn-changes");
+  const header = multiCard.locator(":scope > header");
+  await page.evaluate(() => document.activeElement?.blur());
   const multiIdle = await multiCard.evaluate(
     (node) => getComputedStyle(node).backgroundColor,
   );
+  const headerIdle = await header.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
+  );
+  const rowIdle = await rows
+    .first()
+    .evaluate((node) => getComputedStyle(node).backgroundColor);
+  await header.hover();
+  assert.notEqual(
+    await header.evaluate((node) => getComputedStyle(node).backgroundColor),
+    headerIdle,
+  );
+  await expect(multiCard).toHaveCSS("background-color", multiIdle);
+  await expect(rows.first()).toHaveCSS("background-color", rowIdle);
   await rows.first().hover();
   assert.notEqual(
-    await multiCard.evaluate((node) => getComputedStyle(node).backgroundColor),
-    multiIdle,
+    await rows
+      .first()
+      .evaluate((node) => getComputedStyle(node).backgroundColor),
+    rowIdle,
   );
-  await page.getByRole("button", { name: "Show 1 more file" }).hover();
-  assert.notEqual(
-    await multiCard.evaluate((node) => getComputedStyle(node).backgroundColor),
-    multiIdle,
-  );
-  await page.mouse.move(0, 0);
+  await expect(header).toHaveCSS("background-color", headerIdle);
   await expect(multiCard).toHaveCSS("background-color", multiIdle);
+  await page.getByRole("button", { name: "Show 1 more file" }).hover();
+  await expect(header).toHaveCSS("background-color", headerIdle);
+  await expect(multiCard).toHaveCSS("background-color", multiIdle);
+  await page.mouse.move(0, 0);
+  await expect(rows.first()).toHaveCSS("background-color", rowIdle);
 
   await rows.nth(2).click();
   assert.deepEqual(await page.evaluate(() => window.opens.at(-1)), [
