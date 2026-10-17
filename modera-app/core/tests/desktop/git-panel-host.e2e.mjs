@@ -250,6 +250,34 @@ try {
     })
     .click();
   await expect(options).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
+  await host
+    .getByRole("menuitem", { name: /分支|Branches/, exact: true })
+    .click();
+  await expect(trigger).toContainText(/分支比较|Branch comparison/);
+  await expect(host.locator(".review-empty")).toContainText(
+    /选择目标分支|Choose a target branch/,
+  );
+  await host
+    .getByRole("button", { name: /选择分支|Choose branch/, exact: true })
+    .click();
+  await expect(
+    host.getByRole("menuitem", {
+      name: /没有可选分支|No branches found/,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  git("branch", "topic");
+  await host.getByRole("button", { name: /刷新|Refresh/, exact: true }).click();
+  await host
+    .getByRole("button", { name: /选择分支|Choose branch/, exact: true })
+    .click();
+  await host.getByRole("menuitem", { name: "topic", exact: true }).click();
+  await expect(host.locator(".review-branch-row")).toContainText("topic");
+  await expect(host.locator(".review-empty")).toContainText(
+    /没有文件变更|No changed files/,
+  );
   expect(errors).toEqual([]);
   console.log(
     "PASS: real Electron host review menus open within the viewport and select; project menu and Escape dismissal work",
