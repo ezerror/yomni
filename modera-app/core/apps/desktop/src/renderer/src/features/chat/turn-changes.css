@@ -14,20 +14,6 @@
   padding: 11px 12px;
   border-bottom: 1px solid var(--mu-line);
 }
-.turn-changes-icon {
-  display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  border: 1px solid var(--mu-line);
-  border-radius: 7px;
-  color: var(--mu-muted);
-}
-.turn-changes > header > div {
-  flex: 1;
-  display: grid;
-  gap: 2px;
-}
 .turn-changes strong {
   font-size: 12px;
   font-weight: 600;
@@ -125,4 +111,42 @@
   margin: 0;
   color: var(--mu-muted);
   font-size: 11px;
+}
+
+/* Keep the summary compact; file rows carry the detail. */
+.turn-changes > header {
+  padding: 8px 10px;
+  gap: 10px;
+}
+.turn-changes .turn-changes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 2px;
+  min-width: 0;
+  text-align: left;
+}
+.turn-changes .turn-changes-review {
+  margin-inline-start: auto;
+}
+.turn-changes-files > button {
+  padding: 8px 12px;
+}
+.turn-changes-path {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.turn-changes-path > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.turn-changes-path > small {
+  color: var(--mu-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.turn-changes-status:empty {
+  display: none;
 }

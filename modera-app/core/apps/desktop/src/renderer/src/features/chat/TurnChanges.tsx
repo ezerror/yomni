@@ -1,7 +1,7 @@
 import { currentPluginId, currentContributionId } from "@modera/contracts";
 import { Tooltip } from "@modera/ui";
 import { useState } from "react";
-import { ChevronDown, ChevronUp, FileDiff } from "@modera/ui/icons";
+import { ChevronDown, ChevronRight } from "@modera/ui/icons";
 import type { RunChangesSummary } from "@modera/contracts";
 import { FileTypeIcon } from "@modera/ui/files";
 import { useTranslation } from "react-i18next";
@@ -32,20 +32,22 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
       aria-label={zh ? "本轮文件变更" : "Files changed this turn"}
     >
       <header>
-        <span className="turn-changes-icon">
-          <FileDiff size={17} />
-        </span>
-        <div>
+        <button
+          className="turn-changes-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           <strong>
             {zh
-              ? `已变更 ${summary.files.length} 个文件`
-              : `${summary.files.length} files changed`}
+              ? `${summary.files.length} 个文件已变更`
+              : `${summary.files.length} ${summary.files.length === 1 ? "file" : "files"} changed`}
           </strong>
-          <span className="turn-changes-counts">
-            <span className="added">+{summary.added}</span>
-            <span className="removed">−{summary.removed}</span>
-          </span>
-        </div>
+        </button>
+        <span className="turn-changes-counts">
+          <span className="added">+{summary.added}</span>
+          <span className="removed">−{summary.removed}</span>
+        </span>
         <Tooltip
           content={
             !available
@@ -75,7 +77,12 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
               onClick={() => open(file.resource ?? summary.resource)}
             >
               <FileTypeIcon path={file.path} />
-              <span>{file.path}</span>
+              <span className="turn-changes-path" title={file.path}>
+                <span>{file.path.split(/[\\/]/).at(-1)}</span>
+                {/[\\/]/.test(file.path) && (
+                  <small>{file.path.replace(/[^\\/]+$/, "")}</small>
+                )}
+              </span>
               <small className="turn-changes-status">
                 {file.status === "added"
                   ? zh
@@ -106,29 +113,21 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
             : "Some changes were not recorded."}
         </p>
       )}
-      <footer>
-        <button onClick={() => setExpanded(!expanded)}>
-          {expanded
-            ? zh
-              ? "收起文件"
-              : "Collapse files"
-            : zh
-              ? "展开文件"
-              : "Expand files"}
-          {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-        </button>
-        {expanded && summary.files.length > 6 && (
-          <button onClick={() => setAll(!all)}>
-            {all
-              ? zh
-                ? "显示较少"
-                : "Show fewer"
-              : zh
-                ? `显示全部 ${summary.files.length} 个文件`
-                : `Show all ${summary.files.length} files`}
-          </button>
-        )}
-      </footer>
+      {expanded && summary.files.length > 6 && (
+        <footer>
+          {expanded && summary.files.length > 6 && (
+            <button onClick={() => setAll(!all)}>
+              {all
+                ? zh
+                  ? "显示较少"
+                  : "Show fewer"
+                : zh
+                  ? `显示全部 ${summary.files.length} 个文件`
+                  : `Show all ${summary.files.length} files`}
+            </button>
+          )}
+        </footer>
+      )}
     </section>
   );
 }

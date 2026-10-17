@@ -138,6 +138,21 @@ try {
         data: { ...empty, files: [file], overview: [file], selected: file },
         mode,
       });
+      await expect(page.getByLabel("对比模式", { exact: true })).toHaveValue(
+        "auto",
+      );
+      await expect(page.locator(".review-files")).toHaveCount(0);
+      await expect(page.locator(".review-pagination")).toHaveCount(0);
+      if (status !== "modified") {
+        await expect(page.locator(".cm-mergeView")).toHaveCount(0);
+        await expect(page.locator(".cm-content")).toContainText(
+          after || before,
+        );
+        await page.screenshot({
+          path: join(artifacts, `auto-${status}-${mode}.png`),
+        });
+      }
+      await page.getByLabel("对比模式", { exact: true }).selectOption("split");
       const left = page.locator(".cm-merge-a .cm-content"),
         right = page.locator(".cm-merge-b .cm-content");
       await expect(left).toBeVisible();
@@ -161,6 +176,42 @@ try {
       });
     }
   }
+  const many = ["first.js", "second.js"].map((path) => ({
+    path,
+    status: "modified",
+    before: "const previous = true;",
+    after: Array.from(
+      { length: 100 },
+      (_, i) => `const value${i} = ${i};`,
+    ).join("\n"),
+    added: 100,
+    removed: 1,
+  }));
+  await page.evaluate((data) => window.mountReview(data), {
+    ...empty,
+    files: many,
+    overview: many,
+    selected: many[0],
+  });
+  await expect(page.locator(".review-files")).toBeVisible();
+  await expect(page.locator(".review-pagination")).toHaveCount(0);
+  await expect(page.locator(".review-section")).toHaveCount(2);
+  await expect(page.locator(".review-section .review-diff").first()).toHaveCSS(
+    "max-height",
+    "none",
+  );
+  await page.screenshot({ path: join(artifacts, "overview.png") });
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.evaluate((data) => window.mountReview(data), {
+    ...empty,
+    files: many,
+    selected: many[0],
+  });
+  await expect(page.locator(".review-files")).toHaveCount(0);
+  await expect(page.locator(".cm-mergeView")).toHaveCount(0);
+  await expect(page.locator(".review-pagination")).toBeVisible();
+  await page.screenshot({ path: join(artifacts, "narrow.png") });
+  await page.setViewportSize({ width: 1280, height: 900 });
   const copyFile = {
     path: "example.js",
     status: "modified",
