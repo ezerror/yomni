@@ -613,7 +613,14 @@ try {
   await expect(collapse).toHaveCSS("opacity", "0");
   await heading.hover();
   await expect(collapse).toHaveCSS("opacity", "1");
+  await collapse.hover();
+  await expect(collapse).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await heading.click({ position: { x: 300, y: 15 } });
+  await expect(collapse).toHaveAttribute("aria-expanded", "false");
+  await heading.click({ position: { x: 300, y: 15 } });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
   await collapse.click();
+  await expect(collapse).toHaveAttribute("aria-expanded", "false");
   await page.mouse.move(0, 0);
   await expect(collapse).toHaveCSS("opacity", "0");
   await collapse.focus();
