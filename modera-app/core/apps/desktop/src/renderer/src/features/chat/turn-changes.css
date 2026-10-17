@@ -168,3 +168,8 @@
 .turn-changes .turn-changes-open:hover:not(:disabled) {
   background: transparent;
 }
+
+.turn-changes:has(> header:hover),
+.turn-changes:has(> header:focus-within) {
+  background: color-mix(in srgb, var(--mu-ink) 2%, var(--mu-page));
+}

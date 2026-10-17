@@ -270,6 +270,7 @@ export function Menu({
   className,
   onOpenChange,
   popupPlacement,
+  popupAlign,
 }: {
   children?: ReactNode;
   triggerContent?: ReactNode;
@@ -279,6 +280,7 @@ export function Menu({
   className?: string;
   onOpenChange?: (open: boolean) => void;
   popupPlacement?: "above-start";
+  popupAlign?: "start" | "end";
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -323,6 +325,7 @@ export function Menu({
         onOpenChange={changeOpen}
         anchor={anchor}
         placement={popupPlacement}
+        align={popupAlign}
       >
         <MenuPanel label={label}>
           {typeof header === "function"

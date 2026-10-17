@@ -102,7 +102,16 @@ try {
   const baseBackground = await title.evaluate(
     (node) => getComputedStyle(node).backgroundColor,
   );
+  const cardBackground = await page
+    .locator(".turn-changes")
+    .evaluate((node) => getComputedStyle(node).backgroundColor);
   await title.hover();
+  assert.notEqual(
+    await page
+      .locator(".turn-changes")
+      .evaluate((node) => getComputedStyle(node).backgroundColor),
+    cardBackground,
+  );
   await expect(title).toHaveCSS("background-color", baseBackground);
   await expect(page.locator(".turn-changes-hover")).toHaveCSS(
     "visibility",

@@ -82,7 +82,10 @@ export function PopoverMorph({
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
+      const path = event.composedPath();
       if (
+        !path.includes(panel.current as EventTarget) &&
+        !(anchor instanceof HTMLElement && path.includes(anchor)) &&
         !panel.current?.contains(event.target as Node) &&
         !(
           anchor instanceof HTMLElement && anchor.contains(event.target as Node)

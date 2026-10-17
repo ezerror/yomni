@@ -61,7 +61,8 @@
     "./scroll-area": {
       "types": "./dist/scroll-area.d.ts",
       "import": "./dist/scroll-area.js"
-    }
+    },
+    "./menu.css": "./dist/menu.css"
   },
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",

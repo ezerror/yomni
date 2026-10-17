@@ -23,6 +23,7 @@ const harness = await build({
       import { createRoot } from "react-dom/client";
       import { loadTrustedComponent } from "./core/apps/desktop/src/renderer/src/features/plugin-ui/trusted-renderer-module";
       window.mountErrors = [];
+      window.commandCalls = [];
       window.clipboardWrites = [];
       window.toasts = [];
       window.failCommand = "";
@@ -38,13 +39,17 @@ const harness = await build({
       const Review = await loadTrustedComponent(await (await fetch("/review.js")).text());
       const root = createRoot(document.getElementById("panel").attachShadow({mode:"open"}));
       let sequence = 0;
-      const renderReview = (data, mode = "light", fresh = true) => {if(fresh) sequence++;root.render(
+      const renderReview = (data, mode = "light", fresh = true) => {
+        const colors=mode === "dark" ? {page:"#18181b",card:"#222225",ink:"#e4e4e7",muted:"#9a9aa2",line:"#343438",soft:"#2a2a30"} : {page:"#ffffff",card:"#f8f9fb",ink:"#242831",muted:"#747b87",line:"#e3e6eb",soft:"#f0f3f7"};
+        for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--mu-"+key,value);
+        if(fresh) sequence++;root.render(
         React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
           snapshot: {locale:"zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
           openFile:async()=>{if(window.failOpen) throw Error("Open failed");},
           commands:{execute:async(id,input)=>{
+            window.commandCalls.push({id,input});
             if(id === window.failCommand) throw Error("Operation failed");
             if(id === "pal.git.review.patch") return {patch:window.patchText};
             if(id === "clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
@@ -242,8 +247,18 @@ try {
         );
         await expect(changedLine).toHaveCSS("box-shadow", "none");
         const gutter = page.locator(".cm-gutters").first();
-        assert.notEqual(await gutter.evaluate(node=>getComputedStyle(node).boxShadow), "none");
-        assert.equal(await gutter.evaluate(node=>getComputedStyle(node).backgroundColor), await changedLine.evaluate(node=>getComputedStyle(node).backgroundColor));
+        assert.notEqual(
+          await gutter.evaluate((node) => getComputedStyle(node).boxShadow),
+          "none",
+        );
+        assert.equal(
+          await gutter.evaluate(
+            (node) => getComputedStyle(node).backgroundColor,
+          ),
+          await changedLine.evaluate(
+            (node) => getComputedStyle(node).backgroundColor,
+          ),
+        );
         await expect(page.locator(".cm-mergeView")).toHaveCount(0);
         await expect(page.locator(".cm-content")).toContainText(
           after || before,
@@ -369,7 +384,20 @@ try {
     removed: 30,
   };
   await page.evaluate((file) => {
-    const git = { commits: [], branches: [], currentBranch: "main" };
+    const git = {
+      commits: [
+        {
+          ref: "commit-ref",
+          label: "Update docs",
+          date: "2026-10-17T00:00:00Z",
+        },
+      ],
+      branches: [
+        { ref: "refs/heads/main", label: "main" },
+        { ref: "refs/heads/topic", label: "topic" },
+      ],
+      currentBranch: "main",
+    };
     window.scopeResult = {
       mode: "workspace",
       scope: { kind: "uncommitted" },
@@ -382,12 +410,45 @@ try {
     };
     window.mountReview({ ...window.scopeResult, scope: { kind: "turn" } });
   }, windowsFile);
-  await page.locator(".review-heading summary").first().click();
-  await page.getByRole("button", { name: "未提交", exact: true }).click();
-  await expect(page.locator(".review-heading summary").first()).toHaveCSS("border-radius", "999px");
-  await expect(page.locator(".review-heading summary").first()).toContainText(
-    "未提交",
+  const scopeTrigger = page.getByRole("button", {
+    name: "审查范围",
+    exact: true,
+  });
+  await page.mouse.move(0, 0);
+  const idleScopeBackground = await scopeTrigger.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
   );
+  await scopeTrigger.hover();
+  assert.notEqual(
+    await scopeTrigger.evaluate(
+      (node) => getComputedStyle(node).backgroundColor,
+    ),
+    idleScopeBackground,
+  );
+  await scopeTrigger.click();
+  await page.getByRole("menuitem", { name: "已提交", exact: true }).hover();
+  await expect(
+    page.getByRole("menuitem", { name: /Update docs/ }),
+  ).toBeVisible();
+  await page.getByRole("menuitem", { name: /Update docs/ }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.commandCalls.at(-1)?.input.scope))
+    .toEqual({ kind: "commit", ref: "commit-ref" });
+  await scopeTrigger.click();
+  await page.keyboard.press("Escape");
+  await expect(scopeTrigger).toHaveAttribute("aria-expanded", "false");
+  await scopeTrigger.click();
+  await page.locator(".review-total").first().click();
+  await expect(scopeTrigger).toHaveAttribute("aria-expanded", "false");
+  await scopeTrigger.click();
+
+  await page.getByRole("menuitem", { name: "未提交", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "审查范围", exact: true }),
+  ).toHaveCSS("border-radius", "999px");
+  await expect(
+    page.getByRole("button", { name: "审查范围", exact: true }),
+  ).toContainText("未提交");
   await expect(page.locator(".cm-mergeView")).toBeVisible();
   await expect(page.locator(".cm-merge-b .cm-content")).toContainText(
     "const next = 2;",
@@ -396,17 +457,66 @@ try {
   await expect(page.locator(".cm-mergeView")).toHaveCount(0);
   await expect(page.locator(".cm-content")).toContainText("const next = 2;");
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
+  await page.evaluate(()=> {
+    window.scopeResult={...window.scopeResult,scope:{kind:"branch",ref:"refs/heads/topic"}};
+    window.mountReview(window.scopeResult);
+  });
+  const branchTrigger=page.getByRole("button",{name:"选择分支",exact:true});
+  await branchTrigger.click();
+  await page.getByRole("textbox",{name:"搜索分支",exact:true}).fill("top");
+  await expect(page.getByRole("menuitem",{name:"main",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("menuitem",{name:"topic",exact:true})).toBeVisible();
+  assert.equal(await page.getByRole("menuitem",{name:"topic",exact:true}).evaluate(node=>node.getRootNode() instanceof ShadowRoot),true);
+  await page.getByRole("menuitem",{name:"topic",exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.commandCalls.at(-1)?.input.scope)).toEqual({kind:"branch",ref:"refs/heads/topic"});
   await page.evaluate(() => (window.scopeResult = undefined));
   for (const mode of ["light", "dark"]) {
-    const markdownFile = {path:"help.md",status:"added",before:"",after:"# English Todo 使用帮助\n\n- 打开 `index.html`\n[页面](https://example.com)\n",added:4,removed:0};
-    await page.evaluate(({file,mode})=>window.mountReview({mode:"workspace",files:[file],overview:[file],selected:file,added:4,removed:0},mode), {file:markdownFile,mode});
-    const title = page.locator(".cm-line").filter({hasText:"# English Todo 使用帮助"});
+    const markdownFile = {
+      path: "help.md",
+      status: "added",
+      before: "",
+      after:
+        "# English Todo 使用帮助\n\n- 打开 `index.html`\n[页面](https://example.com)\n",
+      added: 4,
+      removed: 0,
+    };
+    await page.evaluate(
+      ({ file, mode }) =>
+        window.mountReview(
+          {
+            mode: "workspace",
+            files: [file],
+            overview: [file],
+            selected: file,
+            added: 4,
+            removed: 0,
+          },
+          mode,
+        ),
+      { file: markdownFile, mode },
+    );
+    const title = page
+      .locator(".cm-line")
+      .filter({ hasText: "# English Todo 使用帮助" });
     await expect(title).toBeVisible();
-    const emphasis = await title.evaluate(node=>Array.from(node.querySelectorAll("span")).map(span=>({weight:getComputedStyle(span).fontWeight,decoration:getComputedStyle(span).textDecorationLine})));
+    const emphasis = await title.evaluate((node) =>
+      Array.from(node.querySelectorAll("span")).map((span) => ({
+        weight: getComputedStyle(span).fontWeight,
+        decoration: getComputedStyle(span).textDecorationLine,
+      })),
+    );
     assert.ok(emphasis.length > 0);
-    assert.ok(emphasis.every(style=>style.weight === "400" && style.decoration === "none"));
-    await expect(page.locator(".cm-content")).toContainText("[页面](https://example.com)");
-    await page.screenshot({path:join(artifacts,`markdown-source-${mode}.png`)});
+    assert.ok(
+      emphasis.every(
+        (style) => style.weight === "400" && style.decoration === "none",
+      ),
+    );
+    await expect(page.locator(".cm-content")).toContainText(
+      "[页面](https://example.com)",
+    );
+    await page.screenshot({
+      path: join(artifacts, `markdown-source-${mode}.png`),
+    });
   }
   const many = ["first.js", "second.js"].map((path) => ({
     path,
@@ -427,9 +537,16 @@ try {
   });
   await expect(page.locator(".review-files")).toBeVisible();
   await expect(page.locator(".review-search")).toHaveCSS("height", "30px");
-  await expect(page.locator(".review-files .mu-file-nav-row").first()).toHaveCSS("height", "30px");
-  await expect(page.locator(".review-total").first()).toHaveCSS("font-size", "13px");
-  await expect(page.locator(".review-files .mu-file-nav-stats").first()).toHaveCSS("font-size", "13px");
+  await expect(
+    page.locator(".review-files .mu-file-nav-row").first(),
+  ).toHaveCSS("height", "30px");
+  await expect(page.locator(".review-total").first()).toHaveCSS(
+    "font-size",
+    "13px",
+  );
+  await expect(
+    page.locator(".review-files .mu-file-nav-stats").first(),
+  ).toHaveCSS("font-size", "13px");
 
   assert.equal(
     await scrollStyle(
@@ -588,8 +705,18 @@ try {
     files: [copyFile],
     selected: copyFile,
   });
-  await page.getByLabel("查看选项", { exact: true }).click();
-  await page.getByRole("button", { name: "复制补丁命令", exact: true }).click();
+  await page.getByRole("button", { name: "查看选项", exact: true }).click();
+  await expect(
+    page.getByRole("menu", { name: "查看选项", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".mu-popover-morph").last()).toHaveCSS(
+    "clip-path",
+    "none",
+  );
+  await page.screenshot({ path: join(artifacts, "shared-options-menu.png") });
+  await page
+    .getByRole("menuitem", { name: "复制补丁命令", exact: true })
+    .click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
     .toEqual([{ text: "已复制补丁命令", level: "success" }]);
@@ -604,7 +731,10 @@ try {
   await page.evaluate(() => {
     window.failCommand = "clipboard.write";
   });
-  await page.getByRole("button", { name: "复制补丁命令", exact: true }).click();
+  await page.getByRole("button", { name: "查看选项", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "复制补丁命令", exact: true })
+    .click();
   await expect
     .poll(() => page.evaluate(() => window.toasts.at(-1)))
     .toEqual({ text: "Error: Operation failed", level: "error" });
@@ -630,8 +760,10 @@ try {
     window.failOpen = false;
     window.holdCopy = true;
   });
-  await page.getByLabel("查看选项", { exact: true }).click();
-  await page.getByRole("button", { name: "复制补丁命令", exact: true }).click();
+  await page.getByRole("button", { name: "查看选项", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "复制补丁命令", exact: true })
+    .click();
   await page.waitForFunction(() => typeof window.finishCopy === "function");
   await page.evaluate((data) => window.mountReview(data), empty);
   await expect(page.getByText("没有文件变更", { exact: true })).toBeVisible();
@@ -664,7 +796,7 @@ try {
       files: [file],
       selected: file,
     });
-    await page.getByLabel("查看选项", { exact: true }).click();
+    await page.getByRole("button", { name: "查看选项", exact: true }).click();
     await page.getByRole("button", { name: "渲染预览", exact: true }).click();
     const preview = page.locator(selector).last();
     await expect(preview).toBeVisible();
@@ -675,6 +807,12 @@ try {
       path: join(artifacts, path.endsWith(".md") ? "markdown.png" : "html.png"),
     });
   }
+  await page.evaluate(data=>window.mountReview(data,"dark"), {...empty,git:{commits:[],branches:[],currentBranch:"main"},files:[copyFile],overview:[copyFile],selected:copyFile});
+  await page.getByRole("button",{name:"查看选项",exact:true}).click();
+  await expect(page.locator(".mu-popover-morph").last()).toHaveCSS("clip-path","none");
+  const popup=page.locator(".mu-popover-morph").last();
+  assert.notEqual(await popup.evaluate(node=>getComputedStyle(node).backgroundColor),"rgba(0, 0, 0, 0)");
+  await page.screenshot({path:join(artifacts,"shared-options-menu-dark.png")});
   assert.deepEqual(errors, []);
   assert.deepEqual(await page.evaluate(() => window.mountErrors), []);
   console.log(
