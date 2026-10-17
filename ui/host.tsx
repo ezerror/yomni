@@ -5,6 +5,8 @@ import { HighlightPool } from "./HighlightPool";
 import css from "./style.css";
 // @ts-expect-error CSS is bundled as text for the host entry.
 import uiCss from "@pal/ui/styles.css";
+// @ts-expect-error Shared Markdown CSS is embedded into the panel ShadowRoot.
+import markdownCss from "@pal/ui/markdown.css";
 export default function FileManagerPanel(
   props: React.ComponentProps<typeof App>,
 ) {
@@ -17,6 +19,7 @@ export default function FileManagerPanel(
     <>
       <style>
         {uiCss +
+          markdownCss +
           css
             .replaceAll(":root", ":host")
             .replace(/html,\s*body,\s*#root/g, ":host, .file-manager-root")
