@@ -41,7 +41,8 @@
     "test:integration": "node core/tools/test-integration.mjs",
     "prebuild:product": "node ../tools/ensure-ui.mjs && npm run build:devkit",
     "prepackage:desktop": "node ../tools/ensure-ui.mjs && npm run build:devkit",
-    "pretest:integration": "npm run build:devkit"
+    "pretest:integration": "npm run build:devkit",
+    "test:public-toast": "node core/tests/desktop/public-toast.e2e.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "^1.1.0",

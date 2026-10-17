@@ -17,6 +17,13 @@ export function mountPublicInteractions(
   const style = document.createElement("style");
   style.textContent = `[data-pal-interactions]{position:fixed;inset:0;pointer-events:none;z-index:2147483600;color:var(--text,var(--mu-ink,#333));font:13px system-ui}[data-pal-interactions] .pal-notices{position:absolute;right:16px;bottom:16px;display:grid;gap:8px;max-width:min(420px,calc(100vw - 32px));max-height:45vh;overflow:auto}[data-pal-interactions] .pal-notices.messages{top:16px;bottom:auto}[data-pal-interactions] section,[data-pal-interactions] details{pointer-events:auto;border:1px solid var(--border,var(--mu-line,#8886));background:var(--surface,var(--mu-card,#fff));border-radius:8px;padding:12px;box-shadow:0 3px 14px #0002;overflow-wrap:anywhere}[data-pal-interactions] button,[data-pal-interactions] input{font:inherit;color:inherit;background:transparent;border:1px solid var(--border,var(--mu-line,#8886));border-radius:5px;padding:5px 10px}[data-pal-interactions] section[data-level="error"],[data-pal-interactions] button[data-tone="danger"]{border-color:var(--danger,var(--mu-danger,#b42318))}[data-pal-interactions] section[data-level="warning"]{border-color:var(--warning,#b7791f)}[data-pal-interactions] section[data-level="success"]{border-color:var(--success,var(--mu-success,#19834a))}[data-pal-interactions] button{cursor:pointer;margin-inline-end:6px}[data-pal-interactions] p{margin:6px 0 10px;white-space:pre-wrap}[data-pal-interactions] small{opacity:.65}[data-pal-interactions] dialog{pointer-events:auto;color:inherit;background:var(--surface,var(--mu-card,#fff));border:1px solid var(--border,var(--mu-line,#8886));border-radius:12px;padding:24px;width:min(420px,calc(100vw - 80px))}[data-pal-interactions] dialog::backdrop{background:#0006}[data-pal-interactions] h2{font-size:18px}[data-pal-interactions] footer{display:flex;justify-content:end;margin-top:20px}[data-pal-interactions] label{display:grid;gap:6px}`;
   style.textContent += `[data-pal-interactions] .pal-notices:not(.messages){right:12px;bottom:12px}[data-pal-interactions] section[data-kind="toast"]{border:0;border-radius:7px;padding:8px 12px;background:var(--text,var(--mu-ink,#222));color:var(--bg,var(--mu-page,#fff));box-shadow:0 4px 18px #0003;font-size:12px}[data-pal-interactions] section[data-kind="toast"] p{margin:0}`;
+  style.textContent += `
+[data-pal-interactions] .pal-notices:not(.messages){right:4px;bottom:4px}
+[data-pal-interactions] .pal-toast-wrap{position:relative;padding:8px;pointer-events:auto}
+[data-pal-interactions] .pal-toast-close{position:absolute;top:0;left:0;width:22px;height:22px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--border,var(--mu-line,#8886));background:var(--surface,var(--mu-card,#fff));color:var(--text,var(--mu-ink,#333));opacity:0;pointer-events:none}
+[data-pal-interactions] .pal-toast-wrap:hover .pal-toast-close,[data-pal-interactions] .pal-toast-wrap:focus-within .pal-toast-close{opacity:1;pointer-events:auto}
+[data-pal-interactions] .pal-toast-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+`;
   root.append(style);
   const notices = document.createElement("div");
   notices.className = "pal-notices";
@@ -60,6 +67,15 @@ export function mountPublicInteractions(
       section.append(button(a.title, () => safe(api.action(item.id, a.id))));
     if (item.kind === "message")
       section.append(button("关闭", () => safe(api.respond(item.id, null))));
+    if (item.kind === "toast") {
+      const wrapper = document.createElement("div");
+      wrapper.className = "pal-toast-wrap";
+      const close = button("×", () => safe(api.respond(item.id, null)));
+      close.className = "pal-toast-close";
+      close.setAttribute("aria-label", "关闭提示");
+      wrapper.append(section, close);
+      return wrapper;
+    }
     return section;
   };
   const refresh = async () => {
