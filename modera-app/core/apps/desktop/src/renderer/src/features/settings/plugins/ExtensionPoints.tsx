@@ -13,7 +13,9 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
   const zh = i18n.language.startsWith("zh");
   const points = [
     ...new Set([
-      ...(manifest.extensions ?? []),
+      ...(manifest.extensions ?? []).map((point) =>
+        point === "ui.panel" ? ("panel" as const) : point,
+      ),
       ...(manifest.settings ? ["settings" as const] : []),
       ...(manifest.hostInjection ? ["host.inject" as const] : []),
     ]),
@@ -50,8 +52,7 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
       <div>
         {points.length ? (
           points.map((point) => {
-            const [Icon, cn, en] =
-              labels[point === "ui.panel" ? "panel" : point];
+            const [Icon, cn, en] = labels[point];
             return (
               <span key={point}>
                 <Icon size={15} />

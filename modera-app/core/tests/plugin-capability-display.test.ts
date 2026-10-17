@@ -1,0 +1,52 @@
+import { expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { PluginManifest } from "@modera/contracts";
+import { ExtensionPoints } from "../apps/desktop/src/renderer/src/features/settings/plugins/ExtensionPoints";
+import { PluginCapabilities } from "../apps/desktop/src/renderer/src/features/settings/plugins/PluginCapabilities";
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ i18n: { language: "zh-CN" } }),
+}));
+const manifest: PluginManifest = {
+  apiVersion: 1,
+  main: "index.js",
+  id: "example.review",
+  name: "Review",
+  version: "1.0.0",
+  permissions: ["clipboard.write"],
+  extensions: ["panel", "ui.panel"],
+  declarations: {
+    provides: {
+      commands: [
+        {
+          id: "example.review.patch",
+          title: "生成补丁",
+          requiredPermissions: ["fs.read"],
+          inputSchema: { type: "object" },
+        },
+      ],
+    },
+    consumes: { commands: [{ id: "clipboard.write", reason: "复制补丁" }] },
+  },
+};
+it("normalizes old and new panel names before deduplicating badges", () => {
+  const output = renderToStaticMarkup(
+    createElement(ExtensionPoints, { manifest }),
+  );
+  expect(output.match(/侧边栏/g)).toHaveLength(1);
+});
+it("shows provided and consumed declarations separately from required permissions", () => {
+  const output = renderToStaticMarkup(
+    createElement(PluginCapabilities, { manifest }),
+  );
+  for (const text of [
+    "提供：Command",
+    "example.review.patch",
+    "消费：Command",
+    "clipboard.write",
+    "复制补丁",
+    "权限要求",
+    "不代表已经授权",
+  ])
+    expect(output).toContain(text);
+});

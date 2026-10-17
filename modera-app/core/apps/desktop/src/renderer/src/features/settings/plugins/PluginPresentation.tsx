@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, FileText } from "@modera/ui/icons";
 import { ToolIcon } from "../../chat/ToolIcon";
 import { ExtensionIcon } from "./ExtensionVisuals";
+import { PluginCapabilities } from "./PluginCapabilities";
 import { ExtensionPoints } from "./ExtensionPoints";
 import { Button } from "@modera/ui";
 
@@ -50,6 +51,7 @@ export function PluginPresentation({
         />
       )}
       <ExtensionPoints manifest={manifest} />
+      <PluginCapabilities manifest={manifest} />
     </>
   );
 }
