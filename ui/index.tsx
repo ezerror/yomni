@@ -10,11 +10,7 @@ import { Tooltip } from "@pal/ui/tooltip";
 import "@pal/ui/tooltip.css";
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView, lineNumbers, Decoration } from "@codemirror/view";
-import {
-  defaultHighlightStyle,
-  syntaxHighlighting,
-} from "@codemirror/language";
-import { oneDarkHighlightStyle } from "@codemirror/theme-one-dark";
+import { diffTheme } from "./diff-theme";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { css } from "@codemirror/lang-css";
@@ -131,32 +127,7 @@ function Diff({
       EditorView.editable.of(false),
       lineNumbers(),
       language(file.path),
-      syntaxHighlighting(dark ? oneDarkHighlightStyle : defaultHighlightStyle, {
-        fallback: true,
-      }),
-      EditorView.theme(
-        {
-          "&": {
-            backgroundColor: "var(--review-page)",
-            color: "var(--review-ink)",
-            fontSize: "13px",
-          },
-          ".cm-content": {
-            fontFamily: "ui-monospace, Consolas, monospace",
-            padding: "8px 0",
-          },
-          ".cm-gutters": {
-            backgroundColor: "var(--review-page)",
-            color: "var(--review-muted)",
-            border: "none",
-          },
-          ".cm-scroller": {
-            overflow: "auto",
-            fontFamily: "ui-monospace, Consolas, monospace",
-          },
-        },
-        { dark },
-      ),
+      ...diffTheme(file.path, dark),
     ];
     const common = {
       highlightChanges:

@@ -418,17 +418,17 @@ button svg {
 }
 .review-diff .cm-merge-a .cm-changedLine,
 .review-diff .cm-deletedChunk {
-  background: rgb(201 65 73 / 11%);
+  background: var(--review-deleted);
 }
 .review-diff .cm-merge-b .cm-changedLine,
 .review-diff .cm-editor:not(.cm-merge-a):not(.cm-merge-b) .cm-changedLine {
-  background: rgb(37 156 92 / 11%);
+  background: var(--review-inserted);
 }
 .review-diff .cm-insertedLine {
-  background: rgb(37 156 92 / 12%);
+  background: var(--review-inserted);
 }
 .review-diff .cm-deletedLine {
-  background: rgb(201 65 73 / 12%);
+  background: var(--review-deleted);
 }
 .review-diff .cm-deletedText {
   background: rgb(201 65 73 / 19%);
@@ -728,11 +728,11 @@ button svg {
   padding: 6px 12px;
 }
 .review-diff .review-line-added {
-  background: color-mix(in srgb, var(--mu-success, #248354) 12%, transparent);
+  background: var(--review-inserted);
   box-shadow: inset 3px 0 var(--mu-success, #248354);
 }
 .review-diff .review-line-deleted {
-  background: color-mix(in srgb, var(--mu-danger, #c34e54) 12%, transparent);
+  background: var(--review-deleted);
   box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
 }
 .review-diff .cm-merge-b .cm-changedLine {
@@ -820,3 +820,21 @@ button svg {
 .review-file-heading > span { line-height: 20px; }
 .review-file-heading button svg,
 .review-tools svg { display: block; }
+
+/* Whole-file additions/deletions share one continuous gutter and code surface. */
+.review-app { --review-inserted: #e6f4e8; --review-deleted: #ffebe9; }
+.review-app[data-theme="dark"] { --review-inserted: #183526; --review-deleted: #432525; }
+.review-app .review-diff[data-status="added"] .cm-gutters {
+  background: var(--review-inserted);
+  color: var(--mu-success, #248354);
+  box-shadow: inset 3px 0 var(--mu-success, #248354);
+  border-right: 2px solid var(--review-page);
+}
+.review-app .review-diff[data-status="deleted"] .cm-gutters {
+  background: var(--review-deleted);
+  color: var(--mu-danger, #c34e54);
+  box-shadow: inset 3px 0 var(--mu-danger, #c34e54);
+  border-right: 2px solid var(--review-page);
+}
+.review-diff[data-status="added"] .review-line-added,
+.review-diff[data-status="deleted"] .review-line-deleted { box-shadow: none; }
