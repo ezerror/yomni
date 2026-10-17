@@ -15,11 +15,13 @@ export interface CommandEntry {
   readonly command: PluginCommandContribution;
   readonly signal: AbortSignal;
   readonly validate: ValidateFunction | undefined;
+  readonly usable?: (context: ToolContext) => boolean;
 }
 
 export interface CommandCall {
   readonly task?: import("@modera/contracts").TaskContext | undefined;
   readonly awaitSettlement?: boolean | undefined;
+  readonly hostCaller?: boolean;
   readonly caller: string;
   readonly id: string;
   readonly input: unknown;
@@ -70,17 +72,19 @@ export class CommandDispatcher {
       true,
   ) {}
 
-  admit(call: CommandCall): CommandEntry {
+  admit(call: CommandCall, validateInput = true): CommandEntry {
     const { caller, id, input, context, request, allowed, depth } = call;
     const entry = this.lookup(id);
     const projectId = context.projectId ?? "";
     if (
       !allowed.includes(id) ||
-      !this.mayCall(caller, id) ||
+      (!call.hostCaller && !this.mayCall(caller, id)) ||
       !entry?.command.run ||
       entry.signal.aborted ||
-      !this.available(caller, projectId) ||
+      (!call.hostCaller && !this.available(caller, projectId)) ||
       (!entry.host && !this.available(entry.owner, projectId)) ||
+      (call.hostCaller && (!entry.host || entry.owner !== caller)) ||
+      (entry.usable && !entry.usable(context)) ||
       (entry.owner !== caller && entry.command.visibility !== "public")
     ) {
       throw new Error("Command unavailable");
@@ -103,7 +107,8 @@ export class CommandDispatcher {
       this.grantedPermissions &&
       !permissions.every(
         (permission) =>
-          has(this.grantedPermissions!(caller), permission) &&
+          (call.hostCaller ||
+            has(this.grantedPermissions!(caller), permission)) &&
           (entry.host ||
             has(this.grantedPermissions!(entry.owner), permission)),
       )
@@ -114,7 +119,8 @@ export class CommandDispatcher {
       throw new Error("Read-only command cannot call a write command");
     }
     const selected = structuredClone(input);
-    if (!entry.validate?.(selected)) throw new Error("Invalid command input");
+    if (validateInput && !entry.validate?.(selected))
+      throw new Error("Invalid command input");
     return entry;
   }
   async execute(call: CommandCall): Promise<unknown> {
@@ -128,7 +134,7 @@ export class CommandDispatcher {
       entry.signal,
       ...(this.scopeSignal
         ? [
-            this.scopeSignal(caller, projectId),
+            ...(call.hostCaller ? [] : [this.scopeSignal(caller, projectId)]),
             ...(entry.host ? [] : [this.scopeSignal(entry.owner, projectId)]),
           ]
         : []),
@@ -215,7 +221,7 @@ export class CommandDispatcher {
       signal.throwIfAborted();
       if (
         this.lookup(id) !== entry ||
-        !this.available(caller, projectId) ||
+        (!call.hostCaller && !this.available(caller, projectId)) ||
         (!entry.host && !this.available(entry.owner, projectId))
       )
         throw new Error("Command disabled");

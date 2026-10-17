@@ -1,10 +1,12 @@
+import { DefaultProviderStore } from "./navigation/default-provider-store";
+import { FileNavigationService } from "./navigation/file-navigation-service";
 import { migratePluginStorage } from "./plugin-storage-migration";
 import {
   PublicCapabilityService,
   type PublicSource,
 } from "../public-capabilities/public-capability-service";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
-import { BrowserWindow, clipboard } from "electron";
+import { BrowserWindow, clipboard, dialog } from "electron";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
 import { serviceAgentFactory } from "@modera/agent-host";
 import { localData } from "./local-data";
@@ -312,6 +314,7 @@ export class PluginService {
         context: import("@modera/contracts").ToolContext,
       ) => Promise<unknown>)
     | undefined;
+  fileNavigation!: FileNavigationService;
   panels:
     | ((
         owner: string,
@@ -522,6 +525,32 @@ export class PluginService {
         () => this.runtime.ui.list(projectId),
       );
     return this.runtime.ui.list(projectId);
+  }
+  commandAvailable(
+    owner: string,
+    id: string,
+    context: import("@modera/contracts").ToolContext,
+    request: import("@modera/contracts").PluginUiRequest,
+    allowed: readonly string[],
+  ) {
+    return this.runtime.commands.isAvailable(
+      owner,
+      id,
+      context,
+      request,
+      allowed,
+    );
+  }
+  executeHostCommand(
+    id: string,
+    input: unknown,
+    context: import("@modera/contracts").ToolContext,
+  ) {
+    return this.runtime.commands.executeHost(id, input, context, {
+      id: "host.navigation",
+      sessionId: context.sessionId,
+      locale: "en",
+    });
   }
   commandList(projectId: string, sessionId?: string) {
     if (sessionId)
@@ -1140,6 +1169,46 @@ export class PluginService {
     );
     await this.fileCommands.initialize();
     this.fileCommands.register(this.runtime);
+    const providerDefaults = new DefaultProviderStore(
+      join(dirname(this.file), "default-providers.json"),
+    );
+    await providerDefaults.initialize();
+    this.fileNavigation = new FileNavigationService(
+      providerDefaults,
+      (context) => this.uiList(context.projectId ?? "", context.sessionId),
+      async (provider, path, context) => {
+        if (!this.panels) throw new Error("Panel navigation unavailable");
+        await this.panels(
+          provider.owner,
+          provider.id,
+          JSON.stringify({ path }),
+          context,
+        );
+      },
+      async (providers, signal) => {
+        signal.throwIfAborted();
+        const parent =
+          BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+        if (!parent) throw new Error("Application window unavailable");
+        const result = await dialog.showMessageBox(parent, {
+          type: "question",
+          message: "选择文件查看器 / Choose a file viewer",
+          buttons: [...providers.map((item) => item.title), "取消 / Cancel"],
+          cancelId: providers.length,
+          noLink: true,
+          signal,
+          checkboxLabel: "设为默认 / Set as default",
+          checkboxChecked: true,
+        });
+        signal.throwIfAborted();
+        const provider = providers[result.response];
+        return provider
+          ? { id: provider.id, remember: result.checkboxChecked }
+          : undefined;
+      },
+      () => this.notify(),
+    );
+    this.fileNavigation.register(this.runtime);
     registerClipboardCommands(this.runtime, (text) =>
       clipboard.writeText(text),
     );

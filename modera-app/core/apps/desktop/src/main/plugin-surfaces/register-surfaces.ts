@@ -51,6 +51,18 @@ export function registerSurfaces(service: SurfaceService): void {
       .parse(raw);
     return service.slotCall(event.sender, input.request, input.epoch);
   });
+  handle("frontend:command-available", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Top frame required");
+    const value = z
+      .object({
+        id: z.string().min(1).max(120),
+        epoch: z.number().int().nonnegative(),
+      })
+      .strict()
+      .parse(raw);
+    return service.commandAvailable(event.sender, value.id, value.epoch);
+  });
   handle("frontend:command", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

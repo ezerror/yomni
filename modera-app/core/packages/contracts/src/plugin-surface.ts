@@ -126,6 +126,10 @@ import type { PublicCapabilitiesApi } from "./public-interactions";
 export interface PluginFrontendApi extends PublicCapabilitiesApi {
   slots: import("./plugin-slots").PluginSlotsApi;
   commands: {
+    /** Advisory, source-bound check; does not grant permission or reserve a provider. */
+    isAvailable(id: string): Promise<boolean>;
+    /** Recheck availability after registration, enablement or authorization changes. */
+    onChanged(listener: () => void): () => void;
     /** Input and result are data; the host binds owner, workspace and request. */
     execute<T = unknown>(id: string, input: unknown): Promise<T>;
   };

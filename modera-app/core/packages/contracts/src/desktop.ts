@@ -142,6 +142,22 @@ export interface DesktopApi {
       projectId: string,
       sessionId?: string,
     ): Promise<readonly import("./plugin-ui").PluginUiDescriptor[]>;
+    hostCommandExecute(input: {
+      id: "files.open";
+      input: { path: string };
+      projectId: string;
+      sessionId: string;
+    }): Promise<{ opened: boolean }>;
+    defaultProviders(
+      projectId: string,
+      sessionId?: string,
+    ): Promise<readonly import("./file-navigation").FileProviderSnapshot[]>;
+    setDefaultProvider(input: {
+      capability: "files.open";
+      provider?: string;
+      projectId: string;
+      sessionId?: string;
+    }): Promise<void>;
     commandList(
       projectId: string,
       sessionId?: string,
@@ -185,7 +201,8 @@ export interface DesktopApi {
         | "suspend"
         | "resume"
         | "close"
-        | "terminal-attach",
+        | "terminal-attach"
+        | "command-available",
       input?: unknown,
     ): Promise<unknown>;
     onHostPanelTerminal(

@@ -1,3 +1,5 @@
+import { FileNavigationService } from "../apps/desktop/src/main/plugins/navigation/file-navigation-service";
+import { DefaultProviderStore } from "../apps/desktop/src/main/plugins/navigation/default-provider-store";
 import { expect, it } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -44,6 +46,13 @@ it("activates the shipped review panel with every callable command permission an
   registerClipboardCommands(runtime, (text) => {
     copied = text;
   });
+  new FileNavigationService(
+    new DefaultProviderStore(join(root, "default-providers.json")),
+    () => [],
+    async () => {},
+    async () => undefined,
+    () => {},
+  ).register(runtime);
   for (const [owner, definitions] of [
     ["fs", FILE_COMMAND_DEFINITIONS],
     ["process", PROCESS_COMMAND_DEFINITIONS],
@@ -73,6 +82,7 @@ it("activates the shipped review panel with every callable command permission an
       .find((item) => item.id === "pal.git.panel");
     expect(panel).toBeDefined();
     expect(panel?.commands).toContain("clipboard.write");
+    expect(panel?.commands).toContain("files.open");
     const context = {
       projectId: "p",
       sessionId: "s",

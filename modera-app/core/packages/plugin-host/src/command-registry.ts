@@ -66,10 +66,11 @@ export class CommandRegistry {
     commands: readonly PluginCommandContribution[],
     signal: AbortSignal,
     host = false,
+    usable?: (context: ToolContext) => boolean,
   ): () => void {
-    if (host && !["fs", "process", "clipboard"].includes(owner))
+    if (host && !["fs", "process", "clipboard", "files"].includes(owner))
       throw new Error("Unknown host command owner");
-    if (["fs", "process", "clipboard"].includes(owner) && !host)
+    if (["fs", "process", "clipboard", "files"].includes(owner) && !host)
       throw new Error("Host command namespace is reserved");
     if (owner === "host" || owner.startsWith("host."))
       throw new Error("Host command namespace is reserved");
@@ -137,6 +138,7 @@ export class CommandRegistry {
         command,
         signal: registrationSignal,
         validate: schemas.get(command),
+        ...(usable ? { usable } : {}),
       });
     return () => {
       lifetime.abort(new Error("Command registration disposed"));
@@ -213,6 +215,47 @@ export class CommandRegistry {
       allowed,
       depth,
       permissionBudget: permissionBudget ?? authority?.permissionBudget,
+    });
+  }
+
+  /** Metadata-only admission; execution always checks again with real input. */
+  isAvailable(
+    owner: string,
+    id: string,
+    context: ToolContext,
+    request: PluginUiRequest,
+    allowed: readonly string[],
+  ): boolean {
+    try {
+      context.signal.throwIfAborted();
+      this.dispatcher.admit(
+        { caller: owner, id, input: null, context, request, allowed, depth: 0 },
+        false,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Trusted application entry; never accepts a caller identity from plugin input. */
+  executeHost(
+    id: string,
+    input: unknown,
+    context: ToolContext,
+    request: PluginUiRequest,
+  ): Promise<unknown> {
+    const entry = this.entries.get(id);
+    if (!entry?.host) throw new Error("Host command required");
+    return this.dispatcher.execute({
+      caller: entry.owner,
+      hostCaller: true,
+      id,
+      input,
+      context,
+      request,
+      allowed: [id],
+      depth: 0,
     });
   }
 

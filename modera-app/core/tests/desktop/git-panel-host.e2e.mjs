@@ -31,6 +31,42 @@ if (process.env.PAL_TEST_REVIEW_DIRECTORY) {
     recursive: true,
   });
 }
+const fileTool = {
+  id: "navigation_read",
+  title: "Read directory",
+  description: "Fixture directory listing",
+  inputSchema: { type: "object" },
+  requiredPermissions: [],
+  presentation: {
+    kind: "file",
+    icon: "folder",
+    tone: "blue",
+    targets: ["path"],
+  },
+};
+// Two independent providers exercise generic selection, with no official-plugin special case.
+for (const name of ["first", "second"]) {
+  const directory = join(data, "plugins", `test-${name}`);
+  await mkdir(directory);
+  await writeFile(
+    join(directory, "plugin.json"),
+    JSON.stringify({
+      apiVersion: 1,
+      id: `test.${name}`,
+      name: `${name} viewer`,
+      version: "0.1.0",
+      main: "index.cjs",
+      permissions: [],
+      tools: name === "first" ? [fileTool] : [],
+      extensions: ["panel"],
+      activationScope: "scoped",
+    }),
+  );
+  await writeFile(
+    join(directory, "index.cjs"),
+    `module.exports={activate:async()=>({tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"panel",scope:"conversation",accepts:"file",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
+  );
+}
 await writeFile(
   join(data, "projects.json"),
   JSON.stringify({
@@ -64,6 +100,34 @@ const session = {
     },
   ],
 };
+const callId = randomUUID();
+session.messages[1].toolCalls = [
+  {
+    id: callId,
+    name: "navigation_read",
+    title: "Read directory",
+    input: { path: workspace },
+  },
+];
+session.messages.push(
+  {
+    id: randomUUID(),
+    role: "tool",
+    toolCallId: callId,
+    createdAt: now,
+    content: JSON.stringify({
+      type: "directory",
+      path: workspace,
+      entries: [{ name: "help.md", type: "file" }],
+    }),
+  },
+  {
+    id: randomUUID(),
+    role: "assistant",
+    content: "Directory listed",
+    createdAt: now,
+  },
+);
 await writeFile(
   join(data, "sessions/conversations", id + ".json"),
   JSON.stringify(session),
@@ -132,6 +196,17 @@ try {
       true,
       ticket.value.token,
     );
+  });
+  await page.evaluate(async () => {
+    for (const id of ["test.first", "test.second"]) {
+      const ticket = await window.modera.plugins.prepareEnable(id, null, true);
+      await window.modera.plugins.setEnabled(
+        id,
+        null,
+        true,
+        ticket.value.token,
+      );
+    }
   });
   await page
     .locator(".project-row")
@@ -278,9 +353,110 @@ try {
   await expect(host.locator(".review-empty")).toContainText(
     /没有文件变更|No changed files/,
   );
+  await trigger.click();
+  await host
+    .getByRole("menuitem", { name: /未提交|Uncommitted/, exact: true })
+    .click();
+  const choices = await page.evaluate(
+    (sessionId) => window.modera.plugins.defaultProviders("default", sessionId),
+    id,
+  );
+  expect(choices[0].providers.map((item) => item.id).sort()).toEqual([
+    "test.first.panel",
+    "test.second.panel",
+  ]);
+  await page.evaluate(
+    (sessionId) =>
+      window.modera.plugins.setDefaultProvider({
+        capability: "files.open",
+        provider: "test.first.panel",
+        projectId: "default",
+        sessionId,
+      }),
+    id,
+  );
+  await host
+    .getByRole("button", { name: /打开文件|Open file/, exact: true })
+    .click();
+  await expect(
+    page.getByText(`first:${join(workspace, "help.md")}`, { exact: true }),
+  ).toBeVisible();
+  await page.evaluate(async (sessionId) => {
+    await window.modera.plugins.setDefaultProvider({
+      capability: "files.open",
+      provider: "test.second.panel",
+      projectId: "default",
+      sessionId,
+    });
+    await window.modera.plugins.hostCommandExecute({
+      id: "files.open",
+      input: { path: "help.md" },
+      projectId: "default",
+      sessionId,
+    });
+  }, id);
+  await expect(
+    page.getByText(`second:${join(workspace, "help.md")}`, { exact: true }),
+  ).toBeVisible();
+  const toolLink = page.getByRole("link", { name: "help.md", exact: true });
+  if (!(await toolLink.isVisible())) {
+    const activity = page.locator(".mu-agent-activity-toggle").first();
+    if (await activity.count()) await activity.click();
+    const group = page.locator(".process-group-toggle").first();
+    if (await group.count()) await group.click();
+    const summary = page.locator(".mu-tool-execution-summary").first();
+    if (!(await toolLink.isVisible()) && (await summary.count()))
+      await summary.click();
+  }
+  await toolLink.click();
+  await expect(
+    page.getByText(`second:${join(workspace, "help.md")}`, { exact: true }),
+  ).toBeVisible();
+  // Existing tabs survive a default switch. Disabling providers affects future opens only.
+  await expect(
+    page.getByText("first viewer", { exact: true }).first(),
+  ).toBeVisible();
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("modera:open-settings")),
+  );
+  const defaults = page.getByRole("combobox", {
+    name: /默认文件查看器|Default file viewer/,
+    exact: true,
+  });
+  await expect(defaults).toContainText("second viewer");
+  await defaults.click();
+  await page.getByRole("option", { name: "first viewer", exact: true }).click();
+  await expect(defaults).toContainText("first viewer");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (sessionId) =>
+          window.modera.plugins
+            .defaultProviders("default", sessionId)
+            .then((items) => items[0].selected),
+        id,
+      ),
+    )
+    .toBe("test.first.panel");
+  await page.screenshot({ path: join(artifacts, "default-providers.png") });
+  await page.evaluate(() =>
+    window.modera.plugins.setEnabled("test.first", null, false),
+  );
+  await expect(defaults).toContainText(
+    /默认提供者不可用|Default provider unavailable/,
+  );
+  await page.evaluate(() =>
+    window.modera.plugins.setEnabled("test.second", null, false),
+  );
+  await expect(
+    page.getByText(/没有可用的文件查看器|No file viewer enabled/, {
+      exact: true,
+    }),
+  ).toBeVisible();
+
   expect(errors).toEqual([]);
   console.log(
-    "PASS: real Electron host review menus open within the viewport and select; project menu and Escape dismissal work",
+    "PASS: real host menus, review/tool file routing, default-provider settings and disabled-provider states",
   );
 } finally {
   if (page)

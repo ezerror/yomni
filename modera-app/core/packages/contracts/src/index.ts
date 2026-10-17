@@ -60,3 +60,5 @@ export * from "./public-interactions";
 export * from "./process-commands";
 
 export * from "./plugin-id-migrations";
+
+export * from "./file-navigation";

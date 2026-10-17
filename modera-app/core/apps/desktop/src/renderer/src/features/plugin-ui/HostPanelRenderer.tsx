@@ -149,7 +149,10 @@ export function HostPanelRenderer({
           await window.modera.plugins.hostPanelCall(opened.token, "close");
           return;
         }
-        const call = (operation: "command" | "slots", input: unknown) =>
+        const call = (
+          operation: "command" | "command-available" | "slots",
+          input: unknown,
+        ) =>
           window.modera.plugins.hostPanelCall(opened.token, operation, input);
         const entry: Entry = {
           key,
@@ -186,6 +189,10 @@ export function HostPanelRenderer({
               (listener) => window.modera.publicHost.onChanged(listener),
             ),
             commands: {
+              onChanged: (listener) =>
+                window.modera.plugins.onUiChanged(() => listener()),
+              isAvailable: async (id: string) =>
+                Boolean(await call("command-available", { id })),
               execute: async <T,>(id: string, input: unknown) =>
                 (await call("command", { id, input })) as T,
             },

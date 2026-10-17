@@ -44,6 +44,20 @@ const api: PluginFrontendApi = {
     },
   ),
   commands: {
+    onChanged(listener) {
+      const handler = () => listener();
+      ipcRenderer.on("frontend:changed", handler);
+      workspaceListeners.add(handler);
+      return () => {
+        ipcRenderer.removeListener("frontend:changed", handler);
+        workspaceListeners.delete(handler);
+      };
+    },
+    isAvailable: (id) =>
+      ipcRenderer.invoke("frontend:command-available", {
+        id,
+        epoch: bindingEpoch,
+      }),
     execute: (id, input) =>
       ipcRenderer.invoke("frontend:command", {
         id,

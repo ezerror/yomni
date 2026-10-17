@@ -31,15 +31,15 @@ export function PreviewLink({
           /* Keep malformed percent escapes as literal path text. */
         }
         if (
-          (/^[a-zA-Z]:[\\/]/.test(localPath) ||
-            localPath.startsWith("/") ||
-            localPath.startsWith("./")) &&
+          /^[a-zA-Z]:[\\/]/.test(localPath) ||
+          localPath.startsWith("/") ||
+          localPath.startsWith("./")
+        ) {
+          event.preventDefault();
           panels.openFile(
             localPath,
             localPath.replace(/\\/g, "/").split("/").at(-1) || localPath,
-          )
-        ) {
-          event.preventDefault();
+          );
           return;
         }
         try {
@@ -56,13 +56,11 @@ export function PreviewLink({
               /^\/([a-zA-Z]:\/)/,
               "$1",
             );
-            if (
-              panels.openFile(
-                path,
-                path.replace(/\\/g, "/").split("/").at(-1) || path,
-              )
-            )
-              event.preventDefault();
+            event.preventDefault();
+            panels.openFile(
+              path,
+              path.replace(/\\/g, "/").split("/").at(-1) || path,
+            );
           }
         } catch {
           /* Other schemes keep their normal anchor behavior. */

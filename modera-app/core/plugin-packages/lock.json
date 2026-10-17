@@ -113,11 +113,11 @@
       "id": "pal.git",
       "version": "0.1.1",
       "directory": "git",
-      "package": "pal.git-0.1.1-c99d2c6c6bd3.moderax",
-      "sha256": "c99d2c6c6bd3534f89a0d73208ec7b4237c0edc8823668277c5e9e98863bd3e7",
+      "package": "pal.git-0.1.1-0cc5140a9745.moderax",
+      "sha256": "0cc5140a97453bf64228f71363694b71a7afcc692ef2acb635e3b45e229568bb",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-git.git",
-        "commit": "5cd5e41eb8faef7a54bc776a1e99b3ba1c65894c",
+        "commit": "9c789d4eccf772c499a53b438817d75fcedc5afd",
         "dirty": false
       }
     },

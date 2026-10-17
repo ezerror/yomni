@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useStableEvent } from "../chat/useStableEvent";
 import {
   createContext,
@@ -80,7 +81,11 @@ export function PanelProvider({
   shellWidth?: number;
   sidebarVisible?: boolean;
 }): React.JSX.Element {
-  const { descriptors, sessionId } = usePluginUi();
+  const { descriptors, sessionId, projectId } = usePluginUi();
+  const { i18n } = useTranslation("core");
+  const fileOpenError = i18n.language.startsWith("zh")
+    ? "无法打开文件，请检查文件查看器是否可用。"
+    : "Could not open file. Check that a file viewer is available.";
   const pending = useRef<
     | { id: string; title: string; resource?: string; sessionId?: string }
     | undefined
@@ -449,12 +454,21 @@ export function PanelProvider({
         open(provider.id, title, url);
         return true;
       },
-      openFile: (path, title) => {
-        const provider = descriptors.find(
-          (item) => item.slot === "panel" && item.accepts === "file",
-        );
-        if (!provider) return false;
-        open(provider.id, title, JSON.stringify({ path }));
+      openFile: (path, _title) => {
+        if (
+          !descriptors.some(
+            (item) => item.slot === "panel" && item.accepts === "file",
+          )
+        )
+          return false;
+        void window.modera.plugins
+          .hostCommandExecute({
+            id: "files.open",
+            input: { path },
+            projectId,
+            sessionId,
+          })
+          .catch(() => setLaunchError(fileOpenError));
         return true;
       },
     }),
@@ -471,6 +485,8 @@ export function PanelProvider({
       closeKeys,
       descriptors,
       sessionId,
+      projectId,
+      fileOpenError,
     ],
   );
   return (

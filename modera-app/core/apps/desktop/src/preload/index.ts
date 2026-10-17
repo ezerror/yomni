@@ -375,6 +375,12 @@ const api: DesktopApi = {
         "plugins:ui-list",
         sessionId ? { projectId, sessionId } : projectId,
       ),
+    hostCommandExecute: (input) =>
+      ipcRenderer.invoke("plugins:host-command", input),
+    defaultProviders: (projectId, sessionId) =>
+      ipcRenderer.invoke("plugins:default-providers", { projectId, sessionId }),
+    setDefaultProvider: (input) =>
+      ipcRenderer.invoke("plugins:default-provider-set", input),
     commandList: (projectId, sessionId) =>
       ipcRenderer.invoke(
         "plugins:command-list",

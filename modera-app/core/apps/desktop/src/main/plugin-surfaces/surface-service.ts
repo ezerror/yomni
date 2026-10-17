@@ -911,23 +911,36 @@ export class SurfaceService {
     resource?: string,
   ): Promise<void> {
     context.signal.throwIfAborted();
-    const conversation = await this.conversations.get(
-      context.sessionId as import("@modera/contracts").SessionId,
-    );
-    if (!conversation || conversation.projectId !== context.projectId)
+    const conversation = context.sessionId
+      ? await this.conversations.get(
+          context.sessionId as import("@modera/contracts").SessionId,
+        )
+      : undefined;
+    if (
+      context.sessionId &&
+      (!conversation ||
+        conversation.deletedAt ||
+        conversation.projectId !== context.projectId)
+    )
       throw new Error("Panel conversation scope mismatch");
+    const projectId = context.projectId;
+    if (!projectId) throw new Error("Panel project unavailable");
     const descriptor = this.plugins
-      .uiList(conversation.projectId, conversation.id)
+      .uiList(projectId, context.sessionId || undefined)
       .find(
         (item) =>
           item.owner === owner && item.id === id && item.slot === "panel",
       );
-    if (!descriptor) throw new Error("Panel must belong to this plugin");
+    if (!descriptor || (!context.sessionId && descriptor.scope !== "project"))
+      throw new Error(
+        "Panel must belong to this plugin and support the source scope",
+      );
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
     if (!parent) throw new Error("Application window unavailable");
     const view = await this.requestUi({
       id,
+      ...(!context.sessionId ? { projectId } : {}),
       ...(resource ? { resource } : {}),
       sessionId: context.sessionId,
       locale: "en",
@@ -1931,6 +1944,36 @@ export class SurfaceService {
       descriptor?.commands ?? [],
     );
     return this.plugins.publicCall(source, operation, input);
+  }
+  async commandAvailable(
+    sender: WebContents,
+    id: string,
+    epoch: number,
+  ): Promise<boolean> {
+    const entry = this.workspaceGuest(sender, false);
+    entry.publicController ??= new AbortController();
+    const lease = entry.panelBinding?.capture(epoch);
+    const descriptor = this.plugins
+      .uiList(entry.projectId, entry.request.sessionId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
+    const workspace = await this.currentWorkspace(sender, epoch, false);
+    if (lease) entry.panelBinding!.assert(lease.epoch);
+    if ("kind" in entry.request) return false;
+    return this.plugins.commandAvailable(
+      entry.owner,
+      id,
+      {
+        projectId: entry.projectId,
+        sessionId: entry.request.sessionId,
+        runId: "user-interface",
+        ...(workspace ? { workspacePath: workspace.path } : {}),
+        signal: lease?.signal ?? entry.publicController.signal,
+      },
+      entry.request,
+      descriptor?.commands ?? [],
+    );
   }
   async executeCommand(
     sender: WebContents,

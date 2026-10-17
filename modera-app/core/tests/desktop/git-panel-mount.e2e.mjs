@@ -47,9 +47,9 @@ const harness = await build({
           snapshot: {locale:"zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
-          openFile:async()=>{if(window.failOpen) throw Error("Open failed");},
-          commands:{execute:async(id,input)=>{
+          commands:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
             window.commandCalls.push({id,input});
+            if(id === "files.open") {if(window.failOpen) throw Error("Open failed");return {opened:true};}
             if(id === window.failCommand) throw Error("Operation failed");
             if(id === "pal.git.review.patch") return {patch:window.patchText};
             if(id === "clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
@@ -788,7 +788,43 @@ try {
   await page.getByRole("button", { name: "打开文件", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.toasts))
-    .toEqual([{ text: "Error: Open failed", level: "error" }]);
+    .toEqual([
+      { text: "无法打开文件，请检查文件查看器是否可用。", level: "error" },
+    ]);
+  assert.deepEqual(await page.evaluate(() => window.commandCalls.at(-1)), {
+    id: "files.open",
+    input: { path: "example.js" },
+  });
+  await page.evaluate(
+    (data) => {
+      window.fileAvailable = false;
+      window.mountReview(data);
+    },
+    {
+      ...empty,
+      git: { commits: [], branches: [], currentBranch: "main" },
+      files: [copyFile],
+      selected: copyFile,
+    },
+  );
+  await expect(
+    page.getByRole("button", { name: "打开文件", exact: true }),
+  ).toHaveCount(0);
+  await page.evaluate(
+    (data) => {
+      window.fileAvailable = true;
+      window.mountReview(data);
+    },
+    {
+      ...empty,
+      git: { commits: [], branches: [], currentBranch: "main" },
+      files: [copyFile],
+      selected: copyFile,
+    },
+  );
+  await expect(
+    page.getByRole("button", { name: "打开文件", exact: true }),
+  ).toBeVisible();
   await page.evaluate(() => {
     window.toasts = [];
     window.failOpen = false;

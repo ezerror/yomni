@@ -1,3 +1,4 @@
+import { DefaultProviderSettings } from "./DefaultProviderSettings";
 import { preferenceKey } from "../../app/preference-storage";
 import {
   saveSettingsPresentation,
@@ -33,6 +34,7 @@ export function GeneralSettings(): React.JSX.Element {
       description={t("settings.generalDescription")}
     >
       <SettingsColumns columns={2}>
+        <DefaultProviderSettings zh={zh} />
         <SettingsPanel
           title={
             i18n.language.startsWith("zh")

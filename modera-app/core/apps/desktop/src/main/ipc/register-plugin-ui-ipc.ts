@@ -1,3 +1,4 @@
+import { registerFileNavigationIpc } from "../plugins/navigation/register-file-navigation-ipc";
 import {
   HostPanelTerminal,
   HostPanelTerminals,
@@ -365,6 +366,7 @@ export function registerPluginUiIpc(
     }
     await plugins.commandExecute(value.id, project.id, value.sessionId);
   });
+  registerFileNavigationIpc(plugins, uiScope, (event) => hostOnly(event));
   ipcMain.handle("plugins:workbenches", async (_event, input: unknown) => {
     const value = await uiScope(input);
     const scope = value.projectId;
@@ -769,6 +771,7 @@ export function registerPluginUiIpc(
         operation: z.enum([
           "terminal-attach",
           "command",
+          "command-available",
           "slots",
           "public",
           "suspend",
@@ -806,7 +809,7 @@ export function registerPluginUiIpc(
     if (!descriptor?.hostRenderer) throw new Error("Host panel unavailable");
     const signal = AbortSignal.any([
       panel.controller.signal,
-      AbortSignal.timeout(5000),
+      AbortSignal.timeout(descriptor.actionLimits?.timeoutMs ?? 5000),
     ]);
     const context = {
       projectId: panel.projectId,
@@ -842,6 +845,19 @@ export function registerPluginUiIpc(
         ),
         value.operation,
         value.input,
+      );
+    }
+    if (operation === "command-available") {
+      const { id } = z
+        .object({ id: z.string().min(1).max(120) })
+        .strict()
+        .parse(input);
+      return plugins.commandAvailable(
+        panel.owner,
+        id,
+        context,
+        panel.request,
+        descriptor.commands ?? [],
       );
     }
     if (operation === "command") {
