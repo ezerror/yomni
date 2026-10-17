@@ -226,7 +226,18 @@ try {
         "999px",
       );
       await expect(page.locator(".review-columns")).toHaveCount(0);
+      await expect(page.locator(".review-files")).toBeVisible();
+      await expect(page.locator(".review-files .mu-file-nav-row")).toHaveCount(
+        1,
+      );
+      const fileList = page.getByRole("button", {
+        name: "文件列表",
+        exact: true,
+      });
+      await fileList.click();
       await expect(page.locator(".review-files")).toHaveCount(0);
+      await fileList.click();
+      await expect(page.locator(".review-files")).toBeVisible();
       await expect(page.locator(".review-pagination")).toHaveCount(0);
       if (status !== "modified") {
         const changedLine = page
@@ -291,6 +302,38 @@ try {
       });
     }
   }
+  // Single-file navigation uses the same narrow-panel default and manual override.
+  const singleNavigationFile = {
+    path: "single.md",
+    status: "added",
+    before: "",
+    after: "one",
+    added: 1,
+    removed: 0,
+  };
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.evaluate(
+    ({ empty, file }) =>
+      window.mountReview({
+        ...empty,
+        files: [file],
+        overview: [file],
+        selected: file,
+      }),
+    { empty, file: singleNavigationFile },
+  );
+  const singleFileList = page.getByRole("button", {
+    name: "文件列表",
+    exact: true,
+  });
+  await expect(singleFileList).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".review-files")).toHaveCount(0);
+  await singleFileList.click();
+  await expect(page.locator(".review-files")).toBeVisible();
+  await expect(page.locator(".review-files .mu-file-nav-row")).toHaveCount(1);
+  await singleFileList.click();
+  await expect(page.locator(".review-files")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
   const additionsOnly = {
     path: "existing.js",
     status: "modified",
