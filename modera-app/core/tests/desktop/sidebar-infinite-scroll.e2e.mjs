@@ -1,3 +1,4 @@
+import { setupAdministrator } from "./account-pages.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -72,7 +73,10 @@ try {
     args: [resolve("core/tests/desktop/bootstrap.mjs")],
     env,
   });
-  page = await app.firstWindow();
+  page = await setupAdministrator(app, await app.firstWindow(), {
+    username: "scroll-test",
+    password: "Scroll-test-1234",
+  });
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -204,21 +208,21 @@ try {
     await projectButton.click();
   await projectButton.click();
   const projectRows = tree.locator(".conversation-row");
-  await expect.poll(() => projectRows.count()).toBeGreaterThan(5);
+  await expect(projectRows).toHaveCount(5);
   while ((await projectRows.count()) < projectRecords.length) {
     const previous = await projectRows.count();
-    await tree.locator(".conversation-list-sentinel").evaluate((element) => {
-      element.scrollIntoView({ block: "end" });
-    });
-    await expect.poll(() => projectRows.count()).toBeGreaterThan(previous);
+    await tree.getByRole("button", { name: "显示更多", exact: true }).click();
+    await expect(projectRows).toHaveCount(
+      Math.min(previous + 10, projectRecords.length),
+    );
   }
   await expect(projectRows).toHaveCount(projectRecords.length);
   await expect(tree.locator(".conversation-list-sentinel")).toHaveCount(0);
   await projectButton.click();
   await expect(projectRows).toHaveCount(0);
   await projectButton.click();
-  await expect.poll(() => projectRows.count()).toBeGreaterThan(5);
-  await page.screenshot({ path: join(artifacts, "project-auto-load.png") });
+  await expect(projectRows).toHaveCount(5);
+  await page.screenshot({ path: join(artifacts, "project-show-more.png") });
   // With no pinned conversations, the project group also starts at the top.
   await page.evaluate(
     async (ids) => {

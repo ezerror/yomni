@@ -121,6 +121,8 @@ export interface ConversationSummary {
   readonly run?: RunLifecycle;
   readonly projectId: string;
   readonly pinned?: boolean;
+  /** Missing scope preserves legacy global pins. */
+  readonly pinScope?: "project" | "global";
   readonly archived?: boolean;
   readonly hidden?: boolean;
   /** Tombstone prevents late run results from resurrecting removed conversations. */
@@ -142,6 +144,8 @@ export interface ConversationPatch {
   readonly goalAction?: "pause" | "resume" | "clear" | "complete";
   readonly title?: string;
   readonly pinned?: boolean;
+  /** Missing scope preserves legacy global pins. */
+  readonly pinScope?: "project" | "global";
   readonly archived?: boolean;
   readonly hidden?: boolean;
 }

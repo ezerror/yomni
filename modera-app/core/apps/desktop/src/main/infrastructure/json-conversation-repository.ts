@@ -201,6 +201,7 @@ export class JsonConversationRepository implements ConversationRepository {
       ...(conversation.pinned !== undefined
         ? { pinned: conversation.pinned }
         : {}),
+      ...(conversation.pinScope ? { pinScope: conversation.pinScope } : {}),
       ...(conversation.archived !== undefined
         ? { archived: conversation.archived }
         : {}),

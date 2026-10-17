@@ -7,6 +7,7 @@ export const conversationUpdateSchema = z.object({
     .object({
       title: z.string().trim().min(1).max(120).optional(),
       pinned: z.boolean().optional(),
+      pinScope: z.enum(["project", "global"]).optional(),
       archived: z.boolean().optional(),
       hidden: z.boolean().optional(),
       goalAction: z.enum(["pause", "resume", "clear", "complete"]).optional(),

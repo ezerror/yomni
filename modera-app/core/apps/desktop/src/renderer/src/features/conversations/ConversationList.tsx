@@ -208,6 +208,10 @@ export function ConversationList({
               .flatMap((group) => group.items)
               .sort(
                 (a, b) =>
+                  (compact
+                    ? Number(!!b.pinned && b.pinScope === "project") -
+                      Number(!!a.pinned && a.pinScope === "project")
+                    : 0) ||
                   (sortMode === "manual"
                     ? (manualOrder.indexOf(a.id) < 0
                         ? 99999
@@ -226,9 +230,9 @@ export function ConversationList({
     .flatMap((group) => group.items)
     .findIndex((item) => item.id === activeId);
   useEffect(() => {
-    if (activePosition >= initialLimit)
+    if (!compact && activePosition >= initialLimit)
       setLimit((value) => Math.max(value, activePosition + 1));
-  }, [activePosition, activeId, scopeKey, resetKey, initialLimit]);
+  }, [activePosition, activeId, scopeKey, resetKey, initialLimit, compact]);
   let remaining = limit;
   const displayedGroups = groups
     .map((group) => {
@@ -246,7 +250,7 @@ export function ConversationList({
   );
   useEffect(() => {
     const sentinel = loadMoreRef.current;
-    if (!hasMore || (flat && collapsed) || !sentinel) return;
+    if (compact || !hasMore || (flat && collapsed) || !sentinel) return;
     // Lists share the sidebar scroller; project lists do not scroll themselves.
     let root: HTMLElement | null = listRef.current;
     while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) {
@@ -263,7 +267,16 @@ export function ConversationList({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, limit, visibleIds.length, flat, collapsed, scopeKey, resetKey]);
+  }, [
+    hasMore,
+    limit,
+    visibleIds.length,
+    flat,
+    collapsed,
+    scopeKey,
+    resetKey,
+    compact,
+  ]);
   const selectedIds = [...selected].filter((id) =>
     (allItems ?? items).some(
       (item) =>
@@ -313,7 +326,7 @@ export function ConversationList({
               id,
               action === "archive"
                 ? { archived: !archived }
-                : { pinned: action === "pin" },
+                : { pinned: action === "pin", pinScope: "global" },
             );
         } catch (cause) {
           failed.push(id);
@@ -344,6 +357,13 @@ export function ConversationList({
     );
   }
   function act(item: ConversationSummary, action: ConversationAction): void {
+    if (action === "pin-project" || action === "pin-global") {
+      void onUpdate(item.id, {
+        pinned: true,
+        pinScope: action === "pin-project" ? "project" : "global",
+      }).catch((cause) => setError(String(cause)));
+      return;
+    }
     if (action === "read") {
       setConversationUnread([item.id], !unread.has(item.id));
       return;
@@ -471,8 +491,9 @@ export function ConversationList({
                   <div
                     className="conversation-sort-item"
                     key={item.id}
-                    draggable={sortMode === "manual"}
+                    draggable={!busy && editing !== item.id}
                     onDragStart={(event) => {
+                      event.stopPropagation();
                       dragged.current = item.id;
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData(
@@ -485,13 +506,10 @@ export function ConversationList({
                       setDropTarget(null);
                     }}
                     onDragOver={(event) => {
-                      if (
-                        sortMode !== "manual" ||
-                        !dragged.current ||
-                        dragged.current === item.id
-                      )
+                      if (!dragged.current || dragged.current === item.id)
                         return;
                       event.preventDefault();
+                      event.stopPropagation();
                       event.dataTransfer.dropEffect = "move";
                       setDropTarget({
                         id: item.id,
@@ -512,12 +530,7 @@ export function ConversationList({
                       const source = dragged.current;
                       dragged.current = undefined;
                       setDropTarget(null);
-                      if (
-                        sortMode !== "manual" ||
-                        !source ||
-                        source === item.id
-                      )
-                        return;
+                      if (!source || source === item.id) return;
                       event.preventDefault();
                       const current = groups.flatMap((value) =>
                         value.items.map((entry) => entry.id),
@@ -533,6 +546,20 @@ export function ConversationList({
                               event.currentTarget.getBoundingClientRect(),
                             ),
                       );
+                      event.stopPropagation();
+                      setSortMode("manual");
+                      localStorage.setItem(preferenceKey + ".mode", "manual");
+                      if (compact || scopeKey === "recent-work") {
+                        localStorage.setItem(
+                          "modera.sidebar.project-sort",
+                          "manual",
+                        );
+                        window.dispatchEvent(
+                          new CustomEvent("modera:sidebar-project-sort", {
+                            detail: "manual",
+                          }),
+                        );
+                      }
                       setManualOrder(ids);
                       localStorage.setItem(preferenceKey, JSON.stringify(ids));
                     }}
@@ -570,11 +597,17 @@ export function ConversationList({
                             ...document.querySelectorAll<HTMLButtonElement>(
                               ".app-sidebar [data-sidebar-session]",
                             ),
-                          ].filter(
-                            (button) =>
-                              button.checkVisibility() &&
-                              !button.closest("[inert]"),
-                          );
+                          ]
+                            .filter(
+                              (button) =>
+                                button.checkVisibility() &&
+                                !button.closest("[inert]"),
+                            )
+                            .sort(
+                              (a, b) =>
+                                a.getBoundingClientRect().top -
+                                b.getBoundingClientRect().top,
+                            );
                           const target = rangeButtons.indexOf(
                             event.currentTarget,
                           );
@@ -690,7 +723,16 @@ export function ConversationList({
                 ))}
               </section>
             ))}
-            {hasMore && (
+            {hasMore && compact && (
+              <button
+                type="button"
+                className="project-list-more"
+                onClick={() => setLimit((value) => value + 10)}
+              >
+                {t("conversations.showMore")}
+              </button>
+            )}
+            {hasMore && !compact && (
               <div
                 ref={loadMoreRef}
                 className="conversation-list-sentinel"

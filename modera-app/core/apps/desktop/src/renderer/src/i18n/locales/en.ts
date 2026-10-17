@@ -1,6 +1,17 @@
 import type { zhCN } from "./zh-CN";
 
 export const en: Record<keyof typeof zhCN, string> = {
+  "conversations.pinScope": "Pin scope",
+  "conversations.pinProject": "Pin in project",
+  "conversations.pinGlobal": "Pin globally",
+  "sidebarSections.create": "New section",
+  "sidebarSections.name": "Section name",
+  "sidebarSections.save": "Save",
+  "sidebarSections.cancel": "Cancel",
+  "sidebarSections.actions": "Section actions",
+  "sidebarSections.rename": "Rename section",
+  "sidebarSections.remove": "Remove section",
+  "sidebarSections.moveTo": "Move to section",
   "review.summary.title": "Turn changes",
   "review.summary.label": "Files changed this turn",
   "review.summary.single": "Edited {{file}}",
@@ -73,7 +84,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "project.showLess": "Show fewer projects",
   "conversations.projectScopeHint": "Chats in this project",
   "conversations.listActions": "More chat list actions",
-  "conversations.showMore": "View more chats…",
+  "conversations.showMore": "Show more",
   "conversations.activity.running": "Running",
   "conversations.activity.waiting": "Your input is needed",
   "navigation.work.attention": "Needs your attention",

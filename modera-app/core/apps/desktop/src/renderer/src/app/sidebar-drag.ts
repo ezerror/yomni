@@ -1,5 +1,13 @@
 export type SidebarDropEdge = "before" | "after";
 
+export function projectDropIntent(
+  clientY: number,
+  rect: { top: number; height: number },
+): SidebarDropEdge | "group" {
+  const position = (clientY - rect.top) / rect.height;
+  return position < 0.25 ? "before" : position > 0.75 ? "after" : "group";
+}
+
 export function sidebarDropEdge(
   clientY: number,
   rect: { top: number; height: number },

@@ -84,12 +84,35 @@
   outline-offset: -2px;
 }
 .app-sidebar-work-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding-top: 0;
+}
+.sidebar-section {
+  position: relative;
+  flex: none;
+  min-width: 0;
+}
+.project-drag-row {
+  position: relative;
+}
+.sidebar-drop-inside {
+  outline: 1px solid var(--mu-accent);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.sidebar-section-name {
+  display: grid;
+  gap: 8px;
+}
+.sidebar-section-name input {
+  width: 100%;
 }
 .app-sidebar-workbenches {
   flex: none;
@@ -98,7 +121,9 @@
   overflow-y: auto;
   border-radius: 7px;
 }
-.mu-chat-app .app-sidebar :is(.app-sidebar-work-scroll, .app-sidebar-workbenches) {
+.mu-chat-app
+  .app-sidebar
+  :is(.app-sidebar-work-scroll, .app-sidebar-workbenches) {
   scrollbar-gutter: stable;
   margin-right: -10px;
   /* Sidebar layout only; scrollbar appearance comes from the shared UI sheet. */
@@ -270,6 +295,12 @@
   flex: none;
   min-width: 0;
   margin: 12px 0 0;
+}
+.mu-chat-app
+  .app-sidebar
+  .sidebar-section
+  > :is(.project-picker, .mu-chat-sidebar-section) {
+  margin-top: 0;
 }
 .app-sidebar .project-picker .mu-animated-sidebar-group-items {
   grid-template-columns: minmax(0, 1fr);

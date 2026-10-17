@@ -34,7 +34,9 @@ export function ProjectRow({
   expanded,
   onNew,
   onManage,
+  sectionItems = [],
 }: {
+  sectionItems?: MenuItem[];
   unread?: boolean;
   project: ProjectSnapshot["items"][number];
   active: boolean;
@@ -81,6 +83,7 @@ export function ProjectRow({
   const reveal = () =>
     void perform(() => window.modera.projects.reveal(project.id), project.id);
   const items: MenuItem[] = [
+    ...sectionItems,
     ...(project.source === "local"
       ? [
           {

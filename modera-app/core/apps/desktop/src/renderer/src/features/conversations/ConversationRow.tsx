@@ -22,7 +22,14 @@ import { BackgroundTasks } from "./BackgroundTasks";
 import type { BackgroundTask, BackgroundTaskFailure } from "@modera/contracts";
 
 export type ConversationAction =
-  "pin" | "archive" | "rename" | "hide" | "delete" | "read";
+  | "pin"
+  | "pin-project"
+  | "pin-global"
+  | "archive"
+  | "rename"
+  | "hide"
+  | "delete"
+  | "read";
 interface Props {
   readonly unread?: boolean | undefined;
   readonly menuItems?: MenuItem[] | undefined;
@@ -153,6 +160,24 @@ export function ConversationRow({
     separatorBefore: action === "archive",
     onSelect: () => onAction(action),
   }));
+  menuItems.splice(2, 0, {
+    label: t("conversations.pinScope"),
+    icon: Pin,
+    disabled: busy,
+    children: [
+      {
+        label: t("conversations.pinProject"),
+        disabled: item.projectId === "independent",
+        checked: !!item.pinned && item.pinScope === "project",
+        onSelect: () => onAction("pin-project"),
+      },
+      {
+        label: t("conversations.pinGlobal"),
+        checked: !!item.pinned && item.pinScope !== "project",
+        onSelect: () => onAction("pin-global"),
+      },
+    ],
+  });
   return (
     <Menu
       className={className}
