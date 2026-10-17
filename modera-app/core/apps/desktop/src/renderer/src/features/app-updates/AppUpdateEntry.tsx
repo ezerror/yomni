@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, DialogNotice, Tooltip } from "@modera/ui";
 import { Download, RefreshCw } from "@modera/ui/icons";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MarkdownView } from "@modera/ui/markdown";
 import type { AppUpdateState } from "../../../../../../../packages/contracts/src/app-update";
 import "./app-updates.css";
 export function AppUpdateEntry() {
@@ -205,15 +204,14 @@ export function AppUpdateEntry() {
           <section className="app-update-notes">
             <h3>{zh ? "发布说明" : "Release notes"}</h3>
             <div>
-              <Markdown
-                remarkPlugins={[remarkGfm]}
+              <MarkdownView
                 components={{
                   img: () => null,
                   a: ({ children }) => <span>{children}</span>,
                 }}
               >
                 {notes}
-              </Markdown>
+              </MarkdownView>
             </div>
           </section>
         ) : (

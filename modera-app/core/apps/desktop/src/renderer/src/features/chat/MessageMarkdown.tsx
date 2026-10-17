@@ -1,7 +1,7 @@
 import { MarkdownImage, isLocalImage } from "./MarkdownImage";
 import { memo, useEffect, useState, useRef, type ReactElement } from "react";
-import Markdown, { defaultUrlTransform } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MarkdownView, type MarkdownComponents } from "@modera/ui/markdown";
+import { defaultUrlTransform } from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeHighlight from "rehype-highlight";
@@ -37,9 +37,9 @@ function renderedMarkdown(content: string): ReactElement {
     cache.set(content, cached);
     return cached;
   }
-  const result = Markdown({
+  const result = MarkdownView({
     children: content,
-    remarkPlugins: [remarkGfm, remarkMath],
+    remarkPlugins: [remarkMath],
     rehypePlugins: [
       [rehypeKatex, { throwOnError: false, trust: false }],
       [
@@ -47,7 +47,8 @@ function renderedMarkdown(content: string): ReactElement {
         { detect: false, ignoreMissing: true, plainText: ["mermaid"] },
       ],
     ],
-    components,
+    // The UI package and desktop resolve separate React declaration instances.
+    components: components as unknown as MarkdownComponents,
     urlTransform: (url, key) =>
       key === "src" && isLocalImage(url) ? url : defaultUrlTransform(url),
   });
