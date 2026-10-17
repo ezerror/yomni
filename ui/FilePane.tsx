@@ -1,7 +1,6 @@
 import React, { useCallback } from "react";
 import { FileEditor } from "./editor/FileEditor";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MarkdownView } from "@pal/ui/markdown";
 import { updateTab, type FileTab, type TabsState } from "./state/file-tabs";
 export const FilePane = React.memo(function FilePane({
   tab,
@@ -52,8 +51,7 @@ export const FilePane = React.memo(function FilePane({
           </div>
           {tab.preview && (
             <article className="markdown">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
+              <MarkdownView
                 components={{
                   a: ({ href, children, ...props }) => (
                     <a
@@ -77,7 +75,7 @@ export const FilePane = React.memo(function FilePane({
                 }}
               >
                 {tab.content}
-              </ReactMarkdown>
+              </MarkdownView>
             </article>
           )}
         </>
