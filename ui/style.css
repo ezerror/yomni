@@ -108,7 +108,7 @@ button svg {
 .review-total {
   gap: 4px;
   font:
-    11px ui-monospace,
+    13px ui-monospace,
     Consolas,
     monospace;
   white-space: nowrap;
@@ -501,7 +501,8 @@ button svg {
   align-items: center;
   gap: 6px;
   margin: 0 4px 8px;
-  padding: 5px 7px;
+  height: 30px;
+  padding: 0 7px;
   border: 1px solid var(--review-line);
   border-radius: 7px;
   color: var(--review-muted);
@@ -793,7 +794,7 @@ button svg {
 .review-toolbar { height: 48px; min-height: 48px; flex: 0 0 48px; padding: 6px 8px; flex-wrap: nowrap; }
 .review-heading, .review-tools { height: 32px; min-height: 32px; padding-block: 2px; box-shadow: none; }
 .review-heading { gap: 6px; padding-inline: 8px; }
-.review-heading > .review-menu > summary { height: 26px; padding: 0 2px; }
+.review-heading > .review-menu > summary { height: 26px; padding: 0 8px; border-radius: 999px; }
 .review-app svg { width: 16px; height: 16px; }
 .review-file-heading { gap: 8px; min-height: 36px; font-size: 13px; }
 .review-file-collapse { opacity: 0; width: 24px; height: 24px; }
@@ -802,7 +803,7 @@ button svg {
 .review-files { padding: 6px; }
 .review-files .mu-file-nav-spacer { display: none; }
 .review-files .mu-file-nav-name { font-size: 13px; }
-.review-files .mu-file-nav-stats { font-size: 12px; }
+.review-files .mu-file-nav-stats { font-size: 13px; }
 .review-menu-panel { font-size: 13px; }
 
 /* Icon buttons own their alignment instead of relying on the inline SVG baseline. */
