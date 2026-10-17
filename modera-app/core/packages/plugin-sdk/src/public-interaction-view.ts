@@ -20,7 +20,7 @@ export function mountPublicInteractions(
   style.textContent += `
 [data-pal-interactions] .pal-notices:not(.messages){right:4px;bottom:4px}
 [data-pal-interactions] .pal-toast-wrap{position:relative;padding:8px;pointer-events:auto}
-[data-pal-interactions] .pal-toast-close{position:absolute;top:0;left:0;width:22px;height:22px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--border,var(--mu-line,#8886));background:var(--surface,var(--mu-card,#fff));color:var(--text,var(--mu-ink,#333));opacity:0;pointer-events:none}
+[data-pal-interactions] .pal-toast-close{position:absolute;top:14px;left:14px;width:20px;height:20px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:0;background:var(--text,var(--mu-ink,#171717));color:var(--bg,var(--mu-page,#fff));opacity:0;pointer-events:none}
 [data-pal-interactions] .pal-toast-wrap:hover .pal-toast-close,[data-pal-interactions] .pal-toast-wrap:focus-within .pal-toast-close{opacity:1;pointer-events:auto}
 [data-pal-interactions] .pal-toast-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 `;
@@ -72,6 +72,26 @@ export function mountPublicInteractions(
       wrapper.className = "pal-toast-wrap";
       const close = button("×", () => safe(api.respond(item.id, null)));
       close.className = "pal-toast-close";
+      close.textContent = "";
+      const icon = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
+      icon.setAttribute("width", "13");
+      icon.setAttribute("height", "13");
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "path",
+      );
+      path.setAttribute("d", "M18 6 6 18M6 6l12 12");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "2");
+      path.setAttribute("stroke-linecap", "round");
+      icon.append(path);
+      close.append(icon);
       close.setAttribute("aria-label", "关闭提示");
       wrapper.append(section, close);
       return wrapper;
