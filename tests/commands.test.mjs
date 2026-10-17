@@ -85,7 +85,9 @@ async function fixture(operation) {
   await mkdir(a);
   await mkdir(b);
   const lifetime = new AbortController();
+  const opened = [];
   const contributions = await activate({
+    panels: { open: async (...args) => opened.push(args) },
     pluginId: "pal.file-manager",
     signal: lifetime.signal,
   });
@@ -167,15 +169,15 @@ async function fixture(operation) {
       commands: { execute: hostFile },
     });
   try {
-    await operation({ a, b, run, contributions, lifetime });
+    await operation({ a, b, run, contributions, lifetime, opened });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 }
 
-test("registers eight owner-bound commands and one following panel without legacy act", () =>
+test("registers owner-bound commands and one following panel without legacy act", () =>
   fixture(async ({ contributions }) => {
-    assert.equal(contributions.commands.length, 8);
+    assert.equal(contributions.commands.length, 9);
     assert.deepEqual(contributions.slots, [
       {
         id: "pal.file-manager.ui.file.menu",
@@ -298,9 +300,31 @@ test("publishes read-only commands for composition without legacy command stubs"
       const name = command.id.split(".").at(-1);
       assert.equal(
         command.visibility,
-        ["list", "search", "read"].includes(name) ? "public" : "private",
+        ["list", "search", "read", "reveal"].includes(name)
+          ? "public"
+          : "private",
       );
       assert.equal(command.surfaceOnly, undefined);
       assert.equal(command.execute, undefined);
     }
+  }));
+
+test("registers the file capability provider and reveals the exact resource in its own panel", () =>
+  fixture(async ({ contributions, run, opened, a, lifetime }) => {
+    assert.deepEqual(contributions.providers, [
+      {
+        id: "pal.file-manager.panel",
+        capability: "files.open",
+        version: 1,
+        title: "File Manager",
+        command: "pal.file-manager.reveal",
+      },
+    ]);
+    const path = join(a, "exact.txt");
+    assert.deepEqual(await run("reveal", { path }), { opened: true });
+    assert.equal(opened[0][0], "pal.file-manager.panel");
+    assert.deepEqual(JSON.parse(opened[0][1]), { path });
+    lifetime.abort();
+    await assert.rejects(run("reveal", { path }));
+    assert.equal(opened.length, 1);
   }));

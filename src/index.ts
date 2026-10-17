@@ -569,6 +569,8 @@ async function executeFileCommand(
 }
 
 const plugin = definePlugin((pal) => {
+  for (const provider of manifest.declarations.provides.providers)
+    pal.providers.register(provider);
   for (const slot of manifest.declarations.provides.slots)
     pal.slots.define(slot);
   const definitions = manifest.declarations.provides.commands;
@@ -578,15 +580,33 @@ const plugin = definePlugin((pal) => {
     pal.commands.register({
       ...declaration,
       visibility: declaration.visibility as "public" | "private",
-      run: (input, execution) =>
-        executeFileCommand(name, input as Record<string, unknown>, execution),
+      run: async (input, execution) => {
+        if (name === "reveal") {
+          execution.context.signal.throwIfAborted();
+          if (!pal.context.panels)
+            throw new Error("Panel navigation unavailable");
+          await pal.context.panels.open(
+            "pal.file-manager.panel",
+            JSON.stringify({ path: (input as { path: string }).path }),
+            execution.context,
+          );
+          return { opened: true };
+        }
+        return executeFileCommand(
+          name,
+          input as Record<string, unknown>,
+          execution,
+        );
+      },
     });
   }
   pal.ui.register({
     id: "pal.file-manager.panel",
     slot: "ui.panel",
     scope: "project",
-    commands: ids.map((name) => `pal.file-manager.${name}`),
+    commands: ids
+      .filter((name) => name !== "reveal")
+      .map((name) => `pal.file-manager.${name}`),
     actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
     accepts: "file",
     hostRenderer: "manager",

@@ -24,7 +24,8 @@
     "plugin.slots": 1,
     "plugin.hostPanel": 1,
     "plugin.declarations": 1,
-    "plugin.files.commands": 1
+    "plugin.files.commands": 1,
+    "plugin.providers": 1
   },
   "hostRenderers": {
     "manager": {
@@ -199,6 +200,25 @@
             "required": ["path", "opener"],
             "additionalProperties": false
           }
+        },
+        {
+          "id": "pal.file-manager.reveal",
+          "title": "Open in File Manager",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            "required": ["path"],
+            "additionalProperties": false
+          }
         }
       ],
       "slots": [
@@ -216,6 +236,15 @@
           "id": "pal.file-manager.panel",
           "slot": "ui.panel",
           "description": "右侧文件树、文本编辑与图片预览；普通打开跟随项目，引用保持原目标"
+        }
+      ],
+      "providers": [
+        {
+          "id": "pal.file-manager.panel",
+          "capability": "files.open",
+          "version": 1,
+          "title": "File Manager",
+          "command": "pal.file-manager.reveal"
         }
       ]
     },
