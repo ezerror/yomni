@@ -24,6 +24,10 @@ const harness = await build({
       import { loadTrustedComponent } from "./core/apps/desktop/src/renderer/src/features/plugin-ui/trusted-renderer-module";
       window.mountErrors = [];
       window.clipboardWrites = [];
+      window.toasts = [];
+      window.failCommand = "";
+      window.failOpen = false;
+      window.holdCopy = false;
       window.patchText = "--- a/example.js\\n+++ b/example.js\\n@@ -1 +1 @@\\n-const value = 1;\\n+const value = 2;\\n";
       class Boundary extends React.Component {
         state = { failed: false };
@@ -38,9 +42,12 @@ const harness = await build({
         React.createElement(Boundary, {key: ++sequence}, React.createElement(Review, {
           snapshot: {locale:"zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
-          api:{commands:{execute:async(id,input)=>{
+          api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
+          openFile:async()=>{if(window.failOpen) throw Error("Open failed");},
+          commands:{execute:async(id,input)=>{
+            if(id === window.failCommand) throw Error("Operation failed");
             if(id === "pal.git.review.patch") return {patch:window.patchText};
-            if(id === "clipboard.write") {window.clipboardWrites.push(input.text);return;}
+            if(id === "clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
             return data;
           }}}
         }))
@@ -172,14 +179,69 @@ try {
   await page
     .getByRole("button", { name: "复制 git apply 命令", exact: true })
     .click();
+  await expect
+    .poll(() => page.evaluate(() => window.toasts))
+    .toEqual([{ text: "已复制当前文件的 git apply 命令", level: "success" }]);
   await expect(
     page.getByText("已复制当前文件的 git apply 命令", { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.clipboardWrites), [
     await page.evaluate(
       () => `git apply <<'PAL_PATCH'\n${window.patchText}\nPAL_PATCH`,
     ),
   ]);
+  await page.evaluate(() => {
+    window.failCommand = "clipboard.write";
+  });
+  await page
+    .getByRole("button", { name: "复制 git apply 命令", exact: true })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => window.toasts.at(-1)))
+    .toEqual({ text: "Error: Operation failed", level: "error" });
+  assert.equal(await page.evaluate(() => window.clipboardWrites.length), 1);
+  await page.evaluate(() => {
+    window.toasts = [];
+    window.failCommand = "pal.git.review.load";
+  });
+  await page.getByRole("button", { name: "刷新", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.toasts.length)).toBe(1);
+  assert.equal(await page.evaluate(() => window.toasts[0].level), "error");
+  await page.evaluate(() => {
+    window.toasts = [];
+    window.failCommand = "";
+    window.failOpen = true;
+  });
+  await page
+    .getByRole("button", { name: "在文件浏览器中打开", exact: true })
+    .click();
+  await expect
+    .poll(() => page.evaluate(() => window.toasts))
+    .toEqual([{ text: "Error: Open failed", level: "error" }]);
+  await page.evaluate(() => {
+    window.toasts = [];
+    window.failOpen = false;
+    window.holdCopy = true;
+  });
+  await page.getByLabel("查看选项", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "复制 git apply 命令", exact: true })
+    .click();
+  await page.waitForFunction(() => typeof window.finishCopy === "function");
+  await page.evaluate((data) => window.mountReview(data), empty);
+  await expect(page.getByText("没有文件变更", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.finishCopy();
+    window.holdCopy = false;
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.clipboardWrites.length))
+    .toBe(2);
+  assert.deepEqual(
+    await page.evaluate(() => window.toasts),
+    [],
+    "Closed panels must not emit late feedback",
+  );
   for (const [path, after, selector] of [
     ["README.md", "# Mounted Markdown", ".review-markdown h1"],
     ["sample.html", "<h1>Mounted HTML</h1>", ".review-rendered iframe"],
