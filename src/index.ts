@@ -672,6 +672,7 @@ const plugin = definePlugin((pal) => {
     actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
     accepts: "file",
     hostRenderer: "manager",
+    restoreVersion: 1,
     launcher: {
       title: "File Manager",
       icon: "file",

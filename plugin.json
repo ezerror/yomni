@@ -27,6 +27,7 @@
     "extension.ui.panel": 1,
     "plugin.slots": 1,
     "plugin.hostPanel": 1,
+    "plugin.hostPanel.workspace": 1,
     "plugin.declarations": 1,
     "plugin.files.commands": 1,
     "plugin.providers": 1,

@@ -1,3 +1,5 @@
+import { restoredFiles, useWorkspaceFiles } from "./state/workspace-files";
+import type { PanelWorkspaceApi } from "@pal/contracts";
 import { useSlots } from "@pal/plugin-sdk/react";
 import { resolveMenuInput } from "@pal/plugin-sdk/slots";
 import React from "react";
@@ -128,7 +130,9 @@ export default function App({
   snapshot,
   active,
 }: {
-  api: Pick<PluginFrontendApi, "commands" | "slots" | "dialog" | "toast">;
+  api: Pick<PluginFrontendApi, "commands" | "slots" | "dialog" | "toast"> & {
+    workspace?: PanelWorkspaceApi;
+  };
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 }) {
@@ -139,14 +143,24 @@ export default function App({
   const [showGit, setShowGit] = useState(false);
   const [gitEntries, setGitEntries] = useState<GitEntry[]>([]);
   const [tree, setTree] = useState<Record<string, Entry[]>>({});
-  const tabs = useFileTabs();
+  const [restored] = useState(() => restoredFiles(api.workspace));
+  const tabs = useFileTabs(restored.state);
   const [multiple, setMultiple] = useState(() => {
+    if (restored.multiple !== undefined) return restored.multiple;
     try {
       return localStorage.getItem("pal.file-manager.multiple-tabs") !== "false";
     } catch {
       return true;
     }
   });
+  useWorkspaceFiles(
+    api,
+    tabs.state,
+    tabs.update,
+    active,
+    multiple,
+    snapshot.locale,
+  );
   const selectedTab = tabs.state.tabs.find(
     (t) => t.file.path === tabs.state.selected,
   );
@@ -339,8 +353,12 @@ export default function App({
     const entries = data?.rootEntries;
     if (entries) setTree((old) => ({ ...old, "": entries }));
   }, [data?.rootEntries]);
+  const initialResource = useRef(false);
   useEffect(() => {
     if (!data?.resourceFile) return;
+    const skip = !initialResource.current && restored.state.tabs.length > 0;
+    initialResource.current = true;
+    if (skip) return;
     tabs.update((s) =>
       openTab(
         s,
@@ -1147,16 +1165,21 @@ export default function App({
                 <h2>{zh ? "选择文件" : "Choose a file"}</h2>
               </div>
             )}
-            {tabs.state.tabs.map((tab) => (
-              <FilePane
-                key={tab.file.path}
-                tab={tab}
-                visible={tab.file.path === file?.path}
-                dark={snapshot?.theme?.mode === "dark"}
-                update={tabs.update}
-                onOpenLink={openLinkedFile}
-              />
-            ))}
+            {selectedTab?.restore && (
+              <p role="status">{zh ? "正在恢复文件…" : "Restoring file…"}</p>
+            )}
+            {tabs.state.tabs
+              .filter((tab) => !tab.restore)
+              .map((tab) => (
+                <FilePane
+                  key={tab.file.path}
+                  tab={tab}
+                  visible={tab.file.path === file?.path}
+                  dark={snapshot?.theme?.mode === "dark"}
+                  update={tabs.update}
+                  onOpenLink={openLinkedFile}
+                />
+              ))}
           </div>
           {data?.resourceError && (
             <div className="file-open-error" role="alert">

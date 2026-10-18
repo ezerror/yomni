@@ -7,6 +7,17 @@ export type FileData = {
   imageSource?: string;
 };
 export type FileTab = {
+  scroll?: {
+    edit?: { top: number; left: number };
+    preview?: { top: number; left: number };
+  };
+  restore?: {
+    path: string;
+    preview: boolean;
+    draft?: string;
+    saved?: string;
+    version?: string;
+  };
   file: FileData;
   content: string;
   saved: string;
@@ -14,7 +25,8 @@ export type FileTab = {
 };
 export type TabsState = { selected?: string; tabs: FileTab[] };
 export const initialTabs: TabsState = { tabs: [] };
-export const isDirty = (tab: FileTab) => tab.content !== tab.saved;
+export const isDirty = (tab: FileTab) =>
+  tab.content !== tab.saved || tab.restore?.draft !== undefined;
 export function openTab(
   state: TabsState,
   file: FileData,

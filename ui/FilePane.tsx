@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { FileEditor } from "./editor/FileEditor";
 import { MarkdownView } from "@pal/ui/markdown";
 import { updateTab, type FileTab, type TabsState } from "./state/file-tabs";
@@ -15,6 +15,26 @@ export const FilePane = React.memo(function FilePane({
   dark: boolean;
   update(change: (state: TabsState) => TabsState): void;
 }) {
+  const root = useRef<HTMLDivElement>(null);
+  const latest = useRef(tab);
+  latest.current = tab;
+  const scrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    if (!visible) return;
+    const target = root.current?.querySelector<HTMLElement>(
+      tab.preview ? ".markdown" : ".editor-host",
+    );
+    const position = tab.preview ? tab.scroll?.preview : tab.scroll?.edit;
+    if (!target || !position) return;
+    const frame = requestAnimationFrame(() => {
+      target.scrollTop = position.top;
+      target.scrollLeft = position.left;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, tab.preview, tab.file.version]);
+  useEffect(() => () => clearTimeout(scrollTimer.current), []);
   const onChange = useCallback(
     (content: string) =>
       update((s) => updateTab(s, tab.file.path, (t) => ({ ...t, content }))),
@@ -22,6 +42,24 @@ export const FilePane = React.memo(function FilePane({
   );
   return (
     <div
+      ref={root}
+      onScrollCapture={(event) => {
+        const element = event.target as HTMLElement;
+        if (!element.matches?.(".markdown, .editor-host")) return;
+        const key = latest.current.preview ? "preview" : "edit";
+        const position = { top: element.scrollTop, left: element.scrollLeft };
+        clearTimeout(scrollTimer.current);
+        scrollTimer.current = setTimeout(
+          () =>
+            update((state) =>
+              updateTab(state, tab.file.path, (item) => ({
+                ...item,
+                scroll: { ...item.scroll, [key]: position },
+              })),
+            ),
+          100,
+        );
+      }}
       className="file-pane"
       inert={!visible}
       aria-hidden={!visible}
