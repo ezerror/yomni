@@ -44,6 +44,8 @@ export interface MenuItem {
   shortcut?: string;
   onSelect?: () => void;
   children?: readonly MenuItem[];
+  /** Preferred submenu width in CSS pixels; the viewport remains the upper bound. */
+  submenuWidth?: number;
   separatorBefore?: boolean;
   danger?: boolean;
   disabled?: boolean;
@@ -109,10 +111,12 @@ function Submenu({
   label,
   children,
   scrollable = true,
+  width,
 }: {
   label: string;
   children: ReactNode;
   scrollable?: boolean;
+  width?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: 0, top: -5 });
@@ -158,7 +162,17 @@ function Submenu({
       className="mu-menu-submenu"
       role="menu"
       aria-label={label}
-      style={{ ...position, overflow: scrollable ? "auto" : "visible" }}
+      style={{
+        ...position,
+        overflow: scrollable ? "auto" : "visible",
+        ...(width !== undefined
+          ? {
+              width: Math.max(160, width),
+              minWidth: 0,
+              boxSizing: "border-box",
+            }
+          : {}),
+      }}
     >
       {children}
     </div>
@@ -239,6 +253,7 @@ export function MenuItems({
           {item.children && submenu === item.label && (
             <Submenu
               label={item.label}
+              width={item.submenuWidth}
               scrollable={!item.children.some((child) => child.children)}
             >
               <MenuItems
