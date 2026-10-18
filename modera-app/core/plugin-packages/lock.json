@@ -17,11 +17,11 @@
       "id": "modera.browser",
       "version": "0.1.2",
       "directory": "browser",
-      "package": "modera.browser-0.1.2-09b202a7917b.moderax",
-      "sha256": "09b202a7917bf0c38dab07463013477a8d1c51ecd57c2682c8dead8795e3ae58",
+      "package": "modera.browser-0.1.2-0c18045a5115.moderax",
+      "sha256": "0c18045a51150fcb8b217b6e1a902321782925ccd5a9dcbdcb73f391f16feab6",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-browser.git",
-        "commit": "3914ef187beca14b3db4c8d60d51a2721f3dc0b0",
+        "commit": "306e29e56d58df33c55cbd4b432e7d4d87bca8ed",
         "dirty": false
       }
     },
