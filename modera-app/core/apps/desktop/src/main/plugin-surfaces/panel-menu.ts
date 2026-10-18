@@ -192,10 +192,6 @@ export function registerPanelMenu(): void {
       const id = ++entry.id;
       trace("requested", id);
       entry.request = request;
-      if (process.platform === "win32")
-        entry.popup.setBackgroundMaterial(
-          request.variant === "dropdown" ? "acrylic" : "none",
-        );
       entry.popup.webContents.setZoomFactor(parent.webContents.getZoomFactor());
       return new Promise<string | null>((resolve) => {
         entry.finish = resolve;
