@@ -41,6 +41,7 @@ export function ReviewScopeMenu({
   }));
   items.push({
     label: t("review.scope.commits"),
+    submenuWidth: 380,
     separatorBefore: true,
     disabled: !git.commits.length,
     children: git.commits.map((item) => ({
