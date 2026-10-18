@@ -507,6 +507,7 @@ async function executeFileCommand(
         await openPanel(linked.target, context);
         return { root };
       }
+      if (outcome?.opened === false) return { root };
       if (!outcome?.opened) throw new Error("文件未打开");
       return { root };
     }

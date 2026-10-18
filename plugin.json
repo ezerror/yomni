@@ -20,6 +20,7 @@
     }
   },
   "requiresHost": {
+    "plugin.providers.approval": 1,
     "plugin.commands.callable": 1,
     "plugin.commands.dispatch": 1,
     "frontend.commands.execute": 1,

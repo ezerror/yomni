@@ -223,12 +223,10 @@ export default function App({
             );
           if (!activeBinding.current || revision !== bindingRevision.current)
             return;
-          const result = await api.commands.execute<{ opened: boolean }>(
-            "browser.open",
-            { url: href },
-          );
-          if (!result?.opened)
-            throw new Error(zh ? "未能打开网页" : "Could not open page");
+          await api.commands.execute<{ opened: boolean }>("browser.open", {
+            url: href,
+          });
+          // A rejected/dismissed delegation is a normal cancellation.
           return;
         }
         if (/^[a-z][a-z0-9+.-]*:/i.test(href))
