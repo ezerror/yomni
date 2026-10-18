@@ -66,6 +66,19 @@ export class PageAutomation {
     command: WebPageCommand,
     context: ToolContext,
   ): Promise<unknown> {
+    if (command.type === "create" && !context.sessionId) {
+      const current = await this.surfaces.currentPageContext(context);
+      if (!current) {
+        await this.surfaces.openPluginPanel(
+          owner,
+          context,
+          command.panel,
+          command.resource,
+        );
+        return { opened: true };
+      }
+      context = current;
+    }
     const signal = AbortSignal.any([
       context.signal,
       AbortSignal.timeout(30000),

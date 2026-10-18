@@ -52,12 +52,13 @@ export interface WebPreviewState {
   error: string;
 }
 export type WebPreviewCommand =
+  | { type: "context-present"; token: string }
   | { type: "context-action"; token: string; action: WebPreviewContextAction }
   | { type: "context-dismiss"; token: string }
   | { type: "open-request"; id: string }
   | { type: "tab-create" }
   | { type: "tab-select" | "tab-close"; id: string }
-  | { type: "tabs-mode"; multiple: boolean }
+  | { type: "tabs-mode"; multiple: boolean; resources?: string[] | undefined }
   | { type: "zoom"; factor: number }
   | { type: "find"; text: string }
   | {

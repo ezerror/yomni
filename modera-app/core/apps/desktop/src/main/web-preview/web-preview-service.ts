@@ -36,6 +36,23 @@ interface Preview {
 export class WebPreviewService {
   private automation: PageAutomation;
   private readonly contextMenus = new PageContextMenus();
+  private readonly presentedMenus = new Set<string>();
+  private readonly changingTabs = new Set<string>();
+  private menuLayer(entry: Preview, open: boolean): void {
+    const owner = entry.owner;
+    if (open) {
+      this.presentedMenus.add(owner.id);
+      owner.view.setBackgroundColor("#00000000");
+      owner.parent.contentView.addChildView(owner.view);
+      owner.view.webContents.focus();
+    } else if (
+      this.presentedMenus.delete(owner.id) &&
+      !owner.parent.isDestroyed()
+    ) {
+      const active = this.active(owner);
+      if (active) owner.parent.contentView.addChildView(active.view);
+    }
+  }
   private readonly pendingOpens = new Map<
     string,
     { source: Preview; request: WebPreviewOpenRequest }[]
@@ -47,6 +64,8 @@ export class WebPreviewService {
   ): void {
     if (!this.live(source)) throw new Error("Browser page unavailable");
     this.surfaces.nativeGuest(source.owner.view.webContents, "web-preview");
+    if (this.changingTabs.has(source.owner.id))
+      throw new Error("Browser tabs are changing");
     url = webUrl(url);
     if (this.multipleTabs.get(source.owner.id) === false) {
       const queue = this.pendingOpens.get(source.owner.id) ?? [];
@@ -81,6 +100,7 @@ export class WebPreviewService {
   private select(page: Preview): Preview {
     const previous = this.active(page.owner);
     if (previous && previous !== page) {
+      this.menuLayer(previous, false);
       this.contextMenus.invalidate(previous.id);
       page.rect = previous.rect;
       previous.view.webContents.stopFindInPage("clearSelection");
@@ -129,14 +149,18 @@ export class WebPreviewService {
         create: (owners, command) => {
           const candidates = owners.filter(
             (entry) =>
-              !("kind" in entry.request) && entry.request.id === command.panel,
+              !("kind" in entry.request) &&
+              entry.request.id === command.panel &&
+              this.multipleTabs.get(entry.id) !== false,
           );
           const owner =
             candidates.find((entry) => entry.view.getVisible()) ??
             candidates.at(-1);
-          // Respect the active container's single-tab mode; do not route into a hidden older container.
-          if (!owner || this.multipleTabs.get(owner.id) === false)
-            return undefined;
+          // Owners are already restricted to the actual conversation. A single-tab
+          // container must not mask a reusable multi-tab container in that scope.
+          if (!owner) return undefined;
+          if (this.changingTabs.has(owner.id))
+            throw new Error("Browser tabs are changing");
           this.surfaces.nativeGuest(owner.view.webContents, "web-preview");
           const url = command.url ? webUrl(command.url) : "";
           const page = this.select(this.create(owner));
@@ -151,6 +175,8 @@ export class WebPreviewService {
         tab: (page, close) => {
           const entry = this.entries.get(page.id);
           if (!entry) throw new Error("Browser page unavailable");
+          if (this.changingTabs.has(entry.owner.id))
+            throw new Error("Browser tabs are changing");
           if (close) {
             this.closePage(entry.id);
             if (!this.pages(entry.owner).length)
@@ -166,6 +192,7 @@ export class WebPreviewService {
       layout: (owner) => {
         for (const entry of this.pages(owner)) {
           if (!owner.view.getVisible()) {
+            this.menuLayer(entry, false);
             const hadMenu = !!this.contextMenus.view(entry.id);
             this.contextMenus.invalidate(entry.id);
             this.pendingOpens.delete(owner.id);
@@ -247,20 +274,23 @@ export class WebPreviewService {
       event.preventDefault();
       if (
         !this.live(current) ||
-        this.active(owner) !== current ||
+        this.active(current.owner) !== current ||
         !view.getVisible()
       )
         return;
       try {
-        this.surfaces.nativeGuest(owner.view.webContents, "web-preview");
+        this.surfaces.nativeGuest(
+          current.owner.view.webContents,
+          "web-preview",
+        );
         this.contextMenus.capture(
           current.id,
           wc,
           params,
           current.rect,
-          this.multipleTabs.get(owner.id) !== false,
+          this.multipleTabs.get(current.owner.id) !== false,
         );
-        this.notify(current);
+        this.notify(current, true);
       } catch {
         this.contextMenus.invalidate(current.id);
       }
@@ -268,6 +298,7 @@ export class WebPreviewService {
     wc.on(
       "did-start-navigation",
       (_event, _url, _inPlace, mainFrame, processId, routingId) => {
+        this.menuLayer(current, false);
         this.contextMenus.navigating(
           current.id,
           mainFrame,
@@ -331,8 +362,8 @@ export class WebPreviewService {
     wc.on("render-process-gone", () => {
       this.contextMenus.invalidate(current.id);
       this.pendingOpens.set(
-        owner.id,
-        (this.pendingOpens.get(owner.id) ?? []).filter(
+        current.owner.id,
+        (this.pendingOpens.get(current.owner.id) ?? []).filter(
           (item) => item.source !== current,
         ),
       );
@@ -367,7 +398,17 @@ export class WebPreviewService {
       zoomFactor: wc.getZoomFactor(),
     };
   }
-  private notify(entry: Preview): void {
+  private notify(entry: Preview, immediate = false): void {
+    if (immediate) {
+      clearTimeout(entry.notification);
+      delete entry.notification;
+      if (this.live(entry) && !entry.owner.view.webContents.isDestroyed())
+        entry.owner.view.webContents.send(
+          "frontend:web-changed",
+          this.state(this.active(entry.owner) ?? entry),
+        );
+      return;
+    }
     if (entry.notification) return;
     entry.notification = setTimeout(() => {
       delete entry.notification;
@@ -394,11 +435,19 @@ export class WebPreviewService {
     command: WebPreviewCommand,
   ): Promise<WebPreviewState> {
     let entry = this.get(sender);
+    if (command.type === "context-present") {
+      if (this.contextMenus.view(entry.id)?.token !== command.token)
+        throw new Error("Page menu expired");
+      this.menuLayer(entry, true);
+      return this.state(entry);
+    }
     if (command.type === "context-dismiss") {
       this.contextMenus.dismiss(entry.id, command.token);
+      if (!this.contextMenus.view(entry.id)) this.menuLayer(entry, false);
       return this.state(entry);
     }
     if (command.type === "context-action") {
+      this.menuLayer(entry, false);
       await this.contextMenus.execute(
         entry.id,
         entry.view.webContents,
@@ -422,12 +471,44 @@ export class WebPreviewService {
       );
       return { ...this.state(entry), openRequest: pending.request };
     }
+    if (this.changingTabs.has(entry.owner.id))
+      throw new Error("Browser tabs are changing");
     if (command.type === "tab-create")
       return this.state(this.select(this.create(entry.owner)));
     if (command.type === "tabs-mode") {
-      if (!command.multiple)
-        for (const page of this.pages(entry.owner))
-          if (page !== entry) this.closePage(page.id);
+      if (!command.multiple) {
+        const pages = this.pages(entry.owner).filter((page) => page !== entry);
+        if (pages.length) {
+          if (command.resources?.length !== pages.length)
+            throw new Error("Page transfer resources required");
+          this.changingTabs.add(entry.owner.id);
+          try {
+            const targets = await this.surfaces.preparePageTabs(
+              entry.owner,
+              command.resources,
+            );
+            // Preparation is all-or-nothing. No URL reload or page destruction during handover.
+            pages.forEach((page, index) => {
+              this.contextMenus.invalidate(page.id);
+              clearTimeout(page.notification);
+              delete page.notification;
+              page.owner = targets[index]!;
+              this.multipleTabs.set(page.owner.id, false);
+              this.activeTabs.set(page.owner.id, page.id);
+              page.view.setVisible(false);
+              this.notify(page, true);
+              this.surfaces.pageTab(
+                page.owner,
+                false,
+                page.view.webContents.getTitle(),
+              );
+            });
+            this.surfaces.pageTab(entry.owner, false);
+          } finally {
+            this.changingTabs.delete(entry.owner.id);
+          }
+        }
+      }
       this.multipleTabs.set(entry.owner.id, command.multiple);
       return this.state(entry);
     }
@@ -540,6 +621,10 @@ export class WebPreviewService {
         height: entry.rect.height,
       });
     entry.view.setVisible(visible);
+    if (this.presentedMenus.has(entry.owner.id)) {
+      if (!this.contextMenus.view(entry.id)) this.menuLayer(entry, false);
+      else parent.setBackgroundColor("#00000000");
+    }
   }
   private close(id: string): void {
     this.activeTabs.delete(id);
@@ -551,6 +636,7 @@ export class WebPreviewService {
   private closePage(id: string): void {
     const entry = this.entries.get(id);
     if (!entry) return;
+    this.menuLayer(entry, false);
     this.contextMenus.invalidate(id);
     this.pendingOpens.set(
       entry.owner.id,
@@ -578,11 +664,14 @@ export class WebPreviewService {
       entry.owner.parent.contentView.removeChildView(entry.view);
     const wc = entry.view.webContents;
     if (!wc.isDestroyed()) {
-      if (!entry.owner.persistentSession && !this.pages(entry.owner).length)
+      const lastInPartition = ![...this.entries.values()].some(
+        (page) => page.view.webContents.session === wc.session,
+      );
+      if (!entry.owner.persistentSession && lastInPartition)
         wc.session.webRequest.onBeforeRequest(null);
       const isolated = wc.session;
       wc.close({ waitForBeforeUnload: false });
-      if (!entry.owner.persistentSession && !this.pages(entry.owner).length)
+      if (!entry.owner.persistentSession && lastInPartition)
         void isolated.clearStorageData().catch(() => {});
     }
   }

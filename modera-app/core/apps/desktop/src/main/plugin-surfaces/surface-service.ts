@@ -71,6 +71,8 @@ export interface Surface {
   projectId: string;
   slot: string;
   persistentSession?: boolean;
+  pendingNativeMount?: boolean;
+  startNativeFrontend?: () => void;
   ready?: boolean;
   accent?: string;
   themeSignature?: string;
@@ -845,6 +847,65 @@ export class SurfaceService {
   }
   onMounted?: (window: BrowserWindow) => void;
   readonly resizeGuide = new ResizeGuideService();
+  private pageScopeRequests = new Map<
+    string,
+    { sender: WebContents; finish: (sessionId: string) => void }
+  >();
+  resolvePageScope(
+    sender: WebContents,
+    requestId: string,
+    sessionId: string,
+  ): void {
+    const pending = this.pageScopeRequests.get(requestId);
+    if (!pending) return;
+    if (pending.sender !== sender)
+      throw new Error("Page scope request unavailable");
+    pending.finish(sessionId);
+  }
+  /** Resolve project-only navigation using the trusted shell, never a plugin's guess at a conversation. */
+  async currentPageContext(
+    context: import("@modera/contracts").ToolContext,
+  ): Promise<import("@modera/contracts").ToolContext | undefined> {
+    context.signal.throwIfAborted();
+    const parent =
+      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    if (!parent || !context.projectId) return undefined;
+    const requestId = randomUUID();
+    const sessionId = await new Promise<string>((resolve) => {
+      const done = (value = "") => {
+        clearTimeout(timer);
+        context.signal.removeEventListener("abort", aborted);
+        parent.webContents.off("destroyed", aborted);
+        this.pageScopeRequests.delete(requestId);
+        resolve(value);
+      };
+      const aborted = () => done();
+      const timer = setTimeout(aborted, 3000);
+      this.pageScopeRequests.set(requestId, {
+        sender: parent.webContents,
+        finish: done,
+      });
+      context.signal.addEventListener("abort", aborted, { once: true });
+      parent.webContents.once("destroyed", aborted);
+      parent.webContents.send("surfaces:page-scope", {
+        requestId,
+        projectId: context.projectId,
+      });
+    });
+    context.signal.throwIfAborted();
+    if (!sessionId) return undefined;
+    const conversation = await this.conversations.get(
+      sessionId as import("@modera/contracts").SessionId,
+    );
+    context.signal.throwIfAborted();
+    if (
+      !conversation ||
+      conversation.deletedAt ||
+      conversation.projectId !== context.projectId
+    )
+      throw new Error("Browser conversation scope mismatch");
+    return { ...context, sessionId };
+  }
   async pageScope(
     owner: string,
     context: import("@modera/contracts").ToolContext,
@@ -865,6 +926,7 @@ export class SurfaceService {
     return [...this.entries.values()].filter(
       (entry) =>
         entry.owner === owner &&
+        !entry.startNativeFrontend &&
         !("kind" in entry.request) &&
         entry.request.sessionId === context.sessionId &&
         allowed.some((item) => item.id === entry.request.id),
@@ -1003,16 +1065,63 @@ export class SurfaceService {
       sessionId: context.sessionId,
     });
   }
-  pageTab(entry: Surface, close: boolean): void {
+  pageTab(entry: Surface, close: boolean, title?: string): void {
     if ("kind" in entry.request) throw new Error("Conversation page required");
+    if (!close && entry.startNativeFrontend) {
+      const start = entry.startNativeFrontend;
+      delete entry.startNativeFrontend;
+      start();
+    }
+    const launcher = this.plugins
+      .uiList(entry.projectId, entry.request.sessionId)
+      .find((item) => item.id === entry.request.id)?.launcher;
     entry.parent.webContents.send(
       close ? "surfaces:close-panel" : "surfaces:open-panel",
       {
         ...entry.request,
-        title: entry.view.webContents.getTitle() || "Browser",
+        nativeSurfaceId: entry.id,
+        title:
+          title ||
+          (launcher
+            ? localizeMetadata(launcher, entry.request.locale).title
+            : entry.view.webContents.getTitle() || "Browser"),
       },
     );
     if (close) this.dispose(entry);
+  }
+  /** Prepare independent host tabs before handing over live native pages. */
+  async preparePageTabs(
+    source: Surface,
+    resources: string[],
+  ): Promise<Surface[]> {
+    if ("kind" in source.request) throw new Error("Conversation page required");
+    this.nativeGuest(source.view.webContents, "web-preview");
+    if (
+      new Set(resources).size !== resources.length ||
+      resources.includes(source.request.resource ?? "")
+    )
+      throw new Error("Distinct page resources required");
+    const prepared: Surface[] = [];
+    try {
+      for (const resource of resources) {
+        const id = await this.create(
+          source.parent,
+          { ...source.request, resource },
+          true,
+        );
+        const entry = this.entries.get(id);
+        if (!entry) throw new Error("Page target closed");
+        prepared.push(entry);
+        entry.pendingNativeMount = true;
+        this.nativeGuest(source.view.webContents, "web-preview");
+        if (this.entries.get(source.id) !== source)
+          throw new Error("Source page closed");
+      }
+      return prepared;
+    } catch (error) {
+      for (const entry of prepared) this.dispose(entry);
+      throw error;
+    }
   }
   private attachments = new Set<{
     layout(entry: Surface): void;
@@ -1116,6 +1225,22 @@ export class SurfaceService {
     parent: BrowserWindow,
     request: PluginUiRequest | PluginSettingsRequest,
   ): Promise<string> {
+    const prepared = [...this.entries.values()].find(
+      (entry) =>
+        entry.pendingNativeMount &&
+        entry.parent === parent &&
+        entry.request.id === request.id &&
+        entry.request.sessionId === request.sessionId &&
+        entry.request.projectId === request.projectId &&
+        "resource" in entry.request &&
+        "resource" in request &&
+        entry.request.resource === request.resource,
+    );
+    if (prepared) {
+      this.nativeGuest(prepared.view.webContents, "web-preview");
+      delete prepared.pendingNativeMount;
+      return prepared.id;
+    }
     // Resolve the slot from host descriptors; guests cannot select a quota.
     const conversation =
       "kind" in request || request.projectId !== undefined
@@ -1186,6 +1311,7 @@ export class SurfaceService {
   private async create(
     parent: BrowserWindow,
     request: PluginUiRequest | PluginSettingsRequest,
+    deferNativeLoad = false,
   ): Promise<string> {
     const settings = "kind" in request;
     const conversation =
@@ -1357,12 +1483,18 @@ export class SurfaceService {
           this.layout(entry.parent, entry.id, entry.pendingBounds);
       });
       // Loading errors stay local. No failed plugin promise may tear down the application window.
-      if (!entry.composerFrame)
-        void view.webContents
-          .loadURL(
-            url + ("kind" in request && request.page ? "#" + request.page : ""),
-          )
-          .catch(closed);
+      if (!entry.composerFrame) {
+        const load = () => {
+          void view.webContents
+            .loadURL(
+              url +
+                ("kind" in request && request.page ? "#" + request.page : ""),
+            )
+            .catch(closed);
+        };
+        if (deferNativeLoad) entry.startNativeFrontend = load;
+        else load();
+      }
       return id;
     } catch (error) {
       if (createdEntry && this.entries.has(createdEntry.id)) {

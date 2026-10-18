@@ -34,6 +34,7 @@ import {
 } from "./dock-layout";
 
 export interface PanelTab {
+  nativeSurfaceId?: string;
   scope?: "project" | "conversation";
   childSessionId?: string;
   plan?: { messageId: string; content: string };
@@ -82,6 +83,17 @@ export function PanelProvider({
   sidebarVisible?: boolean;
 }): React.JSX.Element {
   const { descriptors, sessionId, projectId } = usePluginUi();
+  const pageScope = useStableEvent(
+    (value: { requestId: string; projectId: string }) => {
+      void window.modera.surfaces
+        .resolvePageScope(
+          value.requestId,
+          value.projectId === projectId ? sessionId : "",
+        )
+        .catch(() => {});
+    },
+  );
+  useEffect(() => window.modera.surfaces.onPageScope(pageScope), [pageScope]);
   const { i18n } = useTranslation("core");
   const fileOpenError = i18n.language.startsWith("zh")
     ? "无法打开文件，请检查文件查看器是否可用。"
@@ -220,11 +232,20 @@ export function PanelProvider({
   const available = tabs;
   const closeKeys = useStableEvent((keys: Set<string>) => {
     if (keys.size === 0) return;
+    for (const tab of tabs) {
+      if (keys.has(tab.key) && tab.nativeSurfaceId)
+        void window.modera.surfaces.close(tab.nativeSurfaceId).catch(() => {});
+    }
     setTabs((current) => current.filter((item) => !keys.has(item.key)));
     setLayout((current) => closeTabs(current, [...keys]));
   });
   const open = useStableEvent(
-    (id: string, title: string, resource?: string) => {
+    (
+      id: string,
+      title: string,
+      resource?: string,
+      nativeSurfaceId?: string,
+    ) => {
       const descriptor = descriptors.find(
         (item) => item.id === id && item.slot === "panel",
       );
@@ -260,6 +281,7 @@ export function PanelProvider({
                 title,
                 sessionId,
                 frontend: Boolean(descriptor.frontend),
+                ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                 ...(descriptor.scope
                   ? {
                       scope:
@@ -315,7 +337,7 @@ export function PanelProvider({
       window.modera.surfaces.onOpenPanel((value) => {
         if (value.projectId && value.projectId !== projectId) return;
         if (value.sessionId === sessionId)
-          open(value.id, value.title, value.resource);
+          open(value.id, value.title, value.resource, value.nativeSurfaceId);
       }),
     [sessionId, descriptors, projectId],
   );

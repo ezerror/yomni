@@ -184,6 +184,7 @@ export class PageContextMenus {
         await shell.openExternal(webUrl(p.linkURL));
         break;
       case "inspect":
+        contents.openDevTools({ mode: "detach" });
         contents.inspectElement(p.x, p.y);
         break;
     }

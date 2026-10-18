@@ -253,6 +253,18 @@ const api: DesktopApi = {
         ipcRenderer.removeListener("surfaces:open-settings", handler);
       };
     },
+    onPageScope: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: { requestId: string; projectId: string },
+      ) => listener(value);
+      ipcRenderer.on("surfaces:page-scope", handler);
+      return () => {
+        ipcRenderer.removeListener("surfaces:page-scope", handler);
+      };
+    },
+    resolvePageScope: (requestId, sessionId) =>
+      ipcRenderer.invoke("surfaces:page-scope-reply", { requestId, sessionId }),
     onOpenPanel: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

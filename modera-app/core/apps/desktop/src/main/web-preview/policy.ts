@@ -13,6 +13,9 @@ export function webUrl(value: string): string {
 }
 export const commandSchema = z.discriminatedUnion("type", [
   z
+    .object({ type: z.literal("context-present"), token: z.string().uuid() })
+    .strict(),
+  z
     .object({
       type: z.literal("context-action"),
       token: z.string().uuid(),
@@ -30,7 +33,13 @@ export const commandSchema = z.discriminatedUnion("type", [
   z
     .object({ type: z.literal("tab-close"), id: z.string().min(1).max(200) })
     .strict(),
-  z.object({ type: z.literal("tabs-mode"), multiple: z.boolean() }).strict(),
+  z
+    .object({
+      type: z.literal("tabs-mode"),
+      multiple: z.boolean(),
+      resources: z.array(z.string().min(1).max(12000)).max(5).optional(),
+    })
+    .strict(),
   z
     .object({ type: z.literal("zoom"), factor: z.number().min(0.25).max(3) })
     .strict(),

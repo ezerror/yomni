@@ -350,8 +350,13 @@ export interface PluginSurfaceApi {
       sessionId: string;
       title: string;
       resource?: string;
+      nativeSurfaceId?: string;
     }) => void,
   ): () => void;
+  onPageScope(
+    listener: (value: { requestId: string; projectId: string }) => void,
+  ): () => void;
+  resolvePageScope(requestId: string, sessionId: string): Promise<void>;
   onClosePanel(
     listener: (value: {
       id: string;
