@@ -34,6 +34,7 @@ export interface WebPreviewTab {
   url: string;
   title: string;
   loading: boolean;
+  favicon?: string;
 }
 export interface WebPreviewState {
   contextMenu?: WebPreviewContextMenu;

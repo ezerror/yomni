@@ -29,6 +29,7 @@ interface Preview {
   view: WebContentsView;
   rect: PluginSurfaceBounds;
   error: string;
+  favicon?: string;
   timer?: ReturnType<typeof setTimeout>;
   notification?: ReturnType<typeof setTimeout>;
   lastCall: number;
@@ -304,6 +305,7 @@ export class WebPreviewService {
     wc.on(
       "did-start-navigation",
       (_event, _url, _inPlace, mainFrame, processId, routingId) => {
+        if (mainFrame && !_inPlace) delete current.favicon;
         this.menuLayer(current, false);
         this.contextMenus.navigating(
           current.id,
@@ -359,6 +361,27 @@ export class WebPreviewService {
     wc.on("did-navigate", () => this.notify(current));
     wc.on("did-navigate-in-page", () => this.notify(current));
     wc.on("page-title-updated", () => this.notify(current));
+    wc.on("page-favicon-updated", (_event, urls) => {
+      if (!this.live(current)) return;
+      const favicon = urls.find((value) => {
+        if (value.length > 32768) return false;
+        if (
+          /^data:image\/(?:png|gif|jpeg|webp|avif|x-icon|vnd.microsoft.icon|svg\+xml)[;,]/i.test(
+            value,
+          )
+        )
+          return true;
+        try {
+          webUrl(value);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      if (favicon) current.favicon = favicon;
+      else delete current.favicon;
+      this.notify(current);
+    });
     wc.on("did-fail-load", (_event, code, _description, _url, mainFrame) => {
       if (mainFrame && code !== -3) {
         current.error = "load-failed";
@@ -394,6 +417,7 @@ export class WebPreviewService {
         url: page.view.webContents.getURL(),
         title: page.view.webContents.getTitle().slice(0, 300),
         loading: page.view.webContents.isLoading(),
+        ...(page.favicon ? { favicon: page.favicon } : {}),
       })),
       url: wc.getURL(),
       title: wc.getTitle().slice(0, 300),
