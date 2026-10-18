@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WEB_PREVIEW_CONTEXT_ACTIONS } from "@modera/contracts";
 export function webUrl(value: string): string {
   if (value.length > 4000) throw new Error("Invalid web URL");
   const url = new URL(value);
@@ -11,6 +12,17 @@ export function webUrl(value: string): string {
   return url.href;
 }
 export const commandSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("context-action"),
+      token: z.string().uuid(),
+      action: z.enum(WEB_PREVIEW_CONTEXT_ACTIONS),
+    })
+    .strict(),
+  z
+    .object({ type: z.literal("context-dismiss"), token: z.string().uuid() })
+    .strict(),
+  z.object({ type: z.literal("open-request"), id: z.string().uuid() }).strict(),
   z.object({ type: z.literal("tab-create") }).strict(),
   z
     .object({ type: z.literal("tab-select"), id: z.string().min(1).max(200) })

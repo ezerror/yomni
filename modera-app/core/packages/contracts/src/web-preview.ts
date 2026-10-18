@@ -1,3 +1,34 @@
+/** Context actions are authorized against a host-captured, single-use page/menu token. */
+export const WEB_PREVIEW_CONTEXT_ACTIONS = [
+  "back",
+  "forward",
+  "reload",
+  "cut",
+  "copy",
+  "paste",
+  "select-all",
+  "open-link",
+  "open-link-background",
+  "external-link",
+  "copy-link",
+  "open-image",
+  "copy-image",
+  "copy-image-address",
+  "inspect",
+] as const;
+export type WebPreviewContextAction =
+  (typeof WEB_PREVIEW_CONTEXT_ACTIONS)[number];
+export interface WebPreviewContextMenu {
+  token: string;
+  x: number;
+  y: number;
+  actions: { id: WebPreviewContextAction; enabled: boolean }[];
+}
+export interface WebPreviewOpenRequest {
+  id: string;
+  url: string;
+  background: boolean;
+}
 export interface WebPreviewTab {
   id: string;
   url: string;
@@ -5,6 +36,10 @@ export interface WebPreviewTab {
   loading: boolean;
 }
 export interface WebPreviewState {
+  contextMenu?: WebPreviewContextMenu;
+  openRequests?: WebPreviewOpenRequest[];
+  /** Present only in the response that consumes a queued new-tab request. */
+  openRequest?: WebPreviewOpenRequest;
   zoomFactor?: number;
   activeTab?: string;
   tabs?: WebPreviewTab[];
@@ -17,6 +52,9 @@ export interface WebPreviewState {
   error: string;
 }
 export type WebPreviewCommand =
+  | { type: "context-action"; token: string; action: WebPreviewContextAction }
+  | { type: "context-dismiss"; token: string }
+  | { type: "open-request"; id: string }
   | { type: "tab-create" }
   | { type: "tab-select" | "tab-close"; id: string }
   | { type: "tabs-mode"; multiple: boolean }

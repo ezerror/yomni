@@ -11,11 +11,13 @@ import type {
   PluginSurfaceBounds,
   WebPreviewCommand,
   WebPreviewState,
+  WebPreviewOpenRequest,
 } from "@modera/contracts";
 import type {
   Surface,
   SurfaceService,
 } from "../plugin-surfaces/surface-service";
+import { PageContextMenus } from "./page-context-menu";
 import { PageAutomation } from "./page-automation";
 import { contained, webUrl } from "./policy";
 
@@ -33,6 +35,38 @@ interface Preview {
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
   private automation: PageAutomation;
+  private readonly contextMenus = new PageContextMenus();
+  private readonly pendingOpens = new Map<
+    string,
+    { source: Preview; request: WebPreviewOpenRequest }[]
+  >();
+  private openFromPage(
+    source: Preview,
+    url: string,
+    background: boolean,
+  ): void {
+    if (!this.live(source)) throw new Error("Browser page unavailable");
+    this.surfaces.nativeGuest(source.owner.view.webContents, "web-preview");
+    url = webUrl(url);
+    if (this.multipleTabs.get(source.owner.id) === false) {
+      const queue = this.pendingOpens.get(source.owner.id) ?? [];
+      if (queue.length >= 16)
+        throw new Error("Browser open request limit reached");
+      queue.push({ source, request: { id: randomUUID(), url, background } });
+      this.pendingOpens.set(source.owner.id, queue);
+      this.notify(source);
+      return;
+    }
+    const page = this.create(source.owner);
+    page.rect = source.rect;
+    if (!background) this.select(page);
+    void page.view.webContents.loadURL(url).catch(() => {
+      if (this.live(page)) this.notify(page);
+    });
+    if (!background && source.owner.view.getVisible() && page.rect.visible)
+      page.view.webContents.focus();
+    this.notify(source);
+  }
   private activeTabs = new Map<string, string>();
   private multipleTabs = new Map<string, boolean>();
   private pages(owner: Surface): Preview[] {
@@ -47,6 +81,7 @@ export class WebPreviewService {
   private select(page: Preview): Preview {
     const previous = this.active(page.owner);
     if (previous && previous !== page) {
+      this.contextMenus.invalidate(previous.id);
       page.rect = previous.rect;
       previous.view.webContents.stopFindInPage("clearSelection");
       previous.view.setVisible(false);
@@ -129,7 +164,15 @@ export class WebPreviewService {
     );
     surfaces.attach({
       layout: (owner) => {
-        for (const entry of this.pages(owner)) this.layoutEntry(entry);
+        for (const entry of this.pages(owner)) {
+          if (!owner.view.getVisible()) {
+            const hadMenu = !!this.contextMenus.view(entry.id);
+            this.contextMenus.invalidate(entry.id);
+            this.pendingOpens.delete(owner.id);
+            if (hadMenu) this.notify(entry);
+          }
+          this.layoutEntry(entry);
+        }
       },
       close: (owner) => this.close(owner.id),
     });
@@ -200,17 +243,51 @@ export class WebPreviewService {
     const current = entry;
     const wc = view.webContents;
     this.automation.observe(wc);
+    wc.on("context-menu", (event, params) => {
+      event.preventDefault();
+      if (
+        !this.live(current) ||
+        this.active(owner) !== current ||
+        !view.getVisible()
+      )
+        return;
+      try {
+        this.surfaces.nativeGuest(owner.view.webContents, "web-preview");
+        this.contextMenus.capture(
+          current.id,
+          wc,
+          params,
+          current.rect,
+          this.multipleTabs.get(owner.id) !== false,
+        );
+        this.notify(current);
+      } catch {
+        this.contextMenus.invalidate(current.id);
+      }
+    });
+    wc.on(
+      "did-start-navigation",
+      (_event, _url, _inPlace, mainFrame, processId, routingId) => {
+        this.contextMenus.navigating(
+          current.id,
+          mainFrame,
+          processId,
+          routingId,
+        );
+        this.notify(current);
+      },
+    );
     wc.setWindowOpenHandler((details) => {
-      // Keep ordinary target=_blank links inside the managed browser. Never
-      // create an unmanaged Electron window or silently convert a POST to GET.
       try {
         const url = webUrl(details.url);
-        if (details.postBody) throw new Error("Popup requires POST");
-        current.error = "";
-        setImmediate(() => {
-          if (!this.live(current) || wc.isDestroyed()) return;
-          void wc.loadURL(url).catch(() => this.notify(current));
-        });
+        // Do not turn a POST or unsupported popup into a different GET request.
+        if (details.postBody || details.disposition === "other")
+          throw new Error("Unsupported popup");
+        this.openFromPage(
+          current,
+          url,
+          details.disposition === "background-tab",
+        );
       } catch {
         current.error = "popup-blocked";
         this.notify(current);
@@ -252,6 +329,13 @@ export class WebPreviewService {
       }
     });
     wc.on("render-process-gone", () => {
+      this.contextMenus.invalidate(current.id);
+      this.pendingOpens.set(
+        owner.id,
+        (this.pendingOpens.get(owner.id) ?? []).filter(
+          (item) => item.source !== current,
+        ),
+      );
       current.error = "page-crashed";
       view.setVisible(false);
       this.notify(current);
@@ -260,7 +344,12 @@ export class WebPreviewService {
   }
   private state(entry: Preview): WebPreviewState {
     const wc = entry.view.webContents;
+    const contextMenu = this.contextMenus.view(entry.id);
     return {
+      ...(contextMenu ? { contextMenu } : {}),
+      openRequests: (this.pendingOpens.get(entry.owner.id) ?? []).map(
+        (item) => item.request,
+      ),
       activeTab: entry.id,
       multipleTabs: this.multipleTabs.get(entry.owner.id) !== false,
       tabs: this.pages(entry.owner).map((page) => ({
@@ -305,6 +394,34 @@ export class WebPreviewService {
     command: WebPreviewCommand,
   ): Promise<WebPreviewState> {
     let entry = this.get(sender);
+    if (command.type === "context-dismiss") {
+      this.contextMenus.dismiss(entry.id, command.token);
+      return this.state(entry);
+    }
+    if (command.type === "context-action") {
+      await this.contextMenus.execute(
+        entry.id,
+        entry.view.webContents,
+        command.token,
+        command.action,
+        (url, background) => this.openFromPage(entry, url, background),
+      );
+      // A context action may select a newly created page.
+      this.surfaces.nativeGuest(sender, "web-preview");
+      if (!this.live(entry)) throw new Error("Browser page unavailable");
+      return this.state(this.active(entry.owner) ?? entry);
+    }
+    if (command.type === "open-request") {
+      const queue = this.pendingOpens.get(entry.owner.id) ?? [];
+      const pending = queue.find((item) => item.request.id === command.id);
+      if (!pending || !this.live(pending.source))
+        throw new Error("Browser open request expired");
+      this.pendingOpens.set(
+        entry.owner.id,
+        queue.filter((item) => item !== pending),
+      );
+      return { ...this.state(entry), openRequest: pending.request };
+    }
     if (command.type === "tab-create")
       return this.state(this.select(this.create(entry.owner)));
     if (command.type === "tabs-mode") {
@@ -396,6 +513,15 @@ export class WebPreviewService {
     const entry = this.get(sender);
     entry.rect = rect;
     this.layoutEntry(entry);
+    // A native-page context click starts in another WebContents. Move keyboard
+    // focus to the trusted menu presenter only while that menu is displayed.
+    if (
+      !rect.visible &&
+      this.contextMenus.view(entry.id) &&
+      entry.owner.view.getVisible() &&
+      entry.owner.parent.isFocused()
+    )
+      entry.owner.view.webContents.focus();
   }
   private layoutEntry(entry: Preview): void {
     const parent = entry.owner.view;
@@ -420,10 +546,18 @@ export class WebPreviewService {
     for (const entry of [...this.entries.values()])
       if (entry.owner.id === id) this.closePage(entry.id);
     this.multipleTabs.delete(id);
+    this.pendingOpens.delete(id);
   }
   private closePage(id: string): void {
     const entry = this.entries.get(id);
     if (!entry) return;
+    this.contextMenus.invalidate(id);
+    this.pendingOpens.set(
+      entry.owner.id,
+      (this.pendingOpens.get(entry.owner.id) ?? []).filter(
+        (item) => item.source !== entry,
+      ),
+    );
     this.entries.delete(id);
     if (
       this.active(entry.owner) === undefined &&
