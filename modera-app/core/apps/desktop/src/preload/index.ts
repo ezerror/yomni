@@ -105,7 +105,9 @@ const api: DesktopApi = {
     },
     fit: (id, height) => ipcRenderer.invoke("panel-menu:fit", id, height),
     choose: (id, action) => ipcRenderer.invoke("panel-menu:choose", id, action),
-    show: (request) => ipcRenderer.invoke("panel-menu:show", request),
+    show: (request, owner) =>
+      ipcRenderer.invoke("panel-menu:show", request, owner),
+    dismiss: (owner) => ipcRenderer.invoke("panel-menu:dismiss", owner),
   },
   notifications: {
     action: (id, actionId, values) =>
@@ -427,6 +429,16 @@ const api: DesktopApi = {
         operation,
         input,
       }),
+    onHostPanelWeb: (listener) => {
+      const receive = (
+        _event: Electron.IpcRendererEvent,
+        value: Parameters<typeof listener>[0],
+      ) => listener(value);
+      ipcRenderer.on("plugins:host-panel-web", receive);
+      return () => {
+        ipcRenderer.removeListener("plugins:host-panel-web", receive);
+      };
+    },
     onHostPanelTerminal: (listener) => {
       const receive = (
         _event: Electron.IpcRendererEvent,

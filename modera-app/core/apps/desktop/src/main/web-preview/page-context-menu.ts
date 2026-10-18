@@ -59,6 +59,7 @@ export class PageContextMenus {
     params: ContextMenuParams,
     origin: { x: number; y: number },
     multiple: boolean,
+    presentationScale = 1,
   ): void {
     const actions: WebPreviewContextMenu["actions"] = [];
     const add = (id: WebPreviewContextAction, enabled = true) =>
@@ -110,8 +111,8 @@ export class PageContextMenus {
         : {}),
       view: {
         token: randomUUID(),
-        x: origin.x + params.x,
-        y: origin.y + params.y,
+        x: origin.x + params.x / presentationScale,
+        y: origin.y + params.y / presentationScale,
         actions,
       },
     });

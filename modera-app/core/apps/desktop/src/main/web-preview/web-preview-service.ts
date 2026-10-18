@@ -13,17 +13,19 @@ import type {
   WebPreviewState,
   WebPreviewOpenRequest,
 } from "@modera/contracts";
-import type {
-  Surface,
-  SurfaceService,
-} from "../plugin-surfaces/surface-service";
+import type { SurfaceService } from "../plugin-surfaces/surface-service";
 import { PageContextMenus } from "./page-context-menu";
 import { PageAutomation } from "./page-automation";
+import {
+  PageContainers,
+  type PageContainer,
+  type HostPageBinding,
+} from "./page-containers";
 import { contained, webUrl } from "./policy";
 
 interface Preview {
   id: string;
-  owner: Surface;
+  owner: PageContainer;
   view: WebContentsView;
   rect: PluginSurfaceBounds;
   error: string;
@@ -34,12 +36,14 @@ interface Preview {
 }
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
-  private automation: PageAutomation;
+  private automation: PageAutomation<PageContainer>;
+  readonly containers: PageContainers;
   private readonly contextMenus = new PageContextMenus();
   private readonly presentedMenus = new Set<string>();
   private readonly changingTabs = new Set<string>();
   private menuLayer(entry: Preview, open: boolean): void {
-    const owner = entry.owner;
+    const owner = entry.owner.legacy;
+    if (!owner) return;
     if (open) {
       this.presentedMenus.add(owner.id);
       owner.view.setBackgroundColor("#00000000");
@@ -49,7 +53,7 @@ export class WebPreviewService {
       this.presentedMenus.delete(owner.id) &&
       !owner.parent.isDestroyed()
     ) {
-      const active = this.active(owner);
+      const active = this.active(entry.owner);
       if (active) owner.parent.contentView.addChildView(active.view);
     }
   }
@@ -63,7 +67,7 @@ export class WebPreviewService {
     background: boolean,
   ): void {
     if (!this.live(source)) throw new Error("Browser page unavailable");
-    this.surfaces.nativeGuest(source.owner.view.webContents, "web-preview");
+    source.owner.assert();
     if (this.changingTabs.has(source.owner.id))
       throw new Error("Browser tabs are changing");
     url = webUrl(url);
@@ -88,10 +92,10 @@ export class WebPreviewService {
   }
   private activeTabs = new Map<string, string>();
   private multipleTabs = new Map<string, boolean>();
-  private pages(owner: Surface): Preview[] {
+  private pages(owner: PageContainer): Preview[] {
     return [...this.entries.values()].filter((page) => page.owner === owner);
   }
-  private active(owner: Surface): Preview | undefined {
+  private active(owner: PageContainer): Preview | undefined {
     return this.entries.get(this.activeTabs.get(owner.id) ?? "");
   }
   private live(page: Preview): boolean {
@@ -111,7 +115,7 @@ export class WebPreviewService {
     this.notify(page);
     return page;
   }
-  private pageSurface(page: Preview): Surface {
+  private pageSurface(page: Preview): PageContainer {
     return { ...page.owner, id: page.id };
   }
   execute(
@@ -124,18 +128,25 @@ export class WebPreviewService {
   private entries = new Map<string, Preview>();
   private protectedSessions = new WeakSet<import("electron").Session>();
   constructor(private surfaces: SurfaceService) {
+    this.containers = new PageContainers(surfaces);
     this.automation = new PageAutomation(
-      surfaces,
+      {
+        currentPageContext: (context) => surfaces.currentPageContext(context),
+        openPluginPanel: (...args) => surfaces.openPluginPanel(...args),
+        openPage: (...args) => surfaces.openPage(...args),
+        pageScope: (owner, context) => this.containers.scope(owner, context),
+        pageTab: (page, close) => page.tab(close),
+      },
       (owner) => {
         const page = this.entries.get(owner.id);
         if (!page) throw new Error("Browser page unavailable");
-        this.surfaces.nativeGuest(page.owner.view.webContents, "web-preview");
+        page.owner.assert();
         return page.view.webContents;
       },
       {
         list: (owners) =>
           owners.flatMap((owner) => {
-            this.get(owner.view.webContents);
+            this.active(owner) ?? this.select(this.create(owner));
             return this.pages(owner).map((page) => this.pageSurface(page));
           }),
         active: (page) => {
@@ -161,7 +172,7 @@ export class WebPreviewService {
           if (!owner) return undefined;
           if (this.changingTabs.has(owner.id))
             throw new Error("Browser tabs are changing");
-          this.surfaces.nativeGuest(owner.view.webContents, "web-preview");
+          owner.assert();
           const url = command.url ? webUrl(command.url) : "";
           const page = this.select(this.create(owner));
           if (url) {
@@ -169,7 +180,7 @@ export class WebPreviewService {
               .loadURL(url)
               .catch(() => this.notify(page));
           }
-          this.surfaces.pageTab(owner, false);
+          owner.tab(false);
           return this.pageSurface(page);
         },
         tab: (page, close) => {
@@ -179,36 +190,33 @@ export class WebPreviewService {
             throw new Error("Browser tabs are changing");
           if (close) {
             this.closePage(entry.id);
-            if (!this.pages(entry.owner).length)
-              this.surfaces.pageTab(entry.owner, true);
+            if (!this.pages(entry.owner).length) entry.owner.tab(true);
           } else {
             this.select(entry);
-            this.surfaces.pageTab(entry.owner, false);
+            entry.owner.tab(false);
           }
         },
       },
     );
-    surfaces.attach({
-      layout: (owner) => {
-        for (const entry of this.pages(owner)) {
-          if (!owner.view.getVisible()) {
-            this.menuLayer(entry, false);
-            const hadMenu = !!this.contextMenus.view(entry.id);
-            this.contextMenus.invalidate(entry.id);
-            this.pendingOpens.delete(owner.id);
-            if (hadMenu) this.notify(entry);
-          }
-          this.layoutEntry(entry);
+    this.containers.onLayout = (owner) => {
+      for (const entry of this.pages(owner)) {
+        if (!owner.view.getVisible()) {
+          this.menuLayer(entry, false);
+          const hadMenu = !!this.contextMenus.view(entry.id);
+          this.contextMenus.invalidate(entry.id);
+          this.pendingOpens.delete(owner.id);
+          if (hadMenu) this.notify(entry);
         }
-      },
-      close: (owner) => this.close(owner.id),
-    });
+        this.layoutEntry(entry);
+      }
+    };
+    this.containers.onClose = (owner) => this.close(owner.id);
   }
   private get(sender: WebContents): Preview {
-    const owner = this.surfaces.nativeGuest(sender, "web-preview");
+    const owner = this.containers.fromLegacy(sender);
     return this.active(owner) ?? this.select(this.create(owner));
   }
-  private create(owner: Surface): Preview {
+  private create(owner: PageContainer): Preview {
     if (this.pages(owner).length >= 6)
       throw new Error("Browser page limit reached (6)");
     // Persistent sessions are explicit and owner-scoped; other surfaces remain ephemeral.
@@ -279,16 +287,14 @@ export class WebPreviewService {
       )
         return;
       try {
-        this.surfaces.nativeGuest(
-          current.owner.view.webContents,
-          "web-preview",
-        );
+        current.owner.assert();
         this.contextMenus.capture(
           current.id,
           wc,
           params,
           current.rect,
           this.multipleTabs.get(current.owner.id) !== false,
+          current.owner.scale(),
         );
         this.notify(current, true);
       } catch {
@@ -402,21 +408,15 @@ export class WebPreviewService {
     if (immediate) {
       clearTimeout(entry.notification);
       delete entry.notification;
-      if (this.live(entry) && !entry.owner.view.webContents.isDestroyed())
-        entry.owner.view.webContents.send(
-          "frontend:web-changed",
-          this.state(this.active(entry.owner) ?? entry),
-        );
+      if (this.live(entry))
+        entry.owner.send(this.state(this.active(entry.owner) ?? entry));
       return;
     }
     if (entry.notification) return;
     entry.notification = setTimeout(() => {
       delete entry.notification;
-      if (this.live(entry) && !entry.owner.view.webContents.isDestroyed())
-        entry.owner.view.webContents.send(
-          "frontend:web-changed",
-          this.state(this.active(entry.owner) ?? entry),
-        );
+      if (this.live(entry))
+        entry.owner.send(this.state(this.active(entry.owner) ?? entry));
     }, 50);
   }
   async capture(sender: WebContents): Promise<string> {
@@ -434,7 +434,56 @@ export class WebPreviewService {
     sender: WebContents,
     command: WebPreviewCommand,
   ): Promise<WebPreviewState> {
-    let entry = this.get(sender);
+    return this.dispatch(this.get(sender), command);
+  }
+  async hostCommand(
+    token: string,
+    command: WebPreviewCommand,
+  ): Promise<WebPreviewState> {
+    const owner = this.containers.get(token);
+    return this.dispatch(
+      this.active(owner) ?? this.select(this.create(owner)),
+      command,
+    );
+  }
+  bindHost(token: string, binding: HostPageBinding): void {
+    this.containers.bind(token, binding);
+  }
+  hostLayout(
+    token: string,
+    rect: PluginSurfaceBounds,
+    frame: PluginSurfaceBounds,
+  ): void {
+    const owner = this.containers.get(token);
+    if (
+      rect.visible &&
+      (!contained(frame, owner.bounds()) ||
+        rect.x < frame.x ||
+        rect.y < frame.y ||
+        rect.x + rect.width > frame.x + frame.width ||
+        rect.y + rect.height > frame.y + frame.height)
+    ) {
+      this.containers.hide(token);
+      throw new Error("Page viewport exceeds its host panel");
+    }
+    const entry = this.active(owner) ?? this.select(this.create(owner));
+    this.containers.layout(token, rect);
+    entry.rect = rect;
+    this.containers.onLayout(owner);
+  }
+  async hostCapture(token: string): Promise<string> {
+    const owner = this.containers.get(token);
+    const page = this.active(owner) ?? this.select(this.create(owner));
+    const image = await page.view.webContents.capturePage();
+    this.containers.get(token);
+    if (!this.live(page)) throw new Error("Browser page unavailable");
+    return "data:image/png;base64," + image.toPNG().toString("base64");
+  }
+  private async dispatch(
+    entry: Preview,
+    command: WebPreviewCommand,
+  ): Promise<WebPreviewState> {
+    entry.owner.assert();
     if (command.type === "context-present") {
       if (this.contextMenus.view(entry.id)?.token !== command.token)
         throw new Error("Page menu expired");
@@ -456,7 +505,7 @@ export class WebPreviewService {
         (url, background) => this.openFromPage(entry, url, background),
       );
       // A context action may select a newly created page.
-      this.surfaces.nativeGuest(sender, "web-preview");
+      entry.owner.assert();
       if (!this.live(entry)) throw new Error("Browser page unavailable");
       return this.state(this.active(entry.owner) ?? entry);
     }
@@ -483,10 +532,7 @@ export class WebPreviewService {
             throw new Error("Page transfer resources required");
           this.changingTabs.add(entry.owner.id);
           try {
-            const targets = await this.surfaces.preparePageTabs(
-              entry.owner,
-              command.resources,
-            );
+            const targets = await entry.owner.prepare(command.resources);
             // Preparation is all-or-nothing. No URL reload or page destruction during handover.
             pages.forEach((page, index) => {
               this.contextMenus.invalidate(page.id);
@@ -497,13 +543,9 @@ export class WebPreviewService {
               this.activeTabs.set(page.owner.id, page.id);
               page.view.setVisible(false);
               this.notify(page, true);
-              this.surfaces.pageTab(
-                page.owner,
-                false,
-                page.view.webContents.getTitle(),
-              );
+              page.owner.tab(false, page.view.webContents.getTitle());
             });
-            this.surfaces.pageTab(entry.owner, false);
+            entry.owner.tab(false);
           } finally {
             this.changingTabs.delete(entry.owner.id);
           }
@@ -602,28 +644,29 @@ export class WebPreviewService {
       entry.owner.view.getVisible() &&
       entry.owner.parent.isFocused()
     )
-      entry.owner.view.webContents.focus();
+      entry.owner.legacy?.view.webContents.focus();
   }
   private layoutEntry(entry: Preview): void {
     const parent = entry.owner.view;
-    const bounds = parent.getBounds();
+    const bounds = entry.owner.bounds();
     // The host owns the outer rectangle. Guests can only reserve space INSIDE their surface.
     const visible =
       this.active(entry.owner) === entry &&
       parent.getVisible() &&
       entry.rect.visible &&
       contained(entry.rect, bounds);
+    const scale = entry.owner.scale();
     if (visible)
       entry.view.setBounds({
-        x: bounds.x + entry.rect.x,
-        y: bounds.y + entry.rect.y,
-        width: entry.rect.width,
-        height: entry.rect.height,
+        x: Math.round((bounds.x + entry.rect.x) * scale),
+        y: Math.round((bounds.y + entry.rect.y) * scale),
+        width: Math.round(entry.rect.width * scale),
+        height: Math.round(entry.rect.height * scale),
       });
     entry.view.setVisible(visible);
     if (this.presentedMenus.has(entry.owner.id)) {
       if (!this.contextMenus.view(entry.id)) this.menuLayer(entry, false);
-      else parent.setBackgroundColor("#00000000");
+      else entry.owner.legacy?.view.setBackgroundColor("#00000000");
     }
   }
   private close(id: string): void {

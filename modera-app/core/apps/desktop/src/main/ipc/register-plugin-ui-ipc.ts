@@ -16,6 +16,11 @@ import type { ProjectService } from "../projects/project-service";
 import type { ConversationService } from "../services/conversation-service";
 import type { ApprovalService } from "../tools/approval-service";
 import type { ToolExecutor } from "@modera/agent-host";
+import type { WebPreviewService } from "../web-preview/web-preview-service";
+import {
+  commandSchema as webCommandSchema,
+  rectangleSchema,
+} from "../web-preview/policy";
 
 const requestSchema = z
   .object({
@@ -51,6 +56,7 @@ export function registerPluginUiIpc(
   approvals: ApprovalService,
   executor: ToolExecutor,
   composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
+  webPages?: () => WebPreviewService,
 ): (input: unknown) => Promise<import("@modera/contracts").PluginUiView> {
   const composerCalls = new Map<string, AbortController>();
   const roleStarts = new Map<number, AbortController>();
@@ -584,10 +590,14 @@ export function registerPluginUiIpc(
     if (!panel) return;
     hostPanels.delete(token);
     try {
-      panel.terminal?.close();
+      webPages?.().containers.release(token);
     } finally {
-      panel.lifetime.abort();
-      panel.controller.abort();
+      try {
+        panel.terminal?.close();
+      } finally {
+        panel.lifetime.abort();
+        panel.controller.abort();
+      }
     }
   };
   const hostPanelWindows = new WeakSet<Electron.WebContents>();
@@ -763,6 +773,35 @@ export function registerPluginUiIpc(
       closeHostPanel(token);
       throw new Error("Host panel owner closed");
     }
+    if (descriptor.nativeCapabilities?.includes("web-preview")) {
+      try {
+        if (!webPages) throw new Error("Native page host unavailable");
+        webPages().bindHost(token, {
+          parent: BrowserWindow.fromWebContents(event.sender)!,
+          owner: descriptor.owner,
+          projectId,
+          request: bound,
+          persistentSession: descriptor.persistentSession,
+          assert: () => {
+            const current = plugins
+              .uiList(projectId, bound.sessionId)
+              .find(
+                (item) =>
+                  item.owner === descriptor.owner && item.id === bound.id,
+              );
+            if (
+              !current?.hostRenderer ||
+              !current.nativeCapabilities?.includes("web-preview")
+            )
+              throw new Error("Native page capability unavailable");
+          },
+          release: () => closeHostPanel(token),
+        });
+      } catch (error) {
+        closeHostPanel(token);
+        throw error;
+      }
+    }
     return { token, projectId, workspacePath, view };
   });
   ipcMain.handle("plugins:host-panel-call", async (event, raw: unknown) => {
@@ -772,6 +811,11 @@ export function registerPluginUiIpc(
         token: z.string().uuid(),
         operation: z.enum([
           "terminal-attach",
+          "web-command",
+          "web-layout",
+          "web-capture",
+          "settings-open",
+          "snapshot",
           "command",
           "command-available",
           "providers",
@@ -786,20 +830,33 @@ export function registerPluginUiIpc(
       .strict()
       .parse(raw);
     const panel = hostPanels.get(token);
+    if (!panel && operation === "close") return;
     if (!panel || panel.sender !== event.sender.id)
       throw new Error("Host panel closed");
+    if (operation === "web-layout") {
+      const layout = z
+        .object({ bounds: rectangleSchema, frame: rectangleSchema })
+        .strict()
+        .parse(input);
+      if (!layout.bounds.visible) {
+        webPages?.().containers.hide(token);
+        return;
+      }
+    }
     if (operation === "close") {
       closeHostPanel(token);
       return;
     }
     if (operation === "suspend") {
       panel.active = false;
+      webPages?.().containers.suspend(token, false);
       panel.controller.abort();
       return;
     }
     if (operation === "resume") {
       panel.controller = new AbortController();
       panel.active = true;
+      webPages?.().containers.suspend(token, true);
       return;
     }
     if (!panel.active && operation !== "terminal-attach")
@@ -825,6 +882,32 @@ export function registerPluginUiIpc(
       runId: "user-interface",
       signal,
     };
+    if (operation === "snapshot")
+      return plugins.uiRequest(panel.request, context);
+    if (operation.startsWith("web-")) {
+      if (!descriptor.nativeCapabilities?.includes("web-preview") || !webPages)
+        throw new Error("Native page capability unavailable");
+      signal.throwIfAborted();
+      if (operation === "web-command")
+        return webPages().hostCommand(token, webCommandSchema.parse(input));
+      if (operation === "web-capture") return webPages().hostCapture(token);
+      const layout = z
+        .object({ bounds: rectangleSchema, frame: rectangleSchema })
+        .strict()
+        .parse(input);
+      return webPages().hostLayout(token, layout.bounds, layout.frame);
+    }
+    if (operation === "settings-open") {
+      const value = z
+        .object({ page: z.string().max(120).optional() })
+        .strict()
+        .parse(input ?? {});
+      event.sender.send("surfaces:open-settings", {
+        id: panel.owner,
+        ...(value.page ? { page: value.page } : {}),
+      });
+      return;
+    }
     if (operation === "terminal-attach") {
       if (
         !descriptor.nativeCapabilities?.includes("terminal") ||

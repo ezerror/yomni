@@ -89,7 +89,8 @@ export interface DesktopApi {
     ): () => void;
     fit(id: number, height: number): Promise<void>;
     choose(id: number, action: string | null): Promise<void>;
-    show(request: PanelMenuRequest): Promise<string | null>;
+    show(request: PanelMenuRequest, owner?: string): Promise<string | null>;
+    dismiss(owner: string): Promise<void>;
   };
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
   readonly plugins: {
@@ -216,6 +217,11 @@ export interface DesktopApi {
         | "resume"
         | "close"
         | "terminal-attach"
+        | "web-command"
+        | "web-layout"
+        | "web-capture"
+        | "settings-open"
+        | "snapshot"
         | "command-available"
         | "providers",
       input?: unknown,
@@ -225,6 +231,12 @@ export interface DesktopApi {
         token: string;
         output?: import("./terminal").TerminalOutputEvent;
         exit?: import("./terminal").TerminalExitEvent;
+      }) => void,
+    ): () => void;
+    onHostPanelWeb(
+      listener: (event: {
+        token: string;
+        state: import("./web-preview").WebPreviewState;
       }) => void,
     ): () => void;
     hostRenderer(input: { id: string; projectId: string }): Promise<string>;
@@ -517,6 +529,7 @@ export interface PanelMenuRequest {
     id: string;
     label: string;
     disabled?: boolean;
+    separator?: boolean;
     icon?: "globe" | "file" | "terminal" | "box";
   }[];
 }

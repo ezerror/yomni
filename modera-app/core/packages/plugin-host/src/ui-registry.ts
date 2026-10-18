@@ -770,7 +770,7 @@ export class UiRegistry {
           !(
             contribution.hostRenderer &&
             contribution.nativeCapabilities.every(
-              (value) => value === "terminal",
+              (value) => value === "terminal" || value === "web-preview",
             )
           )) ||
         contribution.nativeCapabilities.some(

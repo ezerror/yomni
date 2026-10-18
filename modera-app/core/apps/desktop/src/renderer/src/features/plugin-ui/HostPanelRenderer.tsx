@@ -30,6 +30,17 @@ type PanelProps = {
     | "picker"
     | "tasks"
   > & {
+    snapshot(): Promise<PluginSurfaceSnapshot>;
+    onChanged(listener: () => void): () => void;
+    webPreview: PluginFrontendApi["webPreview"];
+    openSettings(page?: string): Promise<void>;
+    menu: {
+      show(
+        request: import("@modera/contracts").PanelMenuRequest,
+      ): Promise<string | null>;
+      dismiss(): void;
+      prepare(): Promise<void>;
+    };
     terminal: Pick<
       PluginFrontendApi["terminal"],
       "attach" | "onOutput" | "onExit"
@@ -168,6 +179,53 @@ export function HostPanelRenderer({
           view: opened.view,
           renderer,
           api: {
+            snapshot: async () => ({
+              locale: request.locale,
+              slot: "panel",
+              view: (await window.modera.plugins.hostPanelCall(
+                opened.token,
+                "snapshot",
+              )) as PluginSurfaceSnapshot["view"],
+            }),
+            onChanged: (listener) =>
+              window.modera.plugins.onUiChanged((event) => {
+                if (!event.owner || event.owner === owner) listener();
+              }),
+            webPreview: {
+              command: async (input) =>
+                (await window.modera.plugins.hostPanelCall(
+                  opened.token,
+                  "web-command",
+                  input,
+                )) as import("@modera/contracts").WebPreviewState,
+              capture: async () =>
+                (await window.modera.plugins.hostPanelCall(
+                  opened.token,
+                  "web-capture",
+                )) as string,
+              layout: async () => {
+                throw new Error("Host panel viewport not mounted");
+              },
+              onChanged: (listener) =>
+                window.modera.plugins.onHostPanelWeb((event) => {
+                  if (event.token === opened.token) listener(event.state);
+                }),
+            },
+            openSettings: async (page) => {
+              await window.modera.plugins.hostPanelCall(
+                opened.token,
+                "settings-open",
+                page ? { page } : {},
+              );
+            },
+            menu: {
+              prepare: () => window.modera.panelMenu.prepare(),
+              show: (input) =>
+                window.modera.panelMenu.show(input, opened.token),
+              dismiss: () => {
+                void window.modera.panelMenu.dismiss(opened.token).catch(() => {});
+              },
+            },
             terminal: {
               attach: async () =>
                 (await window.modera.plugins.hostPanelCall(
@@ -280,6 +338,33 @@ function HostPanelInstance({
   snapshot: PluginSurfaceSnapshot;
 }) {
   const [root, setRoot] = React.useState<ShadowRoot>();
+  const api = React.useMemo(
+    () => ({
+      ...entry.api,
+      webPreview: {
+        ...entry.api.webPreview,
+        layout: async (
+          bounds: Parameters<PluginFrontendApi["webPreview"]["layout"]>[0],
+        ) => {
+          if (!root) return;
+          const frame = root.host.getBoundingClientRect();
+          const x = Math.ceil(frame.x),
+            y = Math.ceil(frame.y);
+          await window.modera.plugins.hostPanelCall(entry.token, "web-layout", {
+            bounds: { ...bounds, x: x + bounds.x, y: y + bounds.y },
+            frame: {
+              x,
+              y,
+              width: Math.floor(frame.width),
+              height: Math.floor(frame.height),
+              visible: bounds.visible,
+            },
+          });
+        },
+      },
+    }),
+    [entry, root],
+  );
   React.useEffect(() => {
     if (!root) return;
     const call = (operation: string, input: unknown) =>
@@ -322,7 +407,7 @@ function HostPanelInstance({
           <>
             <style>{scrollbarCss}</style>
             {React.createElement(entry.renderer, {
-              api: entry.api,
+              api,
               snapshot,
               active,
             })}

@@ -108,6 +108,14 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
         <MenuSurface ref={ref} variant="context">
           <MenuPanel label="Menu">
             {request.items.map((item) => {
+              if (item.separator)
+                return (
+                  <div
+                    key={item.id}
+                    className="mu-menu-separator"
+                    role="separator"
+                  />
+                );
               const Icon = item.icon
                 ? { globe: Globe, file: File, terminal: Terminal, box: Box }[
                     item.icon

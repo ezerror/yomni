@@ -7,6 +7,30 @@ import {
 } from "../apps/desktop/src/main/web-preview/policy";
 import { UiRegistry } from "../packages/plugin-host/src/ui-registry";
 import type { PluginUiContribution } from "../packages/contracts/src/plugin-ui";
+it("host-rendered web panels retain the native permission requirement", () => {
+  const registry = new UiRegistry(() => true);
+  const contribution: PluginUiContribution = {
+    id: "example.browser.panel",
+    slot: "panel",
+    hostRenderer: "browser",
+    nativeCapabilities: ["web-preview"],
+    requiredPermissions: ["network.fetch"],
+    render: async () => ({ title: "Browser", children: [] }),
+  };
+  expect(() =>
+    registry.register(
+      "example.browser",
+      { ...contribution, requiredPermissions: [] },
+      new AbortController().signal,
+    ),
+  ).toThrow("Invalid native UI capability");
+  registry.register(
+    "example.browser",
+    contribution,
+    new AbortController().signal,
+  );
+  expect(registry.list("project")[0]?.hostRenderer).toBe("browser");
+});
 it("preview navigation only accepts credential-free HTTP(S), including explicit local previews", () => {
   expect(webUrl("https://example.com/a")).toBe("https://example.com/a");
   expect(webUrl("http://127.0.0.1:8080")).toBe("http://127.0.0.1:8080/");

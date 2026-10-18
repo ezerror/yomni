@@ -20,6 +20,7 @@ const requestSchema = z.object({
         id: z.string().min(1).max(200),
         label: z.string().max(200),
         disabled: z.boolean().optional(),
+        separator: z.boolean().optional(),
         icon: z.enum(["globe", "file", "terminal", "box"]).optional(),
       }),
     )
@@ -27,6 +28,7 @@ const requestSchema = z.object({
 });
 type Request = z.infer<typeof requestSchema>;
 type Entry = {
+  owner?: string | undefined;
   popup: BrowserWindow;
   loaded: Promise<void>;
   id: number;
@@ -148,27 +150,39 @@ export function registerPanelMenu(): void {
     return entry;
   };
   ipcMain.handle("panel-menu:prepare", (event) => ensure(host(event)).loaded);
-  ipcMain.handle("panel-menu:show", (event, input: unknown) => {
-    const parent = host(event),
-      request = requestSchema.parse(input),
-      entry = ensure(parent);
-    dismiss(entry);
-    const id = ++entry.id;
-    trace("requested", id);
-    entry.request = request;
-    entry.popup.webContents.setZoomFactor(parent.webContents.getZoomFactor());
-    return new Promise<string | null>((resolve) => {
-      entry.finish = resolve;
-      void entry.loaded
-        .then(() => {
-          if (entry.id === id && entry.request) {
-            trace("data-sent", id);
-            entry.popup.webContents.send("panel-menu:changed", { id, request });
-          }
-        })
-        .catch(() => dismiss(entry));
-    });
+  ipcMain.handle("panel-menu:dismiss", (event, raw: unknown) => {
+    const entry = entries.get(host(event));
+    const owner = z.string().uuid().parse(raw);
+    if (entry?.owner === owner) dismiss(entry);
   });
+  ipcMain.handle(
+    "panel-menu:show",
+    (event, input: unknown, rawOwner: unknown) => {
+      const parent = host(event),
+        request = requestSchema.parse(input),
+        entry = ensure(parent);
+      dismiss(entry);
+      entry.owner = z.string().uuid().optional().parse(rawOwner);
+      const id = ++entry.id;
+      trace("requested", id);
+      entry.request = request;
+      entry.popup.webContents.setZoomFactor(parent.webContents.getZoomFactor());
+      return new Promise<string | null>((resolve) => {
+        entry.finish = resolve;
+        void entry.loaded
+          .then(() => {
+            if (entry.id === id && entry.request) {
+              trace("data-sent", id);
+              entry.popup.webContents.send("panel-menu:changed", {
+                id,
+                request,
+              });
+            }
+          })
+          .catch(() => dismiss(entry));
+      });
+    },
+  );
   ipcMain.handle("panel-menu:state", (event) => {
     const [, entry] = owned(event);
     return { id: entry.id, request: entry.request };
@@ -199,7 +213,9 @@ export function registerPanelMenu(): void {
     const action = z.string().nullable().parse(value);
     if (
       action !== null &&
-      !entry.request.items.some((item) => item.id === action && !item.disabled)
+      !entry.request.items.some(
+        (item) => item.id === action && !item.disabled && !item.separator,
+      )
     )
       throw Error("Invalid menu action");
     dismiss(entry, action);

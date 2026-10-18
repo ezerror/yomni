@@ -25,23 +25,40 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 
 /** Generic backend capability; tools and selector semantics remain in the plugin. */
-export class PageAutomation {
+export class PageAutomation<
+  Page extends Pick<Surface, "id" | "request"> & {
+    view: { getVisible(): boolean };
+  } = Surface,
+> {
   private uploads = new WeakMap<WebContents, { path: string; count: number }>();
   private logs = new WeakMap<
     WebContents,
     { level: number; message: string }[]
   >();
   constructor(
-    private surfaces: SurfaceService,
-    private contents: (surface: Surface) => WebContents,
+    private surfaces: Omit<
+      Pick<
+        SurfaceService,
+        | "pageScope"
+        | "pageTab"
+        | "openPage"
+        | "openPluginPanel"
+        | "currentPageContext"
+      >,
+      "pageScope" | "pageTab"
+    > & {
+      pageScope(owner: string, context: ToolContext): Promise<Page[]>;
+      pageTab(page: Page, close: boolean): void;
+    },
+    private contents: (surface: Page) => WebContents,
     private pages?: {
-      list(owners: Surface[]): Surface[];
-      active(page: Surface): boolean;
+      list(owners: Page[]): Page[];
+      active(page: Page): boolean;
       create(
-        owners: Surface[],
+        owners: Page[],
         command: Extract<WebPageCommand, { type: "create" }>,
-      ): Surface | undefined;
-      tab(page: Surface, close: boolean): void;
+      ): Page | undefined;
+      tab(page: Page, close: boolean): void;
     },
   ) {}
   observe(contents: WebContents) {
@@ -89,7 +106,7 @@ export class PageAutomation {
       return this.pages ? this.pages.list(entries) : entries;
     };
     let entries = await scope();
-    const info = (entry: Surface): WebPageInfo => {
+    const info = (entry: Page): WebPageInfo => {
       const wc = this.contents(entry);
       return {
         instanceId: entry.id,

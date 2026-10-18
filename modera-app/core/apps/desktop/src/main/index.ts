@@ -783,6 +783,7 @@ app.whenReady().then(async () => {
       execute,
     );
   };
+  let webPages: ReturnType<typeof registerWebPreview>;
   const requestUi = registerPluginUiIpc(
     plugins,
     projects,
@@ -790,6 +791,7 @@ app.whenReady().then(async () => {
     approvals,
     executor,
     composerStartGuard,
+    () => webPages,
   );
   const surfaces = new SurfaceService(
     plugins,
@@ -899,7 +901,7 @@ app.whenReady().then(async () => {
   );
   registerTerminal(terminals);
   registerDocumentProtocol(plugins, surfaces);
-  const webPages = registerWebPreview(surfaces);
+  webPages = registerWebPreview(surfaces);
   plugins.webPages = (owner, command, context) =>
     webPages.execute(owner, command, context);
   plugins.panels = (owner, id, resource, context, close) =>

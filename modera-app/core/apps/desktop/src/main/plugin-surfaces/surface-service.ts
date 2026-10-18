@@ -92,6 +92,20 @@ export interface Surface {
 }
 /** UI guests have their own renderer/session. Only this service owns native view geometry and IPC bindings. */
 export class SurfaceService {
+  private nativePanels = new Map<
+    string,
+    { parent: BrowserWindow; close(): void }
+  >();
+  registerNativePanel(
+    id: string,
+    parent: BrowserWindow,
+    close: () => void,
+  ): void {
+    this.nativePanels.set(id, { parent, close });
+  }
+  unregisterNativePanel(id: string): void {
+    this.nativePanels.delete(id);
+  }
   private nativeRequests = new NativeConversationRequests();
   reloadDevelopmentViews(owners: readonly string[]): void {
     for (const entry of this.entries.values()) {
@@ -847,6 +861,12 @@ export class SurfaceService {
   }
   onMounted?: (window: BrowserWindow) => void;
   readonly resizeGuide = new ResizeGuideService();
+  private navigationWindow(): BrowserWindow | undefined {
+    let window =
+      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    while (window?.getParentWindow()) window = window.getParentWindow()!;
+    return window;
+  }
   private pageScopeRequests = new Map<
     string,
     { sender: WebContents; finish: (sessionId: string) => void }
@@ -867,8 +887,7 @@ export class SurfaceService {
     context: import("@modera/contracts").ToolContext,
   ): Promise<import("@modera/contracts").ToolContext | undefined> {
     context.signal.throwIfAborted();
-    const parent =
-      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    const parent = this.navigationWindow();
     if (!parent || !context.projectId) return undefined;
     const requestId = randomUUID();
     const sessionId = await new Promise<string>((resolve) => {
@@ -950,8 +969,7 @@ export class SurfaceService {
       );
     if (!descriptor)
       throw new Error("Browser panel must belong to this plugin");
-    const parent =
-      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    const parent = this.navigationWindow();
     if (!parent) throw new Error("Application window unavailable");
     const view = await this.requestUi({
       id,
@@ -998,8 +1016,7 @@ export class SurfaceService {
       throw new Error(
         "Panel must belong to this plugin and support the source scope",
       );
-    const parent =
-      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    const parent = this.navigationWindow();
     if (!parent) throw new Error("Application window unavailable");
     // Conversation-bound panels opened from a project surface use the same
     // renderer-side session creation as the launcher, before any page is mounted.
@@ -1809,6 +1826,11 @@ export class SurfaceService {
     this.frontendChanged(entry);
   }
   close(parent: BrowserWindow, id: string): void {
+    const native = this.nativePanels.get(id);
+    if (native?.parent === parent) {
+      native.close();
+      return;
+    }
     const entry = this.entries.get(id);
     if (!entry || entry.parent !== parent) return;
     if (entry.slot === "settings") {
