@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { z } from "zod";
 
 const requestSchema = z.object({
+  variant: z.enum(["context", "dropdown"]).optional(),
+  width: z.number().int().min(200).max(420).optional(),
   x: z.number().finite(),
   y: z.number().finite(),
   tokens: z
@@ -22,6 +24,30 @@ const requestSchema = z.object({
         disabled: z.boolean().optional(),
         separator: z.boolean().optional(),
         icon: z.enum(["globe", "file", "terminal", "box"]).optional(),
+        children: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(200),
+              label: z.string().max(200),
+              disabled: z.boolean().optional(),
+            }),
+          )
+          .max(30)
+          .optional(),
+        controls: z
+          .object({
+            value: z.string().max(100),
+            buttons: z
+              .array(
+                z.object({
+                  id: z.string().min(1).max(200),
+                  label: z.string().max(100),
+                  disabled: z.boolean().optional(),
+                }),
+              )
+              .max(4),
+          })
+          .optional(),
       }),
     )
     .max(100),
@@ -166,6 +192,10 @@ export function registerPanelMenu(): void {
       const id = ++entry.id;
       trace("requested", id);
       entry.request = request;
+      if (process.platform === "win32")
+        entry.popup.setBackgroundMaterial(
+          request.variant === "dropdown" ? "acrylic" : "none",
+        );
       entry.popup.webContents.setZoomFactor(parent.webContents.getZoomFactor());
       return new Promise<string | null>((resolve) => {
         entry.finish = resolve;
@@ -196,7 +226,10 @@ export function registerPanelMenu(): void {
     const x = Math.round(bounds.x + entry.request.x * zoom),
       y = Math.round(bounds.y + entry.request.y * zoom);
     const area = screen.getDisplayNearestPoint({ x, y }).workArea;
-    const width = Math.min(area.width, Math.ceil(256 * zoom)),
+    const width = Math.min(
+        area.width,
+        Math.ceil((entry.request.width ?? 256) * zoom),
+      ),
       h = Math.min(area.height, Math.ceil(cssHeight * zoom));
     entry.popup.setBounds({
       x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
@@ -214,10 +247,51 @@ export function registerPanelMenu(): void {
     if (
       action !== null &&
       !entry.request.items.some(
-        (item) => item.id === action && !item.disabled && !item.separator,
+        (item) =>
+          !item.disabled &&
+          !item.separator &&
+          ((!item.children && !item.controls && item.id === action) ||
+            item.children?.some(
+              (child) => child.id === action && !child.disabled,
+            )),
       )
     )
       throw Error("Invalid menu action");
     dismiss(entry, action);
   });
+  ipcMain.handle("panel-menu:action", (event, id: unknown, raw: unknown) => {
+    const [parent, entry] = owned(event);
+    if (id !== entry.id || !entry.request) return;
+    const action = z.string().parse(raw);
+    if (
+      !entry.request.items.some(
+        (item) =>
+          !item.disabled &&
+          item.controls?.buttons.some(
+            (button) => button.id === action && !button.disabled,
+          ),
+      )
+    )
+      throw Error("Invalid menu control");
+    parent.webContents.send("panel-menu:action", {
+      id: entry.id,
+      owner: entry.owner,
+      action,
+    });
+  });
+  ipcMain.handle(
+    "panel-menu:update",
+    (event, id: unknown, rawOwner: unknown, input: unknown) => {
+      const parent = host(event),
+        entry = entries.get(parent);
+      const owner = z.string().uuid().parse(rawOwner);
+      if (!entry?.request || entry.id !== id || entry.owner !== owner) return;
+      const request = requestSchema.parse(input);
+      entry.request = { ...request, x: entry.request.x, y: entry.request.y };
+      entry.popup.webContents.send("panel-menu:changed", {
+        id: entry.id,
+        request: entry.request,
+      });
+    },
+  );
 }

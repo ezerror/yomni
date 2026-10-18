@@ -18,6 +18,10 @@ import {
   File,
   Terminal,
   Box,
+  ChevronRight,
+  ChevronLeft,
+  Plus,
+  RefreshCw,
 } from "@modera/ui/icons";
 import type { PanelMenuRequest } from "@modera/contracts";
 import "@modera/ui/styles.css";
@@ -47,6 +51,9 @@ function Popup() {
 }
 function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [submenu, setSubmenu] = useState<string | null>(null);
+  const parent = request.items.find((item) => item.id === submenu);
+  const items = parent?.children ?? request.items;
   useLayoutEffect(() => {
     if (!ref.current) return;
     window.scrollTo(0, 0);
@@ -63,20 +70,25 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
     const observer = new ResizeObserver(fit);
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [id]);
+  }, [id, submenu]);
   const choose = (action: string | null) =>
     void window.modera.panelMenu.choose(id, action);
   return (
     <UiProvider style={request.tokens as CSSProperties}>
       <div
         className="menu-window"
+        style={{ width: request.width ?? 256, outline: "none" }}
         tabIndex={-1}
-        style={{ outline: "none" }}
         onContextMenu={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
             choose(null);
+          }
+          if (event.key === "ArrowLeft" && submenu) {
+            event.preventDefault();
+            setSubmenu(null);
+            return;
           }
           if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))
             return;
@@ -105,9 +117,21 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
           items[index]?.focus();
         }}
       >
-        <MenuSurface ref={ref} variant="context">
+        <MenuSurface ref={ref} variant={request.variant ?? "context"}>
           <MenuPanel label="Menu">
-            {request.items.map((item) => {
+            {parent?.children && (
+              <>
+                <MenuAction
+                  icon={<ChevronLeft size={16} />}
+                  onSelect={() => setSubmenu(null)}
+                >
+                  {parent.label}
+                </MenuAction>
+                <div className="mu-menu-separator" role="separator" />
+              </>
+            )}
+            {items.map((raw) => {
+              const item = raw as PanelMenuRequest["items"][number];
               if (item.separator)
                 return (
                   <div
@@ -115,6 +139,43 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
                     className="mu-menu-separator"
                     role="separator"
                   />
+                );
+              if (item.controls)
+                return (
+                  <div
+                    key={item.id}
+                    className="menu-control-row"
+                    role="group"
+                    aria-label={item.label}
+                  >
+                    <span>{item.label}</span>
+                    <div className="menu-control-buttons">
+                      {item.controls.buttons.map((button, index) => (
+                        <span key={button.id}>
+                          {index === 1 && (
+                            <output>{item.controls!.value}</output>
+                          )}
+                          <button
+                            type="button"
+                            aria-label={button.label}
+                            title={button.label}
+                            disabled={item.disabled || button.disabled}
+                            onClick={() =>
+                              void window.modera.panelMenu.action(id, button.id)
+                            }
+                          >
+                            {index === 0 ? (
+                            "−"
+                            ) : index === 1 ? (
+                              <Plus size={15} />
+                            ) : (
+                              <RefreshCw size={15} />
+                            )}
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 );
               const Icon = item.icon
                 ? { globe: Globe, file: File, terminal: Terminal, box: Box }[
@@ -137,9 +198,18 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
                   key={item.id}
                   disabled={!!item.disabled}
                   icon={Icon ? <Icon size={16} /> : undefined}
-                  onSelect={() => choose(item.id)}
+                  onSelect={() =>
+                    item.children ? setSubmenu(item.id) : choose(item.id)
+                  }
                 >
-                  {item.label}
+                  {item.children ? (
+                    <span className="menu-submenu-label">
+                      {item.label}
+                      <ChevronRight size={14} />
+                    </span>
+                  ) : (
+                    item.label
+                  )}
                 </MenuAction>
               );
             })}

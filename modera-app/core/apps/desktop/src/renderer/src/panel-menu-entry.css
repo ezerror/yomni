@@ -14,5 +14,61 @@ body {
   padding: 8px;
 }
 .menu-window .mu-menu-surface {
-  width: 240px;
+  width: 100%;
+}
+.menu-window .mu-menu-dropdown {
+  background: color-mix(in srgb, var(--mu-popup-surface) 86%, transparent);
+}
+.menu-submenu-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.menu-control-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 9px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.menu-control-row > span {
+  flex: 1;
+}
+.menu-control-buttons,
+.menu-control-buttons > span {
+  display: flex;
+  align-items: center;
+}
+.menu-control-buttons {
+  border: 1px solid var(--mu-line);
+  border-radius: 7px;
+  background: var(--mu-soft);
+  overflow: hidden;
+}
+.menu-control-buttons button {
+  width: 25px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mu-ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+.menu-control-buttons button:hover,
+.menu-control-buttons button:focus-visible {
+  background: var(--mu-popup-hover);
+}
+.menu-control-buttons button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.menu-control-buttons output {
+  min-width: 46px;
+  text-align: center;
+  padding: 3px;
+  border-inline: 1px solid var(--mu-line);
+  font-variant-numeric: tabular-nums;
 }

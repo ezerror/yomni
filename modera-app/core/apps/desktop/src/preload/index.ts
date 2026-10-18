@@ -93,6 +93,17 @@ const api: DesktopApi = {
     },
   },
   panelMenu: {
+    action: (id, action) => ipcRenderer.invoke("panel-menu:action", id, action),
+    update: (id, owner, request) =>
+      ipcRenderer.invoke("panel-menu:update", id, owner, request),
+    onAction: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: Parameters<typeof listener>[0],
+      ) => listener(value);
+      ipcRenderer.on("panel-menu:action", handler);
+      return () => ipcRenderer.removeListener("panel-menu:action", handler);
+    },
     prepare: () => ipcRenderer.invoke("panel-menu:prepare"),
     state: () => ipcRenderer.invoke("panel-menu:state"),
     onChanged: (listener) => {

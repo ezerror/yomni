@@ -37,6 +37,9 @@ type PanelProps = {
     menu: {
       show(
         request: import("@modera/contracts").PanelMenuRequest,
+        onAction?: (
+          action: string,
+        ) => Promise<import("@modera/contracts").PanelMenuRequest | void>,
       ): Promise<string | null>;
       dismiss(): void;
       prepare(): Promise<void>;
@@ -220,10 +223,38 @@ export function HostPanelRenderer({
             },
             menu: {
               prepare: () => window.modera.panelMenu.prepare(),
-              show: (input) =>
-                window.modera.panelMenu.show(input, opened.token),
+              show: async (input, onAction) => {
+                let closed = false;
+                let pending = Promise.resolve();
+                const stop = window.modera.panelMenu.onAction((event) => {
+                  if (event.owner !== opened.token || !onAction) return;
+                  pending = pending
+                    .then(async () => {
+                      if (closed) return;
+                      const update = await onAction(event.action);
+                      if (update && !closed)
+                        await window.modera.panelMenu.update(
+                          event.id,
+                          opened.token,
+                          update,
+                        );
+                    })
+                    .catch(() => {});
+                });
+                try {
+                  return await window.modera.panelMenu.show(
+                    input,
+                    opened.token,
+                  );
+                } finally {
+                  closed = true;
+                  stop();
+                }
+              },
               dismiss: () => {
-                void window.modera.panelMenu.dismiss(opened.token).catch(() => {});
+                void window.modera.panelMenu
+                  .dismiss(opened.token)
+                  .catch(() => {});
               },
             },
             terminal: {

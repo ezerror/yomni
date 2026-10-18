@@ -90,6 +90,11 @@ export interface DesktopApi {
     fit(id: number, height: number): Promise<void>;
     choose(id: number, action: string | null): Promise<void>;
     show(request: PanelMenuRequest, owner?: string): Promise<string | null>;
+    action(id: number, action: string): Promise<void>;
+    update(id: number, owner: string, request: PanelMenuRequest): Promise<void>;
+    onAction(
+      listener: (event: { id: number; owner?: string; action: string }) => void,
+    ): () => void;
     dismiss(owner: string): Promise<void>;
   };
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
@@ -522,6 +527,8 @@ export interface DesktopApi {
 }
 
 export interface PanelMenuRequest {
+  variant?: "context" | "dropdown";
+  width?: number;
   tokens?: Record<string, string>;
   x: number;
   y: number;
@@ -531,5 +538,11 @@ export interface PanelMenuRequest {
     disabled?: boolean;
     separator?: boolean;
     icon?: "globe" | "file" | "terminal" | "box";
+    children?: { id: string; label: string; disabled?: boolean }[];
+    controls?: {
+      /** Stepper: decrease, increase, and optional reset; actions leave the menu open. */
+      value: string;
+      buttons: { id: string; label: string; disabled?: boolean }[];
+    };
   }[];
 }
