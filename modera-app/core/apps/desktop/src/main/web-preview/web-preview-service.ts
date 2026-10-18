@@ -16,6 +16,7 @@ import type {
 import type { SurfaceService } from "../plugin-surfaces/surface-service";
 import { PageContextMenus } from "./page-context-menu";
 import { PageAutomation } from "./page-automation";
+import { PageFullscreen } from "./page-fullscreen";
 import {
   PageContainers,
   type PageContainer,
@@ -42,6 +43,31 @@ export class WebPreviewService {
   private readonly contextMenus = new PageContextMenus();
   private readonly presentedMenus = new Set<string>();
   private readonly changingTabs = new Set<string>();
+  private readonly fullscreen = new PageFullscreen((view) => {
+    const page = [...this.entries.values()].find(
+      (entry) => entry.view === view,
+    );
+    if (page) this.layoutEntry(page);
+  });
+  private canFullscreen(contents: WebContents | null): boolean {
+    const page = [...this.entries.values()].find(
+      (entry) => entry.view.webContents === contents,
+    );
+    if (
+      !page ||
+      this.active(page.owner) !== page ||
+      !page.view.getVisible() ||
+      !page.owner.view.getVisible()
+    )
+      return false;
+    try {
+      page.owner.assert();
+      webUrl(page.view.webContents.getURL());
+      return true;
+    } catch {
+      return false;
+    }
+  }
   private menuLayer(entry: Preview, open: boolean): void {
     const owner = entry.owner.legacy;
     if (!owner) return;
@@ -105,6 +131,7 @@ export class WebPreviewService {
   private select(page: Preview): Preview {
     const previous = this.active(page.owner);
     if (previous && previous !== page) {
+      this.fullscreen.leave(previous.view);
       this.menuLayer(previous, false);
       this.contextMenus.invalidate(previous.id);
       page.rect = previous.rect;
@@ -231,10 +258,13 @@ export class WebPreviewService {
     );
     if (!this.protectedSessions.has(isolated)) {
       this.protectedSessions.add(isolated);
-      isolated.setPermissionRequestHandler((_wc, _permission, callback) =>
-        callback(false),
+      isolated.setPermissionRequestHandler((wc, permission, callback) =>
+        callback(permission === "fullscreen" && this.canFullscreen(wc)),
       );
-      isolated.setPermissionCheckHandler(() => false);
+      isolated.setPermissionCheckHandler(
+        (wc, permission) =>
+          permission === "fullscreen" && this.canFullscreen(wc),
+      );
       isolated.on("will-download", (event) => event.preventDefault());
       isolated.webRequest.onBeforeRequest((details, callback) => {
         const protocol = new URL(details.url).protocol;
@@ -259,6 +289,8 @@ export class WebPreviewService {
         webSecurity: true,
         devTools: true,
         disableDialogs: true,
+        // Fullscreen belongs to the native page adapter, not Electron's default window resizing.
+        disableHtmlFullscreenWindowResize: true,
         navigateOnDragDrop: false,
         spellcheck: false,
         // Intentionally NO preload. Remote documents cannot call even the restricted plugin SDK.
@@ -278,6 +310,17 @@ export class WebPreviewService {
     owner.parent.contentView.addChildView(view);
     const current = entry;
     const wc = view.webContents;
+    wc.on("enter-html-full-screen", () => {
+      if (this.canFullscreen(wc))
+        this.fullscreen.enter(view, current.owner.parent);
+      else
+        void wc
+          .executeJavaScript(
+            "if (document.fullscreenElement) document.exitFullscreen()",
+          )
+          .catch(() => {});
+    });
+    wc.on("leave-html-full-screen", () => this.fullscreen.leave(view, false));
     this.automation.observe(wc);
     wc.on("context-menu", (event, params) => {
       event.preventDefault();
@@ -305,6 +348,7 @@ export class WebPreviewService {
     wc.on(
       "did-start-navigation",
       (_event, _url, _inPlace, mainFrame, processId, routingId) => {
+        if (mainFrame && !_inPlace) this.fullscreen.leave(view);
         if (mainFrame && !_inPlace) delete current.favicon;
         this.menuLayer(current, false);
         this.contextMenus.navigating(
@@ -389,6 +433,7 @@ export class WebPreviewService {
       }
     });
     wc.on("render-process-gone", () => {
+      this.fullscreen.leave(view);
       this.contextMenus.invalidate(current.id);
       this.pendingOpens.set(
         current.owner.id,
@@ -680,7 +725,8 @@ export class WebPreviewService {
       entry.rect.visible &&
       contained(entry.rect, bounds);
     const scale = entry.owner.scale();
-    if (visible)
+    if (!visible) this.fullscreen.leave(entry.view);
+    if (visible && !this.fullscreen.layout(entry.view))
       entry.view.setBounds({
         x: Math.round((bounds.x + entry.rect.x) * scale),
         y: Math.round((bounds.y + entry.rect.y) * scale),
@@ -703,6 +749,7 @@ export class WebPreviewService {
   private closePage(id: string): void {
     const entry = this.entries.get(id);
     if (!entry) return;
+    this.fullscreen.leave(entry.view);
     this.menuLayer(entry, false);
     this.contextMenus.invalidate(id);
     this.pendingOpens.set(
