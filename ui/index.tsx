@@ -3,6 +3,7 @@ import { resolveMenuInput } from "@pal/plugin-sdk/slots";
 import React from "react";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
 import { operationErrorDetail } from "@pal/contracts";
+import { TabActionsMenu } from "./TabActionsMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip, UiProvider } from "@pal/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -168,6 +169,11 @@ export default function App({
   const [query, setQuery] = useState("");
   const [searchResult, setSearchResult] =
     useState<Extract<Result, { type: "search" }>>();
+  const [tabMenu, setTabMenu] = useState<{
+    path: string;
+    x: number;
+    y: number;
+  }>();
   const [contextMenu, setContextMenu] = useState<ContextMenu>();
   const fileMenuActive =
     active &&
@@ -201,6 +207,7 @@ export default function App({
     activeBinding.current = active;
     operations.current = 0;
     setBusy(false);
+    setTabMenu(undefined);
     ++bindingRevision.current;
     ++readSequence.current;
     pendingReads.current.clear();
@@ -497,16 +504,39 @@ export default function App({
       return false;
     }
   };
-  const closeFile = async (path: string) => {
+  const closeFiles = async (paths: string[]) => {
     const revision = bindingRevision.current;
-    const current = tabs.current.current.tabs.find((t) => t.file.path === path);
-    if (!current || !(await confirmDiscard([current]))) return;
-    if (!activeBinding.current || revision !== bindingRevision.current) return;
-    // Do not discard edits made while the dialog was open.
-    if (tabs.current.current.tabs.find((t) => t.file.path === path) !== current)
+    const current = tabs.current.current;
+    const items = current.tabs.filter((tab) => paths.includes(tab.file.path));
+    if (!items.length || !(await confirmDiscard(items))) return;
+    if (
+      !activeBinding.current ||
+      revision !== bindingRevision.current ||
+      current !== tabs.current.current
+    )
       return;
     ++readSequence.current;
-    tabs.update((s) => closeTab(s, path));
+    tabs.update((s) =>
+      items.reduce((next, tab) => closeTab(next, tab.file.path), s),
+    );
+  };
+  const closeFile = (path: string) => closeFiles([path]);
+  const tabAction = (
+    path: string,
+    action: "close" | "others" | "right" | "all",
+  ) => {
+    const items = tabs.current.current.tabs;
+    const index = items.findIndex((tab) => tab.file.path === path);
+    if (index < 0) return;
+    const selected =
+      action === "all"
+        ? items
+        : action === "right"
+          ? items.slice(index + 1)
+          : action === "others"
+            ? items.filter((tab) => tab.file.path !== path)
+            : [items[index]!];
+    void closeFiles(selected.map((tab) => tab.file.path));
   };
   const toggleMultiple = async (enabled: boolean) => {
     const revision = bindingRevision.current;
@@ -669,6 +699,14 @@ export default function App({
                 <div
                   className={`file-tab${tab.file.path === file?.path ? " selected" : ""}`}
                   key={tab.file.path}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setTabMenu({
+                      path: tab.file.path,
+                      x: event.clientX,
+                      y: event.clientY,
+                    });
+                  }}
                 >
                   <button
                     role="tab"
@@ -1132,6 +1170,14 @@ export default function App({
           )}
         </section>
       </div>
+      {tabMenu && (
+        <TabActionsMenu
+          anchor={tabMenu}
+          locale={snapshot.locale}
+          onClose={() => setTabMenu(undefined)}
+          onSelect={(action) => tabAction(tabMenu.path, action)}
+        />
+      )}
       {contextMenu && (
         <FileActionsMenu
           extensions={fileSlot.contributions.map((item) => ({
