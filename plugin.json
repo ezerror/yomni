@@ -34,6 +34,7 @@
     "plugin.commands.dispatch": 1,
     "frontend.commands.execute": 1,
     "plugin.hostPanel": 1,
+    "plugin.hostPanel.workspace": 1,
     "plugin.declarations": 1,
     "extension.ui.panel": 1,
     "plugin.files.commands": 3,

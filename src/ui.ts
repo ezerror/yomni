@@ -11,6 +11,7 @@ export function registerReviewPanel(
     slot: "ui.panel",
     scope: "conversation",
     hostRenderer: "review",
+    restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands.map((command) => command.id),
       "clipboard.write",

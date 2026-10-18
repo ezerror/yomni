@@ -34,7 +34,11 @@ import {
   FileNavigationTree,
   PierreFileIcon as FileTypeIcon,
 } from "@pal/ui/files";
-import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
+import type {
+  PanelWorkspaceApi,
+  PluginFrontendApi,
+  PluginSurfaceSnapshot,
+} from "@pal/contracts";
 import type { RunChangedFile } from "@pal/plugin-sdk";
 import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
 import { RowsIcon as Rows } from "@phosphor-icons/react/dist/csr/Rows";
@@ -89,13 +93,33 @@ export default function App({
   active: panelActive = true,
 }: {
   snapshot: PluginSurfaceSnapshot;
-  api: PluginFrontendApi;
+  api: PluginFrontendApi & { workspace?: PanelWorkspaceApi };
   active?: boolean;
 }) {
+  const restored = useRef(
+    pal.workspace?.restored?.version === 1
+      ? (pal.workspace.restored.data as {
+          scope?: Data["scope"];
+          runId?: string;
+          path?: string;
+          mode?: "split" | "unified";
+          tree?: boolean;
+          navigationWidth?: number;
+          words?: boolean;
+          full?: boolean;
+          whitespace?: boolean;
+          preview?: boolean;
+          closed?: Record<string, boolean>;
+          scroll?: number;
+        })
+      : undefined,
+  );
+  const restoreReady = useRef(!restored.current);
+  const scrollPosition = useRef(restored.current?.scroll ?? 0);
   const [local, setLocal] = useState<Data>();
   const data = local ?? (snapshot.view.data as Data | undefined);
   const reviewRunId =
-    (snapshot.view.data as Data | undefined)?.runId || data?.runId;
+    data?.runId || (snapshot.view.data as Data | undefined)?.runId;
   const [canOpenFile, setCanOpenFile] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -200,21 +224,29 @@ export default function App({
   const [busy, setBusy] = useState(false),
     [query, setQuery] = useState("");
   const [panelWidth, setPanelWidth] = useState(800),
-    [tree, setTree] = useState<boolean>(),
-    [mode, setMode] = useState<"split" | "unified">();
+    [tree, setTree] = useState<boolean | undefined>(restored.current?.tree),
+    [mode, setMode] = useState<"split" | "unified" | undefined>(
+      restored.current?.mode,
+    );
   const root = useRef<HTMLDivElement>(null);
-  const [navigationWidth, setNavigationWidth] = useState(240);
-  const [words, setWords] = useState(true),
-    [full, setFull] = useState(false),
-    [whitespace, setWhitespace] = useState(false),
-    [preview, setPreview] = useState(false);
+  const [navigationWidth, setNavigationWidth] = useState(
+    Math.max(160, Math.min(600, restored.current?.navigationWidth ?? 240)),
+  );
+  const [words, setWords] = useState(restored.current?.words ?? true),
+    [full, setFull] = useState(restored.current?.full ?? false),
+    [whitespace, setWhitespace] = useState(
+      restored.current?.whitespace ?? false,
+    ),
+    [preview, setPreview] = useState(restored.current?.preview ?? false);
   const highlighter = useWorkerPool();
   useEffect(() => {
     void highlighter
       ?.setRenderOptions({ lineDiffType: words ? "word-alt" : "none" })
       .catch(() => {});
   }, [highlighter, words]);
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [closed, setClosed] = useState<Record<string, boolean>>(
+    restored.current?.closed ?? {},
+  );
   useEffect(() => {
     invalidate();
     setLocal(undefined);
@@ -385,6 +417,118 @@ export default function App({
       branch: t("review.scope.branch"),
     } as Record<string, string>
   )[data?.scope?.kind ?? "turn"];
+  useEffect(() => {
+    const saved = restored.current;
+    if (!panelActive || !saved || restoreReady.current) return;
+    let alive = true;
+    const request = ++sequence.current;
+    setBusy(true);
+    void pal.commands
+      .execute<Data>("pal.git.review.load", {
+        ...(saved.scope ? { scope: saved.scope } : {}),
+        ...(saved.runId ? { runId: saved.runId } : {}),
+        ...(saved.path ? { path: saved.path } : {}),
+      })
+      .then((value) => {
+        if (!alive || request !== sequence.current) return;
+        restoreReady.current = true;
+        remember(value);
+        setLocal(value);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (!alive) return;
+            const main = root.current?.querySelector<HTMLElement>(
+              ".review-retained:not([inert]) .review-main",
+            );
+            if (main) main.scrollTop = scrollPosition.current;
+          }),
+        );
+      })
+      .catch((cause) => {
+        if (!alive || request !== sequence.current) return;
+        restoreReady.current = true;
+        reportError(cause, "review.error.load");
+      })
+      .finally(() => {
+        if (alive && request === sequence.current) setBusy(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [pal, panelActive, snapshot.view]);
+  useEffect(() => {
+    pal.workspace?.updateMetadata({ title: scopeLabel });
+    if (!restoreReady.current || !data) return;
+    pal.workspace?.saveState({
+      version: 1,
+      data: {
+        scope: data.scope,
+        runId: data.runId,
+        path: data.selected?.path,
+        mode,
+        tree,
+        navigationWidth,
+        words,
+        full,
+        whitespace,
+        preview,
+        closed,
+        scroll: scrollPosition.current,
+      },
+    });
+  }, [
+    pal,
+    data,
+    scopeLabel,
+    mode,
+    tree,
+    navigationWidth,
+    words,
+    full,
+    whitespace,
+    preview,
+    closed,
+  ]);
+  const saveReview = useRef<() => void>(() => {});
+  saveReview.current = () => {
+    if (restoreReady.current && data)
+      pal.workspace?.saveState({
+        version: 1,
+        data: {
+          scope: data.scope,
+          runId: data.runId,
+          path: data.selected?.path,
+          mode,
+          tree,
+          navigationWidth,
+          words,
+          full,
+          whitespace,
+          preview,
+          closed,
+          scroll: scrollPosition.current,
+        },
+      });
+  };
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scroll = (event: Event) => {
+      const target = event.target as HTMLElement;
+      if (!target.matches?.(".review-main") || target.closest("[inert]"))
+        return;
+      scrollPosition.current = target.scrollTop;
+      clearTimeout(timer);
+      timer = setTimeout(() => saveReview.current(), 150);
+    };
+    element.addEventListener("scroll", scroll, true);
+    return () => {
+      clearTimeout(timer);
+      element.removeEventListener("scroll", scroll, true);
+      saveReview.current();
+    };
+  }, []);
   const branchTarget = React.useRef<string | undefined>(undefined);
   const scope = (kind: string, ref?: string) => {
     if (kind === "branch") {
@@ -745,7 +889,11 @@ export default function App({
                             file={file}
                             split={fileSplit(file)}
                             t={t}
-                            copyCode={(source) => pal.commands.execute("clipboard.write", { text: source }).then(() => {})}
+                            copyCode={(source) =>
+                              pal.commands
+                                .execute("clipboard.write", { text: source })
+                                .then(() => {})
+                            }
                           />
                         ) : (
                           <ReviewDiff
