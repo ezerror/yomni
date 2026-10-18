@@ -10,7 +10,7 @@ export const BROWSER_OPEN_CAPABILITY: PluginCapabilityDefinition = {
   version: 1,
   title: "Open web pages",
   approval: { fields: [{ key: "url", label: "URL", format: "text" }] },
-  locales: { zh: { title: "����ҳ", labels: { url: "��ַ" } } },
+  locales: { zh: { title: "打开网页", labels: { url: "网址" } } },
   inputSchema: {
     type: "object",
     properties: { url: { type: "string", minLength: 1, maxLength: 4000 } },

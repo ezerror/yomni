@@ -12,7 +12,7 @@ export const FILE_OPEN_CAPABILITY: PluginCapabilityDefinition = {
   approval: {
     fields: [{ key: "path", label: "File", format: "workspace-path" }],
   },
-  locales: { zh: { title: "���ļ�", labels: { path: "�ļ�" } } },
+  locales: { zh: { title: "打开文件", labels: { path: "文件" } } },
   inputSchema: {
     type: "object",
     properties: { path: { type: "string", minLength: 1, maxLength: 4096 } },

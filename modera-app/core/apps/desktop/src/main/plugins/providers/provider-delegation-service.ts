@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { BrowserWindow } from "electron";
 import { z } from "zod";
-import type { ProviderDelegationGrant } from "@modera/contracts";
+import { resolveLocale, type ProviderDelegationGrant } from "@modera/contracts";
+import { approvalMessages } from "./provider-approval-messages";
 import type {
   ProviderApprovalLease,
   ProviderDelegationRequest,
@@ -73,7 +74,13 @@ export class ProviderDelegationService {
     request: ProviderDelegationRequest,
   ): Promise<ProviderApprovalLease | undefined> {
     const locale = request.request.locale || "en";
-    const zh = locale.toLowerCase().startsWith("zh");
+    const messages =
+      approvalMessages[
+        resolveLocale(
+          locale,
+          Object.keys(approvalMessages),
+        ) as keyof typeof approvalMessages
+      ];
     const source = this.metadata(request.source, locale);
     const provider = this.metadata(request.provider.owner, locale);
     const providerLabel =
@@ -82,9 +89,9 @@ export class ProviderDelegationService {
         : `${request.provider.title} · ${provider.label}`;
     const capability = request.capability;
     const translation =
-      capability.locales?.[locale] ??
-      capability.locales?.[locale.split("-")[0]!] ??
-      capability.locales?.en;
+      capability.locales?.[
+        resolveLocale(locale, Object.keys(capability.locales ?? {}))
+      ];
     const title = translation?.title ?? capability.title;
     const controller = new AbortController();
     const window =
@@ -147,19 +154,19 @@ export class ProviderDelegationService {
         window,
         signal,
         {
-          title: zh
-            ? `${source.label}请求${title}`
-            : `${source.label} requests: ${title}`,
-          content: `${details}${details ? "\n\n" : ""}${zh ? "使用" : "Using"}: ${providerLabel}\n${zh ? "始终允许仅适用于当前项目、此来源和此提供者。" : "Always allow applies only to this project, source and provider."}`,
+          title: messages.request(source.label, title),
+          content: `${details}${details ? "\n\n" : ""}${messages.using}: ${providerLabel}\n${messages.scope}`,
           choices: [
-            { id: "deny", title: zh ? "拒绝" : "Deny" },
-            { id: "once", title: zh ? "允许一次" : "Allow once" },
+            { id: "deny", title: messages.deny },
+            { id: "once", title: messages.once },
             ...(request.context.projectId
-              ? [{ id: "always", title: zh ? "始终允许" : "Always allow" }]
+              ? [{ id: "always", title: messages.always }]
               : []),
           ],
         },
       );
+      if (active() && decision === "deny")
+        this.publicCapabilities.providerDenied(window, messages.denied(title));
       if (!active() || (decision !== "once" && decision !== "always"))
         return undefined;
       if (decision === "always") {

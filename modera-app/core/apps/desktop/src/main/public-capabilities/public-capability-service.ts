@@ -123,6 +123,22 @@ export class PublicCapabilityService {
       input,
     );
   }
+  providerDenied(window: BrowserWindow, text: string): void {
+    this.interactions(window).show(
+      {
+        id: "host.provider-approval",
+        owner: "host",
+        label: "",
+        signal: AbortSignal.any([
+          this.accountSignal,
+          this.windowSignal(window),
+        ]),
+        visible: () => !window.isDestroyed(),
+      },
+      "toast",
+      { text, level: "info" },
+    );
+  }
   respond(window: BrowserWindow, id: string, value: boolean | string | null) {
     this.interactions(window).respond(id, value);
   }

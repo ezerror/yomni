@@ -791,6 +791,17 @@ export class PluginService {
   private prefs: Preferences = { installed: [] };
   private readonly runtime: PluginRuntime;
   readonly publicCapabilities: PublicCapabilityService;
+  commandLocale(
+    context: import("@modera/contracts").ToolContext,
+  ): string | undefined {
+    const current = this.runtime.commands.currentContext();
+    return (
+      this.runtime.commands.authority(context)?.request?.locale ??
+      (current
+        ? this.runtime.commands.authority(current)?.request?.locale
+        : undefined)
+    );
+  }
   publicSource(
     owner: string,
     context: import("@modera/contracts").ToolContext,

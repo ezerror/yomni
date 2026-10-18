@@ -34,6 +34,15 @@ export class PageAutomation {
   constructor(
     private surfaces: SurfaceService,
     private contents: (surface: Surface) => WebContents,
+    private pages?: {
+      list(owners: Surface[]): Surface[];
+      active(page: Surface): boolean;
+      create(
+        owners: Surface[],
+        command: Extract<WebPageCommand, { type: "create" }>,
+      ): Surface | undefined;
+      tab(page: Surface, close: boolean): void;
+    },
   ) {}
   observe(contents: WebContents) {
     const clearUploads = () => {
@@ -61,7 +70,11 @@ export class PageAutomation {
       context.signal,
       AbortSignal.timeout(30000),
     ]);
-    const scope = () => this.surfaces.pageScope(owner, { ...context, signal });
+    const owners = () => this.surfaces.pageScope(owner, { ...context, signal });
+    const scope = async () => {
+      const entries = await owners();
+      return this.pages ? this.pages.list(entries) : entries;
+    };
     let entries = await scope();
     const info = (entry: Surface): WebPageInfo => {
       const wc = this.contents(entry);
@@ -70,13 +83,16 @@ export class PageAutomation {
         title: wc.getTitle(),
         url: wc.getURL(),
         loading: wc.isLoading(),
-        active: entry.view.getVisible(),
+        active: this.pages ? this.pages.active(entry) : entry.view.getVisible(),
       };
     };
     if (command.type === "list") return entries.map(info);
     if (command.type === "create") {
+      const initialUrl = command.url ? webUrl(command.url) : "";
       if (entries.length >= 6)
         throw new Error("Browser page limit reached (6)");
+      const internal = this.pages?.create(await owners(), command);
+      if (internal) return info(internal);
       await this.surfaces.openPage(
         owner,
         context,
@@ -91,13 +107,21 @@ export class PageAutomation {
             "resource" in entry.request &&
             entry.request.resource === command.resource,
         );
-        if (created) return info(created);
+        if (created) {
+          if (initialUrl)
+            void this.contents(created)
+              .loadURL(initialUrl)
+              .catch(() => {});
+          return info(created);
+        }
         await delay(100, undefined, { signal });
       }
     }
     const entry = command.instanceId
       ? entries.find((item) => item.id === command.instanceId)
-      : (entries.find((item) => item.view.getVisible()) ?? entries.at(-1));
+      : (entries.find((item) =>
+          this.pages ? this.pages.active(item) : item.view.getVisible(),
+        ) ?? entries.at(-1));
     if (!entry)
       throw new Error(
         "Browser page unavailable. Open this conversation and use create/list first.",
@@ -106,10 +130,12 @@ export class PageAutomation {
     const run = async () => {
       switch (command.type) {
         case "focus":
-          this.surfaces.pageTab(entry, false);
+          if (this.pages) this.pages.tab(entry, false);
+          else this.surfaces.pageTab(entry, false);
           break;
         case "close":
-          this.surfaces.pageTab(entry, true);
+          if (this.pages) this.pages.tab(entry, true);
+          else this.surfaces.pageTab(entry, true);
           return { closed: entry.id };
         case "navigate":
           await wc.loadURL(webUrl(command.url));

@@ -1,4 +1,14 @@
+export interface WebPreviewTab {
+  id: string;
+  url: string;
+  title: string;
+  loading: boolean;
+}
 export interface WebPreviewState {
+  zoomFactor?: number;
+  activeTab?: string;
+  tabs?: WebPreviewTab[];
+  multipleTabs?: boolean;
   url: string;
   title: string;
   loading: boolean;
@@ -7,6 +17,9 @@ export interface WebPreviewState {
   error: string;
 }
 export type WebPreviewCommand =
+  | { type: "tab-create" }
+  | { type: "tab-select" | "tab-close"; id: string }
+  | { type: "tabs-mode"; multiple: boolean }
   | { type: "zoom"; factor: number }
   | { type: "find"; text: string }
   | {

@@ -17,7 +17,7 @@ export type WebPageCommand =
       limit?: number;
     }
   | { type: "cookieDelete"; instanceId?: string; name: string; domain: string }
-  | { type: "create"; panel: string; resource: string }
+  | { type: "create"; panel: string; resource: string; url?: string }
   | {
       type: "focus" | "close" | "back" | "forward" | "capture" | "console";
       instanceId?: string;

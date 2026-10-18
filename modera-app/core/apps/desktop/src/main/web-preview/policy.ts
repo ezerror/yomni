@@ -11,6 +11,14 @@ export function webUrl(value: string): string {
   return url.href;
 }
 export const commandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("tab-create") }).strict(),
+  z
+    .object({ type: z.literal("tab-select"), id: z.string().min(1).max(200) })
+    .strict(),
+  z
+    .object({ type: z.literal("tab-close"), id: z.string().min(1).max(200) })
+    .strict(),
+  z.object({ type: z.literal("tabs-mode"), multiple: z.boolean() }).strict(),
   z
     .object({ type: z.literal("zoom"), factor: z.number().min(0.25).max(3) })
     .strict(),

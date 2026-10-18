@@ -37,6 +37,7 @@ import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 import { readWorkspaceDirectory } from "./workspace-directory";
 import { PanelBinding } from "./panel-binding";
 import { cancellable } from "@modera/plugin-host";
+import { localizeMetadata } from "@modera/contracts";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
 // Terminal output uses a stream; terminal input uses registered commands.
@@ -894,7 +895,7 @@ export class SurfaceService {
       id,
       resource,
       sessionId: context.sessionId,
-      locale: "en",
+      locale: this.plugins.commandLocale(context) ?? app.getLocale(),
     });
     context.signal.throwIfAborted();
     parent.webContents.send("surfaces:open-panel", {
@@ -947,7 +948,12 @@ export class SurfaceService {
         resource,
         projectId,
         sessionId: "",
-        title: descriptor.launcher?.title ?? "",
+        title: descriptor.launcher
+          ? localizeMetadata(
+              descriptor.launcher,
+              this.plugins.commandLocale(context) ?? app.getLocale(),
+            ).title
+          : "",
       });
       return;
     }
@@ -956,7 +962,7 @@ export class SurfaceService {
       ...(!context.sessionId ? { projectId } : {}),
       ...(resource ? { resource } : {}),
       sessionId: context.sessionId,
-      locale: "en",
+      locale: this.plugins.commandLocale(context) ?? app.getLocale(),
     });
     context.signal.throwIfAborted();
     parent.webContents.send("surfaces:open-panel", {
