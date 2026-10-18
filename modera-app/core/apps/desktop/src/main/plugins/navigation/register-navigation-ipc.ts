@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
 import { z } from "zod";
 import type { PluginService } from "../plugin-service";
+import { recordNavigationFailure } from "./navigation-diagnostics";
 
 /** Native UI entry points share the command handler and account-local preferences. */
 export function registerNavigationIpc(
@@ -69,6 +70,8 @@ export function registerNavigationIpc(
         throw new Error("Browser provider unavailable");
       return result;
     } catch (error) {
+      if (!context.signal.aborted)
+        await recordNavigationFailure(value.id, error);
       if (value.id !== "browser.open") throw error;
       if (!context.signal.aborted)
         await plugins.publicCapabilities.call(
