@@ -12,6 +12,9 @@ export type DockNode =
     };
 
 export interface DockLayout {
+  rightRatio?: number;
+  bottomRatio?: number;
+  expandedRegion?: DockRegion | null;
   regions: Record<DockRegion, DockNode | null>;
   paneTabs: Record<string, string[]>;
   activeTabs: Record<string, string>;

@@ -66,3 +66,4 @@ export * from "./file-navigation";
 export * from "./plugin-providers";
 
 export * from "./browser-navigation";
+export * from "./panel-workspace";

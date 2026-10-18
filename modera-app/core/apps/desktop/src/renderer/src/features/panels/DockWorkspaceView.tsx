@@ -25,17 +25,22 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const panels = usePanels();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const [rightRatio, setRightRatio] = useState(() => {
-    const saved = Number(localStorage.getItem("modera:dock-right-ratio"));
-    return Number.isFinite(saved) && saved >= 0.15 && saved < 1 ? saved : 0.4;
-  });
-  const [bottomRatio, setBottomRatio] = useState(() => {
-    const saved = Number(localStorage.getItem("modera:dock-bottom-ratio"));
-    return Number.isFinite(saved) && saved >= 0.15 && saved <= 0.72
-      ? saved
-      : 0.35;
-  });
-  const [requestedExpanded, setExpanded] = useState<DockRegion | null>(null);
+  const rightRatio = panels.layout.rightRatio ?? 0.4;
+  const bottomRatio = panels.layout.bottomRatio ?? 0.35;
+  const requestedExpanded = panels.layout.expandedRegion ?? null;
+  const setRightRatio = (next: React.SetStateAction<number>) =>
+    panels.geometry({
+      rightRatio: typeof next === "function" ? next(rightRatio) : next,
+    });
+  const setBottomRatio = (next: React.SetStateAction<number>) =>
+    panels.geometry({
+      bottomRatio: typeof next === "function" ? next(bottomRatio) : next,
+    });
+  const setExpanded = (next: React.SetStateAction<DockRegion | null>) =>
+    panels.geometry({
+      expandedRegion:
+        typeof next === "function" ? next(requestedExpanded) : next,
+    });
   const expanded = visibleExpandedRegion(panels.layout, requestedExpanded);
   useEffect(() => {
     if (
@@ -47,14 +52,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   }, [requestedExpanded, expanded, panels.rightAutoHidden]);
   const [resizing, setResizing] = useState<DockRegion | null>(null);
   const [rightDragWidth, setRightDragWidth] = useState<number | null>(null);
-  useEffect(() => {
-    if (!resizing)
-      localStorage.setItem("modera:dock-right-ratio", String(rightRatio));
-  }, [rightRatio, resizing]);
-  useEffect(() => {
-    if (!resizing)
-      localStorage.setItem("modera:dock-bottom-ratio", String(bottomRatio));
-  }, [bottomRatio, resizing]);
   const upperRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
@@ -264,13 +261,19 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
           </div>
         </>
       )}
-      {panels.tabs.map((tab) => (
-        <PersistentTabContent
-          key={tab.key}
-          tab={tab}
-          layoutRevision={panels.layout}
-        />
-      ))}
+      {panels.retained
+        .filter(
+          ({ workspaceKey, tab }) =>
+            !tab.stageId || workspaceKey === panels.workspaceKey,
+        )
+        .map(({ workspaceKey, tab }) => (
+          <PersistentTabContent
+            key={`${workspaceKey}:${tab.key}:${tab.instance ?? ""}`}
+            workspaceKey={workspaceKey}
+            tab={tab}
+            layoutRevision={panels.layout}
+          />
+        ))}
     </div>
   );
 }

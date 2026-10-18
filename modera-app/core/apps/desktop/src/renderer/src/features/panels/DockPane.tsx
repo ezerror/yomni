@@ -168,12 +168,29 @@ export function Pane({
             >
               <PanelDockTab
                 active={tab.key === active}
-                title={tab.title}
+                title={
+                  tab.contentTitle ||
+                  (descriptors.find((item) => item.id === tab.id)?.launcher
+                    ? localizeMetadata(
+                        descriptors.find((item) => item.id === tab.id)!
+                          .launcher!,
+                        i18n.language,
+                      ).title
+                    : tab.title)
+                }
                 onSelect={() => panels.select(tab.key)}
                 onClose={() => panels.close(tab.key)}
                 closeLabel={zh ? "关闭标签" : "Close tab"}
                 icon={
-                  tab.id.includes("terminal") ? (
+                  tab.icon ? (
+                    <img
+                      src={tab.icon}
+                      width={16}
+                      height={16}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : tab.id.includes("terminal") ? (
                     <Terminal size={13} />
                   ) : descriptors.find((item) => item.id === tab.id)?.launcher
                       ?.image ? (
@@ -189,7 +206,15 @@ export function Pane({
                   ) : undefined
                 }
               >
-                {tab.title}
+                {tab.dirty ? "• " : ""}
+                {tab.contentTitle ||
+                  (descriptors.find((item) => item.id === tab.id)?.launcher
+                    ? localizeMetadata(
+                        descriptors.find((item) => item.id === tab.id)!
+                          .launcher!,
+                        i18n.language,
+                      ).title
+                    : tab.title)}
               </PanelDockTab>
             </div>
           ))}

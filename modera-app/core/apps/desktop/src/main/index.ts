@@ -1,3 +1,7 @@
+import {
+  restoredWindow,
+  trackWorkspaceWindow,
+} from "./window/workspace-window-state";
 import { DesktopShell } from "./window/desktop-shell";
 import { AccountWindows } from "./window/account-windows";
 import { createLoginWindow } from "./window/login-window";
@@ -185,9 +189,11 @@ app.on("second-instance", (_event, args) => {
 
 function createWindow(): BrowserWindow {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  const restored = restoredWindow();
   const window = new BrowserWindow({
     width: Math.min(1400, width),
     height: Math.min(900, height),
+    ...(restored?.bounds ?? {}),
     minWidth: 560,
     minHeight: 600,
     show: false,
@@ -203,6 +209,8 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  if (restored?.maximized) window.maximize();
+  trackWorkspaceWindow(window);
   mainWindows.add(window);
   desktopShell?.attach(window);
   window.once("closed", () => {

@@ -382,6 +382,14 @@ export class UiRegistry {
     signal: AbortSignal,
   ): () => void {
     const contribution = { ...input };
+    if (contribution.restoreVersion !== undefined) {
+      contribution.restoreVersion = z
+        .number()
+        .int()
+        .min(1)
+        .max(1000)
+        .parse(contribution.restoreVersion);
+    }
     if (contribution.viewLimits !== undefined) {
       if (
         !(
@@ -834,6 +842,7 @@ export class UiRegistry {
             accepts,
             frontend,
             hostRenderer,
+            restoreVersion,
             nativeCapabilities,
             audioInput,
             launcher,
@@ -874,6 +883,7 @@ export class UiRegistry {
           slot,
           ...(frontend ? { frontend } : {}),
           ...(hostRenderer ? { hostRenderer } : {}),
+          ...(restoreVersion ? { restoreVersion } : {}),
           ...(nativeCapabilities ? { nativeCapabilities } : {}),
           ...(audioInput ? { audioInput } : {}),
           ...(accepts ? { accepts } : {}),

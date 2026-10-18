@@ -1,3 +1,9 @@
+import type {
+  PanelCheckpoint,
+  PanelMetadata,
+  PanelWorkspaceApi,
+} from "@modera/contracts";
+import { useWorkspacePanels } from "./use-workspace-panels";
 import { useTranslation } from "react-i18next";
 import { useStableEvent } from "../chat/useStableEvent";
 import {
@@ -34,6 +40,13 @@ import {
 } from "./dock-layout";
 
 export interface PanelTab {
+  instance?: string;
+  projectId?: string;
+  restored?: boolean;
+  checkpoint?: PanelCheckpoint;
+  contentTitle?: string | undefined;
+  icon?: string | undefined;
+  dirty?: boolean;
   nativeSurfaceId?: string;
   scope?: "project" | "conversation";
   childSessionId?: string;
@@ -50,7 +63,19 @@ const Context = createContext({
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
   tabs: [] as PanelTab[],
+  workspaceKey: "",
+  retained: [] as { workspaceKey: string; tab: PanelTab }[],
+  panelState: (_workspace: string, _key: string): PanelWorkspaceApi => ({
+    updateMetadata() {},
+    saveState() {},
+  }),
   layout: initialDockLayout(),
+  geometry: (
+    _value: Pick<
+      import("./dock-layout").DockLayout,
+      "rightRatio" | "bottomRatio" | "expandedRegion"
+    >,
+  ) => {},
   active: "",
   visible: false,
   rightAutoHidden: false,
@@ -103,8 +128,49 @@ export function PanelProvider({
     | undefined
   >(undefined);
   const [launchError, setLaunchError] = useState("");
-  const [tabs, setTabs] = useState<PanelTab[]>([]);
-  const [preferredLayout, setLayout] = useState(initialDockLayout);
+  const workspace = useWorkspacePanels(projectId, sessionId);
+  const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
+  const panelState = (scope: string, key: string): PanelWorkspaceApi => {
+    const instance = workspace.instance(scope, key);
+    return {
+      get restored() {
+        return workspace.instance(scope, key) === instance
+          ? workspace.checkpoint(scope, key)
+          : undefined;
+      },
+      updateMetadata(value: PanelMetadata) {
+        workspace.update(scope, key, instance, (tab) => {
+          const contentTitle =
+            typeof value.title === "string"
+              ? value.title.trim().slice(0, 200)
+              : undefined;
+          const icon =
+            typeof value.icon === "string" &&
+            /^(https?:|data:image\/)/i.test(value.icon) &&
+            value.icon.length < 200000
+              ? value.icon
+              : undefined;
+          const dirty = value.dirty === true;
+          return tab.contentTitle === contentTitle &&
+            tab.icon === icon &&
+            tab.dirty === dirty
+            ? tab
+            : { ...tab, contentTitle, icon, dirty };
+        });
+      },
+      saveState(value: PanelCheckpoint) {
+        if (!Number.isInteger(value.version) || value.version < 1) return;
+        const json = JSON.stringify(value);
+        if (json.length > 8_000_000)
+          throw new Error("Panel checkpoint too large");
+        workspace.update(scope, key, instance, (tab) =>
+          JSON.stringify(tab.checkpoint) === json
+            ? tab
+            : { ...tab, checkpoint: JSON.parse(json) },
+        );
+      },
+    };
+  };
   const { visible: rightVisible, reveal: revealRight } =
     useResponsivePanelVisibility(
       preferredLayout.visible.right,
@@ -212,7 +278,7 @@ export function PanelProvider({
       window.removeEventListener("modera:host-panel-open", openHostPanel);
       window.removeEventListener("modera:host-panel-close", closeHostPanel);
     };
-  }, []);
+  }, [setTabs, setLayout]);
   const [stageTargets, setStageTargets] = useState(
     new Map<string, HTMLElement>(),
   );
@@ -272,7 +338,15 @@ export function PanelProvider({
       const key = JSON.stringify([id, resource ?? ""]);
       setTabs((current) =>
         current.some((tab) => tab.key === key)
-          ? current
+          ? current.map((tab) =>
+              tab.key === key
+                ? {
+                    ...tab,
+                    title,
+                    ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
+                  }
+                : tab,
+            )
           : [
               ...current,
               {
@@ -280,6 +354,7 @@ export function PanelProvider({
                 id,
                 title,
                 sessionId,
+                projectId,
                 frontend: Boolean(descriptor.frontend),
                 ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                 ...(descriptor.scope
@@ -310,15 +385,16 @@ export function PanelProvider({
       )
       .map((tab) => tab.key);
     if (removed.length) setLayout((current) => closeTabs(current, removed));
-    setTabs((current) =>
-      current.filter(
-        (tab) =>
-          !tab.stageId ||
-          descriptors.some(
-            (item) => item.id === tab.id && item.stageId === tab.stageId,
-          ),
-      ),
-    );
+    if (removed.length)
+      setTabs((current) =>
+        current.filter(
+          (tab) =>
+            !tab.stageId ||
+            descriptors.some(
+              (item) => item.id === tab.id && item.stageId === tab.stageId,
+            ),
+        ),
+      );
   }, [descriptors]);
   useEffect(() => {
     if (
@@ -372,6 +448,7 @@ export function PanelProvider({
   useEffect(
     () =>
       window.modera.surfaces.onClosePanel((value) => {
+        if (value.sessionId !== sessionId) return;
         const key = JSON.stringify([value.id, value.resource ?? ""]);
         setLayout((current) => closeTabs(current, [key]));
         setTabs((current) =>
@@ -384,13 +461,17 @@ export function PanelProvider({
           ),
         );
       }),
-    [],
+    [sessionId, setTabs, setLayout],
   );
   const value = useMemo<ContextType<typeof Context>>(
     () => ({
       stageTargets,
       setStageTarget,
       tabs: available,
+      workspaceKey: workspace.workspaceKey,
+      retained: workspace.retained,
+      panelState,
+      geometry: (value) => setLayout((current) => ({ ...current, ...value })),
       layout,
       visible: layout.visible.right || layout.visible.bottom,
       rightAutoHidden: preferredLayout.visible.right && !rightVisible,
@@ -501,6 +582,7 @@ export function PanelProvider({
       },
     }),
     [
+      workspace,
       stageTargets,
       setStageTarget,
       available,

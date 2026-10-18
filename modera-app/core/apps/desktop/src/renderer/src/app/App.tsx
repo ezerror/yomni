@@ -1,3 +1,4 @@
+import { useWorkspaceAccount } from "../features/accounts/AccountGate";
 import {
   useConversationReadTracking,
   useConversationUnread,
@@ -58,12 +59,35 @@ import { useSettingsPresentation } from "./settings-presentation";
 
 export function App(): React.JSX.Element {
   const projects = useProjects();
-  const [scope, setScope] = useState("recent");
+  const account = useWorkspaceAccount();
+  const navigationKey = `modera:workspace-scope:${account}`;
+  const [scope, setScope] = useState(() => {
+    try {
+      return localStorage.getItem(navigationKey) || "recent";
+    } catch {
+      return "recent";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(navigationKey, scope);
+    } catch {}
+  }, [scope, navigationKey]);
   const initialized = useRef(false);
   useEffect(() => {
     if (!projects.snapshot || initialized.current) return;
     initialized.current = true;
-    if (projects.snapshot.activeId !== "independent") changeScope("recent");
+    const saved =
+      scope === "recent" ||
+      scope === "independent" ||
+      projects.snapshot.items.some((item) => item.id === scope)
+        ? scope
+        : "recent";
+    if (
+      projects.snapshot.activeId !==
+      (saved === "recent" ? "independent" : saved)
+    )
+      void changeScope(saved);
   }, [projects.snapshot]);
   useEffect(() => {
     if (

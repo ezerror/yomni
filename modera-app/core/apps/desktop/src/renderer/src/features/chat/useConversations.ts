@@ -1,3 +1,4 @@
+import { useWorkspaceAccount } from "../accounts/AccountGate";
 import { reconcileMessages } from "./stable-messages";
 import { saveConversationModel } from "./conversation-model";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,6 +22,8 @@ export function useConversations(
   projectId: string,
   listProjectIds?: readonly string[],
 ) {
+  const account = useWorkspaceAccount();
+  const selectionKey = `modera:last-conversation:${JSON.stringify([account, projectId])}`;
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [draftGeneration, setDraftGeneration] = useState(0);
@@ -53,7 +56,41 @@ export function useConversations(
     setArchived(false);
     setError("");
     setDraftGeneration((value) => value + 1);
-  }, [projectId]);
+    const version = selectionVersion.current;
+    let alive = true;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(selectionKey);
+    } catch {}
+    if (saved)
+      void conversationApi
+        .get(saved as SessionId)
+        .then((conversation) => {
+          if (
+            !alive ||
+            version !== selectionVersion.current ||
+            !conversation ||
+            conversation.deletedAt ||
+            conversation.archived ||
+            conversation.projectId !== projectId
+          )
+            return;
+          remember(conversation);
+          activeRef.current = conversation;
+          setActive(conversation);
+        })
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [projectId, selectionKey]);
+  useEffect(() => {
+    if (!active || active.projectId !== projectId || !active.messages.length)
+      return;
+    try {
+      localStorage.setItem(selectionKey, active.id);
+    } catch {}
+  }, [projectId, selectionKey, active?.id, active?.messages.length]);
   const refresh = useCallback(async () => {
     const request = ++refreshVersion.current;
     const id = activeRef.current?.id;
@@ -98,6 +135,11 @@ export function useConversations(
   }, [refresh]);
 
   function newDraft(targetProjectId = projectId): void {
+    try {
+      localStorage.removeItem(
+        `modera:last-conversation:${JSON.stringify([account, targetProjectId])}`,
+      );
+    } catch {}
     resetNewComposerDraft(targetProjectId);
     setArchived(false);
     selectionVersion.current += 1;

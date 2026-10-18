@@ -1,0 +1,151 @@
+import type { PanelTab } from "./PanelProvider";
+import {
+  initialDockLayout,
+  type DockLayout,
+  type DockNode,
+} from "./dock-layout";
+
+export interface WorkspaceSnapshot {
+  version: 1;
+  tabs: PanelTab[];
+  layout: DockLayout;
+}
+const database = () =>
+  new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("modera-panel-workspaces", 1);
+    request.onupgradeneeded = () =>
+      request.result.createObjectStore("workspaces");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+let connection: Promise<IDBDatabase> | undefined;
+async function store(
+  mode: IDBTransactionMode,
+  key: string,
+  value?: WorkspaceSnapshot,
+) {
+  const db = await (connection ??= database().catch((error) => {
+    connection = undefined;
+    throw error;
+  }));
+  return new Promise<unknown>((resolve, reject) => {
+    const transaction = db.transaction("workspaces", mode);
+    const request = value
+      ? transaction.objectStore("workspaces").put(value, key)
+      : transaction.objectStore("workspaces").get(key);
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error);
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+/** One transaction stores layout and checkpoints together. Runtime handles never cross restart. */
+export async function saveWorkspace(key: string, value: WorkspaceSnapshot) {
+  await store("readwrite", key, {
+    version: 1,
+    layout: value.layout,
+    tabs: value.tabs
+      .filter((tab) => !tab.stageId && tab.id !== "host.injected")
+      .map(({ nativeSurfaceId: _surface, instance: _instance, ...tab }) => tab),
+  });
+}
+export async function loadWorkspace(
+  key: string,
+): Promise<WorkspaceSnapshot | undefined> {
+  const value = (await store("readonly", key)) as WorkspaceSnapshot | undefined;
+  if (!value || value.version !== 1 || !Array.isArray(value.tabs)) return;
+  const tabs = value.tabs
+    .filter(
+      (tab) =>
+        tab &&
+        typeof tab.key === "string" &&
+        typeof tab.id === "string" &&
+        typeof tab.title === "string" &&
+        typeof tab.sessionId === "string",
+    )
+    .slice(0, 100)
+    .map(({ nativeSurfaceId: _surface, instance: _instance, ...tab }) => ({
+      ...tab,
+      instance: crypto.randomUUID(),
+      restored: true,
+    }));
+  const keys = new Set(tabs.map((tab) => tab.key));
+  const layout = initialDockLayout();
+  const seen = new Set<string>();
+  const assigned = new Set<string>();
+  const node = (input: DockNode | null, depth = 0): DockNode | null => {
+    if (
+      !input ||
+      depth > 8 ||
+      typeof input.id !== "string" ||
+      seen.has(input.id)
+    )
+      return null;
+    seen.add(input.id);
+    if (input.kind === "pane") {
+      const candidates = value.layout?.paneTabs?.[input.id];
+      layout.paneTabs[input.id] = (
+        Array.isArray(candidates) ? candidates : []
+      ).filter((key) => {
+        if (!keys.has(key) || assigned.has(key)) return false;
+        assigned.add(key);
+        return true;
+      });
+      const active = value.layout?.activeTabs?.[input.id];
+      layout.activeTabs[input.id] =
+        active && layout.paneTabs[input.id]!.includes(active)
+          ? active
+          : (layout.paneTabs[input.id]![0] ?? "");
+      return { kind: "pane", id: input.id };
+    }
+    if (
+      input.kind !== "split" ||
+      !["horizontal", "vertical"].includes(input.axis)
+    )
+      return null;
+    const first = node(input.first, depth + 1),
+      second = node(input.second, depth + 1);
+    return first && second
+      ? {
+          kind: "split",
+          id: input.id,
+          axis: input.axis,
+          first,
+          second,
+          ratio: Number.isFinite(input.ratio)
+            ? Math.max(0.15, Math.min(0.85, input.ratio))
+            : 0.5,
+        }
+      : (first ?? second);
+  };
+  layout.paneTabs = {};
+  layout.activeTabs = {};
+  layout.regions = {
+    right: node(value.layout?.regions?.right),
+    bottom: node(value.layout?.regions?.bottom),
+  };
+  if (!layout.regions.right && !layout.regions.bottom)
+    return { version: 1, tabs: [], layout: initialDockLayout() };
+  layout.focusedPane = Object.hasOwn(layout.paneTabs, value.layout?.focusedPane)
+    ? value.layout.focusedPane
+    : Object.keys(layout.paneTabs)[0]!;
+  layout.rightRatio = Number.isFinite(value.layout?.rightRatio)
+    ? Math.max(0.15, Math.min(0.85, value.layout.rightRatio!))
+    : 0.4;
+  layout.bottomRatio = Number.isFinite(value.layout?.bottomRatio)
+    ? Math.max(0.15, Math.min(0.72, value.layout.bottomRatio!))
+    : 0.35;
+  layout.expandedRegion =
+    value.layout?.expandedRegion === "right" ||
+    value.layout?.expandedRegion === "bottom"
+      ? value.layout.expandedRegion
+      : null;
+  layout.visible = {
+    right: value.layout?.visible?.right === true,
+    bottom: value.layout?.visible?.bottom === true,
+  };
+  return {
+    version: 1,
+    tabs: tabs.filter((tab) => assigned.has(tab.key)),
+    layout,
+  };
+}

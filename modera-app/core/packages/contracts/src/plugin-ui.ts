@@ -182,6 +182,8 @@ export interface PluginUiDescriptor {
   commands?: readonly string[];
   /** Opt-in project binding. Omitted scope preserves the opening conversation. */
   scope?: "project" | "conversation";
+  /** Opt-in to lazy workspace restoration. Unsupported panels require manual reopening. */
+  restoreVersion?: number;
   /** Opt-in bounds for frontend or trusted renderer actions; legacy controls retain 4000 chars/5s. */
   actionLimits?: {
     readonly maxValueChars: number;

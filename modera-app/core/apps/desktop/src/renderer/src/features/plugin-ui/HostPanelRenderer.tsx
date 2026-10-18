@@ -9,6 +9,7 @@ import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
   PluginUiRequest,
+  PanelWorkspaceApi,
 } from "@modera/contracts";
 import { loadRenderer } from "./HostToolRenderer";
 import { usePluginUi } from "./PluginUiProvider";
@@ -30,6 +31,7 @@ type PanelProps = {
     | "picker"
     | "tasks"
   > & {
+    workspace?: PanelWorkspaceApi;
     snapshot(): Promise<PluginSurfaceSnapshot>;
     onChanged(listener: () => void): () => void;
     webPreview: PluginFrontendApi["webPreview"];
@@ -65,7 +67,11 @@ type Entry = {
 export function HostPanelRenderer({
   request,
   owner,
+  active = true,
+  workspace,
 }: {
+  active?: boolean;
+  workspace?: PanelWorkspaceApi;
   request: PluginUiRequest;
   owner: string;
 }) {
@@ -182,6 +188,29 @@ export function HostPanelRenderer({
           view: opened.view,
           renderer,
           api: {
+            ...(workspace
+              ? {
+                  workspace: {
+                    restored: workspace.restored,
+                    updateMetadata: (value) => {
+                      if (
+                        records.current.some(
+                          (entry) => entry.token === opened.token,
+                        )
+                      )
+                        workspace.updateMetadata(value);
+                    },
+                    saveState: (value) => {
+                      if (
+                        records.current.some(
+                          (entry) => entry.token === opened.token,
+                        )
+                      )
+                        workspace.saveState(value);
+                    },
+                  },
+                }
+              : {}),
             snapshot: async () => ({
               locale: request.locale,
               slot: "panel",
@@ -334,6 +363,15 @@ export function HostPanelRenderer({
       alive = false;
     };
   }, [requestKey, revision, reload]);
+  React.useEffect(() => {
+    for (const entry of records.current)
+      void window.modera.plugins
+        .hostPanelCall(
+          entry.token,
+          active && entry.key === selected ? "resume" : "suspend",
+        )
+        .catch(() => {});
+  }, [active, selected, entries]);
   return (
     <>
       {error && <p role="alert">{error}</p>}
@@ -341,7 +379,7 @@ export function HostPanelRenderer({
         <HostPanelInstance
           key={entry.key}
           entry={entry}
-          active={entry.key === selected}
+          active={active && entry.key === selected}
           visible={
             entry.key === selected || (!selected && entry === entries.at(-1))
           }

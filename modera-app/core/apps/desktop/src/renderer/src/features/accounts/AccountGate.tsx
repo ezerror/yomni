@@ -1,8 +1,17 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import type { AccountSession } from "@modera/contracts";
 import { accountError } from "./account-ui";
 import { LoginCard } from "./LoginCard";
 import "./accounts.css";
+
+const WorkspaceAccount = createContext("");
+export const useWorkspaceAccount = () => useContext(WorkspaceAccount);
 
 export function AccountGate({ children }: { children?: ReactNode }) {
   const [state, setState] = useState<AccountSession>();
@@ -31,7 +40,9 @@ export function AccountGate({ children }: { children?: ReactNode }) {
   if (!state?.user) return null;
   return (
     <div className="account-workspace" key={state.user.id}>
-      {children}
+      <WorkspaceAccount.Provider value={state.user.id}>
+        {children}
+      </WorkspaceAccount.Provider>
     </div>
   );
 }
