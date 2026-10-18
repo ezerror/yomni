@@ -1,6 +1,7 @@
 import type { PluginManifest } from "./plugins";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "plugin.providers.approval": 1,
   "plugin.browser.navigation": 1,
   "settings.commands": 1,
   "plugin.process.commands": 2,
@@ -259,6 +260,7 @@ export const HOST_CAPABILITY_TYPES: Readonly<
 export const HOST_CAPABILITY_RELEASES: Readonly<
   Record<string, Readonly<Record<number, string | null>>>
 > = {
+  "plugin.providers.approval": { "1": null },
   "plugin.browser.navigation": { "1": null },
   "settings.commands": { "1": null },
   "frontend.terminal.lifecycle": { "1": null },

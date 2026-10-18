@@ -472,6 +472,7 @@ export function PanelProvider({
             input: { path },
             projectId,
             sessionId,
+            locale: i18n.language,
           })
           .catch(() => setLaunchError(fileOpenError));
         return true;

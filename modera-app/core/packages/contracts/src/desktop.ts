@@ -156,6 +156,15 @@ export interface DesktopApi {
       projectId: string,
       sessionId?: string,
     ): Promise<readonly import("./plugin-providers").PluginProviderSnapshot[]>;
+    providerApprovals(
+      projectId: string,
+      sessionId?: string,
+    ): Promise<readonly import("./plugin-providers").ProviderDelegationGrant[]>;
+    revokeProviderApproval(input: {
+      id: string;
+      projectId: string;
+      sessionId?: string;
+    }): Promise<void>;
     setDefaultProvider(input: {
       capability: string;
       version: number;

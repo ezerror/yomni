@@ -1173,7 +1173,12 @@ export class UiRegistry {
       entry.signal,
       AbortSignal.timeout(
         request.action
-          ? (entry.contribution.actionLimits?.timeoutMs ?? 5000)
+          ? entry.contribution.commands?.includes(request.action.id)
+            ? Math.max(
+                entry.contribution.actionLimits?.timeoutMs ?? 5000,
+                150000,
+              )
+            : (entry.contribution.actionLimits?.timeoutMs ?? 5000)
           : 5000,
       ),
     ]);

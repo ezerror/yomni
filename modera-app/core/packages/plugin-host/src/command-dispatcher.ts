@@ -82,6 +82,8 @@ export class CommandDispatcher {
       provider: ProviderCall,
       context: ToolContext,
     ) => boolean = () => false,
+    private readonly approvedDelegation: (call: CommandCall) => boolean = () =>
+      false,
   ) {}
 
   admit(call: CommandCall, validateInput = true): CommandEntry {
@@ -108,6 +110,7 @@ export class CommandDispatcher {
       throw new Error("Command unavailable");
     }
     if (depth >= 16) throw new Error("Command nesting limit exceeded");
+    const delegated = this.approvedDelegation(call);
     const permissions = entry.command.requiredPermissions ?? [];
     // Legacy callers keep the old resource scope; aliases do not create grants.
     const has = (
@@ -126,6 +129,7 @@ export class CommandDispatcher {
       !permissions.every(
         (permission) =>
           (call.hostCaller ||
+            delegated ||
             has(this.grantedPermissions!(caller), permission)) &&
           (entry.host ||
             has(this.grantedPermissions!(entry.owner), permission)),
@@ -145,14 +149,8 @@ export class CommandDispatcher {
     const { caller, id, input, context, request, depth } = call;
     const entry = this.admit(call);
     const projectId = context.projectId ?? "";
-    // A trusted host root has no plugin permission ceiling. Its provider still
-    // checks its own grants and establishes a budget for subsequent calls.
-    // Plugin callers and explicitly supplied budgets (including []) stay bounded.
-    const trustedHostRoot =
-      call.hostCaller && entry.host && depth === 0 && !call.callers?.length;
     const budget =
-      call.permissionBudget ??
-      (trustedHostRoot ? undefined : (entry.command.requiredPermissions ?? []));
+      call.permissionBudget ?? entry.command.requiredPermissions ?? [];
     const signal = AbortSignal.any([
       context.signal,
       entry.signal,

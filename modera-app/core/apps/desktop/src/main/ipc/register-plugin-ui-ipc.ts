@@ -812,7 +812,11 @@ export function registerPluginUiIpc(
     if (!descriptor?.hostRenderer) throw new Error("Host panel unavailable");
     const signal = AbortSignal.any([
       panel.controller.signal,
-      AbortSignal.timeout(descriptor.actionLimits?.timeoutMs ?? 5000),
+      AbortSignal.timeout(
+        ["command", "providers"].includes(operation)
+          ? Math.max(descriptor.actionLimits?.timeoutMs ?? 5000, 150000)
+          : (descriptor.actionLimits?.timeoutMs ?? 5000),
+      ),
     ]);
     const context = {
       projectId: panel.projectId,

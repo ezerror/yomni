@@ -1,3 +1,4 @@
+import { ProviderApprovalSettings } from "./ProviderApprovalSettings";
 import { useEffect, useState, useRef } from "react";
 import { Select } from "@modera/ui";
 import { Form, FormItem, SettingsPanel } from "@modera/ui/settings";
@@ -48,106 +49,109 @@ export function DefaultProviderSettings({
     };
   }, [projectId, sessionId, zh]);
   return (
-    <SettingsPanel title={zh ? "默认提供者" : "Default providers"}>
-      <Form>
-        {items.map((item) => {
-          const missing =
-            item.selected &&
-            !item.providers.some((provider) => provider.id === item.selected);
-          return (
-            <FormItem
-              key={`${item.id}@${item.version}`}
-              variant="inline"
-              label={`${item.title} · v${item.version}`}
-              description={
-                zh
-                  ? "账号默认，应用于之后的调用。"
-                  : "Account default for future calls."
-              }
-            >
-              <Select
-                label={item.title}
-                width="compact"
-                value={item.selected ?? "__ask__"}
-                disabled={busy}
-                options={[
-                  {
-                    value: "__ask__",
-                    label: zh
-                      ? "未设置（多个时询问）"
-                      : "Not set (ask when multiple)",
-                  },
-                  ...(missing
-                    ? [
-                        {
-                          value: item.selected!,
-                          label: zh
-                            ? "默认提供者不可用"
-                            : "Default provider unavailable",
-                          disabled: true,
-                        },
-                      ]
-                    : []),
-                  ...item.providers.map((provider) => ({
-                    value: provider.id,
-                    label: provider.title,
-                  })),
-                ]}
-                onValueChange={(value) => {
-                  const selectedGeneration = generation.current;
-                  setBusy(true);
-                  void window.modera.plugins
-                    .setDefaultProvider({
-                      capability: item.id,
-                      version: item.version,
-                      ...(value !== "__ask__" ? { provider: value } : {}),
-                      projectId,
-                      ...(sessionId ? { sessionId } : {}),
-                    })
-                    .then(() =>
-                      window.modera.plugins.defaultProviders(
+    <>
+      <SettingsPanel title={zh ? "默认提供者" : "Default providers"}>
+        <Form>
+          {items.map((item) => {
+            const missing =
+              item.selected &&
+              !item.providers.some((provider) => provider.id === item.selected);
+            return (
+              <FormItem
+                key={`${item.id}@${item.version}`}
+                variant="inline"
+                label={`${item.title} · v${item.version}`}
+                description={
+                  zh
+                    ? "账号默认，应用于之后的调用。"
+                    : "Account default for future calls."
+                }
+              >
+                <Select
+                  label={item.title}
+                  width="compact"
+                  value={item.selected ?? "__ask__"}
+                  disabled={busy}
+                  options={[
+                    {
+                      value: "__ask__",
+                      label: zh
+                        ? "未设置（多个时询问）"
+                        : "Not set (ask when multiple)",
+                    },
+                    ...(missing
+                      ? [
+                          {
+                            value: item.selected!,
+                            label: zh
+                              ? "默认提供者不可用"
+                              : "Default provider unavailable",
+                            disabled: true,
+                          },
+                        ]
+                      : []),
+                    ...item.providers.map((provider) => ({
+                      value: provider.id,
+                      label: provider.title,
+                    })),
+                  ]}
+                  onValueChange={(value) => {
+                    const selectedGeneration = generation.current;
+                    setBusy(true);
+                    void window.modera.plugins
+                      .setDefaultProvider({
+                        capability: item.id,
+                        version: item.version,
+                        ...(value !== "__ask__" ? { provider: value } : {}),
                         projectId,
-                        sessionId || undefined,
-                      ),
-                    )
-                    .then((value) => {
-                      if (generation.current === selectedGeneration)
-                        setItems(value);
-                    })
-                    .catch(() => {
-                      if (generation.current === selectedGeneration)
-                        setError(
-                          zh
-                            ? "无法更新默认提供者"
-                            : "Could not update default provider",
-                        );
-                    })
-                    .finally(() => {
-                      if (generation.current === selectedGeneration)
-                        setBusy(false);
-                    });
-                }}
-              />
-            </FormItem>
-          );
-        })}
-      </Form>
-      {!items.length && (
-        <p className="settings-description">
-          {zh ? "没有已注册的能力" : "No capabilities registered"}
-        </p>
-      )}
-      {items
-        .filter((item) => !item.providers.length)
-        .map((item) => (
-          <p
-            key={`${item.id}@${item.version}`}
-            className="settings-description"
-          >
-            {item.title}: {zh ? "没有可用提供者" : "No provider available"}
+                        ...(sessionId ? { sessionId } : {}),
+                      })
+                      .then(() =>
+                        window.modera.plugins.defaultProviders(
+                          projectId,
+                          sessionId || undefined,
+                        ),
+                      )
+                      .then((value) => {
+                        if (generation.current === selectedGeneration)
+                          setItems(value);
+                      })
+                      .catch(() => {
+                        if (generation.current === selectedGeneration)
+                          setError(
+                            zh
+                              ? "无法更新默认提供者"
+                              : "Could not update default provider",
+                          );
+                      })
+                      .finally(() => {
+                        if (generation.current === selectedGeneration)
+                          setBusy(false);
+                      });
+                  }}
+                />
+              </FormItem>
+            );
+          })}
+        </Form>
+        {!items.length && (
+          <p className="settings-description">
+            {zh ? "没有已注册的能力" : "No capabilities registered"}
           </p>
-        ))}
-      {error && <p role="alert">{error}</p>}
-    </SettingsPanel>
+        )}
+        {items
+          .filter((item) => !item.providers.length)
+          .map((item) => (
+            <p
+              key={`${item.id}@${item.version}`}
+              className="settings-description"
+            >
+              {item.title}: {zh ? "没有可用提供者" : "No provider available"}
+            </p>
+          ))}
+        {error && <p role="alert">{error}</p>}
+      </SettingsPanel>
+      <ProviderApprovalSettings zh={zh} />
+    </>
   );
 }

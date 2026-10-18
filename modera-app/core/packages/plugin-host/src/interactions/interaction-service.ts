@@ -28,13 +28,13 @@ export class InteractionService {
     const entries = [...this.entries.values()];
     const dialog = entries.find(
       (e) =>
-        ["alert", "confirm", "prompt"].includes(e.record.kind) &&
+        ["alert", "confirm", "prompt", "approval"].includes(e.record.kind) &&
         e.source.visible(),
     );
     return entries
       .filter(
         (e) =>
-          !["alert", "confirm", "prompt"].includes(e.record.kind) ||
+          !["alert", "confirm", "prompt", "approval"].includes(e.record.kind) ||
           e === dialog,
       )
       .map((e) => structuredClone(e.record));
@@ -138,15 +138,17 @@ export class InteractionService {
   }
   dialog(
     source: InteractionSource,
-    kind: "alert" | "confirm" | "prompt",
-    input: DialogInput,
+    kind: "alert" | "confirm" | "prompt" | "approval",
+    input: DialogInput & {
+      choices?: readonly import("@modera/contracts").ApprovalChoice[];
+    },
   ): Promise<boolean | string | null> {
     source.signal.throwIfAborted();
     if (
       [...this.entries.values()].filter(
         (e) =>
           e.source.id === source.id &&
-          ["alert", "confirm", "prompt"].includes(e.record.kind),
+          ["alert", "confirm", "prompt", "approval"].includes(e.record.kind),
       ).length >= 8
     )
       throw new Error("Dialog queue full");
@@ -172,6 +174,12 @@ export class InteractionService {
     if (!e) return;
     if (!e.source.visible()) throw new Error("Interaction source inactive");
     const kind = e.record.kind;
+    if (
+      kind === "approval" &&
+      value !== null &&
+      !e.record.choices?.some((choice) => choice.id === value)
+    )
+      throw new Error("Invalid approval result");
     if (kind === "prompt" && value !== null && typeof value !== "string")
       throw new Error("Invalid prompt result");
     if (kind === "confirm" && value !== null && typeof value !== "boolean")

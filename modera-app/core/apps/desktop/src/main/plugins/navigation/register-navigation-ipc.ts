@@ -62,12 +62,8 @@ export function registerNavigationIpc(
         value.id,
         value.input,
         context,
+        value.locale,
       );
-      if (
-        value.id === "browser.open" &&
-        !(result as { opened?: boolean } | undefined)?.opened
-      )
-        throw new Error("Browser provider unavailable");
       return result;
     } catch (error) {
       if (!context.signal.aborted)

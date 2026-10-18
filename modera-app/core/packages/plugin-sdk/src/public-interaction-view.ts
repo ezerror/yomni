@@ -116,7 +116,7 @@ export function mountPublicInteractions(
         messages.append(more);
       }
       const next = items.find((i) =>
-        ["alert", "confirm", "prompt"].includes(i.kind),
+        ["alert", "confirm", "prompt", "approval"].includes(i.kind),
       );
       if (next?.id === selected) return;
       modal?.close();
@@ -146,19 +146,25 @@ export function mountPublicInteractions(
         form.append(label);
       }
       const footer = document.createElement("footer");
-      if (item.kind !== "alert")
+      if (item.kind !== "alert" && item.kind !== "approval")
         footer.append(button("取消", () => safe(api.respond(item.id, null))));
       const ok = document.createElement("button");
       ok.type = "submit";
       if (item.tone) ok.dataset.tone = item.tone;
       ok.textContent = item.confirmText ?? "确定";
-      footer.append(ok);
+      if (item.kind === "approval") {
+        for (const choice of item.choices ?? [])
+          footer.append(
+            button(choice.title, () => safe(api.respond(item.id, choice.id))),
+          );
+      } else footer.append(ok);
       form.append(footer);
       form.onsubmit = (e) => {
         e.preventDefault();
-        safe(
-          api.respond(item.id, item.kind === "prompt" ? input!.value : true),
-        );
+        if (item.kind !== "approval")
+          safe(
+            api.respond(item.id, item.kind === "prompt" ? input!.value : true),
+          );
       };
       d.oncancel = (e) => {
         e.preventDefault();
@@ -168,7 +174,10 @@ export function mountPublicInteractions(
       root.append(d);
       modal = d;
       d.showModal();
-      (input ?? ok).focus();
+      (item.kind === "approval"
+        ? footer.querySelector("button")
+        : (input ?? ok)
+      )?.focus();
     } catch {
       /* Source revocation removes authority; do not display stale data. */ if (
         alive

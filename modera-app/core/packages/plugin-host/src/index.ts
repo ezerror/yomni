@@ -18,3 +18,8 @@ export {
 } from "./interactions/interaction-service";
 
 export type { CommandAuthority } from "./command-dispatcher";
+
+export type {
+  ProviderApprovalLease,
+  ProviderDelegationRequest,
+} from "./provider-registry";

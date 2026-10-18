@@ -9,6 +9,7 @@ import type {
 import Ajv, { type ValidateFunction } from "ajv";
 import {
   CommandDispatcher,
+  type CommandCall,
   type CommandEntry,
   type CommandAuthority,
   type ProviderCall,
@@ -43,6 +44,10 @@ export class CommandRegistry {
   private readonly validator = new Ajv({ strict: false, allErrors: true });
   private readonly entries = new Map<string, CommandEntry>();
   private readonly dispatcher: CommandDispatcher;
+  private readonly approvedDelegations = new WeakMap<
+    CommandCall,
+    () => boolean
+  >();
   private providerPolicy: (
     owner: string,
     command: string,
@@ -68,6 +73,11 @@ export class CommandRegistry {
       mayCall,
       (owner, command, provider, context) =>
         this.providerPolicy(owner, command, provider, context),
+      (call) => {
+        const active = this.approvedDelegations.get(call);
+        if (active && !active()) throw new Error("Provider delegation expired");
+        return !!active;
+      },
     );
   }
 
@@ -286,6 +296,77 @@ export class CommandRegistry {
       allowed: [command],
       depth: authority?.callers?.length ?? 0,
     });
+  }
+  /** Candidate admission uses the provider's own grants, without granting the caller anything. */
+  isDelegationAvailable(
+    owner: string,
+    command: string,
+    provider: ProviderCall,
+    context: ToolContext,
+    request: PluginUiRequest,
+    hostCaller = false,
+  ): boolean {
+    const entry = this.entries.get(command);
+    if (!entry || !this.providerPolicy(owner, command, provider, context))
+      return false;
+    if (!hostCaller && !this.available(owner, context.projectId ?? ""))
+      return false;
+    if (this.dispatcher.authority(context)?.readOnly && !entry.command.readOnly)
+      return false;
+    if (entry.command.visibility !== "public") return false;
+    try {
+      this.dispatcher.admit(
+        {
+          caller: entry.owner,
+          id: command,
+          input: null,
+          hostCaller: !!entry.host,
+          context,
+          request,
+          allowed: [command],
+          depth: 0,
+          permissionBudget: entry.command.requiredPermissions ?? [],
+        },
+        false,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  /** Only the provider registry can reach this host-side API after a bound approval. */
+  async executeDelegatedProvider(
+    owner: string,
+    command: string,
+    provider: ProviderCall,
+    input: unknown,
+    context: ToolContext,
+    request: PluginUiRequest,
+    hostCaller: boolean,
+    signal: AbortSignal,
+    active: () => boolean,
+  ): Promise<unknown> {
+    const authority = this.dispatcher.authority(context);
+    const call: CommandCall = {
+      ...authority,
+      caller: owner,
+      id: command,
+      provider,
+      hostCaller,
+      permissionBudget:
+        this.entries.get(command)?.command.requiredPermissions ?? [],
+      input,
+      context: { ...context, signal },
+      request,
+      allowed: [command],
+      depth: authority?.callers?.length ?? 0,
+    };
+    this.approvedDelegations.set(call, active);
+    try {
+      return await this.dispatcher.execute(call);
+    } finally {
+      this.approvedDelegations.delete(call);
+    }
   }
   /** Metadata-only admission; execution always checks again with real input. */
   isAvailable(

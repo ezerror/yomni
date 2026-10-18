@@ -5,6 +5,32 @@ export const capabilitySchema = ref
   .extend({
     title: z.string().min(1).max(120),
     inputSchema: z.record(z.unknown()),
+    approval: z
+      .object({
+        fields: z
+          .array(
+            z
+              .object({
+                key: z.string().min(1).max(120),
+                label: z.string().min(1).max(120),
+                format: z.enum(["text", "workspace-path"]).optional(),
+              })
+              .strict(),
+          )
+          .max(8),
+      })
+      .strict()
+      .optional(),
+    locales: z
+      .record(
+        z
+          .object({
+            title: z.string().min(1).max(120).optional(),
+            labels: z.record(z.string().max(120)).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
 export const providerSchema = z

@@ -1,3 +1,4 @@
+import { ProviderDelegationService } from "./providers/provider-delegation-service";
 import { registerBrowserNavigation } from "./navigation/browser-navigation-service";
 import { DefaultProviderStore } from "./providers/default-provider-store";
 import { registerFileNavigation } from "./navigation/file-navigation-service";
@@ -135,6 +136,15 @@ export interface PluginServiceOptions {
 
 export class PluginService {
   private fileCommands?: FileCommandService;
+  private providerDelegations?: ProviderDelegationService;
+  providerApprovals(projectId: string) {
+    return this.providerDelegations?.list(projectId) ?? [];
+  }
+  revokeProviderApproval(id: string, projectId: string) {
+    if (!this.providerDelegations)
+      throw new Error("Provider approvals unavailable");
+    return this.providerDelegations.revoke(id, projectId);
+  }
   private processCommands?: ProcessCommandService;
   fileAccessList(owner: string, projectId: string) {
     return this.fileCommands?.list(owner, projectId) ?? [];
@@ -596,11 +606,12 @@ export class PluginService {
     id: string,
     input: unknown,
     context: import("@modera/contracts").ToolContext,
+    locale = "en",
   ) {
     return this.runtime.commands.executeHost(id, input, context, {
       id: "host.navigation",
       sessionId: context.sessionId,
-      locale: "en",
+      locale,
     });
   }
   commandList(projectId: string, sessionId?: string) {
@@ -1224,7 +1235,25 @@ export class PluginService {
       join(dirname(this.file), "default-providers.json"),
     );
     await providerDefaults.initialize();
+    this.providerDelegations = new ProviderDelegationService(
+      join(dirname(this.file), "provider-approvals.json"),
+      this.publicCapabilities,
+      (owner, locale) => {
+        const manifest = this.sources.get(owner)?.manifest;
+        return {
+          label: manifest
+            ? localizeMetadata(manifest, locale).name
+            : locale.startsWith("zh")
+              ? "对话"
+              : "Conversation",
+          fingerprint: manifest ? manifestFingerprint(manifest) : "host",
+        };
+      },
+      () => this.notify(),
+    );
+    await this.providerDelegations.initialize();
     this.runtime.providers.configure({
+      approve: (request) => this.providerDelegations!.approve(request),
       get: (id, version) => providerDefaults.get(id, version),
       set: (id, version, provider) =>
         providerDefaults.set(id, version, provider),

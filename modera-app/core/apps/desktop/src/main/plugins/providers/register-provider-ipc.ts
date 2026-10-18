@@ -8,6 +8,30 @@ export function registerProviderIpc(
   ) => Promise<{ projectId: string; sessionId?: string | undefined }>,
   hostOnly: (event: IpcMainInvokeEvent) => void,
 ): void {
+  ipcMain.handle("plugins:provider-approvals", async (event, raw: unknown) => {
+    hostOnly(event);
+    const scope = await uiScope(raw);
+    return plugins.providerApprovals(scope.projectId);
+  });
+  ipcMain.handle(
+    "plugins:provider-approval-revoke",
+    async (event, raw: unknown) => {
+      hostOnly(event);
+      const value = z
+        .object({
+          id: z.string().uuid(),
+          projectId: z.string(),
+          sessionId: z.string().optional(),
+        })
+        .strict()
+        .parse(raw);
+      const scope = await uiScope({
+        projectId: value.projectId,
+        sessionId: value.sessionId,
+      });
+      await plugins.revokeProviderApproval(value.id, scope.projectId);
+    },
+  );
   ipcMain.handle("plugins:default-providers", async (event, raw: unknown) => {
     hostOnly(event);
     const scope = await uiScope(raw);

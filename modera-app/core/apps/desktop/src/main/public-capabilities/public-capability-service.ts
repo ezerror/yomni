@@ -104,6 +104,25 @@ export class PublicCapabilityService {
       .list()
       .filter((i) => !i.viewId);
   }
+  providerApproval(
+    window: BrowserWindow,
+    signal: AbortSignal,
+    input: import("@modera/contracts").DialogInput & {
+      choices: readonly import("@modera/contracts").ApprovalChoice[];
+    },
+  ) {
+    return this.interactions(window).dialog(
+      {
+        id: "host.provider-approval",
+        owner: "host",
+        label: "",
+        signal,
+        visible: () => !window.isDestroyed() && window.isFocused(),
+      },
+      "approval",
+      input,
+    );
+  }
   respond(window: BrowserWindow, id: string, value: boolean | string | null) {
     this.interactions(window).respond(id, value);
   }

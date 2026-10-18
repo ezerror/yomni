@@ -27,7 +27,30 @@ interface Implementation {
   value: PluginProviderContribution;
   signal: AbortSignal;
 }
+export interface ProviderApprovalLease {
+  readonly signal: AbortSignal;
+  active(): boolean;
+  release(): void;
+}
+export interface ProviderDelegationRequest {
+  readonly source: string;
+  readonly sourceHost: boolean;
+  readonly capability: PluginCapabilityDefinition;
+  readonly provider: PluginProviderContribution & { owner: string };
+  readonly command: {
+    inputSchema: unknown;
+    requiredPermissions: readonly PluginPermission[];
+    readOnly: boolean;
+  };
+  readonly input: unknown;
+  readonly context: ToolContext;
+  readonly request: PluginUiRequest;
+  active(): boolean;
+}
 export interface ProviderPreferences {
+  approve?(
+    request: ProviderDelegationRequest,
+  ): Promise<ProviderApprovalLease | undefined>;
   get(id: string, version: number): string | undefined;
   set(id: string, version: number, provider: string | undefined): Promise<void>;
   choose(
@@ -159,6 +182,7 @@ export class ProviderRegistry {
     return (
       !!definition &&
       this.allowed(owner, definition) &&
+      (this.host(owner) || this.available(owner, context.projectId)) &&
       !!provider &&
       !provider.signal.aborted &&
       (provider.host || this.available(provider.owner, context.projectId)) &&
@@ -176,14 +200,13 @@ export class ProviderRegistry {
   ): Implementation[] {
     if (!this.allowed(owner, definition) || context.signal.aborted) return [];
     return [...this.implementations.values()].filter((entry) =>
-      this.commands.isProviderAvailable(
+      this.commands.isDelegationAvailable(
         owner,
         entry.value.command,
         { ...definition.value, provider: entry.value.id },
         context,
         request,
         this.host(owner),
-        budget,
       ),
     );
   }
@@ -344,25 +367,69 @@ export class ProviderRegistry {
         this.preferences.changed();
       }
     }
-    const signal = AbortSignal.any([lifetime, provider.signal]);
-    signal.throwIfAborted();
-    const result = await this.commands.executeProvider(
-      owner,
-      provider.value.command,
-      { id, version, provider: provider.value.id },
-      selectedInput,
-      context,
-      request,
-      this.host(owner),
-      signal,
-      budget,
+    const chosen = provider;
+    const command = this.commands.bound(chosen.owner, chosen.value.command);
+    const authority = this.commands.authority(context);
+    const source = authority?.callers?.[0] ?? owner;
+    const active = () => {
+      try {
+        return (
+          !lifetime.aborted &&
+          !chosen.signal.aborted &&
+          this.definitions.get(key(id, version)) === definition &&
+          this.implementations.get(chosen.value.id) === chosen &&
+          this.commands.bound(chosen.owner, chosen.value.command) === command &&
+          (this.host(source) || this.available(source, context.projectId)) &&
+          this.candidates(owner, definition, context, request).includes(chosen)
+        );
+      } catch {
+        return false;
+      }
+    };
+    if (!this.preferences?.approve)
+      throw new Error("Provider approval unavailable");
+    const approvalSignal = AbortSignal.any([lifetime, chosen.signal]);
+    const lease = await cancellable(
+      this.preferences.approve({
+        source,
+        sourceHost: this.host(source),
+        capability: structuredClone(definition.value),
+        provider: { ...structuredClone(chosen.value), owner: chosen.owner },
+        command: {
+          inputSchema: command.inputSchema,
+          requiredPermissions: command.requiredPermissions ?? [],
+          readOnly: !!command.readOnly,
+        },
+        input: structuredClone(selectedInput),
+        context: { ...context, signal: approvalSignal },
+        request,
+        active,
+      }),
+      approvalSignal,
     );
-    signal.throwIfAborted();
-    if (
-      this.definitions.get(key(id, version)) !== definition ||
-      this.implementations.get(provider.value.id) !== provider
-    )
-      throw new Error("Provider registration replaced");
-    return result;
+    if (!lease) return undefined;
+    try {
+      const signal = AbortSignal.any([approvalSignal, lease.signal]);
+      signal.throwIfAborted();
+      if (!active() || !lease.active())
+        throw new Error("Provider delegation expired");
+      const result = await this.commands.executeDelegatedProvider(
+        owner,
+        chosen.value.command,
+        { id, version, provider: chosen.value.id },
+        selectedInput,
+        context,
+        request,
+        this.host(owner),
+        signal,
+        () => active() && lease.active(),
+      );
+      signal.throwIfAborted();
+      if (!active() || !lease.active())
+        throw new Error("Provider delegation expired");
+      return result;
+    } finally {
+      lease.release();
+    }
   }
 }

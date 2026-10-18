@@ -5,6 +5,26 @@ export interface PluginCapabilityReference {
 }
 export interface PluginCapabilityDefinition extends PluginCapabilityReference {
   readonly title: string;
+  readonly approval?:
+    | {
+        readonly fields: readonly {
+          key: string;
+          label: string;
+          format?: "text" | "workspace-path" | undefined;
+        }[];
+      }
+    | undefined;
+  readonly locales?:
+    | Readonly<
+        Record<
+          string,
+          {
+            title?: string | undefined;
+            labels?: Readonly<Record<string, string>> | undefined;
+          }
+        >
+      >
+    | undefined;
   readonly inputSchema: Readonly<Record<string, unknown>>;
 }
 export interface PluginProviderContribution {
@@ -40,4 +60,14 @@ export interface PluginBackendProvidersApi {
     context: ToolContext,
     version?: number,
   ): Promise<T | undefined>;
+}
+
+/** Remembered delegation, scoped to the current account/project and exact contracts. */
+export interface ProviderDelegationGrant {
+  readonly id: string;
+  readonly source: string;
+  readonly capability: string;
+  readonly provider: string;
+  readonly version: number;
+  readonly createdAt: string;
 }

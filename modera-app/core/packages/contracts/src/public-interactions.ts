@@ -67,13 +67,18 @@ export interface PublicCapabilitiesApi extends PublicInteractionsApi {
     ): Promise<void>;
   };
 }
+export interface ApprovalChoice {
+  id: string;
+  title: string;
+}
 export interface InteractionRecord {
+  choices?: readonly ApprovalChoice[];
   id: string;
   source: string;
   owner: string;
   projectId?: string;
   viewId?: string;
-  kind: "toast" | "message" | "alert" | "confirm" | "prompt";
+  kind: "toast" | "message" | "alert" | "confirm" | "prompt" | "approval";
   text: string;
   title?: string;
   level?: InteractionLevel | "loading";

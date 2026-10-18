@@ -380,6 +380,13 @@ const api: DesktopApi = {
       ipcRenderer.invoke("plugins:host-command", input),
     defaultProviders: (projectId, sessionId) =>
       ipcRenderer.invoke("plugins:default-providers", { projectId, sessionId }),
+    providerApprovals: (projectId, sessionId) =>
+      ipcRenderer.invoke("plugins:provider-approvals", {
+        projectId,
+        sessionId,
+      }),
+    revokeProviderApproval: (input) =>
+      ipcRenderer.invoke("plugins:provider-approval-revoke", input),
     setDefaultProvider: (input) =>
       ipcRenderer.invoke("plugins:default-provider-set", input),
     commandList: (projectId, sessionId) =>
