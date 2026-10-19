@@ -138,7 +138,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
       onKeyDown={event => { if (["ArrowUp", "Home", "PageUp"].includes(event.key)) changeFollow(false); viewportProps?.onKeyDown?.(event); }}>
       <div ref={content} className={cx("mu-message-scroller-content", contentClassName)} role="log" aria-live={busy ? "off" : "polite"} aria-busy={busy}>{children}</div>
     </div>
-    {awayFromBottom && <button type="button" className="mu-message-scroller-bottom" onClick={returnToBottom}><ChevronDown size={16} aria-hidden="true" />{zh ? "回到底部" : "Back to bottom"}</button>}
+    {awayFromBottom && <button type="button" className="mu-message-scroller-bottom" onClick={returnToBottom}><ChevronDown size={14} aria-hidden="true" />{zh ? "回到底部" : "Back to bottom"}</button>}
     {navigation === "rail" && entries.length > 5 && <nav className="mu-message-scroller-rail" aria-label={zh ? "消息导航" : "Message navigation"} onMouseLeave={() => setPreview(null)}>
       <div ref={rail} className="mu-message-scroller-ticks" style={{ "--mu-rail-count": Math.min(railEntries.length, MESSAGE_SCROLLER_RAIL_LIMIT) } as CSSProperties}
         onWheel={event => { event.stopPropagation(); setPreview(null); }}
