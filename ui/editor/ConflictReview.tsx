@@ -11,7 +11,7 @@ import {
   type FileContents,
   type FileDiffMetadata,
 } from "@pierre/diffs";
-import { scrollbarShadowStyles } from "@pal/ui/files";
+import { pierreThemeStyles } from "@pal/ui/files";
 import type { FileTab } from "../state/file-tabs";
 import { conflictReview, type ConflictAction } from "../state/file-conflict";
 import { conflictText } from "../state/conflict-messages";
@@ -110,7 +110,7 @@ export const ConflictReview = React.memo(function ConflictReview({
       expandUnchanged: false,
       overflow: "scroll",
       preferredHighlighter: "shiki-js",
-      unsafeCSS: scrollbarShadowStyles,
+      unsafeCSS: pierreThemeStyles,
     }),
     [dark],
   );
@@ -120,7 +120,7 @@ export const ConflictReview = React.memo(function ConflictReview({
     disableFileHeader: true,
     overflow: "scroll" as const,
     preferredHighlighter: "shiki-js" as const,
-    unsafeCSS: scrollbarShadowStyles,
+    unsafeCSS: pierreThemeStyles,
   };
   const t = (key: Parameters<typeof conflictText>[1]) =>
     conflictText(locale, key);

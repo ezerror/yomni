@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from "react";
 import { File, Virtualizer, EditProvider } from "@pierre/diffs/react";
 import { Editor, type EditorFactory } from "@pierre/diffs/edit";
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import { scrollbarShadowStyles } from "@pal/ui/files";
+import { pierreThemeStyles } from "@pal/ui/files";
 import { bundledLanguages } from "./shiki-runtime";
 
 const languageAliases: Record<
@@ -85,7 +85,7 @@ export const FileEditor = React.memo(function FileEditor({
       preferredHighlighter: "shiki-js" as const,
       // Bound individual minified/embedded lines without disabling the whole file.
       tokenizeMaxLineLength: 1000,
-      unsafeCSS: scrollbarShadowStyles,
+      unsafeCSS: pierreThemeStyles,
     }),
     [dark],
   );
