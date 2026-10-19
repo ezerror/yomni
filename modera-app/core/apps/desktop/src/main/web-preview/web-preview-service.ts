@@ -17,6 +17,7 @@ import { PageContextMenus } from "./page-context-menu";
 import { PageAutomation } from "./page-automation";
 import { PageFullscreen } from "./page-fullscreen";
 import { PageFind } from "./page-find";
+import { PageDevice } from "./page-device";
 import {
   PageContainers,
   type PageContainer,
@@ -32,6 +33,7 @@ interface Preview {
   error: string;
   favicon?: string;
   findDark?: boolean | undefined;
+  device?: PageDevice;
   timer?: ReturnType<typeof setTimeout>;
   notification?: ReturnType<typeof setTimeout>;
   lastCall: number;
@@ -313,6 +315,18 @@ export class WebPreviewService {
     owner.parent.contentView.addChildView(view);
     const current = entry;
     const wc = view.webContents;
+    current.device = new PageDevice(view, () => {
+      if (!this.live(current) || this.active(current.owner) !== current)
+        throw new Error("Page unavailable");
+      current.owner.assert();
+    });
+    wc.on("dom-ready", () => {
+      try {
+        current.device?.documentReady();
+      } catch (error) {
+        console.warn("Page device initialization declined", error);
+      }
+    });
     wc.on("enter-html-full-screen", () => {
       this.find.close(view);
       if (this.canFullscreen(wc))
@@ -373,6 +387,7 @@ export class WebPreviewService {
       "did-start-navigation",
       (_event, _url, _inPlace, mainFrame, processId, routingId) => {
         if (mainFrame && !_inPlace) {
+          current.device?.navigating();
           this.fullscreen.leave(view);
           this.find.close(view);
         }
@@ -460,6 +475,7 @@ export class WebPreviewService {
       }
     });
     wc.on("render-process-gone", () => {
+      current.device?.crashed();
       this.fullscreen.leave(view);
       this.find.close(view);
       this.contextMenus.invalidate(current.id);
@@ -706,16 +722,7 @@ export class WebPreviewService {
         else this.find.close(entry.view);
         break;
       case "device":
-        if (command.enabled)
-          wc.enableDeviceEmulation({
-            screenPosition: command.mobile ? "mobile" : "desktop",
-            screenSize: { width: command.width, height: command.height },
-            viewPosition: { x: 0, y: 0 },
-            deviceScaleFactor: 0,
-            viewSize: { width: command.width, height: command.height },
-            scale: command.scale,
-          });
-        else wc.disableDeviceEmulation();
+        entry.device?.configure(command);
         break;
       case "clear-data": {
         const dataTypes: NonNullable<Electron.ClearDataOptions["dataTypes"]> =
@@ -820,7 +827,14 @@ export class WebPreviewService {
         height: Math.round(entry.rect.height * scale),
       });
     entry.view.setVisible(visible);
-    if (visible) this.find.layout(entry.view);
+    if (visible) {
+      this.find.layout(entry.view);
+      try {
+        entry.device?.flush();
+      } catch (error) {
+        console.warn("Page device layout declined", error);
+      }
+    }
     if (this.presentedMenus.has(entry.owner.id)) {
       if (!this.contextMenus.view(entry.id)) this.menuLayer(entry, false);
       else entry.owner.legacy?.view.setBackgroundColor("#00000000");
