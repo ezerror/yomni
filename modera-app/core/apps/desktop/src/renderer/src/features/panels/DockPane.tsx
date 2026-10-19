@@ -114,6 +114,7 @@ export function Pane({
                 const selected = await showPanelMenu({
                   x: bounds.left,
                   y: bounds.bottom + 6,
+                  width: 200,
                   items: available.map((item) => ({
                     id: item.id,
                     icon: item.launcher!.icon ?? "box",
