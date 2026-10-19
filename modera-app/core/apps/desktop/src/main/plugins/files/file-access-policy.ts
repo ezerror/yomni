@@ -34,6 +34,7 @@ export class FileAccessPolicy {
     write: boolean,
     execution: PluginCommandExecution,
     follow = true,
+    allowMissing = false,
   ): Promise<string> {
     const context = execution.context;
     let target =
@@ -50,7 +51,10 @@ export class FileAccessPolicy {
         ? await fs.realpath(target)
         : join(await fs.realpath(dirname(target)), basename(target));
     } catch (error) {
-      if (!write || (error as NodeJS.ErrnoException).code !== "ENOENT")
+      if (
+        (!write && !allowMissing) ||
+        (error as NodeJS.ErrnoException).code !== "ENOENT"
+      )
         throw error;
       target = join(await fs.realpath(dirname(target)), basename(target));
     }
@@ -68,13 +72,23 @@ export class FileAccessPolicy {
               /^\/([a-zA-Z]:\/)/,
               "$1",
             );
-          reference = await fs.realpath(
+          const candidate =
             isAbsolute(path) || isRemotePath(path)
               ? path
               : defaultRoot
                 ? resolve(defaultRoot, path)
-                : path,
-          );
+                : path;
+          reference = await fs.realpath(candidate).catch(async (error) => {
+            if (
+              !allowMissing ||
+              (error as NodeJS.ErrnoException).code !== "ENOENT"
+            )
+              throw error;
+            return join(
+              await fs.realpath(dirname(candidate)),
+              basename(candidate),
+            );
+          });
         }
       } catch {
         /* A malformed resource never grants access. */

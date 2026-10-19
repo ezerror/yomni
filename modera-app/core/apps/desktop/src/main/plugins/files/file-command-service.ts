@@ -1,3 +1,4 @@
+import { FileWatchService, pollFileChanges } from "./file-watch-service";
 import { randomUUID } from "node:crypto";
 import {
   FILE_COMMAND_DEFINITIONS,
@@ -32,6 +33,7 @@ export class FileCommandService {
   private readonly grants: FileGrantStore;
   private readonly policy: FileAccessPolicy;
   private readonly previews = new FilePreviewService();
+  private readonly watches = new FileWatchService();
   private runtime: PluginRuntime | undefined;
   constructor(
     file: string,
@@ -54,6 +56,7 @@ export class FileCommandService {
   }
   dispose() {
     this.previews.close();
+    this.watches.close();
   }
   register(runtime: PluginRuntime): void {
     this.runtime = runtime;
@@ -90,11 +93,92 @@ export class FileCommandService {
       write,
       execution,
       !["lstat", "readlink"].includes(String(input.operation)),
+      input.operation === "watch",
     );
     const operation = String(input.operation ?? (write ? "save" : "read"));
     let result: unknown;
     if (!write) {
-      if (operation === "preview") {
+      if (operation === "watch") {
+        if (isRemotePath(path)) result = await pollFileChanges(signal);
+        else {
+          const lifetime = AbortSignal.any([
+            this.grants.signal,
+            ...[...new Set(execution.callers ?? [])].map((owner) =>
+              this.runtime!.scopeSignal(owner, execution.context.projectId),
+            ),
+          ]);
+          const key = JSON.stringify([
+            execution.context.projectId,
+            execution.callers,
+            path,
+          ]);
+          const info = await fs.stat(path).catch((error) => {
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+            return undefined;
+          });
+          try {
+            const batch = await this.watches.changes(
+              key,
+              path,
+              info?.isDirectory() ?? false,
+              input.cursor,
+              signal,
+              lifetime,
+            );
+            // Do not expose names reached through links outside the caller's grants.
+            if (batch.paths.length > 64) {
+              batch.paths = [];
+              batch.reset = true;
+            } else if (info?.isDirectory())
+              batch.paths = (
+                await Promise.all(
+                  batch.paths.map(async (changed) => {
+                    try {
+                      const target = join(path, changed);
+                      try {
+                        await this.policy.authorize(target, false, execution);
+                      } catch (error) {
+                        if (
+                          !["ENOENT", "ENOTDIR"].includes(
+                            String((error as NodeJS.ErrnoException).code),
+                          )
+                        )
+                          throw error;
+                        await this.policy.authorize(
+                          dirname(target),
+                          false,
+                          execution,
+                        );
+                      }
+                      return changed;
+                    } catch {
+                      return null;
+                    }
+                  }),
+                )
+              ).filter((changed): changed is string => changed !== null);
+            result = batch;
+          } catch (error) {
+            if (
+              ![
+                "ENOSPC",
+                "ENOSYS",
+                "ERR_FEATURE_UNAVAILABLE_ON_PLATFORM",
+                "EMFILE",
+              ].includes(String((error as NodeJS.ErrnoException).code))
+            )
+              throw error;
+            result = await pollFileChanges(signal);
+          }
+        }
+        await this.policy.authorize(
+          String(input.path),
+          false,
+          execution,
+          true,
+          true,
+        );
+      } else if (operation === "preview") {
         // UI command deadlines expire after settlement. Resources instead belong
         // to the callers' plugin/project scopes, and to the grant revision.
         const resourceSignal = AbortSignal.any([

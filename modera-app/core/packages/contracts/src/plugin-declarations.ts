@@ -96,6 +96,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
                 "readVersion",
                 "preview",
                 "readChunk",
+                "watch",
               ]
             : ["save", "create", "mkdir", "rename", "remove", "writeVersion"],
       },
@@ -105,6 +106,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
       target: { type: "string", minLength: 1, maxLength: 4096 },
       content: { type: "string", maxLength: 10485760 },
       encoding: { type: "string", enum: ["utf8", "base64"] },
+      cursor: { type: "string", maxLength: 100 },
       expectedVersion: {},
     },
     required: ["path"],
