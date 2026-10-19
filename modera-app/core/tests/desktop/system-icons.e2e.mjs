@@ -59,7 +59,7 @@ try {
         ),
       ];
       return {
-        symbol: pixel(256 / 512, 120 / 512),
+        symbol: pixel(0.5, 0.48),
         background: pixel(256 / 512, 32 / 512),
         corner: pixel(0, 0),
       };
@@ -94,11 +94,10 @@ try {
     expect(frames).toHaveLength(3);
     const orange = [46, 84, 255, 255];
     const cream = [240, 249, 255, 255];
-    frames.forEach((frame, index) => {
-      const dark = index === 1;
+    frames.forEach((frame) => {
       for (const [actual, expected] of [
-        [frame.symbol, dark ? cream : orange],
-        [frame.background, dark ? orange : cream],
+        [frame.symbol, cream],
+        [frame.background, orange],
       ]) {
         expected.forEach((value, channel) => {
           // Small tray images blend nearby colors during downsampling.

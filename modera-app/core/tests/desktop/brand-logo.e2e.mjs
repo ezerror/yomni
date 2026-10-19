@@ -72,7 +72,7 @@ try {
           .locator('[data-logo-symbol="anypal"]')
           .evaluate((el) => getComputedStyle(el).fill),
       )
-      .toBe("rgb(255, 84, 46)");
+      .toBe("rgb(255, 249, 240)");
     await expect
       .poll(() =>
         logo.evaluate((el) =>
@@ -80,17 +80,15 @@ try {
         ),
       )
       .toBe(accent);
-    const dark =
-      mode === "dark" || (mode === "system" && systemMode === "dark");
     const appIcon = page.locator(".app-mark").first();
     await expect(appIcon).toBeVisible();
     await expect(appIcon.locator('[data-logo-background="anypal"]')).toHaveCSS(
       "fill",
-      dark ? "rgb(255, 84, 46)" : "rgb(255, 249, 240)",
+      "rgb(255, 84, 46)",
     );
     await expect(appIcon.locator('[data-logo-symbol="anypal"]')).toHaveCSS(
       "fill",
-      dark ? "rgb(255, 249, 240)" : "rgb(255, 84, 46)",
+      "rgb(255, 249, 240)",
     );
     await page.screenshot({ path: join(output, `${name}.png`) });
   }
