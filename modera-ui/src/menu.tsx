@@ -1,6 +1,10 @@
 "use client";
 import {
   forwardRef,
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
   type HTMLAttributes,
   useLayoutEffect,
   useRef,
@@ -54,6 +58,16 @@ function MenuIcon({ icon }: { icon: unknown }) {
   const Icon = icon as ComponentType<{ size?: number }>;
   return <Icon size={16} />;
 }
+const MenuIconColumn = createContext(false);
+function hasMenuIcons(children: ReactNode): boolean {
+  return Children.toArray(children).some(child => {
+    if (!isValidElement<{ icon?: ReactNode; children?: ReactNode; items?: readonly MenuItem[] }>(child)) return false;
+    if (child.type === MenuPanel || child.type === MenuSurface) return false;
+    if (child.type === MenuAction) return child.props.icon != null;
+    if (child.type === MenuItems) return !!child.props.items?.some(item => item.icon != null);
+    return hasMenuIcons(child.props.children);
+  });
+}
 export function MenuPanel({
   label,
   children,
@@ -72,11 +86,13 @@ export function MenuPanel({
       role={present ? "menu" : undefined}
       aria-label={label}
     >
-      {children}
+      <MenuIconColumn.Provider value={hasMenuIcons(children)}>{children}</MenuIconColumn.Provider>
     </div>
   );
 }
 function MenuIconSlot({ children }: { children?: ReactNode }) {
+  const reserve = useContext(MenuIconColumn);
+  if (!reserve && children == null) return null;
   return <span className="mu-menu-icon-slot" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 16px", width: 16, minWidth: 16, maxWidth: 16, height: 16 }}>{children}</span>;
 }
 export function MenuAction({
@@ -183,7 +199,7 @@ function Submenu({
           : {}),
       }}
     >
-      {children}
+      <MenuIconColumn.Provider value={hasMenuIcons(children)}>{children}</MenuIconColumn.Provider>
     </div>
   );
 }
@@ -199,6 +215,7 @@ export function MenuItems({
   onBack?: () => void;
   autoFocus?: boolean;
 }) {
+  const inheritedIcons = useContext(MenuIconColumn);
   const [submenu, setSubmenu] = useState<string | null>(null);
   const entries = useRef(new Map<string, HTMLDivElement>());
   const [keyboardOpen, setKeyboardOpen] = useState<string | null>(null);
@@ -211,7 +228,7 @@ export function MenuItems({
         ?.focus({ preventScroll: true });
   }, [autoFocus]);
   return (
-    <>
+    <MenuIconColumn.Provider value={inheritedIcons || items.some(item => item.icon != null)}>
       {items.map((item, index) => (
         <div
           className="mu-menu-entry"
@@ -281,7 +298,7 @@ export function MenuItems({
           )}
         </div>
       ))}
-    </>
+    </MenuIconColumn.Provider>
   );
 }
 
