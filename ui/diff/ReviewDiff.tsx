@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { File, FileDiff, type FileDiffOptions } from "@pierre/diffs/react";
-import { scrollbarShadowStyles } from "@pal/ui/files";
+import { pierreThemeStyles } from "@pal/ui/files";
 import { createReviewDiff, type ReviewDiffFile } from "./diff-model";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { bundledLanguages } from "./shiki-runtime";
@@ -52,7 +52,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
       hunkSeparators: "simple",
       overflow: "scroll",
       preferredHighlighter: "shiki-js",
-      unsafeCSS: scrollbarShadowStyles,
+      unsafeCSS: pierreThemeStyles,
     }),
     [split, dark, words, full],
   );
@@ -88,7 +88,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
                 themeType: options.themeType,
                 disableFileHeader: true,
                 overflow: "scroll",
-                unsafeCSS: scrollbarShadowStyles,
+                unsafeCSS: pierreThemeStyles,
               }}
             />
           ))}
