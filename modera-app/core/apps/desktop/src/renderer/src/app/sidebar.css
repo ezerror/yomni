@@ -1155,3 +1155,19 @@
     transparent calc(100% - var(--sidebar-status-width, 0px) - 52px)
   );
 }
+
+.app-sidebar .conversation-pin[data-project-pinned="true"] {
+  opacity: 1;
+}
+.app-sidebar
+  .conversation-row:has(.sidebar-row-status)
+  .conversation-pin[data-project-pinned="true"] {
+  right: calc(var(--sidebar-status-width, 0px) + 5px);
+}
+.app-sidebar
+  .conversation-row:has(.conversation-pin[data-project-pinned="true"]):has(
+    .sidebar-row-status
+  )
+  > .mu-menu-trigger {
+  right: calc(var(--sidebar-status-width, 0px) + 33px);
+}

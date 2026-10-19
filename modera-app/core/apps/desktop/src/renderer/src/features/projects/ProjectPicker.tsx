@@ -22,6 +22,8 @@ import {
   PanelLeft,
   List,
   ArrowDownUp,
+  Pencil,
+  X,
 } from "@modera/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@modera/contracts";
@@ -420,10 +422,12 @@ export function ProjectPicker({
                 items={[
                   {
                     label: t("sidebarSections.rename"),
+                    icon: Pencil,
                     onSelect: () => setSectionDialog(section),
                   },
                   {
                     label: t("sidebarSections.remove"),
+                    icon: X,
                     onSelect: () =>
                       updateOrganization((state) => ({
                         ...state,

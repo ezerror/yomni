@@ -226,6 +226,9 @@ export function ConversationRow({
       <button
         type="button"
         className="conversation-pin"
+        data-project-pinned={
+          (!!item.pinned && item.pinScope === "project") || undefined
+        }
         disabled={busy}
         aria-label={t(
           item.pinned ? "conversations.unpin" : "conversations.pin",
