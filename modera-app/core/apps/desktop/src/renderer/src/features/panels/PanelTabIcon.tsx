@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Box, File, FileDiff, Folder, Globe, Terminal } from "@modera/ui/icons";
+import { Box, File, Folder, Globe, Terminal } from "@modera/ui/icons";
+import { panelIcons } from "./panel-icons";
 import { PierreFileIcon } from "@modera/ui/files";
 import type { PanelTab } from "./PanelProvider";
 
@@ -9,11 +10,6 @@ const icons = {
   folder: Folder,
   globe: Globe,
   terminal: Terminal,
-};
-
-const panelIcons: Record<string, typeof Folder | undefined> = {
-  "pal.file-manager.panel": Folder,
-  "pal.git.panel": FileDiff,
 };
 
 export function PanelTabIcon({

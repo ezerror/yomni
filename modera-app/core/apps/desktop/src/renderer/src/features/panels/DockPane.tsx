@@ -26,6 +26,7 @@ import {
 } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
+import { panelIcons } from "./panel-icons";
 import { PanelLayoutControls } from "./PanelLayoutControls";
 import {
   topRightPane,
@@ -283,18 +284,21 @@ export function Pane({
         <PanelDockLauncher className="panel-launcher">
           {available.map((item) => {
             const label = localizeMetadata(item.launcher!, i18n.language);
-            const Icon = {
-              globe: Globe,
-              terminal: Terminal,
-              file: File,
-              box: Box,
-            }[item.launcher!.icon ?? "box"];
+            const PanelIcon = panelIcons[item.id];
+            const Icon =
+              PanelIcon ??
+              {
+                globe: Globe,
+                terminal: Terminal,
+                file: File,
+                box: Box,
+              }[item.launcher!.icon ?? "box"];
             return (
               <ActionTile
                 key={item.id}
                 onClick={() => launch(item.id, label.title)}
                 icon={
-                  item.launcher!.image ? (
+                  !PanelIcon && item.launcher!.image ? (
                     <img
                       src={item.launcher!.image}
                       width={32}
