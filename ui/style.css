@@ -702,11 +702,11 @@ nav {
 }
 .file-toolbar {
   order: -1;
-  flex: 0 0 52px;
-  height: 52px;
-  min-height: 52px;
-  max-height: 52px;
-  padding: 6px 12px;
+  flex: 0 0 48px;
+  height: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  padding: 6px 8px;
   gap: 8px;
   align-items: center;
 }
@@ -744,8 +744,9 @@ nav {
   border-radius: 18px;
 }
 .file-toolbar button svg {
-  width: 17px;
-  height: 17px;
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 .tree-panel {
   background: var(--bg);
@@ -829,7 +830,7 @@ nav {
 }
 .file-navigation .file-tabs {
   border: 0;
-  height: 36px;
+  height: 32px;
   padding: 0;
   align-items: center;
 }
@@ -839,12 +840,30 @@ nav {
   align-items: center;
   flex: none;
   gap: 2px;
-  padding: 3px 5px;
-  min-height: 34px;
+  height: 32px;
+  padding: 1px 5px;
+  min-height: 32px;
   border: 1px solid var(--mu-line, #e3e6eb);
   border-radius: 999px;
   background: var(--mu-page, #fff);
-  box-shadow: 0 2px 8px #00000005;
+  box-shadow: none;
+}
+.file-actions > button,
+.file-actions > .mu-menu-host > .mu-menu-trigger,
+.file-actions .open-trigger,
+.file-actions .segmented button {
+  min-height: 28px;
+  height: 28px;
+}
+.file-actions > button:not(.save),
+.file-actions > .mu-menu-host > .mu-menu-trigger {
+  width: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+.file-actions .open-trigger svg {
+  width: 16px;
+  height: 16px;
 }
 .file-actions button {
   border: 0;
@@ -872,6 +891,7 @@ nav {
 }
 .file-actions .segmented {
   background: transparent;
+  padding: 0;
 }
 .file-actions .segmented .selected {
   background: var(--mu-soft, #f0f3f7);
