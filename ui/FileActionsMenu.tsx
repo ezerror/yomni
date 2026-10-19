@@ -11,20 +11,6 @@ import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
 import React, { useState } from "react";
 
-function EmptyMenuIcon() {
-  return (
-    <svg width={16} height={16} aria-hidden="true" style={{ flexShrink: 0 }} />
-  );
-}
-
-function reserveIconColumn(items: readonly MenuItem[]): MenuItem[] {
-  return items.map((item) => ({
-    ...item,
-    icon: item.icon ?? EmptyMenuIcon,
-    ...(item.children ? { children: reserveIconColumn(item.children) } : {}),
-  }));
-}
-
 export function FileActionsMenu({
   anchor,
   zh,
@@ -95,7 +81,7 @@ export function FileActionsMenu({
             {zh ? "新建文件夹" : "New folder"}
           </MenuAction>
           <div className="mu-menu-separator" role="separator" />
-          <MenuItems items={reserveIconColumn(actions)} close={onClose} />
+          <MenuItems items={actions} close={onClose} />
           {hasEntry && (
             <>
               <div className="mu-menu-separator" role="separator" />
@@ -134,7 +120,6 @@ export function FileActionsMenu({
               >
                 {visible.map((item) => (
                   <MenuAction
-                    icon={<EmptyMenuIcon />}
                     key={item.id}
                     disabled={busy}
                     onSelect={async () => {
@@ -162,7 +147,6 @@ export function FileActionsMenu({
                   style={{ display: "flex", alignItems: "center", gap: 4 }}
                 >
                   <MenuAction
-                    icon={<EmptyMenuIcon />}
                     disabled={currentPage === 0}
                     onSelect={() => setPage(currentPage - 1)}
                   >
@@ -172,7 +156,6 @@ export function FileActionsMenu({
                     {currentPage + 1} / {Math.ceil(filtered.length / 50)}
                   </small>
                   <MenuAction
-                    icon={<EmptyMenuIcon />}
                     disabled={(currentPage + 1) * 50 >= filtered.length}
                     onSelect={() => setPage(currentPage + 1)}
                   >
@@ -182,7 +165,6 @@ export function FileActionsMenu({
               )}
               {extensions.length > 3 && (
                 <MenuAction
-                  icon={<EmptyMenuIcon />}
                   onSelect={() => setMore(!more)}
                 >
                   {more
@@ -197,7 +179,7 @@ export function FileActionsMenu({
             </>
           )}
           <MenuItems
-            items={reserveIconColumn(trailingActions)}
+            items={trailingActions}
             close={onClose}
           />
         </MenuPanel>
