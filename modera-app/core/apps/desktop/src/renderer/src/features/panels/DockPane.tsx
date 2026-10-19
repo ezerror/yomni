@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Box,
+  ChevronDown,
   File,
   Globe,
   Maximize2,
@@ -21,6 +22,7 @@ import {
   PanelDockSurface,
   PanelDockTab,
   PanelDockToolbar,
+  Tooltip,
 } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
@@ -249,6 +251,22 @@ export function Pane({
             {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </PanelDockAction>
           {showLayoutControls && <PanelLayoutControls />}
+          {region === "bottom" &&
+            (expandedPane === id ||
+              (!expandedPane &&
+                topRightPane(panels.layout.regions.bottom) === id)) && (
+              <Tooltip
+                content={zh ? "隐藏底部面板" : "Hide bottom panel"}
+                side="top"
+              >
+                <PanelDockAction
+                  aria-label={zh ? "隐藏底部面板" : "Hide bottom panel"}
+                  onClick={() => panels.toggleRegion("bottom")}
+                >
+                  <ChevronDown size={16} />
+                </PanelDockAction>
+              </Tooltip>
+            )}
         </PanelDockToolbar>
       </PanelDockHeader>
       {catalogError && (
