@@ -13,9 +13,13 @@ import menuCss from "@pal/ui/menu.css";
 import markdownCss from "@pal/ui/markdown.css";
 export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
   const colors = props.snapshot.theme?.colors;
-  const variables = colors
-    ? `:host { --mu-page:${colors.page}; --mu-card:${colors.card}; --mu-ink:${colors.ink}; --mu-muted:${colors.muted}; --mu-line:${colors.line}; --mu-accent:${props.snapshot.theme?.accent}; }`
-    : "";
+  const palette = (
+    ["page", "card", "control", "ink", "muted", "line", "soft"] as const
+  )
+    .filter((key) => colors?.[key])
+    .map((key) => `--mu-${key}:${colors![key]};`)
+    .join("");
+  const variables = `:host { color-scheme:${props.snapshot.theme?.mode ?? "light"}; ${palette} ${props.snapshot.theme?.accent ? `--mu-accent:${props.snapshot.theme.accent};` : ""} }`;
   return (
     <>
       <style>
