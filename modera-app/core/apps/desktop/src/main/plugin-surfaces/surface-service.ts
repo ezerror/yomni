@@ -1294,7 +1294,7 @@ export class SurfaceService {
       if (cached && !cached.view.webContents.isDestroyed()) {
         cached.request = settingsRequest;
         cached.view.webContents.send("frontend:changed");
-        if (settingsRequest.page)
+        if (settingsRequest.page !== undefined)
           void cached.view.webContents
             .executeJavaScript(
               `if (location.hash !== ${JSON.stringify(`#${settingsRequest.page}`)}) location.hash = ${JSON.stringify(`#${settingsRequest.page}`)}`,

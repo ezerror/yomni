@@ -1,3 +1,4 @@
+import { useHostModal } from "./use-host-modal";
 import scrollbarCss from "@modera/ui/scroll-area.css?inline";
 import { mountPublicInteractions } from "@modera/plugin-sdk/public-interaction-view";
 import { createPublicCapabilities } from "@modera/plugin-sdk/public-capabilities";
@@ -407,6 +408,11 @@ function HostPanelInstance({
   snapshot: PluginSurfaceSnapshot;
 }) {
   const [root, setRoot] = React.useState<ShadowRoot>();
+  const hostModal = useHostModal();
+  const lastWebBounds = React.useRef<
+    Parameters<PluginFrontendApi["webPreview"]["layout"]>[0] | undefined
+  >(undefined);
+
   const api = React.useMemo(
     () => ({
       ...entry.api,
@@ -415,25 +421,36 @@ function HostPanelInstance({
         layout: async (
           bounds: Parameters<PluginFrontendApi["webPreview"]["layout"]>[0],
         ) => {
+          lastWebBounds.current = bounds;
           if (!root) return;
+          const nativeVisible = bounds.visible && !hostModal;
           const frame = root.host.getBoundingClientRect();
           const x = Math.ceil(frame.x),
             y = Math.ceil(frame.y);
           await window.modera.plugins.hostPanelCall(entry.token, "web-layout", {
-            bounds: { ...bounds, x: x + bounds.x, y: y + bounds.y },
+            bounds: {
+              ...bounds,
+              x: x + bounds.x,
+              y: y + bounds.y,
+              visible: nativeVisible,
+            },
             frame: {
               x,
               y,
               width: Math.floor(frame.width),
               height: Math.floor(frame.height),
-              visible: bounds.visible,
+              visible: nativeVisible,
             },
           });
         },
       },
     }),
-    [entry, root],
+    [entry, root, hostModal],
   );
+  React.useLayoutEffect(() => {
+    if (lastWebBounds.current)
+      void api.webPreview.layout(lastWebBounds.current).catch(() => {});
+  }, [api]);
   React.useEffect(() => {
     if (!root) return;
     const call = (operation: string, input: unknown) =>

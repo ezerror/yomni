@@ -905,7 +905,7 @@ export function registerPluginUiIpc(
         .parse(input ?? {});
       event.sender.send("surfaces:open-settings", {
         id: panel.owner,
-        ...(value.page ? { page: value.page } : {}),
+        page: value.page ?? "",
       });
       return;
     }
