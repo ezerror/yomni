@@ -36,6 +36,8 @@ export function MediaPreview({
   const volumeButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const pointerY = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -47,6 +49,24 @@ export function MediaPreview({
   const [loop, setLoop] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [open, setOpen] = useState<"volume" | "more" | null>(null);
+  const [pointerNearControls, setPointerNearControls] = useState(false);
+  const [keyboardControls, setKeyboardControls] = useState(false);
+  const [draggingControls, setDraggingControls] = useState(false);
+  const controlsVisible =
+    !fullscreen ||
+    pointerNearControls ||
+    keyboardControls ||
+    draggingControls ||
+    open !== null;
+  useEffect(() => {
+    if (!fullscreen || open || pointerY.current === null || !root.current)
+      return;
+    const bounds = root.current.getBoundingClientRect();
+    setPointerNearControls(
+      pointerY.current >= bounds.bottom - 72 &&
+        pointerY.current <= bounds.bottom,
+    );
+  }, [fullscreen, open]);
   useEffect(() => {
     if (!visible) {
       media.current?.pause();
@@ -67,7 +87,14 @@ export function MediaPreview({
     const element = root.current;
     const document = element?.ownerDocument;
     // document.fullscreenElement is retargeted to the host across a ShadowRoot.
-    const sync = () => setFullscreen(element?.matches(":fullscreen") ?? false);
+    const sync = () => {
+      pointerY.current = null;
+      setFullscreen(element?.matches(":fullscreen") ?? false);
+      setPointerNearControls(false);
+      setKeyboardControls(false);
+      setDraggingControls(false);
+      setOpen(null);
+    };
     document?.addEventListener("fullscreenchange", sync);
     return () => {
       document?.removeEventListener("fullscreenchange", sync);
@@ -128,7 +155,10 @@ export function MediaPreview({
     try {
       if (root.current?.matches(":fullscreen"))
         await root.current?.ownerDocument.exitFullscreen();
-      else await root.current?.requestFullscreen();
+      else {
+        await root.current?.requestFullscreen();
+        root.current?.focus({ preventScroll: true });
+      }
     } catch {
       setNotice("暂时无法进入全屏，请重试。");
     }
@@ -146,6 +176,36 @@ export function MediaPreview({
       ref={root}
       className={`file-media-preview${kind === "video" ? " file-video-preview" : ""}`}
       data-fullscreen={fullscreen || undefined}
+      data-controls-visible={controlsVisible || undefined}
+      onPointerMove={(event) => {
+        if (!fullscreen) return;
+        pointerY.current = event.clientY;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        setPointerNearControls(
+          event.clientY >= bounds.bottom - 72 ||
+            !!popup.current?.contains(event.target as Node),
+        );
+        if (event.pointerType === "mouse") setKeyboardControls(false);
+      }}
+      onPointerLeave={() => setPointerNearControls(false)}
+      onPointerUpCapture={() => setDraggingControls(false)}
+      onPointerCancel={() => setDraggingControls(false)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          setKeyboardControls(false);
+      }}
+      onKeyDownCapture={(event) => {
+        if (!fullscreen || event.key !== "Tab") return;
+        setKeyboardControls(true);
+        if (!controlsVisible) {
+          event.preventDefault();
+          requestAnimationFrame(() =>
+            toolbar.current
+              ?.querySelector<HTMLButtonElement>("button")
+              ?.focus(),
+          );
+        }
+      }}
       tabIndex={kind === "video" ? 0 : undefined}
       aria-label={kind === "video" ? "视频播放器" : "音频播放器"}
       onKeyDown={(event) => {
@@ -205,7 +265,11 @@ export function MediaPreview({
             )}
           </div>
           <div
+            ref={toolbar}
             className="file-media-toolbar"
+            inert={!controlsVisible}
+            aria-hidden={!controlsVisible}
+            onPointerDownCapture={() => setDraggingControls(true)}
             role="group"
             aria-label="视频播放控制"
           >
