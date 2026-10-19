@@ -92,7 +92,7 @@ export function MenuPanel({
 }
 function MenuIconSlot({ children }: { children?: ReactNode }) {
   const reserve = useContext(MenuIconColumn);
-  if (!reserve && children == null) return null;
+  if (!reserve && Children.toArray(children).length === 0) return null;
   return <span className="mu-menu-icon-slot" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 16px", width: 16, minWidth: 16, maxWidth: 16, height: 16 }}>{children}</span>;
 }
 export function MenuAction({
@@ -270,7 +270,7 @@ export function MenuItems({
               }
             }}
           >
-            <MenuIconSlot>{item.icon != null && <MenuIcon icon={item.icon} />}</MenuIconSlot>
+            <MenuIconSlot>{item.icon != null ? <MenuIcon icon={item.icon} /> : null}</MenuIconSlot>
             <span>{item.label}</span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
             {item.checked && <Check size={15} />}
