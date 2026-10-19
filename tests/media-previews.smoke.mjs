@@ -1,6 +1,7 @@
 // Optional browser integration check; uses the adjacent host's existing Playwright.
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
@@ -33,6 +34,12 @@ const bundle = await build({
   write: false,
   define: { "process.env.NODE_ENV": '"production"' },
 });
+const css =
+  (await readFile(resolve(root, "ui/style.css"), "utf8")) +
+  (await readFile(
+    resolve(root, "node_modules/@pal/ui/dist/styles.css"),
+    "utf8",
+  ));
 const server = createServer((request, response) => {
   response.setHeader(
     "Content-Type",
@@ -41,7 +48,7 @@ const server = createServer((request, response) => {
   response.end(
     request.url === "/app.js"
       ? bundle.outputFiles[0].contents
-      : '<div id="root" style="height:600px"></div><script type="module" src="/app.js"></script>',
+      : `<style>${css}</style><div id="root" style="height:600px"></div><script type="module" src="/app.js"></script>`,
   );
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -88,14 +95,63 @@ try {
   await page.waitForFunction(
     () => document.querySelector("video")?.readyState >= 2,
   );
-  await page.evaluate(() => {
-    const video = document.querySelector("video");
-    video.muted = true;
-    return video.play();
-  });
+  assert.equal(await page.locator("video").getAttribute("controls"), null);
+  await page.getByRole("button", { name: "播放", exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector("video").currentTime > 0.1,
   );
+  await page.getByRole("button", { name: "暂停", exact: true }).click();
+  assert.equal(
+    await page.locator("video").evaluate((element) => element.paused),
+    true,
+  );
+  await page.getByRole("button", { name: "音量", exact: true }).click();
+  await page.getByRole("slider", { name: "音量大小" }).fill("0.35");
+  assert.equal(
+    await page.locator("video").evaluate((element) => element.volume),
+    0.35,
+  );
+  await page.getByRole("button", { name: "静音", exact: true }).click();
+  assert.equal(
+    await page.locator("video").evaluate((element) => element.muted),
+    true,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "更多播放选项" }).click();
+  await page.getByRole("menuitemradio", { name: "1.5×" }).click();
+  assert.equal(
+    await page.locator("video").evaluate((element) => element.playbackRate),
+    1.5,
+  );
+  await page.getByRole("button", { name: "更多播放选项" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "循环播放" }).click();
+  assert.equal(
+    await page.locator("video").evaluate((element) => element.loop),
+    true,
+  );
+  await page.getByRole("button", { name: "全屏", exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      !!document.fullscreenElement?.classList.contains("file-video-preview"),
+  );
+  await page.getByRole("button", { name: "退出全屏", exact: true }).click();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await page.getByRole("button", { name: "播放", exact: true }).click();
+  const output = resolve(
+    root,
+    "../../modera/modera-app/artifacts/desktop/video-toolbar",
+  );
+  await mkdir(output, { recursive: true });
+  await page.screenshot({ path: resolve(output, "toolbar-light.png") });
+  await page.setViewportSize({ width: 360, height: 700 });
+  assert.equal(
+    await page
+      .locator(".file-media-toolbar")
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    true,
+  );
+  await page.screenshot({ path: resolve(output, "toolbar-narrow.png") });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate((source) => window.showMedia(source, false), source);
   await page.waitForFunction(() => document.querySelector("video").paused);
   await page.evaluate(() => window.showText());
