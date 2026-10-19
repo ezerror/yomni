@@ -4,7 +4,12 @@ export type FileData = {
   version: string;
   size: number;
   external?: boolean;
-  imageSource?: string;
+  previewKind?: import("../../src/preview-formats").PreviewKind | "unsupported";
+  source?: string;
+  mimeType?: string;
+  readOnly?: boolean;
+  deferred?: boolean;
+  textPage?: { offset: number; nextOffset: number; eof: boolean };
 };
 export type FileTab = {
   scroll?: {
@@ -38,7 +43,13 @@ export function openTab(
   const tab =
     existing && (isDirty(existing) || existing.file.version === file.version)
       ? existing
-      : { file, content: file.content, saved: file.content, preview };
+      : {
+          file,
+          content: file.content,
+          saved: file.content,
+          preview,
+          ...(file.deferred ? { restore: { path: file.path, preview } } : {}),
+        };
   return {
     selected: file.path,
     tabs: multiple

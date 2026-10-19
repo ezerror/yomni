@@ -1,4 +1,10 @@
 import { gitStatus } from "./git-status";
+import {
+  previewKind,
+  unsupportedFormat,
+  MAX_EDIT_BYTES,
+  TEXT_PAGE_BYTES,
+} from "./preview-formats";
 import manifest from "../plugin.json";
 import { operationErrorDetail } from "@pal/contracts";
 import { spawn } from "@pal/plugin-sdk/workspace-process";
@@ -32,7 +38,7 @@ import {
 } from "@pal/plugin-sdk";
 import createIgnore, { type Ignore } from "ignore";
 
-const MAX_TEXT_BYTES = 2 * 1024 * 1024;
+const MAX_TEXT_BYTES = MAX_EDIT_BYTES;
 const MAX_ENTRIES = 2000;
 const MAX_SEARCHED = 200_000;
 const MAX_RESULTS = 200;
@@ -153,7 +159,12 @@ type Result =
       version: string;
       size: number;
       external?: boolean;
-      imageSource?: string;
+      previewKind?: import("./preview-formats").PreviewKind | "unsupported";
+      source?: string;
+      mimeType?: string;
+      readOnly?: boolean;
+      deferred?: boolean;
+      textPage?: { offset: number; nextOffset: number; eof: boolean };
     }
   | {
       type: "changed";
@@ -335,56 +346,105 @@ async function search(
     truncated: queue.length > 0 || scanned >= MAX_SEARCHED,
   };
 }
-async function read(root: string, value: unknown): Promise<Result> {
+async function read(
+  root: string,
+  value: unknown,
+  offset?: unknown,
+  expectedVersion?: unknown,
+): Promise<Result> {
   const { rel, target } = await existing(root, value);
-  return readTarget(target, rel);
+  return readTarget(target, rel, false, offset, expectedVersion);
 }
 async function readTarget(
   target: string,
   displayPath: string,
   external = false,
-): Promise<Result> {
+  offset?: unknown,
+  expectedVersion?: unknown,
+  defer = false,
+): Promise<Extract<Result, { type: "file" }>> {
   const info = await stat(target);
-  const image = /\.(png|jpe?g|webp|gif|bmp)$/i.test(displayPath);
-  if (!info.isFile() || info.size > (image ? 25 * 1024 * 1024 : MAX_TEXT_BYTES))
-    throw new Error(image ? "图片超过 25 MiB" : "只支持 2 MiB 以内的文本文件");
-  const remote =
-    isRemotePath(target) && !image
-      ? ((await remoteTransport().file("readVersion", [
-          target,
-          { maxBytes: MAX_TEXT_BYTES },
-        ])) as {
-          content: Buffer | null;
-          version: { exists: boolean; size: number };
-        })
-      : undefined;
-  if (remote && !remote.content) throw new Error("文件已不存在，请重新打开");
-  const bytes = remote?.content ?? (await readFile(target));
-  const version = remote
-    ? JSON.stringify(remote.version)
-    : `${info.mtimeMs}:${info.size}`;
-  if (image) {
-    const ext = extname(displayPath).slice(1).toLowerCase();
-    const mime =
-      ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
-    return {
-      type: "file",
-      path: displayPath,
-      content: "",
-      version: `${info.mtimeMs}:${info.size}`,
-      size: info.size,
-      imageSource: `data:${mime};base64,${bytes.toString("base64")}`,
-      ...(external ? { external: true } : {}),
-    };
-  }
-  if (bytes.includes(0)) throw new Error("二进制文件暂不支持编辑");
-  return {
-    type: "file",
+  if (!info.isFile()) throw new Error("请选择文件");
+  const version = `${info.mtimeMs}:${info.size}`;
+  const base = {
+    type: "file" as const,
     path: displayPath,
-    content: bytes.toString("utf8"),
+    content: "",
     version,
     size: info.size,
     ...(external ? { external: true } : {}),
+  };
+  const kind = previewKind(displayPath);
+  if (kind) {
+    const media = await fileCommand("fs.read", {
+      operation: "preview",
+      path: target,
+    });
+    return {
+      ...base,
+      previewKind: kind,
+      source: media.url,
+      mimeType: media.mimeType,
+      readOnly: true,
+    };
+  }
+  if (unsupportedFormat(displayPath))
+    return { ...base, previewKind: "unsupported", readOnly: true };
+  if (defer && info.size > 512 * 1024) return { ...base, deferred: true };
+  if (info.size > MAX_TEXT_BYTES || offset !== undefined) {
+    const position = offset === undefined ? 0 : offset;
+    if (
+      typeof position !== "number" ||
+      !Number.isSafeInteger(position) ||
+      position < 0
+    )
+      throw new Error("无效的文本页位置");
+    const page = await fileCommand("fs.read", {
+      operation: "readChunk",
+      path: target,
+      offset: position,
+      length: TEXT_PAGE_BYTES,
+      ...(typeof expectedVersion === "string" ? { expectedVersion } : {}),
+    });
+    let bytes = Buffer.from(page.content, "base64");
+    if (bytes.includes(0))
+      return { ...base, previewKind: "unsupported", readOnly: true };
+    // End pages on a UTF-8 boundary, then resume at that exact byte on the next page.
+    if (!page.eof && bytes.length) {
+      let lead = bytes.length - 1;
+      while (lead > 0 && (bytes[lead]! & 0xc0) === 0x80) lead--;
+      const first = bytes[lead]!;
+      const width = first < 0x80 ? 1 : first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
+      if (lead + width > bytes.length) bytes = bytes.subarray(0, lead);
+    }
+    return {
+      ...base,
+      version: page.version,
+      content: bytes.toString("utf8"),
+      readOnly: true,
+      textPage: {
+        offset: position,
+        nextOffset: position + bytes.length,
+        eof: page.eof,
+      },
+    };
+  }
+  const remote = isRemotePath(target)
+    ? ((await remoteTransport().file("readVersion", [
+        target,
+        { maxBytes: MAX_TEXT_BYTES },
+      ])) as { content: Buffer | null; version: unknown })
+    : undefined;
+  if (remote && !remote.content) throw new Error("文件已不存在，请重新打开");
+  const bytes = remote?.content ?? (await readFile(target));
+  if (bytes.length > MAX_TEXT_BYTES)
+    throw new Error("文件大小已变化，请重新打开");
+  if (bytes.includes(0))
+    return { ...base, previewKind: "unsupported", readOnly: true };
+  return {
+    ...base,
+    content: bytes.toString("utf8"),
+    version: remote ? JSON.stringify(remote.version) : version,
   };
 }
 async function resourceFile(
@@ -398,6 +458,9 @@ async function resourceFile(
         resolved.target,
         resolved.path,
         resolved.external,
+        undefined,
+        undefined,
+        true,
       )) as Extract<Result, { type: "file" }>)
     : undefined;
 }
@@ -533,14 +596,28 @@ async function executeFileCommand(
       result = { type: "listing", path, entries: await list(root, path) };
     } else if (id === "search")
       result = await search(root, input.query, context.signal);
-    else if (id === "read") result = await read(root, input.path);
-    else if (id === "save") {
+    else if (id === "read") {
+      result =
+        opened?.external && !directory
+          ? await readTarget(
+              opened.path,
+              opened.path,
+              true,
+              input.offset,
+              input.version,
+            )
+          : await read(root, input.path, input.offset, input.version);
+    } else if (id === "save") {
       const { rel, target } = await existing(root, input.path);
-      if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(rel))
-        throw new Error("图片仅支持预览");
+      if (previewKind(rel) || unsupportedFormat(rel))
+        throw new Error("此格式仅支持预览");
+      if ((await stat(target)).size > MAX_TEXT_BYTES)
+        throw new Error("大文件仅支持分页只读查看");
+      if ((await readFile(target)).includes(0))
+        throw new Error("二进制文件仅支持预览");
       const content = text(input.content, "content", true);
       if (Buffer.byteLength(content) > MAX_TEXT_BYTES)
-        throw new Error("文件超过 2 MiB");
+        throw new Error("文件超过 10 MiB，无法直接编辑");
       if (isRemotePath(target)) {
         const expectedVersion = JSON.parse(text(input.version, "version"));
         if (
@@ -669,7 +746,8 @@ const plugin = definePlugin((pal) => {
       "files.open",
       "browser.open",
     ],
-    actionLimits: { maxValueChars: 2_000_000, timeoutMs: 5000 },
+    actionLimits: { maxValueChars: 24 * 1024 * 1024, timeoutMs: 5000 },
+    viewLimits: { maxChars: 24 * 1024 * 1024, maxValues: 30000 },
     accepts: "file",
     hostRenderer: "manager",
     restoreVersion: 1,

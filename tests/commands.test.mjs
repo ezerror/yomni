@@ -26,6 +26,8 @@ test("provides and consumes are the single source of command metadata", () =>
         "process.start",
         "process.read",
         "process.release",
+        "files.open",
+        "browser.open",
       ],
     );
     assert.deepEqual(
@@ -166,6 +168,42 @@ async function fixture(operation) {
             symlink: i.isSymbolicLink(),
           }),
         );
+      if (operation === "preview") {
+        const info = await nodeFs.stat(path);
+        return {
+          url: "http://127.0.0.1:1234/opaque",
+          mimeType: "application/octet-stream",
+          size: info.size,
+          version: `${info.mtimeMs}:${info.size}`,
+        };
+      }
+      if (operation === "readChunk") {
+        const handle = await nodeFs.open(path, "r");
+        try {
+          const info = await handle.stat();
+          const version = `${info.mtimeMs}:${info.size}`;
+          if (input.expectedVersion && input.expectedVersion !== version)
+            throw new Error("File changed");
+          const buffer = Buffer.alloc(
+            Math.min(input.length, Math.max(0, info.size - input.offset)),
+          );
+          const { bytesRead } = await handle.read(
+            buffer,
+            0,
+            buffer.length,
+            input.offset,
+          );
+          return {
+            content: buffer.subarray(0, bytesRead).toString("base64"),
+            version,
+            size: info.size,
+            nextOffset: input.offset + bytesRead,
+            eof: input.offset + bytesRead >= info.size,
+          };
+        } finally {
+          await handle.close();
+        }
+      }
       const bytes = await nodeFs.readFile(path);
       return {
         content: bytes.toString(
@@ -232,7 +270,7 @@ async function fixture(operation) {
 
 test("registers owner-bound commands and one following panel without legacy act", () =>
   fixture(async ({ contributions }) => {
-    assert.equal(contributions.commands.length, 10);
+    assert.equal(contributions.commands.length, 11);
     assert.deepEqual(contributions.slots, [
       {
         id: "pal.file-manager.ui.file.menu",
@@ -251,7 +289,7 @@ test("registers owner-bound commands and one following panel without legacy act"
     assert.equal(panel.slot, "panel");
     assert.equal(panel.scope, "project");
     assert.equal(panel.act, undefined);
-    assert.equal(panel.commands.length, 9);
+    assert.equal(panel.commands.length, contributions.commands.length - 1 + 2);
   }));
 
 test("creates, reads, saves with version checking, renames and deletes", () =>
@@ -376,12 +414,14 @@ test("registers the file capability provider and reveals the exact resource in i
       },
     ]);
     const path = join(a, "exact.txt");
-    assert.deepEqual(await run("reveal", { path }), { opened: true });
-    assert.equal(opened[0][0], "pal.file-manager.panel");
-    assert.deepEqual(JSON.parse(opened[0][1]), { path });
+    assert.deepEqual(await run("reveal", { path }), {
+      opened: false,
+      fileManagerTarget: path,
+    });
+    assert.equal(opened.length, 0);
     lifetime.abort();
     await assert.rejects(run("reveal", { path }));
-    assert.equal(opened.length, 1);
+    assert.equal(opened.length, 0);
   }));
 
 test("Git status uses request processes, handles nested roots and releases failures", () =>
@@ -399,4 +439,105 @@ test("Git status uses request processes, handles nested roots and releases failu
     ]);
     assert.equal(processes.size, 0);
     assert.equal(releases(), failedReleases + 2);
+  }));
+
+test("media and documents use resource URLs instead of reading bytes as text", () =>
+  fixture(async ({ a, run }) => {
+    for (const name of [
+      "clip.mp4",
+      "sound.mp3",
+      "picture.svg",
+      "report.pdf",
+      "notes.docx",
+      "slides.pptx",
+      "table.xlsx",
+    ]) {
+      await writeFile(join(a, name), Buffer.from([0, 1, 2]));
+      const { result } = await run("read", { path: name });
+      assert.equal(result.source, "http://127.0.0.1:1234/opaque");
+      assert.equal(result.readOnly, true);
+      assert.equal(result.content, "");
+      await assert.rejects(
+        run("save", {
+          path: name,
+          content: "overwrite",
+          version: result.version,
+        }),
+        /仅支持预览/,
+      );
+      assert.deepEqual(await readFile(join(a, name)), Buffer.from([0, 1, 2]));
+    }
+  }));
+
+test("opens and saves text above the old 2 MiB limit", () =>
+  fixture(async ({ a, run }) => {
+    const content = "a".repeat(3 * 1024 * 1024);
+    await writeFile(join(a, "medium.txt"), content);
+    const { result } = await run("read", { path: "medium.txt" });
+    assert.equal(result.content, content);
+    assert.equal(result.readOnly, undefined);
+    await run("save", {
+      path: "medium.txt",
+      content: content + "end",
+      version: result.version,
+    });
+    assert.equal(
+      (await readFile(join(a, "medium.txt"), "utf8")).length,
+      content.length + 3,
+    );
+  }));
+
+test("pages large UTF-8 text without breaking characters and rejects partial saves", () =>
+  fixture(async ({ a, run }) => {
+    const content = "中".repeat(4 * 1024 * 1024);
+    await writeFile(join(a, "large.txt"), content);
+    const { result: first } = await run("read", { path: "large.txt" });
+    assert.equal(first.readOnly, true);
+    assert.ok(first.content.length < content.length);
+    assert.ok(!first.content.includes("�"));
+    const { result: next } = await run("read", {
+      path: "large.txt",
+      offset: first.textPage.nextOffset,
+      version: first.version,
+    });
+    assert.ok(!next.content.includes("�"));
+    assert.equal(
+      first.content + next.content,
+      content.slice(0, first.content.length + next.content.length),
+    );
+    await assert.rejects(
+      run("save", {
+        path: "large.txt",
+        content: first.content,
+        version: first.version,
+      }),
+      /分页只读/,
+    );
+    await writeFile(join(a, "large.txt"), "changed");
+    await assert.rejects(
+      run("read", {
+        path: "large.txt",
+        offset: first.textPage.nextOffset,
+        version: first.version,
+      }),
+      /changed/,
+    );
+  }));
+
+test("defers large resource text outside the serialized initial view and shows binary as unsupported", () =>
+  fixture(async ({ a, run, contributions, lifetime }) => {
+    await writeFile(join(a, "deferred.txt"), "a".repeat(6 * 1024 * 1024));
+    const view = await contributions.ui[0].render(
+      {
+        resource: JSON.stringify({ path: join(a, "deferred.txt") }),
+        locale: "zh",
+      },
+      { workspacePath: a, signal: lifetime.signal },
+    );
+    assert.equal(view.data.resourceFile.deferred, true);
+    assert.equal(view.data.resourceFile.content, "");
+    await writeFile(join(a, "unknown.bin"), Buffer.from([1, 0, 2]));
+    const { result } = await run("read", { path: "unknown.bin" });
+    assert.equal(result.previewKind, "unsupported");
+    assert.equal(result.readOnly, true);
   }));

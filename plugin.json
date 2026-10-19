@@ -29,7 +29,7 @@
     "plugin.hostPanel": 1,
     "plugin.hostPanel.workspace": 1,
     "plugin.declarations": 1,
-    "plugin.files.commands": 1,
+    "plugin.files.commands": 4,
     "plugin.providers": 1,
     "plugin.process.commands": 2
   },
@@ -101,6 +101,15 @@
               "path": {
                 "type": "string",
                 "maxLength": 4096
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 4096
               }
             },
             "required": [
@@ -127,7 +136,7 @@
               },
               "content": {
                 "type": "string",
-                "maxLength": 2097152
+                "maxLength": 10485760
               },
               "version": {
                 "type": "string",

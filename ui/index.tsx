@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { FilePane } from "./FilePane";
+import { hasRichPreview } from "./RichTextPreview";
 import { useFileTabs } from "./state/use-file-tabs";
 import {
   openTab,
@@ -105,7 +106,7 @@ type TreeDrag = {
   target: "left" | "right";
   dockSpan: number;
 };
-const isMarkdown = (path: string) => /\.(md|markdown|mdx)$/i.test(path);
+const isMarkdown = hasRichPreview;
 const parentOf = (path: string) =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 const formatSize = (size = 0) =>
@@ -486,7 +487,7 @@ export default function App({
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s")
         return;
       event.preventDefault();
-      if (file && dirty && !busy)
+      if (file && dirty && !busy && !file.readOnly && !file.external)
         void run("save", {
           path: file.path,
           content,
@@ -907,7 +908,7 @@ export default function App({
               )}
             </div>
           )}
-          {file && isMarkdown(file.path) && (
+          {file && !file.readOnly && isMarkdown(file.path) && (
             <div className="segmented">
               <button
                 className={!preview ? "selected" : ""}
@@ -926,14 +927,14 @@ export default function App({
           )}
           <button
             className="save"
-            disabled={!dirty || busy || file?.external || !!file?.imageSource}
+            disabled={!dirty || busy || file?.external || file?.readOnly}
             onClick={() =>
               file &&
               run("save", { path: file.path, content, version: file.version })
             }
           >
             <Save />
-            {file?.external
+            {file?.external || file?.readOnly
               ? zh
                 ? "只读"
                 : "Read only"
@@ -1178,6 +1179,12 @@ export default function App({
                   dark={snapshot?.theme?.mode === "dark"}
                   update={tabs.update}
                   onOpenLink={openLinkedFile}
+                  loadPage={async (path, offset, version) => {
+                    const data = await api.commands.execute<{
+                      result: { type: "file" } & FileData;
+                    }>("pal.file-manager.read", { path, offset, version });
+                    return data.result;
+                  }}
                 />
               ))}
           </div>

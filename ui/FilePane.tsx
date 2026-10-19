@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { FileEditor } from "./editor/FileEditor";
+import { MediaPreview } from "./MediaPreview";
+import { PagedTextPreview } from "./PagedTextPreview";
+import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
+import { DocumentPreview } from "./preview/DocumentPreview";
+import type { FileData } from "./state/file-tabs";
 import { MarkdownView } from "@pal/ui/markdown";
 import { updateTab, type FileTab, type TabsState } from "./state/file-tabs";
 export const FilePane = React.memo(function FilePane({
@@ -8,7 +13,9 @@ export const FilePane = React.memo(function FilePane({
   dark,
   update,
   onOpenLink,
+  loadPage,
 }: {
+  loadPage(path: string, offset: number, version: string): Promise<FileData>;
   onOpenLink(path: string, href: string): void;
   tab: FileTab;
   visible: boolean;
@@ -70,13 +77,43 @@ export const FilePane = React.memo(function FilePane({
       role="tabpanel"
       aria-label={tab.file.path}
     >
-      {tab.file.imageSource ? (
+      {tab.file.previewKind === "image" ? (
         <figure className="file-image-preview">
           <img
-            src={tab.file.imageSource}
+            src={tab.file.source}
             alt={tab.file.path.split(/[\\/]/).at(-1)}
+            onError={(event) => {
+              event.currentTarget.alt =
+                "无法预览此图片，请重新打开或使用外部应用。";
+            }}
           />
         </figure>
+      ) : tab.file.previewKind === "video" ||
+        tab.file.previewKind === "audio" ? (
+        <MediaPreview
+          source={tab.file.source!}
+          kind={tab.file.previewKind}
+          visible={visible}
+        />
+      ) : tab.file.previewKind === "unsupported" ? (
+        <div className="file-unsupported">
+          <p>此格式暂不支持内置预览。</p>
+          <p>请使用右上角“打开”选择外部应用。</p>
+        </div>
+      ) : tab.file.previewKind ? (
+        <DocumentPreview
+          kind={tab.file.previewKind}
+          source={tab.file.source!}
+          name={tab.file.path}
+          visible={visible}
+          dark={dark}
+        />
+      ) : tab.file.textPage ? (
+        <PagedTextPreview
+          key={tab.file.version}
+          file={tab.file}
+          load={(offset, version) => loadPage(tab.file.path, offset, version)}
+        />
       ) : (
         <>
           <div className="file-editor-pane" hidden={tab.preview}>
@@ -85,37 +122,45 @@ export const FilePane = React.memo(function FilePane({
               value={tab.content}
               onChange={onChange}
               dark={dark}
+              readOnly={tab.file.external}
             />
           </div>
-          {tab.preview && (
-            <article className="markdown">
-              <MarkdownView
-                components={{
-                  a: ({ href, children, ...props }) => (
-                    <a
-                      {...props}
-                      href={href}
-                      onAuxClick={(event) => {
-                        if (!href || href.startsWith("#")) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (event.button === 1) onOpenLink(tab.file.path, href);
-                      }}
-                      onClick={(event) => {
-                        if (!href || href.startsWith("#")) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        onOpenLink(tab.file.path, href);
-                      }}
-                    >
-                      {children}
-                    </a>
-                  ),
-                }}
-              >
-                {tab.content}
-              </MarkdownView>
-            </article>
+          {tab.preview && /\.html?$/i.test(tab.file.path) ? (
+            <HtmlPreview content={tab.content} />
+          ) : tab.preview && /\.ipynb$/i.test(tab.file.path) ? (
+            <NotebookPreview content={tab.content} />
+          ) : (
+            tab.preview && (
+              <article className="markdown">
+                <MarkdownView
+                  components={{
+                    a: ({ href, children, ...props }) => (
+                      <a
+                        {...props}
+                        href={href}
+                        onAuxClick={(event) => {
+                          if (!href || href.startsWith("#")) return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          if (event.button === 1)
+                            onOpenLink(tab.file.path, href);
+                        }}
+                        onClick={(event) => {
+                          if (!href || href.startsWith("#")) return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          onOpenLink(tab.file.path, href);
+                        }}
+                      >
+                        {children}
+                      </a>
+                    ),
+                  }}
+                >
+                  {tab.content}
+                </MarkdownView>
+              </article>
+            )
           )}
         </>
       )}

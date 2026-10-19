@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { WorkerPoolContext } from "@pierre/diffs/react";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
-// @ts-expect-error Build-time text import; never loads code from the network.
+// Build-time text import; never loads code from the network.
 import workerSource from "@pierre/diffs/worker/worker-portable.js?raw";
 
 /** A panel owns its workers and plaintext caches; disposal drops both. */

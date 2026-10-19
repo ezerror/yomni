@@ -33,11 +33,13 @@ export const FileEditor = React.memo(function FileEditor({
   value,
   onChange,
   dark,
+  readOnly = false,
 }: {
   file: { path: string; version: string };
   value: string;
   onChange(value: string): void;
   dark: boolean;
+  readOnly?: boolean;
 }) {
   const latest = useRef(onChange);
   latest.current = onChange;
@@ -47,7 +49,10 @@ export const FileEditor = React.memo(function FileEditor({
     const detected = getFiletypeFromFileName(file.path);
     // Keep the shipped renderer within the host asset limit. C-family files
     // share the compact C grammar; unsupported grammars remain editable text.
-    const language = languageAliases[detected] ?? detected;
+    const language =
+      value.length > 1024 * 1024
+        ? "text"
+        : (languageAliases[detected] ?? detected);
     return {
       name: file.path,
       cacheKey: `${file.path}:${file.version}`,
@@ -75,7 +80,7 @@ export const FileEditor = React.memo(function FileEditor({
           key={`${file.path}:${file.version}`}
           file={source}
           options={options}
-          edit
+          edit={!readOnly}
           onEditChange={(event) => latest.current(event.file.contents)}
           onEditComplete={() => "reject"}
           style={
