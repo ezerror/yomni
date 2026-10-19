@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, File, Folder, Globe, Terminal } from "@modera/ui/icons";
+import { Box, File, FileDiff, Folder, Globe, Terminal } from "@modera/ui/icons";
 import { PierreFileIcon } from "@modera/ui/files";
 import type { PanelTab } from "./PanelProvider";
 
@@ -9,6 +9,11 @@ const icons = {
   folder: Folder,
   globe: Globe,
   terminal: Terminal,
+};
+
+const panelIcons: Record<string, typeof Folder | undefined> = {
+  "pal.file-manager.panel": Folder,
+  "pal.git.panel": FileDiff,
 };
 
 export function PanelTabIcon({
@@ -21,7 +26,9 @@ export function PanelTabIcon({
   const [failedImage, setFailedImage] = useState<string>();
   const fileName =
     tab.id === "pal.file-manager.panel" ? tab.contentTitle : undefined;
-  const image = tab.icon || (fileName ? undefined : launcher?.image);
+  const PanelIcon = panelIcons[tab.id];
+  const image =
+    tab.icon || (fileName || PanelIcon ? undefined : launcher?.image);
   if (image && image !== failedImage) {
     return (
       <img
@@ -38,12 +45,8 @@ export function PanelTabIcon({
   if (fileName) {
     return <PierreFileIcon path={fileName} />;
   }
-  const fallback =
-    tab.id === "pal.file-manager.panel"
-      ? "folder"
-      : tab.id.includes("terminal")
-        ? "terminal"
-        : "box";
+  if (PanelIcon) return <PanelIcon size={16} />;
+  const fallback = tab.id.includes("terminal") ? "terminal" : "box";
   const name = launcher?.icon ?? fallback;
   const Icon = icons[name as keyof typeof icons] ?? Box;
   return <Icon size={16} />;
