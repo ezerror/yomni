@@ -344,3 +344,15 @@
 .mu-panel-dock-launcher-icon img,.mu-panel-dock-launcher-icon svg{width:16px;height:16px;object-fit:contain}
 .mu-panel-dock-launcher-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mu-panel-dock-launcher-item kbd{flex:none;min-width:20px;text-align:center;font:inherit;font-size:12px;color:var(--mu-muted)}
+
+/* Shared rich input suggestions remain compact in host overlay and ShadowRoot scopes. */
+.mu-input-suggestion-content { box-sizing: border-box; pointer-events: auto; color: var(--mu-ink); }
+.mu-input-suggestion-rich .mu-input-suggestion-option { min-height: 30px; padding: 5px 8px; justify-content: flex-start; gap: 8px; font-size: 13px; }
+.mu-input-suggestion-rich .mu-input-suggestion-option[aria-selected=true] { color: var(--mu-ink); background: var(--mu-soft); }
+.mu-input-suggestion-icon { display: flex; flex: 0 0 16px; color: var(--mu-muted); }
+.mu-input-suggestion-copy { display: flex; flex: 1; min-width: 0; justify-content: space-between; gap: 12px; }
+.mu-input-suggestion-rich .mu-input-suggestion-copy { display: flex; min-width: 0; flex: 1; align-items: baseline; gap: 10px; }
+.mu-input-suggestion-copy strong, .mu-input-suggestion-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-input-suggestion-copy strong { flex: 0 1 auto; }
+.mu-input-suggestion-copy small { flex: 1; }
+.mu-input-suggestion-copy mark { background: transparent; color: var(--mu-accent); font-weight: 600; }

@@ -1,6 +1,6 @@
 "use client";
 import { Tooltip, hasTextLabel } from "./tooltip.js";
-import { forwardRef, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
 import { Popover, Select as RSelect, Switch as RSwitch } from "radix-ui";
 import { Check, ChevronDown, LoaderCircle, SelectedIconProvider } from "./icons.js";
 import { motion } from "motion/react";
@@ -25,30 +25,111 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export type IconButtonProps = ButtonProps & { "aria-label": string };
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ className, ...props }, ref) { return <Button {...props} ref={ref} className={cx("mu-icon-button", className)} />; });
 
-export interface InputSuggestion { value: string | number; label?: string; }
-export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> { label: string; onChange?: (value: string) => void; hint?: string; unit?: string; unitWidth?: "compact" | "full"; hideLabel?: boolean; error?: string | boolean; success?: boolean; leftIcon?: ReactNode; rightIcon?: ReactNode; reserveErrorLine?: boolean; suggestions?: readonly (InputSuggestion | string | number)[]; }
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ label, onChange, hint, unit, unitWidth = "compact", hideLabel, error, success, leftIcon, rightIcon, reserveErrorLine, suggestions, className, id: given, ...props }, ref) {
+export interface InputSuggestion {
+  value: string | number;
+  label?: string;
+  description?: string;
+  icon?: ReactNode;
+  /** Optional text to complete inside the input, independently of the selected value. */
+  completion?: string;
+}
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> { label: string; onChange?: (value: string) => void; hint?: string; unit?: string; unitWidth?: "compact" | "full"; hideLabel?: boolean; error?: string | boolean; success?: boolean; leftIcon?: ReactNode; rightIcon?: ReactNode; reserveErrorLine?: boolean; suggestions?: readonly (InputSuggestion | string | number)[]; onSuggestionSelect?: (value: string) => void; onSuggestionsOpenChange?: (open: boolean) => void; onSuggestionQueryChange?: (query: string) => void; filterSuggestions?: boolean; inlineCompletion?: boolean; }
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ label, onChange, hint, unit, unitWidth = "compact", hideLabel, error, success, leftIcon, rightIcon, reserveErrorLine, suggestions, onSuggestionSelect, onSuggestionsOpenChange, onSuggestionQueryChange, filterSuggestions, inlineCompletion, className, id: given, ...props }, ref) {
   const auto = useId(), id = given ?? auto;
-  if (suggestions?.length) return <SuggestedInput label={label} onChange={onChange} hint={hint} unit={unit} unitWidth={unitWidth} hideLabel={hideLabel} error={error} success={success} leftIcon={leftIcon} rightIcon={rightIcon} reserveErrorLine={reserveErrorLine} suggestions={suggestions} className={className} id={id} inputRef={ref} {...props} />;
+  if (suggestions !== undefined) return <SuggestedInput label={label} onChange={onChange} hint={hint} unit={unit} unitWidth={unitWidth} hideLabel={hideLabel} error={error} success={success} leftIcon={leftIcon} rightIcon={rightIcon} reserveErrorLine={reserveErrorLine} suggestions={suggestions} onSuggestionSelect={onSuggestionSelect} onSuggestionsOpenChange={onSuggestionsOpenChange} onSuggestionQueryChange={onSuggestionQueryChange} filterSuggestions={filterSuggestions} inlineCompletion={inlineCompletion} className={className} id={id} inputRef={ref} {...props} />;
   const errorText = typeof error === "string" ? error : undefined;
   const input = <div className={cx("mu-input-shell", error && "mu-input-error", success && !error && "mu-input-success", unit && "mu-input-unit-wrap", unit && unitWidth === "full" && "mu-input-unit-full")}>
     {leftIcon && <span className="mu-input-icon" aria-hidden="true">{leftIcon}</span>}
-    <input {...props} id={id} ref={ref} list={suggestions?.length ? `${id}-suggestions` : props.list} className="mu-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
+    <input {...props} id={id} ref={ref} list={props.list} className="mu-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
     {success && !error ? <Check size={15} className="mu-input-status" aria-hidden="true" /> : rightIcon ? <span className="mu-input-right">{rightIcon}</span> : null}
     {unit && <span className="mu-input-unit" aria-hidden="true">{unit}</span>}
   </div>;
-  return <div className={cx("mu-field", className)}><label className={hideLabel ? "mu-visually-hidden" : undefined} htmlFor={id}>{label}</label>{input}{suggestions?.length && <datalist id={`${id}-suggestions`}>{suggestions.map((item) => { const suggestion = typeof item === "object" ? item : { value: item }; return <option key={suggestion.value} value={suggestion.value} label={"label" in suggestion ? suggestion.label : undefined} />; })}</datalist>}{hint && !errorText && <small>{hint}</small>}{errorText ? <small id={`${id}-error`} role="alert" className="mu-field-error">{errorText}</small> : reserveErrorLine && <small className="mu-field-reserved" aria-hidden="true">&nbsp;</small>}</div>;
+  return <div className={cx("mu-field", className)}><label className={hideLabel ? "mu-visually-hidden" : undefined} htmlFor={id}>{label}</label>{input}{hint && !errorText && <small>{hint}</small>}{errorText ? <small id={`${id}-error`} role="alert" className="mu-field-error">{errorText}</small> : reserveErrorLine && <small className="mu-field-reserved" aria-hidden="true">&nbsp;</small>}</div>;
 });
-function SuggestedInput({ suggestions = [], onChange, inputRef, onFocus, onKeyDown, ...props }: InputProps & { inputRef: ForwardedRef<HTMLInputElement> }) {
-  const { portal, locale } = useUi();
+function SuggestionText({ text, query }: { text: string; query: string }) {
+  const index = query ? text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase()) : -1;
+  if (index < 0) return <>{text}</>;
+  return <>{text.slice(0, index)}<mark>{text.slice(index, index + query.length)}</mark>{text.slice(index + query.length)}</>;
+}
+function SuggestedInput({ suggestions = [], onChange, inputRef, onFocus, onBlur, onKeyDown,
+  onSuggestionSelect, onSuggestionsOpenChange, onSuggestionQueryChange,
+  filterSuggestions = true, inlineCompletion = false, ...props
+}: InputProps & { inputRef: ForwardedRef<HTMLInputElement> }) {
+  const { portal, externalPortal, locale } = useUi();
+  const input = useRef<HTMLInputElement | null>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const pendingSelection = useRef<number | null>(null);
+  const composing = useRef(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [width, setWidth] = useState(240);
-  const options = suggestions.map((item) => typeof item === "object" ? item : { value: item });
-  const visible = options.filter((item) => `${item.value} ${"label" in item ? item.label : ""}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-  const choose = (value: string | number) => { onChange?.(String(value)); setOpen(false); setQuery(""); };
-  return <Popover.Root open={open} onOpenChange={(next) => { if (next) setOpen(true); }} modal={false}><Popover.Anchor asChild><div className="mu-input-suggestion-anchor" onPointerDown={(event) => setWidth(event.currentTarget.getBoundingClientRect().width)}><Input {...props} ref={inputRef} onChange={(value) => { onChange?.(value); setQuery(value); setActive(0); setOpen(true); }} onFocus={(event) => { setWidth(event.currentTarget.closest(".mu-input-suggestion-anchor")?.getBoundingClientRect().width ?? 240); setQuery(""); setOpen(true); onFocus?.(event); }} onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + visible.length) % (visible.length || 1)); } else if (event.key === "Enter" && open && visible[active]) { event.preventDefault(); choose(visible[active].value); } else if (event.key === "Escape") setOpen(false); onKeyDown?.(event); }} /></div></Popover.Anchor><Popover.Portal container={portal ?? undefined}><Popover.Content className="mu-input-suggestion-content" sideOffset={5} align="start" collisionPadding={8} style={{ width }} onPointerDownOutside={() => setOpen(false)} onEscapeKeyDown={() => setOpen(false)} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}><div role="listbox" aria-label={props.label}>{visible.length ? visible.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={String(props.value) === String(option.value)} data-active={index === active} className="mu-input-suggestion-option" onPointerMove={() => setActive(index)} onClick={() => choose(option.value)}><strong>{option.value}</strong>{"label" in option && <small>{option.label}</small>}</button>) : <p className="mu-choice-empty">{locale === "en" ? "No suggestions" : "没有匹配建议"}</p>}</div></Popover.Content></Popover.Portal></Popover.Root>;
+  const id = useId();
+  const options: InputSuggestion[] = suggestions.map((item) => typeof item === "object" ? item : { value: item });
+  const visible = filterSuggestions ? options.filter((item) => `${item.value} ${item.label ?? ""} ${item.description ?? ""}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())) : options;
+  const selected = Math.min(active, Math.max(0, visible.length - 1));
+  const show = (next: boolean) => { setOpen(next); onSuggestionsOpenChange?.(next); };
+  const choose = (value: string | number) => { onChange?.(String(value)); onSuggestionSelect?.(String(value)); show(false); };
+  useLayoutEffect(() => {
+    if (pendingSelection.current === null) return;
+    input.current?.setSelectionRange(pendingSelection.current, String(props.value ?? "").length);
+    pendingSelection.current = null;
+  }, [props.value, query]);
+  useEffect(() => {
+    if (open) portal?.querySelector(`[id="${id}-${selected}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [open, selected, portal, id]);
+  const popupOpen = open && (!externalPortal || !!portal);
+  return <Popover.Root open={popupOpen} onOpenChange={show} modal={false}>
+    <Popover.Anchor asChild><div className="mu-input-suggestion-anchor" ref={anchor}>
+      <Input {...props} suggestions={undefined} ref={(node) => {
+        input.current = node;
+        if (typeof inputRef === "function") inputRef(node); else if (inputRef) inputRef.current = node;
+      }} role="combobox" aria-autocomplete={inlineCompletion ? "both" : "list"}
+        aria-expanded={popupOpen} aria-controls={popupOpen ? id : undefined}
+        aria-activedescendant={popupOpen && visible[selected] ? `${id}-${selected}` : undefined}
+        autoComplete="off" onChange={(value) => {
+          const previous = query;
+          setQuery(value); setActive(0); show(true); onSuggestionQueryChange?.(value);
+          const field = input.current;
+          const completion = inlineCompletion && !composing.current && value.length > previous.length && field?.selectionStart === value.length
+            ? options.map((item) => item.completion).find((candidate) => candidate?.toLocaleLowerCase().startsWith(value.toLocaleLowerCase()) && candidate.length > value.length)
+            : undefined;
+          if (completion) pendingSelection.current = value.length;
+          onChange?.(completion ?? value);
+        }} onCompositionStart={(event) => { composing.current = true; props.onCompositionStart?.(event); }}
+        onCompositionEnd={(event) => { composing.current = false; props.onCompositionEnd?.(event); }} onFocus={(event) => {
+          setQuery(""); setActive(-1); show(true); onSuggestionQueryChange?.(""); onFocus?.(event);
+        }} onBlur={(event) => { show(false); onBlur?.(event); }} onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault(); show(true);
+            setActive((current) => (!open || current < 0) ? (event.key === "ArrowUp" ? Math.max(0, visible.length - 1) : 0) : (current + (event.key === "ArrowDown" ? 1 : -1) + visible.length) % (visible.length || 1));
+          } else if (event.key === "Enter" && open && visible[selected]) {
+            event.preventDefault(); choose(visible[selected].value);
+          } else if (event.key === "Escape" && open) { event.preventDefault(); show(false); }
+          else if (event.key === "Tab") show(false);
+        }} />
+    </div></Popover.Anchor>
+    <Popover.Portal container={portal ?? undefined}>
+      <Popover.Content className={cx("mu-input-suggestion-content", options.some((item) => item.description || item.icon) && "mu-input-suggestion-rich")} sideOffset={5} align="start" collisionPadding={8}
+        style={{ width: "var(--radix-popover-trigger-width)", pointerEvents: "auto" }}
+        onInteractOutside={(event) => { if (event.detail.originalEvent.composedPath().includes(anchor.current!)) event.preventDefault(); }}
+        onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+        <div id={id} role="listbox" aria-label={props.label}>
+          {visible.length ? visible.map((option, index) => <div key={option.value} id={`${id}-${index}`} role="option"
+            aria-selected={index === selected} data-active={index === selected}
+            className="mu-input-suggestion-option" onPointerMove={() => setActive(index)}
+            onPointerDown={(event) => event.preventDefault()} onClick={() => choose(option.value)}>
+            {option.icon && <span className="mu-input-suggestion-icon" aria-hidden="true">{option.icon}</span>}
+            <span className="mu-input-suggestion-copy"><strong><SuggestionText text={option.description || option.icon ? option.label ?? String(option.value) : String(option.value)} query={query} /></strong>
+              {option.description && <small><SuggestionText text={option.description} query={query} /></small>}
+              {!option.description && option.label && <small><SuggestionText text={option.label} query={query} /></small>}
+            </span>
+          </div>) : <p className="mu-choice-empty">{locale === "en" ? "No suggestions" : "没有匹配建议"}</p>}
+        </div>
+      </Popover.Content>
+    </Popover.Portal>
+  </Popover.Root>;
 }
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> { label: string; hint?: string; hideLabel?: boolean; }
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ label, hint, hideLabel, className, id: given, ...props }, ref) {
