@@ -101,11 +101,11 @@
       "id": "pal.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
-      "package": "pal.file-manager-0.3.3-d8c6255f404d.moderax",
-      "sha256": "d8c6255f404d16fb01bb143e342c56986e618404ed07d586e9dbbddf7a8150d7",
+      "package": "pal.file-manager-0.3.3-3d2ca984e062.moderax",
+      "sha256": "3d2ca984e0625e90537bb26ccc84a9964b92be9bfb4ebb35a578abb6dce3501c",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "41998753cc46f2a4fced68b06f12d02197f0b3e4",
+        "commit": "0c99c6751b4d8972ae891cc820a054ed4d0af9c0",
         "dirty": false
       }
     },
