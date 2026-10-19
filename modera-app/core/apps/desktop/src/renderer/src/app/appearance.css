@@ -1,5 +1,5 @@
 .desktop-appearance {
-  --workspace-header-height: 36px;
+  --workspace-header-height: 52px;
   min-height: 0;
   height: calc(100dvh - 44px);
   font-family: var(--font-ui-family);
@@ -188,14 +188,8 @@
   box-sizing: border-box;
   height: var(--workspace-header-height);
   min-height: var(--workspace-header-height);
-  padding: 0 12px;
+  padding: 0 20px;
   font-size: var(--font-ui, 14px);
-}
-.desktop-appearance .workspace > .mu-chat-topbar .mu-chat-toolbar-button,
-.desktop-appearance .workspace > .mu-chat-topbar .mu-panel-dock-action {
-  min-height: 26px;
-  height: 26px;
-  padding-block: 3px;
 }
 .desktop-appearance .mu-chat-topbar-title > strong {
   font-size: var(--font-ui, 14px);
@@ -230,18 +224,30 @@
   box-sizing: border-box;
   height: var(--workspace-header-height);
   min-height: var(--workspace-header-height);
-  padding: 0 6px;
+  padding-block: 0;
 }
 .desktop-appearance .panel-region-right .panel-pane {
   border-top: 0;
 }
-.desktop-appearance .panel-pane .mu-panel-dock-tab {
+.desktop-appearance
+  .panel-pane[data-compact-header="true"]
+  > .mu-panel-dock-header {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 6px;
+}
+.desktop-appearance .panel-pane[data-compact-header="true"] .mu-panel-dock-tab {
   height: 26px;
 }
-.desktop-appearance .panel-pane .mu-panel-dock-tab button {
+.desktop-appearance
+  .panel-pane[data-compact-header="true"]
+  .mu-panel-dock-tab
+  button {
   padding-block: 3px;
 }
-.desktop-appearance .panel-pane .mu-panel-dock-action {
+.desktop-appearance
+  .panel-pane[data-compact-header="true"]
+  .mu-panel-dock-action {
   min-width: 26px;
   height: 26px;
   padding: 5px;
