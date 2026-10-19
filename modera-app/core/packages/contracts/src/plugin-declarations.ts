@@ -98,7 +98,15 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
                 "readChunk",
                 "watch",
               ]
-            : ["save", "create", "mkdir", "rename", "remove", "writeVersion"],
+            : [
+                "save",
+                "create",
+                "mkdir",
+                "rename",
+                "remove",
+                "writeVersion",
+                "copyFile",
+              ],
       },
       path: { type: "string", minLength: 1, maxLength: 4096 },
       offset: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER },

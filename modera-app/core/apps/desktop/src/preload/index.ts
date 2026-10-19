@@ -178,6 +178,15 @@ const api: DesktopApi = {
     },
   },
   composer: {
+    onFileReference: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: { projectId: string; sessionId?: string; path: string },
+      ) => listener(value);
+      ipcRenderer.on("composer:add-file-reference", handler);
+      return () =>
+        ipcRenderer.removeListener("composer:add-file-reference", handler);
+    },
     list: (projectId) => ipcRenderer.invoke("composer:list", projectId),
     call: (input) => ipcRenderer.invoke("composer:call", input),
     cancel: (requestId) => ipcRenderer.invoke("composer:cancel", requestId),

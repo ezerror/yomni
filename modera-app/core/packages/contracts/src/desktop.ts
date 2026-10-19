@@ -36,6 +36,13 @@ export interface DesktopApi {
   };
   readonly notifications: import("./notifications").NotificationsDesktopApi;
   readonly composer: {
+    onFileReference(
+      listener: (value: {
+        projectId: string;
+        sessionId?: string;
+        path: string;
+      }) => void,
+    ): () => void;
     list(projectId: string): Promise<
       readonly (import("./composer").ComposerContributionDescriptor & {
         owner: string;

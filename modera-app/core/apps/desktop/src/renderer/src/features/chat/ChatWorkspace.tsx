@@ -677,6 +677,24 @@ export function ChatWorkspace({
     nodeDraftScope,
     draftGeneration,
   );
+  const addFileReference = useStableEvent(
+    (value: { projectId: string; sessionId?: string; path: string }) => {
+      if (
+        value.projectId !== projectId ||
+        (value.sessionId && value.sessionId !== conversation?.id)
+      )
+        return;
+      const reference = "@" + JSON.stringify(value.path);
+      setInput(input + (input ? "\n" : "") + reference + " ");
+      requestAnimationFrame(() =>
+        composerRef.current?.querySelector("textarea")?.focus(),
+      );
+    },
+  );
+  useEffect(
+    () => window.modera.composer.onFileReference(addFileReference),
+    [addFileReference],
+  );
   const followupDraftState = useRef({
     input,
     attachments,

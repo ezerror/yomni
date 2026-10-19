@@ -1,3 +1,4 @@
+import { registerFileChatCommand } from "./file-chat-command";
 import { FileWatchService, pollFileChanges } from "./file-watch-service";
 import { randomUUID } from "node:crypto";
 import {
@@ -60,6 +61,9 @@ export class FileCommandService {
   }
   register(runtime: PluginRuntime): void {
     this.runtime = runtime;
+    registerFileChatCommand(runtime, (path, execution) =>
+      this.policy.authorize(path, false, execution),
+    );
     runtime.permissions.define("fs", FILE_PERMISSION_DEFINITIONS);
     runtime.commands.register(
       "fs",
@@ -90,7 +94,7 @@ export class FileCommandService {
     const write = permission === "fs.write";
     const path = await this.policy.authorize(
       String(input.path),
-      write,
+      write && input.operation !== "copyFile",
       execution,
       !["lstat", "readlink"].includes(String(input.operation)),
       input.operation === "watch",
@@ -306,6 +310,15 @@ export class FileCommandService {
     } else if (operation === "mkdir") {
       check();
       await fs.mkdir(path);
+      result = null;
+    } else if (operation === "copyFile") {
+      if (typeof input.target !== "string")
+        throw new Error("Copy target required");
+      const target = await this.policy.authorize(input.target, true, execution);
+      check();
+      if (!(await fs.lstat(path)).isFile())
+        throw new Error("Only regular files can be copied");
+      await fs.copyFile(path, target, 1);
       result = null;
     } else if (operation === "rename") {
       if (typeof input.target !== "string")
