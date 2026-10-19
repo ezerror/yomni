@@ -11,7 +11,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "sidebarSections.actions": "Section actions",
   "sidebarSections.rename": "Rename section",
   "sidebarSections.remove": "Remove section",
-  "sidebarSections.moveTo": "Move to section",
+  "sidebarSections.moveTo": "Section",
   "review.summary.title": "Turn changes",
   "review.summary.label": "Files changed this turn",
   "review.summary.single": "Edited {{file}}",

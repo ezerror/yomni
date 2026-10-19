@@ -83,7 +83,6 @@ export function ProjectRow({
   const reveal = () =>
     void perform(() => window.modera.projects.reveal(project.id), project.id);
   const items: MenuItem[] = [
-    ...sectionItems,
     ...(project.source === "local"
       ? [
           {
@@ -124,6 +123,7 @@ export function ProjectRow({
       onSelect: reveal,
       disabled: busy || project.source === "ssh",
     },
+    ...sectionItems,
     ...openers.map((opener) => ({
       label: t("project.openWith", { editor: opener.label }),
       icon: FolderOpen,
