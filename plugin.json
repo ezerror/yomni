@@ -374,6 +374,29 @@
             ],
             "additionalProperties": false
           }
+        },
+        {
+          "id": "pal.file-manager.default-application",
+          "title": "Default application",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "fs.read",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
         }
       ],
       "slots": [

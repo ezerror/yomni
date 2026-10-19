@@ -1,3 +1,4 @@
+import { defaultApplication, type DefaultApplication } from "./default-application";
 import { gitStatus } from "./git-status";
 import {
   previewKind,
@@ -536,6 +537,7 @@ async function executeFileCommand(
   openPanel?: (path: string, context: ToolContext) => Promise<void>,
 ): Promise<{
   root: string;
+  defaultApplication?: DefaultApplication;
   result?: Result;
   changes?: {
     cursor: string;
@@ -572,8 +574,8 @@ async function executeFileCommand(
       opened?.external &&
       !(
         directory
-          ? ["list", "search", "read", "open", "watch", "sync"]
-          : ["read", "open", "watch", "sync"]
+          ? ["list", "search", "read", "open", "default-application", "watch", "sync"]
+          : ["read", "open", "default-application", "watch", "sync"]
       ).includes(id)
     )
       throw new Error("项目外文件仅支持只读预览");
@@ -660,12 +662,14 @@ async function executeFileCommand(
         },
       };
     let result: Result;
-    if (id === "open") {
+    if (id === "open" || id === "default-application") {
       const target =
         opened?.external && !directory
           ? opened.path
           : (await existing(root, input.path)).target;
       context.signal.throwIfAborted();
+      if (id === "default-application")
+        return { root, defaultApplication: await defaultApplication(target, context.signal).catch(() => undefined) };
       await launchFile(target, input.opener);
       return { root };
     } else if (id === "list") {
