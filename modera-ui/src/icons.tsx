@@ -120,7 +120,7 @@ import { GraphIcon as NetworkGlyph } from "@phosphor-icons/react/dist/csr/Graph"
 import { NotebookIcon as NotebookTabsGlyph } from "@phosphor-icons/react/dist/csr/Notebook";
 import { PackageIcon as PackageGlyph } from "@phosphor-icons/react/dist/csr/Package";
 import { PaletteIcon as PaletteGlyph } from "@phosphor-icons/react/dist/csr/Palette";
-import { SidebarIcon as PanelBottomGlyph } from "@phosphor-icons/react/dist/csr/Sidebar";
+import { SidebarSimpleIcon as PanelBottomGlyph } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SidebarSimpleIcon as PanelLeftGlyph } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SidebarSimpleIcon as PanelRightGlyph } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SidebarIcon as PanelTopGlyph } from "@phosphor-icons/react/dist/csr/Sidebar";
@@ -198,7 +198,7 @@ export interface AppIconProps extends SVGProps<SVGSVGElement> {
   alt?: string;
 }
 export type AppIcon = ReturnType<typeof createIcon>;
-function createIcon(Glyph: ComponentType<AppIconProps>, name: string) {
+function createIcon(Glyph: ComponentType<AppIconProps>, name: string, rotation = 0) {
   const Icon = forwardRef<SVGSVGElement, AppIconProps>(function AppIcon(
     { selected, weight, size = 24, ...props },
     ref,
@@ -212,6 +212,7 @@ function createIcon(Glyph: ComponentType<AppIconProps>, name: string) {
     return (
       <Glyph
         {...props}
+        style={rotation ? { rotate: `${rotation}deg`, ...props.style } : props.style}
         mirrored={props.mirrored ?? name.startsWith("panel-right")}
         ref={ref}
         size={size}
@@ -374,7 +375,7 @@ export const Network = createIcon(NetworkGlyph, "network");
 export const NotebookTabs = createIcon(NotebookTabsGlyph, "notebook-tabs");
 export const Package = createIcon(PackageGlyph, "package");
 export const Palette = createIcon(PaletteGlyph, "palette");
-export const PanelBottom = createIcon(PanelBottomGlyph, "panel-bottom");
+export const PanelBottom = createIcon(PanelBottomGlyph, "panel-bottom", -90);
 export const PanelLeft = createIcon(PanelLeftGlyph, "panel-left");
 export const PanelRight = createIcon(PanelRightGlyph, "panel-right");
 export const PanelTop = createIcon(PanelTopGlyph, "panel-top");

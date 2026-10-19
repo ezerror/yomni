@@ -248,7 +248,7 @@ export function Pane({
           {region === "right" && (
             <Tooltip
               content={zh ? "切换底栏" : "Toggle terminal drawer"}
-              side="bottom"
+              side="left"
             >
               <PanelDockAction
                 aria-label={zh ? "切换底栏" : "Toggle terminal drawer"}
