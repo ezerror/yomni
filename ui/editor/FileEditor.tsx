@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from "react";
 import { File, Virtualizer, EditProvider } from "@pierre/diffs/react";
 import { Editor, type EditorFactory } from "@pierre/diffs/edit";
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import { pierreThemeStyles } from "@pal/ui/files";
+import { pierreThemeStyles, pierreThemeVariables } from "@pal/ui/files";
 import { bundledLanguages } from "./shiki-runtime";
 
 const languageAliases: Record<
@@ -101,6 +101,8 @@ export const FileEditor = React.memo(function FileEditor({
           onEditComplete={() => "reject"}
           style={
             {
+              ...pierreThemeVariables,
+              background: "var(--mu-page)",
               "--diffs-font-size": "13px",
               "--diffs-line-height": "22px",
             } as React.CSSProperties

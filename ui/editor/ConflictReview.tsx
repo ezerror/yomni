@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { Button, Tooltip } from "@pal/ui";
 import {
   File,
   FileDiff,
@@ -11,7 +12,7 @@ import {
   type FileContents,
   type FileDiffMetadata,
 } from "@pierre/diffs";
-import { pierreThemeStyles } from "@pal/ui/files";
+import { pierreThemeStyles, pierreThemeVariables } from "@pal/ui/files";
 import type { FileTab } from "../state/file-tabs";
 import { conflictReview, type ConflictAction } from "../state/file-conflict";
 import { conflictText } from "../state/conflict-messages";
@@ -137,47 +138,66 @@ export const ConflictReview = React.memo(function ConflictReview({
         className="conflict-source"
         style={
           {
+            ...pierreThemeVariables,
+            background: "var(--mu-page)",
             "--diffs-font-size": "13px",
             "--diffs-line-height": "22px",
           } as React.CSSProperties
         }
       >
         {model.diff ? (
-          <FileDiff fileDiff={model.diff} options={options} />
+          <FileDiff
+            fileDiff={model.diff}
+            options={options}
+            style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
+          />
         ) : (
           <>
             <p>{t("conflict.tooComplex")}</p>
             <h3>{t("conflict.old")}</h3>
-            <File file={model.oldFile} options={sourceOptions} />
+            <File
+              file={model.oldFile}
+              options={sourceOptions}
+              style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
+            />
             <h3>{t("conflict.new")}</h3>
-            <File file={model.newFile} options={sourceOptions} />
+            <File
+              file={model.newFile}
+              options={sourceOptions}
+              style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
+            />
           </>
         )}
       </Virtualizer>
       <footer className="conflict-actions">
-        <button
-          disabled={busy || tab.file.readOnly || tab.file.external}
-          title={t("conflict.editHint")}
-          onClick={() => onResolve("edit")}
-        >
-          {t("conflict.edit")}
-        </button>
-        <button
-          className="conflict-reject"
-          disabled={busy || tab.file.readOnly || tab.file.external}
-          title={t("conflict.rejectHint")}
-          onClick={() => onResolve("reject")}
-        >
-          {t("conflict.reject")}
-        </button>
-        <button
-          className="conflict-accept"
-          disabled={busy || tab.file.readOnly || tab.file.external}
-          title={t("conflict.acceptHint")}
-          onClick={() => onResolve("accept")}
-        >
-          {t("conflict.accept")}
-        </button>
+        {(["edit", "reject", "accept"] as const).map((action) => (
+          <Tooltip
+            key={action}
+            content={t(
+              action === "edit"
+                ? "conflict.editHint"
+                : action === "reject"
+                  ? "conflict.rejectHint"
+                  : "conflict.acceptHint",
+            )}
+          >
+            <Button
+              variant="outline"
+              size="small"
+              className={action === "edit" ? undefined : "conflict-" + action}
+              disabled={busy || tab.file.readOnly || tab.file.external}
+              onClick={() => onResolve(action)}
+            >
+              {t(
+                action === "edit"
+                  ? "conflict.edit"
+                  : action === "reject"
+                    ? "conflict.reject"
+                    : "conflict.accept",
+              )}
+            </Button>
+          </Tooltip>
+        ))}
       </footer>
     </section>
   );

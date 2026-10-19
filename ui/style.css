@@ -372,6 +372,10 @@ nav {
   overflow: hidden;
   position: relative;
 }
+.file-editor-pane,
+.editor-host {
+  background: var(--bg);
+}
 .editor-host {
   height: 100%;
   overflow: auto;
@@ -1355,20 +1359,6 @@ nav {
   padding: 10px 12px;
   border-top: 1px solid var(--border);
   background: var(--bg);
-}
-.conflict-actions button {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
-  padding: 5px 12px;
-  cursor: pointer;
-}
-.conflict-actions button:hover:not(:disabled) {
-  background: var(--hover);
-}
-.conflict-actions button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .conflict-actions .conflict-reject {
   color: var(--danger);
