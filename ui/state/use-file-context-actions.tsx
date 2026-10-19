@@ -2,6 +2,17 @@ import React, { useEffect, useRef, useState } from "react";
 import type { PluginFrontendApi } from "@pal/contracts";
 import type { MenuItem } from "@pal/ui";
 import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
+import { AppWindowIcon } from "@phosphor-icons/react/dist/csr/AppWindow";
+import { FolderOpenIcon } from "@phosphor-icons/react/dist/csr/FolderOpen";
+import { TerminalWindowIcon } from "@phosphor-icons/react/dist/csr/TerminalWindow";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { ScissorsIcon } from "@phosphor-icons/react/dist/csr/Scissors";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
+import { ClipboardIcon } from "@phosphor-icons/react/dist/csr/Clipboard";
+import { PathIcon } from "@phosphor-icons/react/dist/csr/Path";
+import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
+import { ChatCircleIcon } from "@phosphor-icons/react/dist/csr/ChatCircle";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 
 type Entry = { path: string; name: string; kind: "file" | "directory" };
 type Application = { id: string; label: string; icon?: string };
@@ -114,10 +125,12 @@ export function useFileContextActions({
     const apps = applications?.path === path ? applications.items : [];
     items.push({
       label: zh ? "打开方式" : "Open with",
+      icon: AppWindowIcon,
       submenuWidth: 220,
       children: [
         {
           label: zh ? "默认应用" : "Default app",
+          icon: AppWindowIcon,
           onSelect: perform(() =>
             api.commands.execute("pal.file-manager.open", {
               path,
@@ -142,6 +155,7 @@ export function useFileContextActions({
         })),
         {
           label: zh ? "选择其他应用…" : "Choose another app…",
+          icon: DotsThreeIcon,
           separatorBefore: true,
           onSelect: perform(() => call("choose-app")),
         },
@@ -151,16 +165,19 @@ export function useFileContextActions({
   if (canOpen)
     items.push({
       label: zh ? "在文件资源管理器中显示" : "Show in file explorer",
+      icon: FolderOpenIcon,
       onSelect: perform(() => call("reveal")),
     });
   items.push(
     {
       label: zh ? "在集成终端中打开" : "Open in integrated terminal",
+      icon: TerminalWindowIcon,
       disabled: !terminal,
       onSelect: perform(() => call("terminal")),
     },
     {
       label: zh ? "在文件夹中查找…" : "Find in folder…",
+      icon: MagnifyingGlassIcon,
       separatorBefore: true,
       onSelect: () => search(directory),
     },
@@ -168,6 +185,7 @@ export function useFileContextActions({
   for (const move of [true, false])
     items.push({
       label: move ? (zh ? "剪切" : "Cut") : zh ? "复制" : "Copy",
+      icon: move ? ScissorsIcon : CopyIcon,
       separatorBefore: move,
       disabled: !entry,
       onSelect: perform(async () => {
@@ -180,6 +198,7 @@ export function useFileContextActions({
     });
   items.push({
     label: zh ? "粘贴" : "Paste",
+    icon: ClipboardIcon,
     disabled: !clipboard,
     onSelect: perform(async () => {
       if (!clipboard) return;
@@ -213,6 +232,7 @@ export function useFileContextActions({
           ? "复制路径"
           : "Copy path",
       separatorBefore: !relative,
+      icon: relative ? LinkIcon : PathIcon,
       onSelect: perform(async () => {
         const result = await call("paths");
         if (result.paths)
@@ -225,6 +245,7 @@ export function useFileContextActions({
     items,
     addToChat: {
       label: zh ? "添加到聊天" : "Add to chat",
+      icon: ChatCircleIcon,
       separatorBefore: true,
       disabled: entry?.kind !== "file",
       onSelect: perform(() => call("chat")),
