@@ -1,3 +1,4 @@
+import { useDefaultAppIcon } from "./state/use-default-app-icon";
 import { saveErrorText } from "./state/save-error";
 import { useLiveFiles } from "./state/use-live-files";
 import { restoredFiles, useWorkspaceFiles } from "./state/workspace-files";
@@ -227,20 +228,9 @@ export default function App({
   const treeDragRef = useRef<TreeDrag | undefined>(undefined);
   const treeHoldTimer = useRef<number | undefined>(undefined);
   const [openMenu, setOpenMenu] = useState(false);
-  const [defaultApp, setDefaultApp] = useState<{ path: string; name: string; icon?: string }>();
-  useEffect(() => {
-    if (!openMenu || !file || data?.canOpenExternally === false) return;
-    let active = true;
-    const path = file.path;
-    setDefaultApp(undefined);
-    void api.commands.execute<{ defaultApplication?: { name: string; icon?: string } }>(
-      "pal.file-manager.default-application", { path },
-    ).then((response) => {
-      if (active && response?.defaultApplication)
-        setDefaultApp({ path, ...response.defaultApplication });
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [openMenu, file?.path, data?.canOpenExternally, api]);
+  const defaultAppIcon = useDefaultAppIcon(
+    api, file?.path, active && data?.canOpenExternally !== false,
+  );
   const shellRef = useRef<HTMLElement>(null);
   const dirty = !!file && content !== saved;
   const activeBinding = useRef(true);
@@ -910,12 +900,10 @@ export default function App({
                             setOpenMenu(false);
                           }}
                         >
-                          {defaultApp?.path === file.path && defaultApp.icon ? (
-                            <img src={defaultApp.icon} alt="" width={16} height={16} style={{ flexShrink: 0, objectFit: "contain" }} />
+                          {defaultAppIcon ? (
+                            <img src={defaultAppIcon} alt="" width={16} height={16} style={{ flexShrink: 0, objectFit: "contain" }} />
                           ) : <File />}
-                          {defaultApp?.path === file.path
-                            ? defaultApp.name
-                            : zh ? "默认应用" : "Default app"}
+                          {zh ? "默认应用" : "Default app"}
                         </button>
                         <hr />
                         <button
