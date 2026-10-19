@@ -229,7 +229,8 @@ try {
   await open("movie.webm");
   const video = panel.locator(".file-pane:not([inert]) video");
   const videoElement = await video.elementHandle();
-  await expect(video).toHaveAttribute("controls", "");
+  await expect(video).not.toHaveAttribute("controls", "");
+  await expect(panel.getByRole("group", { name: "视频播放控制" })).toBeVisible();
   await expect
     .poll(() => video.evaluate((element) => element.readyState))
     .toBeGreaterThanOrEqual(1);
