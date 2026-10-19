@@ -1,0 +1,290 @@
+import { _electron as electron, expect } from "@playwright/test";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import assert from "node:assert/strict";
+import { createTestRenderer } from "./dev-renderer.mjs";
+
+const data = await mkdtemp(join(tmpdir(), "browser-annotation-draft-"));
+const output = resolve("artifacts/desktop/browser-annotation-draft");
+await mkdir(output, { recursive: true });
+const record = {
+  id: randomUUID(),
+  projectId: "default",
+  title: "Annotation fixture",
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  messages: [],
+};
+await mkdir(join(data, "sessions/conversations"), { recursive: true });
+await mkdir(join(data, "project"));
+const extensionRoot = join(data, "extension");
+await mkdir(extensionRoot);
+await writeFile(join(extensionRoot, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Host extension fixture", version: "1.0.0", content_scripts: [{ matches: ["http://127.0.0.1/*"], js: ["content.js"] }], action: { default_popup: "popup.html" } }));
+await writeFile(join(extensionRoot, "content.js"), "document.documentElement.dataset.extensionFixture = 'active';");
+await writeFile(join(extensionRoot, "popup.html"), "<h1>Fixture popup</h1>");
+await writeFile(
+  join(data, "projects.json"),
+  JSON.stringify({
+    activeId: "default",
+    items: [
+      {
+        id: "default",
+        name: "Fixture",
+        source: "local",
+        path: join(data, "project"),
+      },
+    ],
+  }),
+);
+await writeFile(
+  join(data, "sessions/conversations", record.id + ".json"),
+  JSON.stringify(record),
+);
+await writeFile(
+  join(data, "sessions/index.json"),
+  JSON.stringify([{ ...record, messages: undefined }]),
+);
+const server = createServer((_req, res) => {
+  res.setHeader("Content-Type", "text/html");
+  res.end(
+    '<title>Annotation page</title><style>body{font:18px Arial;padding:24px;background:#eef3fa}button{font:inherit;padding:12px}</style><button id="target">A selected element</button><p>Page context for the comment.</p>',
+  );
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const url = `http://127.0.0.1:${server.address().port}/`;
+let app;
+let logs = "";
+const renderer = await createTestRenderer(data);
+try {
+  app = await electron.launch({
+    args: [resolve("core/tests/desktop/bootstrap.mjs")],
+    env: {
+      ...process.env,
+      MODERA_TEST_DATA: data,
+      ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
+    },
+  });
+  app.process().stdout.on("data", (chunk) => {
+    logs += chunk;
+  });
+  app.process().stderr.on("data", (chunk) => {
+    logs += chunk;
+  });
+  let page = await app.firstWindow();
+  await page.waitForFunction(() => !!window.modera);
+  if (
+    await page.evaluate(
+      async () => (await window.modera.userAccounts.session()).setupRequired,
+    )
+  ) {
+    await page.evaluate(
+      (password) =>
+        window.modera.userAccounts.setup({
+          username: "browser-fixture",
+          displayName: "Browser fixture",
+          password,
+        }),
+      randomUUID(),
+    );
+  }
+  await expect
+    .poll(
+      async () => {
+        for (const candidate of app.windows())
+          if (
+            await candidate
+              .locator(".workspace")
+              .count()
+              .catch(() => 0)
+          ) {
+            page = candidate;
+            return true;
+          }
+        return false;
+      },
+      { timeout: 25000 },
+    )
+    .toBe(true);
+  page.setDefaultTimeout(15000);
+  await page
+    .locator(".conversation-row")
+    .filter({ hasText: record.title })
+    .first()
+    .click();
+  await page.getByRole("textbox", { name: "消息", exact: true }).fill("Existing draft.");
+  await page.evaluate(async () => {
+    const ticket = await window.modera.plugins.prepareEnable(
+      "modera.browser",
+      null,
+      true,
+    );
+    await window.modera.plugins.setEnabled(
+      "modera.browser",
+      null,
+      true,
+      ticket.value.token,
+    );
+  });
+  await app.evaluate(({ ipcMain }) => {
+    const original = ipcMain._invokeHandlers.get("plugins:host-panel-open");
+    globalThis.browserPanel = null;
+    ipcMain.removeHandler("plugins:host-panel-open");
+    ipcMain.handle("plugins:host-panel-open", async (...args) => {
+      const panel = await original(...args);
+      if (args[1]?.id === "modera.browser.preview")
+        globalThis.browserPanel = panel;
+      return panel;
+    });
+  });
+  await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
+  await page.getByRole("button", { name: /^(浏览器|Browser)/ }).click();
+  await expect(page.locator(".browser-panel")).toBeVisible();
+  await expect
+    .poll(() => app.evaluate(() => globalThis.browserPanel?.token))
+    .toBeTruthy();
+  const token = await app.evaluate(() => globalThis.browserPanel.token);
+  const command = (input) =>
+    page.evaluate(
+      ({ token, input }) =>
+        window.modera.plugins.hostPanelCall(token, "web-command", input),
+      { token, input },
+    );
+  await command({ type: "navigate", url });
+  let guestId;
+  await expect
+    .poll(async () => {
+      guestId = await app.evaluate(
+        ({ webContents }, url) =>
+          webContents.getAllWebContents().find((wc) => wc.getURL() === url)?.id,
+        url,
+      );
+      return guestId;
+    })
+    .toBeTruthy();
+  const select = async () => {
+    await command({ type: "annotation-start", mode: "element" });
+    await app.evaluate(async ({ webContents }, id) => {
+      const wc = webContents.fromId(id);
+      const point = await wc.executeJavaScript(
+        "(()=>{const r=document.getElementById('target').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()",
+      );
+      wc.sendInputEvent({ type: "mouseMove", ...point });
+      wc.sendInputEvent({
+        type: "mouseDown",
+        ...point,
+        button: "left",
+        clickCount: 1,
+      });
+      wc.sendInputEvent({
+        type: "mouseUp",
+        ...point,
+        button: "left",
+        clickCount: 1,
+      });
+    }, guestId);
+    await expect(page.locator(".browser-annotation-dialog")).toBeVisible();
+  };
+  await select();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(async (mode) => {
+      const theme = await import("/src/app/theme.ts");
+      theme.saveThemePreferences({ ...theme.readThemePreferences(), mode });
+    }, theme);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+      .toBe(theme);
+    await expect
+      .poll(() =>
+        page
+          .locator(".browser-annotation-dialog")
+          .evaluate((node) =>
+            node.closest("[data-theme]")?.getAttribute("data-theme"),
+          ),
+      )
+      .toBe(theme);
+    await expect(page.locator(".browser-annotation-preview")).toBeVisible();
+    assert.equal(
+      await page
+        .locator(".browser-annotation-preview")
+        .evaluate((image) => image.complete && image.naturalWidth > 0),
+      true,
+    );
+    await page.screenshot({ path: join(output, `annotation-${theme}.png`) });
+  }
+  await page
+    .locator(".browser-annotation-dialog textarea")
+    .fill("Please review this element.");
+  await page.getByRole("button", { name: "添加到对话", exact: true }).click();
+  await expect(page.locator(".browser-annotation-dialog")).toHaveCount(0);
+  const draft = await page.evaluate(
+    ({ sessionId }) => {
+      const entries = Object.entries(localStorage).filter(
+        ([key]) =>
+          key.includes(sessionId) &&
+          key.startsWith("modera.composer.draft.v1:"),
+      );
+      return entries
+        .map(([, value]) => JSON.parse(value))
+        .find((value) => value.input?.includes("Please review this element."));
+    },
+    { sessionId: record.id },
+  );
+  assert(draft && draft.attachments.length === 1);
+  assert.match(draft.input, /^Existing draft\./);
+  assert.match(draft.input, /Page context for the comment/);
+  assert.match(draft.input, /#target/);
+  assert.equal(draft.attachments[0].mimeType, "image/png");
+  await command({ type: "extension-list" });
+  await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }); }, extensionRoot);
+  const installed = await command({ type: "extension-install", source: "directory" });
+  const extension = installed.extensions.find(item => item.name === "Host extension fixture");
+  assert(extension?.loaded);
+  await command({ type: "reload" });
+  await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id).executeJavaScript("document.documentElement.dataset.extensionFixture"), guestId)).toBe("active");
+  await page.getByRole("button", { name: "扩展", exact: true }).click();
+  await expect(page.locator(".browser-extensions-dialog")).toBeVisible();
+  await expect(page.locator(".browser-extension-list")).toContainText("Host extension fixture");
+  await page.screenshot({ path: join(output, "extensions-dark.png") });
+  await command({ type: "extension-enable", id: extension.id, enabled: false });
+  await command({ type: "reload" });
+  await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id).executeJavaScript("document.documentElement.dataset.extensionFixture ?? ''"), guestId)).toBe("");
+  const removed = await command({ type: "extension-remove", id: extension.id });
+  assert.equal(removed.extensions.length, 0);
+  assert.deepEqual(errors, []);
+  await writeFile(
+    join(output, "result.json"),
+    JSON.stringify(
+      {
+        passed: true,
+        checks: [
+          "authorized guest selection",
+          "light/dark overlay",
+          "source conversation draft with image and context",
+          "extension management dialog",
+        ],
+        errors,
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(
+    "PASS: host guest annotation editor, theme overlays, draft/image/context staging and extension management dialog",
+  );
+} catch (error) {
+  await writeFile(join(output, "failure.log"), logs + "\n" + error.stack);
+  for (const page of app?.windows() ?? [])
+    await page
+      .screenshot({ path: join(output, "failure.png") })
+      .catch(() => {});
+  throw error;
+} finally {
+  await app?.close();
+  await renderer?.close();
+  await new Promise((done) => server.close(done));
+}

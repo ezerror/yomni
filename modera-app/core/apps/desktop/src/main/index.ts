@@ -914,7 +914,7 @@ app.whenReady().then(async () => {
   );
   registerTerminal(terminals);
   registerDocumentProtocol(plugins, surfaces);
-  webPages = registerWebPreview(surfaces);
+  webPages = registerWebPreview(surfaces, attachments);
   plugins.webPages = (owner, command, context) =>
     webPages.execute(owner, command, context);
   plugins.panels = (owner, id, resource, context, close) =>

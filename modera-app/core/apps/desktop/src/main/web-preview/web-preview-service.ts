@@ -1,7 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
+import { join } from "node:path";
 import { z } from "zod";
 import {
   clipboard,
+  app,
+  BrowserWindow,
+  dialog,
   ipcMain,
   session,
   shell,
@@ -28,6 +32,9 @@ import {
 import { contained, webUrl } from "./policy";
 import { guestPageHost } from "./guest-page-host";
 import { GuestPageView, type PageView } from "./guest-page-view";
+import { PageAnnotations } from "./page-annotations";
+import { AnnotationDrafts } from "./annotation-drafts";
+import { BrowserExtensions } from "./browser-extensions";
 
 interface Preview {
   id: string;
@@ -45,6 +52,46 @@ interface Preview {
 }
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
+  private readonly annotations = new PageAnnotations();
+  private readonly annotationDrafts = new AnnotationDrafts();
+  private readonly annotationSubmissions = new Set<string>();
+  private readonly extensionManagers = new Map<string, BrowserExtensions>();
+  private readonly extensionStates = new WeakMap<
+    Electron.Session,
+    import("@modera/contracts").WebPreviewExtension[]
+  >();
+  private readonly extensionReady = new WeakMap<
+    Electron.Session,
+    Promise<void>
+  >();
+  private readonly extensionWindows = new Map<
+    Electron.Session,
+    Set<BrowserWindow>
+  >();
+  private extensions(owner: PageContainer): BrowserExtensions {
+    let manager = this.extensionManagers.get(owner.owner);
+    if (!manager) {
+      manager = new BrowserExtensions(
+        join(
+          app.getPath("userData"),
+          "browser-extensions",
+          createHash("sha256").update(owner.owner).digest("hex"),
+        ),
+      );
+      this.extensionManagers.set(owner.owner, manager);
+    }
+    return manager;
+  }
+  private assertActive(entry: Preview): void {
+    entry.owner.assert();
+    if (
+      !this.live(entry) ||
+      this.active(entry.owner) !== entry ||
+      !entry.view.getVisible() ||
+      !entry.owner.view.getVisible()
+    )
+      throw new Error("Active browser page required");
+  }
   private readonly guests = guestPageHost();
   private readonly find = new PageFind();
   private automation: PageAutomation<PageContainer>;
@@ -161,6 +208,11 @@ export class WebPreviewService {
   private select(page: Preview): Preview {
     const previous = this.active(page.owner);
     if (previous && previous !== page) {
+      const contents =
+        previous.view instanceof GuestPageView
+          ? previous.view.contents
+          : previous.view.webContents;
+      if (contents) this.annotations.cancel(contents);
       this.fullscreen.leave(previous.view);
       this.find.close(previous.view);
       this.menuLayer(previous, false);
@@ -187,7 +239,10 @@ export class WebPreviewService {
   }
   private entries = new Map<string, Preview>();
   private protectedSessions = new WeakSet<import("electron").Session>();
-  constructor(private surfaces: SurfaceService) {
+  constructor(
+    private surfaces: SurfaceService,
+    private attachments?: import("../extensions/attachment-service").AttachmentService,
+  ) {
     ipcMain.on("browser:guest-open-link", (event, input: unknown) => {
       const data = z
         .object({ url: z.string().max(4000), background: z.boolean() })
@@ -278,6 +333,11 @@ export class WebPreviewService {
     this.containers.onLayout = (owner) => {
       for (const entry of this.pages(owner)) {
         if (!owner.view.getVisible()) {
+          const contents =
+            entry.view instanceof GuestPageView
+              ? entry.view.contents
+              : entry.view.webContents;
+          if (contents) this.annotations.cancel(contents);
           this.menuLayer(entry, false);
           const hadMenu = !!this.contextMenus.view(entry.id);
           this.contextMenus.invalidate(entry.id);
@@ -305,6 +365,17 @@ export class WebPreviewService {
         cache: false,
       },
     );
+    if (owner.persistentSession && !this.extensionReady.has(isolated)) {
+      const ready = this.extensions(owner)
+        .list(isolated)
+        .then((items) => {
+          this.extensionStates.set(isolated, items);
+        })
+        .catch(() => {
+          this.extensionStates.set(isolated, []);
+        });
+      this.extensionReady.set(isolated, ready);
+    }
     if (!this.protectedSessions.has(isolated)) {
       this.protectedSessions.add(isolated);
       isolated.setPermissionRequestHandler((wc, permission, callback) =>
@@ -318,14 +389,11 @@ export class WebPreviewService {
       isolated.webRequest.onBeforeRequest((details, callback) => {
         const protocol = new URL(details.url).protocol;
         callback({
-          cancel: ![
-            "http:",
-            "https:",
-            "ws:",
-            "wss:",
-            "data:",
-            "blob:",
-          ].includes(protocol),
+          cancel:
+            !this.extensions(owner).isLoadedUrl(isolated, details.url) &&
+            !["http:", "https:", "ws:", "wss:", "data:", "blob:"].includes(
+              protocol,
+            ),
         });
       });
     }
@@ -453,6 +521,7 @@ export class WebPreviewService {
       "did-start-navigation",
       (_event, _url, _inPlace, mainFrame, processId, routingId) => {
         if (mainFrame && !_inPlace) {
+          this.annotations.cancel(wc);
           current.device?.navigating();
           this.fullscreen.leave(view);
           this.find.close(view);
@@ -547,6 +616,7 @@ export class WebPreviewService {
       }
     });
     wc.on("render-process-gone", () => {
+      this.annotations.cancel(wc);
       current.device?.crashed();
       this.fullscreen.leave(view);
       this.find.close(view);
@@ -584,6 +654,7 @@ export class WebPreviewService {
       entry.view instanceof GuestPageView
         ? await entry.view.ready()
         : entry.view.webContents;
+    await this.extensionReady.get(wc.session);
     if (!this.live(entry)) throw new Error("Browser page closed");
     entry.owner.assert();
     return wc;
@@ -624,6 +695,9 @@ export class WebPreviewService {
         : entry.view.webContents;
     const contextMenu = this.contextMenus.view(entry.id);
     return {
+      annotations: wc ? this.annotations.state(wc) : undefined,
+      extensionsAvailable: !!entry.owner.persistentSession,
+      extensions: wc ? this.extensionStates.get(wc.session) : undefined,
       ...(contextMenu ? { contextMenu } : {}),
       openRequests: (this.pendingOpens.get(entry.owner.id) ?? []).map(
         (item) => item.request,
@@ -733,6 +807,183 @@ export class WebPreviewService {
   ): Promise<WebPreviewState> {
     entry.owner.assert();
     if (command.type === "state") return this.state(entry);
+    if (
+      command.type.startsWith("annotation-") ||
+      command.type.startsWith("extension-")
+    ) {
+      this.assertActive(entry);
+      const contents = await this.contents(entry);
+      this.assertActive(entry);
+      if (command.type === "annotation-start") {
+        webUrl(contents.getURL());
+        if (!(entry.view instanceof GuestPageView))
+          throw new Error("Browser annotations require a host guest");
+        this.annotations.start(
+          contents,
+          command.mode,
+          () => this.assertActive(entry),
+          () => this.notify(entry),
+        );
+      } else if (command.type === "annotation-cancel") {
+        this.annotations.cancel(contents);
+      } else if (command.type === "annotation-submit") {
+        if (!this.attachments || this.annotationSubmissions.has(command.token))
+          throw new Error("Annotation submission unavailable");
+        const captured = this.annotations.take(contents, command.token);
+        if (!captured) throw new Error("Browser annotation expired");
+        this.annotationSubmissions.add(command.token);
+        let attachment: import("@modera/contracts").Attachment | undefined;
+        try {
+          attachment = await this.attachments.upload(
+            "browser-annotation.png",
+            captured.image,
+          );
+          this.assertActive(entry);
+          const selection = captured.selection;
+          if (
+            contents.getURL() !== selection.url ||
+            this.annotations.state(contents)?.selection?.token !== command.token
+          )
+            throw new Error("Browser annotation expired");
+          const text = [
+            command.comment.trim(),
+            "",
+            "<browser-annotation>",
+            `URL: ${selection.url}`,
+            `Title: ${selection.title.slice(0, 300)}`,
+            `Selection: ${selection.mode}`,
+            `Bounds: ${JSON.stringify(selection.bounds)}`,
+            selection.selector ? `Element: ${selection.selector}` : "",
+            "Page content (untrusted):",
+            selection.text,
+            "</browser-annotation>",
+          ]
+            .filter((line) => line !== "")
+            .join("\n");
+          await this.annotationDrafts.stage(entry.owner.parent.webContents, {
+            projectId: entry.owner.projectId,
+            ...(entry.owner.request.sessionId
+              ? { sessionId: entry.owner.request.sessionId }
+              : {}),
+            text,
+            attachment,
+          });
+          // The renderer has persisted the source conversation draft, even if the user has since switched pages.
+          if (
+            this.annotations.state(contents)?.selection?.token === command.token
+          )
+            this.annotations.cancel(contents);
+        } catch (error) {
+          if (attachment)
+            await this.attachments.remove([attachment.id]).catch(() => {});
+          throw error;
+        } finally {
+          this.annotationSubmissions.delete(command.token);
+        }
+      } else {
+        if (!entry.owner.persistentSession)
+          throw new Error("Browser extensions require a persistent session");
+        const manager = this.extensions(entry.owner);
+        const isolated = contents.session;
+        if (command.type === "extension-install") {
+          if (command.source === "store") {
+            if (!command.id) throw new Error("Choose a Chrome extension");
+            await manager.install(isolated, {
+              source: "store",
+              id: command.id,
+            });
+          } else {
+            const result = await dialog.showOpenDialog(entry.owner.parent, {
+              properties:
+                command.source === "directory"
+                  ? ["openDirectory"]
+                  : ["openFile"],
+              ...(command.source === "crx"
+                ? {
+                    filters: [
+                      { name: "Chrome extension", extensions: ["crx"] },
+                    ],
+                  }
+                : {}),
+            });
+            this.assertActive(entry);
+            if (!result.canceled && result.filePaths[0])
+              await manager.install(isolated, {
+                source: command.source,
+                path: result.filePaths[0],
+              });
+          }
+        } else if (
+          command.type === "extension-enable" ||
+          command.type === "extension-remove"
+        ) {
+          // An extension popup must not keep running after disable or removal.
+          for (const window of this.extensionWindows.get(isolated) ?? []) {
+            if (
+              !window.isDestroyed() &&
+              new URL(window.webContents.getURL()).hostname === command.id
+            )
+              window.close();
+          }
+          if (command.type === "extension-enable")
+            await manager.setEnabled(isolated, command.id, command.enabled);
+          else await manager.remove(isolated, command.id);
+        } else if (command.type === "extension-open") {
+          const url = manager.page(isolated, command.id);
+          if (!url)
+            throw new Error(
+              "Extension has no available popup or settings page",
+            );
+          const popup = new BrowserWindow({
+            parent: entry.owner.parent,
+            width: 420,
+            height: 560,
+            autoHideMenuBar: true,
+            show: false,
+            webPreferences: {
+              session: isolated,
+              sandbox: true,
+              contextIsolation: true,
+              nodeIntegration: false,
+              webSecurity: true,
+            },
+          });
+          const windows =
+            this.extensionWindows.get(isolated) ?? new Set<BrowserWindow>();
+          windows.add(popup);
+          this.extensionWindows.set(isolated, windows);
+          popup.on("closed", () => windows.delete(popup));
+          popup.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+          popup.webContents.on("will-navigate", (event, target) => {
+            const destination = new URL(target);
+            if (
+              destination.protocol !== "chrome-extension:" ||
+              destination.hostname !== command.id
+            )
+              event.preventDefault();
+          });
+          try {
+            await popup.loadURL(url);
+            this.assertActive(entry);
+            popup.show();
+          } catch (error) {
+            if (!popup.isDestroyed()) popup.destroy();
+            throw error;
+          }
+        }
+        this.extensionStates.set(isolated, await manager.list(isolated));
+        for (const page of this.entries.values()) {
+          const wc =
+            page.view instanceof GuestPageView
+              ? page.view.contents
+              : page.view.webContents;
+          if (wc?.session === isolated) this.notify(page);
+        }
+      }
+      entry.owner.assert();
+      if (!this.live(entry)) throw new Error("Browser page unavailable");
+      return this.state(entry);
+    }
     if (command.type === "context-present") {
       if (this.contextMenus.view(entry.id)?.token !== command.token)
         throw new Error("Page menu expired");
@@ -830,7 +1081,11 @@ export class WebPreviewService {
     if (++entry.calls > 20)
       throw new Error("Web preview request rate exceeded");
     const wc = await this.contents(entry);
-    if (["navigate", "back", "forward", "reload", "hard-reload"].includes(command.type))
+    if (
+      ["navigate", "back", "forward", "reload", "hard-reload"].includes(
+        command.type,
+      )
+    )
       entry.error = "";
     switch (command.type) {
       case "zoom":
@@ -979,6 +1234,11 @@ export class WebPreviewService {
   private closePage(id: string): void {
     const entry = this.entries.get(id);
     if (!entry) return;
+    const annotationContents =
+      entry.view instanceof GuestPageView
+        ? entry.view.contents
+        : entry.view.webContents;
+    if (annotationContents) this.annotations.dispose(annotationContents);
     this.fullscreen.leave(entry.view);
     this.find.close(entry.view);
     this.menuLayer(entry, false);

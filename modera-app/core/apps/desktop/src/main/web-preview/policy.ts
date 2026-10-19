@@ -13,6 +13,47 @@ export function webUrl(value: string): string {
 }
 export const commandSchema = z.discriminatedUnion("type", [
   z
+    .object({
+      type: z.literal("annotation-start"),
+      mode: z.enum(["element", "region"]),
+    })
+    .strict(),
+  z.object({ type: z.literal("annotation-cancel") }).strict(),
+  z
+    .object({
+      type: z.literal("annotation-submit"),
+      token: z.string().uuid(),
+      comment: z.string().trim().min(1).max(12000),
+    })
+    .strict(),
+  z.object({ type: z.literal("extension-list") }).strict(),
+  z
+    .object({
+      type: z.literal("extension-install"),
+      source: z.enum(["directory", "crx", "store"]),
+      id: z.string().max(4000).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("extension-enable"),
+      id: z.string().regex(/^[a-p]{32}$/),
+      enabled: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("extension-remove"),
+      id: z.string().regex(/^[a-p]{32}$/),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("extension-open"),
+      id: z.string().regex(/^[a-p]{32}$/),
+    })
+    .strict(),
+  z
     .object({ type: z.literal("context-present"), token: z.string().uuid() })
     .strict(),
   z

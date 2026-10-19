@@ -1,4 +1,5 @@
 import { useWorkspaceAccount } from "../features/accounts/AccountGate";
+import { useBrowserAnnotations } from "./use-browser-annotations";
 import {
   useConversationReadTracking,
   useConversationUnread,
@@ -58,6 +59,7 @@ import { SettingsContainer } from "../features/settings/SettingsContainer";
 import { useSettingsPresentation } from "./settings-presentation";
 
 export function App(): React.JSX.Element {
+  useBrowserAnnotations();
   const projects = useProjects();
   const account = useWorkspaceAccount();
   const navigationKey = `modera:workspace-scope:${account}`;

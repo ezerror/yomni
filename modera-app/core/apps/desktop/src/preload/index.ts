@@ -193,6 +193,21 @@ const api: DesktopApi = {
     },
   },
   composer: {
+    onBrowserAnnotation: (listener) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        value: import("@modera/contracts").BrowserAnnotationDraft,
+      ) => listener(value);
+      ipcRenderer.on("composer:browser-annotation", handler);
+      return () =>
+        ipcRenderer.removeListener("composer:browser-annotation", handler);
+    },
+    completeBrowserAnnotation: (requestId, accepted) =>
+      ipcRenderer.invoke(
+        "composer:browser-annotation-result",
+        requestId,
+        accepted,
+      ),
     onFileAttachment: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

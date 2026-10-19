@@ -21,8 +21,8 @@
       "sha256": "acbfcee231efcb409bca00b0bf5ca607dd693d143be79dec2e088a94ea31c275",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-browser.git",
-        "commit": "81dad901a2b2c387c12391863c5404ff97330c6b",
-        "dirty": true
+        "commit": "52a609a5ef74b3fc5f997f45506098167e580ca6",
+        "dirty": false
       }
     },
     {

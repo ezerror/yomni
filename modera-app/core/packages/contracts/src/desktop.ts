@@ -45,6 +45,13 @@ export interface DesktopApi {
   };
   readonly notifications: import("./notifications").NotificationsDesktopApi;
   readonly composer: {
+    onBrowserAnnotation(
+      listener: (value: import("./web-preview").BrowserAnnotationDraft) => void,
+    ): () => void;
+    completeBrowserAnnotation(
+      requestId: string,
+      accepted: boolean,
+    ): Promise<void>;
     onFileAttachment(
       listener: (value: {
         projectId: string;

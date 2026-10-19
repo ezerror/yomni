@@ -1,4 +1,7 @@
 import { ipcRenderer } from "electron";
+import { installBrowserAnnotations } from "./browser-annotations";
+
+installBrowserAnnotations();
 
 // Electron webview target=_blank clicks do not consistently reach windowOpenHandler.
 // Relay trusted user link activations only; remote documents get no host API.

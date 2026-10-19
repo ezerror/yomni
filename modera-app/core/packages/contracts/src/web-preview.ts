@@ -37,6 +37,14 @@ export interface WebPreviewTab {
   favicon?: string;
 }
 export interface WebPreviewState {
+  annotations?:
+    | {
+        selecting?: "element" | "region";
+        selection?: WebPreviewAnnotation;
+      }
+    | undefined;
+  extensions?: WebPreviewExtension[] | undefined;
+  extensionsAvailable?: boolean;
   contextMenu?: WebPreviewContextMenu;
   openRequests?: WebPreviewOpenRequest[];
   /** Present only in the response that consumes a queued new-tab request. */
@@ -52,7 +60,46 @@ export interface WebPreviewState {
   canGoForward: boolean;
   error: string;
 }
+export interface WebPreviewAnnotation {
+  token: string;
+  mode: "element" | "region";
+  url: string;
+  title: string;
+  text: string;
+  selector?: string;
+  bounds: { x: number; y: number; width: number; height: number };
+  screenshot: string;
+}
+export interface WebPreviewExtension {
+  id: string;
+  name: string;
+  version: string;
+  enabled: boolean;
+  loaded?: boolean;
+  description?: string;
+  permissions: string[];
+  warning?: string;
+}
+/** Host-captured browser context staged into the source conversation's draft. */
+export interface BrowserAnnotationDraft {
+  requestId: string;
+  projectId: string;
+  sessionId?: string;
+  text: string;
+  attachment: import("./session").Attachment;
+}
 export type WebPreviewCommand =
+  | { type: "annotation-start"; mode: "element" | "region" }
+  | { type: "annotation-cancel" }
+  | { type: "annotation-submit"; token: string; comment: string }
+  | { type: "extension-list" }
+  | {
+      type: "extension-install";
+      source: "directory" | "crx" | "store";
+      id?: string | undefined;
+    }
+  | { type: "extension-enable"; id: string; enabled: boolean }
+  | { type: "extension-remove" | "extension-open"; id: string }
   | { type: "context-present"; token: string }
   | { type: "context-action"; token: string; action: WebPreviewContextAction }
   | { type: "context-dismiss"; token: string }
