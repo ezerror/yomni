@@ -23,6 +23,7 @@ import {
   PanelDockSurface,
   PanelDockTab,
   PanelDockToolbar,
+  Tooltip,
 } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
@@ -218,14 +219,6 @@ export function Pane({
           ))}
         </div>
         <PanelDockToolbar>
-          {region === "right" && panels.layout.regions.bottom && (
-            <PanelDockAction
-              aria-label={zh ? "切换底部面板" : "Toggle bottom panel"}
-              onClick={() => panels.toggleRegion("bottom")}
-            >
-              <PanelBottom size={16} />
-            </PanelDockAction>
-          )}
           {region === "bottom" && (
             <PanelDockAction
               aria-label={zh ? "切换右侧面板" : "Toggle right panel"}
@@ -252,6 +245,25 @@ export function Pane({
           >
             {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </PanelDockAction>
+          {region === "right" && (
+            <Tooltip
+              content={zh ? "切换底栏" : "Toggle terminal drawer"}
+              side="bottom"
+            >
+              <PanelDockAction
+                aria-label={zh ? "切换底栏" : "Toggle terminal drawer"}
+                aria-pressed={
+                  panels.layout.visible.bottom &&
+                  panels.layout.expandedRegion !== "right"
+                }
+                onClick={() =>
+                  window.dispatchEvent(new Event("modera:toggle-bottom-panel"))
+                }
+              >
+                <PanelBottom size={16} />
+              </PanelDockAction>
+            </Tooltip>
+          )}
           <PanelDockAction
             aria-label={zh ? "收起面板" : "Hide panel"}
             onClick={() => panels.toggleRegion(region)}
