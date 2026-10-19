@@ -1,15 +1,15 @@
 :root {
   color-scheme: light dark;
-  --bg: #fff;
-  --surface: #f7f8fa;
-  --surface2: #eef1f5;
-  --text: #1f2530;
-  --muted: #727986;
-  --border: #dfe3e8;
-  --hover: #e9edf2;
-  --selected: color-mix(in srgb, var(--accent, #3978f6) 14%, transparent);
-  --accent-fg: var(--accent, #3978f6);
-  --danger: #c53b48;
+  --bg: var(--mu-page, light-dark(#fff, #17191d));
+  --surface: var(--mu-card, light-dark(#f7f8fa, #1d1f24));
+  --surface2: var(--mu-soft, color-mix(in srgb, var(--text) 7%, transparent));
+  --text: var(--mu-ink, light-dark(#1f2530, #ecedf0));
+  --muted: var(--mu-muted, light-dark(#727986, #9297a0));
+  --border: var(--mu-line, light-dark(#dfe3e8, #35383e));
+  --hover: var(--mu-soft, color-mix(in srgb, var(--text) 7%, transparent));
+  --selected: color-mix(in srgb, var(--accent-fg) 14%, transparent);
+  --accent-fg: var(--mu-accent, var(--accent, #3978f6));
+  --danger: light-dark(#c53b48, #ff8594);
 }
 * {
   box-sizing: border-box;
@@ -1391,7 +1391,7 @@ nav {
   color: var(--danger);
 }
 .conflict-actions .conflict-accept {
-  color: var(--mu-success, #15803d);
+  color: light-dark(#15803d, #76d79a);
 }
 
 .file-context-menu .mu-menu-panel {

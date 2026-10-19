@@ -12,9 +12,13 @@ export default function FileManagerPanel(
 ) {
   const theme = props.snapshot.theme;
   const colors = theme?.colors;
-  const variables = colors
-    ? `:host { --bg:${colors.page}; --surface:${colors.card}; --text:${colors.ink}; --muted:${colors.muted}; --border:${colors.line}; --accent:${theme?.accent}; }`
-    : "";
+  const palette = (
+    ["page", "card", "control", "ink", "muted", "line", "soft"] as const
+  )
+    .filter((key) => colors?.[key])
+    .map((key) => `--mu-${key}:${colors![key]};`)
+    .join("");
+  const variables = `:host { color-scheme:${theme?.mode ?? "light"}; ${palette} ${theme?.accent ? `--mu-accent:${theme.accent};` : ""} }`;
   return (
     <>
       <style>
