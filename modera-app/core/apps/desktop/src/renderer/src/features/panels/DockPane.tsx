@@ -228,6 +228,8 @@ export function Pane({
             </PanelDockAction>
           )}
           <PanelDockAction
+            className="panel-expand-action"
+            disabled={!tabs.some((tab) => tab.key === active)}
             aria-label={
               expanded
                 ? zh

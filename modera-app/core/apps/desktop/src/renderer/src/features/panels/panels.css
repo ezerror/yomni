@@ -100,6 +100,12 @@
 .panel-pane .mu-panel-dock-toolbar {
   flex: none;
 }
+.panel-expand-action:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+  color: var(--mu-muted);
+}
 .panel-region-resize {
   flex: 0 0 8px;
 }
