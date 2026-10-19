@@ -12,6 +12,8 @@ export type FileData = {
   textPage?: { offset: number; nextOffset: number; eof: boolean };
 };
 export type FileTab = {
+  conflict?: { disk: FileData };
+  editorRevision?: number;
   externalChange?: "modified" | "deleted";
   scroll?: {
     edit?: { top: number; left: number };
@@ -32,7 +34,9 @@ export type FileTab = {
 export type TabsState = { selected?: string; tabs: FileTab[] };
 export const initialTabs: TabsState = { tabs: [] };
 export const isDirty = (tab: FileTab) =>
-  tab.content !== tab.saved || tab.restore?.draft !== undefined;
+  !!tab.conflict ||
+  tab.content !== tab.saved ||
+  tab.restore?.draft !== undefined;
 export function openTab(
   state: TabsState,
   file: FileData,
@@ -90,6 +94,7 @@ export function savedTab(
   return updateTab(state, path, (t) => ({
     ...t,
     saved: submitted,
+    conflict: undefined,
     externalChange: undefined,
     file: {
       ...t.file,
@@ -111,7 +116,19 @@ export function moveTabs(
     !affected(t.file.path)
       ? [t]
       : target
-        ? [{ ...t, file: { ...t.file, path: rename(t.file.path) } }]
+        ? [
+            {
+              ...t,
+              file: { ...t.file, path: rename(t.file.path) },
+              ...(t.conflict
+                ? {
+                    conflict: {
+                      disk: { ...t.conflict.disk, path: rename(t.file.path) },
+                    },
+                  }
+                : {}),
+            },
+          ]
         : [],
   );
   return {

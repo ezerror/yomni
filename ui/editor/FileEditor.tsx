@@ -21,12 +21,6 @@ const languageAliases: Record<
   less: "css",
 };
 
-const createEditor: EditorFactory<undefined, undefined> = (
-  type,
-  options,
-  key,
-) => new Editor(type, options, key);
-
 /** Drafts stay in the plugin; saving and version checks remain command-owned. */
 export const FileEditor = React.memo(function FileEditor({
   file,
@@ -34,15 +28,36 @@ export const FileEditor = React.memo(function FileEditor({
   onChange,
   dark,
   readOnly = false,
+  autoFocus = false,
 }: {
   file: { path: string; version: string };
   value: string;
   onChange(value: string): void;
   dark: boolean;
   readOnly?: boolean;
+  autoFocus?: boolean;
 }) {
   const latest = useRef(onChange);
   latest.current = onChange;
+  const focusPending = useRef(autoFocus);
+  const createEditor = useMemo<EditorFactory<undefined, undefined>>(
+    () => (type, options, key) =>
+      new Editor(
+        type,
+        {
+          ...options,
+          onAttach(editor, instance) {
+            options.onAttach?.(editor, instance);
+            if (focusPending.current) {
+              focusPending.current = false;
+              editor.focus({ preventScroll: true });
+            }
+          },
+        },
+        key,
+      ),
+    [],
+  );
   // Do not feed editor change events back into its live document. A new disk
   // version is an explicit commit/reload boundary, just as in the old editor.
   const source = useMemo(() => {

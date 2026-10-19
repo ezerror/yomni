@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { PluginFrontendApi } from "@pal/contracts";
-import { isDirty, updateTab, type FileData } from "./file-tabs";
+import { updateTab, type FileData } from "./file-tabs";
+import { applyDiskSnapshot } from "./file-conflict";
 import type { useFileTabs } from "./use-file-tabs";
 
 type Entry = {
@@ -185,6 +186,7 @@ export function useLiveFiles(options: Options) {
                 latest.current.tabs.update((state) =>
                   updateTab(state, version.path, (tab) => ({
                     ...tab,
+                    conflict: undefined,
                     externalChange: "deleted",
                   })),
                 );
@@ -195,6 +197,7 @@ export function useLiveFiles(options: Options) {
                 latest.current.tabs.update((state) =>
                   updateTab(state, version.path, (tab) => ({
                     ...tab,
+                    conflict: undefined,
                     externalChange: undefined,
                   })),
                 );
@@ -202,18 +205,10 @@ export function useLiveFiles(options: Options) {
             }
             if (
               previous === version.stamp &&
-              before.externalChange !== "deleted"
+              before.externalChange !== "deleted" &&
+              (before.externalChange !== "modified" || !!before.conflict)
             )
               continue;
-            if (isDirty(before) && !before.file.version.startsWith("{")) {
-              latest.current.tabs.update((state) =>
-                updateTab(state, version.path, (tab) => ({
-                  ...tab,
-                  externalChange: "modified",
-                })),
-              );
-              continue;
-            }
             try {
               const read = await execute<{
                 result?: FileData & { type: string };
@@ -223,25 +218,7 @@ export function useLiveFiles(options: Options) {
               latest.current.tabs.update((state) =>
                 updateTab(state, version.path, (tab) => {
                   if (tab.file !== before.file) return tab;
-                  if (isDirty(tab))
-                    return {
-                      ...tab,
-                      externalChange:
-                        file.version !== tab.file.version
-                          ? "modified"
-                          : undefined,
-                    };
-                  return file.version === tab.file.version
-                    ? tab.externalChange
-                      ? { ...tab, externalChange: undefined }
-                      : tab
-                    : {
-                        ...tab,
-                        file,
-                        content: file.content,
-                        saved: file.content,
-                        externalChange: undefined,
-                      };
+                  return applyDiskSnapshot(tab, file);
                 }),
               );
             } catch (error) {

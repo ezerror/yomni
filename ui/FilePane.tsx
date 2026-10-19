@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { FileEditor } from "./editor/FileEditor";
+import { ConflictReview } from "./editor/ConflictReview";
+import type { ConflictAction } from "./state/file-conflict";
 import { MediaPreview } from "./MediaPreview";
 import { PagedTextPreview } from "./PagedTextPreview";
 import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
@@ -14,7 +16,13 @@ export const FilePane = React.memo(function FilePane({
   update,
   onOpenLink,
   loadPage,
+  locale,
+  busy,
+  onResolveConflict,
 }: {
+  locale: string;
+  busy: boolean;
+  onResolveConflict(path: string, action: ConflictAction): void;
   loadPage(path: string, offset: number, version: string): Promise<FileData>;
   onOpenLink(path: string, href: string): void;
   tab: FileTab;
@@ -77,7 +85,16 @@ export const FilePane = React.memo(function FilePane({
       role="tabpanel"
       aria-label={tab.file.path}
     >
-      {tab.file.previewKind === "image" ? (
+      {tab.conflict ? (
+        <ConflictReview
+          tab={tab}
+          dark={dark}
+          locale={locale}
+          busy={busy}
+          visible={visible}
+          onResolve={(action) => onResolveConflict(tab.file.path, action)}
+        />
+      ) : tab.file.previewKind === "image" ? (
         <figure className="file-image-preview">
           <img
             src={tab.file.source}
@@ -118,11 +135,13 @@ export const FilePane = React.memo(function FilePane({
         <>
           <div className="file-editor-pane" hidden={tab.preview}>
             <FileEditor
+              key={tab.editorRevision ?? 0}
+              autoFocus={!!tab.editorRevision && visible}
               file={tab.file}
               value={tab.content}
               onChange={onChange}
               dark={dark}
-              readOnly={tab.file.external}
+              readOnly={tab.file.external || tab.file.readOnly}
             />
           </div>
           {tab.preview && /\.html?$/i.test(tab.file.path) ? (

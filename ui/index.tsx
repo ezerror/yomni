@@ -1,5 +1,11 @@
 import { useDefaultAppIcon } from "./state/use-default-app-icon";
-import { saveErrorText } from "./state/save-error";
+import { isSaveConflict, saveErrorText } from "./state/save-error";
+import {
+  applyDiskSnapshot,
+  resolveConflict,
+  type ConflictAction,
+} from "./state/file-conflict";
+import { conflictText } from "./state/conflict-messages";
 import { useLiveFiles } from "./state/use-live-files";
 import { restoredFiles, useWorkspaceFiles } from "./state/workspace-files";
 import type { PanelWorkspaceApi } from "@pal/contracts";
@@ -395,6 +401,12 @@ export default function App({
             ?.file
         : undefined;
     if (!activeBinding.current) return;
+    if (
+      id === "save" &&
+      tabs.current.current.tabs.find((t) => t.file.path === value.path)
+        ?.conflict
+    )
+      return false;
     if (id === "read") {
       const existing = tabs.current.current.tabs.find(
         (t) => t.file.path === value.path,
@@ -474,6 +486,31 @@ export default function App({
       if (activeBinding.current && revision === bindingRevision.current) {
         if (id === "save") {
           console.error("File save failed", e);
+          if (savingFile && isSaveConflict(e)) {
+            try {
+              const response = await api.commands.execute<{ result?: Result }>(
+                "pal.file-manager.read",
+                { path: value.path },
+              );
+              const disk = response.result;
+              if (
+                activeBinding.current &&
+                revision === bindingRevision.current &&
+                disk?.type === "file"
+              )
+                tabs.update((state) =>
+                  updateTab(state, String(value.path), (tab) =>
+                    tab.file === savingFile
+                      ? applyDiskSnapshot(tab, disk)
+                      : tab,
+                  ),
+                );
+            } catch (readError) {
+              console.error("Conflict snapshot unavailable", readError);
+            }
+          }
+          if (!activeBinding.current || revision !== bindingRevision.current)
+            return false;
           void api.toast
             .show({ text: saveErrorText(e, snapshot.locale), level: "error" })
             .catch(() => {});
@@ -482,6 +519,87 @@ export default function App({
       return false;
     } finally {
       if (id !== "read" && revision === bindingRevision.current) {
+        --operations.current;
+        setBusy(operations.current > 0);
+      }
+    }
+  };
+  const resolvingConflict = useRef(false);
+  const resolveFileConflict = async (path: string, action: ConflictAction) => {
+    if (
+      !activeBinding.current ||
+      resolvingConflict.current ||
+      operations.current > 0
+    )
+      return;
+    const before = tabs.current.current.tabs.find(
+      (tab) => tab.file.path === path,
+    );
+    if (!before?.conflict || before.file.readOnly || before.file.external)
+      return;
+    const revision = bindingRevision.current;
+    resolvingConflict.current = true;
+    ++operations.current;
+    setBusy(true);
+    try {
+      const response = await api.commands.execute<{ result?: Result }>(
+        "pal.file-manager.read",
+        { path },
+      );
+      if (!activeBinding.current || revision !== bindingRevision.current)
+        return;
+      const disk = response.result;
+      if (disk?.type !== "file")
+        throw new Error("Conflict snapshot unavailable");
+      const current = tabs.current.current.tabs.find(
+        (tab) => tab.file.path === path,
+      );
+      if (
+        !current ||
+        current.file !== before.file ||
+        current.conflict !== before.conflict ||
+        current.content !== before.content
+      )
+        return;
+      if (
+        disk.version !== before.conflict.disk.version ||
+        disk.content !== before.conflict.disk.content ||
+        disk.readOnly ||
+        disk.previewKind ||
+        disk.textPage
+      ) {
+        tabs.update((state) =>
+          updateTab(state, path, (tab) => applyDiskSnapshot(tab, disk)),
+        );
+        void api.toast
+          .show({
+            text: conflictText(snapshot.locale, "conflict.updated"),
+            level: "info",
+          })
+          .catch(() => {});
+        return;
+      }
+      const resolved = resolveConflict(before, action);
+      tabs.update((state) => updateTab(state, path, () => resolved));
+      if (action !== "edit" && resolved.content !== resolved.saved)
+        await run("save", {
+          path,
+          content: resolved.content,
+          version: resolved.file.version,
+        });
+    } catch (error) {
+      if (!activeBinding.current || revision !== bindingRevision.current)
+        return;
+      console.error("Conflict resolution failed", error);
+      void api.toast
+        .show({
+          text: conflictText(snapshot.locale, "conflict.failed"),
+          level: "error",
+        })
+        .catch(() => {});
+    } finally {
+      resolvingConflict.current = false;
+      if (revision === bindingRevision.current) {
         --operations.current;
         setBusy(operations.current > 0);
       }
@@ -936,26 +1054,35 @@ export default function App({
               )}
             </div>
           )}
-          {file && !file.readOnly && isMarkdown(file.path) && (
-            <div className="segmented">
-              <button
-                className={!preview ? "selected" : ""}
-                onClick={() => setPreview(false)}
-              >
-                <Code2 />
-                {zh ? "编辑" : "Edit"}
-              </button>
-              <button
-                className={preview ? "selected" : ""}
-                onClick={() => setPreview(true)}
-              >
-                {zh ? "预览" : "Preview"}
-              </button>
-            </div>
-          )}
+          {file &&
+            !file.readOnly &&
+            !selectedTab?.conflict &&
+            isMarkdown(file.path) && (
+              <div className="segmented">
+                <button
+                  className={!preview ? "selected" : ""}
+                  onClick={() => setPreview(false)}
+                >
+                  <Code2 />
+                  {zh ? "编辑" : "Edit"}
+                </button>
+                <button
+                  className={preview ? "selected" : ""}
+                  onClick={() => setPreview(true)}
+                >
+                  {zh ? "预览" : "Preview"}
+                </button>
+              </div>
+            )}
           <button
             className="save"
-            disabled={!dirty || busy || file?.external || file?.readOnly}
+            disabled={
+              !dirty ||
+              busy ||
+              !!selectedTab?.conflict ||
+              file?.external ||
+              file?.readOnly
+            }
             onClick={() =>
               file &&
               run("save", { path: file.path, content, version: file.version })
@@ -1187,7 +1314,7 @@ export default function App({
           className="workspace"
           style={{ order: treeSide === "left" ? 2 : 0 }}
         >
-          {selectedTab?.externalChange && (
+          {selectedTab?.externalChange && !selectedTab.conflict && (
             <p className="external-file-notice" role="status">
               {selectedTab.externalChange === "deleted"
                 ? zh
@@ -1217,6 +1344,9 @@ export default function App({
                   visible={tab.file.path === file?.path}
                   dark={snapshot?.theme?.mode === "dark"}
                   update={tabs.update}
+                  locale={snapshot.locale}
+                  busy={busy}
+                  onResolveConflict={resolveFileConflict}
                   onOpenLink={openLinkedFile}
                   loadPage={async (path, offset, version) => {
                     const data = await api.commands.execute<{

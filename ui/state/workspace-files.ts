@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { PanelWorkspaceApi, PluginFrontendApi } from "@pal/contracts";
 import type { FileTab, TabsState } from "./file-tabs";
+import { applyDiskSnapshot } from "./file-conflict";
 
 type SavedFile = {
   scroll?: FileTab["scroll"];
@@ -93,17 +94,20 @@ export function useWorkspaceFiles(
             return typeof draft.draft === "string" &&
               typeof draft.saved === "string" &&
               typeof draft.version === "string"
-              ? {
-                  file: {
-                    ...file,
-                    version: draft.version,
-                    content: draft.saved,
+              ? applyDiskSnapshot(
+                  {
+                    file: {
+                      ...file,
+                      version: draft.version,
+                      content: draft.saved,
+                    },
+                    content: draft.draft,
+                    saved: draft.saved,
+                    preview: tab.preview,
+                    scroll: tab.scroll,
                   },
-                  content: draft.draft,
-                  saved: draft.saved,
-                  preview: tab.preview,
-                  scroll: tab.scroll,
-                }
+                  file,
+                )
               : {
                   file,
                   content: file.content,

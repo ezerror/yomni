@@ -15,6 +15,11 @@ const messages = {
     failed: "Save failed. Your edits are preserved.",
   },
 };
+export function isSaveConflict(error: unknown) {
+  return /文件已被其他程序修改|version.*(?:mismatch|conflict)|(?:file|content).*(?:changed|conflict)|(?:REMOTE|SSH)_FILE_CONFLICT/i.test(
+    operationErrorDetail(error),
+  );
+}
 export function saveErrorText(error: unknown, locale: string) {
   const text =
     messages[resolveLocale(locale, ["zh", "en"]) as keyof typeof messages];
@@ -26,12 +31,7 @@ export function saveErrorText(error: unknown, locale: string) {
     notice.kind === "timeout"
   )
     return `${text.failed} ${notice.description}`;
-  if (
-    /文件已被其他程序修改|version.*(?:mismatch|conflict)|(?:file|content).*(?:changed|conflict)|REMOTE_FILE_CONFLICT/i.test(
-      detail,
-    )
-  )
-    return text.conflict;
+  if (isSaveConflict(error)) return text.conflict;
   if (/ENOENT|ENOTDIR|no such file|not found|不存在/i.test(detail))
     return text.missing;
   return text.failed;
