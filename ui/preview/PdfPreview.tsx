@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { getDocument, PDFWorker, type PDFDocumentProxy } from "pdfjs-dist";
-import workerSource from "pdfjs-dist/build/pdf.worker.min.mjs?raw";
+import {
+  getDocument,
+  PDFWorker,
+  type PDFDocumentProxy,
+} from "pdfjs-dist/legacy/build/pdf.mjs";
+import workerSource from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw";
 
 function PdfPage({
   document,
