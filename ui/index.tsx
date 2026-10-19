@@ -1,3 +1,4 @@
+import { saveErrorText } from "./state/save-error";
 import { useLiveFiles } from "./state/use-live-files";
 import { restoredFiles, useWorkspaceFiles } from "./state/workspace-files";
 import type { PanelWorkspaceApi } from "@pal/contracts";
@@ -443,6 +444,8 @@ export default function App({
       if (!activeBinding.current || revision !== bindingRevision.current)
         return;
       const result = next.result;
+      if (id === "save" && (result?.type !== "changed" || !result.version))
+        throw new Error("Save acknowledgement missing");
       if (!result) return false;
       if (result.type === "git-status") setGitEntries(result.entries);
       if (result.type === "listing")
@@ -468,17 +471,24 @@ export default function App({
               String(value.content),
             ),
           );
-          void api.toast
-            .show({ text: zh ? "已保存" : "Saved", level: "success" })
-            .catch(() => {});
         } else if (result.removed) {
           tabs.update((s) => moveTabs(s, result.removed!, result.path));
         }
       }
+      if (id === "save")
+        void api.toast
+          .show({ text: zh ? "已保存" : "Saved", level: "success" })
+          .catch(() => {});
       return true;
     } catch (e) {
-      if (activeBinding.current && revision === bindingRevision.current)
-        setMessage(operationErrorDetail(e));
+      if (activeBinding.current && revision === bindingRevision.current) {
+        if (id === "save") {
+          console.error("File save failed", e);
+          void api.toast
+            .show({ text: saveErrorText(e, snapshot.locale), level: "error" })
+            .catch(() => {});
+        } else setMessage(operationErrorDetail(e));
+      }
       return false;
     } finally {
       if (id !== "read" && revision === bindingRevision.current) {
@@ -1189,23 +1199,23 @@ export default function App({
           className="workspace"
           style={{ order: treeSide === "left" ? 2 : 0 }}
         >
+          {selectedTab?.externalChange && (
+            <p className="external-file-notice" role="status">
+              {selectedTab.externalChange === "deleted"
+                ? zh
+                  ? "文件已被删除，内容已保留。"
+                  : "File deleted. Its contents are preserved."
+                : zh
+                  ? "文件已被外部修改，未保存内容已保留；保存时仍会检查冲突。"
+                  : "File changed on disk. Your edits are preserved; saving still checks for conflicts."}
+            </p>
+          )}
           <div className="content">
             {!file && (
               <div className="empty">
                 <FileText />
                 <h2>{zh ? "选择文件" : "Choose a file"}</h2>
               </div>
-            )}
-            {selectedTab?.externalChange && (
-              <p className="external-file-notice" role="status">
-                {selectedTab.externalChange === "deleted"
-                  ? zh
-                    ? "文件已被删除，内容已保留。"
-                    : "File deleted. Its contents are preserved."
-                  : zh
-                    ? "文件已被外部修改，未保存内容已保留；保存时仍会检查冲突。"
-                    : "File changed on disk. Your edits are preserved; saving still checks for conflicts."}
-              </p>
             )}
             {selectedTab?.restore && (
               <p role="status">{zh ? "正在恢复文件…" : "Restoring file…"}</p>

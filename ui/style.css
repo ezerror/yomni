@@ -1330,6 +1330,7 @@ nav {
 }
 
 .external-file-notice {
+  flex: none;
   margin: 0;
   padding: 8px 12px;
   color: var(--muted);
