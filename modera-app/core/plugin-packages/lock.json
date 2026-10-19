@@ -105,7 +105,7 @@
       "sha256": "331f0a07b4d4ebb8717b83408c2f1258842265a3c4db125a34810c87ed252285",
       "source": {
         "repository": "https://github.com/modera-ai/plugin-file-manager.git",
-        "commit": "7811f79046db49af30e4ddf504fd0046f71515a5",
+        "commit": "2c09b34ee809bf0a5c8e0d7c72e3d90f1af10c27",
         "dirty": false
       }
     },

@@ -76,6 +76,9 @@ export function MenuPanel({
     </div>
   );
 }
+function MenuIconSlot({ children }: { children?: ReactNode }) {
+  return <span className="mu-menu-icon-slot" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 16px", width: 16, minWidth: 16, maxWidth: 16, height: 16 }}>{children}</span>;
+}
 export function MenuAction({
   children,
   icon,
@@ -106,7 +109,7 @@ export function MenuAction({
         className={cx("mu-menu-item", danger && "mu-menu-item-danger")}
         onClick={onSelect}
       >
-        <span className="mu-menu-icon-slot" aria-hidden="true">{icon}</span>
+        <MenuIconSlot>{icon}</MenuIconSlot>
         <span>{children}</span>
         {shortcut && <kbd>{shortcut}</kbd>}
       </button>
@@ -250,7 +253,7 @@ export function MenuItems({
               }
             }}
           >
-            <span className="mu-menu-icon-slot" aria-hidden="true">{item.icon != null && <MenuIcon icon={item.icon} />}</span>
+            <MenuIconSlot>{item.icon != null && <MenuIcon icon={item.icon} />}</MenuIconSlot>
             <span>{item.label}</span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
             {item.checked && <Check size={15} />}
