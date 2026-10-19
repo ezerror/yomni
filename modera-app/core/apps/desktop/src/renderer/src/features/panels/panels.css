@@ -85,6 +85,30 @@
   width: 100%;
   border-top: 1px solid var(--mu-line);
 }
+/* Continue the bottom surface through the reserved native-view resize corridor. */
+.panel-workspace-layout[data-right-visible="true"] .panel-region-bottom {
+  overflow: visible;
+}
+.panel-workspace-layout[data-right-visible="true"] .panel-region-bottom::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: 0;
+  left: 100%;
+  width: 8px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--mu-line);
+  background: var(--mu-page);
+  pointer-events: none;
+}
+.panel-workspace-layout[data-right-visible="true"]
+  .panel-region-bottom
+  > .panel-pane,
+.panel-workspace-layout[data-right-visible="true"]
+  .panel-region-bottom
+  > .panel-split {
+  border-right: 0;
+}
 .panel-tab-strip {
   display: flex;
   flex: 1;

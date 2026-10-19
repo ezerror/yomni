@@ -35,11 +35,13 @@ export function Pane({
   region,
   expanded,
   onExpand,
+  compactHeader = false,
 }: {
   id: string;
   region: DockRegion;
   expanded: boolean;
   onExpand: () => void;
+  compactHeader?: boolean;
 }) {
   const panels = usePanels();
   const { descriptors, catalogError, refreshCatalog } = usePluginUi();
@@ -74,6 +76,7 @@ export function Pane({
     <PanelDockSurface
       className="panel-pane"
       data-region={region}
+      data-compact-header={compactHeader || undefined}
       data-pane-id={id}
       aria-label={
         zh

@@ -144,6 +144,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       ref={layoutRef}
       className="panel-workspace-layout panel-layout"
       data-resize-region={resizing ?? undefined}
+      data-right-visible={rightVisible || undefined}
     >
       <div ref={upperRef} className="panel-upper">
         <div

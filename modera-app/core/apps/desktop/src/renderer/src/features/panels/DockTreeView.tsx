@@ -7,11 +7,13 @@ export function DockTreeView({
   region,
   expanded,
   onExpand,
+  topRow = true,
 }: {
   node: DockNode;
   region: DockRegion;
   expanded: boolean;
   onExpand: () => void;
+  topRow?: boolean;
 }) {
   const panels = usePanels();
   if (node.kind === "pane")
@@ -21,6 +23,7 @@ export function DockTreeView({
         region={region}
         expanded={expanded}
         onExpand={onExpand}
+        compactHeader={region === "bottom" || !topRow}
       />
     );
   const horizontal = node.axis === "horizontal";
@@ -32,6 +35,7 @@ export function DockTreeView({
       >
         <DockTreeView
           node={node.first}
+          topRow={topRow}
           region={region}
           expanded={expanded}
           onExpand={onExpand}
@@ -102,6 +106,7 @@ export function DockTreeView({
       >
         <DockTreeView
           node={node.second}
+          topRow={topRow && horizontal}
           region={region}
           expanded={expanded}
           onExpand={onExpand}
