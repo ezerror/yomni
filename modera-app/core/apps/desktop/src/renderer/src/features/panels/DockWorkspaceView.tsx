@@ -266,7 +266,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                     ? `${rightDragWidth}px`
                     : expanded === "right"
                       ? "100%"
-                      : `clamp(min(${RIGHT_PANEL_MIN_WIDTH}px, calc(100% - ${PANEL_RESIZER_WIDTH}px)), ${rightRatio * 100}%, max(${RIGHT_PANEL_MIN_WIDTH}px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px)))`,
+                      : `clamp(min(${RIGHT_PANEL_MIN_WIDTH}px, max(0px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px))), ${rightRatio * 100}%, max(0px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px)))`,
               }}
             >
               <DockTreeView

@@ -14,12 +14,51 @@ const bundle = await build({
     contents: `
 import React from "react";
 import {createRoot} from "react-dom/client";
+import {UiProvider,ModelSelector,PromptInputSurface,PromptInputToolbar,PromptInputActions,ChatToolbarButton,PromptInputSubmit} from "@modera/ui";
+import "@modera/ui/styles.css";
+import "./core/apps/desktop/src/renderer/src/features/chat/composer.css";
+import "./core/apps/desktop/src/renderer/src/features/chat/messages.css";
+import {ApprovalModeMenu} from "./core/apps/desktop/src/renderer/src/features/chat/ApprovalModeMenu";
+import {RunStatistics} from "./core/apps/desktop/src/renderer/src/features/chat/RunStatistics";
 import {TurnChanges} from "./core/apps/desktop/src/renderer/src/features/chat/TurnChanges";
 window.opens=[];
 const root=createRoot(document.getElementById("app"));let key=0;
 window.showSummary=files=>root.render(React.createElement(TurnChanges,{key:++key,summary:{owner:"pal.git",panelId:"pal.git.panel",resource:"turn-resource",runId:"run",files,added:3,removed:1}}));
+
+const h=React.createElement;
+window.showResponsive=(theme="light",mount=root,portalContainer)=>mount.render(h(UiProvider,{theme,density:"compact",portalContainer},
+h("div",{className:"workspace",style:{container:"conversation / inline-size"}},
+h(TurnChanges,{summary:{owner:"pal.git",panelId:"pal.git.panel",files:[{path:"very/long/path/example-file.ts",added:3,removed:1}],added:3,removed:1}}),
+h(RunStatistics,{cumulative:true,metrics:{model:"very-long-model-name",durationMs:10200,usage:{inputTokens:64000,outputTokens:2000,cacheReadTokens:62000}}}),
+h(PromptInputSurface,{className:"composer"},
+h("textarea",{placeholder:"Tell Modera what you want to accomplish…"}),
+h(PromptInputToolbar,null,
+h(ChatToolbarButton,{"aria-label":"Add"},"+"),
+h(ApprovalModeMenu),
+h(PromptInputActions,null,
+h(ModelSelector,{locale:"en",models:[{id:"test",label:"GPT-6.1 Sol",provider:"OpenAI"}],value:"test",onValueChange:()=>{},reasoningOptions:[{value:"low",label:"Light"}],reasoningValue:"low"}),
+h("div",{className:"context-usage"},h("button",{"aria-label":"Context"},"◌",h("span",null,"4%"))),
+h(ChatToolbarButton,{"aria-label":"Voice"},"♩"),
+h(PromptInputSubmit,{"aria-label":"Send"},"↑")))))));
+window.showShadow=async theme=>{
+ root.unmount();
+ const host=document.getElementById("app");
+ const shadow=host.attachShadow({mode:"open"});
+ const style=document.createElement("style");
+ style.textContent=await (await fetch("/harness.css")).text();
+ shadow.append(style);
+ const mount=document.createElement("div"),portal=document.createElement("div");
+ shadow.append(mount,portal);
+ window.showResponsive(theme,createRoot(mount),portal);
+};
 window.ready=true;
 `,
+  },
+  loader: {
+    ".svg": "dataurl",
+    ".woff2": "dataurl",
+    ".woff": "dataurl",
+    ".ttf": "dataurl",
   },
   bundle: true,
   format: "esm",
@@ -32,16 +71,17 @@ window.ready=true;
         b.onResolve(
           {
             filter:
-              /^@modera\/ui$|^react-i18next$|PanelProvider$|PluginUiProvider$/,
+              /^react-i18next$|PanelProvider$|PluginUiProvider$|useApprovalMode$|FullAccessConfirmation$/,
           },
           (args) => ({ path: args.path, namespace: "test-host" }),
         );
         b.onLoad({ filter: /.*/, namespace: "test-host" }, (args) => ({
-          contents:
-            args.path === "@modera/ui"
-              ? "export const Tooltip=({children})=>children;"
+          contents: args.path.endsWith("useApprovalMode")
+            ? 'export const useApprovalMode=()=>({mode:"full",busy:false,update:()=>{}});'
+            : args.path.endsWith("FullAccessConfirmation")
+              ? "export const FullAccessConfirmation=()=>null;"
               : args.path === "react-i18next"
-                ? 'export const useTranslation=()=>({i18n:{language:"en"}});'
+                ? 'export const useTranslation=()=>({i18n:{language:"en"},t:(key,vars={})=>({"review.summary.single":"Edited "+vars.file,"review.summary.edited":"Edited "+vars.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes","review.summary.more":"Show "+vars.count+" more "+(vars.count===1?"file":"files"),"review.summary.collapse":"Collapse files"}[key]??key)});'
                 : args.path.endsWith("PluginUiProvider")
                   ? 'export const usePluginUi=()=>({descriptors:[{id:"pal.git.panel",owner:"pal.git",slot:"panel"}]});'
                   : "export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});",
@@ -168,12 +208,7 @@ try {
   await expect(multiCard).toHaveCSS("background-color", multiIdle);
   await expect(rows.first()).toHaveCSS("background-color", rowIdle);
   await rows.first().hover();
-  assert.notEqual(
-    await rows
-      .first()
-      .evaluate((node) => getComputedStyle(node).backgroundColor),
-    rowIdle,
-  );
+  await expect(rows.first()).not.toHaveCSS("background-color", rowIdle);
   await expect(header).toHaveCSS("background-color", headerIdle);
   await expect(multiCard).toHaveCSS("background-color", multiIdle);
   await page.getByRole("button", { name: "Show 1 more file" }).hover();
@@ -210,8 +245,83 @@ try {
   await page.screenshot({
     path: "artifacts/desktop/turn-changes/multiple-dark.png",
   });
+
+  // Keep the browser wide: only the composer container changes.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+      document.body.style.background = theme === "dark" ? "#1b1b1b" : "#faf9f6";
+      document.body.style.setProperty(
+        "--text-secondary",
+        theme === "dark" ? "#aaa" : "#666",
+      );
+      window.showResponsive(theme);
+    }, theme);
+    for (const width of [800, 540, 400]) {
+      await page
+        .locator("#app")
+        .evaluate((el, width) => (el.style.width = width + "px"), width);
+      await expect(page.locator(".mu-model-selector-name")).toHaveCSS(
+        "display",
+        width <= 460 ? "none" : "block",
+      );
+      await expect(
+        page.locator(".mu-model-selector-reasoning-label"),
+      ).toHaveCSS("display", width <= 620 ? "none" : "block");
+      await expect(
+        page.locator(".approval-mode-menu summary > span"),
+      ).toHaveCSS("display", width <= 620 ? "none" : "block");
+      const overflow = await page
+        .locator(".mu-prompt-input-toolbar")
+        .evaluate((el) => el.scrollWidth > el.clientWidth);
+      assert.equal(overflow, false, "toolbar must fit its pane");
+      await page
+        .getByRole("button", { name: "Choose model and reasoning" })
+        .click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await page.screenshot({
+        path:
+          "artifacts/desktop/turn-changes/responsive-" +
+          theme +
+          "-" +
+          width +
+          ".png",
+      });
+    }
+    const trigger = page.getByRole("button", {
+      name: "Choose model and reasoning",
+    });
+    await trigger.evaluate((el) => el.blur());
+    await page.mouse.move(0, 0);
+    await trigger.focus();
+    await expect(page.getByRole("tooltip")).toContainText("GPT-6.1 Sol");
+    await expect(page.getByRole("tooltip")).toHaveAttribute(
+      "data-theme",
+      theme,
+    );
+    await page.keyboard.press("Escape");
+  }
+  await page.evaluate(() => window.showShadow("dark"));
+  await expect(page.locator(".mu-model-selector-name")).toHaveCSS(
+    "display",
+    "none",
+  );
+  await page
+    .getByRole("button", { name: "Choose model and reasoning" })
+    .focus();
+  await expect(page.getByRole("tooltip")).toContainText("GPT-6.1 Sol");
+  await expect(page.getByRole("tooltip")).toHaveAttribute("data-theme", "dark");
+  assert.equal(
+    await page
+      .getByRole("tooltip")
+      .evaluate((el) => el.getRootNode() instanceof ShadowRoot),
+    true,
+  );
   console.log(
-    "PASS: single summary deduplicates, reveals review on hover/focus, opens its resource, and multiple files collapse",
+    "PASS: file actions, 800/540/400px container layouts, theme switching, model menus, keyboard tooltips and ShadowRoot portals",
   );
 } finally {
   await browser?.close();

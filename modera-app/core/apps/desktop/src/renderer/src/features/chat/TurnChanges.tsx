@@ -1,5 +1,5 @@
 import { currentPluginId, currentContributionId } from "@modera/contracts";
-import { Tooltip } from "@modera/ui";
+import { Button, Tooltip } from "@modera/ui";
 import { useState } from "react";
 import { ChevronDown, FileDiff } from "@modera/ui/icons";
 import type { RunChangesSummary } from "@modera/contracts";
@@ -30,18 +30,22 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
         <span className="turn-changes-icon">
           <FileDiff size={21} />
         </span>
-        <button
+        <Button
+          variant="ghost"
+          size="small"
           className="turn-changes-open"
           disabled={!available}
           onClick={() => open(single?.resource ?? summary.resource)}
         >
-          <strong title={single?.path}>
-            {single
-              ? t("review.summary.single", {
-                  file: single.path.split(/[\\/]/).at(-1),
-                })
-              : t("review.summary.edited", { count: summary.files.length })}
-          </strong>
+          <Tooltip content={single?.path}>
+            <strong>
+              {single
+                ? t("review.summary.single", {
+                    file: single.path.split(/[\\/]/).at(-1),
+                  })
+                : t("review.summary.edited", { count: summary.files.length })}
+            </strong>
+          </Tooltip>
           <span className="turn-changes-subtitle">
             <span className="turn-changes-counts">
               <span className="added">+{summary.added}</span>
@@ -51,33 +55,39 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
               {t("review.summary.view")} →
             </span>
           </span>
-        </button>
+        </Button>
         <Tooltip content={!available ? t("review.summary.enable") : undefined}>
-          <button
+          <Button
+            variant="ghost"
+            size="small"
             className="turn-changes-review"
             disabled={!available}
 
             onClick={() => open()}
           >
             {t("review.summary.view")}
-          </button>
+          </Button>
         </Tooltip>
       </header>
       {!single && (
         <div className="turn-changes-files">
           {(all ? summary.files : summary.files.slice(0, 3)).map((file) => (
-            <button
+            <Button
+              variant="ghost"
+              size="small"
               key={file.path}
 
               disabled={!available}
               onClick={() => open(file.resource ?? summary.resource)}
             >
-              <span className="turn-changes-path" title={file.path}>
-                <span>{file.path.split(/[\\/]/).at(-1)}</span>
-                {/[\\/]/.test(file.path) && (
-                  <small>{file.path.replace(/[^\\/]+$/, "")}</small>
-                )}
-              </span>
+              <Tooltip content={file.path}>
+                <span className="turn-changes-path">
+                  <span>{file.path.split(/[\\/]/).at(-1)}</span>
+                  {/[\\/]/.test(file.path) && (
+                    <small>{file.path.replace(/[^\\/]+$/, "")}</small>
+                  )}
+                </span>
+              </Tooltip>
               {file.unavailable ? (
                 <small>—</small>
               ) : (
@@ -86,7 +96,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
                   <span className="removed">−{file.removed}</span>
                 </small>
               )}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -95,7 +105,12 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
       )}
       {summary.files.length > 3 && (
         <footer>
-          <button onClick={() => setAll(!all)} aria-expanded={all}>
+          <Button
+            variant="ghost"
+            size="small"
+            onClick={() => setAll(!all)}
+            aria-expanded={all}
+          >
             {all
               ? t("review.summary.collapse")
               : t("review.summary.more", { count: summary.files.length - 3 })}
@@ -103,7 +118,7 @@ export function TurnChanges({ summary }: { summary: RunChangesSummary }) {
               size={13}
               style={{ transform: all ? "rotate(180deg)" : undefined }}
             />
-          </button>
+          </Button>
         </footer>
       )}
     </section>

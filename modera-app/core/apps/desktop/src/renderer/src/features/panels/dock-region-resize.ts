@@ -3,7 +3,7 @@ export const LEFT_SIDEBAR_MIN_WIDTH = 240;
 export const LEFT_SIDEBAR_DEFAULT_WIDTH = 340;
 export const LEFT_SIDEBAR_MAX_WIDTH = 520;
 export const RIGHT_PANEL_MIN_WIDTH = 325;
-export const MAIN_CONTENT_MIN_WIDTH = 250;
+export const MAIN_CONTENT_MIN_WIDTH = 480;
 export const PANEL_RESIZER_WIDTH = 8;
 
 export function leftSidebarWidth(requested: number, available = Infinity) {
@@ -12,7 +12,7 @@ export function leftSidebarWidth(requested: number, available = Infinity) {
     Math.min(
       Number.isFinite(requested) ? requested : LEFT_SIDEBAR_DEFAULT_WIDTH,
       LEFT_SIDEBAR_MAX_WIDTH,
-      available - LEFT_SIDEBAR_MIN_WIDTH,
+      available - MAIN_CONTENT_MIN_WIDTH,
     ),
   );
 }
@@ -26,7 +26,7 @@ export function leftSidebarDragWidth(requested: number, available = Infinity) {
 export function rightRegionBounds(width: number) {
   const minimum = Math.min(
     RIGHT_PANEL_MIN_WIDTH,
-    Math.max(0, width - PANEL_RESIZER_WIDTH),
+    Math.max(0, width - MAIN_CONTENT_MIN_WIDTH - PANEL_RESIZER_WIDTH),
   );
   const maximum = Math.max(
     minimum,

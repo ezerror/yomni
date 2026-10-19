@@ -1351,3 +1351,14 @@
 .composer-environment .plugin-stack .plugin-action:hover {
   background: var(--mu-soft);
 }
+
+@container prompt-input (max-width: 620px) {
+  .approval-mode-menu > summary > span,
+  .approval-mode-menu > summary > svg:last-child { display: none; }
+  .approval-mode-menu > summary { padding-inline: 5px; min-width: 28px; justify-content: center; }
+  .context-usage > button > span { display: none; }
+  .context-usage > button { border-color: transparent; background: transparent; padding-inline: 3px; }
+}
+@container prompt-input (max-width: 460px) {
+  .composer-mode-chip > span { display: none; }
+}

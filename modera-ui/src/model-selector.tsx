@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Settings,
 } from "./icons.js";
+import { Tooltip } from "./tooltip.js";
 import { MenuSurface } from "./menu.js";
 import { cx } from "./provider.js";
 
@@ -111,38 +112,46 @@ export function ModelSelector({
       className={cx("mu-model-selector", "model-menu", className)}
       ref={root}
     >
-      <button
-        ref={trigger}
-        type="button"
-        className="mu-model-selector-trigger model-menu-trigger"
-        disabled={disabled || busy}
-        aria-label={
-          labels?.dialog ??
-          (zh ? "选择模型和思考等级" : "Choose model and reasoning")
-        }
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => {
-          setView("root");
-          setQuery("");
-          setOpen(!open);
-        }}
+      <Tooltip
+        content={[current?.label ?? text.choose, currentReasoning?.label]
+          .filter(Boolean)
+          .join(" · ")}
       >
-        <span className="mu-model-selector-icon">
-          {current?.icon ?? <Brain size={15} />}
-        </span>
-        <span className="mu-model-selector-name selected-model">
-          {current?.label ?? text.choose}
-        </span>
-        {!!reasoningOptions.length && (
-          <>
-            <span className="mu-model-selector-divider" />
-            <Brain size={14} />
-            <span>{currentReasoning?.label ?? (zh ? "默认" : "Default")}</span>
-          </>
-        )}
-        <ChevronDown size={13} />
-      </button>
+        <button
+          ref={trigger}
+          type="button"
+          className="mu-model-selector-trigger model-menu-trigger"
+          disabled={disabled || busy}
+          aria-label={
+            labels?.dialog ??
+            (zh ? "选择模型和思考等级" : "Choose model and reasoning")
+          }
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => {
+            setView("root");
+            setQuery("");
+            setOpen(!open);
+          }}
+        >
+          <span className="mu-model-selector-icon">
+            {current?.icon ?? <Brain size={15} />}
+          </span>
+          <span className="mu-model-selector-name selected-model">
+            {current?.label ?? text.choose}
+          </span>
+          {!!reasoningOptions.length && (
+            <>
+              <span className="mu-model-selector-divider" />
+              <Brain className="mu-model-selector-reasoning-icon" size={14} />
+              <span className="mu-model-selector-reasoning-label">
+                {currentReasoning?.label ?? (zh ? "默认" : "Default")}
+              </span>
+            </>
+          )}
+          <ChevronDown className="mu-model-selector-chevron" size={13} />
+        </button>
+      </Tooltip>
       {open && (
         <MenuSurface
           className="mu-model-selector-popover model-popover"

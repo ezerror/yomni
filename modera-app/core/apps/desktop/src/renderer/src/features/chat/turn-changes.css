@@ -174,3 +174,39 @@
   border-radius: inherit;
   background: color-mix(in srgb, var(--mu-ink) 2%, var(--mu-page));
 }
+
+.turn-changes {
+  container: turn-changes / inline-size;
+}
+.turn-changes button {
+  min-width: 0;
+  min-height: 28px;
+  box-shadow: none;
+}
+.turn-changes-files > button {
+  width: 100%;
+  justify-content: space-between;
+}
+@container turn-changes (max-width: 420px) {
+  .turn-changes > header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .turn-changes-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+  .turn-changes .turn-changes-review {
+    margin-inline-start: 36px;
+  }
+  .turn-changes-path {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+}
+
+.turn-changes .turn-changes-files > button:hover:not(:disabled) {
+  background: var(--mu-soft);
+}

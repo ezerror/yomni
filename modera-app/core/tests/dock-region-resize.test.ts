@@ -52,57 +52,33 @@ describe("expanded region visibility", () => {
 });
 
 describe("right region drag", () => {
-  it("clamps the sidebar without overwriting its preferred width", () => {
+  it("reserves 480px for the conversation when resizing either sidebar", () => {
     expect(leftSidebarWidth(NaN)).toBe(340);
     expect(leftSidebarWidth(700)).toBe(520);
-    expect(leftSidebarWidth(400, 540)).toBe(300);
+    expect(leftSidebarWidth(400, 780)).toBe(300);
     expect(leftSidebarWidth(400, 1000)).toBe(400);
     expect(leftSidebarWidth(400, 400)).toBe(240);
-    expect(leftSidebarDragWidth(120, 540)).toBe(0);
+    expect(rightRegionBounds(1000)).toEqual({ minimum: 325, maximum: 512 });
+    expect(rightRegionBounds(1200)).toEqual({ minimum: 325, maximum: 712 });
+    expect(rightRegionBounds(2000)).toEqual({ minimum: 325, maximum: 1512 });
   });
-  it("previews collapse and expansion before pointer release", () => {
-    expect(rightRegionDragWidth(100, 1200)).toBe(0);
-    expect(rightRegionDragWidth(240, 1200)).toBe(325);
-    expect(rightRegionDragWidth(750, 1200)).toBe(750);
-    expect(rightRegionDragWidth(1000, 1200)).toBe(942);
-    expect(rightRegionDragWidth(600, 1200)).toBe(600);
+  it("shrinks the side panel first when both minimum widths cannot fit", () => {
+    expect(rightRegionBounds(700)).toEqual({ minimum: 212, maximum: 212 });
+    expect(rightRegionBounds(400)).toEqual({ minimum: 0, maximum: 0 });
+    expect(rightRegionDragWidth(200, 700)).toBe(212);
+    expect(rightRegionDragWidth(100, 400)).toBe(0);
   });
-  it("holds the minimum until the hide threshold is crossed", () => {
+  it("holds the conversation minimum until a deliberate expansion overdrag", () => {
+    expect(rightRegionDragWidth(712, 1200)).toBe(712);
+    expect(rightRegionDragWidth(951, 1200)).toBe(712);
+    expect(rightRegionDragAction(951, 1200)).toBe("resize");
+    expect(rightRegionDragAction(952, 1200)).toBe("expand");
+    expect(rightRegionDragWidth(952, 1200)).toBe(1192);
+  });
+  it("retains the half-width collapse threshold and normal resizing", () => {
+    expect(rightRegionDragWidth(162.5, 1200)).toBe(0);
     expect(rightRegionDragWidth(163, 1200)).toBe(325);
-    expect(rightRegionDragWidth(325, 1200)).toBe(325);
-    expect(rightRegionDragWidth(326, 1200)).toBe(326);
-    expect(rightRegionDragWidth(163, 400)).toBe(325);
-    expect(rightRegionDragWidth(162.5, 400)).toBe(0);
-  });
-  it("hides at the right edge and expands at the left edge", () => {
-    expect(rightRegionDragAction(100, 1200)).toBe("hide");
-    expect(rightRegionDragAction(-40, 1200)).toBe("hide");
-    expect(rightRegionDragAction(1100, 1200)).toBe("expand");
-    expect(rightRegionDragAction(1300, 1200)).toBe("expand");
-    expect(rightRegionDragAction(181, 1200)).toBe("resize");
-    expect(rightRegionDragAction(1066, 1200)).toBe("resize");
-    expect(rightRegionDragAction(1067, 1200)).toBe("expand");
-  });
-
-  it("keeps a normal resize range in narrow windows", () => {
-    expect(rightRegionDragAction(60, 400)).toBe("hide");
-    expect(rightRegionDragAction(380, 400)).toBe("resize");
-    expect(rightRegionDragAction(450, 400)).toBe("expand");
-    expect(rightRegionDragAction(280, 400)).toBe("resize");
-  });
-  it("reserves main content space and scales the maximum on large screens", () => {
-    expect(rightRegionBounds(1000)).toEqual({ minimum: 325, maximum: 742 });
-    expect(rightRegionBounds(1200)).toEqual({ minimum: 325, maximum: 942 });
-    expect(rightRegionBounds(2000)).toEqual({ minimum: 325, maximum: 1742 });
-    expect(rightRegionBounds(400)).toEqual({ minimum: 325, maximum: 325 });
-  });
-  it("keeps 250px of conversation until the pointer reaches 125px", () => {
-    expect(rightRegionDragWidth(942, 1200)).toBe(942);
-    expect(rightRegionDragWidth(1066, 1200)).toBe(942);
-    expect(rightRegionDragWidth(1067, 1200)).toBe(1192);
-  });
-  it("uses the measured left width and half-width collapse threshold", () => {
-    expect(leftSidebarDragWidth(240)).toBe(240);
+    expect(rightRegionDragWidth(600, 1200)).toBe(600);
     expect(leftSidebarDragWidth(121)).toBe(240);
     expect(leftSidebarDragWidth(120)).toBe(0);
     expect(leftSidebarDragWidth(300)).toBe(300);

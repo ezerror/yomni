@@ -81,3 +81,19 @@
 @container(max-width:960px){.mu-chat-side-panel{position:absolute;z-index:10;inset-block:var(--mu-chat-outer-spacing,8px);right:var(--mu-chat-outer-spacing,8px);width:min(360px,calc(100% - 16px));max-width:none}}
 
 .mu-prompt-input textarea:focus,.mu-prompt-input textarea:focus-visible{outline:none;box-shadow:none}
+
+/* Container width follows split panes and embedded/ShadowRoot composers. */
+.mu-prompt-input { container: prompt-input / inline-size; }
+.mu-prompt-input-toolbar > * { flex-shrink: 0; }
+.mu-prompt-input-options { margin-inline-start: auto; flex-shrink: 0; }
+@container prompt-input (max-width: 620px) {
+  .mu-model-selector-reasoning-label,
+  .mu-model-selector-divider,
+  .mu-model-selector-chevron { display: none; }
+  .mu-model-selector-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@container prompt-input (max-width: 460px) {
+  .mu-model-selector-name { display: none; }
+  .mu-model-selector-trigger { gap: 6px; padding-inline: 5px; }
+  .mu-prompt-input-toolbar, .mu-prompt-input-options { gap: 4px; }
+}

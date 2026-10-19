@@ -1,4 +1,4 @@
-import { MenuSurface } from "@modera/ui";
+import { MenuSurface, Tooltip } from "@modera/ui";
 import {
   Check,
   ChevronDown,
@@ -77,11 +77,13 @@ export function ApprovalModeMenu() {
           }
         }}
       >
-        <summary role="button" aria-label={zh ? "批准模式" : "Approval mode"}>
-          <ActiveIcon size={15} />
-          <span>{active.title}</span>
-          <ChevronDown size={13} />
-        </summary>
+        <Tooltip content={active.title}>
+          <summary role="button" aria-label={active.title}>
+            <ActiveIcon size={15} />
+            <span>{active.title}</span>
+            <ChevronDown size={13} />
+          </summary>
+        </Tooltip>
         <MenuSurface className="approval-mode-popover">
           <p>
             {zh

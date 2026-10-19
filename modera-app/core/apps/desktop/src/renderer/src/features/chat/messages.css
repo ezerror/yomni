@@ -828,3 +828,11 @@
 .markdown .hljs-deletion {
   color: light-dark(#b42318, #ff9696);
 }
+
+.run-statistics .statistics-items { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+.run-statistics .statistics-items > span { max-width: 100%; overflow-wrap: anywhere; }
+@container conversation (max-width: 640px) {
+  .run-statistics .statistics-items { justify-content: flex-start; gap: 6px 12px; }
+  .run-statistics .statistics-items::before,
+  .run-statistics .statistics-items::after { display: none; }
+}
