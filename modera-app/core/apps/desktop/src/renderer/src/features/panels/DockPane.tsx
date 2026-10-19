@@ -14,7 +14,7 @@ import {
   Terminal,
 } from "@modera/ui/icons";
 import {
-  ActionTile,
+  PanelDockLauncherItem,
   PanelDockAction,
   PanelDockContent,
   PanelDockHeader,
@@ -281,8 +281,8 @@ export function Pane({
         </div>
       )}
       {!active && (
-        <PanelDockLauncher className="panel-launcher">
-          {available.map((item) => {
+        <PanelDockLauncher heading={zh ? "打开面板" : "Open a panel"}>
+          {available.map((item, index) => {
             const label = localizeMetadata(item.launcher!, i18n.language);
             const PanelIcon = panelIcons[item.id];
             const Icon =
@@ -294,26 +294,25 @@ export function Pane({
                 box: Box,
               }[item.launcher!.icon ?? "box"];
             return (
-              <ActionTile
+              <PanelDockLauncherItem
                 key={item.id}
                 onClick={() => launch(item.id, label.title)}
                 icon={
                   !PanelIcon && item.launcher!.image ? (
                     <img
                       src={item.launcher!.image}
-                      width={32}
-                      height={32}
+                      width={16}
+                      height={16}
                       alt=""
                     />
                   ) : (
-                    <Icon size={17} />
+                    <Icon size={16} />
                   )
                 }
-                title={label.title}
-                {...(label.description
-                  ? { description: label.description }
-                  : {})}
-              />
+                shortcut={index < 9 ? String(index + 1) : undefined}
+              >
+                {label.title}
+              </PanelDockLauncherItem>
             );
           })}
         </PanelDockLauncher>

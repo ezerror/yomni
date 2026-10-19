@@ -365,16 +365,7 @@
 .topbar > .panel-toggle {
   margin-left: auto;
 }
-.panel-launcher {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-self: center;
-  width: min(360px, 85%);
-  gap: 8px;
-  padding: 32px 0;
-}
+
 .panel-content:has(.plugin-frontend.panel),
 .panel-content:has([data-host-plugin-panel]) {
   padding: 0;
