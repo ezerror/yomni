@@ -453,18 +453,6 @@ nav {
 .markdown img {
   max-width: 100%;
 }
-.notice {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  max-width: 70%;
-  padding: 8px 12px;
-  background: var(--text);
-  color: var(--bg);
-  border-radius: 7px;
-  box-shadow: 0 4px 18px #0003;
-  font-size: 12px;
-}
 .tree-error,
 .file-open-error {
   padding: 12px;
@@ -808,8 +796,12 @@ nav {
   opacity: 1;
 }
 .file-actions button:hover:not(:disabled),
-.file-actions button[aria-pressed="true"],
 .file-actions button[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+.file-actions button[aria-pressed="true"],
+.file-actions button[aria-pressed="true"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--mu-accent) 9%, transparent);
   color: var(--mu-accent);
 }

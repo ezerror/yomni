@@ -16,7 +16,7 @@ import { useSlots } from "@pal/plugin-sdk/react";
 import { resolveMenuInput } from "@pal/plugin-sdk/slots";
 import React from "react";
 import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@pal/contracts";
-import { operationErrorDetail, operationErrorNotice } from "@pal/contracts";
+import { fileActionErrorText } from "./state/action-error";
 import { TabActionsMenu } from "./TabActionsMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip } from "@pal/ui";
@@ -143,7 +143,6 @@ export default function App({
   snapshot: PluginSurfaceSnapshot;
   active: boolean;
 }) {
-  const snapshotError = "";
   const data = snapshot?.view.data as Data | undefined;
   const zh = snapshot?.locale.startsWith("zh") ?? true;
   const [flatten, setFlatten] = useState(true);
@@ -187,7 +186,6 @@ export default function App({
   const [busy, setBusy] = useState(false);
   const operations = useRef(0);
   const savingPaths = useRef(new Map<string, number>());
-  const [message, setMessage] = useState("");
   useLiveFiles({
     api,
     active: active && !data?.rootError,
@@ -242,6 +240,28 @@ export default function App({
   const dirty = !!file && content !== saved;
   const activeBinding = useRef(true);
   const bindingRevision = useRef(0);
+  const reportError = useCallback(
+    (error: unknown, action = "failed") => {
+      console.error("File manager operation failed", { action, error });
+      if (!activeBinding.current) return;
+      void api.toast
+        .show({
+          text: fileActionErrorText(error, snapshot.locale, action),
+          level: "error",
+        })
+        .catch((error) => console.error("File manager toast failed", error));
+    },
+    [api, snapshot.locale],
+  );
+  useEffect(() => {
+    if (fileMenuActive && fileSlot.error) reportError(fileSlot.error);
+  }, [fileMenuActive, fileSlot.error, reportError]);
+  useEffect(() => {
+    if (data?.rootError)
+      console.error("File manager directory unavailable", data.rootError);
+    if (data?.resourceError)
+      console.error("File manager resource unavailable", data.resourceError);
+  }, [data?.rootError, data?.resourceError]);
   useEffect(() => {
     activeBinding.current = active;
     operations.current = 0;
@@ -300,17 +320,10 @@ export default function App({
         }
       } catch (error) {
         if (activeBinding.current && revision === bindingRevision.current)
-          void api.toast
-            .show({
-              text:
-                (zh ? "无法打开链接：" : "Unable to open link: ") +
-                operationErrorDetail(error),
-              level: "error",
-            })
-            .catch(() => {});
+          reportError(error, "link");
       }
     },
-    [api, multiple, zh, tabs.update],
+    [api, multiple, zh, tabs.update, reportError],
   );
   const beginTreeDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (
@@ -397,7 +410,7 @@ export default function App({
   const run = async (
     id: string,
     value: Record<string, unknown>,
-    options: { quiet?: boolean; toastError?: boolean } = {},
+    options: { quiet?: boolean } = {},
   ) => {
     const revision = bindingRevision.current;
     const readRequest = id === "read" ? ++readSequence.current : 0;
@@ -431,7 +444,6 @@ export default function App({
       ++operations.current;
       setBusy(true);
     }
-    if (!options.quiet) setMessage("");
     try {
       let operation =
         id === "read"
@@ -525,15 +537,7 @@ export default function App({
           void api.toast
             .show({ text: saveErrorText(e, snapshot.locale), level: "error" })
             .catch(() => {});
-        } else if (options.toastError) {
-          console.error("File action failed", e);
-          void api.toast
-            .show({
-              text: operationErrorNotice(e, snapshot.locale).description,
-              level: "error",
-            })
-            .catch(() => {});
-        } else setMessage(operationErrorDetail(e));
+        } else reportError(e, id);
       }
       return false;
     } finally {
@@ -683,7 +687,7 @@ export default function App({
           text:
             action === "save-as" && isSaveConflict(error)
               ? saveErrorText(error, snapshot.locale)
-              : operationErrorNotice(error, snapshot.locale).description,
+              : fileActionErrorText(error, snapshot.locale),
           level: "error",
         })
         .catch(() => {});
@@ -788,7 +792,7 @@ export default function App({
         await action();
     } catch (error) {
       if (activeBinding.current && revision === bindingRevision.current)
-        setMessage(operationErrorDetail(error));
+        reportError(error);
     }
   };
   useEffect(() => {
@@ -828,7 +832,7 @@ export default function App({
       );
     } catch (error) {
       if (activeBinding.current && revision === bindingRevision.current)
-        setMessage(operationErrorDetail(error));
+        reportError(error);
       return false;
     }
   };
@@ -920,7 +924,7 @@ export default function App({
       await run("create", { path: base ? `${base}/${value}` : value, kind });
     } catch (error) {
       if (activeBinding.current && revision === bindingRevision.current)
-        setMessage(operationErrorDetail(error));
+        reportError(error);
     }
   };
   const renameEntry = (entry: Entry) => {
@@ -982,7 +986,7 @@ export default function App({
     refresh: () => {
       for (const path of Object.keys(tree)) void run("list", { path });
     },
-    error: (error) => setMessage(operationErrorDetail(error)),
+    error: (error) => reportError(error),
   });
   const showMenu = (event: React.MouseEvent, entry?: Entry) => {
     event.preventDefault();
@@ -1268,9 +1272,15 @@ export default function App({
             )}
           </form>
           <div className="tree" onContextMenu={(event) => showMenu(event)}>
-            {(data?.rootError || snapshotError) && (
+            {data?.rootError && (
               <div className="tree-error" role="alert">
-                <p>{data?.rootError || operationErrorDetail(snapshotError)}</p>
+                <p>
+                  {fileActionErrorText(
+                    data?.rootError,
+                    snapshot.locale,
+                    "directory",
+                  )}
+                </p>
                 <button
                   disabled={busy}
                   onClick={() => void run("list", { path: "" })}
@@ -1355,7 +1365,7 @@ export default function App({
                     }
                   }
                 }}
-                onError={(error) => setMessage(operationErrorDetail(error))}
+                onError={(error) => reportError(error)}
                 selected={file?.path}
                 cutPaths={
                   contextActions.cutPath ? [contextActions.cutPath] : []
@@ -1461,6 +1471,7 @@ export default function App({
                   locale={snapshot.locale}
                   busy={busy}
                   onResolveConflict={resolveFileConflict}
+                  onError={reportError}
                   onOpenLink={openLinkedFile}
                   loadPage={async (path, offset, version) => {
                     const data = await api.commands.execute<{
@@ -1473,12 +1484,11 @@ export default function App({
           </div>
           {data?.resourceError && (
             <div className="file-open-error" role="alert">
-              {data.resourceError}
-            </div>
-          )}
-          {(message || (fileMenuActive && fileSlot.error)) && (
-            <div className="notice" role="status">
-              {message || fileSlot.error}
+              {fileActionErrorText(
+                data.resourceError,
+                snapshot.locale,
+                "preview",
+              )}
             </div>
           )}
         </section>
@@ -1510,7 +1520,7 @@ export default function App({
                 setContextMenu(undefined);
                 await run("list", { path: "" });
               } catch (error) {
-                setMessage(operationErrorDetail(error));
+                reportError(error);
               }
             },
           }))}

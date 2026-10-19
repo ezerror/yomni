@@ -26,12 +26,16 @@ export function MediaPreview({
   source,
   kind,
   visible,
+  onError,
 }: {
   source: string;
   kind: "audio" | "video";
   visible: boolean;
+  onError(error: unknown, action?: string): void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const currentView = useRef({ visible, source });
+  currentView.current = { visible, source };
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const volumeButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -39,7 +43,6 @@ export function MediaPreview({
   const toolbar = useRef<HTMLDivElement>(null);
   const pointerY = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
-  const [notice, setNotice] = useState("");
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -77,7 +80,6 @@ export function MediaPreview({
   }, [visible]);
   useEffect(() => {
     setFailed(false);
-    setNotice("");
     setCurrent(0);
     setDuration(0);
     setPlaying(false);
@@ -134,15 +136,15 @@ export function MediaPreview({
   const toggle = async () => {
     const element = media.current;
     if (!element || failed) return;
-    setNotice("");
     if (!element.paused) {
       element.pause();
       return;
     }
     try {
       await element.play();
-    } catch {
-      setNotice("无法开始播放，请重试或使用外部应用打开。");
+    } catch (error) {
+      if (currentView.current.visible && currentView.current.source === source)
+        onError(error, "play");
     }
   };
   const seek = (time: number) => {
@@ -159,8 +161,9 @@ export function MediaPreview({
         await root.current?.requestFullscreen();
         root.current?.focus({ preventScroll: true });
       }
-    } catch {
-      setNotice("暂时无法进入全屏，请重试。");
+    } catch (error) {
+      if (currentView.current.visible && currentView.current.source === source)
+        onError(error, "fullscreen");
     }
   };
   const changeVolume = (value: number) => {
@@ -170,7 +173,7 @@ export function MediaPreview({
   };
   const error = failed
     ? "无法播放此媒体，编码可能不受支持或文件已变化。请重新打开文件，或使用右上角“打开”选择外部应用。"
-    : notice;
+    : "";
   return (
     <div
       ref={root}

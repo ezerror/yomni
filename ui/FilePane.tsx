@@ -19,8 +19,10 @@ export const FilePane = React.memo(function FilePane({
   locale,
   busy,
   onResolveConflict,
+  onError,
 }: {
   locale: string;
+  onError(error: unknown, action?: string): void;
   busy: boolean;
   onResolveConflict(path: string, action: ConflictAction): void;
   loadPage(path: string, offset: number, version: string): Promise<FileData>;
@@ -108,6 +110,7 @@ export const FilePane = React.memo(function FilePane({
       ) : tab.file.previewKind === "video" ||
         tab.file.previewKind === "audio" ? (
         <MediaPreview
+          onError={onError}
           source={tab.file.source!}
           kind={tab.file.previewKind}
           visible={visible}
