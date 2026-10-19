@@ -1,3 +1,4 @@
+import { useTabReorder } from "./use-tab-reorder";
 import { showPanelMenu } from "./panel-menu";
 import { localizeMetadata } from "@modera/contracts";
 import { useState } from "react";
@@ -48,6 +49,7 @@ export function Pane({
     return tab ? [tab] : [];
   });
   const active = panels.layout.activeTabs[id] ?? "";
+  const drag = useTabReorder(panels.workspaceKey, keys, panels.reorder);
   const [newOpen, setNewOpen] = useState(false);
 
   const launch = (toolId: string, title: string) => {
@@ -120,6 +122,17 @@ export function Pane({
             <div
               key={tab.key}
               className="panel-tab"
+              draggable
+              data-dragging={drag.dragging === tab.key || undefined}
+              data-drop-edge={
+                drag.target?.key === tab.key && drag.dragging !== tab.key
+                  ? drag.target.edge
+                  : undefined
+              }
+              onDragStart={(event) => drag.start(event, tab.key)}
+              onDragOver={(event) => drag.over(event, tab.key)}
+              onDrop={(event) => drag.drop(event, tab.key)}
+              onDragEnd={drag.end}
               onContextMenu={(event) => {
                 event.preventDefault();
                 void showPanelMenu({
@@ -184,6 +197,7 @@ export function Pane({
                 icon={
                   tab.icon ? (
                     <img
+                      draggable={false}
                       src={tab.icon}
                       width={16}
                       height={16}

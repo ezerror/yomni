@@ -235,6 +235,24 @@ function removeEmptyBottom(layout: DockLayout): DockLayout {
   return layout;
 }
 
+/** Reorder within one pane without replacing panels or changing the selection. */
+export function reorderTab(
+  layout: DockLayout,
+  key: string,
+  target: string,
+  edge: "before" | "after",
+): DockLayout {
+  if (key === target) return layout;
+  const pane = paneForTab(layout, key);
+  if (!pane || paneForTab(layout, target) !== pane) return layout;
+  const previous = layout.paneTabs[pane]!;
+  const next = previous.filter((item) => item !== key);
+  const index = next.indexOf(target) + (edge === "after" ? 1 : 0);
+  next.splice(index, 0, key);
+  if (next.every((item, index) => item === previous[index])) return layout;
+  return { ...layout, paneTabs: { ...layout.paneTabs, [pane]: next } };
+}
+
 export function moveTabToRegion(
   layout: DockLayout,
   key: string,

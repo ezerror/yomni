@@ -32,6 +32,7 @@ import {
   paneForTab,
   regionForPane,
   resizeSplit,
+  reorderTab,
   selectTab,
   showRegion,
   splitTab,
@@ -85,6 +86,7 @@ const Context = createContext({
   close: (_key: string) => {},
   closeSide: (_key: string, _side: "left" | "right") => {},
   moveToRegion: (_key: string, _region: DockRegion) => {},
+  reorder: (_key: string, _target: string, _edge: "before" | "after") => {},
   split: (_key: string, _axis: SplitAxis) => {},
   resizeSplit: (_id: string, _ratio: number) => {},
   toggleRegion: (_region: DockRegion) => {},
@@ -539,6 +541,9 @@ export function PanelProvider({
         const pane = paneForTab(layout, key);
         if (pane)
           closeKeys(keysToClose(layout.paneTabs[pane] ?? [], key, side));
+      },
+      reorder: (key, target, edge) => {
+        setLayout((current) => reorderTab(current, key, target, edge));
       },
       moveToRegion: (key, region) => {
         if (region === "right") revealRight();

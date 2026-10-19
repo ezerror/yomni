@@ -349,3 +349,29 @@
   opacity: 0.55;
   cursor: default;
 }
+
+.panel-tab {
+  position: relative;
+}
+.panel-tab[draggable="true"] {
+  cursor: grab;
+}
+.panel-tab[data-dragging="true"] {
+  opacity: 0.5;
+}
+.panel-tab[data-drop-edge]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--mu-accent);
+  pointer-events: none;
+}
+.panel-tab[data-drop-edge="before"]::after {
+  left: 0;
+}
+.panel-tab[data-drop-edge="after"]::after {
+  right: 0;
+}
