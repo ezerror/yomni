@@ -61,7 +61,22 @@ export type WebPreviewCommand =
   | { type: "tab-select" | "tab-close"; id: string }
   | { type: "tabs-mode"; multiple: boolean; resources?: string[] | undefined }
   | { type: "zoom"; factor: number }
-  | { type: "find"; text: string }
+  | {
+      type: "find";
+      text: string;
+      forward?: boolean | undefined;
+      next?: boolean | undefined;
+    }
+  | { type: "find-toolbar"; open: boolean; dark?: boolean | undefined }
+  | {
+      type: "device";
+      enabled: boolean;
+      width: number;
+      height: number;
+      mobile: boolean;
+      scale: number;
+    }
+  | { type: "clear-data"; cookies: boolean; cache: boolean; downloads: boolean }
   | {
       type:
         | "clear-cache"

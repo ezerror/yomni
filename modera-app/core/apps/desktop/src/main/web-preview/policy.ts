@@ -43,7 +43,39 @@ export const commandSchema = z.discriminatedUnion("type", [
   z
     .object({ type: z.literal("zoom"), factor: z.number().min(0.25).max(3) })
     .strict(),
-  z.object({ type: z.literal("find"), text: z.string().max(1000) }).strict(),
+  z
+    .object({
+      type: z.literal("find"),
+      text: z.string().max(1000),
+      forward: z.boolean().optional(),
+      next: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("find-toolbar"),
+      open: z.boolean(),
+      dark: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("device"),
+      enabled: z.boolean(),
+      width: z.number().int().min(200).max(7680),
+      height: z.number().int().min(200).max(4320),
+      mobile: z.boolean(),
+      scale: z.number().min(0.1).max(1),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("clear-data"),
+      cookies: z.boolean(),
+      cache: z.boolean(),
+      downloads: z.boolean(),
+    })
+    .strict(),
   z
     .object({
       type: z.enum([

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import {
-  dialog,
+  clipboard,
   session,
   shell,
   WebContentsView,
@@ -17,6 +16,7 @@ import type { SurfaceService } from "../plugin-surfaces/surface-service";
 import { PageContextMenus } from "./page-context-menu";
 import { PageAutomation } from "./page-automation";
 import { PageFullscreen } from "./page-fullscreen";
+import { PageFind } from "./page-find";
 import {
   PageContainers,
   type PageContainer,
@@ -31,6 +31,7 @@ interface Preview {
   rect: PluginSurfaceBounds;
   error: string;
   favicon?: string;
+  findDark?: boolean | undefined;
   timer?: ReturnType<typeof setTimeout>;
   notification?: ReturnType<typeof setTimeout>;
   lastCall: number;
@@ -38,6 +39,7 @@ interface Preview {
 }
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
+  private readonly find = new PageFind();
   private automation: PageAutomation<PageContainer>;
   readonly containers: PageContainers;
   private readonly contextMenus = new PageContextMenus();
@@ -132,6 +134,7 @@ export class WebPreviewService {
     const previous = this.active(page.owner);
     if (previous && previous !== page) {
       this.fullscreen.leave(previous.view);
+      this.find.close(previous.view);
       this.menuLayer(previous, false);
       this.contextMenus.invalidate(previous.id);
       page.rect = previous.rect;
@@ -311,6 +314,7 @@ export class WebPreviewService {
     const current = entry;
     const wc = view.webContents;
     wc.on("enter-html-full-screen", () => {
+      this.find.close(view);
       if (this.canFullscreen(wc))
         this.fullscreen.enter(view, current.owner.parent);
       else
@@ -322,6 +326,26 @@ export class WebPreviewService {
     });
     wc.on("leave-html-full-screen", () => this.fullscreen.leave(view, false));
     this.automation.observe(wc);
+    wc.on("before-input-event", (event, input) => {
+      if (
+        input.type !== "keyDown" ||
+        !(input.control || input.meta) ||
+        input.key.toLowerCase() !== "f"
+      )
+        return;
+      if (
+        !this.live(current) ||
+        this.active(current.owner) !== current ||
+        !view.getVisible()
+      )
+        return;
+      event.preventDefault();
+      try {
+        this.openFind(current);
+      } catch {
+        /* Revoked/hidden pages cannot open chrome. */
+      }
+    });
     wc.on("context-menu", (event, params) => {
       event.preventDefault();
       if (
@@ -348,7 +372,10 @@ export class WebPreviewService {
     wc.on(
       "did-start-navigation",
       (_event, _url, _inPlace, mainFrame, processId, routingId) => {
-        if (mainFrame && !_inPlace) this.fullscreen.leave(view);
+        if (mainFrame && !_inPlace) {
+          this.fullscreen.leave(view);
+          this.find.close(view);
+        }
         if (mainFrame && !_inPlace) delete current.favicon;
         this.menuLayer(current, false);
         this.contextMenus.navigating(
@@ -434,6 +461,7 @@ export class WebPreviewService {
     });
     wc.on("render-process-gone", () => {
       this.fullscreen.leave(view);
+      this.find.close(view);
       this.contextMenus.invalidate(current.id);
       this.pendingOpens.set(
         current.owner.id,
@@ -446,6 +474,22 @@ export class WebPreviewService {
       this.notify(current);
     });
     return entry;
+  }
+  private openFind(entry: Preview) {
+    this.find.open(
+      entry.view,
+      entry.owner,
+      () => {
+        if (
+          !this.live(entry) ||
+          this.active(entry.owner) !== entry ||
+          !entry.view.getVisible()
+        )
+          throw new Error("Page unavailable");
+        entry.owner.assert();
+      },
+      entry.findDark,
+    );
   }
   private state(entry: Preview): WebPreviewState {
     const wc = entry.view.webContents;
@@ -604,6 +648,7 @@ export class WebPreviewService {
             const targets = await entry.owner.prepare(command.resources);
             // Preparation is all-or-nothing. No URL reload or page destruction during handover.
             pages.forEach((page, index) => {
+              this.find.close(page.view);
               this.contextMenus.invalidate(page.id);
               clearTimeout(page.notification);
               delete page.notification;
@@ -648,9 +693,49 @@ export class WebPreviewService {
         wc.setZoomFactor(command.factor);
         break;
       case "find":
-        if (command.text) wc.findInPage(command.text);
+        if (command.text)
+          wc.findInPage(command.text, {
+            forward: command.forward ?? true,
+            findNext: command.next ?? false,
+          });
         else wc.stopFindInPage("clearSelection");
         break;
+      case "find-toolbar":
+        entry.findDark = command.dark;
+        if (command.open) this.openFind(entry);
+        else this.find.close(entry.view);
+        break;
+      case "device":
+        if (command.enabled)
+          wc.enableDeviceEmulation({
+            screenPosition: command.mobile ? "mobile" : "desktop",
+            screenSize: { width: command.width, height: command.height },
+            viewPosition: { x: 0, y: 0 },
+            deviceScaleFactor: 0,
+            viewSize: { width: command.width, height: command.height },
+            scale: command.scale,
+          });
+        else wc.disableDeviceEmulation();
+        break;
+      case "clear-data": {
+        const dataTypes: NonNullable<Electron.ClearDataOptions["dataTypes"]> =
+          [];
+        if (command.cookies)
+          dataTypes.push(
+            "cookies",
+            "fileSystems",
+            "indexedDB",
+            "localStorage",
+            "serviceWorkers",
+            "webSQL",
+            "backgroundFetch",
+          );
+        if (command.cache) dataTypes.push("cache");
+        if (command.downloads) dataTypes.push("downloads");
+        if (dataTypes.length) await wc.session.clearData({ dataTypes });
+        entry.owner.assert();
+        break;
+      }
       case "clear-cache":
         await wc.session.clearCache();
         break;
@@ -664,12 +749,10 @@ export class WebPreviewService {
         wc.openDevTools({ mode: "detach" });
         break;
       case "screenshot": {
-        const result = await dialog.showSaveDialog(entry.owner.parent, {
-          defaultPath: "browser-screenshot.png",
-          filters: [{ name: "PNG", extensions: ["png"] }],
-        });
-        if (!result.canceled && result.filePath)
-          await writeFile(result.filePath, (await wc.capturePage()).toPNG());
+        const image = await wc.capturePage();
+        if (!this.live(entry)) throw new Error("Preview closed");
+        entry.owner.assert();
+        clipboard.writeImage(image);
         break;
       }
 
@@ -725,7 +808,10 @@ export class WebPreviewService {
       entry.rect.visible &&
       contained(entry.rect, bounds);
     const scale = entry.owner.scale();
-    if (!visible) this.fullscreen.leave(entry.view);
+    if (!visible) {
+      this.fullscreen.leave(entry.view);
+      this.find.close(entry.view);
+    }
     if (visible && !this.fullscreen.layout(entry.view))
       entry.view.setBounds({
         x: Math.round((bounds.x + entry.rect.x) * scale),
@@ -734,6 +820,7 @@ export class WebPreviewService {
         height: Math.round(entry.rect.height * scale),
       });
     entry.view.setVisible(visible);
+    if (visible) this.find.layout(entry.view);
     if (this.presentedMenus.has(entry.owner.id)) {
       if (!this.contextMenus.view(entry.id)) this.menuLayer(entry, false);
       else entry.owner.legacy?.view.setBackgroundColor("#00000000");
@@ -750,6 +837,7 @@ export class WebPreviewService {
     const entry = this.entries.get(id);
     if (!entry) return;
     this.fullscreen.leave(entry.view);
+    this.find.close(entry.view);
     this.menuLayer(entry, false);
     this.contextMenus.invalidate(id);
     this.pendingOpens.set(
