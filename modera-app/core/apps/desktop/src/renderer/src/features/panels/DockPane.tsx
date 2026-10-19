@@ -9,8 +9,6 @@ import {
   Globe,
   Maximize2,
   Minimize2,
-  PanelBottom,
-  PanelRight,
   Plus,
   Terminal,
 } from "@modera/ui/icons";
@@ -23,14 +21,13 @@ import {
   PanelDockSurface,
   PanelDockTab,
   PanelDockToolbar,
-  Tooltip,
 } from "@modera/ui";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
+import { PanelLayoutControls } from "./PanelLayoutControls";
 import {
   topRightPane,
   visibleExpandedPane,
-  regionForPane,
   type DockRegion,
 } from "./dock-layout";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
@@ -62,9 +59,7 @@ export function Pane({
   const controlsPane =
     expandedPane ??
     topRightPane(
-      panels.layout.visible.right
-        ? panels.layout.regions.right
-        : panels.layout.regions.bottom,
+      panels.layout.visible.right ? panels.layout.regions.right : null,
     );
   const showLayoutControls = controlsPane === id;
   const drag = useTabReorder(panels.workspaceKey, keys, panels.reorder);
@@ -253,38 +248,7 @@ export function Pane({
           >
             {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </PanelDockAction>
-          {showLayoutControls && (
-            <Tooltip
-              content={zh ? "切换底栏" : "Toggle terminal drawer"}
-              side="left"
-            >
-              <PanelDockAction
-                aria-label={zh ? "切换底栏" : "Toggle terminal drawer"}
-                aria-pressed={
-                  panels.layout.visible.bottom &&
-                  panels.layout.expandedRegion !== "right" &&
-                  (!expandedPane ||
-                    regionForPane(panels.layout, expandedPane) === "bottom")
-                }
-                onClick={() =>
-                  window.dispatchEvent(new Event("modera:toggle-bottom-panel"))
-                }
-              >
-                <PanelBottom size={16} />
-              </PanelDockAction>
-            </Tooltip>
-          )}
-          {showLayoutControls && (
-            <PanelDockAction
-              aria-label={zh ? "切换侧栏" : "Toggle sidebar panel"}
-              onClick={() => {
-                panels.geometry({ expandedPane: null, expandedRegion: null });
-                panels.toggleRegion("right");
-              }}
-            >
-              <PanelRight size={16} />
-            </PanelDockAction>
-          )}
+          {showLayoutControls && <PanelLayoutControls />}
         </PanelDockToolbar>
       </PanelDockHeader>
       {catalogError && (

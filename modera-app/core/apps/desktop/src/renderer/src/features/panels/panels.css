@@ -127,6 +127,12 @@
 .panel-pane .mu-panel-dock-toolbar {
   flex: none;
 }
+.panel-layout-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
 .panel-expand-action:disabled {
   opacity: 0.35;
   cursor: default;

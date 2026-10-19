@@ -70,7 +70,6 @@ import { MessageBookmarkList } from "./MessageBookmarkList";
 import {
   Folder,
   MessagesSquare,
-  PanelRight,
   Sparkles,
   Clock,
   GitBranch,
@@ -83,6 +82,7 @@ import {
 } from "@modera/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "../panels/PanelProvider";
+import { PanelLayoutControls } from "../panels/PanelLayoutControls";
 import {
   PluginComposerSlot,
   PluginOverlaySlot,
@@ -2541,18 +2541,7 @@ export function ChatWorkspace({
                 </span>
               </ChatToolbarButton>
             )}
-            {!panels.visible && (
-              <ChatToolbarButton
-                className="panel-toggle"
-                aria-label={
-                  i18n.language.startsWith("zh") ? "切换侧栏" : "Toggle sidebar"
-                }
-                aria-expanded={panels.visible}
-                onClick={panels.toggle}
-              >
-                <PanelRight size={17} />
-              </ChatToolbarButton>
-            )}
+            {!panels.layout.visible.right && <PanelLayoutControls />}
           </>
         }
       />
