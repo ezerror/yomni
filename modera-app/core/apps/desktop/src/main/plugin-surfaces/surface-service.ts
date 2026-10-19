@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, stat } from "@modera/plugin-sdk/workspace-fs";
 import { isAbsolute, join } from "@modera/plugin-sdk/workspace-path";
+import { GuestPageView } from "../web-preview/guest-page-view";
+import { guestPageHost } from "../web-preview/guest-page-host";
 import { bindSurfaceParent } from "./parent-listeners";
 import {
   BrowserWindow,
@@ -65,7 +67,7 @@ export interface Surface {
   stage?: import("@modera/contracts").ConversationStageState;
   id: string;
   parent: BrowserWindow;
-  view: WebContentsView;
+  view: WebContentsView | GuestPageView;
   request: PluginUiRequest | PluginSettingsRequest;
   owner: string;
   projectId: string;
@@ -1369,7 +1371,7 @@ export class SurfaceService {
           )
         : undefined;
     let terminal: PluginTerminalPort | undefined;
-    let createdView: WebContentsView | undefined;
+    let createdView: WebContentsView | GuestPageView | undefined;
     let createdEntry: Surface | undefined;
     try {
       // Reuse the authoritative path: approvals/results are hydrated from host state, never from guest input.
@@ -1410,6 +1412,35 @@ export class SurfaceService {
         descriptor.owner,
         projectId,
         assets,
+        this.plugins
+          .list(projectId, request.sessionId)
+          .plugins.some(
+            (plugin) =>
+              plugin.manifest.id === descriptor.owner &&
+              !!plugin.manifest.lightweight,
+          )
+          ? {
+              id,
+              parent,
+              assert: () => {
+                const current = this.entries.get(id);
+                const binding = current?.request ?? request;
+                const scope = current?.projectId ?? projectId;
+                if (
+                  parent.isDestroyed() ||
+                  !(
+                    settings
+                      ? this.plugins.settingsList(
+                          scope || null,
+                          binding.sessionId,
+                        )
+                      : this.plugins.uiList(scope, binding.sessionId)
+                  ).some((item) => item.id === binding.id)
+                )
+                  throw new Error("Window closed or frontend disabled");
+              },
+            }
+          : undefined,
       );
       createdView = view;
       if (
@@ -1469,7 +1500,8 @@ export class SurfaceService {
         };
         this.notifyVisibility(entry);
       }
-      if (!entry.composerFrame) parent.contentView.addChildView(view);
+      if (!entry.composerFrame && view instanceof WebContentsView)
+        parent.contentView.addChildView(view);
       this.onMounted?.(parent);
       const closed = () => this.dispose(entry);
       bindSurfaceParent(parent, view.webContents, closed);
@@ -2900,11 +2932,12 @@ export class SurfaceService {
     entry.disposeVisibility?.();
     for (const attachment of this.attachments) attachment.close(entry);
     if (!entry.parent.isDestroyed()) {
-      if (!entry.composerFrame)
+      if (!entry.composerFrame && entry.view instanceof WebContentsView)
         entry.parent.contentView.removeChildView(entry.view);
       entry.parent.webContents.send("surfaces:closed", entry.id);
     }
     const contents = entry.view.webContents;
+    if (entry.view instanceof GuestPageView) guestPageHost().remove(entry.id);
     if (!contents.isDestroyed()) {
       contents.close();
     }

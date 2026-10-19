@@ -110,6 +110,7 @@ export interface BrowserGuestSnapshot {
     partition: string;
     visible: boolean;
     fullscreen: boolean;
+    backgroundColor?: string;
     bounds: { x: number; y: number; width: number; height: number };
   }[];
 }

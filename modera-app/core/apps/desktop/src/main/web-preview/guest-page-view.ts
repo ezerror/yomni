@@ -40,8 +40,7 @@ export class GuestPageView implements PageView {
     void this.attached.catch(() => {});
   }
   get webContents(): WebContents {
-    if (!this.contents || this.contents.isDestroyed())
-      throw new Error("Browser page is not attached");
+    if (!this.contents) throw new Error("Browser page is not attached");
     return this.contents;
   }
   async ready(): Promise<WebContents> {
@@ -74,6 +73,12 @@ export class GuestPageView implements PageView {
     )
       return;
     this.bounds = value;
+    this.changed();
+  }
+  backgroundColor = "transparent";
+  setBackgroundColor(color: string) {
+    if (this.backgroundColor === color) return;
+    this.backgroundColor = color;
     this.changed();
   }
   dispose() {

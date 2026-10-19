@@ -289,6 +289,8 @@ window.addEventListener(
 );
 
 window.addEventListener("DOMContentLoaded", () => {
+  // The host mounts an inert local bootstrap before assigning the surface binding.
+  if (location.pathname.startsWith("/__modera_guest__/")) return;
   const call = (operation: string, input: unknown) =>
     ipcRenderer.invoke("frontend:public", {
       operation,

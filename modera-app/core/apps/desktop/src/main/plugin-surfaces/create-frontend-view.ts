@@ -1,12 +1,15 @@
 import { join } from "node:path";
-import { createHash } from "node:crypto";
-import { session, WebContentsView } from "electron";
+import { createHash, randomUUID } from "node:crypto";
+import { session, WebContentsView, type BrowserWindow } from "electron";
+import { guestPageHost } from "../web-preview/guest-page-host";
+import { GuestPageView } from "../web-preview/guest-page-view";
 import { assetPath, surfaceCsp } from "./policy";
 
 interface Assets {
   entry: string;
   read(path: string): Promise<{ body: Uint8Array; mime: string }>;
 }
+const bootstraps = new Set<string>();
 const assetSessions = new Map<
   string,
   { assets: Assets; requests: number; bytes: number; pending: number }
@@ -15,7 +18,8 @@ export async function createFrontendView(
   owner: string,
   projectId: string,
   assets: Assets,
-): Promise<{ view: WebContentsView; url: string }> {
+  guest?: { id: string; parent: BrowserWindow; assert(): void },
+): Promise<{ view: WebContentsView | GuestPageView; url: string }> {
   const storageId = `p${createHash("sha256")
     .update(JSON.stringify([owner, projectId]))
     .digest("hex")
@@ -47,6 +51,14 @@ export async function createFrontendView(
   });
   if (!existingState)
     await partition.protocol.handle("df-plugin-ui", async (request) => {
+      if (bootstraps.has(request.url))
+        return new Response("<!doctype html><meta charset=utf-8>", {
+          headers: {
+            "Content-Type": "text/html",
+            "Content-Security-Policy": surfaceCsp,
+            "Cache-Control": "no-store",
+          },
+        });
       if (
         ++state.requests > 256 ||
         state.bytes > 32 * 1024 * 1024 ||
@@ -74,22 +86,60 @@ export async function createFrontendView(
       }
     });
   try {
-    const view = new WebContentsView({
-      webPreferences: {
-        session: partition,
-        preload: join(__dirname, "../preload/plugin-frontend.cjs"),
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        webSecurity: true,
-        spellcheck: false,
-        // Heartbeats and terminal output must not pause when another native
-        // view covers this surface or the window is temporarily occluded.
-        backgroundThrottling: false,
-        devTools: false,
-        navigateOnDragDrop: false,
-      },
-    });
+    let view: WebContentsView | GuestPageView;
+    if (guest) {
+      const host = guestPageHost();
+      const bootstrap = `${origin}/__modera_guest__/${randomUUID()}`;
+      bootstraps.add(bootstrap);
+      view = host.create(
+        guest.id,
+        guest.parent,
+        `persist:plugin-ui-${storageId}`,
+        guest.assert,
+        () => {},
+        () => {
+          host.remove(guest.id);
+          if (
+            view instanceof GuestPageView &&
+            view.contents &&
+            !view.contents.isDestroyed()
+          )
+            view.contents.close({ waitForBeforeUnload: false });
+        },
+        bootstrap,
+      );
+      const closed = () => host.remove(guest.id);
+      guest.parent.once("closed", closed);
+      try {
+        await view.ready();
+        guest.assert();
+        view.webContents.once("destroyed", closed);
+      } catch (error) {
+        host.remove(guest.id);
+        if (view.contents && !view.contents.isDestroyed())
+          view.contents.close();
+        throw error;
+      } finally {
+        bootstraps.delete(bootstrap);
+        guest.parent.off("closed", closed);
+      }
+    } else
+      view = new WebContentsView({
+        webPreferences: {
+          session: partition,
+          preload: join(__dirname, "../preload/plugin-frontend.cjs"),
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          webSecurity: true,
+          spellcheck: false,
+          // Heartbeats and terminal output must not pause when another native
+          // view covers this surface or the window is temporarily occluded.
+          backgroundThrottling: false,
+          devTools: false,
+          navigateOnDragDrop: false,
+        },
+      });
     view.setVisible(false);
     view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     view.webContents.on("will-navigate", (event) => event.preventDefault());

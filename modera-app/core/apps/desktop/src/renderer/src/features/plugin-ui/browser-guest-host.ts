@@ -52,6 +52,7 @@ export function mountBrowserGuests(): () => void {
       // src and partition are immutable. Navigation is always a checked host command.
       const { x, y, width, height } = page.bounds;
       Object.assign(element.style, {
+        background: page.backgroundColor ?? "transparent",
         left: `${x}px`,
         top: `${y}px`,
         width: `${width}px`,

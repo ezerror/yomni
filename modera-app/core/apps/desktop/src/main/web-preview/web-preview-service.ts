@@ -26,7 +26,7 @@ import {
   type HostPageBinding,
 } from "./page-containers";
 import { contained, webUrl } from "./policy";
-import { GuestPageHost } from "./guest-page-host";
+import { guestPageHost } from "./guest-page-host";
 import { GuestPageView, type PageView } from "./guest-page-view";
 
 interface Preview {
@@ -45,7 +45,7 @@ interface Preview {
 }
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
-  private readonly guests = new GuestPageHost();
+  private readonly guests = guestPageHost();
   private readonly find = new PageFind();
   private automation: PageAutomation<PageContainer>;
   readonly containers: PageContainers;
@@ -86,7 +86,8 @@ export class WebPreviewService {
     if (open) {
       this.presentedMenus.add(owner.id);
       owner.view.setBackgroundColor("#00000000");
-      owner.parent.contentView.addChildView(owner.view);
+      if (owner.view instanceof WebContentsView)
+        owner.parent.contentView.addChildView(owner.view);
       owner.view.webContents.focus();
     } else if (
       this.presentedMenus.delete(owner.id) &&

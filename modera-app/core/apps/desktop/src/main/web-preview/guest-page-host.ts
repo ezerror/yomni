@@ -16,6 +16,7 @@ interface Entry {
   parent: BrowserWindow;
   view: GuestPageView;
   admitted: boolean;
+  frontend: boolean;
   timeout: ReturnType<typeof setTimeout>;
   assert(): void;
   attach(contents: WebContents): void;
@@ -87,9 +88,12 @@ export class GuestPageHost {
     assert: () => void,
     attach: (contents: WebContents) => void,
     close: () => void,
+    frontendBootstrap?: string,
   ) {
     const lease = randomUUID();
-    const bootstrap = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta name="modera-page" content="${lease}">`)}`;
+    const bootstrap =
+      frontendBootstrap ??
+      `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta name="modera-page" content="${lease}">`)}`;
     const view = new GuestPageView(partition, bootstrap, () =>
       this.changed(parent),
     );
@@ -105,6 +109,7 @@ export class GuestPageHost {
       close,
       timeout,
       admitted: false,
+      frontend: !!frontendBootstrap,
     });
     this.bind(parent);
     this.changed(parent);
@@ -144,7 +149,8 @@ export class GuestPageHost {
             nodeIntegrationInWorker: false,
             webSecurity: true,
             webviewTag: false,
-            devTools: true,
+            devTools: !entry.frontend,
+            backgroundThrottling: !entry.frontend,
             allowRunningInsecureContent: false,
             experimentalFeatures: false,
             disableDialogs: true,
@@ -152,8 +158,13 @@ export class GuestPageHost {
             navigateOnDragDrop: false,
             spellcheck: false,
             plugins: false,
-            // Fixed host-owned link relay only; no SDK or contextBridge is exposed.
-            preload: join(__dirname, "../preload/browser-page.cjs"),
+            // Only registered local frontends receive the restricted plugin bridge.
+            preload: join(
+              __dirname,
+              entry.frontend
+                ? "../preload/plugin-frontend.cjs"
+                : "../preload/browser-page.cjs",
+            ),
           });
         } catch {
           event.preventDefault();
@@ -193,6 +204,7 @@ export class GuestPageHost {
           partition: entry.view.partition,
           visible: authorized && entry.view.getVisible(),
           fullscreen: entry.view.fullscreen,
+          backgroundColor: entry.view.backgroundColor,
           bounds: {
             x: rect.x / zoom,
             y: rect.y / zoom,
@@ -224,4 +236,9 @@ export class GuestPageHost {
     entry.view.dispose();
     this.changed(entry.parent);
   }
+}
+
+let sharedHost: GuestPageHost | undefined;
+export function guestPageHost(): GuestPageHost {
+  return (sharedHost ??= new GuestPageHost());
 }
