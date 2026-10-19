@@ -1,0 +1,221 @@
+import React, { useEffect, useRef, useState } from "react";
+import type { PluginFrontendApi } from "@pal/contracts";
+import type { MenuItem } from "@pal/ui";
+import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
+
+type Entry = { path: string; name: string; kind: "file" | "directory" };
+type Application = { id: string; label: string; icon?: string };
+type ContextResponse = {
+  root: string;
+  applications?: Application[];
+  paths?: { absolute: string; relative: string };
+};
+
+export function useFileContextActions({
+  api,
+  entry,
+  active,
+  zh,
+  canOpen,
+  binding,
+  search,
+  refresh,
+  paste,
+  error,
+}: {
+  api: Pick<PluginFrontendApi, "commands">;
+  entry?: Entry;
+  active: boolean;
+  zh: boolean;
+  canOpen: boolean;
+  binding: number;
+  search(path: string): void;
+  refresh(): void;
+  paste(
+    path: string,
+    target: string,
+    move: boolean,
+  ): Promise<boolean | undefined>;
+  error(error: unknown): void;
+}): MenuItem[] {
+  const [applications, setApplications] = useState<{
+    path: string;
+    items: Application[];
+  }>();
+  const [terminal, setTerminal] = useState(false);
+  const [clipboard, setClipboard] = useState<{
+    entry: Entry;
+    root: string;
+    move: boolean;
+  }>();
+  const generation = useRef(0);
+  useEffect(() => {
+    generation.current++;
+    setClipboard(undefined);
+  }, [binding]);
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    void api.commands
+      .isAvailable("pal.terminal.open")
+      .then((value) => {
+        if (alive) setTerminal(value);
+      })
+      .catch(() => {});
+    if (entry?.kind === "file" && canOpen) {
+      void api.commands
+        .execute<ContextResponse>("pal.file-manager.context-action", {
+          path: entry.path,
+          action: "applications",
+        })
+        .then((value) => {
+          if (alive)
+            setApplications({
+              path: entry.path,
+              items: value.applications ?? [],
+            });
+        })
+        .catch((cause) =>
+          console.warn("[file-manager] Open with query failed", cause),
+        );
+    }
+    return () => {
+      alive = false;
+    };
+  }, [active, entry?.path, entry?.kind, canOpen, api]);
+
+  const path = entry?.path ?? "";
+  const directory =
+    entry?.kind === "directory" ? path : path.replace(/(^|\/)[^/]*$/, "");
+  const call = (
+    action: string,
+    extra: Record<string, unknown> = {},
+    target = path,
+  ) =>
+    api.commands.execute<ContextResponse>("pal.file-manager.context-action", {
+      path: target,
+      action,
+      ...extra,
+    });
+  const perform = (action: () => Promise<unknown>) => () => {
+    void action().catch(error);
+  };
+  const items: MenuItem[] = [];
+  if (entry?.kind === "file" && canOpen) {
+    const apps = applications?.path === path ? applications.items : [];
+    items.push({
+      label: zh ? "打开方式" : "Open with",
+      submenuWidth: 220,
+      children: [
+        {
+          label: zh ? "默认应用" : "Default app",
+          onSelect: perform(() =>
+            api.commands.execute("pal.file-manager.open", {
+              path,
+              opener: "default",
+            }),
+          ),
+        },
+        ...apps.map((app): MenuItem => ({
+          label: app.label,
+          icon: app.icon
+            ? () => (
+                <img
+                  src={app.icon}
+                  alt=""
+                  width={16}
+                  height={16}
+                  style={{ objectFit: "contain", flexShrink: 0 }}
+                />
+              )
+            : FileIcon,
+          onSelect: perform(() => call("open-with", { application: app.id })),
+        })),
+        {
+          label: zh ? "选择其他应用…" : "Choose another app…",
+          separatorBefore: true,
+          onSelect: perform(() => call("choose-app")),
+        },
+      ],
+    });
+  }
+  if (canOpen)
+    items.push({
+      label: zh ? "在文件资源管理器中显示" : "Show in file explorer",
+      onSelect: perform(() => call("reveal")),
+    });
+  items.push(
+    {
+      label: zh ? "在集成终端中打开" : "Open in integrated terminal",
+      disabled: !terminal,
+      onSelect: perform(() => call("terminal")),
+    },
+    {
+      label: zh ? "添加到聊天" : "Add to chat",
+      separatorBefore: true,
+      onSelect: perform(() => call("chat")),
+    },
+    {
+      label: zh ? "在文件夹中查找…" : "Find in folder…",
+      separatorBefore: true,
+      onSelect: () => search(directory),
+    },
+  );
+  for (const move of [true, false])
+    items.push({
+      label: move ? (zh ? "剪切" : "Cut") : zh ? "复制" : "Copy",
+      separatorBefore: move,
+      disabled: !entry,
+      onSelect: perform(async () => {
+        if (!entry) return;
+        const version = generation.current;
+        const result = await call("paths");
+        if (version === generation.current)
+          setClipboard({ entry, root: result.root, move });
+      }),
+    });
+  items.push({
+    label: zh ? "粘贴" : "Paste",
+    disabled: !clipboard,
+    onSelect: perform(async () => {
+      if (!clipboard) return;
+      const version = generation.current;
+      const current = await call("paths");
+      if (version !== generation.current) return;
+      if (current.root !== clipboard.root)
+        throw new Error(
+          zh
+            ? "请在同一项目目录中粘贴"
+            : "Paste within the same project directory",
+        );
+      const target = [directory, clipboard.entry.name]
+        .filter(Boolean)
+        .join("/");
+      if (!(await paste(clipboard.entry.path, target, clipboard.move)))
+        throw new Error(zh ? "粘贴未完成" : "Paste did not complete");
+      if (version === generation.current) {
+        if (clipboard.move) setClipboard(undefined);
+        refresh();
+      }
+    }),
+  });
+  for (const relative of [false, true])
+    items.push({
+      label: relative
+        ? zh
+          ? "复制相对路径"
+          : "Copy relative path"
+        : zh
+          ? "复制路径"
+          : "Copy path",
+      separatorBefore: !relative,
+      onSelect: perform(async () => {
+        const result = await call("paths");
+        if (result.paths)
+          await navigator.clipboard.writeText(
+            relative ? result.paths.relative : result.paths.absolute,
+          );
+      }),
+    });
+  return items;
+}

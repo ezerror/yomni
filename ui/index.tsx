@@ -1,3 +1,4 @@
+import { useFileContextActions } from "./state/use-file-context-actions";
 import { useDefaultAppIcon } from "./state/use-default-app-icon";
 import { isSaveConflict, saveErrorText } from "./state/save-error";
 import {
@@ -202,6 +203,8 @@ export default function App({
     zh,
   });
   const [query, setQuery] = useState("");
+  const [searchScope, setSearchScope] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [searchResult, setSearchResult] =
     useState<Extract<Result, { type: "search" }>>();
   const [tabMenu, setTabMenu] = useState<{
@@ -235,7 +238,9 @@ export default function App({
   const treeHoldTimer = useRef<number | undefined>(undefined);
   const [openMenu, setOpenMenu] = useState(false);
   const defaultAppIcon = useDefaultAppIcon(
-    api, file?.path, active && data?.canOpenExternally !== false,
+    api,
+    file?.path,
+    active && data?.canOpenExternally !== false,
   );
   const shellRef = useRef<HTMLElement>(null);
   const dirty = !!file && content !== saved;
@@ -799,6 +804,26 @@ export default function App({
         await run("delete", { path: entry.path });
     });
   };
+  const contextActions = useFileContextActions({
+    api,
+    entry: contextMenu?.entry,
+    active: active && !!contextMenu,
+    zh,
+    canOpen: data?.canOpenExternally !== false,
+    paste: (path, target, move) =>
+      run("context-action", { path, action: "paste", target, move }),
+    binding: bindingRevision.current,
+    search: (path) => {
+      setSearchScope(path);
+      setCollapsed(false);
+      setSearchResult(undefined);
+      requestAnimationFrame(() => searchInput.current?.focus());
+    },
+    refresh: () => {
+      for (const path of Object.keys(tree)) void run("list", { path });
+    },
+    error: (error) => setMessage(operationErrorDetail(error)),
+  });
   const showMenu = (event: React.MouseEvent, entry?: Entry) => {
     event.preventDefault();
     event.stopPropagation();
@@ -1019,8 +1044,16 @@ export default function App({
                           }}
                         >
                           {defaultAppIcon ? (
-                            <img src={defaultAppIcon} alt="" width={16} height={16} style={{ flexShrink: 0, objectFit: "contain" }} />
-                          ) : <File />}
+                            <img
+                              src={defaultAppIcon}
+                              alt=""
+                              width={16}
+                              height={16}
+                              style={{ flexShrink: 0, objectFit: "contain" }}
+                            />
+                          ) : (
+                            <File />
+                          )}
                           {zh ? "默认应用" : "Default app"}
                         </button>
                         <hr />
@@ -1139,17 +1172,27 @@ export default function App({
             className="search-box"
             onSubmit={(event) => {
               event.preventDefault();
-              if (query.trim()) void run("search", { query: query.trim() });
+              if (query.trim())
+                void run("search", { query: query.trim(), path: searchScope });
             }}
           >
             <Search />
             <input
+              ref={searchInput}
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
                 if (!event.target.value) setSearchResult(undefined);
               }}
-              placeholder={zh ? "按文件名搜索" : "Search file names"}
+              placeholder={
+                searchScope
+                  ? zh
+                    ? `在 ${searchScope} 中按文件名搜索`
+                    : `Search file names in ${searchScope}`
+                  : zh
+                    ? "按文件名搜索"
+                    : "Search file names"
+              }
               maxLength={200}
             />
             {query && (
@@ -1158,6 +1201,7 @@ export default function App({
                   type="button"
                   onClick={() => {
                     setQuery("");
+                    setSearchScope("");
                     setSearchResult(undefined);
                   }}
                 >
@@ -1403,6 +1447,7 @@ export default function App({
           anchor={contextMenu.anchor ?? { x: contextMenu.x, y: contextMenu.y }}
           zh={zh}
           hasEntry={!!contextMenu.entry}
+          actions={contextActions}
           onClose={() => setContextMenu(undefined)}
           onCreate={(kind) =>
             create(

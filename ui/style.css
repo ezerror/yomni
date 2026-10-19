@@ -1393,3 +1393,17 @@ nav {
 .conflict-actions .conflict-accept {
   color: var(--mu-success, #15803d);
 }
+
+.file-context-menu .mu-menu-panel {
+  min-width: 216px;
+  padding: 4px;
+}
+.file-context-menu .mu-menu-item {
+  min-height: 28px;
+  padding: 4px 8px;
+  gap: 6px;
+  font-size: 12px;
+}
+.file-context-menu .mu-menu-separator {
+  margin: 4px 0;
+}

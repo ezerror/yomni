@@ -1,4 +1,9 @@
-import { defaultApplication, type DefaultApplication } from "./default-application";
+import { windowsOpenWith, type OpenWithApplication } from "./windows-open-with";
+import { copyEntry } from "./copy-entry";
+import {
+  defaultApplication,
+  type DefaultApplication,
+} from "./default-application";
 import { gitStatus } from "./git-status";
 import {
   previewKind,
@@ -93,7 +98,12 @@ async function launchFile(target: string, opener: unknown) {
   const id = text(opener, "opener");
   let executable: string;
   let args: string[];
-  if (id === "folder") {
+  if (id === "choose-app") {
+    if (process.platform !== "win32")
+      throw new Error("系统应用选择器仅支持 Windows");
+    executable = "rundll32.exe";
+    args = ["shell32.dll,OpenAs_RunDLL", target];
+  } else if (id === "folder") {
     executable =
       process.platform === "win32"
         ? "explorer.exe"
@@ -292,12 +302,14 @@ async function search(
   root: string,
   value: unknown,
   signal: AbortSignal,
+  scope?: unknown,
 ): Promise<Result> {
   const query = text(value, "query").trim();
   if (query.length > 200) throw new Error("搜索词过长");
   const needle = query.toLocaleLowerCase();
   const rules = await ignoreRules(root);
-  const queue = [{ path: "", target: root }];
+  const base = scope ? await existing(root, scope) : { rel: "", target: root };
+  const queue = [{ path: base.rel, target: base.target }];
   const entries: Entry[] = [];
   let scanned = 0;
   while (
@@ -538,6 +550,8 @@ async function executeFileCommand(
 ): Promise<{
   root: string;
   defaultApplication?: DefaultApplication;
+  applications?: OpenWithApplication[];
+  paths?: { absolute: string; relative: string };
   result?: Result;
   changes?: {
     cursor: string;
@@ -574,8 +588,24 @@ async function executeFileCommand(
       opened?.external &&
       !(
         directory
-          ? ["list", "search", "read", "open", "default-application", "watch", "sync"]
-          : ["read", "open", "default-application", "watch", "sync"]
+          ? [
+              "list",
+              "search",
+              "read",
+              "open",
+              "default-application",
+              "context-action",
+              "watch",
+              "sync",
+            ]
+          : [
+              "read",
+              "open",
+              "default-application",
+              "context-action",
+              "watch",
+              "sync",
+            ]
       ).includes(id)
     )
       throw new Error("项目外文件仅支持只读预览");
@@ -661,6 +691,91 @@ async function executeFileCommand(
           entries: await gitStatus(root, context.signal),
         },
       };
+    if (id === "context-action") {
+      const source =
+        opened?.external && !directory
+          ? { target: opened.path, rel: opened.path }
+          : await existing(root, input.path || "", true);
+      const action = String(input.action);
+      if (action === "paths")
+        return {
+          root,
+          paths: {
+            absolute: source.target,
+            relative:
+              relative(workspaceRoot, source.target).replace(/\\/g, "/") || ".",
+          },
+        };
+      if (action === "applications")
+        return {
+          root,
+          applications: await windowsOpenWith(source.target, context.signal),
+        };
+      if (action === "open-with") {
+        await windowsOpenWith(
+          source.target,
+          context.signal,
+          text(input.application, "application"),
+        );
+        return { root };
+      }
+      if (action === "choose-app") {
+        await launchFile(source.target, "choose-app");
+        return { root };
+      }
+      if (action === "reveal") {
+        await launchFile(source.target, "folder");
+        return { root };
+      }
+      if (action === "terminal") {
+        await execution.commands.execute("pal.terminal.open", {
+          cwd: (await stat(source.target)).isDirectory()
+            ? source.target
+            : dirname(source.target),
+        });
+        return { root };
+      }
+      if (action === "chat") {
+        await execution.commands.execute("files.add-to-chat", {
+          path: source.target,
+        });
+        return { root };
+      }
+      if (action === "paste") {
+        if (opened?.external) throw new Error("项目外文件仅支持只读预览");
+        const target = await destination(root, input.target);
+        const moving = input.move === true;
+        if (!source.rel) throw new Error("不能剪切或复制项目根目录");
+        try {
+          await lstat(target.target);
+          throw new Error("目标位置已有同名文件，请先重命名");
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
+        if (
+          source.target === target.target ||
+          inside(source.target, target.target)
+        )
+          throw new Error("不能将文件夹粘贴到自身或其子目录");
+        if (moving) await rename(source.target, target.target);
+        else
+          await copyEntry(
+            resolve(root, source.rel),
+            target.target,
+            context.signal,
+          );
+        return {
+          root,
+          result: await changed(
+            root,
+            target.rel,
+            undefined,
+            moving ? source.rel : undefined,
+          ),
+        };
+      }
+      throw new Error("Unknown file context action");
+    }
     let result: Result;
     if (id === "open" || id === "default-application") {
       const target =
@@ -671,8 +786,14 @@ async function executeFileCommand(
       if (id === "default-application")
         return {
           root,
-          defaultApplication: await defaultApplication(target, context.signal).catch((error) => {
-            console.warn("[file-manager] Default application query failed", error);
+          defaultApplication: await defaultApplication(
+            target,
+            context.signal,
+          ).catch((error) => {
+            console.warn(
+              "[file-manager] Default application query failed",
+              error,
+            );
             return undefined;
           }),
         };
@@ -682,7 +803,7 @@ async function executeFileCommand(
       const path = cleanRelative(input.path);
       result = { type: "listing", path, entries: await list(root, path) };
     } else if (id === "search")
-      result = await search(root, input.query, context.signal);
+      result = await search(root, input.query, context.signal, input.path);
     else if (id === "read") {
       result =
         opened?.external && !directory
@@ -832,8 +953,9 @@ const plugin = definePlugin((pal) => {
         .map((name) => `pal.file-manager.${name}`),
       "files.open",
       "browser.open",
+      "pal.terminal.open",
     ],
-    actionLimits: { maxValueChars: 24 * 1024 * 1024, timeoutMs: 5000 },
+    actionLimits: { maxValueChars: 24 * 1024 * 1024, timeoutMs: 60000 },
     viewLimits: { maxChars: 24 * 1024 * 1024, maxValues: 30000 },
     accepts: "file",
     hostRenderer: "manager",

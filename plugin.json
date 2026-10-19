@@ -29,7 +29,7 @@
     "plugin.hostPanel": 1,
     "plugin.hostPanel.workspace": 1,
     "plugin.declarations": 1,
-    "plugin.files.commands": 5,
+    "plugin.files.commands": 6,
     "plugin.providers": 1,
     "plugin.process.commands": 2
   },
@@ -79,6 +79,10 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 4096
               }
             },
             "required": [
@@ -397,6 +401,54 @@
             ],
             "additionalProperties": false
           }
+        },
+        {
+          "id": "pal.file-manager.context-action",
+          "title": "File context action",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "fs.read",
+            "fs.write",
+            "process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "action"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "action": {
+                "enum": [
+                  "paths",
+                  "applications",
+                  "open-with",
+                  "choose-app",
+                  "reveal",
+                  "terminal",
+                  "chat",
+                  "paste"
+                ]
+              },
+              "application": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "target": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "move": {
+                "type": "boolean"
+              }
+            }
+          }
         }
       ],
       "slots": [
@@ -466,6 +518,15 @@
           "id": "browser.open",
           "reason": "Markdown 网页链接交给默认浏览器提供者",
           "optional": true
+        },
+        {
+          "id": "pal.terminal.open",
+          "optional": true,
+          "reason": "在选中文件所在目录打开集成终端"
+        },
+        {
+          "id": "files.add-to-chat",
+          "reason": "将选中的文件引用添加到当前聊天草稿"
         }
       ]
     }
