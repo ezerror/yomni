@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { File, FileDiff, type FileDiffOptions } from "@pierre/diffs/react";
-import { pierreThemeStyles } from "@pal/ui/files";
+import { pierreThemeStyles, pierreThemeVariables } from "@pal/ui/files";
 import { createReviewDiff, type ReviewDiffFile } from "./diff-model";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { bundledLanguages } from "./shiki-runtime";
@@ -65,6 +65,8 @@ export const ReviewDiff = React.memo(function ReviewDiff({
           options={options}
           style={
             {
+              ...pierreThemeVariables,
+              background: "var(--mu-page)",
               "--diffs-font-size": "13px",
               "--diffs-line-height": "22px",
             } as React.CSSProperties
@@ -82,6 +84,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
           ).map((contents, index) => (
             <File
               key={index}
+              style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
               file={{ name: file.path, contents, lang: "text" }}
               options={{
                 theme: options.theme,
