@@ -501,6 +501,7 @@ export class WebPreviewService {
     wc.on("will-attach-webview", (event) => event.preventDefault());
     wc.on("did-start-loading", () => {
       clearTimeout(current.timer);
+      current.error = "";
       current.timer = setTimeout(() => {
         wc.stop();
         current.error = "timeout";
@@ -536,9 +537,12 @@ export class WebPreviewService {
       else delete current.favicon;
       this.notify(current);
     });
-    wc.on("did-fail-load", (_event, code, _description, _url, mainFrame) => {
+    wc.on("did-fail-load", (_event, code, description, _url, mainFrame) => {
       if (mainFrame && code !== -3) {
-        current.error = "load-failed";
+        // Only expose Chromium's bounded error identifier, never raw messages or paths.
+        current.error = /^ERR_[A-Z0-9_]{1,80}$/.test(description)
+          ? description
+          : "load-failed";
         this.notify(current);
       }
     });
@@ -826,7 +830,8 @@ export class WebPreviewService {
     if (++entry.calls > 20)
       throw new Error("Web preview request rate exceeded");
     const wc = await this.contents(entry);
-    entry.error = "";
+    if (["navigate", "back", "forward", "reload", "hard-reload"].includes(command.type))
+      entry.error = "";
     switch (command.type) {
       case "zoom":
         wc.setZoomFactor(command.factor);
