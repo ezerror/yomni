@@ -66,10 +66,7 @@ export const FileEditor = React.memo(function FileEditor({
     const detected = getFiletypeFromFileName(file.path);
     // Keep the shipped renderer within the host asset limit. C-family files
     // share the compact C grammar; unsupported grammars remain editable text.
-    const language =
-      value.length > 1024 * 1024
-        ? "text"
-        : (languageAliases[detected] ?? detected);
+    const language = languageAliases[detected] ?? detected;
     return {
       name: file.path,
       cacheKey: `${file.path}:${documentKey}:${file.version}`,
@@ -86,6 +83,8 @@ export const FileEditor = React.memo(function FileEditor({
       disableFileHeader: true,
       overflow: "wrap" as const,
       preferredHighlighter: "shiki-js" as const,
+      // Bound individual minified/embedded lines without disabling the whole file.
+      tokenizeMaxLineLength: 1000,
       unsafeCSS: scrollbarShadowStyles,
     }),
     [dark],
