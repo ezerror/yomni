@@ -535,6 +535,8 @@ export interface DesktopApi {
 }
 
 export interface PanelMenuRequest {
+  /** Host-resolved submenu edge; request input does not control this value. */
+  submenuSide?: "left" | "right";
   variant?: "context" | "dropdown";
   width?: number;
   /** Maximum menu surface height in CSS pixels, with scrolling. */

@@ -83,6 +83,8 @@ export function MenuAction({
   danger,
   disabled,
   onSelect,
+  hasPopup,
+  expanded,
 }: {
   children: ReactNode;
   icon?: ReactNode;
@@ -90,12 +92,16 @@ export function MenuAction({
   danger?: boolean;
   disabled?: boolean;
   onSelect?: () => void;
+  hasPopup?: "menu" | undefined;
+  expanded?: boolean | undefined;
 }) {
   return (
     <div className="mu-menu-entry">
       <button
         type="button"
         role="menuitem"
+        aria-haspopup={hasPopup}
+        aria-expanded={expanded}
         disabled={disabled}
         className={cx("mu-menu-item", danger && "mu-menu-item-danger")}
         onClick={onSelect}

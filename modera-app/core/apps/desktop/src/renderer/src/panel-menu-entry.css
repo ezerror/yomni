@@ -85,3 +85,19 @@ body {
   white-space: nowrap;
   min-width: 0;
 }
+
+.menu-window .menu-cascade {
+  width: 212px;
+  min-width: 0;
+}
+.menu-window .mu-menu-item {
+  min-height: 28px;
+  line-height: 18px;
+}
+.menu-cascade .mu-menu-item > span {
+  overflow-wrap: anywhere;
+}
+
+.menu-branch-open > .mu-menu-entry > .mu-menu-item {
+  background: var(--mu-popup-hover);
+}

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { UiProvider } from "@modera/ui/provider";
+import { Tooltip } from "@modera/ui/tooltip";
 import { MenuSurface, MenuPanel, MenuAction } from "@modera/ui/menu";
 import {
   X,
@@ -21,7 +22,6 @@ import {
   Box,
   Folder,
   ChevronRight,
-  ChevronLeft,
   Plus,
   RefreshCw,
 } from "@modera/ui/icons";
@@ -69,51 +69,108 @@ function MenuImage({ src, fallback }: { src: string; fallback: ReactNode }) {
 function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
   const ref = useRef<HTMLDivElement>(null);
   const [submenu, setSubmenu] = useState<string | null>(null);
+  const childRef = useRef<HTMLDivElement>(null);
+  const focusChild = useRef(false);
+  const [childTop, setChildTop] = useState(8);
   const parent = request.items.find((item) => item.id === submenu);
-  const items = parent?.children ?? request.items;
+  const items = request.items;
+  const reserve = request.items.some((item) => item.children?.length) ? 220 : 0;
+  const returnToParent = () => {
+    const trigger = Array.from(
+      ref.current?.querySelectorAll<HTMLElement>("[data-menu-branch]") ?? [],
+    )
+      .find((node) => node.dataset.menuBranch === submenu)
+      ?.querySelector<HTMLButtonElement>("button");
+    setSubmenu(null);
+    trigger?.focus({ preventScroll: true });
+  };
+  useLayoutEffect(() => {
+    if (!parent || !childRef.current) return;
+    const row = Array.from(
+      ref.current?.querySelectorAll<HTMLElement>("[data-menu-branch]") ?? [],
+    ).find((node) => node.dataset.menuBranch === parent.id);
+    setChildTop(
+      Math.max(
+        8,
+        Math.min(
+          row?.getBoundingClientRect().top ?? 8,
+          window.innerHeight - childRef.current.offsetHeight - 8,
+        ),
+      ),
+    );
+    if (focusChild.current) {
+      focusChild.current = false;
+      childRef.current
+        .querySelector<HTMLButtonElement>("button:not(:disabled)")
+        ?.focus({ preventScroll: true });
+    }
+  }, [parent, submenu]);
   useLayoutEffect(() => {
     if (!ref.current) return;
     window.scrollTo(0, 0);
     let previousHeight = 0;
     const fit = () => {
       const height =
-        Math.ceil(ref.current?.getBoundingClientRect().height ?? 0) + 16;
+        Math.max(
+          Math.ceil(ref.current?.getBoundingClientRect().height ?? 0),
+          childRef.current?.offsetHeight ?? 0,
+        ) + 16;
       if (height <= 16 || height === previousHeight) return;
       previousHeight = height;
       void window.modera.panelMenu.fit(id, height);
     };
     fit();
-    ref.current.parentElement?.focus({ preventScroll: true });
+    if (document.activeElement === document.body)
+      ref.current.parentElement?.focus({ preventScroll: true });
     const observer = new ResizeObserver(fit);
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, [id, submenu]);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (!(event.target as Element).closest(".mu-menu-surface"))
+        void window.modera.panelMenu.choose(id, null);
+    };
+    window.addEventListener("pointerdown", outside);
+    return () => window.removeEventListener("pointerdown", outside);
+  }, [id]);
   const choose = (action: string | null) =>
     void window.modera.panelMenu.choose(id, action);
   return (
-    <UiProvider style={request.tokens as CSSProperties}>
+    <UiProvider density="compact" style={request.tokens as CSSProperties}>
       <div
         className="menu-window"
-        style={{ width: request.width ?? 256, outline: "none" }}
+        style={{
+          width: request.width ?? 256,
+          marginLeft: request.submenuSide === "right" ? 0 : reserve,
+          outline: "none",
+        }}
+        onPointerDown={(event) => {
+          if (!(event.target as Element).closest(".mu-menu-surface"))
+            choose(null);
+        }}
         tabIndex={-1}
         onContextMenu={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
-            choose(null);
+            if (submenu) returnToParent();
+            else choose(null);
           }
           if (event.key === "ArrowLeft" && submenu) {
             event.preventDefault();
-            setSubmenu(null);
+            returnToParent();
             return;
           }
           if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))
             return;
           event.preventDefault();
           const items = Array.from(
-            ref.current?.querySelectorAll<HTMLButtonElement>(
-              "button:not(:disabled)",
-            ) ?? [],
+            (childRef.current?.contains(document.activeElement)
+              ? childRef.current
+              : ref.current
+            )?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ??
+              [],
           );
           const current = items.indexOf(
             document.activeElement as HTMLButtonElement,
@@ -145,17 +202,6 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
           }
         >
           <MenuPanel label="Menu">
-            {parent?.children && (
-              <>
-                <MenuAction
-                  icon={<ChevronLeft size={16} />}
-                  onSelect={() => setSubmenu(null)}
-                >
-                  {parent.label}
-                </MenuAction>
-                <div className="mu-menu-separator" role="separator" />
-              </>
-            )}
             {items.map((raw) => {
               const item = raw as PanelMenuRequest["items"][number];
               if (item.separator)
@@ -181,23 +227,27 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
                           {index === 1 && (
                             <output>{item.controls!.value}</output>
                           )}
-                          <button
-                            type="button"
-                            aria-label={button.label}
-                            title={button.label}
-                            disabled={item.disabled || button.disabled}
-                            onClick={() =>
-                              void window.modera.panelMenu.action(id, button.id)
-                            }
-                          >
-                            {index === 0 ? (
-                              "−"
-                            ) : index === 1 ? (
-                              <Plus size={15} />
-                            ) : (
-                              <RefreshCw size={15} />
-                            )}
-                          </button>
+                          <Tooltip content={button.label}>
+                            <button
+                              type="button"
+                              aria-label={button.label}
+                              disabled={item.disabled || button.disabled}
+                              onClick={() =>
+                                void window.modera.panelMenu.action(
+                                  id,
+                                  button.id,
+                                )
+                              }
+                            >
+                              {index === 0 ? (
+                                "−"
+                              ) : index === 1 ? (
+                                <Plus size={15} />
+                              ) : (
+                                <RefreshCw size={15} />
+                              )}
+                            </button>
+                          </Tooltip>
                         </span>
                       ))}
                     </div>
@@ -224,36 +274,94 @@ function Content({ id, request }: { id: number; request: PanelMenuRequest }) {
                     } as Record<string, typeof X>
                   )[item.id];
               return (
-                <MenuAction
+                <div
                   key={item.id}
-                  disabled={!!item.disabled}
-                  icon={
-                    item.image ? (
-                      <MenuImage
-                        src={item.image}
-                        fallback={Icon ? <Icon size={16} /> : null}
-                      />
-                    ) : Icon ? (
-                      <Icon size={16} />
-                    ) : undefined
+                  data-menu-branch={item.id}
+                  className={
+                    submenu === item.id ? "menu-branch-open" : undefined
                   }
-                  onSelect={() =>
-                    item.children ? setSubmenu(item.id) : choose(item.id)
+                  onMouseEnter={() =>
+                    setSubmenu(item.children && !item.disabled ? item.id : null)
                   }
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "ArrowRight" &&
+                      item.children &&
+                      !item.disabled
+                    ) {
+                      event.preventDefault();
+                      focusChild.current = true;
+                      setSubmenu(item.id);
+                      requestAnimationFrame(() => {
+                        childRef.current
+                          ?.querySelector<HTMLButtonElement>(
+                            "button:not(:disabled)",
+                          )
+                          ?.focus({ preventScroll: true });
+                      });
+                    }
+                  }}
                 >
-                  {item.children ? (
-                    <span className="menu-submenu-label">
-                      {item.label}
-                      <ChevronRight size={14} />
-                    </span>
-                  ) : (
-                    item.label
-                  )}
-                </MenuAction>
+                  <MenuAction
+                    hasPopup={item.children ? "menu" : undefined}
+                    expanded={item.children ? submenu === item.id : undefined}
+                    disabled={!!item.disabled}
+                    icon={
+                      item.image ? (
+                        <MenuImage
+                          src={item.image}
+                          fallback={Icon ? <Icon size={16} /> : null}
+                        />
+                      ) : Icon ? (
+                        <Icon size={16} />
+                      ) : undefined
+                    }
+                    onSelect={() =>
+                      item.children ? setSubmenu(item.id) : choose(item.id)
+                    }
+                  >
+                    {item.children ? (
+                      <span className="menu-submenu-label">
+                        {item.label}
+                        <ChevronRight size={14} />
+                      </span>
+                    ) : (
+                      item.label
+                    )}
+                  </MenuAction>
+                </div>
               );
             })}
           </MenuPanel>
         </MenuSurface>
+        {parent?.children && (
+          <MenuSurface
+            ref={childRef}
+            variant={request.variant ?? "context"}
+            className="menu-cascade"
+            style={{
+              position: "fixed",
+              left:
+                request.submenuSide === "right" ? (request.width ?? 256) : 8,
+              top: childTop,
+              width: 212,
+              maxHeight: "calc(100vh - 16px)",
+              overflowY: "auto",
+            }}
+          >
+            <MenuPanel label={parent.label}>
+              {parent.children.map((child) => (
+                <MenuAction
+                  key={child.id}
+                  disabled={!!child.disabled || !!parent.disabled}
+                  onSelect={() => choose(child.id)}
+                >
+                  {child.label}
+                </MenuAction>
+              ))}
+            </MenuPanel>
+          </MenuSurface>
+        )}
       </div>
     </UiProvider>
   );

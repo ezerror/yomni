@@ -58,7 +58,9 @@ const requestSchema = z.object({
     )
     .max(100),
 });
-type Request = z.infer<typeof requestSchema>;
+type Request = z.infer<typeof requestSchema> & {
+  submenuSide?: "left" | "right" | undefined;
+};
 type Entry = {
   owner?: string | undefined;
   popup: BrowserWindow;
@@ -197,7 +199,17 @@ export function registerPanelMenu(): void {
       entry.owner = z.string().uuid().optional().parse(rawOwner);
       const id = ++entry.id;
       trace("requested", id);
-      entry.request = request;
+      const bounds = parent.getContentBounds(),
+        zoom = parent.webContents.getZoomFactor();
+      const point = {
+        x: Math.round(bounds.x + request.x * zoom),
+        y: Math.round(bounds.y + request.y * zoom),
+      };
+      const area = screen.getDisplayNearestPoint(point).workArea;
+      entry.request = {
+        ...request,
+        submenuSide: point.x - 220 * zoom >= area.x ? "left" : "right",
+      };
       entry.popup.webContents.setZoomFactor(parent.webContents.getZoomFactor());
       return new Promise<string | null>((resolve) => {
         entry.finish = resolve;
@@ -207,7 +219,7 @@ export function registerPanelMenu(): void {
               trace("data-sent", id);
               entry.popup.webContents.send("panel-menu:changed", {
                 id,
-                request,
+                request: entry.request,
               });
             }
           })
@@ -225,12 +237,20 @@ export function registerPanelMenu(): void {
     const cssHeight = z.number().finite().positive().max(10000).parse(height);
     const zoom = parent.webContents.getZoomFactor(),
       bounds = parent.getContentBounds();
-    const x = Math.round(bounds.x + entry.request.x * zoom),
+    const reserve = entry.request.items.some((item) => item.children?.length)
+      ? 220
+      : 0;
+    const x = Math.round(
+        bounds.x +
+          (entry.request.x -
+            (entry.request.submenuSide === "right" ? 0 : reserve)) *
+            zoom,
+      ),
       y = Math.round(bounds.y + entry.request.y * zoom);
     const area = screen.getDisplayNearestPoint({ x, y }).workArea;
     const width = Math.min(
         area.width,
-        Math.ceil((entry.request.width ?? 256) * zoom),
+        Math.ceil(((entry.request.width ?? 256) + reserve) * zoom),
       ),
       h = Math.min(area.height, Math.ceil(cssHeight * zoom));
     entry.popup.setBounds({
@@ -289,7 +309,12 @@ export function registerPanelMenu(): void {
       const owner = z.string().uuid().parse(rawOwner);
       if (!entry?.request || entry.id !== id || entry.owner !== owner) return;
       const request = requestSchema.parse(input);
-      entry.request = { ...request, x: entry.request.x, y: entry.request.y };
+      entry.request = {
+        ...request,
+        x: entry.request.x,
+        y: entry.request.y,
+        submenuSide: entry.request.submenuSide,
+      };
       entry.popup.webContents.send("panel-menu:changed", {
         id: entry.id,
         request: entry.request,
