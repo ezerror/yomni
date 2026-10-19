@@ -172,7 +172,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                     ? "none"
                     : undefined,
                 flexBasis: rightVisible ? 8 : 0,
-                overflow: "hidden",
+                overflow: rightVisible ? "visible" : "hidden",
               }}
               inert={!rightVisible}
               onPointerDown={(event) => resizeRegion("right", event)}

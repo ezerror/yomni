@@ -99,7 +99,9 @@
 .panel-region-resize:not(.panel-region-resize-bottom)::before {
   top: 0;
   bottom: 0;
+  left: 100%;
   width: 1px;
+  transform: none;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
